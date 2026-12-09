@@ -49,10 +49,9 @@ var AcceptanceExample = Type("AcceptanceExample", func() {
 var ProposeChangePayload = Type("ProposeChangePayload", func() {
 	Description("The analysis for the first Change Card on a submitted brief.")
 	Attribute("change_id", String, "Server-issued identifier of the submitted brief this proposal addresses.")
-	Attribute("prompt", String, "The user's feature request in their terms, without adding capabilities, devices, or environment assumptions the user did not state.")
 	Attribute("story_refresh_op_id", String, "op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.")
-	Attribute("analysis", CP1Analysis, "Your analysis of prompt against the target's current design.")
-	Required("change_id", "prompt", "analysis")
+	Attribute("analysis", CP1Analysis, "Your analysis of the saved brief against the target's current design.")
+	Required("change_id", "analysis")
 })
 
 // ReviseChangePayload is the input to the CP1 revise_change tool.
@@ -138,10 +137,9 @@ var CheckProjectResult = Type("CheckProjectResult", func() {
 
 // ReadCheckOutputPayload selects one page of a check operation's output.
 var ReadCheckOutputPayload = Type("ReadCheckOutputPayload", func() {
-	Description("Selects a page of the full output that check_project or update_dependencies captured.")
-	Attribute("op_id", String, "Operation identifier returned by check_project or update_dependencies.")
-	Attribute("cursor", String, "Opaque next_cursor from the previous page; omit for the first page.")
-	Required("op_id")
+	Description("Selects a page of captured check output. Pass exactly one of op_id or cursor.")
+	Attribute("op_id", String, "Operation identifier from the check result, for the first page.")
+	Attribute("cursor", String, "The previous page's next_cursor, for any later page.")
 })
 
 // CheckOutputPage is one bounded page of captured output.
@@ -432,26 +430,25 @@ var ArchitecturePreviewResult = Type("ArchitecturePreviewResult", func() {
 
 // DraftOverridePayload is the input to the CP3 Fast Draft Mode tool.
 var DraftOverridePayload = Type("DraftOverridePayload", func() {
-	Description("Fast Draft Mode request to hot-reload a prompt template on the live target start_live_target runs, or reject a compiled business-rule edit.")
-	Attribute("target_kind", String, "Override target kind (prompt_template or compiled_rule).", func() {
-		Enum("prompt_template", "compiled_rule")
+	Description("Replace a registered prompt template on the live target started by start_live_target.")
+	Attribute("service_key", String, "Service that owns the prompt, required when more than one live service registers the same prompt ID.", func() {
+		Pattern(nonBlank)
 	})
-	Attribute("service_key", String, "Target service key when multiple services in a multi-binary live target expose prompt endpoints.", func() {
-		MinLength(1)
+	Attribute("prompt_id", String, "Identifier of the registered prompt to update.", func() {
+		Pattern(nonBlank)
 	})
-	Attribute("prompt_id", String, "Registered prompt identifier when target_kind is prompt_template.")
-	Attribute("new_content", String, "Updated prompt template text or rule expression.")
-	Required("target_kind", "new_content")
+	Attribute("new_content", String, "Replacement text for the prompt template.", func() {
+		Pattern(nonBlank)
+	})
+	Required("prompt_id", "new_content")
 })
 
-// DraftOverrideResult reports whether the CP3 edit was hot-reloaded in 0s or requires a full Go rebuild.
+// DraftOverrideResult reports the prompt version accepted by the live target.
 var DraftOverrideResult = Type("DraftOverrideResult", func() {
-	Description("Result of a Checkpoint 3 Fast Draft Mode override request.")
-	Attribute("applied_in_store", Boolean, "True when the live target saved the prompt text in its prompt store for 0s reload.")
-	Attribute("requires_rebuild", Boolean, "True when the change modifies a compiled Go business rule.")
+	Description("The live target's confirmation that it saved the prompt draft.")
 	Attribute("prompt_version", String, "Version of the accepted prompt text, as the live target returned it.")
 	Attribute("message", String, "Operator-facing status explanation.")
-	Required("applied_in_store", "requires_rebuild", "message")
+	Required("prompt_version", "message")
 })
 
 // StartLiveTargetPayload names the candidate commit a CP3 live target runs.
@@ -816,14 +813,14 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("propose_change", func() {
-		Description("Save the first Checkpoint 1 Change Card for a previously submitted brief, using the caller's analysis of the request. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.")
+		Description("Save the first Checkpoint 1 Change Card using the person's words from the submitted brief and the caller's analysis. Highbay checks the analysis's structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft's design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.")
 		Payload(ProposeChangePayload)
 		Result(ChangeCard)
 		Error("not_found", ErrorResult, "There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.")
 		Error("conflict", ErrorResult, "A Change Card with this change_id already exists; use revise_change.")
-		Error("unprocessable", ErrorResult, "The request could not be accepted: change_id or prompt is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.")
+		Error("unprocessable", ErrorResult, "The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.")
 		Error("drafted_before_drop", ErrorResult, "A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.")
-		Tool("propose_change", "Save the first proposal on the server-issued change_id of a saved brief for the user to review in the browser. Read highbay://golden-path first. Draft only in the draft folder update_draft or refresh_story returns, then pass the succeeded op_id as story_refresh_op_id. Ground the draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the user stated or the project already declares—never invent unstated capabilities or environment assumptions as product defaults, and raise open capability or scope questions as a Decision in design/stories/ on a system design (sending analysis.ambiguities: []) or in analysis.ambiguities in a project without a system design. Write every Change Card field in concise plain domain language for a user who knows only their goal—never mention Highbay's worked example, repository file paths (such as design/design.go), or Highbay's -listen flag, and send preserved_behaviors: [] on a brand-new product. Every card awaits the user's confirmation, including a card without open questions.")
+		Tool("propose_change", "Save the first proposal on the server-issued change_id of a saved brief for the user to review in the browser. Read highbay://golden-path first. Draft only in the draft folder update_draft or refresh_story returns, then pass the succeeded op_id as story_refresh_op_id. Ground the draft, Story, summary, and examples strictly in capabilities, devices, channels, and external systems the user stated or the project already declares—never invent unstated capabilities or environment assumptions as product defaults, and raise open capability or scope questions as a Decision in design/stories/ on a system design (sending analysis.ambiguities: []) or in analysis.ambiguities in a project without a system design. Highbay keeps the saved brief as the request text. Write the analysis in concise plain domain language for a user who knows only their goal—never mention Highbay's worked example, repository file paths (such as design/design.go), or Highbay's -listen flag, and send preserved_behaviors: [] on a brand-new product. Every card awaits the user's confirmation, including a card without open questions.")
 		HTTP(func() {
 			POST("/changes/propose")
 			Response(StatusOK)
@@ -916,7 +913,7 @@ var _ = Service("highbay", func() {
 	})
 
 	Method("draft_override", func() {
-		Description("Apply a Fast Draft Mode prompt override on the live target start_live_target runs, or reject a compiled-rule prompt hack. Highbay changes prompts only in a live target it built and started itself, so a prompt_template override with no live target running is refused with no_live_target. A rejected update leaves the target's text unchanged; update_not_confirmed means the target may or may not have applied it.")
+		Description("Replace a prompt template on the live target started by start_live_target and return the version that target accepted. A rejected update leaves the target's text unchanged. An update_not_confirmed error means the target may or may not have applied the draft.")
 		Payload(DraftOverridePayload)
 		Result(DraftOverrideResult)
 		Error("no_live_target", ErrorResult, "No live target is running, so nothing changed. Call start_live_target with an owned confirmed change_id and a candidate commit first.")
@@ -925,7 +922,7 @@ var _ = Service("highbay", func() {
 		Error("live_target_ended", ErrorResult, "The live target is no longer running; start it again with start_live_target.")
 		Error("target_rejected_credential", ErrorResult, "The live target rejected this server's key; nothing changed. Start the target again with start_live_target.")
 		Error("update_not_confirmed", ErrorResult, "The live target did not confirm the update, so it may or may not have applied it. Keep the draft and send it again.")
-		Tool("draft_override", "Hot-reload a prompt template in 0s or flag a compiled business rule change. A prompt template needs a running live target: call start_live_target with a candidate commit first.")
+		Tool("draft_override", "Replace a registered prompt template on the live target. Use the prompt ID from the target's prompt list and include service_key when the same ID is registered by multiple live services. Returns the version the target accepted.")
 		HTTP(func() {
 			POST("/sandbox/draft")
 			Response(StatusOK)
@@ -1134,7 +1131,7 @@ var _ = Service("highbay", func() {
 		Error("conflict", ErrorResult, "The workspace or target directory is already initialized.")
 		Error("unprocessable", ErrorResult, "The module path or child directory name is invalid.")
 		Error("not_implemented", ErrorResult, "This control plane has no exact Highbay module version configured for starter generation.")
-		Tool("init_project", "Initialize a new Highbay starter project inside the bound workspace directory, create its initial Git commit, and switch the server's active workspace to that project. Pass dir: \".\" and omit module_path to initialize an empty project folder in place with a module path derived from the folder name (pass module_path only when the user gave one). The project starts blank; pass worked_example: true only when the user asks to see Highbay's worked example. Returns the created commit ID in commit for start_live_target and verify_change.")
+		Tool("init_project", "Initialize a new Highbay starter project inside the bound workspace directory, create its initial Git commit, and switch the server's active workspace to that project. With no arguments, initializes the bound folder in place and derives its module path from the folder name. When the user gives a module path, pass module_path and set dir to \".\" to initialize in place. Pass worked_example: true only when the user asks to see Highbay's worked example. Returns the created commit ID in commit for start_live_target and verify_change.")
 		HTTP(func() {
 			POST("/workspace/init")
 			Response(StatusOK)
@@ -1206,9 +1203,9 @@ var _ = Service("highbay", func() {
 		Description("Return one page of at most 16 KiB of check output, with a cursor for the next page and the count of bytes not captured. A repair worker can read only its baseline and repair checks.")
 		Payload(ReadCheckOutputPayload)
 		Result(CheckOutputPage)
-		Error("not_found", ErrorResult, "No output exists for this op_id.")
-		Error("unprocessable", ErrorResult, "The cursor is malformed or belongs to another operation.")
-		Tool("read_check_output", "Read output for a check you can access. Pass its op_id and the previous page's next_cursor, or omit cursor to start. A positive dropped_bytes count means part of the output was not captured.")
+		Error("not_found", ErrorResult, "No accessible output exists for the selected operation.")
+		Error("unprocessable", ErrorResult, "The request does not specify exactly one of op_id or cursor, or the cursor is invalid.")
+		Tool("read_check_output", "Read output for a check you can access. For the first page pass only the check's op_id. For a later page pass only the previous page's next_cursor as cursor. A positive dropped_bytes count means part of the output was not captured.")
 		HTTP(func() {
 			POST("/workspace/check/output")
 			Response(StatusOK)

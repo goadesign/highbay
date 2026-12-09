@@ -303,7 +303,7 @@ func TestBriefOutcomesFollowAndReopen(t *testing.T) {
 	assert.EqualValues(t, 2, replacement.Revision)
 
 	_, err = reopened.ProposeChange(guide, &genhighbay.ProposeChangePayload{
-		ChangeID: id, Prompt: words, Analysis: refundAnalysis(words),
+		ChangeID: id, Analysis: refundAnalysis(words),
 	})
 	require.NoError(t, err)
 	replayed, err = reopened.RecordBriefOutcomes(guide, corrected)
@@ -370,7 +370,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	}
 	stageReport("The carrier documents its arrival scans in `" + locator + "`.")
 	proposal := &genhighbay.ProposeChangePayload{
-		ChangeID: brief.ChangeID, Prompt: "Track arrivals.",
+		ChangeID:         brief.ChangeID,
 		StoryRefreshOpID: new(operationID), Analysis: studioCP1Analysis(),
 	}
 	_, err = cp.ProposeChange(guide, proposal)
@@ -381,6 +381,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	stageReport("The carrier contract describes `/v1/arrivals`, as listed in `docs/design/index.md`.")
 	first, err := cp.ProposeChange(guide, proposal)
 	require.NoError(t, err)
+	assert.Equal(t, "Track arrivals.", first.Prompt)
 	stageReport("Looked at " + locator + " for the carrier's arrival scan.")
 	revised := revisionPayload(brief.ChangeID, first.RequestRevision, "Find late arrivals", first.Examples[0].ID)
 	revised.StoryRefreshOpID = new(operationID)
@@ -390,6 +391,7 @@ func TestProposalsKeepBriefSourceReferencesPrivate(t *testing.T) {
 	assert.NotContains(t, err.Error(), locator)
 	saved, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
+	assert.Equal(t, first.Prompt, saved.Prompt)
 	assert.Equal(t, first.RequestRevision, saved.RequestRevision)
 	private, err := cp.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: brief.ChangeID})
 	require.NoError(t, err)
@@ -404,7 +406,7 @@ func TestBeginChangeReusesUnproposedBrief(t *testing.T) {
 	guide := WithPrincipal(t.Context(), Principal{ID: "owner", CallerID: "guide", Kind: CallerGuide})
 	otherGuide := WithPrincipal(t.Context(), Principal{ID: "owner", CallerID: "second-guide", Kind: CallerGuide})
 	const words = "Track parcels."
-	propose := &genhighbay.ProposeChangePayload{ChangeID: "unknown", Prompt: words, Analysis: refundAnalysis(words)}
+	propose := &genhighbay.ProposeChangePayload{ChangeID: "unknown", Analysis: refundAnalysis(words)}
 	_, err := cp.ProposeChange(guide, propose)
 	assertServiceError(t, err, "not_found")
 	started, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: words})

@@ -369,8 +369,8 @@ func TestCP1FailuresProduceSafeSavedRecovery(t *testing.T) {
 		assert.NoError(t, tp.Shutdown(context.Background()))
 	})
 	ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "test-user", Kind: CallerUser})
-	seed, err := proposeWithBriefFixture(t, cp, ctx, &genhighbay.ProposeChangePayload{
-		ChangeID: "existing", Prompt: "private-feature-request", Analysis: refundAnalysis("private-analysis-summary"),
+	seed, err := proposeWithBriefFixture(t, cp, ctx, "private-feature-request", &genhighbay.ProposeChangePayload{
+		ChangeID: "existing", Analysis: refundAnalysis("private-analysis-summary"),
 	})
 	require.NoError(t, err)
 
@@ -394,8 +394,8 @@ func TestCP1FailuresProduceSafeSavedRecovery(t *testing.T) {
 
 	// The existing card-store fault fixture makes only the final save fail.
 	require.NoError(t, os.Mkdir(filepath.Join(cp.cards.dir, stagingFile), 0o700))
-	_, err = proposeWithBriefFixture(t, cp, ctx, &genhighbay.ProposeChangePayload{
-		ChangeID: "save-fault", Prompt: "private-feature-request", Analysis: refundAnalysis("private-analysis-summary"),
+	_, err = proposeWithBriefFixture(t, cp, ctx, "private-feature-request", &genhighbay.ProposeChangePayload{
+		ChangeID: "save-fault", Analysis: refundAnalysis("private-analysis-summary"),
 	})
 	require.Error(t, err)
 	adapter := genmcphighbay.NewMCPAdapter(genhighbay.NewEndpoints(cp), nil)

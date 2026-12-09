@@ -292,7 +292,7 @@ func TestUnansweredCreateKeepsItsPendingRecord(t *testing.T) {
 	pending := []ownedContainer{{Name: name, State: stateCreationPending}}
 	assert.Equal(t, pending, readOwnerRecord(t, opDir).Containers)
 	assert.ElementsMatch(t, []string{outputFile, outputMetaFile, ownerFile}, dirEntryNames(t, opDir), "the unused scratch is reclaimed")
-	page, err := cp.ReadCheckOutput(authCtx, &genhighbay.ReadCheckOutputPayload{OpID: id})
+	page, err := cp.ReadCheckOutput(authCtx, &genhighbay.ReadCheckOutputPayload{OpID: new(id)})
 	require.NoError(t, err)
 	assert.Contains(t, page.Text, "==> modules: .")
 	assert.Zero(t, daemon.removeCount(name), "nothing is removed before a listing shows it")
@@ -609,7 +609,7 @@ func runKillCase(t *testing.T, self string, tc killCase) {
 	// The output reads back by its op_id without any server running: the
 	// reader only opens the operation's files.
 	reader := &ControlPlane{checkWorkDir: filepath.Join(cards, "check-work")}
-	page, err := reader.ReadCheckOutput(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}), &genhighbay.ReadCheckOutputPayload{OpID: filepath.Base(opDir)})
+	page, err := reader.ReadCheckOutput(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}), &genhighbay.ReadCheckOutputPayload{OpID: new(filepath.Base(opDir))})
 	require.NoError(t, err, "the helper finished the output")
 	assert.Contains(t, page.Text, "==> modules: .")
 	if raw, err := os.ReadFile(filepath.Join(opDir, ownerFile)); err == nil {

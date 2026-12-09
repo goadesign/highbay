@@ -458,7 +458,6 @@ func (j *wholeJourney) agreeChange(t *testing.T, p journeyProposal) (changeID, p
 	changeID = beginJourneyChange(t, stepContext(t, journeyQuickWait), j.guide, p.prompt)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID:         changeID,
-		Prompt:           p.prompt,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:     p.summary,

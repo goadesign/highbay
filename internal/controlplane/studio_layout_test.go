@@ -187,9 +187,8 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	}
 	cp.storyRefreshMu.Unlock()
 
-	day2Card, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	day2Card, err := proposeWithBriefFixture(t, cp, guideCtx, "Clarify commander timeout note", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-initial-day2-parity",
-		Prompt:           "Clarify commander timeout note",
 		StoryRefreshOpID: &opDay2,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -266,9 +265,8 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 	}
 	cp.storyRefreshMu.Unlock()
 
-	repairCard, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	repairCard, err := proposeWithBriefFixture(t, cp, guideCtx, "Repair broken Story DSL at HEAD", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-repair-broken-head",
-		Prompt:           "Repair broken Story DSL at HEAD",
 		StoryRefreshOpID: &opRepair,
 		Analysis:         studioCP1Analysis(),
 	})

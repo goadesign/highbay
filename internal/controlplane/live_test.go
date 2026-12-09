@@ -290,7 +290,7 @@ func boundTargetForTest(cp *ControlPlane) *liveTarget {
 
 // draft sends text for promptID through draft_override.
 func draft(ctx context.Context, cp *ControlPlane, promptID, text string) (*genhighbay.DraftOverrideResult, error) {
-	return cp.DraftOverride(ctx, &genhighbay.DraftOverridePayload{TargetKind: TargetKindPromptTemplate, PromptID: &promptID, NewContent: text})
+	return cp.DraftOverride(ctx, &genhighbay.DraftOverridePayload{PromptID: promptID, NewContent: text})
 }
 
 // lastText returns the text the live target last accepted.
@@ -335,9 +335,8 @@ func TestLiveTargetAppliesDraftsThroughTheGeneratedContract(t *testing.T) {
 
 	out, err := draft(alice, cp, fakePromptID, "Answer in French.")
 	require.NoError(t, err)
-	assert.True(t, out.AppliedInStore)
 	sum := sha256.Sum256([]byte("Answer in French."))
-	assert.Equal(t, "sha256:"+hex.EncodeToString(sum[:]), *out.PromptVersion)
+	assert.Equal(t, "sha256:"+hex.EncodeToString(sum[:]), out.PromptVersion)
 	assert.Contains(t, out.Message, "It is not verified")
 	assert.Equal(t, "Answer in French.", lastText(t, res.URL), "the text reached the target")
 
@@ -659,7 +658,7 @@ func TestTargetMessagesNeverReachCallers(t *testing.T) {
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	_, err := cp.StartLiveTarget(alice, &genhighbay.StartLiveTargetPayload{ChangeID: liveTestChangeID, CandidateCommit: strings.Repeat("a", 40)})
 	require.NoError(t, err)
-	args, err := json.Marshal(map[string]string{"target_kind": TargetKindPromptTemplate, "prompt_id": fakePromptID, "new_content": "x"})
+	args, err := json.Marshal(map[string]string{"prompt_id": fakePromptID, "new_content": "x"})
 	require.NoError(t, err)
 
 	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"tok": {ID: "alice@example.com"}})))
@@ -696,7 +695,6 @@ func TestTargetMessagesNeverReachCallers(t *testing.T) {
 // prompt_template draft is refused with the declared no_live_target error,
 // which names start_live_target, whether or not the server can start live
 // targets, over the Go service, HTTP (409 with the goa-error name) and MCP.
-// A compiled_rule draft needs no target and still answers.
 func TestDraftWithNoLiveTargetNamesTheStepThatEnablesIt(t *testing.T) {
 	t.Parallel()
 	alice := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerBuilder})
@@ -717,7 +715,7 @@ func TestDraftWithNoLiveTargetNamesTheStepThatEnablesIt(t *testing.T) {
 			assert.Equal(t, "no_live_target", goaErrorName(err))
 			assert.ErrorContains(t, err, "start_live_target", "the error names the step that enables drafts")
 
-			args, err := json.Marshal(map[string]string{"target_kind": TargetKindPromptTemplate, "prompt_id": fakePromptID, "new_content": "x"})
+			args, err := json.Marshal(map[string]string{"prompt_id": fakePromptID, "new_content": "x"})
 			require.NoError(t, err)
 			srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"tok": {ID: "alice@example.com"}})))
 			defer srv.Close()
@@ -744,10 +742,6 @@ func TestDraftWithNoLiveTargetNamesTheStepThatEnablesIt(t *testing.T) {
 			require.NotEmpty(t, complete.Content)
 			require.NotNil(t, complete.Content[0].Text)
 			assert.Contains(t, *complete.Content[0].Text, msgNoLiveTarget, "the MCP caller sees the declared message, which names the enabling step")
-
-			rule, err := cp.DraftOverride(alice, &genhighbay.DraftOverridePayload{TargetKind: TargetKindCompiledRule, NewContent: "refund limit 60"})
-			require.NoError(t, err)
-			assert.True(t, rule.RequiresRebuild, "a compiled rule needs no live target")
 		})
 	}
 }
@@ -788,7 +782,7 @@ func TestLiveTargetVersionsMustNotBeBlank(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, tc.version, *out.PromptVersion, "an opaque version is passed through unchanged")
+			assert.Equal(t, tc.version, out.PromptVersion, "an opaque version is passed through unchanged")
 			assert.Equal(t, tc.version, readRunning(t, cp).Prompts[0].Version)
 		})
 	}
@@ -1322,8 +1316,7 @@ func TestMultiServiceLiveTargetRoutingAndStatus(t *testing.T) {
 	}
 	draftWithService := func(svc, promptID, content string) (*genhighbay.DraftOverrideResult, error) {
 		p := &genhighbay.DraftOverridePayload{
-			TargetKind: TargetKindPromptTemplate,
-			PromptID:   &promptID,
+			PromptID:   promptID,
 			NewContent: content,
 		}
 		if svc != "" {
@@ -1340,10 +1333,13 @@ func TestMultiServiceLiveTargetRoutingAndStatus(t *testing.T) {
 	assert.Empty(t, readLast(running.Services[1].URL))
 	assert.Empty(t, readLast(running.Services[2].URL))
 
-	// 2. Blank service_key -> invalid_prompt; unknown service_key or wrong prompt -> prompt_not_found.
-	_, err = draftWithService("   ", "triage.plan", "Blank svc")
-	require.Error(t, err)
-	assert.Equal(t, "invalid_prompt", goaErrorName(err))
+	// 2. HTTP refuses a blank service_key before routing a unique prompt.
+	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"tok": {ID: "alice@example.com"}})))
+	t.Cleanup(srv.Close)
+	httpStatus, body := postJSON(t, srv.URL+"/sandbox/draft", "tok",
+		`{"service_key":"   ","prompt_id":"triage.plan","new_content":"Blank svc"}`)
+	assert.Equal(t, http.StatusBadRequest, httpStatus, body)
+	assert.Contains(t, body, "service_key")
 	_, err = draftWithService("ghost", "shared.system", "Nope")
 	require.Error(t, err)
 	assert.Equal(t, "prompt_not_found", goaErrorName(err))
@@ -1356,7 +1352,7 @@ func TestMultiServiceLiveTargetRoutingAndStatus(t *testing.T) {
 	require.NoError(t, err)
 	rIntake, err := draftWithService("intake", "shared.system", "Intake prompt v1")
 	require.NoError(t, err)
-	assert.True(t, rIntake.AppliedInStore)
+	assert.NotEmpty(t, rIntake.PromptVersion)
 	assert.Equal(t, "Intake prompt v1", readLast(running.Services[1].URL))
 	assert.Empty(t, readLast(running.Services[2].URL))
 
@@ -1366,14 +1362,14 @@ func TestMultiServiceLiveTargetRoutingAndStatus(t *testing.T) {
 
 	rTriage, err := draftWithService("triage", "shared.system", "Triage prompt v1")
 	require.NoError(t, err)
-	assert.True(t, rTriage.AppliedInStore)
+	assert.NotEmpty(t, rTriage.PromptVersion)
 	assert.Equal(t, "Intake prompt v1", readLast(running.Services[1].URL))
 	assert.Equal(t, "Triage prompt v1", readLast(running.Services[2].URL))
 
 	// 4. Omitted service_key with unique prompt_id auto-routes to triage.
 	rUnique, err := draftWithService("", "triage.plan", "Plan prompt v1")
 	require.NoError(t, err)
-	assert.True(t, rUnique.AppliedInStore)
+	assert.NotEmpty(t, rUnique.PromptVersion)
 	assert.Equal(t, "Plan prompt v1", readLast(running.Services[2].URL))
 
 	// 5. RunningLiveTarget.Prompts records all three entries sorted by (service_key, prompt_id).

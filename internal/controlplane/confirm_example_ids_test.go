@@ -26,7 +26,7 @@ func TestConfirmIntentKeepsCallerExampleIDs(t *testing.T) {
 		PreservedBehaviors: []string{},
 	}
 	cp := newControlPlane(t, Options{})
-	proposed, err := proposeWithBriefFixture(t, cp, ctx, &genhighbay.ProposeChangePayload{ChangeID: "refunds", Prompt: "Instant refunds up to $50", Analysis: analysis})
+	proposed, err := proposeWithBriefFixture(t, cp, ctx, "Instant refunds up to $50", &genhighbay.ProposeChangePayload{ChangeID: "refunds", Analysis: analysis})
 	require.NoError(t, err)
 	require.Len(t, proposed.Examples, 1)
 	assignedID := proposed.Examples[0].ID

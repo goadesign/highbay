@@ -449,25 +449,18 @@ type (
 	}
 	// DraftOverridePayload defines the JSON payload for the highbay.draft_override tool.
 	DraftOverridePayload = struct {
-		// Override target kind (prompt_template or compiled_rule).
-		TargetKind string
-		// Target service key when multiple services in a multi-binary live target
-		// expose prompt endpoints.
+		// Service that owns the prompt, required when more than one live service
+		// registers the same prompt ID.
 		ServiceKey *string
-		// Registered prompt identifier when target_kind is prompt_template.
-		PromptID *string
-		// Updated prompt template text or rule expression.
+		// Identifier of the registered prompt to update.
+		PromptID string
+		// Replacement text for the prompt template.
 		NewContent string
 	}
 	// DraftOverrideResult defines the JSON result for the highbay.draft_override tool.
 	DraftOverrideResult = struct {
-		// True when the live target saved the prompt text in its prompt store for 0s
-		// reload.
-		AppliedInStore bool
-		// True when the change modifies a compiled Go business rule.
-		RequiresRebuild bool
 		// Version of the accepted prompt text, as the live target returned it.
-		PromptVersion *string
+		PromptVersion string
 		// Operator-facing status explanation.
 		Message string
 	}
@@ -1123,14 +1116,11 @@ type (
 	ProposeChangePayload = struct {
 		// Server-issued identifier of the submitted brief this proposal addresses.
 		ChangeID string
-		// The user's feature request in their terms, without adding capabilities,
-		// devices, or environment assumptions the user did not state.
-		Prompt string
 		// op_id of a succeeded refresh_story operation whose evaluated draft this card
 		// adopts: its design, Stories, architecture, go.mod and made-from list.
 		// Required when the project folder holds a go.mod; Highbay reads no file.
 		StoryRefreshOpID *string
-		// Your analysis of prompt against the target's current design.
+		// Your analysis of the saved brief against the target's current design.
 		Analysis *CP1Analysis
 	}
 	// ProposeChangeResult defines the JSON result for the highbay.propose_change tool.
@@ -1227,9 +1217,9 @@ type (
 	}
 	// ReadCheckOutputPayload defines the JSON payload for the highbay.read_check_output tool.
 	ReadCheckOutputPayload = struct {
-		// Operation identifier returned by check_project or update_dependencies.
-		OpID string
-		// Opaque next_cursor from the previous page; omit for the first page.
+		// Operation identifier from the check result, for the first page.
+		OpID *string
+		// The previous page's next_cursor, for any later page.
 		Cursor *string
 	}
 	// ReadCheckOutputResult defines the JSON result for the highbay.read_check_output tool.

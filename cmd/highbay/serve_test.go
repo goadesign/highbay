@@ -174,7 +174,7 @@ func TestServeProposesWithoutAModelAndConfigureModelSwitchesTheLiveTargetModel(t
 	require.Equal(t, http.StatusCreated, status, string(body))
 	brief, err := genhighbay.DecodeBegunChange(body)
 	require.NoError(t, err)
-	status, body = post("/changes/propose", `{"change_id":"`+brief.ChangeID+`","prompt":"VIP customers get instant store credit up to $150.",`+
+	status, body = post("/changes/propose", `{"change_id":"`+brief.ChangeID+`",`+
 		`"analysis":{"summary":"Give VIP customers instant store credit up to $150.","ambiguities":[],`+
 		`"examples":[{"scenario":"VIP refund under the limit","input_summary":"VIP customer, $120.00 total",`+
 		`"expected_outcome":"Instant store credit, no manager approval","verification_kind":"deterministic"}],`+
@@ -182,6 +182,7 @@ func TestServeProposesWithoutAModelAndConfigureModelSwitchesTheLiveTargetModel(t
 	require.Equal(t, http.StatusOK, status, string(body))
 	var card struct {
 		Status          string  `json:"status"`
+		Prompt          string  `json:"prompt"`
 		ConfirmedBy     *string `json:"confirmed_by"`
 		RequestRevision string  `json:"request_revision"`
 		Examples        []struct {
@@ -190,6 +191,7 @@ func TestServeProposesWithoutAModelAndConfigureModelSwitchesTheLiveTargetModel(t
 	}
 	require.NoError(t, json.Unmarshal(body, &card))
 	assert.Equal(t, controlplane.StatusNeedsConfirmation, card.Status)
+	assert.Equal(t, "VIP customers get instant store credit up to $150.", card.Prompt)
 	assert.Nil(t, card.ConfirmedBy)
 	require.Len(t, card.Examples, 1)
 	assert.Equal(t, "check_01", card.Examples[0].ID)
@@ -258,7 +260,7 @@ func TestWriteServeStatusNamesTheBoundAddressAndOffFeatures(t *testing.T) {
 highbay: saving Change Cards in .highbay/cards
 highbay: CP1 (propose_change, revise_change, confirm_intent, decline_revision, get_change): on
 highbay: CP2 (preview_architecture): on
-highbay: CP3 (draft_override, start_live_target): compiled_rule is on; prompt_template is off (use highbay verification set, then call start_live_target with the confirmed change_id and a commit; or edit the prompt's source text, commit, and verify the commit)
+highbay: CP3 (draft_override, start_live_target): prompt drafts are unavailable (use highbay verification set, then call start_live_target with the confirmed change_id and a commit; or edit the prompt's source text, commit, and verify the commit)
 highbay: CP4 (verify_change, get_verification, list_verifications): off (use highbay verification set, or run highbay verify on the CLI)
 highbay: CP5 (approve_merge): off, because CP4 is off (use highbay verification set, or run highbay approve on the CLI)
 `,
@@ -275,7 +277,7 @@ highbay: CP5 (approve_merge): off, because CP4 is off (use highbay verification 
 highbay: saving Change Cards in /var/lib/highbay/cards
 highbay: CP1 (propose_change, revise_change, confirm_intent, decline_revision, get_change): on
 highbay: CP2 (preview_architecture): on
-highbay: CP3 (draft_override, start_live_target): compiled_rule is on; prompt_template is off (use highbay verification set, then call start_live_target with the confirmed change_id and a commit; or edit the prompt's source text, commit, and verify the commit)
+highbay: CP3 (draft_override, start_live_target): prompt drafts are unavailable (use highbay verification set, then call start_live_target with the confirmed change_id and a commit; or edit the prompt's source text, commit, and verify the commit)
 highbay: CP4 (verify_change, get_verification, list_verifications): on with stored verification settings (runs in /var/lib/highbay/runs, reports in /var/lib/highbay/reports, build cache in ` + buildCache + `, evaluator suite commit ` + fixedSuite.SuiteCommit + `)
 highbay: CP5 (approve_merge): on; approval also checks the release binaries the promotion settings name
 `,
@@ -302,7 +304,7 @@ highbay: CP5 (approve_merge): on; approval also checks the release binaries the 
 highbay: saving Change Cards in ` + cardsDir + `
 highbay: CP1 (propose_change, revise_change, confirm_intent, decline_revision, get_change): on
 highbay: CP2 (preview_architecture): on
-highbay: CP3 (draft_override, start_live_target): compiled_rule is on; prompt_template is on once start_live_target runs a candidate commit for a confirmed change_id (live targets in ` + liveRoot + `)
+highbay: CP3 (draft_override, start_live_target): prompt drafts are available once start_live_target runs a candidate commit for a confirmed change_id (live targets in ` + liveRoot + `)
 highbay: CP3: an earlier project server using this cards directory left live target directory ` + leftover + `; its files were kept and may hold what its test program printed: remove it once its processes have stopped
 highbay: CP4 (verify_change, get_verification, list_verifications): on with stored verification settings (runs in /var/lib/highbay/runs, reports in /var/lib/highbay/reports, build cache in ` + buildCache + `, evaluator suite commit ` + fixedSuite.SuiteCommit + `)
 highbay: CP5 (approve_merge): on; no promotion settings are stored, so approval checks no release binaries
@@ -327,7 +329,7 @@ highbay: CP5 (approve_merge): on; no promotion settings are stored, so approval 
 highbay: saving Change Cards in ` + cardsDir + `
 highbay: CP1 (propose_change, revise_change, confirm_intent, decline_revision, get_change): on
 highbay: CP2 (preview_architecture): on
-highbay: CP3 (draft_override, start_live_target): compiled_rule is on; prompt_template is on once start_live_target runs a candidate commit for a confirmed change_id (live targets in ` + liveRoot + `)
+highbay: CP3 (draft_override, start_live_target): prompt drafts are available once start_live_target runs a candidate commit for a confirmed change_id (live targets in ` + liveRoot + `)
 highbay: CP3: an earlier project server using this cards directory left live target directory ` + leftover + `; its files were kept and may hold what its test program printed: remove it once its processes have stopped
 highbay: CP4 (verify_change, get_verification, list_verifications): on with the tests accepted for each change's build (runs in /work/ops/runs, reports in /work/ops/reports, build cache in ` + buildCache + `)
 highbay: CP5 (approve_merge): on; no promotion settings are stored, so approval checks no release binaries
@@ -352,7 +354,7 @@ highbay: CP5 (approve_merge): on; no promotion settings are stored, so approval 
 highbay: saving Change Cards in /srv/cards
 highbay: CP1 (propose_change, revise_change, confirm_intent, decline_revision, get_change): on
 highbay: CP2 (preview_architecture): on
-highbay: CP3 (draft_override, start_live_target): compiled_rule is on; prompt_template is off (use highbay verification set, then call start_live_target with the confirmed change_id and a commit; or edit the prompt's source text, commit, and verify the commit)
+highbay: CP3 (draft_override, start_live_target): prompt drafts are unavailable (use highbay verification set, then call start_live_target with the confirmed change_id and a commit; or edit the prompt's source text, commit, and verify the commit)
 highbay: CP4 (verify_change, get_verification, list_verifications): on with stored verification settings (runs in /srv/runs, reports in /srv/reports, build cache in ` + buildCache + `, evaluator suite commit ` + suite + `)
 highbay: CP5 (approve_merge): on; no promotion settings are stored, so approval checks no release binaries
 `,

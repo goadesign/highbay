@@ -512,14 +512,12 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	DraftOverridePayloadTransport struct {
-		// Override target kind (prompt_template or compiled_rule).
-		TargetKind *string `json:"target_kind"`
-		// Target service key when multiple services in a multi-binary live target
-		// expose prompt endpoints.
+		// Service that owns the prompt, required when more than one live service
+		// registers the same prompt ID.
 		ServiceKey *string `json:"service_key,omitempty"`
-		// Registered prompt identifier when target_kind is prompt_template.
-		PromptID *string `json:"prompt_id,omitempty"`
-		// Updated prompt template text or rule expression.
+		// Identifier of the registered prompt to update.
+		PromptID *string `json:"prompt_id"`
+		// Replacement text for the prompt template.
 		NewContent *string `json:"new_content"`
 	}
 	// DraftOverrideResultTransport is the internal JSON transport type for DraftOverrideResult.
@@ -527,13 +525,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	DraftOverrideResultTransport struct {
-		// True when the live target saved the prompt text in its prompt store for 0s
-		// reload.
-		AppliedInStore *bool `json:"applied_in_store"`
-		// True when the change modifies a compiled Go business rule.
-		RequiresRebuild *bool `json:"requires_rebuild"`
 		// Version of the accepted prompt text, as the live target returned it.
-		PromptVersion *string `json:"prompt_version,omitempty"`
+		PromptVersion *string `json:"prompt_version"`
 		// Operator-facing status explanation.
 		Message *string `json:"message"`
 	}
@@ -1312,14 +1305,11 @@ type (
 	ProposeChangePayloadTransport struct {
 		// Server-issued identifier of the submitted brief this proposal addresses.
 		ChangeID *string `json:"change_id"`
-		// The user's feature request in their terms, without adding capabilities,
-		// devices, or environment assumptions the user did not state.
-		Prompt *string `json:"prompt"`
 		// op_id of a succeeded refresh_story operation whose evaluated draft this card
 		// adopts: its design, Stories, architecture, go.mod and made-from list.
 		// Required when the project folder holds a go.mod; Highbay reads no file.
 		StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
-		// Your analysis of prompt against the target's current design.
+		// Your analysis of the saved brief against the target's current design.
 		Analysis *CP1AnalysisTransport `json:"analysis"`
 	}
 	// ProposeChangeResultTransport is the internal JSON transport type for ProposeChangeResult.
@@ -1422,9 +1412,9 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReadCheckOutputPayloadTransport struct {
-		// Operation identifier returned by check_project or update_dependencies.
-		OpID *string `json:"op_id"`
-		// Opaque next_cursor from the previous page; omit for the first page.
+		// Operation identifier from the check result, for the first page.
+		OpID *string `json:"op_id,omitempty"`
+		// The previous page's next_cursor, for any later page.
 		Cursor *string `json:"cursor,omitempty"`
 	}
 	// ReadCheckOutputResultTransport is the internal JSON transport type for ReadCheckOutputResult.

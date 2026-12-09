@@ -43,9 +43,8 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	evalV1 := baseStudioSystemEval()
 	op1 := seedStudioRefreshOp(t, cp, studioOwner, "11111111111111111111111111111111", "design-v1", evalV1)
 
-	card1, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	card1, err := proposeWithBriefFixture(t, cp, guideCtx, "Build 3-service incident response studio", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-incidents",
-		Prompt:           "Build 3-service incident response studio",
 		StoryRefreshOpID: &op1,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -331,9 +330,8 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalA := baseStudioSystemEval()
 	evalA.Decisions = evalA.Decisions[:1]
 	opA := seedStudioRefreshOp(t, cp, studioOwner, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "design-a", evalA)
-	cardA, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardA, err := proposeWithBriefFixture(t, cp, guideCtx, "Correlate incident alerts", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-skeptic",
-		Prompt:           "Correlate incident alerts",
 		StoryRefreshOpID: &opA,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -520,9 +518,8 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalC := baseStudioSystemEval()
 	evalC.Decisions = nil
 	opC := seedStudioRefreshOp(t, cp, studioOwner, "cccccccccccccccccccccccccccccccc", "design-c", evalC)
-	cardC, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardC, err := proposeWithBriefFixture(t, cp, guideCtx, "Check same model family review label", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-same-family",
-		Prompt:           "Check same model family review label",
 		StoryRefreshOpID: &opC,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -543,9 +540,8 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	team.mu.Unlock()
 
 	opD := seedStudioRefreshOp(t, cp, studioOwner, "dddddddddddddddddddddddddddddddd", "design-d", evalC)
-	cardD, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardD, err := proposeWithBriefFixture(t, cp, guideCtx, "Allow agreement with warning when Skeptic cannot start", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-did-not-run",
-		Prompt:           "Allow agreement with warning when Skeptic cannot start",
 		StoryRefreshOpID: &opD,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -568,9 +564,8 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalR1 := baseStudioSystemEval()
 	evalR1.Decisions = nil
 	opR1 := seedStudioRefreshOp(t, cp, studioOwner, "11111111111111111111111111111112", "order-a", evalR1)
-	cardR1, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardR1, err := proposeWithBriefFixture(t, cp, guideCtx, "Verify out-of-order Skeptic replay safety", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-replay-order",
-		Prompt:           "Verify out-of-order Skeptic replay safety",
 		StoryRefreshOpID: &opR1,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -651,9 +646,8 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	evalColl1.Decisions = nil
 	evalColl1.Flows[0].Key = "intake"
 	opColl1 := seedStudioRefreshOp(t, cp, studioOwner, "44444444444444444444444444444445", "coll-1", evalColl1)
-	cardColl1, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardColl1, err := proposeWithBriefFixture(t, cp, guideCtx, "Verify Flow and Service bare-key fingerprint accumulation", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-target-collision",
-		Prompt:           "Verify Flow and Service bare-key fingerprint accumulation",
 		StoryRefreshOpID: &opColl1,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -707,9 +701,8 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		HTTP: "fp-http-v1",
 	}
 	opEdge1 := seedStudioRefreshOp(t, cp, studioOwner, "66666666666666666666666666666668", "edge-http", evalEdge1)
-	cardEdge1, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardEdge1, err := proposeWithBriefFixture(t, cp, guideCtx, "Verify C4 edge transport and visual edge fingerprinting", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-edge-transport",
-		Prompt:           "Verify C4 edge transport and visual edge fingerprinting",
 		StoryRefreshOpID: &opEdge1,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -796,9 +789,8 @@ func TestSkepticNotesHandOffToArchitect(t *testing.T) {
 	op := seedStudioRefreshOp(
 		t, cp, studioOwner, "11111111111111111111111111111101", "handoff-a", design,
 	)
-	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, guide, "Receive incident alerts", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-review-handoff",
-		Prompt:           "Receive incident alerts",
 		StoryRefreshOpID: &op,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -1023,9 +1015,8 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.Len(t, refreshRes.Diagnostics, 1)
 	assert.Equal(t, "unresolved_key", refreshRes.Diagnostics[0].Code)
 
-	card, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, guideCtx, "Add incident triage with unfinished secondary escalation sketch", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-unfinished-exempt-skeptic",
-		Prompt:           "Add incident triage with unfinished secondary escalation sketch",
 		StoryRefreshOpID: &opID,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -1111,9 +1102,8 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	// Unread generation for B without mutating A's generation, and reviewing B
 	// leaves A's exact generation intact.
 	opIDB := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999996", "second-card-b", evalDraft)
-	cardB, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardB, err := proposeWithBriefFixture(t, cp, guideCtx, "Add parallel notification routing card", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-second-skeptic-card",
-		Prompt:           "Add parallel notification routing card",
 		StoryRefreshOpID: &opIDB,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -1151,9 +1141,8 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	}
 	evalIncomplete.Outcome = designeval.OutcomeSucceededWithDiagnostics
 	opIDC1 := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999995", "incomplete-card-c1", evalIncomplete)
-	cardC, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardC, err := proposeWithBriefFixture(t, cp, guideCtx, "Draft card missing service specification initially", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-incomplete-then-complete",
-		Prompt:           "Draft card missing service specification initially",
 		StoryRefreshOpID: &opIDC1,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -1218,9 +1207,8 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	// skeptic_status="pending" and revision_targets populated normalizes model-visible
 	// status to did_not_run and rejects SubmitDesignReview.
 	opLegacy := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999993", "legacy-saved-incomplete", evalIncomplete)
-	legacyCard, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	legacyCard, err := proposeWithBriefFixture(t, cp, guideCtx, "Simulate pre-fix saved incomplete card", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-legacy-saved-pending",
-		Prompt:           "Simulate pre-fix saved incomplete card",
 		StoryRefreshOpID: &opLegacy,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -1257,9 +1245,8 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	// Confirmed card A + pre-fix saved incomplete proposal B -> docs-only ReviseChange C:
 	// late submission of B must be rejected while valid late submission of A still succeeds.
 	opPropA := seedStudioRefreshOp(t, cp, studioOwner, "99999999999999999999999999999990", "prop-confirmed-a", evalCompleteC)
-	propCardA, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	propCardA, err := proposeWithBriefFixture(t, cp, guideCtx, "Verify saved incomplete proposal target cleanup", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-legacy-saved-proposal",
-		Prompt:           "Verify saved incomplete proposal target cleanup",
 		StoryRefreshOpID: &opPropA,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -1348,9 +1335,8 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 		Team: &TeamBinding{Owner: studioOwner, Service: teamFail},
 	})
 	opDNR1 := seedStudioRefreshOp(t, cpDidNotRun, studioOwner, "99999999999999999999999999999992", "dnr-v1", evalCompleteC)
-	cardDNR1, err := proposeWithBriefFixture(t, cpDidNotRun, guideCtx, &genhighbay.ProposeChangePayload{
+	cardDNR1, err := proposeWithBriefFixture(t, cpDidNotRun, guideCtx, "Preserve did_not_run across copy-only revisions", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-complete-did-not-run-copy",
-		Prompt:           "Preserve did_not_run across copy-only revisions",
 		StoryRefreshOpID: &opDNR1,
 		Analysis:         studioCP1Analysis(),
 	})

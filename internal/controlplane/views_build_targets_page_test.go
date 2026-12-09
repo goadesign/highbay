@@ -402,8 +402,8 @@ func saveBuildPageProposal(t *testing.T, cp *ControlPlane, id, title, key string
 	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat(key, 32), id, evaluation)
 	analysis := studioCP1Analysis()
 	analysis.Summary = title
-	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), &genhighbay.ProposeChangePayload{
-		ChangeID: id, Prompt: title, Analysis: analysis, StoryRefreshOpID: &op,
+	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), title, &genhighbay.ProposeChangePayload{
+		ChangeID: id, Analysis: analysis, StoryRefreshOpID: &op,
 	})
 	require.NoError(t, err)
 	_, err = cp.SubmitDesignReview(asCaller(pageOwner, CallerSkeptic), &genhighbay.SubmitDesignReviewPayload{

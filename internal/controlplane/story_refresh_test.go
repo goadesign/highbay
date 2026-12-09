@@ -189,9 +189,8 @@ func TestSlowStoryRefreshDoesNotBlockGetChangeVerifyChangeOrProposeChange(t *tes
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_, propErr = proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{
+		_, propErr = proposeWithBriefFixture(t, cp, alice, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
 			ChangeID: "chg-unblocked",
-			Prompt:   "Refunds up to $50 are instant.",
 			Analysis: refundAnalysis("Refunds up to $50 are instant."),
 		})
 		gotCard, getErr = cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: existing.ChangeID})
@@ -702,9 +701,8 @@ func TestStoryRefreshAdoptsStoryOnlyAndNonStorySnapshotsWhilePreviewRejectsStory
 	// Adopting the succeeded Story refresh into a Change Card saves the
 	// evaluated Stories and hashes them into request_revision; preview_architecture
 	// still rejects a Story-only design.
-	cardWithStory, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{
+	cardWithStory, err := proposeWithBriefFixture(t, cp, alice, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-story-adopted",
-		Prompt:           "Refunds up to $50 are instant.",
 		StoryRefreshOpID: succeeded.OpID,
 		Analysis:         refundAnalysis("Refunds up to $50 are instant."),
 	})
@@ -762,9 +760,8 @@ var _ = Service("orders", func() {
 	// With the same canonical design input, adopting a refresh with zero
 	// Stories has the same canonical content as an empty Story list. Module
 	// proposals always select a refresh; no live-folder comparison is needed.
-	adoptedZero, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{
+	adoptedZero, err := proposeWithBriefFixture(t, cp, alice, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-zero-stories",
-		Prompt:           "Refunds up to $50 are instant.",
 		StoryRefreshOpID: nonStorySucceeded.OpID,
 		Analysis:         refundAnalysis("Refunds up to $50 are instant."),
 	})

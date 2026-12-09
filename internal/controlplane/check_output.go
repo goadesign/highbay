@@ -35,8 +35,22 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
+	if (p.OpID == nil) == (p.Cursor == nil) {
+		return nil, genhighbay.MakeUnprocessable(errors.New("pass only op_id for the first page or only cursor for a later page"))
+	}
+	var opID string
+	var offset int64
+	if p.Cursor == nil {
+		opID = *p.OpID
+	} else {
+		var err error
+		opID, offset, err = decodeCursor(*p.Cursor)
+		if err != nil {
+			return nil, genhighbay.MakeUnprocessable(err)
+		}
+	}
 	if principal.Kind == CallerTestRepair {
-		if err := c.authorizeRepairOutput(ctx, p.OpID); err != nil {
+		if err := c.authorizeRepairOutput(ctx, opID); err != nil {
 			return nil, err
 		}
 	}
@@ -48,35 +62,27 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 			return nil, err
 		}
 		candidate := feature.Delivery.Migration.Cleanup.Candidate
-		if candidate == nil || candidate.ModuleCheck.OpID != p.OpID {
+		if candidate == nil || candidate.ModuleCheck.OpID != opID {
 			return nil, genhighbay.MakeNotFound(errors.New("this cleanup has no check with the requested operation ID"))
 		}
 	}
 	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_check_output")
-	span.SetAttributes(attribute.String("highbay.check.op_id", p.OpID))
+	span.SetAttributes(attribute.String("highbay.check.op_id", opID))
 	defer func() { endCheckSpan(span, retErr) }()
-	if !opIDPattern.MatchString(p.OpID) || c.checkWorkDir == "" {
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("no output exists for op_id %q", p.OpID))
+	if !opIDPattern.MatchString(opID) || c.checkWorkDir == "" {
+		return nil, genhighbay.MakeNotFound(fmt.Errorf("no output exists for op_id %q", opID))
 	}
-	var offset int64
-	if p.Cursor != nil {
-		off, err := decodeCursor(p.OpID, *p.Cursor)
-		if err != nil {
-			return nil, genhighbay.MakeUnprocessable(err)
-		}
-		offset = off
-	}
-	dir := filepath.Join(c.checkWorkDir, p.OpID)
+	dir := filepath.Join(c.checkWorkDir, opID)
 	raw, err := os.ReadFile(filepath.Join(dir, outputMetaFile))
 	if errors.Is(err, os.ErrNotExist) {
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("no output exists for op_id %q; it may still be running or was removed", p.OpID))
+		return nil, genhighbay.MakeNotFound(fmt.Errorf("no output exists for op_id %q; it may still be running or was removed", opID))
 	}
 	if err != nil {
 		return nil, err
 	}
 	meta, err := decodeOutputMeta(raw)
 	if err != nil {
-		return nil, fmt.Errorf("decode the output accounting of op_id %q: %w", p.OpID, err)
+		return nil, fmt.Errorf("decode the output accounting of op_id %q: %w", opID, err)
 	}
 	if offset > meta.Captured {
 		return nil, genhighbay.MakeUnprocessable(errors.New("cursor is past the end of the output"))
@@ -89,12 +95,12 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 	buf := make([]byte, min(int64(maxCheckMessageBytes), meta.Captured-offset))
 	n, err := f.ReadAt(buf, offset)
 	if n < len(buf) {
-		return nil, fmt.Errorf("the output of op_id %q ends before byte %d that its accounting records; its operation directory was changed: %w", p.OpID, offset+int64(len(buf)), err)
+		return nil, fmt.Errorf("the output of op_id %q ends before byte %d that its accounting records; its operation directory was changed: %w", opID, offset+int64(len(buf)), err)
 	}
 	text, consumed := outputText(buf, offset+int64(len(buf)) == meta.Captured)
 	page := &genhighbay.CheckOutputPage{Text: text, CapturedBytes: meta.Captured, DroppedBytes: meta.Dropped}
 	if next := offset + int64(consumed); next < meta.Captured {
-		cursor := encodeCursor(p.OpID, next)
+		cursor := encodeCursor(opID, next)
 		page.NextCursor = &cursor
 	}
 	return page, nil
@@ -186,19 +192,20 @@ func encodeCursor(id string, offset int64) string {
 	return base64.RawURLEncoding.EncodeToString([]byte(id + ":" + strconv.FormatInt(offset, 10)))
 }
 
-// decodeCursor validates cursor for operation id and returns its offset.
-func decodeCursor(id, cursor string) (int64, error) {
+// decodeCursor reads the referenced operation key and byte offset. Callers
+// must authorize the referenced operation before they read any output.
+func decodeCursor(cursor string) (string, int64, error) {
 	raw, err := base64.RawURLEncoding.DecodeString(cursor)
 	if err != nil {
-		return 0, errors.New("cursor is malformed")
+		return "", 0, errors.New("cursor is malformed")
 	}
-	owner, off, ok := strings.Cut(string(raw), ":")
-	if !ok || owner != id {
-		return 0, errors.New("cursor belongs to another operation")
+	key, off, ok := strings.Cut(string(raw), ":")
+	if !ok || key == "" {
+		return "", 0, errors.New("cursor is malformed")
 	}
 	offset, err := strconv.ParseInt(off, 10, 64)
 	if err != nil || offset < 0 {
-		return 0, errors.New("cursor is malformed")
+		return "", 0, errors.New("cursor is malformed")
 	}
-	return offset, nil
+	return key, offset, nil
 }

@@ -82,8 +82,8 @@ func TestViewsPageSupportsProjectOperations(t *testing.T) {
 	}}
 	evaluation.ServiceContracts[0].Description = new("Records incident reports.")
 	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "help", evaluation)
-	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), &genhighbay.ProposeChangePayload{
-		ChangeID: "incident-ops", Prompt: "Record incidents.", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), "Record incidents.", &genhighbay.ProposeChangePayload{
+		ChangeID: "incident-ops", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
 	fixture := &supportPageFixture{ControlPlane: cp}

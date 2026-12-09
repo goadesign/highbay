@@ -296,8 +296,8 @@ func TestLateReviewOfSupersededProposalReachesNextDraft(t *testing.T) {
 	design := baseStudioSystemEval()
 	design.Decisions = nil
 	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "approval", design)
-	first, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-superseded-review", Prompt: "Require approval before rollback.",
+	first, err := proposeWithBriefFixture(t, cp, guide, "Require approval before rollback.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-superseded-review",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
@@ -365,8 +365,8 @@ func agreementBeforeReviewFixture(
 	design := baseStudioSystemEval()
 	design.Decisions = nil
 	op := seedStudioRefreshOp(t, cp, owner, strings.Repeat("a", 32), "approval", design)
-	proposal, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-early-agreement", Prompt: "Require an unexpired rollback approval.",
+	proposal, err := proposeWithBriefFixture(t, cp, guide, "Require an unexpired rollback approval.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-early-agreement",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)

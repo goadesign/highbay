@@ -28,7 +28,7 @@ func BuildProposeChangePayload(highbayProposeChangeBody *string) (*highbay.Propo
 		}
 		err = json.Unmarshal([]byte(*highbayProposeChangeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"9qn\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"prompt\": \"Deserunt pariatur distinctio occaecati aliquam.\",\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"analysis\": {\n         \"ambiguities\": [\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            },\n            {\n               \"draft_option\": \"𱌓\",\n               \"explanation\": \"3dy\",\n               \"options\": [\n                  \"\U0009615b\",\n                  \"\U000a9321\",\n                  \"\U0005efb0\"\n               ],\n               \"question\": \"\U000dceb9\"\n            }\n         ],\n         \"examples\": [\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            },\n            {\n               \"expected_outcome\": \"\U0008c8ce\",\n               \"input_summary\": \"\U00047f85\",\n               \"scenario\": \"\U000c4fbb\",\n               \"verification_kind\": \"model_judged\"\n            }\n         ],\n         \"preserved_behaviors\": [\n            \"\U000daec5\",\n            \"\U00035e8c\",\n            \"\U000b1fe7\",\n            \"\U000a1062\"\n         ],\n         \"summary\": \"9qn\"\n      },\n      \"change_id\": \"Omnis nesciunt vero aut.\",\n      \"story_refresh_op_id\": \"Est debitis enim reiciendis quisquam eos.\"\n   }'")
 		}
 		if body.Analysis == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
@@ -44,7 +44,6 @@ func BuildProposeChangePayload(highbayProposeChangeBody *string) (*highbay.Propo
 	}
 	v := &highbay.ProposeChangePayload{
 		ChangeID:         body.ChangeID,
-		Prompt:           body.Prompt,
 		StoryRefreshOpID: body.StoryRefreshOpID,
 	}
 	if body.Analysis != nil {
@@ -242,22 +241,18 @@ func BuildDraftOverridePayload(highbayDraftOverrideBody *string) (*highbay.Draft
 		}
 		err = json.Unmarshal([]byte(*highbayDraftOverrideBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"new_content\": \"Debitis dolorum.\",\n      \"prompt_id\": \"Occaecati praesentium fuga nulla explicabo cupiditate.\",\n      \"service_key\": \"b\",\n      \"target_kind\": \"compiled_rule\"\n   }'")
-		}
-		if !(body.TargetKind == "prompt_template" || body.TargetKind == "compiled_rule") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.target_kind", body.TargetKind, []any{"prompt_template", "compiled_rule"}))
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"new_content\": \"\U000e3901\",\n      \"prompt_id\": \"𦁪\",\n      \"service_key\": \"\U000904e7\"\n   }'")
 		}
 		if body.ServiceKey != nil {
-			if utf8.RuneCountInString(*body.ServiceKey) < 1 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-			}
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.service_key", *body.ServiceKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.prompt_id", body.PromptID, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.new_content", body.NewContent, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		if err != nil {
 			return nil, err
 		}
 	}
 	v := &highbay.DraftOverridePayload{
-		TargetKind: body.TargetKind,
 		ServiceKey: body.ServiceKey,
 		PromptID:   body.PromptID,
 		NewContent: body.NewContent,

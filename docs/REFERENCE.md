@@ -1572,11 +1572,12 @@ when the release binaries cannot be read.
 
 #### `propose_change`
 
-`POST /changes/propose`. **Input:** `change_id`, `prompt`,
-`story_refresh_op_id?`, `analysis`. **Output:** `ChangeCard`.
+`POST /changes/propose`. **Input:** `change_id`, `story_refresh_op_id?`,
+`analysis`. **Output:** `ChangeCard`.
 
 Saves the Architect's analysis of a request as a Change Card waiting for the
-user. Use a saved brief's `change_id` from [`begin_change`](#begin_change) or
+user, populating `ChangeCard.prompt` from the saved brief's words. Use a saved
+brief's `change_id` from [`begin_change`](#begin_change) or
 [`get_brief`](#get_brief). The operation returns `not_found` when the owner
 has no saved brief with that ID. Highbay runs no model to propose or revise, so these operations need no
 model key. The Architect reads [`highbay://golden-path`](#mcp-resources), drafts only
@@ -1614,7 +1615,7 @@ until a later revision completes the draft (see
 | --- | --- |
 | `conflict` (`409`) | `change_id` already has a card. |
 | `drafted_before_drop` (`409`) | The user dropped a build after `story_refresh_op_id` was evaluated; call `refresh_story` to remake and evaluate the draft from the project folder, then propose again. |
-| `unprocessable` (`422`) | `change_id` or `prompt` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted. |
+| `unprocessable` (`422`) | `change_id` is blank; the analysis breaks a rule that spans fields (message starting `invalid analysis:`, such as a question that repeats an option or names a `draft_option` that is not one of its `options`); `story_refresh_op_id` does not name the owner's current succeeded `refresh_story` operation (the message names `refresh_story`); or the project folder holds a `go.mod` and `story_refresh_op_id` is omitted. |
 
 Highbay cannot judge whether an analysis is complete or right; the user does
 that when confirming.
@@ -1852,6 +1853,7 @@ Builders use it to see the same design.
 | `not_found` (`404`) | No card has this `change_id`. |
 | `forbidden` (`403`) | The card belongs to another owner. |
 | `conflict` (`409`) | `request_revision` does not identify a saved design for the change. |
+| `unprocessable` (`422`) | `request_revision` was supplied without `change_id`. |
 
 #### `export_agreed_design_view`
 
@@ -2482,19 +2484,21 @@ or a change to generated contract files.
 
 #### `read_check_output`
 
-`POST /workspace/check/output`. **Input:** `op_id`, `cursor?`. **Output:**
-`CheckOutputPage` (`text`, `next_cursor`, `captured_bytes`,
+`POST /workspace/check/output`. **Input:** `op_id?`, `cursor?` (pass exactly
+one). **Output:** `CheckOutputPage` (`text`, `next_cursor`, `captured_bytes`,
 `dropped_bytes`).
 
-Returns one page, at most 16 KiB of valid UTF-8, of the output a
-`check_project` or `update_dependencies` operation captured. Omit `cursor`
-for the first page and pass `next_cursor` for the next; it is absent at the
-end. Each operation keeps at most 64 MiB; `dropped_bytes` counts the rest.
+Returns one page, at most 16 KiB of valid UTF-8, of the output a check
+operation captured (`check_project`, `update_dependencies`, baseline checks,
+test-repair checks, or legacy-cleanup checks). Pass only `op_id` for the first
+page, and pass only `cursor` (using the previous page's `next_cursor`) for any
+later page; `next_cursor` is absent at the end. Each operation keeps at most
+64 MiB; `dropped_bytes` counts the rest.
 
 | Refusal | When |
 | --- | --- |
-| `not_found` (`404`) | No output exists for `op_id`. |
-| `unprocessable` (`422`) | The cursor is malformed or belongs to another operation. |
+| `not_found` (`404`) | No accessible output exists for the selected operation. |
+| `unprocessable` (`422`) | Both or neither of `op_id` and `cursor` were supplied, or the cursor is malformed or past the end of the captured output. |
 
 ### Architecture
 
@@ -2623,15 +2627,12 @@ server's restart. It is not durable history. A read changes and saves nothing.
 
 #### `draft_override`
 
-`POST /sandbox/draft`. **Input:** `target_kind` (`prompt_template` or
-`compiled_rule`), `service_key?`, `prompt_id?`, `new_content`. **Output:**
-`DraftOverrideResult`.
+`POST /sandbox/draft`. **Input:** `prompt_id`, `new_content`, `service_key?`.
+**Output:** `DraftOverrideResult` (`prompt_version`, `message`).
 
-Sends prompt text to the running live target. An accepted `prompt_template`
-draft answers `applied_in_store: true` with the `prompt_version` the target
-returned. A `compiled_rule` change is never applied and needs no target: it
-answers `applied_in_store: false` and `requires_rebuild: true`, with a
-`message` saying that the rule needs a Go rebuild and verification.
+Replaces a registered prompt template on the running live target and returns
+the `prompt_version` the target accepted along with an operator-facing status
+`message`.
 
 On a multi-service target, Highbay sends the draft to the service that
 registers `prompt_id`. `service_key` chooses the service; it is required only

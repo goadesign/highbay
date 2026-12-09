@@ -2949,3 +2949,86 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
     "Opening an unreplyable peer DM must not preselect Architect");
   assert.equal(agentsCtrl.state.channelDraft.replyTo, undefined);
 });
+
+test("check-output paging sends only op_id on first page, only cursor on continuation, and discards stale continuations", async () => {
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/workspace-adoption-controller.ts")],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+  });
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, { module, exports: module.exports });
+  const { createAdoptionController } = module.exports;
+
+  const opA = "a".repeat(32);
+  const opB = "b".repeat(32);
+  const calls = [];
+  let resolveSlowContinuation;
+  const responses = [
+    () => Promise.resolve({
+      ok: true,
+      result: { text: "page-1\n", next_cursor: "cur-a-2", captured_bytes: 21, dropped_bytes: 0 },
+    }),
+    () => Promise.resolve({
+      ok: true,
+      result: { text: "page-2\n", next_cursor: "cur-a-3", captured_bytes: 21, dropped_bytes: 0 },
+    }),
+    () => new Promise((resolve) => {
+      resolveSlowContinuation = resolve;
+    }),
+    () => Promise.resolve({
+      ok: true,
+      result: { text: "other-check\n", captured_bytes: 12, dropped_bytes: 0 },
+    }),
+  ];
+  const ctrl = createAdoptionController({
+    request: (op, payload) => {
+      calls.push({ op, payload: { ...payload }, keys: Object.keys(payload).sort() });
+      return responses.shift()();
+    },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+
+  ctrl.openOutput(opA, "Baseline check output");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls[0].op, "read_check_output");
+  assert.deepEqual(calls[0].keys, ["op_id"]);
+  assert.deepEqual(calls[0].payload, { op_id: opA });
+  assert.equal(ctrl.state.output.text, "page-1\n");
+  assert.equal(ctrl.state.output.nextCursor, "cur-a-2");
+
+  ctrl.loadMoreOutput();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(calls[1].op, "read_check_output");
+  assert.deepEqual(calls[1].keys, ["cursor"], "Continuation must send only cursor without op_id");
+  assert.deepEqual(calls[1].payload, { cursor: "cur-a-2" });
+  assert.equal(ctrl.state.output.text, "page-1\npage-2\n");
+  assert.equal(ctrl.state.output.nextCursor, "cur-a-3");
+
+  // Start a slow continuation for opA, then switch to opB before it resolves.
+  ctrl.loadMoreOutput();
+  assert.deepEqual(calls[2].keys, ["cursor"]);
+  assert.deepEqual(calls[2].payload, { cursor: "cur-a-3" });
+
+  ctrl.openOutput(opB, "Repair check output");
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(calls[3].keys, ["op_id"]);
+  assert.deepEqual(calls[3].payload, { op_id: opB });
+  assert.equal(ctrl.state.output.opID, opB);
+  assert.equal(ctrl.state.output.text, "other-check\n");
+
+  // Delayed continuation from opA must never overwrite opB.
+  resolveSlowContinuation({
+    ok: true,
+    result: { text: "stale-page-3\n", captured_bytes: 21, dropped_bytes: 0 },
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ctrl.state.output.opID, opB);
+  assert.equal(ctrl.state.output.text, "other-check\n");
+  assert.equal(ctrl.state.output.nextCursor, undefined);
+});

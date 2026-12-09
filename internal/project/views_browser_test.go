@@ -704,7 +704,6 @@ func proposeChange(t *testing.T, origin, credential, subject string) *genhighbay
 	require.NoError(t, begun.Body.Close())
 	payload := map[string]any{
 		"change_id": brief.ChangeID,
-		"prompt":    prompt,
 		"analysis": map[string]any{
 			"summary":     prompt,
 			"ambiguities": []any{},

@@ -129,7 +129,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 	brief, err := genhighbay.DecodeBegunChange(briefBody)
 	require.NoError(t, err)
 	require.NoError(t, begun.Body.Close())
-	payload := &genhighbay.ProposeChangePayload{ChangeID: brief.ChangeID, Prompt: "Keep refunds bounded", Analysis: &genhighbay.CP1Analysis{Summary: "Bound refunds", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, Examples: []*genhighbay.CP1AnalysisExample{{Scenario: "refund", InputSummary: "refund 10", ExpectedOutcome: "refund 10", VerificationKind: "deterministic"}}, PreservedBehaviors: []string{}}}
+	payload := &genhighbay.ProposeChangePayload{ChangeID: brief.ChangeID, Analysis: &genhighbay.CP1Analysis{Summary: "Bound refunds", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, Examples: []*genhighbay.CP1AnalysisExample{{Scenario: "refund", InputSummary: "refund 10", ExpectedOutcome: "refund 10", VerificationKind: "deterministic"}}, PreservedBehaviors: []string{}}}
 	raw, err := genhighbay.EncodeProposeChangePayload(payload)
 	require.NoError(t, err)
 	response := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/changes/propose", string(raw), string(guideRaw), true)
@@ -599,7 +599,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"confirm_intent", "POST", "/changes/confirm", confirm},
 		{"get_change", "GET", "/changes/change", ""},
 		{"preview_architecture", "POST", "/changes/preview", fmt.Sprintf(`{"change_id":"change","request_revision":%q}`, revision)},
-		{"draft_override", "POST", "/sandbox/draft", `{"target_kind":"compiled_rule","new_content":"bounded"}`},
+		{"draft_override", "POST", "/sandbox/draft", `{"prompt_id":"refunds.system","new_content":"bounded"}`},
 		{"start_live_target", "POST", "/live-target", fmt.Sprintf(`{"change_id":%q,"candidate_commit":%q}`, card.ChangeID, commit)},
 		{"stop_live_target", "DELETE", "/live-target?candidate_commit=" + commit, ""},
 		{"get_live_target", "GET", "/live-target", ""},

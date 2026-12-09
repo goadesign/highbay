@@ -645,10 +645,6 @@ const (
 	StatusNeedsConfirmation = "needs_confirmation"
 	// StatusConfirmed indicates CP1 is locked and ready for codegen/verification.
 	StatusConfirmed = "confirmed"
-	// TargetKindPromptTemplate identifies a 0-second target prompt override in CP3.
-	TargetKindPromptTemplate = "prompt_template"
-	// TargetKindCompiledRule identifies a compiled Go business rule that cannot be overridden via prompt store.
-	TargetKindCompiledRule = "compiled_rule"
 )
 
 // WithPrincipal returns a child context carrying the authenticated Principal.
@@ -1011,8 +1007,8 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	if err := genhighbay.ValidateProposeChangePayloadValue(p); err != nil {
 		return nil, genhighbay.MakeUnprocessable(err)
 	}
-	if strings.TrimSpace(p.ChangeID) == "" || strings.TrimSpace(p.Prompt) == "" {
-		return nil, genhighbay.MakeUnprocessable(errors.New("change_id and prompt are required"))
+	if strings.TrimSpace(p.ChangeID) == "" {
+		return nil, genhighbay.MakeUnprocessable(errors.New("change_id is required"))
 	}
 	brief, found, err := c.lookupOwnedBrief(principal.ID, p.ChangeID)
 	if err != nil {
@@ -1060,7 +1056,7 @@ func (c *ControlPlane) ProposeChange(ctx context.Context, p *genhighbay.ProposeC
 	card := &genhighbay.ChangeCard{
 		ChangeID:           p.ChangeID,
 		Status:             status,
-		Prompt:             p.Prompt,
+		Prompt:             brief.Brief,
 		Summary:            p.Analysis.Summary,
 		Ambiguities:        ambiguities,
 		Examples:           examples,
@@ -1359,48 +1355,22 @@ func (c *ControlPlane) PreviewArchitecture(ctx context.Context, p *genhighbay.Pr
 	}, nil
 }
 
-// DraftOverride sends a prompt template to the live target start_live_target
-// runs when target_kind is "prompt_template", or refuses to mask a compiled
-// Go business rule when target_kind is "compiled_rule". Highbay changes prompts
-// only in a live target it built and started itself, so a prompt template
-// with no live target running is refused with no_live_target, which names
-// start_live_target as the step that enables it.
+// DraftOverride replaces a prompt template on the live target Highbay started
+// and returns the accepted version. A caller without a running target receives
+// no_live_target, with the step to start one.
 func (c *ControlPlane) DraftOverride(ctx context.Context, p *genhighbay.DraftOverridePayload) (*genhighbay.DraftOverrideResult, error) {
 	if _, ok := PrincipalFromContext(ctx); !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
-	if p == nil {
-		return nil, errors.New("draft override payload is required")
+	serviceKey := ""
+	if p.ServiceKey != nil {
+		serviceKey = strings.TrimSpace(*p.ServiceKey)
 	}
-	switch p.TargetKind {
-	case TargetKindCompiledRule:
-		return &genhighbay.DraftOverrideResult{
-			AppliedInStore:  false,
-			RequiresRebuild: true,
-			Message:         "Compiled Go business rule cannot be overridden in prompt.Store; requires Go rebuild and CP4 verification.",
-		}, nil
-	case TargetKindPromptTemplate:
-		if p.PromptID == nil || strings.TrimSpace(*p.PromptID) == "" {
-			return nil, errors.New("prompt_id is required when target_kind is prompt_template")
-		}
-		if strings.TrimSpace(p.NewContent) == "" {
-			return nil, errors.New("new_content is required when target_kind is prompt_template")
-		}
-		serviceKey := ""
-		if p.ServiceKey != nil {
-			serviceKey = strings.TrimSpace(*p.ServiceKey)
-			if serviceKey == "" {
-				return nil, genhighbay.MakeInvalidPrompt(errors.New("service_key must not be blank when provided; omit service_key to auto-route unique prompts"))
-			}
-		}
-		lt, err := c.boundLive()
-		if err != nil {
-			return nil, err
-		}
-		return c.draftLive(ctx, lt, serviceKey, strings.TrimSpace(*p.PromptID), p.NewContent)
-	default:
-		return nil, fmt.Errorf("unsupported target_kind %q", p.TargetKind)
+	lt, err := c.boundLive()
+	if err != nil {
+		return nil, err
 	}
+	return c.draftLive(ctx, lt, serviceKey, strings.TrimSpace(p.PromptID), p.NewContent)
 }
 
 // Diff compares two Goa design sources and go.mod snapshots and returns the

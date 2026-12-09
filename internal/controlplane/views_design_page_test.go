@@ -52,8 +52,8 @@ func TestViewsPageWalksEvaluatedPaths(t *testing.T) {
 		tick(0, refused.BranchLabel, nil, first), tick(1, refused.BranchLabel, nil, &refused),
 	}
 	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "walk", evaluation)
-	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "walk-rollback", Prompt: "Check two signals before rolling back.",
+	card, err := proposeWithBriefFixture(t, cp, guide, "Check two signals before rolling back.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "walk-rollback",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
@@ -115,8 +115,8 @@ func TestViewsPageReadsExactContracts(t *testing.T) {
 		"docs/design/intake.md":       "## Purpose\n\nCollect incident reports.\n\n## Failed reports\n\nReject a report without an incident ID.",
 	}
 	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "agreed", evaluation, authored)
-	first, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "incident", Prompt: "Record incidents.", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	first, err := proposeWithBriefFixture(t, cp, guide, "Record incidents.", &genhighbay.ProposeChangePayload{
+		ChangeID: "incident", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
 	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
@@ -251,8 +251,8 @@ func TestViewsPageKeepsDocumentEdits(t *testing.T) {
 	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("d", 32), "editable", evaluation, map[string]string{
 		file: "## Delivery updates\n\nNotify the customer after 5 minutes.\n\n" + generated,
 	})
-	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "delivery", Prompt: "Explain when a customer gets an update.",
+	card, err := proposeWithBriefFixture(t, cp, guide, "Explain when a customer gets an update.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "delivery",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
@@ -546,8 +546,8 @@ func TestViewsPageDesignDocsAndContractsDetails(t *testing.T) {
 		"docs/design/decisions/gate.md": "# Gate ADR\n\nRequire responder sign-off.\n",
 	}
 	op := seedStudioAuthoredRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "docs-contracts", evaluation, authored)
-	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "docs-contracts", Prompt: "Verify docs and contracts UX.", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	card, err := proposeWithBriefFixture(t, cp, guide, "Verify docs and contracts UX.", &genhighbay.ProposeChangePayload{
+		ChangeID: "docs-contracts", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
 	ps := startPageServer(t, cp)

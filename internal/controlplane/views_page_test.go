@@ -26,8 +26,8 @@ func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
 	design := baseStudioSystemEval()
 	design.Decisions = nil
 	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "approval", design)
-	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-approval", Prompt: "Require an unexpired approval before rollback.",
+	card, err := proposeWithBriefFixture(t, cp, guide, "Require an unexpired approval before rollback.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-approval",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
@@ -216,8 +216,8 @@ func TestViewsPageAgreesEarlyWithBuildChoices(t *testing.T) {
 		},
 	}
 	cp.storyRefreshMu.Unlock()
-	change, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "arrivals", Prompt: "Track late arrivals.",
+	change, err := proposeWithBriefFixture(t, cp, guide, "Track late arrivals.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "arrivals",
 		StoryRefreshOpID: new(operationID), Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
@@ -745,7 +745,6 @@ func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
 	ps.act("propose", func() {
 		_, propErr := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 			ChangeID:         changeID,
-			Prompt:           "Route delivery receipts.",
 			StoryRefreshOpID: new(operationID),
 			Analysis:         studioCP1Analysis(),
 		})
@@ -860,9 +859,8 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 	design.Decisions = nil
 	flowTitle := design.Flows[0].Title
 	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("c", 32), "callout-ux", design)
-	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, guide, "Require responder confirmation before production rollback.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-callout-ux",
-		Prompt:           "Require responder confirmation before production rollback.",
 		StoryRefreshOpID: &op,
 		Analysis:         studioCP1Analysis(),
 	})

@@ -6418,14 +6418,12 @@ func ValidateDiffResultTransport(value *DiffResultTransport) (err error) {
 
 // DraftOverridePayloadTransport stores JSON fields until they have been validated.
 type DraftOverridePayloadTransport struct {
-	// Override target kind (prompt_template or compiled_rule).
-	TargetKind *string `json:"target_kind"`
-	// Target service key when multiple services in a multi-binary live target
-	// expose prompt endpoints.
+	// Service that owns the prompt, required when more than one live service
+	// registers the same prompt ID.
 	ServiceKey *string `json:"service_key,omitempty"`
-	// Registered prompt identifier when target_kind is prompt_template.
-	PromptID *string `json:"prompt_id,omitempty"`
-	// Updated prompt template text or rule expression.
+	// Identifier of the registered prompt to update.
+	PromptID *string `json:"prompt_id"`
+	// Replacement text for the prompt template.
 	NewContent *string `json:"new_content"`
 }
 
@@ -6434,34 +6432,28 @@ func ValidateDraftOverridePayloadTransport(value *DraftOverridePayloadTransport)
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.TargetKind == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_kind", "body"))
+	if value.PromptID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
 	}
 	if value.NewContent == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("new_content", "body"))
 	}
-	if value.TargetKind != nil {
-		if !(*value.TargetKind == "prompt_template" || *value.TargetKind == "compiled_rule") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.target_kind", *value.TargetKind, []any{"prompt_template", "compiled_rule"}))
-		}
-	}
 	if value.ServiceKey != nil {
-		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.service_key", *value.ServiceKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if value.PromptID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.prompt_id", *value.PromptID, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if value.NewContent != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.new_content", *value.NewContent, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	return err
 }
 
 // DraftOverrideResultTransport stores JSON fields until they have been validated.
 type DraftOverrideResultTransport struct {
-	// True when the live target saved the prompt text in its prompt store for 0s
-	// reload.
-	AppliedInStore *bool `json:"applied_in_store"`
-	// True when the change modifies a compiled Go business rule.
-	RequiresRebuild *bool `json:"requires_rebuild"`
 	// Version of the accepted prompt text, as the live target returned it.
-	PromptVersion *string `json:"prompt_version,omitempty"`
+	PromptVersion *string `json:"prompt_version"`
 	// Operator-facing status explanation.
 	Message *string `json:"message"`
 }
@@ -6471,11 +6463,8 @@ func ValidateDraftOverrideResultTransport(value *DraftOverrideResultTransport) (
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.AppliedInStore == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("applied_in_store", "body"))
-	}
-	if value.RequiresRebuild == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("requires_rebuild", "body"))
+	if value.PromptVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_version", "body"))
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
@@ -18195,14 +18184,11 @@ func ValidateProposeChangePayloadCP1AnalysisTransport(value *ProposeChangePayloa
 type ProposeChangePayloadTransport struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID *string `json:"change_id"`
-	// The user's feature request in their terms, without adding capabilities,
-	// devices, or environment assumptions the user did not state.
-	Prompt *string `json:"prompt"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
 	// Required when the project folder holds a go.mod; Highbay reads no file.
 	StoryRefreshOpID *string `json:"story_refresh_op_id,omitempty"`
-	// Your analysis of prompt against the target's current design.
+	// Your analysis of the saved brief against the target's current design.
 	Analysis *ProposeChangePayloadCP1AnalysisTransport `json:"analysis"`
 }
 
@@ -18213,9 +18199,6 @@ func ValidateProposeChangePayloadTransport(value *ProposeChangePayloadTransport)
 	}
 	if value.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
 	}
 	if value.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
@@ -19974,9 +19957,9 @@ func ValidateProposeChangeResultUnverifiedApprovalTransport(value *ProposeChange
 
 // ReadCheckOutputPayloadTransport stores JSON fields until they have been validated.
 type ReadCheckOutputPayloadTransport struct {
-	// Operation identifier returned by check_project or update_dependencies.
-	OpID *string `json:"op_id"`
-	// Opaque next_cursor from the previous page; omit for the first page.
+	// Operation identifier from the check result, for the first page.
+	OpID *string `json:"op_id,omitempty"`
+	// The previous page's next_cursor, for any later page.
 	Cursor *string `json:"cursor,omitempty"`
 }
 
@@ -19985,9 +19968,7 @@ func ValidateReadCheckOutputPayloadTransport(value *ReadCheckOutputPayloadTransp
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.OpID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
-	}
+
 	return err
 }
 
@@ -36385,9 +36366,8 @@ func DecodeDraftOverridePayload(data []byte) (out *highbay.DraftOverridePayload,
 	}
 	{
 		out = &highbay.DraftOverridePayload{
-			TargetKind: *body.TargetKind,
 			ServiceKey: body.ServiceKey,
-			PromptID:   body.PromptID,
+			PromptID:   *body.PromptID,
 			NewContent: *body.NewContent,
 		}
 	}
@@ -36399,10 +36379,8 @@ func EncodeDraftOverrideResult(in *highbay.DraftOverrideResult) ([]byte, error) 
 	var body *DraftOverrideResultTransport
 	{
 		body = &DraftOverrideResultTransport{
-			AppliedInStore:  &in.AppliedInStore,
-			RequiresRebuild: &in.RequiresRebuild,
-			PromptVersion:   in.PromptVersion,
-			Message:         &in.Message,
+			PromptVersion: &in.PromptVersion,
+			Message:       &in.Message,
 		}
 	}
 	if err := ValidateDraftOverrideResultTransport(body); err != nil {
@@ -37747,7 +37725,6 @@ func DecodeProposeChangePayload(data []byte) (out *highbay.ProposeChangePayload,
 	{
 		out = &highbay.ProposeChangePayload{
 			ChangeID:         *body.ChangeID,
-			Prompt:           *body.Prompt,
 			StoryRefreshOpID: body.StoryRefreshOpID,
 		}
 		out.Analysis = decodeProposeChangePayloadCP1AnalysisTransportToCP1Analysis(body.Analysis)
@@ -37888,7 +37865,7 @@ func DecodeReadCheckOutputPayload(data []byte) (out *highbay.ReadCheckOutputPayl
 	}
 	{
 		out = &highbay.ReadCheckOutputPayload{
-			OpID:   *body.OpID,
+			OpID:   body.OpID,
 			Cursor: body.Cursor,
 		}
 	}

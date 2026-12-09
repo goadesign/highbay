@@ -36,9 +36,8 @@ func TestSkepticDefectRecheckBindsCurrentProposal(t *testing.T) {
 		})
 	}
 	op := refresh("1", "# Approval\nA late response can approve the rollback.\n")
-	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, guide, "An approval must expire before a rollback can run late.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-defect-recheck",
-		Prompt:           "An approval must expire before a rollback can run late.",
 		StoryRefreshOpID: &op,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -207,8 +206,8 @@ func TestSkepticReopensReviewWhenProposalContentReturns(t *testing.T) {
 	safe := baseStudioSystemEval()
 	safe.Decisions = nil
 	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "safe", safe)
-	original, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-restore-design", Prompt: "Require approval for rollback.",
+	original, err := proposeWithBriefFixture(t, cp, guide, "Require approval for rollback.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-restore-design",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
@@ -303,8 +302,8 @@ func TestSkepticLateReviewRetryRetainsOriginalEvidence(t *testing.T) {
 	design := baseStudioSystemEval()
 	design.Decisions = nil
 	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "approval", design)
-	first, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-late-observation", Prompt: "Review the rollback approval boundary.",
+	first, err := proposeWithBriefFixture(t, cp, guide, "Review the rollback approval boundary.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-late-observation",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
@@ -357,8 +356,8 @@ func TestSkepticReplaysTheSameReportAfterSummaryEdit(t *testing.T) {
 	design := baseStudioSystemEval()
 	design.Decisions = nil
 	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("a", 32), "approval", design)
-	first, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-summarized-review", Prompt: "Require approval before rollback.",
+	first, err := proposeWithBriefFixture(t, cp, guide, "Require approval before rollback.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-summarized-review",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)

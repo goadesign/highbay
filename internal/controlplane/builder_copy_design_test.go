@@ -216,8 +216,8 @@ func builderDesignBaseFixture(
 	require.NoError(t, err)
 	writeWorkspaceFiles(t, filepath.Join(workspace, draftFolderName), map[string]string{updateDesignFile: "package design\nvar A = 2\n"})
 	opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg", Prompt: "Keep refunds bounded", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
+	card, err := proposeWithBriefFixture(t, cp, guide, "Keep refunds bounded", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg", Analysis: refundAnalysis("Keep refunds bounded"), StoryRefreshOpID: &opID,
 	})
 	require.NoError(t, err)
 	user := asCaller("alice@example.com", CallerUser)

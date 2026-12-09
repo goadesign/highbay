@@ -140,7 +140,7 @@ export function createAdoptionController(host: AdoptionControllerHost) {
       droppedBytes: append ? state.output.droppedBytes : 0,
     };
     host.render();
-    const result = await host.request("read_check_output", cursor === undefined ? { op_id: opID } : { op_id: opID, cursor });
+    const result = await host.request("read_check_output", cursor === undefined ? { op_id: opID } : { cursor });
     if (seq !== outputSeq || state.output.opID !== opID || !state.output.open) return;
     if (!result.ok) {
       state.output = { ...state.output, loading: false, error: result.message };

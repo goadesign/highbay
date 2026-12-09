@@ -391,8 +391,8 @@ func TestRefreshReuseRequiresTheDraftAndTheList(t *testing.T) {
 	reused, err := cp.RefreshStory(owner)
 	require.NoError(t, err)
 	assert.Equal(t, opID, *reused.OpID)
-	_, err = proposeWithBriefFixture(t, cp, owner, &genhighbay.ProposeChangePayload{
-		ChangeID: "draft-only", Prompt: "Keep refunds bounded", StoryRefreshOpID: &opID,
+	_, err = proposeWithBriefFixture(t, cp, owner, "Keep refunds bounded", &genhighbay.ProposeChangePayload{
+		ChangeID: "draft-only", StoryRefreshOpID: &opID,
 		Analysis: refundAnalysis("Keep refunds bounded"),
 	})
 	require.NoError(t, err)

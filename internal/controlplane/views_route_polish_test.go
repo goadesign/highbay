@@ -156,7 +156,6 @@ func TestViewsPageResetsScrollAcrossStageTransitions(t *testing.T) {
 	ps.act("propose", func() {
 		_, propErr := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 			ChangeID:         changeID,
-			Prompt:           "Route delivery receipts.",
 			StoryRefreshOpID: new(operationID),
 			Analysis:         studioCP1Analysis(),
 		})

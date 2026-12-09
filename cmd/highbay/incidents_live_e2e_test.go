@@ -161,7 +161,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	const words = "Summarize correlation evidence concisely before asking for rollback confirmation."
 	changeID := beginJourneyChange(t, stepContext(t, journeyQuickWait), client, words)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
-		ChangeID: changeID, Prompt: words,
+		ChangeID:         changeID,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Keep canary rollback confirmation rules unchanged while tightening Incident Commander summaries.",
@@ -210,9 +210,8 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	const text = "You are the Incident Commander agent. Summarize correlation findings in one sentence and never roll back without confirmation."
 	serviceKey := "commander"
 	args, err = genhighbay.EncodeDraftOverridePayload(&genhighbay.DraftOverridePayload{
-		TargetKind: controlplane.TargetKindPromptTemplate,
 		ServiceKey: &serviceKey,
-		PromptID:   new(incidentsSystemPrompt),
+		PromptID:   incidentsSystemPrompt,
 		NewContent: text,
 	})
 	require.NoError(t, err)
@@ -220,10 +219,7 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	drafted, err := genhighbay.DecodeDraftOverrideResult(trustedSuiteCall(t, stepContext(t, journeyQuickWait), client, "draft_override", args))
 	t.Logf("draft override: %s", time.Since(phaseStart))
 	require.NoError(t, err)
-	assert.True(t, drafted.AppliedInStore)
-	assert.False(t, drafted.RequiresRebuild)
-	require.NotNil(t, drafted.PromptVersion)
-	assert.Equal(t, prompt.VersionFromTemplate(text), *drafted.PromptVersion,
+	assert.Equal(t, prompt.VersionFromTemplate(text), drafted.PromptVersion,
 		"the Incidents live copy accepted the exact drafted prompt text")
 	assert.Contains(t, drafted.Message, head)
 
@@ -275,9 +271,8 @@ func incidentsDraftRefusal(t *testing.T, ctx context.Context, client *genmcphigh
 	t.Helper()
 	serviceKey := "commander"
 	args, err := genhighbay.EncodeDraftOverridePayload(&genhighbay.DraftOverridePayload{
-		TargetKind: controlplane.TargetKindPromptTemplate,
 		ServiceKey: &serviceKey,
-		PromptID:   &promptID,
+		PromptID:   promptID,
 		NewContent: text,
 	})
 	require.NoError(t, err)

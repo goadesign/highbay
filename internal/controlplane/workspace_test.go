@@ -1149,8 +1149,8 @@ func TestInitProjectUsesSavedSourceToProtectAnExistingProject(t *testing.T) {
 				// Initialization must still protect that saved input.
 				saveDraftSourceCardFixture(t, cp, "chg", map[string]string{"design/design.go": "package design\n"})
 			} else {
-				_, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{
-					ChangeID: "chg", Prompt: "Create a shop.", Analysis: refundAnalysis("Create a shop."),
+				_, err := proposeWithBriefFixture(t, cp, alice, "Create a shop.", &genhighbay.ProposeChangePayload{
+					ChangeID: "chg", Analysis: refundAnalysis("Create a shop."),
 				})
 				require.NoError(t, err)
 			}
@@ -1361,8 +1361,8 @@ func TestCP1WorkspaceDesignSourceProvenanceAcrossProposeReviseAndReopen(t *testi
 	writeWorkspaceFiles(t, project, files)
 	first := newControlPlane(t, opts)
 	refreshed := seedArchitectureRefreshForTest(t, first, guide, "orders")
-	card, err := proposeWithBriefFixture(t, first, guide, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-workspace-origin", Prompt: "Route refunds under $50 automatically.",
+	card, err := proposeWithBriefFixture(t, first, guide, "Route refunds under $50 automatically.", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-workspace-origin",
 		Analysis: refundAnalysis("Route refunds under $50 automatically."), StoryRefreshOpID: refreshed.OpID,
 	})
 	require.NoError(t, err)

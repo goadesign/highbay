@@ -123,9 +123,8 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 
 	promptID := "triage"
 	_, err = cp.DraftOverride(user, &genhighbay.DraftOverridePayload{
-		TargetKind: TargetKindPromptTemplate,
 		ServiceKey: &svcKey,
-		PromptID:   &promptID,
+		PromptID:   promptID,
 		NewContent: "updated prompt",
 	})
 	require.ErrorAs(t, err, &svcErr)

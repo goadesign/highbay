@@ -201,7 +201,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	assert.Equal(t, "Show active incidents.", opened.Brief)
 	assert.Nil(t, opened.RepositoryScope)
 	_, err = cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
-		ChangeID: attached.ChangeID, Prompt: opened.Brief, Analysis: refundAnalysis(opened.Brief),
+		ChangeID: attached.ChangeID, Analysis: refundAnalysis(opened.Brief),
 	})
 	require.ErrorContains(t, err, "choose the service")
 	pending, err := client.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: attached.ChangeID})

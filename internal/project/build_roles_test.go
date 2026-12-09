@@ -309,7 +309,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Read highbay://golden-path for deciding what to ask, what to assume, and what the team resolves",
 			"Read highbay://model-diagram-writing before authoring a C4 design.",
 			"call begin_change with the person's exact words, then open its returned change with get_brief",
-			"call init_project with dir \".\" and no module path unless the user gave one",
+			"call init_project to initialize the project folder in place. If the user gave a module path, pass the module path and set dir to \".\".",
 			"Call update_draft before each new change",
 			"Work only in the draft folder returned by update_draft or refresh_story",
 			"Never edit the project folder or copy design files between it and the draft",

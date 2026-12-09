@@ -32,6 +32,9 @@ func (c *ControlPlane) GetStudioSnapshot(
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
+	if p != nil && p.ChangeID == nil && p.RequestRevision != nil {
+		return nil, genhighbay.MakeUnprocessable(errors.New("reading request_revision requires change_id"))
+	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.get_studio_snapshot")
 	defer span.End()
 

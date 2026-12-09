@@ -199,7 +199,6 @@ var _ = Service("shop", func() {
 		require.NoError(t, err)
 		card, err := cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{
 			ChangeID:         brief.ChangeID,
-			Prompt:           "Add coupon validation",
 			StoryRefreshOpID: refresh.OpID,
 			Analysis: &genhighbay.CP1Analysis{
 				Summary:     "Add coupon validation.",
