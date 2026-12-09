@@ -114,9 +114,12 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.NoError(t, err)
 	require.NotEmpty(t, snapshot.ModelJSON)
 	require.Len(t, snapshot.Decisions, 1)
-	_, err = j.user.AnswerDecision(ctx, &genhighbay.AnswerDecisionPayload{
-		ChangeID: change, RequestRevision: revision, DecisionKey: snapshot.Decisions[0].Key,
-		Answer: genhighbay.NewDecisionChoiceSelectedOption("Routed"),
+	_, err = j.user.AnswerDecisions(ctx, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: change, RequestRevision: revision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: snapshot.Decisions[0].Key,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Routed"),
+		}},
 	})
 	require.NoError(t, err)
 
@@ -145,9 +148,12 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "revise_change", args))
 	require.NoError(t, err)
 	require.NotEqual(t, revision, revised.RequestRevision)
-	_, err = j.user.AnswerDecision(ctx, &genhighbay.AnswerDecisionPayload{
-		ChangeID: change, RequestRevision: revised.RequestRevision, DecisionKey: snapshot.Decisions[0].Key,
-		Answer: genhighbay.NewDecisionChoiceSelectedOption("Routed"),
+	_, err = j.user.AnswerDecisions(ctx, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: change, RequestRevision: revised.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: snapshot.Decisions[0].Key,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Routed"),
+		}},
 	})
 	require.NoError(t, err)
 	j.reviewStudioJourney(t, revised.RequestRevision)

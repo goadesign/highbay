@@ -175,11 +175,13 @@ func TestIncidentsLiveCopyAppliesADraftThroughTheProjectServer(t *testing.T) {
 	require.NoError(t, err)
 
 	userCtx := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "operator@example.com", CallerID: "user", Kind: controlplane.CallerUser})
-	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
-		DecisionKey:     "rollback_gate",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Always require on-call confirmation before rollback"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "rollback_gate",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Always require on-call confirmation before rollback"),
+		}},
 	})
 	require.NoError(t, err)
 

@@ -3313,7 +3313,6 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     designAddress: addr,
     onNavigate: () => {},
     onDecision: () => {},
-    onAnswer: () => {},
     onAnswerBatch: () => {},
     replacingBuild: false,
     onCorrect: () => {},
@@ -3331,40 +3330,43 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.equal(proposalHtml.includes('class="ui-badge">Answer<'), false,
     "Answer control must not be a static unclickable Badge");
 
-  // 3b. Answering a flow decision or ambiguity inside ProposalView passes nextAfterAnswer through to onAnswer.
+  // 3b. A single answer reaches the batch callback with its next question.
   const recordedAnswers = [];
   capturedQuestionCards.length = 0;
   const q1Html = renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q1",
-    onAnswer: (...args) => recordedAnswers.push(args),
+    onAnswerBatch: (...args) => recordedAnswers.push(args),
   }));
   assert.ok(q1Html.includes("First question?"), "question screen renders active decision prompt");
   assert.equal(capturedQuestionCards.length, 1, "expected one QuestionCard mounted for q1");
-  capturedQuestionCards[0].onAnswer({ kind: "option", value: "Yes" });
-  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[0])), ["q1", { kind: "option", value: "Yes" }, true, "q2"]);
+  capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "Yes" });
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[0])), [
+    { kind: "flow", submissions: [{ decision_key: "q1", answer: { type: "selected_option", value: "Yes" } }] }, "q2",
+  ]);
 
   capturedQuestionCards.length = 0;
   renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q2",
     questionsToAnswer: new Set(["q1", "q2"]),
-    onAnswer: (...args) => recordedAnswers.push(args),
+    onAnswerBatch: (...args) => recordedAnswers.push(args),
   }));
-  capturedQuestionCards[0].onAnswer({ kind: "option", value: "No" });
-  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[1])), ["q2", { kind: "option", value: "No" }, true, "q1"]);
+  capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "No" });
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[1])), [
+    { kind: "flow", submissions: [{ decision_key: "q2", answer: { type: "selected_option", value: "No" } }] }, "q1",
+  ]);
 
   capturedQuestionCards.length = 0;
   renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q2",
     questionsToAnswer: new Set(["q2"]),
-    onAnswer: (...args) => recordedAnswers.push(args),
+    onAnswerBatch: (...args) => recordedAnswers.push(args),
   }));
-  capturedQuestionCards[0].onAnswer({ kind: "option", value: "No" });
-  assert.equal(recordedAnswers[2][0], "q2");
-  assert.equal(recordedAnswers[2][2], true);
-  assert.equal(recordedAnswers[2][3], undefined);
+  capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "No" });
+  assert.equal(recordedAnswers[2][0].submissions[0].decision_key, "q2");
+  assert.equal(recordedAnswers[2][1], undefined);
 
   capturedQuestionCards.length = 0;
   renderToStaticMarkup(React.createElement(ProposalView, {
@@ -3375,10 +3377,10 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     },
     decisionKey: "amb-1",
     questionsToAnswer: new Set(["q1", "amb-1"]),
-    onAnswer: (...args) => recordedAnswers.push(args),
+    onAnswerBatch: (...args) => recordedAnswers.push(args),
   }));
-  capturedQuestionCards[0].onAnswer({ kind: "option", value: "US" });
-  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[3])), ["amb-1", { kind: "option", value: "US" }, false, "q1"]);
+  capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "US" });
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[3])), [{ kind: "ambiguity", answers: { "amb-1": "US" } }, "q1"]);
 
   // 3c. WorkspaceStageBody routes afterAnswer to the next unanswered decision when present, and back to overview when undefined.
   const noop = () => {};
@@ -3504,8 +3506,15 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     onRender: noop,
     onUpdateBuild: noop,
   });
-  stageEl.props.onAnswer("q1", { kind: "option", value: "Yes" }, true, "q2");
-  stageEl.props.onAnswer("q2", { kind: "option", value: "No" }, true, undefined);
+  const firstChoice = { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } };
+  const secondChoice = { decision_key: "q2", answer: { type: "selected_option", value: "No" } };
+  stageEl.props.onAnswerBatch({ kind: "flow", submissions: [firstChoice] }, "q2");
+  stageEl.props.onAnswerBatch({ kind: "flow", submissions: [secondChoice] });
+  assert.equal(proposalUpdates[0].op, "answer_decisions");
+  assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[0].body)), {
+    change_id: "chg-1", request_revision: "rev-1", answers: [firstChoice],
+  });
+  assert.equal(proposalUpdates[1].op, "answer_decisions");
   assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[0].afterAddress)), { kind: "change", id: "chg-1", proposal: { revision: "rev-1", decision: "q2" } });
   assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[1].afterAddress)), { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } });
 });
@@ -4482,7 +4491,6 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
     onNavigate: () => {},
     onDecision: () => {},
-    onAnswer: () => {},
     onAnswerBatch: () => {},
     replacingBuild: false,
     onCorrect: () => {},

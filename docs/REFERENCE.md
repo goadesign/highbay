@@ -26,7 +26,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Area** | A group of business rules inside one service. A Story declares it with `Area` and places it in a service with `InContainer`. |
 | **Flow** | One causal path through a Story. It starts with one `Trigger` and continues with `Happens` and `Reaction` steps linked by `After` and `When`. It can declare branches. A flow is *finished* when it has exactly one trigger, at least one trunk step marked `AsOutcome()`, every branch has steps and an outcome, and every step is reachable from the trigger. Each finished flow requires one test. It can still have open Decisions. |
 | **Example** | A concrete case declared on a flow with `Example`: its `Input`, optional `StepValue`s, the `Expect`ed outcome and its `Kind` (`deterministic` or `model_judged`). |
-| **Decision** | An open choice declared on a flow or step. Each finalized option states what the person authorizes in `Commitment(...)` and declares its structural changes or `NoStructuralChange()`. [`answer_decision`](#answer_decision) binds the answer to the revision they saw. |
+| **Decision** | An open choice declared on a flow or step. Each finalized option states what the person authorizes in `Commitment(...)` and declares its structural changes or `NoStructuralChange()`. [`answer_decisions`](#answer_decisions) binds answers to the revision the person read. |
 | **Review note** | The Skeptic's original observation on a specified proposal. A defect requires a passed recheck. A required domain choice needs a linked Decision. Dissent and passed checks are part of the record. |
 | **Change Card** | The saved record of one change: the request, the Architect's summary, examples, preserved behaviors, the design and Story it was made from, the user's Decision answers, review notes and any approval. |
 | **`request_revision`** | The SHA-256 hex digest of a Change Card's content, including its design source and Story. Previews, builds, verification runs and approvals name the revision they are for, so editing the agreed answers or examples, or adopting another revision, leaves them attached to the earlier revision. |
@@ -1016,7 +1016,7 @@ all act for that owner.
 | [`confirm_intent`](#confirm_intent) | ✓ | | | | | | MCP tool and HTTP |
 | [`decline_revision`](#decline_revision) | ✓ | | | | | | MCP tool and HTTP |
 | [`get_studio_snapshot`](#get_studio_snapshot) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
-| [`answer_decision`](#answer_decision) | ✓ | | | | | | HTTP |
+| [`answer_decisions`](#answer_decisions) | ✓ | | | | | | HTTP |
 | [`submit_design_review`](#submit_design_review) | | | ✓ | | | | MCP tool and HTTP |
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
 | [`write_baseline_layout`](#write_baseline_layout) | ✓ | | | | | | HTTP |
@@ -1715,7 +1715,7 @@ Decision answers:
   A confirmed answer whose verified changes a later revision undid becomes
   `superseded`; `superseded_by` names the Decision whose changes undid them,
   or `intervening_edit`. See
-  [`answer_decision`](#answer_decision).
+  [`answer_decisions`](#answer_decisions).
 
 | Refusal | When |
 | --- | --- |
@@ -1847,7 +1847,7 @@ Builders use it to see the same design.
 | `stale` | `true` when the draft's latest evaluation failed and the snapshot shows the last design that evaluated. A `compile_error` diagnostic then carries the failure. |
 | `diagnostics` | The evaluation's [diagnostics](#design-evaluation) (`code`, `file?`, `line?`, `flow_key?`, `target_key?`, `message`). |
 | `areas`, `flows`, `decisions` | The Story's Areas, causal flows, examples, and Decisions. Both trunk and branch steps include their declared `assumptions` in order. Each finalized Decision option can declare a `commitment` and separate structural `deltas`. |
-| `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decision`](#answer_decision)). |
+| `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decisions`](#answer_decisions)). |
 | `skeptic_status`, `skeptic_findings` | The Skeptic's review of this revision; always `did_not_run` and empty for `repository_head`. |
 | `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
 | `trace_ticks` | The step-through moments of each flow, branch and example: the steps that fire together, with the container, relationships, contract and example value each one uses. |
@@ -1880,10 +1880,15 @@ exports require a flow or branch view.
 | `unprocessable` (`422`) | The requested view or presentation is unavailable on the agreement. |
 | `unavailable` (`503`) | The renderer could not complete the picture. Chrome or Chromium must be available to the server. The design source can still be opened. |
 
-#### `answer_decision`
+<a id="answer_decision"></a>
 
-`POST /changes/{change_id}/decisions/answer`, the user only. Pass the
-`change_id`, `request_revision` on screen, `decision_key`, and one answer.
+#### `answer_decisions`
+
+`POST /changes/{change_id}/decisions/answers`, the user only. Pass the
+`change_id`, the `request_revision` on screen, and one or more entries in
+`answers`. Each entry pairs a distinct `decision_key` with an `answer`.
+Highbay checks every entry against that revision before saving the answers
+together and notifying the Architect when work is needed.
 
 - `{"type":"selected_option","value":"Require approval"}` selects the option
   with that exact label on the revision and authorizes its declared commitment.
@@ -1904,7 +1909,7 @@ commitment, the person chooses again.
 | `not_found` (`404`) | No card or evaluated Decision has the given identifiers. |
 | `forbidden` (`403`) | The card belongs to another owner. |
 | `conflict` (`409`) | `request_revision` no longer identifies the current design. |
-| `unprocessable` (`422`) | The label selects no option, or it selects a finalized option that has no declared commitment. |
+| `unprocessable` (`422`) | A Decision key is repeated, the label selects no option, or a finalized option has no declared commitment. |
 
 #### Design updates
 

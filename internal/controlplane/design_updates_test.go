@@ -244,14 +244,17 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, edit.UpdateID, work.UpdateID)
 
-	answer := &genhighbay.AnswerDecisionPayload{
-		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, DecisionKey: decision,
-		Answer: genhighbay.NewDecisionChoiceCustomAnswer(words),
+	answer := &genhighbay.AnswerDecisionsPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decision,
+			Answer:      genhighbay.NewDecisionChoiceCustomAnswer(words),
+		}},
 	}
-	snapshot, err := cp.AnswerDecision(user, answer)
+	snapshot, err := cp.AnswerDecisions(user, answer)
 	require.NoError(t, err)
 	assert.Nil(t, findAnswerByKey(snapshot.DecisionAnswers, decision))
-	_, err = cp.AnswerDecision(user, answer)
+	_, err = cp.AnswerDecisions(user, answer)
 	require.NoError(t, err)
 	saved, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
@@ -320,8 +323,8 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 
 	const reply = "Also notify the requester's supervisor."
 	answer.RequestRevision = applied.RequestRevision
-	answer.Answer = genhighbay.NewDecisionChoiceCustomAnswer(reply)
-	_, err = cp.AnswerDecision(user, answer)
+	answer.Answers[0].Answer = genhighbay.NewDecisionChoiceCustomAnswer(reply)
+	_, err = cp.AnswerDecisions(user, answer)
 	require.NoError(t, err)
 	assignment, err = cp.TakeDesignUpdate(guide, take)
 	require.NoError(t, err)
@@ -416,11 +419,13 @@ var _ = Story("starter", func() {
 	assert.Equal(t, decision, q0.DecisionKey)
 
 	// Person answers in their own words: while queued for the Architect, nothing waits on the person.
-	_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        proposed.ChangeID,
 		RequestRevision: proposed.RequestRevision,
-		DecisionKey:     decision,
-		Answer:          genhighbay.NewDecisionChoiceCustomAnswer(words),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decision,
+			Answer:      genhighbay.NewDecisionChoiceCustomAnswer(words),
+		}},
 	})
 	require.NoError(t, err)
 	wsQueued, err := cp.GetWorkspace(user)
@@ -502,11 +507,13 @@ var _ = Story("starter", func() {
 
 	// Confirming the finalized NoStructuralChange option confirms immediately;
 	// with zero open questions or blockers left, the proposal is ready to walk or agree.
-	snapConfirmedChoice, err := cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+	snapConfirmedChoice, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.RequestRevision,
-		DecisionKey:     decision,
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decision,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+		}},
 	})
 	require.NoError(t, err)
 	ansConfirmed := findAnswerByKey(snapConfirmedChoice.DecisionAnswers, decision)
@@ -623,11 +630,13 @@ var _ = Story("starter", func() {
 	})
 	require.NoError(t, err)
 
-	_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        heldCard.ChangeID,
 		RequestRevision: heldCard.RequestRevision,
-		DecisionKey:     decision,
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decision,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+		}},
 	})
 	require.NoError(t, err)
 
@@ -887,11 +896,13 @@ var _ = Story("starter", func() {
 	})
 	require.NoError(t, err)
 
-	_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        followCard.ChangeID,
 		RequestRevision: followCard.RequestRevision,
-		DecisionKey:     decision,
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decision,
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Both teams"),
+		}},
 	})
 	require.NoError(t, err)
 
@@ -964,9 +975,12 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+		_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-			DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Send alerts to team inbox."),
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: decisionKey,
+				Answer:      genhighbay.NewDecisionChoiceCustomAnswer("Send alerts to team inbox."),
+			}},
 		})
 		require.NoError(t, err)
 
@@ -1028,9 +1042,12 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 		})
 		require.NoError(t, err)
 
-		_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+		_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
-			DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Keep the dashboard banner with clear wording."),
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: decisionKey,
+				Answer:      genhighbay.NewDecisionChoiceCustomAnswer("Keep the dashboard banner with clear wording."),
+			}},
 		})
 		require.NoError(t, err)
 

@@ -1,4 +1,4 @@
-// This file tests System Studio Agreement gate invariants, AnswerDecision
+// This file tests System Studio Agreement gate invariants, AnswerDecisions
 // durability in the Design updates queue, unfinished draft Flow exemptions,
 // multi-service Day-2 Flow/Example coverage requirements, and cross-card
 // workspace refresh_story isolation.
@@ -38,7 +38,7 @@ func TestStudioSpecificationChangeNeedsExistingFinishedFlow(t *testing.T) {
 }
 
 // TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate verifies that:
-// (1) AnswerDecision saves the revision-bound choice in Design updates
+// (1) AnswerDecisions saves the revision-bound choice in Design updates
 // and saves nothing on a stale request_revision conflict;
 // (2) Unfinished draft Flows with unbound notes/decisions do not block Agreement
 // when another Flow is complete;
@@ -180,12 +180,14 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	require.NotNil(t, card.ProposedRevision)
 	proposedRev := card.ProposedRevision.RequestRevision
 
-	// Stale request_revision on AnswerDecision fails with conflict BEFORE sending any team message.
-	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	// Stale request_revision on AnswerDecisions fails with conflict BEFORE sending any team message.
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: "0000000000000000000000000000000000000000000000000000000000000000",
-		DecisionKey:     "draft_escalation_channel",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Voice call"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "draft_escalation_channel",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Voice call"),
+		}},
 	})
 	var svcErr *goa.ServiceError
 	require.ErrorAs(t, err, &svcErr)
@@ -194,11 +196,13 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 
 	// A valid answer is readable in the owner's queue. Cancel this exploratory
 	// update before exercising the independent Day-2 Agreement gate.
-	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: proposedRev,
-		DecisionKey:     "draft_escalation_channel",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Voice call"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "draft_escalation_channel",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Voice call"),
+		}},
 	})
 	require.NoError(t, err)
 	withAnswer, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})

@@ -747,17 +747,10 @@ type Service interface {
 	// Read definitions and references in the authored Go files of the exact design
 	// already open in the browser.
 	GetStudioSourceIndex(context.Context, *StudioSourceSelection) (res *StudioSourceIndex, err error)
-	// Save the person's answer to a Decision on the revision they read. A choice
-	// that needs design work enters Design updates in the same order as document
-	// edits. A choice with no structural change can confirm immediately on a
-	// proposal. Selecting an option authorizes its exact declared commitment. The
-	// answer carries forward while that commitment stays the same, and Agreement
-	// waits for independent checks of any structural changes.
-	AnswerDecision(context.Context, *AnswerDecisionPayload) (res *StudioSnapshot, err error)
-	// Save a batch of answers to Decisions on the revision the person read in one
-	// atomic write and Architect wake. Rejects duplicate decision keys, unknown
-	// decisions, invalid options, or a stale request_revision before persisting
-	// any answer.
+	// Save one or more answers to Decisions on the revision the person read.
+	// Validate every answer before writing the Change Card once. A selected option
+	// authorizes its declared commitment. Choices that need design work enter
+	// Design updates alongside document edits, and the Architect is notified once.
 	AnswerDecisions(context.Context, *AnswerDecisionsPayload) (res *StudioSnapshot, err error)
 	// Render one diagram from the owner's exact agreed revision, including an
 	// earlier agreement. Spatial views use the saved arrangement and flow views
@@ -823,7 +816,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [112]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decision", "answer_decisions", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [111]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -959,20 +952,6 @@ type AmbiguityQuestion struct {
 	// user who asks for more information than the question and options give.
 	// Absent when the guide sent none.
 	Explanation *string `json:"explanation,omitempty"`
-}
-
-// AnswerDecisionPayload is the payload type of the highbay service
-// answer_decision method.
-type AnswerDecisionPayload struct {
-	// Change Card identifier.
-	ChangeID string
-	// Exact proposal revision the person saw when answering.
-	RequestRevision string
-	// Answered Decision key.
-	DecisionKey string
-	// Select an option by its label or give the Architect an answer in the
-	// person's own words.
-	Answer DecisionChoice
 }
 
 // AnswerDecisionsPayload is the payload type of the highbay service
@@ -6869,68 +6848,6 @@ func validatejsonAmbiguityQuestionTransport(value *jsonAmbiguityQuestionTranspor
 	}
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
-	}
-	return err
-}
-
-// jsonAnswerDecisionPayloadTransport stores JSON fields until they have been validated.
-type jsonAnswerDecisionPayloadTransport struct {
-	// Change Card identifier.
-	ChangeID *string `json:"change_id"`
-	// Exact proposal revision the person saw when answering.
-	RequestRevision *string `json:"request_revision"`
-	// Answered Decision key.
-	DecisionKey *string `json:"decision_key"`
-	// Select an option by its label or give the Architect an answer in the
-	// person's own words.
-	Answer *jsonDecisionChoiceTransport `json:"answer"`
-}
-
-// validatejsonAnswerDecisionPayloadTransport checks decoded JSON before it becomes a service value.
-func validatejsonAnswerDecisionPayloadTransport(value *jsonAnswerDecisionPayloadTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.DecisionKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
-	}
-	if value.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
-	}
-	if value.ChangeID != nil {
-		if utf8.RuneCountInString(*value.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
-		}
-	}
-	if value.RequestRevision != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
-	}
-	if value.DecisionKey != nil {
-		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
-		}
-	}
-	if value.Answer != nil {
-
-		if err2 := value.Answer.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(value.Answer.Kind()) {
-			case "selected_option":
-				actual, _ := value.Answer.AsSelectedOption()
-				err = goa.MergeErrors(err, goa.ValidatePattern("body.answer.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-			case "custom_answer":
-				actual, _ := value.Answer.AsCustomAnswer()
-				err = goa.MergeErrors(err, goa.ValidatePattern("body.answer.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-			}
-		}
-
 	}
 	return err
 }
@@ -21671,35 +21588,6 @@ func validateAmbiguityQuestionOriginal(value *AmbiguityQuestion) (err error) {
 	return err
 }
 
-// validateAnswerDecisionPayloadOriginal checks the original typed value before JSON conversion.
-func validateAnswerDecisionPayloadOriginal(value *AnswerDecisionPayload) (err error) {
-	if value.Answer.Kind() == "" {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "value"))
-	}
-	if utf8.RuneCountInString(value.ChangeID) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
-	}
-	err = goa.MergeErrors(err, goa.ValidatePattern("value.request_revision", value.RequestRevision, "^[0-9a-f]{64}$"))
-	if utf8.RuneCountInString(value.DecisionKey) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.decision_key", value.DecisionKey, utf8.RuneCountInString(value.DecisionKey), 1, true))
-	}
-
-	if err2 := value.Answer.Validate(); err2 != nil {
-		err = goa.MergeErrors(err, err2)
-	} else {
-		switch string(value.Answer.Kind()) {
-		case "selected_option":
-			actual, _ := value.Answer.AsSelectedOption()
-			err = goa.MergeErrors(err, goa.ValidatePattern("value.answer.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		case "custom_answer":
-			actual, _ := value.Answer.AsCustomAnswer()
-			err = goa.MergeErrors(err, goa.ValidatePattern("value.answer.value", string(actual), "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		}
-	}
-
-	return err
-}
-
 // validateApproveAndMergePayloadOriginal checks the original typed value before JSON conversion.
 func validateApproveAndMergePayloadOriginal(value *ApproveAndMergePayload) (err error) {
 	if utf8.RuneCountInString(value.ChangeID) < 1 {
@@ -33851,147 +33739,6 @@ func DecodeAmbiguityQuestion(data []byte) (out *AmbiguityQuestion, err error) {
 		out.Options = make([]string, len(body.Options))
 		for i, val := range body.Options {
 			out.Options[i] = val
-		}
-	}
-	return out, nil
-}
-
-// EncodeAnswerDecisionPayload turns a service value into JSON using the field names in the Goa design.
-func EncodeAnswerDecisionPayload(in *AnswerDecisionPayload) ([]byte, error) {
-	if err := checkAnswerDecisionPayloadValue(in); err != nil {
-		return nil, fmt.Errorf("encode AnswerDecisionPayload JSON: %w", err)
-	}
-	if err := validateAnswerDecisionPayloadOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate AnswerDecisionPayload value: %w", err)
-	}
-	var body *jsonAnswerDecisionPayloadTransport
-	{
-		body = &jsonAnswerDecisionPayloadTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-			DecisionKey:     &in.DecisionKey,
-		}
-		var answerValue jsonDecisionChoiceTransport
-		switch string(in.Answer.Kind()) {
-		case "selected_option":
-			actual, _ := in.Answer.AsSelectedOption()
-			obj := jsonDecisionChoiceBranchSelectedOptionTransport(actual)
-
-			u := answerValue
-			u.SetSelectedOption((jsonDecisionChoiceBranchSelectedOptionTransport)(obj))
-			answerValue = u
-		case "custom_answer":
-			actual, _ := in.Answer.AsCustomAnswer()
-			obj := jsonDecisionChoiceBranchCustomAnswerTransport(actual)
-
-			u := answerValue
-			u.SetCustomAnswer((jsonDecisionChoiceBranchCustomAnswerTransport)(obj))
-			answerValue = u
-		}
-		body.Answer = &answerValue
-	}
-	if err := validatejsonAnswerDecisionPayloadTransport(body); err != nil {
-		return nil, fmt.Errorf("validate AnswerDecisionPayload JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode AnswerDecisionPayload JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateAnswerDecisionPayloadValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateAnswerDecisionPayloadValue(in *AnswerDecisionPayload) error {
-	if err := checkAnswerDecisionPayloadValue(in); err != nil {
-		return fmt.Errorf("validate AnswerDecisionPayload value: %w", err)
-	}
-	if err := validateAnswerDecisionPayloadOriginal(in); err != nil {
-		return fmt.Errorf("validate AnswerDecisionPayload value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "AnswerDecisionPayload")
-	}
-
-	var body *jsonAnswerDecisionPayloadTransport
-	{
-		body = &jsonAnswerDecisionPayloadTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-			DecisionKey:     &in.DecisionKey,
-		}
-		var answerValue jsonDecisionChoiceTransport
-		switch string(in.Answer.Kind()) {
-		case "selected_option":
-			actual, _ := in.Answer.AsSelectedOption()
-			obj := jsonDecisionChoiceBranchSelectedOptionTransport(actual)
-
-			u := answerValue
-			u.SetSelectedOption((jsonDecisionChoiceBranchSelectedOptionTransport)(obj))
-			answerValue = u
-		case "custom_answer":
-			actual, _ := in.Answer.AsCustomAnswer()
-			obj := jsonDecisionChoiceBranchCustomAnswerTransport(actual)
-
-			u := answerValue
-			u.SetCustomAnswer((jsonDecisionChoiceBranchCustomAnswerTransport)(obj))
-			answerValue = u
-		}
-		body.Answer = &answerValue
-	}
-	if err := validatejsonAnswerDecisionPayloadTransport(body); err != nil {
-		return fmt.Errorf("validate AnswerDecisionPayload value: %w", err)
-	}
-	return nil
-}
-
-// DecodeAnswerDecisionPayload checks JSON field names from the Goa design and returns a service value.
-func DecodeAnswerDecisionPayload(data []byte) (out *AnswerDecisionPayload, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode AnswerDecisionPayload JSON: %w", err)
-	}
-	if err := validateAnswerDecisionPayloadJSONValue("", root, ""); err != nil {
-		return out, fmt.Errorf("decode AnswerDecisionPayload JSON: %w", err)
-	}
-	var body *jsonAnswerDecisionPayloadTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode AnswerDecisionPayload JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode AnswerDecisionPayload JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode AnswerDecisionPayload JSON after first value: %w", err)
-	}
-	if err := validatejsonAnswerDecisionPayloadTransport(body); err != nil {
-		return out, fmt.Errorf("validate AnswerDecisionPayload JSON: %w", err)
-	}
-	{
-		out = &AnswerDecisionPayload{
-			ChangeID:        *body.ChangeID,
-			RequestRevision: *body.RequestRevision,
-			DecisionKey:     *body.DecisionKey,
-		}
-		switch string(body.Answer.Kind()) {
-		case "selected_option":
-			actual, _ := body.Answer.AsSelectedOption()
-			obj := DecisionChoiceBranchSelectedOption(actual)
-
-			u := out.Answer
-			u.SetSelectedOption((DecisionChoiceBranchSelectedOption)(obj))
-			out.Answer = u
-		case "custom_answer":
-			actual, _ := body.Answer.AsCustomAnswer()
-			obj := DecisionChoiceBranchCustomAnswer(actual)
-
-			u := out.Answer
-			u.SetCustomAnswer((DecisionChoiceBranchCustomAnswer)(obj))
-			out.Answer = u
 		}
 	}
 	return out, nil
@@ -79640,102 +79387,6 @@ func validateAmbiguityQuestionJSONValue2(path string, value any, description str
 	return nil
 }
 
-// validateAnswerDecisionPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateAnswerDecisionPayloadJSONValue(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "answer":
-			if err := validateAnswerDecisionPayloadJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Select an option by its label or give the Architect an answer in the person's own words.",
-			); err != nil {
-				return err
-			}
-		case "change_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Change Card identifier.",
-			); err != nil {
-				return err
-			}
-		case "decision_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Answered Decision key.",
-			); err != nil {
-				return err
-			}
-		case "request_revision":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact proposal revision the person saw when answering.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"answer",
-				"change_id",
-				"decision_key",
-				"request_revision",
-			})
-		}
-	}
-	return nil
-}
-
-// validateAnswerDecisionPayloadJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateAnswerDecisionPayloadJSONValue2(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	for key := range typed {
-		if key != "type" && key != "value" {
-			return unknownJSONFieldError(path, key, []string{"type", "value"})
-		}
-	}
-	discriminator, ok := typed["type"].(string)
-	if !ok {
-		return fmt.Errorf("%s: missing or invalid union discriminator", field)
-	}
-	branch, exists := typed["value"]
-	if !exists {
-		return fmt.Errorf("%s: missing union value", field)
-	}
-	switch discriminator {
-	case "selected_option":
-		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Exact label of the option on this proposal.")
-	case "custom_answer":
-		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "The person's answer in their own words.")
-	default:
-		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
-	}
-}
-
 // validateApproveAndMergePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateApproveAndMergePayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -89682,7 +89333,7 @@ func validateDecisionSubmissionJSONValue(path string, value any, description str
 	for _, key := range keys {
 		switch key {
 		case "answer":
-			if err := validateAnswerDecisionPayloadJSONValue2(
+			if err := validateDecisionSubmissionJSONValue2(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Select an option by its label or give the Architect an answer in the person's own words.",
 			); err != nil {
@@ -89703,6 +89354,42 @@ func validateDecisionSubmissionJSONValue(path string, value any, description str
 		}
 	}
 	return nil
+}
+
+// validateDecisionSubmissionJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateDecisionSubmissionJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "selected_option":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Exact label of the option on this proposal.")
+	case "custom_answer":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "The person's answer in their own words.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
 }
 
 // validateDeclineRevisionPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -105605,70 +105292,6 @@ func checkAmbiguityQuestionAmbiguityQuestionValue(in *AmbiguityQuestion, field s
 	return nil
 }
 
-// checkAnswerDecisionPayloadValue checks text and cycles before conversion.
-func checkAnswerDecisionPayloadValue(in *AnswerDecisionPayload) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkAnswerDecisionPayloadAnswerDecisionPayloadValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkAnswerDecisionPayloadAnswerDecisionPayloadValue checks one generated value on the active path.
-func checkAnswerDecisionPayloadAnswerDecisionPayloadValue(in *AnswerDecisionPayload, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.ChangeID)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
-		}
-		if !utf8.ValidString(string(in.RequestRevision)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
-		}
-		if !utf8.ValidString(string(in.DecisionKey)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "decision_key", false))
-		}
-		if branch1, ok := in.Answer.AsSelectedOption(); ok {
-			_ = branch1
-			if err := checkAnswerDecisionPayloadDecisionChoiceSelectedOptionValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "answer", false), "value", false), active); err != nil {
-				return err
-			}
-		}
-		if branch1, ok := in.Answer.AsCustomAnswer(); ok {
-			_ = branch1
-			if err := checkAnswerDecisionPayloadDecisionChoiceCustomAnswerValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "answer", false), "value", false), active); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// checkAnswerDecisionPayloadDecisionChoiceSelectedOptionValue checks one generated value on the active path.
-func checkAnswerDecisionPayloadDecisionChoiceSelectedOptionValue(in DecisionChoiceBranchSelectedOption, field string, active map[any]bool) error {
-	if !utf8.ValidString(string(in)) {
-		return fmt.Errorf("%s: invalid UTF-8", field)
-	}
-	return nil
-}
-
-// checkAnswerDecisionPayloadDecisionChoiceCustomAnswerValue checks one generated value on the active path.
-func checkAnswerDecisionPayloadDecisionChoiceCustomAnswerValue(in DecisionChoiceBranchCustomAnswer, field string, active map[any]bool) error {
-	if !utf8.ValidString(string(in)) {
-		return fmt.Errorf("%s: invalid UTF-8", field)
-	}
-	return nil
-}
-
 // checkApproveAndMergePayloadValue checks text and cycles before conversion.
 func checkApproveAndMergePayloadValue(in *ApproveAndMergePayload) error {
 	if in == nil {
@@ -110443,16 +110066,32 @@ func checkDecisionSubmissionDecisionSubmissionValue(in *DecisionSubmission, fiel
 		}
 		if branch1, ok := in.Answer.AsSelectedOption(); ok {
 			_ = branch1
-			if err := checkAnswerDecisionPayloadDecisionChoiceSelectedOptionValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "answer", false), "value", false), active); err != nil {
+			if err := checkDecisionSubmissionDecisionChoiceSelectedOptionValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "answer", false), "value", false), active); err != nil {
 				return err
 			}
 		}
 		if branch1, ok := in.Answer.AsCustomAnswer(); ok {
 			_ = branch1
-			if err := checkAnswerDecisionPayloadDecisionChoiceCustomAnswerValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "answer", false), "value", false), active); err != nil {
+			if err := checkDecisionSubmissionDecisionChoiceCustomAnswerValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "answer", false), "value", false), active); err != nil {
 				return err
 			}
 		}
+	}
+	return nil
+}
+
+// checkDecisionSubmissionDecisionChoiceSelectedOptionValue checks one generated value on the active path.
+func checkDecisionSubmissionDecisionChoiceSelectedOptionValue(in DecisionChoiceBranchSelectedOption, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
+// checkDecisionSubmissionDecisionChoiceCustomAnswerValue checks one generated value on the active path.
+func checkDecisionSubmissionDecisionChoiceCustomAnswerValue(in DecisionChoiceBranchCustomAnswer, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
 	}
 	return nil
 }

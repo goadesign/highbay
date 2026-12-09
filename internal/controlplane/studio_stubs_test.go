@@ -66,11 +66,13 @@ func TestStudioSnapshotAndStubRefusals(t *testing.T) {
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
 
 	// 4. Pre-Studio Change Card refusals and per-card layout persistence.
-	_, err = cp.AnswerDecision(user, &genhighbay.AnswerDecisionPayload{
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
-		DecisionKey:     "d1",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("opt1"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "d1",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("opt1"),
+		}},
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "not_found", svcErr.GoaErrorName())

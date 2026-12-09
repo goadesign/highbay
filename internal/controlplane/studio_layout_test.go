@@ -198,11 +198,13 @@ func TestStudioRepositoryHeadAndBaselineLayoutWrite(t *testing.T) {
 		if dec == nil || len(dec.Options) == 0 {
 			continue
 		}
-		_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+		_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 			ChangeID:        day2Card.ChangeID,
 			RequestRevision: day2Card.RequestRevision,
-			DecisionKey:     dec.Key,
-			Answer:          genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(dec.Options[0].Label)),
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: dec.Key,
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption(genhighbay.DecisionChoiceBranchSelectedOption(dec.Options[0].Label)),
+			}},
 		})
 		require.NoError(t, err)
 	}

@@ -223,7 +223,6 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"restore_design_revision":        {CallerUser},
 		"take_design_update":             {CallerGuide},
 		"report_design_update_attention": {CallerGuide},
-		"answer_decision":                {CallerUser},
 		"answer_decisions":               {CallerUser},
 		"export_agreed_design_view":      {CallerUser},
 		"submit_design_review":           {CallerSkeptic},

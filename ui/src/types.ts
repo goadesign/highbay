@@ -44,12 +44,6 @@ export interface AmbiguityQuestion {
   question: string;
 }
 
-export interface AnswerDecisionPayload {
-  answer: ({ "type": "selected_option"; "value": string } | { "type": "custom_answer"; "value": string });
-  decision_key: string;
-  request_revision: string;
-}
-
 export interface AnswerDecisionsRequestBody {
   answers: DecisionSubmission[];
   request_revision: string;
@@ -1780,8 +1774,6 @@ export type UndoDesignUpdateRequest = UndoDesignUpdateRequestBody & { "change_id
 
 export type RestoreDesignRevisionRequest = RestoreDesignRevisionRequestBody & { "change_id": string };
 
-export type AnswerDecisionRequest = AnswerDecisionPayload & { "change_id": string };
-
 export type AnswerDecisionsRequest = AnswerDecisionsRequestBody & { "change_id": string };
 
 export type DeclineRevisionRequest = DeclineRevisionPayload;
@@ -1883,7 +1875,6 @@ export interface Operations {
   resolve_design_update: { request: ResolveDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   undo_design_update: { request: UndoDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   restore_design_revision: { request: RestoreDesignRevisionRequest; result: DesignUpdate; failure: ServerError };
-  answer_decision: { request: AnswerDecisionRequest; result: StudioSnapshot; failure: ServerError };
   answer_decisions: { request: AnswerDecisionsRequest; result: StudioSnapshot; failure: ServerError };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCard; failure: ServerError };
   defer_proposal: { request: DeferProposalRequest; result: WorkspaceOverview; failure: ServerError };
@@ -2205,11 +2196,6 @@ function encodeUndoDesignUpdate(request: UndoDesignUpdateRequest): EncodedReques
 function encodeRestoreDesignRevision(request: RestoreDesignRevisionRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates/restore", body: JSON.stringify(payload) };
-}
-
-function encodeAnswerDecision(request: AnswerDecisionRequest): EncodedRequest {
-  const { change_id: _change_id, ...payload } = request;
-  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/decisions/answer", body: JSON.stringify(payload) };
 }
 
 function encodeAnswerDecisions(request: AnswerDecisionsRequest): EncodedRequest {
@@ -2547,10 +2533,6 @@ function decodeRestoreDesignRevisionFailure(_status: number, value: unknown): va
   return isServerError(value);
 }
 
-function decodeAnswerDecisionFailure(_status: number, value: unknown): value is Operations["answer_decision"]["failure"] {
-  return isServerError(value);
-}
-
 function decodeAnswerDecisionsFailure(_status: number, value: unknown): value is Operations["answer_decisions"]["failure"] {
   return isServerError(value);
 }
@@ -2662,7 +2644,6 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   resolve_design_update: { method: "POST", success: 200, encode: encodeResolveDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeResolveDesignUpdateFailure },
   undo_design_update: { method: "POST", success: 202, encode: encodeUndoDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeUndoDesignUpdateFailure },
   restore_design_revision: { method: "POST", success: 202, encode: encodeRestoreDesignRevision, decode: isDesignUpdate, decodeFailure: decodeRestoreDesignRevisionFailure },
-  answer_decision: { method: "POST", success: 200, encode: encodeAnswerDecision, decode: isStudioSnapshot, decodeFailure: decodeAnswerDecisionFailure },
   answer_decisions: { method: "POST", success: 200, encode: encodeAnswerDecisions, decode: isStudioSnapshot, decodeFailure: decodeAnswerDecisionsFailure },
   decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCard, decodeFailure: decodeDeclineRevisionFailure },
   defer_proposal: { method: "POST", success: 200, encode: encodeDeferProposal, decode: isWorkspaceOverview, decodeFailure: decodeDeferProposalFailure },
@@ -2874,66 +2855,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         }
       },
       "question": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "AnswerDecisionPayload": {
-    "type": "object",
-    "required": [
-      "request_revision",
-      "decision_key",
-      "answer"
-    ],
-    "properties": {
-      "answer": {
-        "type": "object",
-        "anyOf": [
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "selected_option"
-                ]
-              },
-              "value": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          },
-          {
-            "type": "object",
-            "required": [
-              "type",
-              "value"
-            ],
-            "properties": {
-              "type": {
-                "type": "string",
-                "enum": [
-                  "custom_answer"
-                ]
-              },
-              "value": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": false
-          }
-        ]
-      },
-      "decision_key": {
-        "type": "string"
-      },
-      "request_revision": {
         "type": "string"
       }
     },

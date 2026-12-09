@@ -494,11 +494,6 @@ func GetStudioSourceIndexHighbayPath() string {
 	return "/studio/source-index"
 }
 
-// AnswerDecisionHighbayPath returns the URL path to the highbay service answer_decision HTTP endpoint.
-func AnswerDecisionHighbayPath(changeID string) string {
-	return fmt.Sprintf("/changes/%v/decisions/answer", changeID)
-}
-
 // AnswerDecisionsHighbayPath returns the URL path to the highbay service answer_decisions HTTP endpoint.
 func AnswerDecisionsHighbayPath(changeID string) string {
 	return fmt.Sprintf("/changes/%v/decisions/answers", changeID)

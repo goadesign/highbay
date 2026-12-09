@@ -115,7 +115,7 @@ export interface WorkspaceStageBodyProps {
     approved: readonly BuildAgreement[],
     pending: readonly ChangeRevision[],
   ) => void;
-  onUpdateProposal: <K extends "answer_decision" | "answer_decisions" | "decline_revision" | "defer_proposal" | "send_team_message">(
+  onUpdateProposal: <K extends "answer_decisions" | "decline_revision" | "defer_proposal" | "send_team_message">(
     operation: K,
     payload: Operations[K]["request"],
     next: WorkspaceAddress,
@@ -907,22 +907,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
-        onAnswer={(key, answer, fromFlow, nextDecision) => {
+        onAnswerBatch={(batch, nextDecision) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
-          if (fromFlow) {
-            onUpdateProposal("answer_decision", {
-              change_id: changeID, request_revision: requestRevision, decision_key: key, answer,
-            }, afterAnswer);
-          } else {
-            onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [key]: answer.value }), afterAnswer);
-          }
-        }}
-        onAnswerBatch={(batch) => {
           if (batch.kind === "flow" && batch.submissions.length > 0) {
-            onUpdateProposal("answer_decisions", { change_id: changeID, request_revision: requestRevision, answers: batch.submissions }, next);
+            onUpdateProposal("answer_decisions", { change_id: changeID, request_revision: requestRevision, answers: batch.submissions }, afterAnswer);
           } else if (batch.kind === "ambiguity" && Object.keys(batch.answers).length > 0) {
-            onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, batch.answers), next);
+            onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, batch.answers), afterAnswer);
           }
         }}
         replacingBuild={replacingBuild}
