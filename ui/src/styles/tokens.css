@@ -33,6 +33,7 @@
   --l3-soft: light-dark(#efe8fc, #231d3d);
   /* Architecture C4 diagram role and relationship palette (ported from DDD palette.json). */
   --diagram-aspect: 1.7;
+  --sequence-content-height: 480px;
   --diagram-card-x: auto;
   --diagram-card-y: 48px;
   --diagram-system-bg: light-dark(#dfeaff, #172b4d);

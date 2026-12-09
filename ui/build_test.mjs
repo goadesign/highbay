@@ -4269,8 +4269,16 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     ],
     system_context_views: [],
     service_contracts: [
-      { service_key: "orders", container_key: "svc-orders", title: "Orders API", description: "Creates orders", methods: [], types: [] },
-      { service_key: "billing", container_key: "svc-billing", title: "Billing", description: "Captures payment", methods: [], types: [] },
+      {
+        service_key: "orders", container_key: "svc-orders", title: "Orders API", description: "Creates orders",
+        transports: ["http", "grpc"], area_keys: ["area-charge", "area-retry"], owned_state: [],
+        methods: [], types: [], agents: [], agent_tools: [], publishes: [], subscribes: [], dispatches: [], processes: [], clients: [],
+      },
+      {
+        service_key: "billing", container_key: "svc-billing", title: "Billing", description: "Captures payment",
+        transports: ["grpc"], area_keys: [], owned_state: [],
+        methods: [], types: [], agents: [], agent_tools: [], publishes: [], subscribes: [], dispatches: [], processes: [], clients: [],
+      },
     ],
     areas: [
       { key: "area-charge", title: "Charging", container_key: "svc-orders", summary: "" },
@@ -4280,7 +4288,10 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       key: "flow-checkout",
       title: "Checkout",
       summary: "Place an order",
-      steps: [{ key: "step-charge", summary: "Charge customer card", area_key: "area-charge", after: [], assumptions: [] }],
+      steps: [{
+        key: "step-charge", summary: "Charge customer card", area_key: "area-charge",
+        after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [],
+      }],
       examples: [],
     }],
     compared_with: "confirmed_revision",
@@ -5104,6 +5115,326 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     secondary: React.createElement("div", null, "Right"),
   }));
   assert.ok(fallbackSplitHtml.includes('aria-valuenow="44"'));
+});
+test("DDD diagram cards show full service, relationship, stream, pool, outside, and person details plus maximize control", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/ui/design-diagram.tsx")],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod,
+    exports: mod.exports,
+    URL,
+    URLSearchParams,
+    require(name) {
+      if (name === "react") return React;
+      if (name === "react/jsx-runtime") return jsxRuntime;
+      if (name === "@goadesign/model-viewer") {
+        return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+      }
+      return uiRequire(name);
+    },
+  });
+  const { DesignDiagram } = mod.exports;
+
+  const modelJSON = JSON.stringify({
+    model: {
+      people: [{
+        id: "p1", key: "shopper", name: "Shopper", description: "Places orders.", tags: "Element,Person",
+        relationships: [{ id: "r-shopper", key: "shopper/orders", sourceId: "p1", destinationId: "c1", description: "Submits checkout requests", technology: "HTTPS", tags: "Relationship" }],
+      }],
+      softwareSystems: [
+        {
+          id: "s1", key: "commerce", name: "Commerce", tags: "Element,Software System",
+          containers: [
+            {
+              id: "c1", key: "orders", name: "Orders", description: "Accepts customer orders.", technology: "Go, Goa v3", tags: "Element,Container",
+              relationships: [
+                { id: "r1", key: "orders/billing", sourceId: "c1", destinationId: "c2", description: "Authorizes payment", technology: "gRPC", tags: "Relationship" },
+                { id: "r2", key: "orders/order_events", sourceId: "c1", destinationId: "c3", description: "Publishes order lifecycle events", technology: "Pulse", tags: "Relationship,Async" },
+                { id: "r4", key: "orders/settlement_jobs", sourceId: "c1", destinationId: "c4", description: "Dispatches nightly settlement jobs", technology: "Pulse", tags: "Relationship,Async" },
+              ],
+            },
+            {
+              id: "c2", key: "billing", name: "Billing", description: "Captures card payments.", technology: "Go, Goa v3", tags: "Element,Container",
+              relationships: [
+                { id: "r3", key: "billing/payments", sourceId: "c2", destinationId: "ext1", description: "Charges customer cards", technology: "HTTPS", tags: "Relationship" },
+              ],
+            },
+            { id: "c3", key: "order_events", name: "order_events", description: "Order lifecycle stream.", tags: "Element,Container,Event stream" },
+            { id: "c4", key: "settlement_jobs", name: "settlement_jobs", description: "Nightly settlement jobs.", tags: "Element,Container,State store" },
+          ],
+        },
+        { id: "ext1", key: "payments", name: "Payments", description: "External payment processor.", tags: "Element,Software System,External" },
+      ],
+    },
+    views: {
+      containerViews: [{
+        key: "services",
+        elements: [{ id: "p1" }, { id: "c1" }, { id: "c2" }, { id: "c3" }, { id: "c4" }, { id: "ext1" }],
+        relationships: [{ id: "r-shopper" }, { id: "r1" }, { id: "r2" }, { id: "r3" }, { id: "r4" }],
+      }],
+    },
+  });
+
+  const extraMethods = Array.from({ length: 7 }, (_, i) => ({
+    name: `op_${i + 1}`,
+    doc_symbol: `orders.op_${i + 1}`,
+    exposure_key: `orders.op_${i + 1}.grpc`,
+    kind: i === 0 ? "http" : "grpc",
+    description: `Handles step ${i + 1}.`,
+    access: [],
+    callers: i === 0 ? [{ caller_key: "shopper", relationship_key: "shopper/orders" }] : [],
+    errors: [],
+    wire: { request_fields: [], responses: [] },
+  }));
+
+  const snapshot = {
+    subject_kind: "proposal",
+    change_id: "chg-orders",
+    request_revision: "rev-1",
+    model_json: modelJSON,
+    areas: [{ key: "area-orders", title: "Order intake", container_key: "orders", owned_state: [] }],
+    changes: [{
+      kind: "service", key: "orders", change: "changed", title: "Orders",
+      after: "Captures split shipments per warehouse.",
+    }],
+    flows: [{
+      key: "place_order",
+      title: "Place an order",
+      diagram_view_key: "seq-place-order",
+      complete: true,
+      decisions: [],
+      branches: [],
+      examples: [],
+      steps: [
+        { key: "s-start", kind: "trigger", summary: "Shopper submits checkout", actor_key: "shopper", area_key: "area-orders", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
+        { key: "s-auth", kind: "happens", summary: "Authorize payment", area_key: "area-orders", after: ["s-start"], assumptions: [], calls: [{ service_key: "billing", operation: "authorize" }], publishes: [{ stream_key: "order_events", topic: "order.created" }], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
+      ],
+    }, {
+      key: "resolve_short_payment",
+      title: "Resolve short payment",
+      diagram_view_key: "seq-resolve-short",
+      complete: true,
+      decisions: [],
+      branches: [],
+      examples: [],
+      steps: [
+        { key: "r-start", kind: "trigger", summary: "Billing flags short payment", actor_key: "billing", after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: false, requires_confirmation: false },
+        { key: "r-confirm", kind: "happens", summary: "Shopper confirms replacement card", actor_key: "shopper", after: ["r-start"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [], is_outcome: true, requires_confirmation: false },
+      ],
+    }],
+    trace_ticks: [{
+      flow_key: "place_order",
+      tick_index: 1,
+      steps: [{ step_key: "s-auth", area_key: "area-orders", container_key: "orders", c4_edge_keys: ["orders/billing", "billing/payments"] }],
+    }],
+    pulse_streams: [{
+      key: "order_events",
+      description: "Announces order changes.",
+      max_len: 1000,
+      unbounded: false,
+      types: [],
+      topics: { "order.created": { type_name: "OrderCreated", description: "Emitted on accepted orders." } },
+    }],
+    pulse_pools: [{
+      key: "settlement_jobs",
+      description: "Settles captured charges.",
+      max_queued_jobs: 500,
+      types: [],
+      jobs: { settle_batch: { type_name: "SettleBatch", description: "Settles one batch." } },
+    }],
+    design_docs: {
+      has_modular_index: true,
+      files: ["docs/design/orders.md"],
+      service_docs: { orders: "docs/design/orders.md" },
+      decision_docs: {},
+      refs: [],
+      markdown_files: { "docs/design/orders.md": "# Orders\n" },
+      source_files: {},
+    },
+    service_contracts: [
+      {
+        service_key: "orders",
+        container_key: "orders",
+        title: "Orders",
+        description: "Accepts customer orders.",
+        transports: ["http", "grpc"],
+        area_keys: ["area-orders"],
+        owned_state: ["Customer orders", "Line items"],
+        methods: extraMethods,
+        types: [],
+        agents: [{ agent_id: "order_advisor", max_tool_calls: 6, max_execution_seconds: 30, max_recovery_turns: 2 }],
+        agent_tools: [{ id: "t1", name: "lookup_order", toolset: "orders", description: "Looks up an order.", args_schema: "{}", return_schema: "{}", requires_confirmation: false, bounded_result: true }],
+        publishes: [{ stream_key: "order_events", topic: "order.created" }],
+        subscribes: [],
+        dispatches: [{ pool_key: "settlement_jobs", job_type: "settle_batch" }],
+        processes: [],
+        clients: [
+          { caller_service: "orders", target_key: "billing", kind: "grpc", package_name: "billing", doc_symbol: "orders->billing", operations: ["authorize"] },
+          { caller_service: "orders", target_key: "order_events", kind: "pulse_stream", package_name: "order_events", doc_symbol: "orders->order_events", operations: ["order.created"] },
+          { caller_service: "orders", target_key: "settlement_jobs", kind: "pulse_pool", package_name: "settlement_jobs", doc_symbol: "orders->settlement_jobs", operations: ["settle_batch"] },
+        ],
+      },
+      {
+        service_key: "billing",
+        container_key: "billing",
+        title: "Billing",
+        description: "Captures card payments.",
+        transports: ["grpc"],
+        area_keys: [],
+        owned_state: ["Authorizations"],
+        methods: [{
+          name: "authorize",
+          doc_symbol: "billing.authorize",
+          exposure_key: "billing.authorize.grpc",
+          kind: "grpc",
+          description: "Reserves payment amount.",
+          access: [],
+          callers: [{ caller_key: "orders", service_key: "orders", relationship_key: "orders/billing" }],
+          errors: [],
+          wire: { request_fields: [], responses: [] },
+        }],
+        types: [],
+        agents: [],
+        agent_tools: [],
+        publishes: [],
+        subscribes: [{ stream_key: "order_events", topic: "order.created" }],
+        dispatches: [],
+        processes: [{ pool_key: "settlement_jobs", job_type: "settle_batch" }],
+        clients: [
+          { caller_service: "billing", target_key: "payments", kind: "external", package_name: "payments", doc_symbol: "billing->payments", operations: ["Authorize", "Capture"] },
+        ],
+      },
+    ],
+  };
+
+  const renderFor = (selectedKey, extra = {}) => renderToStaticMarkup(React.createElement(DesignDiagram, {
+    scope: "Architecture · Services",
+    snapshot,
+    viewKey: "services",
+    showSource: true,
+    selection: { key: selectedKey, onChange: () => {} },
+    address: (position) => ({ kind: "change", id: "chg-orders", proposal: { revision: "rev-1", design: position } }),
+    onNavigate: () => {},
+    onAskSelection: () => {},
+    ...extra,
+  }));
+
+  // 1. Service card: In this proposal, Owns, Methods (badges + descriptions + clickable all-N link), Called by, Calls, Events, Jobs, Agents, Flows + Maximize.
+  const ordersHtml = renderFor("orders");
+  assert.ok(ordersHtml.includes("aria-label=\"Maximize diagram\""), "Diagram header renders Maximize control");
+  assert.ok(ordersHtml.includes("In this proposal") && ordersHtml.includes("Captures split shipments per warehouse."));
+  assert.ok(ordersHtml.includes("<h4>Owns</h4>") && ordersHtml.includes("Customer orders, Line items"));
+  assert.ok(ordersHtml.includes("<h4>Methods</h4>") && ordersHtml.includes("HTTP") && ordersHtml.includes("Handles step 1."));
+  assert.ok(ordersHtml.includes("All 7 methods in Contracts"), "overflow methods link to Contracts");
+  assert.ok(ordersHtml.includes("<h4>Called by</h4>") && ordersHtml.includes("Shopper"));
+  assert.ok(ordersHtml.includes("<h4>Calls</h4>") && ordersHtml.includes("billing") && ordersHtml.includes("authorize"));
+  assert.ok(ordersHtml.includes("<h4>Events</h4>") && ordersHtml.includes("order_events/order.created"));
+  assert.ok(ordersHtml.includes("<h4>Jobs</h4>") && ordersHtml.includes("settlement_jobs/settle_batch"));
+  assert.ok(ordersHtml.includes("<h4>Agents</h4>") && ordersHtml.includes("order_advisor") && ordersHtml.includes("1 tool"));
+  assert.ok(ordersHtml.includes("<h4>Flows</h4>") && ordersHtml.includes("Place an order") && ordersHtml.includes(">Trace<"));
+
+  // 2. Service-to-service relationship card: Calls (method + badge + desc), Flow steps that use it, Open in Contracts.
+  const relHtml = renderFor("orders/billing");
+  assert.ok(relHtml.includes("Orders → Billing"));
+  assert.ok(relHtml.includes("<h4>Calls</h4>") && relHtml.includes("<code>authorize</code>") && relHtml.includes("Reserves payment amount."));
+  assert.ok(relHtml.includes("<h4>Flow steps that use it</h4>") && relHtml.includes("Step 2. Authorize payment"));
+  assert.ok(relHtml.includes("Open in Contracts"));
+
+  // 3. External relationship card: client operations + flow steps.
+  const extRelHtml = renderFor("billing/payments");
+  assert.ok(extRelHtml.includes("<h4>Calls</h4>") && extRelHtml.includes("<code>Authorize</code>") && extRelHtml.includes("<code>Capture</code>"));
+  assert.ok(extRelHtml.includes("<h4>Flow steps that use it</h4>"));
+
+  // 4. Event stream card: Topics + Publisher and subscriber + Open in Contracts.
+  const streamHtml = renderFor("order_events");
+  assert.ok(streamHtml.includes("<h4>Topics</h4>") && streamHtml.includes("OrderCreated"));
+  assert.ok(streamHtml.includes("Publisher and subscriber") && streamHtml.includes("orders") && streamHtml.includes("billing"));
+  assert.ok(streamHtml.includes("service=stream%3Aorder_events"));
+
+  // 5. Job pool card: Jobs + Dispatcher and worker + Open in Contracts.
+  const poolHtml = renderFor("settlement_jobs");
+  assert.ok(poolHtml.includes("<h4>Jobs</h4>") && poolHtml.includes("SettleBatch"));
+  assert.ok(poolHtml.includes("Dispatcher and worker") && poolHtml.includes("orders") && poolHtml.includes("billing"));
+  assert.ok(poolHtml.includes("service=pool%3Asettlement_jobs"));
+
+  // 6. Outside system card: How flows use it.
+  const outsideHtml = renderFor("payments");
+  assert.ok(outsideHtml.includes("<h4>How flows use it</h4>") && outsideHtml.includes("billing") && outsideHtml.includes("Authorize"));
+
+  // 7. Person card: Starts flows (only triggered/started flows) + Reaches + non-starting Flows.
+  const personHtml = renderFor("shopper");
+  const startsSection = personHtml.slice(personHtml.indexOf("<h4>Starts flows</h4>"), personHtml.indexOf("<h4>Reaches</h4>"));
+  const laterFlowsSection = personHtml.slice(personHtml.indexOf("<h4>Flows</h4>"));
+  assert.ok(startsSection.includes("Place an order"), "triggered flow appears under Starts flows");
+  assert.equal(startsSection.includes("Resolve short payment"), false, "later-step flow must not appear under Starts flows");
+  assert.ok(laterFlowsSection.includes("Resolve short payment"), "later-step participation appears under Flows");
+  assert.ok(personHtml.includes("<h4>Reaches</h4>") && personHtml.includes("orders"));
+
+  // 7b. Async relationship cards retain authored Events/Jobs & action even when
+  // production-shaped pulse_stream/pulse_pool client packages are also present.
+  const asyncRelHtml = renderFor("orders/order_events");
+  assert.ok(asyncRelHtml.includes("Orders → order_events"), "async relationship card names endpoints");
+  assert.ok(asyncRelHtml.includes("<h4>Events</h4>") && asyncRelHtml.includes("Publishes") && asyncRelHtml.includes("order_events/order.created"),
+    "async stream relationship card retains Events and Publishes over flattened pulse_stream client");
+  assert.equal(asyncRelHtml.includes("<h4>Calls</h4>"), false, "stream relationship card must not fall back to generic Calls");
+
+  const poolRelHtml = renderFor("orders/settlement_jobs");
+  assert.ok(poolRelHtml.includes("Orders → settlement_jobs"), "pool relationship card names endpoints");
+  assert.ok(poolRelHtml.includes("<h4>Jobs</h4>") && poolRelHtml.includes("Dispatches") && poolRelHtml.includes("settlement_jobs/settle_batch"),
+    "async pool relationship card retains Jobs and Dispatches over flattened pulse_pool client");
+  assert.equal(poolRelHtml.includes("<h4>Calls</h4>"), false, "pool relationship card must not fall back to generic Calls");
+
+  // 8. Embedded diagram also exposes Maximize button, and sequence presentation sets data attribute.
+  const embeddedSeqHtml = renderFor("orders", { embedded: true, presentation: "sequence" });
+  assert.ok(embeddedSeqHtml.includes('class="ui-diagram-expand"') && embeddedSeqHtml.includes('aria-label="Maximize diagram"'));
+  assert.ok(embeddedSeqHtml.includes('data-diagram-presentation="sequence"'));
+
+  // 9. computeCenteredZoom pins oversized sequences to the top edge before manual pan while centering short sequences.
+  const tallSeq = mod.exports.computeCenteredZoom({
+    box: { x: 20, y: 10, width: 700, height: 1800 },
+    width: 1000,
+    height: 600,
+    curScale: 0.72,
+    curTx: 136,
+    curTy: 28.8,
+    factor: 1.25,
+    hasPanned: false,
+    sequence: true,
+  });
+  assert.ok(tallSeq !== undefined, "tall sequence zoom returns a transform");
+  assert.equal(Math.round(tallSeq.scale * 100), 90);
+  const expectedTallTop = 36 - 10 * tallSeq.scale;
+  assert.ok(Math.abs(tallSeq.ty - expectedTallTop) < 0.01,
+    `oversized sequence must keep first row pinned at top padding (${expectedTallTop}), got ${tallSeq.ty}`);
+  const expectedTallCenterX = 1000 / 2 - (20 + 700 / 2) * tallSeq.scale;
+  assert.ok(Math.abs(tallSeq.tx - expectedTallCenterX) < 0.01, "oversized sequence remains horizontally centered");
+
+  const shortSeq = mod.exports.computeCenteredZoom({
+    box: { x: 20, y: 10, width: 500, height: 240 },
+    width: 1000,
+    height: 600,
+    curScale: 1,
+    curTx: 230,
+    curTy: 170,
+    factor: 1.25,
+    hasPanned: false,
+    sequence: true,
+  });
+  assert.ok(shortSeq !== undefined, "short sequence zoom returns a transform");
+  const expectedShortCenterY = 600 / 2 - (10 + 240 / 2) * shortSeq.scale;
+  assert.ok(Math.abs(shortSeq.ty - expectedShortCenterY) < 0.01,
+    `short sequence must stay vertically centered (${expectedShortCenterY}), got ${shortSeq.ty}`);
 });
 
 test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa source scrolls matches into upper viewport", () => {
