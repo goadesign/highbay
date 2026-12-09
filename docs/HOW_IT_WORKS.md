@@ -105,7 +105,7 @@ saves your request and returns the current setup state. Finish any baseline
 check or service selection in Discover before the Architect saves its first
 proposal.
 
-Before starting, **Change** shows the coding client, model, and effort for
+Before starting, **Design agents** shows the coding client, model, and effort for
 the Architect and Skeptic. The Architect starts when needed after the request
 is saved. The Skeptic uses its choice when there is a proposal to review.
 **Skip permission prompts** describes what each selected client allows. If
@@ -121,8 +121,9 @@ or send a note with `Command+Enter` (`Ctrl+Enter`). The Architect receives a
 plain note. Use `@Skeptic` or `@Tester` to address that agent,
 `@Builder(billing-v2)` to address the Builder for that service, or `@all` to
 address the whole channel. A reply reaches the agent who wrote the message when
-they are still in the channel. The browser remembers unsent words on that
-project's address.
+they are still in the channel. Open **Agent terminals** to choose a terminal
+without leaving the workspace. The browser keeps your reading position as
+messages arrive and remembers unsent words for the project.
 
 You can also give the Architect a new request directly in a coding session
 with `/highbay` or `$highbay`. The Architect saves your words through Highbay
@@ -186,7 +187,10 @@ Skeptic finds a defect, the Architect repairs it and the Skeptic checks
 the repair on the current proposal. You can agree early while the review
 runs if all other checks pass. A filed defect still blocks Agreement.
 When the Skeptic identifies a choice only you can make, the Architect
-links a Decision for you to answer. See [the agreement gate](REFERENCE.md#agreement-gate).
+links a Decision for you to answer. After Highbay accepts a review or recheck,
+the Skeptic posts a short outcome in Project channel when connected. Read the
+proposal for the detailed findings and available actions. See
+[the agreement gate](REFERENCE.md#agreement-gate).
 
 ### Agreeing
 

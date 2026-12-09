@@ -42,8 +42,9 @@ interface BriefViewProps {
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
-  onOpenChannel: () => void;
-  onOpenTerminal?: (role: TeamRoleState) => void;
+  visibleTerminalHandle?: string;
+  onToggleChannel: (trigger: HTMLButtonElement) => void;
+  onToggleTerminal?: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
   onReplyMessage?: (message: TeamMessage) => void;
 }
 
@@ -74,8 +75,9 @@ export function BriefView({
   onDraftNote,
   onCancelNote,
   onSendNote,
-  onOpenChannel,
-  onOpenTerminal,
+  visibleTerminalHandle,
+  onToggleChannel,
+  onToggleTerminal,
   onReplyMessage,
 }: BriefViewProps) {
   const direction = brief.outcomes?.direction;
@@ -279,13 +281,15 @@ export function BriefView({
               heartbeatActive={running}
               heartbeat={<span>{statusText}</span>}
               terminalAction={
-                architect?.has_terminal && onOpenTerminal !== undefined
-                  ? { label: "Architect terminal", onClick: () => onOpenTerminal(architect) }
+                architect?.has_terminal
+                  ? { label: "Architect terminal", role: architect }
                   : undefined
               }
               actionLabel="Project channel"
-              onOpenChannel={onOpenChannel}
-              onOpenTerminal={onOpenTerminal}
+              channelOpen={agentsChannelOpen}
+              visibleTerminalHandle={visibleTerminalHandle}
+              onOpenChannel={(event) => onToggleChannel(event.currentTarget)}
+              onToggleTerminal={onToggleTerminal}
               onReplyMessage={onReplyMessage}
             />
           </div>

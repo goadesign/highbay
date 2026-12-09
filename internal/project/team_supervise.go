@@ -32,6 +32,13 @@ type (
 )
 
 const (
+	// skepticReviewChannelUpdate tells both newly started and already waiting reviewers where to report a saved outcome.
+	skepticReviewChannelUpdate = "After Highbay accepts a review or recheck, post one short update in Project channel. " +
+		"Say what you checked and what you found. Leave proposal readiness to Highbay. " +
+		"Name anyone who must act next in plain words without @mentions. Highbay alerts the Architect and shows the person any decision. " +
+		"Keep detailed findings in the saved review. Never repeat a posted update when retrying a review. " +
+		"If you cannot post in Project channel, leave the review saved and continue. "
+
 	// teamRetryDelay is the pause before herdr-core or Chorus is tried again
 	// after a failure. The loops retry for as long as the server runs.
 	teamRetryDelay = 2 * time.Second
@@ -81,7 +88,7 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 				"Use record_dissent_response to explain why you kept the design after a dissent."
 		}
 	case "skeptic":
-		return "Highbay: design review is waiting. For each change from list_changes, read get_change to find pending proposals and any early_agreement_review whose reported field is false. Read that review's proposal_revision with get_studio_snapshot and submit it with empty rechecks. For a current proposal, read the exact earlier revisions in based_on and check that the combined design fulfills their commitments together. Check each issue listed in defects_to_recheck. Use submit_design_review on the exact reviewed_revision. Then wait on `chorus watch` once no reviews remain. Highbay reads no replies."
+		return "Highbay: design review is waiting. For each change from list_changes, read get_change to find pending proposals and any early_agreement_review whose reported field is false. Read that review's proposal_revision with get_studio_snapshot and submit it with empty rechecks. For a current proposal, read the exact earlier revisions in based_on and check that the combined design fulfills their commitments together. Check each issue listed in defects_to_recheck. Use submit_design_review on the exact reviewed_revision. " + skepticReviewChannelUpdate + "Then wait on `chorus watch` once no reviews remain. Highbay does not read replies to this assignment notice."
 	case "builder":
 		switch owed.NoticeKind {
 		case controlplane.NoticeVerificationRepair:
