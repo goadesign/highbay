@@ -6,8 +6,8 @@ import { formatBytes } from "../../domain/attachments";
 import type { WorkspaceAdoption } from "../../types";
 import {
   adoptionReadinessBadge, baselineSummary, findingBadge, isGoRepositoryClass,
-  repositoryClassLabel, resolveServiceSelection, shortCommit,
-  type AdoptionService, type BaselineOutputState,
+  repositoryClassLabel, resolveServiceSelection, resolveStrategySelection, shortCommit,
+  type AdoptionService, type AdoptionStrategy, type BaselineOutputState,
 } from "../../domain/adoption";
 
 interface AdoptionPanelProps {
@@ -231,6 +231,55 @@ export function ServiceChoiceSection({
           />
         </div>
       ) : null}
+    </div>
+  );
+}
+
+interface StrategyChoiceSectionProps {
+  value: AdoptionStrategy | undefined;
+  disabled: boolean;
+  embedded?: boolean;
+  onChange: (next: AdoptionStrategy) => void;
+}
+
+// StrategyChoiceSection lets the owner choose between designing their request
+// while adopting an off-path Go module or migrating existing behavior to the
+// Golden Path first and holding the request until cleanup settles.
+export function StrategyChoiceSection({
+  value, disabled, embedded = false, onChange,
+}: StrategyChoiceSectionProps) {
+  const selected = resolveStrategySelection(value);
+  return (
+    <div className="adoption-service" data-embedded={embedded || undefined} role="region" aria-label="Adoption approach">
+      <div className="adoption-service-head">
+        <strong>How should Highbay adopt this repository?</strong>
+        <p>
+          {selected === "migrate_first"
+            ? "Highbay keeps this request queued, migrates the existing behavior to the Golden Path first, and lets you review optional legacy cleanup before starting."
+            : "Highbay adapts this module onto the Golden Path while designing your requested change."}
+        </p>
+      </div>
+      <PillSwitch
+        label="Adoption approach"
+        options={[
+          {
+            key: "adopt_with_request",
+            label: "Adopt with my request",
+            selected: selected === "adopt_with_request",
+            onSelect: () => {
+              if (!disabled) onChange("adopt_with_request");
+            },
+          },
+          {
+            key: "migrate_first",
+            label: "Migrate first",
+            selected: selected === "migrate_first",
+            onSelect: () => {
+              if (!disabled) onChange("migrate_first");
+            },
+          },
+        ]}
+      />
     </div>
   );
 }

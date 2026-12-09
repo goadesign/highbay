@@ -2068,6 +2068,451 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 	return err
 }
 
+// BeginMigrationChangePayloadTransport stores JSON fields until they have been validated.
+type BeginMigrationChangePayloadTransport struct {
+	// Describe the existing behavior this migration must preserve.
+	Brief *string `json:"brief"`
+}
+
+// ValidateBeginMigrationChangePayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangePayloadTransport(value *BeginMigrationChangePayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Brief == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("brief", "body"))
+	}
+	if value.Brief != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.brief", *value.Brief, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultBaselineCheckTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBaselineCheckTransport struct {
+	// Server-issued operation ID. Use it to open the check's recorded output.
+	OpID *string `json:"op_id"`
+	// Exact commit of the files used by the test runner.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+	// Import path of the selected Go module at that commit.
+	ModulePath *string `json:"module_path"`
+	// Progress or outcome of the selected module's check.
+	State *string `json:"state"`
+	// Result or recovery instructions after the operation ends.
+	Message *string `json:"message,omitempty"`
+}
+
+// ValidateBeginMigrationChangeResultBaselineCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBaselineCheckTransport(value *BeginMigrationChangeResultBaselineCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ModulePath == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_path", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "tests_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryCommitTransport string
+
+// ValidateBeginMigrationChangeResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryCommitTransport(value BeginMigrationChangeResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryFindingTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryFindingTransport struct {
+	// Stable name of the observed condition.
+	Code *string `json:"code"`
+	// Effect of the finding on adoption.
+	Severity *string `json:"severity"`
+	// Short name of the condition.
+	Title *string `json:"title"`
+	// Observed evidence and what the owner can do.
+	Detail *string `json:"detail"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryFindingTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryFindingTransport(value *BeginMigrationChangeResultRepositoryFindingTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if value.Severity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("severity", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Detail == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("detail", "body"))
+	}
+	if value.Code != nil {
+		if !(*value.Code == "no_git_head" || *value.Code == "uncommitted_changes" || *value.Code == "uncommitted_go_mod" || *value.Code == "go_work_present" || *value.Code == "local_replace" || *value.Code == "nested_go_modules" || *value.Code == "no_serving_entrypoint" || *value.Code == "legacy_goa" || *value.Code == "custom_protoc_cmd" || *value.Code == "third_party_goa_plugin" || *value.Code == "unmarked_gen_files" || *value.Code == "non_highbay_eval_dir" || *value.Code == "unadopted_go_services" || *value.Code == "missing_golden_path_assets" || *value.Code == "custom_service_wiring" || *value.Code == "existing_git_head_on_new" || *value.Code == "unreadable_go_mod" || *value.Code == "missing_go_mod" || *value.Code == "unreadable_go_file" || *value.Code == "scan_incomplete") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.code", *value.Code, []any{"no_git_head", "uncommitted_changes", "uncommitted_go_mod", "go_work_present", "local_replace", "nested_go_modules", "no_serving_entrypoint", "legacy_goa", "custom_protoc_cmd", "third_party_goa_plugin", "unmarked_gen_files", "non_highbay_eval_dir", "unadopted_go_services", "missing_golden_path_assets", "custom_service_wiring", "existing_git_head_on_new", "unreadable_go_mod", "missing_go_mod", "unreadable_go_file", "scan_incomplete"}))
+		}
+	}
+	if value.Severity != nil {
+		if !(*value.Severity == "blocker" || *value.Severity == "warning" || *value.Severity == "info") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.severity", *value.Severity, []any{"blocker", "warning", "info"}))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultRepositoryInspectionTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRepositoryInspectionTransport struct {
+	// Kind of workspace Highbay observed.
+	Class *string `json:"class"`
+	// Tree from which the observed class was determined.
+	Source *string `json:"source"`
+	// Commit inspected when the repository has a committed HEAD.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit,omitempty"`
+	// Whether the workspace has uncommitted files or changes.
+	Dirty *bool `json:"dirty"`
+	// Go module import path when the observed workspace has a readable go.mod.
+	ModulePath *string `json:"module_path,omitempty"`
+	// Directories of main packages in this module that the owner can select,
+	// relative to the module.
+	MainPackages []string `json:"main_packages"`
+	// Observed findings that affect the next step, in inspection order.
+	Findings []*BeginMigrationChangeResultRepositoryFindingTransport `json:"findings"`
+}
+
+// ValidateBeginMigrationChangeResultRepositoryInspectionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRepositoryInspectionTransport(value *BeginMigrationChangeResultRepositoryInspectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Class == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("class", "body"))
+	}
+	if value.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if value.Dirty == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dirty", "body"))
+	}
+	if value.MainPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("main_packages", "body"))
+	}
+	if value.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if value.Class != nil {
+		if !(*value.Class == "new" || *value.Class == "not_go" || *value.Class == "scan_incomplete" || *value.Class == "go" || *value.Class == "goa_off_path" || *value.Class == "goa_golden_path") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.class", *value.Class, []any{"new", "not_go", "scan_incomplete", "go", "goa_off_path", "goa_golden_path"}))
+		}
+	}
+	if value.Source != nil {
+		if !(*value.Source == "committed_tree" || *value.Source == "working_tree") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *value.Source, []any{"committed_tree", "working_tree"}))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	for _, e := range value.Findings {
+		if e != nil {
+			if err2 := ValidateBeginMigrationChangeResultRepositoryFindingTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultTransport struct {
+	// Server-issued identity to name in propose_change.
+	ChangeID *string `json:"change_id"`
+	// Current setup and next action for a first-use repository.
+	Adoption *BeginMigrationChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
+}
+
+// ValidateBeginMigrationChangeResultTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultTransport(value *BeginMigrationChangeResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.Adoption != nil {
+		if err2 := ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value.Adoption); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultWorkspaceAdoptionTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
+	// Facts about the currently bound workspace.
+	Repository *BeginMigrationChangeResultRepositoryInspectionTransport `json:"repository"`
+	// Latest baseline attempt, which can describe an earlier commit.
+	Baseline *BeginMigrationChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
+	// What the owner can do from the current workspace and saved evidence.
+	Next *string `json:"next"`
+}
+
+// ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value *BeginMigrationChangeResultWorkspaceAdoptionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Repository == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
+	}
+	if value.Next == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	}
+	if value.Repository != nil {
+		if err2 := ValidateBeginMigrationChangeResultRepositoryInspectionTransport(value.Repository); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Baseline != nil {
+		if err2 := ValidateBeginMigrationChangeResultBaselineCheckTransport(value.Baseline); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Next != nil {
+		if !(*value.Next == "write_request" || *value.Next == "resolve_findings" || *value.Next == "run_baseline" || *value.Next == "wait_for_baseline" || *value.Next == "fix_tests" || *value.Next == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *value.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		}
+	}
+	return err
+}
+
+// CheckLegacyCleanupResultLegacyCleanupCandidateTransport stores JSON fields until they have been validated.
+type CheckLegacyCleanupResultLegacyCleanupCandidateTransport struct {
+	// Cleanup commit whose results are shown.
+	Commit *CheckLegacyCleanupResultRepositoryCommitTransport `json:"commit"`
+	// Module-relative paths this commit deletes.
+	RetiredFiles []string `json:"retired_files"`
+	// Result of running the selected Go module's tests with this cleanup.
+	ModuleCheck *CheckLegacyCleanupResultRepairCheckTransport `json:"module_check"`
+	// Verification run of the original migration Story on this cleanup commit.
+	StoryRunID *string `json:"story_run_id,omitempty"`
+	// Outcome of executing the accepted migration verification inputs.
+	StoryState *string `json:"story_state"`
+}
+
+// ValidateCheckLegacyCleanupResultLegacyCleanupCandidateTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckLegacyCleanupResultLegacyCleanupCandidateTransport(value *CheckLegacyCleanupResultLegacyCleanupCandidateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.RetiredFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retired_files", "body"))
+	}
+	if value.ModuleCheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_check", "body"))
+	}
+	if value.StoryState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story_state", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.ModuleCheck != nil {
+		if err2 := ValidateCheckLegacyCleanupResultRepairCheckTransport(value.ModuleCheck); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StoryRunID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.story_run_id", *value.StoryRunID, "^[0-9a-f]{32}$"))
+	}
+	if value.StoryState != nil {
+		if !(*value.StoryState == "not_started" || *value.StoryState == "running" || *value.StoryState == "passed" || *value.StoryState == "failed" || *value.StoryState == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.story_state", *value.StoryState, []any{"not_started", "running", "passed", "failed", "interrupted"}))
+		}
+	}
+	return err
+}
+
+// CheckLegacyCleanupResultLegacyCleanupStateTransport stores JSON fields until they have been validated.
+type CheckLegacyCleanupResultLegacyCleanupStateTransport string
+
+// ValidateCheckLegacyCleanupResultLegacyCleanupStateTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckLegacyCleanupResultLegacyCleanupStateTransport(value CheckLegacyCleanupResultLegacyCleanupStateTransport) (err error) {
+	if !(string(value) == "preparing" || string(value) == "working" || string(value) == "checking" || string(value) == "verifying_story" || string(value) == "ready_for_approval" || string(value) == "setup_failed" || string(value) == "interrupted" || string(value) == "merging" || string(value) == "merged" || string(value) == "discarding" || string(value) == "discarded") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+	}
+	return err
+}
+
+// CheckLegacyCleanupResultRepairCheckTransport stores JSON fields until they have been validated.
+type CheckLegacyCleanupResultRepairCheckTransport struct {
+	// Packages that ran and failed.
+	FailedPackages []*CheckLegacyCleanupResultTestPackageFailureTransport `json:"failed_packages"`
+	// Test packages that could not build against the checked source.
+	BuildFailedPackages []string `json:"build_failed_packages"`
+	// Identifier to pass to read_check_output.
+	OpID *string `json:"op_id"`
+	// Result of the check or the reason it could not produce a complete verdict.
+	State *string `json:"state"`
+	// Brief outcome or recovery instruction, when the check has stopped.
+	Message *string `json:"message,omitempty"`
+}
+
+// ValidateCheckLegacyCleanupResultRepairCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckLegacyCleanupResultRepairCheckTransport(value *CheckLegacyCleanupResultRepairCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FailedPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_packages", "body"))
+	}
+	if value.BuildFailedPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_failed_packages", "body"))
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	for _, e := range value.FailedPackages {
+		if e != nil {
+			if err2 := ValidateCheckLegacyCleanupResultTestPackageFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "failed" || *value.State == "build_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "failed", "build_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 2000, false))
+		}
+	}
+	return err
+}
+
+// CheckLegacyCleanupResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type CheckLegacyCleanupResultRepositoryCommitTransport string
+
+// ValidateCheckLegacyCleanupResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckLegacyCleanupResultRepositoryCommitTransport(value CheckLegacyCleanupResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// CheckLegacyCleanupResultTestPackageFailureTransport stores JSON fields until they have been validated.
+type CheckLegacyCleanupResultTestPackageFailureTransport struct {
+	// Import path named in the Go test result.
+	Package *string `json:"package"`
+	// Failing test names. Empty when Go reports only a package failure.
+	FailedTests []string `json:"failed_tests"`
+}
+
+// ValidateCheckLegacyCleanupResultTestPackageFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckLegacyCleanupResultTestPackageFailureTransport(value *CheckLegacyCleanupResultTestPackageFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if value.FailedTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_tests", "body"))
+	}
+	if value.Package != nil {
+		if utf8.RuneCountInString(*value.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *value.Package, utf8.RuneCountInString(*value.Package), 1, true))
+		}
+	}
+	return err
+}
+
+// CheckLegacyCleanupResultTransport stores JSON fields until they have been validated.
+type CheckLegacyCleanupResultTransport struct {
+	// Physical folder of the selected Go module in the isolated checkout.
+	Folder *string `json:"folder"`
+	// Private branch assigned to this worker.
+	Branch *string `json:"branch"`
+	// Repository commit from before migration; cleanup can retire only files that
+	// existed here.
+	StartingCommit *CheckLegacyCleanupResultRepositoryCommitTransport `json:"starting_commit"`
+	// Verified migration commit used as the cleanup's single parent.
+	MigrationCommit *CheckLegacyCleanupResultRepositoryCommitTransport `json:"migration_commit"`
+	// Current progress of the task.
+	State *CheckLegacyCleanupResultLegacyCleanupStateTransport `json:"state"`
+	// Worker-facing check results for the latest checked commit.
+	Candidate *CheckLegacyCleanupResultLegacyCleanupCandidateTransport `json:"candidate,omitempty"`
+}
+
+// ValidateCheckLegacyCleanupResultTransport checks decoded JSON before it becomes a service value.
+func ValidateCheckLegacyCleanupResultTransport(value *CheckLegacyCleanupResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if value.MigrationCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration_commit", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", string(*value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.MigrationCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", string(*value.MigrationCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(string(*value.State) == "preparing" || string(*value.State) == "working" || string(*value.State) == "checking" || string(*value.State) == "verifying_story" || string(*value.State) == "ready_for_approval" || string(*value.State) == "setup_failed" || string(*value.State) == "interrupted" || string(*value.State) == "merging" || string(*value.State) == "merged" || string(*value.State) == "discarding" || string(*value.State) == "discarded") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", string(*value.State), []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+		}
+	}
+	if value.Candidate != nil {
+		if err2 := ValidateCheckLegacyCleanupResultLegacyCleanupCandidateTransport(value.Candidate); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // CheckProjectResultTransport stores JSON fields until they have been validated.
 type CheckProjectResultTransport struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
@@ -6444,6 +6889,9 @@ func ValidateGetBriefResultRepositoryInspectionTransport(value *GetBriefResultRe
 type GetBriefResultRepositoryScopeTransport struct {
 	// Commit shown in Discover when the owner requests design.
 	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *GetBriefResultRepositoryStrategyTransport `json:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *GetBriefResultAdoptionServiceTransport `json:"service,omitempty"`
 }
@@ -6458,6 +6906,11 @@ func ValidateGetBriefResultRepositoryScopeTransport(value *GetBriefResultReposit
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Strategy != nil {
+		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first"}))
+		}
 	}
 	if value.Service != nil {
 
@@ -6475,6 +6928,17 @@ func ValidateGetBriefResultRepositoryScopeTransport(value *GetBriefResultReposit
 			}
 		}
 
+	}
+	return err
+}
+
+// GetBriefResultRepositoryStrategyTransport stores JSON fields until they have been validated.
+type GetBriefResultRepositoryStrategyTransport string
+
+// ValidateGetBriefResultRepositoryStrategyTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRepositoryStrategyTransport(value GetBriefResultRepositoryStrategyTransport) (err error) {
+	if !(string(value) == "adopt_with_request" || string(value) == "migrate_first") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"adopt_with_request", "migrate_first"}))
 	}
 	return err
 }
@@ -10130,6 +10594,213 @@ func ValidateGetChangeResultUnverifiedApprovalTransport(value *GetChangeResultUn
 	}
 	if value.Approval != nil {
 		if err2 := ValidateGetChangeResultPromotionApprovalTransport(value.Approval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport stores JSON fields until they have been validated.
+type GetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport struct {
+	// Cleanup commit whose results are shown.
+	Commit *GetLegacyCleanupAssignmentResultRepositoryCommitTransport `json:"commit"`
+	// Module-relative paths this commit deletes.
+	RetiredFiles []string `json:"retired_files"`
+	// Result of running the selected Go module's tests with this cleanup.
+	ModuleCheck *GetLegacyCleanupAssignmentResultRepairCheckTransport `json:"module_check"`
+	// Verification run of the original migration Story on this cleanup commit.
+	StoryRunID *string `json:"story_run_id,omitempty"`
+	// Outcome of executing the accepted migration verification inputs.
+	StoryState *string `json:"story_state"`
+}
+
+// ValidateGetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport(value *GetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.RetiredFiles == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("retired_files", "body"))
+	}
+	if value.ModuleCheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("module_check", "body"))
+	}
+	if value.StoryState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story_state", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.ModuleCheck != nil {
+		if err2 := ValidateGetLegacyCleanupAssignmentResultRepairCheckTransport(value.ModuleCheck); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.StoryRunID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.story_run_id", *value.StoryRunID, "^[0-9a-f]{32}$"))
+	}
+	if value.StoryState != nil {
+		if !(*value.StoryState == "not_started" || *value.StoryState == "running" || *value.StoryState == "passed" || *value.StoryState == "failed" || *value.StoryState == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.story_state", *value.StoryState, []any{"not_started", "running", "passed", "failed", "interrupted"}))
+		}
+	}
+	return err
+}
+
+// GetLegacyCleanupAssignmentResultLegacyCleanupStateTransport stores JSON fields until they have been validated.
+type GetLegacyCleanupAssignmentResultLegacyCleanupStateTransport string
+
+// ValidateGetLegacyCleanupAssignmentResultLegacyCleanupStateTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLegacyCleanupAssignmentResultLegacyCleanupStateTransport(value GetLegacyCleanupAssignmentResultLegacyCleanupStateTransport) (err error) {
+	if !(string(value) == "preparing" || string(value) == "working" || string(value) == "checking" || string(value) == "verifying_story" || string(value) == "ready_for_approval" || string(value) == "setup_failed" || string(value) == "interrupted" || string(value) == "merging" || string(value) == "merged" || string(value) == "discarding" || string(value) == "discarded") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+	}
+	return err
+}
+
+// GetLegacyCleanupAssignmentResultRepairCheckTransport stores JSON fields until they have been validated.
+type GetLegacyCleanupAssignmentResultRepairCheckTransport struct {
+	// Packages that ran and failed.
+	FailedPackages []*GetLegacyCleanupAssignmentResultTestPackageFailureTransport `json:"failed_packages"`
+	// Test packages that could not build against the checked source.
+	BuildFailedPackages []string `json:"build_failed_packages"`
+	// Identifier to pass to read_check_output.
+	OpID *string `json:"op_id"`
+	// Result of the check or the reason it could not produce a complete verdict.
+	State *string `json:"state"`
+	// Brief outcome or recovery instruction, when the check has stopped.
+	Message *string `json:"message,omitempty"`
+}
+
+// ValidateGetLegacyCleanupAssignmentResultRepairCheckTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLegacyCleanupAssignmentResultRepairCheckTransport(value *GetLegacyCleanupAssignmentResultRepairCheckTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.FailedPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_packages", "body"))
+	}
+	if value.BuildFailedPackages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("build_failed_packages", "body"))
+	}
+	if value.OpID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	for _, e := range value.FailedPackages {
+		if e != nil {
+			if err2 := ValidateGetLegacyCleanupAssignmentResultTestPackageFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.OpID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.op_id", *value.OpID, "^[0-9a-f]{32}$"))
+	}
+	if value.State != nil {
+		if !(*value.State == "running" || *value.State == "passed" || *value.State == "failed" || *value.State == "build_failed" || *value.State == "setup_failed" || *value.State == "interrupted") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "failed", "build_failed", "setup_failed", "interrupted"}))
+		}
+	}
+	if value.Message != nil {
+		if utf8.RuneCountInString(*value.Message) > 2000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.message", *value.Message, utf8.RuneCountInString(*value.Message), 2000, false))
+		}
+	}
+	return err
+}
+
+// GetLegacyCleanupAssignmentResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type GetLegacyCleanupAssignmentResultRepositoryCommitTransport string
+
+// ValidateGetLegacyCleanupAssignmentResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLegacyCleanupAssignmentResultRepositoryCommitTransport(value GetLegacyCleanupAssignmentResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// GetLegacyCleanupAssignmentResultTestPackageFailureTransport stores JSON fields until they have been validated.
+type GetLegacyCleanupAssignmentResultTestPackageFailureTransport struct {
+	// Import path named in the Go test result.
+	Package *string `json:"package"`
+	// Failing test names. Empty when Go reports only a package failure.
+	FailedTests []string `json:"failed_tests"`
+}
+
+// ValidateGetLegacyCleanupAssignmentResultTestPackageFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLegacyCleanupAssignmentResultTestPackageFailureTransport(value *GetLegacyCleanupAssignmentResultTestPackageFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Package == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("package", "body"))
+	}
+	if value.FailedTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_tests", "body"))
+	}
+	if value.Package != nil {
+		if utf8.RuneCountInString(*value.Package) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package", *value.Package, utf8.RuneCountInString(*value.Package), 1, true))
+		}
+	}
+	return err
+}
+
+// GetLegacyCleanupAssignmentResultTransport stores JSON fields until they have been validated.
+type GetLegacyCleanupAssignmentResultTransport struct {
+	// Physical folder of the selected Go module in the isolated checkout.
+	Folder *string `json:"folder"`
+	// Private branch assigned to this worker.
+	Branch *string `json:"branch"`
+	// Repository commit from before migration; cleanup can retire only files that
+	// existed here.
+	StartingCommit *GetLegacyCleanupAssignmentResultRepositoryCommitTransport `json:"starting_commit"`
+	// Verified migration commit used as the cleanup's single parent.
+	MigrationCommit *GetLegacyCleanupAssignmentResultRepositoryCommitTransport `json:"migration_commit"`
+	// Current progress of the task.
+	State *GetLegacyCleanupAssignmentResultLegacyCleanupStateTransport `json:"state"`
+	// Worker-facing check results for the latest checked commit.
+	Candidate *GetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport `json:"candidate,omitempty"`
+}
+
+// ValidateGetLegacyCleanupAssignmentResultTransport checks decoded JSON before it becomes a service value.
+func ValidateGetLegacyCleanupAssignmentResultTransport(value *GetLegacyCleanupAssignmentResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.StartingCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("starting_commit", "body"))
+	}
+	if value.MigrationCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("migration_commit", "body"))
+	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if value.StartingCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.starting_commit", string(*value.StartingCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.MigrationCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.migration_commit", string(*value.MigrationCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.State != nil {
+		if !(string(*value.State) == "preparing" || string(*value.State) == "working" || string(*value.State) == "checking" || string(*value.State) == "verifying_story" || string(*value.State) == "ready_for_approval" || string(*value.State) == "setup_failed" || string(*value.State) == "interrupted" || string(*value.State) == "merging" || string(*value.State) == "merged" || string(*value.State) == "discarding" || string(*value.State) == "discarded") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", string(*value.State), []any{"preparing", "working", "checking", "verifying_story", "ready_for_approval", "setup_failed", "interrupted", "merging", "merged", "discarding", "discarded"}))
+		}
+	}
+	if value.Candidate != nil {
+		if err2 := ValidateGetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport(value.Candidate); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -15608,6 +16279,9 @@ type ListChangesResultBriefDeliveryTransport struct {
 	State *string `json:"state"`
 	// Commit shown in Discover when the owner requests design.
 	Commit *ListChangesResultRepositoryCommitTransport `json:"commit"`
+	// Required for an existing Go module outside Golden Path. Omit for a Golden
+	// Path repository.
+	Strategy *ListChangesResultRepositoryStrategyTransport `json:"strategy,omitempty"`
 	// Adopt an existing process or add a new service.
 	Service *ListChangesResultAdoptionServiceTransport `json:"service,omitempty"`
 }
@@ -15630,6 +16304,11 @@ func ValidateListChangesResultBriefDeliveryTransport(value *ListChangesResultBri
 	}
 	if value.Commit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Strategy != nil {
+		if !(string(*value.Strategy) == "adopt_with_request" || string(*value.Strategy) == "migrate_first") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", string(*value.Strategy), []any{"adopt_with_request", "migrate_first"}))
+		}
 	}
 	if value.Service != nil {
 
@@ -15825,6 +16504,17 @@ type ListChangesResultRepositoryCommitTransport string
 // ValidateListChangesResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
 func ValidateListChangesResultRepositoryCommitTransport(value ListChangesResultRepositoryCommitTransport) (err error) {
 	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	return err
+}
+
+// ListChangesResultRepositoryStrategyTransport stores JSON fields until they have been validated.
+type ListChangesResultRepositoryStrategyTransport string
+
+// ValidateListChangesResultRepositoryStrategyTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultRepositoryStrategyTransport(value ListChangesResultRepositoryStrategyTransport) (err error) {
+	if !(string(value) == "adopt_with_request" || string(value) == "migrate_first") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"adopt_with_request", "migrate_first"}))
+	}
 	return err
 }
 
@@ -35147,6 +35837,80 @@ func EncodeBeginChangeResult(in *highbay.BegunChange) ([]byte, error) {
 	return data, nil
 }
 
+// DecodeBeginMigrationChangePayload checks JSON field names from the Goa design and returns a service value.
+func DecodeBeginMigrationChangePayload(data []byte) (out *highbay.BeginMigrationChangePayload, err error) {
+	var body *BeginMigrationChangePayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode BeginMigrationChangePayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode BeginMigrationChangePayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode BeginMigrationChangePayload JSON after first value: %w", err)
+	}
+	if err := ValidateBeginMigrationChangePayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate BeginMigrationChangePayload JSON: %w", err)
+	}
+	{
+		out = &highbay.BeginMigrationChangePayload{
+			Brief: *body.Brief,
+		}
+	}
+	return out, nil
+}
+
+// EncodeBeginMigrationChangeResult turns a service value into JSON using the field names in the Goa design.
+func EncodeBeginMigrationChangeResult(in *highbay.BegunChange) ([]byte, error) {
+	var body *BeginMigrationChangeResultTransport
+	{
+		body = &BeginMigrationChangeResultTransport{
+			ChangeID: &in.ChangeID,
+		}
+		if in.Adoption != nil {
+			body.Adoption = encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTransport(in.Adoption)
+		}
+	}
+	if err := ValidateBeginMigrationChangeResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate BeginMigrationChangeResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode BeginMigrationChangeResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// EncodeCheckLegacyCleanupResult turns a service value into JSON using the field names in the Goa design.
+func EncodeCheckLegacyCleanupResult(in *highbay.LegacyCleanupAssignment) ([]byte, error) {
+	var body *CheckLegacyCleanupResultTransport
+	{
+		body = &CheckLegacyCleanupResultTransport{
+			Folder: &in.Folder,
+			Branch: &in.Branch,
+		}
+		startingCommit := CheckLegacyCleanupResultRepositoryCommitTransport(in.StartingCommit)
+		body.StartingCommit = &startingCommit
+		migrationCommit := CheckLegacyCleanupResultRepositoryCommitTransport(in.MigrationCommit)
+		body.MigrationCommit = &migrationCommit
+		state := CheckLegacyCleanupResultLegacyCleanupStateTransport(in.State)
+		body.State = &state
+		if in.Candidate != nil {
+			body.Candidate = encodeLegacyCleanupCandidateToCheckLegacyCleanupResultLegacyCleanupCandidateTransport(in.Candidate)
+		}
+	}
+	if err := ValidateCheckLegacyCleanupResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate CheckLegacyCleanupResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode CheckLegacyCleanupResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // EncodeCheckProjectResult turns a service value into JSON using the field names in the Goa design.
 func EncodeCheckProjectResult(in *highbay.CheckProjectResult) ([]byte, error) {
 	var body *CheckProjectResultTransport
@@ -36048,6 +36812,34 @@ func EncodeGetChangeResult(in *highbay.ChangeCard) ([]byte, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode GetChangeResult JSON: %w", err)
+	}
+	return data, nil
+}
+
+// EncodeGetLegacyCleanupAssignmentResult turns a service value into JSON using the field names in the Goa design.
+func EncodeGetLegacyCleanupAssignmentResult(in *highbay.LegacyCleanupAssignment) ([]byte, error) {
+	var body *GetLegacyCleanupAssignmentResultTransport
+	{
+		body = &GetLegacyCleanupAssignmentResultTransport{
+			Folder: &in.Folder,
+			Branch: &in.Branch,
+		}
+		startingCommit := GetLegacyCleanupAssignmentResultRepositoryCommitTransport(in.StartingCommit)
+		body.StartingCommit = &startingCommit
+		migrationCommit := GetLegacyCleanupAssignmentResultRepositoryCommitTransport(in.MigrationCommit)
+		body.MigrationCommit = &migrationCommit
+		state := GetLegacyCleanupAssignmentResultLegacyCleanupStateTransport(in.State)
+		body.State = &state
+		if in.Candidate != nil {
+			body.Candidate = encodeLegacyCleanupCandidateToGetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport(in.Candidate)
+		}
+	}
+	if err := ValidateGetLegacyCleanupAssignmentResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GetLegacyCleanupAssignmentResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GetLegacyCleanupAssignmentResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -39148,6 +39940,19 @@ func encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v *highbay.Bas
 	return res
 }
 
+func encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v *highbay.BaselineCheck) *BeginMigrationChangeResultBaselineCheckTransport {
+	res := &BeginMigrationChangeResultBaselineCheckTransport{
+		OpID:       &v.OpID,
+		ModulePath: &v.ModulePath,
+		State:      &v.State,
+		Message:    v.Message,
+	}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
 func encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v *highbay.BaselineCheck) *GetBriefResultBaselineCheckTransport {
 	res := &GetBriefResultBaselineCheckTransport{
 		OpID:       &v.OpID,
@@ -39180,6 +39985,10 @@ func encodeBriefDeliveryToListChangesResultBriefDeliveryTransport(v *highbay.Bri
 	}
 	commit := ListChangesResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Strategy != nil {
+		strategy := ListChangesResultRepositoryStrategyTransport(*v.Strategy)
+		res.Strategy = &strategy
+	}
 	if v.Service.Kind() != "" {
 		var serviceValue ListChangesResultAdoptionServiceTransport
 		switch string(v.Service.Kind()) {
@@ -42033,6 +42842,38 @@ func encodeExistingServiceToListChangesResultExistingServiceTransport(v *highbay
 	return res
 }
 
+func encodeLegacyCleanupCandidateToCheckLegacyCleanupResultLegacyCleanupCandidateTransport(v *highbay.LegacyCleanupCandidate) *CheckLegacyCleanupResultLegacyCleanupCandidateTransport {
+	res := &CheckLegacyCleanupResultLegacyCleanupCandidateTransport{
+		StoryRunID: v.StoryRunID,
+		StoryState: &v.StoryState,
+	}
+	commit := CheckLegacyCleanupResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	res.RetiredFiles = make([]string, len(v.RetiredFiles))
+	for i, val := range v.RetiredFiles {
+		res.RetiredFiles[i] = val
+	}
+	res.ModuleCheck = encodeRepairCheckToCheckLegacyCleanupResultRepairCheckTransport(v.ModuleCheck)
+
+	return res
+}
+
+func encodeLegacyCleanupCandidateToGetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport(v *highbay.LegacyCleanupCandidate) *GetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport {
+	res := &GetLegacyCleanupAssignmentResultLegacyCleanupCandidateTransport{
+		StoryRunID: v.StoryRunID,
+		StoryState: &v.StoryState,
+	}
+	commit := GetLegacyCleanupAssignmentResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	res.RetiredFiles = make([]string, len(v.RetiredFiles))
+	for i, val := range v.RetiredFiles {
+		res.RetiredFiles[i] = val
+	}
+	res.ModuleCheck = encodeRepairCheckToGetLegacyCleanupAssignmentResultRepairCheckTransport(v.ModuleCheck)
+
+	return res
+}
+
 func encodeLivePromptToGetLiveTargetResultLivePromptTransport(v *highbay.LivePrompt) *GetLiveTargetResultLivePromptTransport {
 	res := &GetLiveTargetResultLivePromptTransport{
 		ServiceKey: v.ServiceKey,
@@ -43663,8 +44504,63 @@ func encodeRepairCheckStatusToGetTestRepairAssignmentResultRepairCheckStatusTran
 	return res
 }
 
+func encodeRepairCheckToCheckLegacyCleanupResultRepairCheckTransport(v *highbay.RepairCheck) *CheckLegacyCleanupResultRepairCheckTransport {
+	res := &CheckLegacyCleanupResultRepairCheckTransport{
+		OpID:    &v.OpID,
+		State:   &v.State,
+		Message: v.Message,
+	}
+	res.FailedPackages = make([]*CheckLegacyCleanupResultTestPackageFailureTransport, len(v.FailedPackages))
+	for i, val := range v.FailedPackages {
+		if val == nil {
+			res.FailedPackages[i] = nil
+			continue
+		}
+		res.FailedPackages[i] = encodeTestPackageFailureToCheckLegacyCleanupResultTestPackageFailureTransport(val)
+	}
+	res.BuildFailedPackages = make([]string, len(v.BuildFailedPackages))
+	for i, val := range v.BuildFailedPackages {
+		res.BuildFailedPackages[i] = val
+	}
+
+	return res
+}
+
+func encodeRepairCheckToGetLegacyCleanupAssignmentResultRepairCheckTransport(v *highbay.RepairCheck) *GetLegacyCleanupAssignmentResultRepairCheckTransport {
+	res := &GetLegacyCleanupAssignmentResultRepairCheckTransport{
+		OpID:    &v.OpID,
+		State:   &v.State,
+		Message: v.Message,
+	}
+	res.FailedPackages = make([]*GetLegacyCleanupAssignmentResultTestPackageFailureTransport, len(v.FailedPackages))
+	for i, val := range v.FailedPackages {
+		if val == nil {
+			res.FailedPackages[i] = nil
+			continue
+		}
+		res.FailedPackages[i] = encodeTestPackageFailureToGetLegacyCleanupAssignmentResultTestPackageFailureTransport(val)
+	}
+	res.BuildFailedPackages = make([]string, len(v.BuildFailedPackages))
+	for i, val := range v.BuildFailedPackages {
+		res.BuildFailedPackages[i] = val
+	}
+
+	return res
+}
+
 func encodeRepositoryFindingToBeginChangeResultRepositoryFindingTransport(v *highbay.RepositoryFinding) *BeginChangeResultRepositoryFindingTransport {
 	res := &BeginChangeResultRepositoryFindingTransport{
+		Code:     &v.Code,
+		Severity: &v.Severity,
+		Title:    &v.Title,
+		Detail:   &v.Detail,
+	}
+
+	return res
+}
+
+func encodeRepositoryFindingToBeginMigrationChangeResultRepositoryFindingTransport(v *highbay.RepositoryFinding) *BeginMigrationChangeResultRepositoryFindingTransport {
+	res := &BeginMigrationChangeResultRepositoryFindingTransport{
 		Code:     &v.Code,
 		Severity: &v.Severity,
 		Title:    &v.Title,
@@ -43712,6 +44608,33 @@ func encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(
 	return res
 }
 
+func encodeRepositoryInspectionToBeginMigrationChangeResultRepositoryInspectionTransport(v *highbay.RepositoryInspection) *BeginMigrationChangeResultRepositoryInspectionTransport {
+	res := &BeginMigrationChangeResultRepositoryInspectionTransport{
+		Class:      &v.Class,
+		Source:     &v.Source,
+		Dirty:      &v.Dirty,
+		ModulePath: v.ModulePath,
+	}
+	if v.Commit != nil {
+		commit := BeginMigrationChangeResultRepositoryCommitTransport(*v.Commit)
+		res.Commit = &commit
+	}
+	res.MainPackages = make([]string, len(v.MainPackages))
+	for i, val := range v.MainPackages {
+		res.MainPackages[i] = val
+	}
+	res.Findings = make([]*BeginMigrationChangeResultRepositoryFindingTransport, len(v.Findings))
+	for i, val := range v.Findings {
+		if val == nil {
+			res.Findings[i] = nil
+			continue
+		}
+		res.Findings[i] = encodeRepositoryFindingToBeginMigrationChangeResultRepositoryFindingTransport(val)
+	}
+
+	return res
+}
+
 func encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v *highbay.RepositoryInspection) *GetBriefResultRepositoryInspectionTransport {
 	res := &GetBriefResultRepositoryInspectionTransport{
 		Class:      &v.Class,
@@ -43743,6 +44666,10 @@ func encodeRepositoryScopeToGetBriefResultRepositoryScopeTransport(v *highbay.Re
 	res := &GetBriefResultRepositoryScopeTransport{}
 	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+	if v.Strategy != nil {
+		strategy := GetBriefResultRepositoryStrategyTransport(*v.Strategy)
+		res.Strategy = &strategy
+	}
 	if v.Service.Kind() != "" {
 		var serviceValue GetBriefResultAdoptionServiceTransport
 		switch string(v.Service.Kind()) {
@@ -49237,6 +50164,30 @@ func encodeTestCoverageStatementToReviewVerificationResultTestCoverageStatementT
 	return res
 }
 
+func encodeTestPackageFailureToCheckLegacyCleanupResultTestPackageFailureTransport(v *highbay.TestPackageFailure) *CheckLegacyCleanupResultTestPackageFailureTransport {
+	res := &CheckLegacyCleanupResultTestPackageFailureTransport{
+		Package: &v.Package,
+	}
+	res.FailedTests = make([]string, len(v.FailedTests))
+	for i, val := range v.FailedTests {
+		res.FailedTests[i] = val
+	}
+
+	return res
+}
+
+func encodeTestPackageFailureToGetLegacyCleanupAssignmentResultTestPackageFailureTransport(v *highbay.TestPackageFailure) *GetLegacyCleanupAssignmentResultTestPackageFailureTransport {
+	res := &GetLegacyCleanupAssignmentResultTestPackageFailureTransport{
+		Package: &v.Package,
+	}
+	res.FailedTests = make([]string, len(v.FailedTests))
+	for i, val := range v.FailedTests {
+		res.FailedTests[i] = val
+	}
+
+	return res
+}
+
 func encodeTestRepairProgressToGetTestRepairAssignmentResultTestRepairProgressTransport(v *highbay.TestRepairProgress) *GetTestRepairAssignmentResultTestRepairProgressTransport {
 	res := &GetTestRepairAssignmentResultTestRepairProgressTransport{}
 	state := GetTestRepairAssignmentResultTestRepairStateTransport(v.State)
@@ -50574,6 +51525,18 @@ func encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(v *hig
 	res.Repository = encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v.Baseline)
+	}
+
+	return res
+}
+
+func encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTransport(v *highbay.WorkspaceAdoption) *BeginMigrationChangeResultWorkspaceAdoptionTransport {
+	res := &BeginMigrationChangeResultWorkspaceAdoptionTransport{
+		Next: &v.Next,
+	}
+	res.Repository = encodeRepositoryInspectionToBeginMigrationChangeResultRepositoryInspectionTransport(v.Repository)
+	if v.Baseline != nil {
+		res.Baseline = encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v.Baseline)
 	}
 
 	return res

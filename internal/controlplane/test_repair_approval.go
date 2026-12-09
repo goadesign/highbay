@@ -5,8 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -92,14 +90,22 @@ func (c *ControlPlane) GetTestRepairDiff(
 	}
 	commit := repair.Candidate.Commit
 	key := string(repair.ID) + "-" + string(commit)
+	return c.readRepositoryDiff(repair.Candidate.CandidateCheck.OpID, key, commit, p.Cursor)
+}
+
+// readRepositoryDiff reads a bounded page from the exact candidate's saved artifact.
+func (c *ControlPlane) readRepositoryDiff(
+	opID, key string, commit genhighbay.RepositoryCommit, cursor *string,
+) (*genhighbay.RepairDiffPage, error) {
 	var offset int64
-	if p.Cursor != nil {
-		offset, err = decodeCursor(key, *p.Cursor)
+	if cursor != nil {
+		decoded, err := decodeCursor(key, *cursor)
 		if err != nil {
 			return nil, genhighbay.MakeUnprocessable(errors.New("open the current candidate's diff again; this cursor is invalid or names an earlier candidate"))
 		}
+		offset = decoded
 	}
-	file, size, err := c.openTestRepairDiff(repair)
+	file, size, err := c.openRepositoryDiff(opID)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +136,7 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 	if c.serverCtx.Err() != nil {
 		return genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
-	if c.activeAdoptionBaseline != "" || c.testRepairTask != nil {
+	if c.activeAdoptionBaseline != "" || c.repositoryWork != nil {
 		return genhighbay.MakeConflict(errors.New("wait for the active check to finish before approving this repair"))
 	}
 	diff, _, err := c.openTestRepairDiff(repair)
@@ -143,7 +149,7 @@ func (c *ControlPlane) requireRepairApproval(ctx context.Context, repair testRep
 	if err := c.requireRepairProjectTip(ctx, repair, repair.Target.Commit); err != nil {
 		return err
 	}
-	if err := c.inspectRepairWorktree(ctx, repair); err != nil {
+	if err := repair.checkout(c.cards.dir).inspect(ctx); err != nil {
 		return genhighbay.MakeConflict(err)
 	}
 	worktree := repair.worktree(c.cards.dir)
@@ -241,7 +247,7 @@ func (c *ControlPlane) applyTestRepair(ctx context.Context, repair testRepairRec
 	if err != nil {
 		return testRepairRecord{}, err
 	}
-	if err := c.removeRepairWorktree(ctx, repair, false); err != nil {
+	if err := repair.checkout(c.cards.dir).remove(ctx, string(commit), false); err != nil {
 		otel.Handle(err)
 	}
 	return repair, nil
@@ -326,7 +332,7 @@ func requireCleanRepairWorktree(ctx context.Context, path string) error {
 }
 
 // admitRepairDiscard marks the user's decision before stopping any worker.
-func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepairRecord, *testRepairTask, error) {
+func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepairRecord, *repositoryWorkTask, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	repair, found, err := c.cards.loadTestRepair()
@@ -346,7 +352,7 @@ func (c *ControlPlane) admitRepairDiscard(id genhighbay.TestRepairID) (testRepai
 			return testRepairRecord{}, nil, err
 		}
 	}
-	return repair, c.testRepairTask, nil
+	return repair, c.repositoryTask(string(repair.ID)), nil
 }
 
 // finishRepairDiscard completes the recorded discard after its check exits.
@@ -354,7 +360,7 @@ func (c *ControlPlane) finishRepairDiscard(ctx context.Context, repair testRepai
 	if err := c.team.Service.StopTestRepairWorker(ctx, repair.workerHandle()); err != nil {
 		return testRepairRecord{}, err
 	}
-	if err := c.removeRepairWorktree(ctx, repair, true); err != nil {
+	if err := repair.checkout(c.cards.dir).remove(ctx, "", true); err != nil {
 		return testRepairRecord{}, err
 	}
 	repair.State = "discarded"
@@ -364,55 +370,6 @@ func (c *ControlPlane) finishRepairDiscard(ctx context.Context, repair testRepai
 		return testRepairRecord{}, err
 	}
 	return repair, nil
-}
-
-// removeRepairWorktree removes only the worker's registered copy and private ref.
-// The owner explicitly authorizes discarding that copy's worktree changes.
-func (c *ControlPlane) removeRepairWorktree(ctx context.Context, repair testRepairRecord, discard bool) error {
-	ref := "refs/heads/" + repair.branch()
-	raw, err := runGitRead(ctx, repair.Repo, "for-each-ref", "--format=%(refname) %(objectname)", ref)
-	if err != nil {
-		return err
-	}
-	var old string
-	for line := range strings.SplitSeq(string(raw), "\n") {
-		name, tip, _ := strings.Cut(line, " ")
-		if name == ref {
-			old = tip
-			break
-		}
-	}
-	if old != "" && !commitIDPattern.MatchString(old) {
-		return fmt.Errorf("Git returned an invalid tip for the repair branch %s", ref)
-	}
-	if !discard && old != "" && old != string(repair.Candidate.Commit) {
-		return errors.New("the repair branch changed before cleanup; leaving its worktree and branch intact")
-	}
-	worktree := repair.worktree(c.cards.dir)
-	if _, err := os.Lstat(worktree); err == nil {
-		if err := c.inspectRepairWorktree(ctx, repair); err != nil {
-			return err
-		}
-		if !discard {
-			if err := requireCleanRepairWorktree(ctx, worktree); err != nil {
-				return err
-			}
-		}
-		args := []string{"worktree", "remove"}
-		if discard {
-			args = append(args, "--force")
-		}
-		if _, err := runMergeGit(ctx, repair.Repo, os.DevNull, "", append(args, "--", worktree)...); err != nil {
-			return err
-		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return err
-	}
-	if old == "" {
-		return nil
-	}
-	_, err = runMergeGit(ctx, repair.Repo, os.DevNull, "", "update-ref", "-d", ref, old)
-	return err
 }
 
 // originalRepairProofComplete accepts test and build failures as observed

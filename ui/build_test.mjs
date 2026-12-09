@@ -26,6 +26,16 @@ const standardError = {
   fault: false, temporary: false, timeout: false,
 };
 
+// assertAppearsBefore verifies that both needles exist in haystack and that
+// first precedes second so missing needles (-1) can never silently pass.
+function assertAppearsBefore(haystack, first, second, message) {
+  const firstAt = haystack.indexOf(first);
+  const secondAt = haystack.indexOf(second);
+  assert.ok(firstAt >= 0, `expected ${JSON.stringify(first)} to be present (${message})`);
+  assert.ok(secondAt >= 0, `expected ${JSON.stringify(second)} to be present (${message})`);
+  assert.ok(firstAt < secondAt, message);
+}
+
 // consumer builds the generated module from an authored failure composition.
 // The real server contract is exercised separately without these substitutions.
 function consumer(extraTyped = false) {
@@ -1043,7 +1053,9 @@ test("Discover views derive manual actions strictly from server brief.action and
     startingSavedBrief: false,
     startSavedBriefMessage: null,
     savedServiceChoices: {},
+    savedStrategyChoices: {},
     onChangeSavedService: noop,
+    onChangeSavedStrategy: noop,
     onStartSavedBrief: noop,
     onSendBrief: noop,
     composer: null,
@@ -1054,8 +1066,12 @@ test("Discover views derive manual actions strictly from server brief.action and
         repairPending: null,
         repairError: null,
         confirmedRepairKey: null,
+        cleanupPending: null,
+        cleanupError: null,
+        confirmedCleanupKey: null,
         output: { open: false, title: "Baseline check output", opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null },
-        diff: { open: false, repairID: null, candidateCommit: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+        storyReport: { open: false, runID: null, loading: false, run: null, error: null },
       },
       runBaseline: noop,
       openOutput: noop,
@@ -1065,7 +1081,15 @@ test("Discover views derive manual actions strictly from server brief.action and
       approveTestRepair: noop,
       discardTestRepair: noop,
       setRepairConfirmed: noop,
+      startLegacyCleanup: noop,
+      skipLegacyCleanup: noop,
+      approveLegacyCleanup: noop,
+      discardLegacyCleanup: noop,
+      setCleanupConfirmed: noop,
+      openCleanupStoryReport: noop,
+      closeCleanupStoryReport: noop,
       openRepairDiff: noop,
+      openCleanupDiff: noop,
       loadMoreRepairDiff: noop,
       reloadRepairDiff: noop,
       closeRepairDiff: noop,
@@ -1123,6 +1147,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     vm.runInNewContext(built.outputFiles[0].text, {
       module,
       exports: module.exports,
+      URLSearchParams,
       require: (id) => {
         if (id === "react") return React;
         if (id === "react/jsx-runtime") return jsxRuntime;
@@ -1274,12 +1299,16 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.ok(unconfirmedHtml.includes("View candidate test output"));
   assert.ok(unconfirmedHtml.includes("View original test output"));
   assert.ok(unconfirmedHtml.includes("View diff"));
-  assert.ok(
-    unconfirmedHtml.indexOf("View diff") < unconfirmedHtml.indexOf("Candidate tests"),
+  assertAppearsBefore(
+    unconfirmedHtml,
+    "View diff",
+    "Candidate tests",
     "View diff must appear immediately after the review status, before the evidence blocks",
   );
-  assert.ok(
-    unconfirmedHtml.indexOf("Changed production files") < unconfirmedHtml.indexOf("Approve and merge fix"),
+  assertAppearsBefore(
+    unconfirmedHtml,
+    "Changed production files",
+    "Approve and merge fix",
     "Approve and merge fix must stay below the reviewed evidence",
   );
   assert.match(unconfirmedHtml, /<button[^>]*disabled=""[^>]*>Approve and merge fix<\/button>/,
@@ -1420,16 +1449,22 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(unavailableHtml.includes("Approve and merge fix"), false,
     "unavailable approval must never render an Approve button");
   assert.ok(unavailableHtml.includes(unavailableReason));
-  assert.ok(
-    unavailableHtml.indexOf(unavailableReason) < unavailableHtml.indexOf("Candidate tests"),
+  assertAppearsBefore(
+    unavailableHtml,
+    unavailableReason,
+    "Candidate tests",
     "the specific unavailable-approval reason must appear with the status before the evidence blocks",
   );
-  assert.ok(
-    unavailableHtml.indexOf("View diff") < unavailableHtml.indexOf("Candidate tests"),
+  assertAppearsBefore(
+    unavailableHtml,
+    "View diff",
+    "Candidate tests",
     "View diff must appear before retained evidence when approval is unavailable",
   );
-  assert.ok(
-    unavailableHtml.indexOf("Discard repair") < unavailableHtml.indexOf("Candidate tests"),
+  assertAppearsBefore(
+    unavailableHtml,
+    "Discard repair",
+    "Candidate tests",
     "Discard repair must appear alongside View diff before retained evidence when Approve is unavailable",
   );
 
@@ -1455,16 +1490,22 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
     onOpenOutput: () => {},
     onRefresh: () => {},
   }));
-  assert.ok(
-    interruptedWithCandidateHtml.indexOf("Resume repair") < interruptedWithCandidateHtml.indexOf("Candidate tests"),
+  assertAppearsBefore(
+    interruptedWithCandidateHtml,
+    "Resume repair",
+    "Candidate tests",
     "Resume repair must appear alongside the interrupted status before retained evidence",
   );
-  assert.ok(
-    interruptedWithCandidateHtml.indexOf("View diff") < interruptedWithCandidateHtml.indexOf("Candidate tests"),
+  assertAppearsBefore(
+    interruptedWithCandidateHtml,
+    "View diff",
+    "Candidate tests",
     "View diff must appear alongside Resume repair before retained evidence",
   );
-  assert.ok(
-    interruptedWithCandidateHtml.indexOf("Discard repair") < interruptedWithCandidateHtml.indexOf("Candidate tests"),
+  assertAppearsBefore(
+    interruptedWithCandidateHtml,
+    "Discard repair",
+    "Candidate tests",
     "Discard repair must appear alongside Resume repair before retained evidence",
   );
 
@@ -1590,7 +1631,8 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   const staleDiffHtml = renderToStaticMarkup(React.createElement(RepairDiffDialog, {
     diff: {
       open: true,
-      repairID,
+      kind: "repair",
+      subjectID: repairID,
       candidateCommit: candCommitA,
       loading: false,
       text: "diff page 1\n",
@@ -1659,4 +1701,978 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
   assert.equal(ticketCalls[0].payload.role, "test_repair");
   assert.equal(ticketCalls[0].payload.agent_handle, "repair-111111111111111111111111");
   assert.equal(ticketCalls[0].payload.service_key, undefined);
+});
+
+test("migrate-first strategy picker, legacy cleanup review, Story verification report, and post-migration start obey server state", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module,
+      exports: module.exports,
+      URLSearchParams,
+      require: (id) => {
+        if (id === "react") return React;
+        if (id === "react/jsx-runtime") return jsxRuntime;
+        if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
+        return uiRequire(id);
+      },
+    });
+    return module.exports;
+  };
+  const { deliveryRowLabel, needsAdoptionStrategy } = bundleModule("src/domain/adoption.ts");
+  const {
+    cleanupConfirmationKey, partitionRetiredFiles, requiresDeliberateCleanupConfirmation,
+  } = bundleModule("src/domain/migration.ts");
+  const { createAdoptionController } = bundleModule("src/workspace-adoption-controller.ts");
+  const { createAgentsController } = bundleModule("src/workspace-agents-controller.ts");
+  const { BriefComposer } = bundleModule("src/features/brief/brief-composer.tsx");
+  const { StrategyChoiceSection } = bundleModule("src/features/project/adoption-panel.tsx");
+  const {
+    RepositoryMigrationPanel, CleanupStoryReportDialog,
+  } = bundleModule("src/features/project/migration-panel.tsx");
+  const { WorkspaceBriefStage } = bundleModule("src/workspace-adoption-cards.tsx");
+  const { WorkspaceStageBody } = bundleModule("src/workspace-stage-body.tsx");
+
+  const startCommit = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const migrationCommit = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const cleanupCommitA = "cccccccccccccccccccccccccccccccccccccccc";
+  const cleanupCommitB = "dddddddddddddddddddddddddddddddddddddddd";
+  const cleanupID = "44444444444444444444444444444444";
+  const modOp = "55555555555555555555555555555555";
+  const storyRunID = "66666666666666666666666666666666";
+
+  // Strategy selector is shown only for existing Go repos outside Golden Path.
+  assert.equal(needsAdoptionStrategy({ repository: { class: "go", source: "committed_tree", dirty: false, main_packages: [], findings: [] }, next: "run_baseline" }), true);
+  assert.equal(needsAdoptionStrategy({ repository: { class: "goa_off_path", source: "committed_tree", dirty: false, main_packages: [], findings: [] }, next: "run_baseline" }), true);
+  assert.equal(needsAdoptionStrategy({ repository: { class: "goa_golden_path", source: "committed_tree", dirty: false, main_packages: [], findings: [] }, next: "run_baseline" }), false);
+  assert.equal(needsAdoptionStrategy({ repository: { class: "new", source: "working_tree", dirty: false, main_packages: [], findings: [] }, next: "write_request" }), false);
+
+  const strategyHtml = renderToStaticMarkup(React.createElement(StrategyChoiceSection, {
+    value: "migrate_first",
+    disabled: false,
+    onChange: () => {},
+  }));
+  assert.ok(strategyHtml.includes("Adopt with my request"));
+  assert.ok(strategyHtml.includes("Migrate first"));
+
+  const migrateComposerHtml = renderToStaticMarkup(React.createElement(BriefComposer, {
+    first: true,
+    draft: { key: "k", words: "Add refund alerts", fileNames: [], attempted: false, skipPermissions: true, strategy: "migrate_first" },
+    files: [],
+    saving: false,
+    disabled: false,
+    message: null,
+    architect: undefined,
+    submitLabel: "Start migration",
+    launchOptions: null,
+    onWords: () => {},
+    onFiles: () => {},
+    onSubmit: () => {},
+  }));
+  assert.ok(migrateComposerHtml.includes(">Start migration<"));
+  assert.equal(migrateComposerHtml.includes(">Start designing<"), false);
+
+  // Retired file partitioning separates tests/fixtures, workflows/READMEs, and other legacy files.
+  const sensitiveFiles = [
+    "cmd/legacy/main.go",
+    "internal/legacy/calc_test.go",
+    "internal/legacy/testdata/gold.json",
+    ".github/workflows/legacy.yml",
+    "README.md",
+  ];
+  const grouped = partitionRetiredFiles(sensitiveFiles);
+  assert.equal(grouped.tests.length, 2);
+  assert.equal(grouped.tests[0], "internal/legacy/calc_test.go");
+  assert.equal(grouped.tests[1], "internal/legacy/testdata/gold.json");
+  assert.equal(grouped.repoFiles.length, 2);
+  assert.equal(grouped.repoFiles[0], ".github/workflows/legacy.yml");
+  assert.equal(grouped.repoFiles[1], "README.md");
+  assert.equal(grouped.other.length, 1);
+  assert.equal(grouped.other[0], "cmd/legacy/main.go");
+
+  const sensitiveCandidate = {
+    commit: cleanupCommitA,
+    retired_files: sensitiveFiles,
+    module_check: { op_id: modOp, state: "passed", failed_packages: [], build_failed_packages: [] },
+    story_run_id: storyRunID,
+    story_state: "passed",
+  };
+  const pureCodeCandidate = {
+    ...sensitiveCandidate,
+    retired_files: ["cmd/legacy/main.go"],
+  };
+  const testsOnlyCandidate = {
+    ...sensitiveCandidate,
+    retired_files: ["internal/legacy/testdata/gold.json"],
+  };
+  const readmeLegacyOnlyCandidate = {
+    ...sensitiveCandidate,
+    retired_files: ["README-legacy.md"],
+  };
+  assert.equal(requiresDeliberateCleanupConfirmation(sensitiveCandidate), true);
+  assert.equal(requiresDeliberateCleanupConfirmation(testsOnlyCandidate), true,
+    "Test/fixture-only cleanup must require deliberate confirmation");
+  assert.equal(requiresDeliberateCleanupConfirmation(readmeLegacyOnlyCandidate), true,
+    "README* prefix files such as README-legacy.md must require deliberate confirmation");
+  assert.deepEqual(Array.from(partitionRetiredFiles(["README-legacy.md"]).repoFiles), ["README-legacy.md"]);
+  assert.deepEqual(Array.from(partitionRetiredFiles(["README-legacy.md"]).other), []);
+  assert.equal(requiresDeliberateCleanupConfirmation(pureCodeCandidate), false);
+
+  const readyCleanup = {
+    cleanup_id: cleanupID,
+    state: "ready_for_approval",
+    base_commit: migrationCommit,
+    worker_action: "none",
+    candidate: sensitiveCandidate,
+    approval: { type: "available", value: {} },
+  };
+  const cleanupMigration = {
+    feature_change_id: "chg-feature",
+    migration_change_id: "chg-migrate",
+    starting_commit: startCommit,
+    migration_commit: migrationCommit,
+    target_branch: "main",
+    state: "cleanup",
+    cleanup: readyCleanup,
+  };
+
+  // Pre-start cleanup offers Clean up legacy code and Keep legacy code.
+  const preCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: { ...cleanupMigration, cleanup: undefined },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(preCleanupHtml.includes("Clean up legacy code"));
+  assert.ok(preCleanupHtml.includes("Keep legacy code"));
+
+  // Ready cleanup with retired tests and workflows puts View diff before evidence,
+  // lists both sensitive groups, links to the Story report, and gates Approve on exact commit confirmation.
+  const unconfirmedCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: cleanupMigration,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(unconfirmedCleanupHtml.includes("View diff"));
+  assert.ok(unconfirmedCleanupHtml.includes("View module test output"));
+  assert.ok(unconfirmedCleanupHtml.includes("View Story verification report"));
+  assert.ok(unconfirmedCleanupHtml.includes("Retired tests and fixtures"));
+  assert.ok(unconfirmedCleanupHtml.includes("Retired workflows and docs"));
+  assert.ok(unconfirmedCleanupHtml.includes("Retired legacy files"));
+  assertAppearsBefore(
+    unconfirmedCleanupHtml,
+    "View diff",
+    "Module tests",
+    "View diff must appear immediately below status, before evidence",
+  );
+  assertAppearsBefore(
+    unconfirmedCleanupHtml,
+    "Retired legacy files",
+    "Approve and apply cleanup",
+    "Approve and apply cleanup must stay below the reviewed evidence",
+  );
+  assert.match(unconfirmedCleanupHtml, /<button[^>]*disabled=""[^>]*>Approve and apply cleanup<\/button>/);
+
+  const confirmedCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: cleanupMigration,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: cleanupConfirmationKey(readyCleanup),
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.match(confirmedCleanupHtml, /<button(?![^>]*disabled)[^>]*>Approve and apply cleanup<\/button>/);
+
+  // Moving candidate commit resets confirmation; pure code deletions need no checkbox.
+  const movedCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: {
+      ...cleanupMigration,
+      cleanup: { ...readyCleanup, candidate: { ...sensitiveCandidate, commit: cleanupCommitB } },
+    },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: cleanupConfirmationKey(readyCleanup),
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.match(movedCleanupHtml, /<button[^>]*disabled=""[^>]*>Approve and apply cleanup<\/button>/);
+
+  const pureCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: { ...cleanupMigration, cleanup: { ...readyCleanup, candidate: pureCodeCandidate } },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(pureCleanupHtml.includes('type="checkbox"'), false);
+  assert.match(pureCleanupHtml, /<button(?![^>]*disabled)[^>]*>Approve and apply cleanup<\/button>/);
+
+  // Tests-only cleanup and README*-only cleanup each independently require deliberate confirmation.
+  const testsOnlyCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: { ...cleanupMigration, cleanup: { ...readyCleanup, candidate: testsOnlyCandidate } },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(testsOnlyCleanupHtml.includes("Retired tests and fixtures"));
+  assert.ok(testsOnlyCleanupHtml.includes('type="checkbox"'));
+  assert.match(testsOnlyCleanupHtml, /<button[^>]*disabled=""[^>]*>Approve and apply cleanup<\/button>/);
+
+  const readmeOnlyCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: { ...cleanupMigration, cleanup: { ...readyCleanup, candidate: readmeLegacyOnlyCandidate } },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(readmeOnlyCleanupHtml.includes("Retired workflows and docs"));
+  assert.ok(readmeOnlyCleanupHtml.includes("README-legacy.md"));
+  assert.ok(readmeOnlyCleanupHtml.includes('type="checkbox"'));
+  assert.match(readmeOnlyCleanupHtml, /<button[^>]*disabled=""[^>]*>Approve and apply cleanup<\/button>/);
+
+  // Active working cleanup with worker_action "none" must not render Resume or Retry.
+  const activeWorkingCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: {
+      ...cleanupMigration,
+      cleanup: { ...readyCleanup, state: "working", worker_action: "none", approval: { type: "unavailable", value: { reason: "running" } } },
+    },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(activeWorkingCleanupHtml.includes("Resume cleanup"), false);
+  assert.equal(activeWorkingCleanupHtml.includes("Retry cleanup"), false);
+
+  // Setup failure with worker_action "retry" renders Retry cleanup.
+  const retryCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: {
+      ...cleanupMigration,
+      cleanup: { ...readyCleanup, state: "setup_failed", worker_action: "retry", candidate: undefined, approval: { type: "unavailable", value: { reason: "setup failed" } } },
+    },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(retryCleanupHtml.includes("Retry cleanup"));
+
+  // Ended cleanup worker in working state surfaces Worker stopped + Resume cleanup above retained evidence.
+  const endedCleanupHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: {
+      ...cleanupMigration,
+      cleanup: { ...readyCleanup, state: "working", worker_action: "resume", approval: { type: "unavailable", value: { reason: "stopped" } } },
+    },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(endedCleanupHtml.includes("Worker stopped"));
+  assertAppearsBefore(
+    endedCleanupHtml,
+    "Resume cleanup",
+    "Module tests",
+    "Resume cleanup must appear alongside Worker stopped before retained evidence",
+  );
+
+  // checkout_changed prints the checkout instruction once (inside the warning alert alongside Check again)
+  // and keeps retained cleanup diff inspectable without showing Approve.
+  const movedCheckoutHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: { ...cleanupMigration, state: "checkout_changed" },
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(movedCheckoutHtml.match(/Check out branch/g)?.length, 1,
+    "checkout_changed must show the branch checkout instruction once alongside Check again");
+  assert.ok(movedCheckoutHtml.includes("Check again"));
+  assert.ok(movedCheckoutHtml.includes("View diff"));
+  assert.equal(movedCheckoutHtml.includes("Approve and apply cleanup"), false);
+
+  // Designing-band row label reflects migration state on the held feature.
+  assert.equal(
+    deliveryRowLabel(
+      { change_id: "chg-feature", state: "brief_saved", action: "none", delivery: { commit: startCommit, state: "queued", strategy: "migrate_first" } },
+      undefined,
+      undefined,
+      cleanupMigration,
+    ),
+    "Review legacy cleanup",
+  );
+
+  // Post-migration ready feature renders Start designing even when workspace.adoption is absent,
+  // and passes strictly (changeID, featureCommit, undefined, undefined) with no stale service/strategy.
+  const startedPayloads = [];
+  const readyMigration = {
+    ...cleanupMigration,
+    state: "ready",
+    feature_commit: cleanupCommitA,
+    cleanup: { ...readyCleanup, state: "merged" },
+  };
+  const briefStageProps = {
+    brief: {
+      change_id: "chg-feature",
+      brief: "Add refund alerts.",
+      attachments: [],
+      submitted_at: "2026-12-08T12:00:00Z",
+      action: "start",
+      delivery: {
+        commit: startCommit,
+        state: "queued",
+        strategy: "migrate_first",
+        service: { type: "existing", value: { package_dir: "cmd/legacy" } },
+      },
+    },
+    workspaceAdoption: undefined,
+    testRepair: undefined,
+    migration: readyMigration,
+    team: { team: "orders", channel: "#orders", roles: [], recent_messages: [], conversation_version: "1", saved_choices: {}, dismissed_notices: [], chorus_status: "connected", parallel_builder_limit: 1 },
+    messages: [],
+    adoption: createAdoptionController({
+      request: async () => ({ ok: true, result: {} }),
+      refresh: async () => true,
+      render: () => {},
+      canAct: () => true,
+      announceStatus: () => {},
+    }),
+    disabled: false,
+    waking: false,
+    wakeMessage: null,
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    savedServiceChoices: { "chg-feature": { type: "existing", value: { package_dir: "cmd/legacy" } } },
+    savedStrategyChoices: { "chg-feature": "migrate_first" },
+    activeNote: null,
+    sendingNote: false,
+    agentsChannelOpen: false,
+    onChangeSavedService: () => {},
+    onChangeSavedStrategy: () => {},
+    onStartSavedBrief: (...args) => startedPayloads.push(args),
+    onSendBrief: () => {},
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+    onOpenChannel: () => {},
+    onOpenTerminal: () => {},
+    onReplyMessage: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  };
+  const readyBriefElement = WorkspaceBriefStage(briefStageProps);
+  assert.equal(readyBriefElement.props.startSavedLabel, "Start designing");
+  assert.equal(readyBriefElement.props.savedServiceSelector, undefined);
+  assert.equal(readyBriefElement.props.savedStrategySelector, undefined);
+  readyBriefElement.props.onStartSaved();
+  assert.equal(startedPayloads.length, 1);
+  assert.equal(startedPayloads[0][0], "chg-feature");
+  assert.equal(startedPayloads[0][1], cleanupCommitA);
+  assert.equal(startedPayloads[0][2], undefined);
+  assert.equal(startedPayloads[0][3], undefined);
+  const readyBriefHtml = renderToStaticMarkup(readyBriefElement);
+  assert.ok(readyBriefHtml.includes("Start designing"));
+  assert.ok(readyBriefHtml.includes(cleanupCommitA.slice(0, 7)));
+
+  // Even if stale first-use adoption metadata were present alongside a ready migration,
+  // post-migration Start must omit strategy and service selectors and arguments.
+  const staleAdoptionReadyElement = WorkspaceBriefStage({
+    ...briefStageProps,
+    workspaceAdoption: {
+      repository: {
+        class: "go",
+        source: "committed_tree",
+        commit: startCommit,
+        dirty: false,
+        module_path: "example.com/orders",
+        main_packages: ["cmd/legacy"],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point", detail: "Pick one." }],
+      },
+      next: "send_request",
+    },
+  });
+  assert.equal(staleAdoptionReadyElement.props.savedStrategySelector, undefined);
+  assert.equal(staleAdoptionReadyElement.props.savedServiceSelector, undefined);
+  staleAdoptionReadyElement.props.onStartSaved();
+  assert.equal(startedPayloads.length, 2);
+  assert.equal(startedPayloads[1][1], cleanupCommitA);
+  assert.equal(startedPayloads[1][2], undefined);
+  assert.equal(startedPayloads[1][3], undefined);
+
+  // Post-repair migration restart keeps migrate_first authoritative on the server:
+  // Discover links to the saved request, and WorkspaceBriefStage omits strategy while
+  // forwarding the newly passing commit and any currently required service scope.
+  const repairedCommit = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+  const restartMigration = {
+    feature_change_id: "chg-feature",
+    starting_commit: startCommit,
+    target_branch: "main",
+    state: "restart",
+  };
+  assert.equal(
+    deliveryRowLabel(
+      { change_id: "chg-feature", state: "brief", action: "start", delivery: { commit: startCommit, strategy: "migrate_first", state: "queued" } },
+      undefined,
+      undefined,
+      restartMigration,
+    ),
+    "Restart migration",
+  );
+  const restartPanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: restartMigration,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(restartPanelHtml.includes("Ready to restart"));
+  assert.ok(restartPanelHtml.includes("Open saved request"));
+
+  const restartNoServiceElement = WorkspaceBriefStage({
+    ...briefStageProps,
+    migration: restartMigration,
+    workspaceAdoption: {
+      repository: {
+        class: "go",
+        source: "committed_tree",
+        commit: repairedCommit,
+        dirty: false,
+        module_path: "example.com/orders",
+        main_packages: ["cmd/orders"],
+        findings: [],
+      },
+      next: "send_request",
+    },
+  });
+  assert.equal(restartNoServiceElement.props.startSavedLabel, "Restart migration");
+  assert.equal(restartNoServiceElement.props.savedStrategySelector, undefined,
+    "Restart migration must hide the strategy picker because migrate_first stays authoritative on the server");
+  assert.equal(restartNoServiceElement.props.savedServiceSelector, undefined);
+  restartNoServiceElement.props.onStartSaved();
+  assert.equal(startedPayloads.length, 3);
+  assert.equal(startedPayloads[2][0], "chg-feature");
+  assert.equal(startedPayloads[2][1], repairedCommit);
+  assert.equal(startedPayloads[2][2], undefined);
+  assert.equal(startedPayloads[2][3], undefined,
+    "Restart migration must omit strategy on the wire");
+  const restartHtml = renderToStaticMarkup(restartNoServiceElement);
+  assert.ok(restartHtml.includes("Restart migration on the passing commit"));
+  assert.ok(restartHtml.includes(repairedCommit.slice(0, 7)));
+  assert.ok(restartHtml.includes("Existing Go repository"));
+  assert.equal(restartHtml.includes("Ready to restart"), false,
+    "Saved Restart screen must not repeat the buttonless migration card below Restart migration");
+
+  // Baseline-failed migration copy aligns across Designing row and migration card.
+  const waitingMigration = {
+    feature_change_id: "chg-feature",
+    starting_commit: startCommit,
+    target_branch: "main",
+    state: "waiting_for_baseline",
+  };
+  const failedBaselineAdoption = {
+    repository: {
+      class: "go",
+      source: "committed_tree",
+      commit: startCommit,
+      dirty: false,
+      module_path: "example.com/orders",
+      main_packages: ["cmd/orders"],
+      findings: [],
+    },
+    next: "fix_tests",
+  };
+  assert.equal(
+    deliveryRowLabel(
+      { change_id: "chg-feature", state: "brief", action: "none", delivery: { commit: startCommit, strategy: "migrate_first", state: "queued" } },
+      failedBaselineAdoption,
+      undefined,
+      waitingMigration,
+    ),
+    "Fix baseline tests",
+  );
+  const failedBaselinePanelHtml = renderToStaticMarkup(React.createElement(RepositoryMigrationPanel, {
+    migration: waitingMigration,
+    disabled: false,
+    pending: null,
+    error: null,
+    confirmedKey: null,
+    baselineFailed: true,
+    onStartCleanup: () => {},
+    onSkipCleanup: () => {},
+    onApproveCleanup: () => {},
+    onDiscardCleanup: () => {},
+    onConfirmChange: () => {},
+    onOpenCleanupDiff: () => {},
+    onOpenOutput: () => {},
+    onOpenStoryReport: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(failedBaselinePanelHtml.includes("Tests failed"));
+  assert.ok(failedBaselinePanelHtml.includes("saved until baseline tests pass"));
+  assert.equal(failedBaselinePanelHtml.includes("Waiting for baseline"), false);
+
+  const restartWithServiceElement = WorkspaceBriefStage({
+    ...briefStageProps,
+    migration: restartMigration,
+    workspaceAdoption: {
+      repository: {
+        class: "go",
+        source: "committed_tree",
+        commit: repairedCommit,
+        dirty: false,
+        module_path: "example.com/orders",
+        main_packages: ["cmd/legacy"],
+        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point", detail: "Pick one." }],
+      },
+      next: "send_request",
+    },
+  });
+  assert.equal(restartWithServiceElement.props.savedStrategySelector, undefined);
+  assert.notEqual(restartWithServiceElement.props.savedServiceSelector, undefined);
+  restartWithServiceElement.props.onStartSaved();
+  assert.equal(startedPayloads.length, 4);
+  assert.equal(startedPayloads[3][1], repairedCommit);
+  assert.deepEqual(startedPayloads[3][2], { type: "existing", value: { package_dir: "cmd/legacy" } });
+  assert.equal(startedPayloads[3][3], undefined);
+
+  // ProjectHome hides the new-request composer while a repository migration is active
+  // so Start designing never competes with migration or legacy cleanup actions.
+  const projectMigrationHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    projectName: "Orders",
+    address: { kind: "project" },
+    workspace: {
+      version: "1",
+      team: briefStageProps.team,
+      designing: [],
+      ready_proposals: [],
+      ready_agreements: [],
+      waiting_agreements: [],
+      preparing_agreements: [],
+      set_aside_agreements: [],
+      checkable_merges: [],
+      agreement_summaries: [],
+      merged: [],
+      waiting: [],
+      unreadable: [],
+      migration: cleanupMigration,
+    },
+    disconnected: false,
+    disabled: false,
+    buildBusy: false,
+    showBuild: false,
+    heading: undefined,
+    buildTitle: "",
+    buildAddress: { kind: "project" },
+    buildVerdict: undefined,
+    building: false,
+    missingAgreementTitle: false,
+    agreementRow: () => ({ id: "", title: "", address: { kind: "project" } }),
+    included: [],
+    waitingAgreements: [],
+    preparingAgreements: [],
+    setAsideAgreements: [],
+    buildDetails: null,
+    buildDesign: null,
+    testFindings: null,
+    testFindingsError: undefined,
+    buildError: undefined,
+    buildOutcome: undefined,
+    refusedStart: undefined,
+    refusedAgreement: undefined,
+    mergedDesign: null,
+    verdict: null,
+    verdictError: null,
+    verdictActionError: undefined,
+    verdictPending: false,
+    onSelectVerdictSetAside: () => {},
+    onMergeVerdict: () => {},
+    onCheckTargetAgain: () => {},
+    selected: null,
+    subjectError: null,
+    proposalError: null,
+    proposalPending: false,
+    currentChangeID: null,
+    questionDraft: {},
+    unsentAnswer: "",
+    onDraftAnswer: () => {},
+    historyButton: null,
+    exportAgreed: () => Promise.resolve(),
+    documentDrafts: { get: () => "", set: () => {}, clear: () => {}, hasDraft: () => false },
+    buildLaunchDraft: null,
+    onChangeBuildLaunchChoice: () => {},
+    onChangeBuildLaunchPermissions: () => {},
+    onAgreeProposal: () => {},
+    onUpdateProposal: () => {},
+    waking: false,
+    wakeMessage: null,
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    savedServiceChoices: {},
+    savedStrategyChoices: {},
+    onChangeSavedService: () => {},
+    onChangeSavedStrategy: () => {},
+    onStartSavedBrief: () => {},
+    onSendBrief: () => {},
+    composer: React.createElement("button", { type: "submit" }, "Start designing"),
+    adoption: briefStageProps.adoption,
+    serviceTitles: new Map(),
+    singleServiceKey: undefined,
+    agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
+    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: undefined, changeDiagramLayout: () => {}, saveDiagramLayout: () => {} },
+    onNavigate: () => {},
+    onRefresh: () => {},
+    onRender: () => {},
+    onUpdateBuild: () => {},
+  }));
+  assert.equal(projectMigrationHtml.includes("Start designing"), false,
+    "ProjectHome must hide the composer while a repository migration is active");
+  assert.ok(projectMigrationHtml.includes("Approve and apply cleanup"));
+
+  // ProjectHome suppresses the no_serving_entrypoint prompt once the held migration
+  // request already pins a service selection for the current commit.
+  const pinnedServiceHomeHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    projectName: "Orders",
+    address: { kind: "project" },
+    workspace: {
+      version: "1",
+      team: briefStageProps.team,
+      designing: [{
+        change_id: "chg-feature",
+        state: "brief",
+        summary: "Show pending orders",
+        action: "retry",
+        delivery: {
+          commit: startCommit,
+          strategy: "migrate_first",
+          service: { type: "existing", value: { package_dir: "cmd/orders" } },
+          state: "retry",
+        },
+      }],
+      ready_proposals: [],
+      ready_agreements: [],
+      waiting_agreements: [],
+      preparing_agreements: [],
+      set_aside_agreements: [],
+      checkable_merges: [],
+      agreement_summaries: [],
+      merged: [],
+      waiting: [],
+      unreadable: [],
+      adoption: {
+        repository: {
+          class: "go",
+          source: "committed_tree",
+          commit: startCommit,
+          dirty: false,
+          module_path: "example.com/orders",
+          main_packages: ["cmd/orders"],
+          findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "Choose existing process", detail: "Pick one." }],
+        },
+        next: "send_request",
+      },
+      migration: {
+        feature_change_id: "chg-feature",
+        starting_commit: startCommit,
+        target_branch: "main",
+        state: "retry_architect",
+      },
+    },
+    disconnected: false,
+    disabled: false,
+    buildBusy: false,
+    showBuild: false,
+    heading: undefined,
+    buildTitle: "",
+    buildAddress: { kind: "project" },
+    buildVerdict: undefined,
+    building: false,
+    missingAgreementTitle: false,
+    agreementRow: () => ({ id: "", title: "", address: { kind: "project" } }),
+    included: [],
+    waitingAgreements: [],
+    preparingAgreements: [],
+    setAsideAgreements: [],
+    buildDetails: null,
+    buildDesign: null,
+    testFindings: null,
+    testFindingsError: undefined,
+    buildError: undefined,
+    buildOutcome: undefined,
+    refusedStart: undefined,
+    refusedAgreement: undefined,
+    mergedDesign: null,
+    verdict: null,
+    verdictError: null,
+    verdictActionError: undefined,
+    verdictPending: false,
+    onSelectVerdictSetAside: () => {},
+    onMergeVerdict: () => {},
+    onCheckTargetAgain: () => {},
+    selected: null,
+    subjectError: null,
+    proposalError: null,
+    proposalPending: false,
+    currentChangeID: null,
+    questionDraft: {},
+    unsentAnswer: "",
+    onDraftAnswer: () => {},
+    historyButton: null,
+    exportAgreed: () => Promise.resolve(),
+    documentDrafts: { get: () => "", set: () => {}, clear: () => {}, hasDraft: () => false },
+    buildLaunchDraft: null,
+    onChangeBuildLaunchChoice: () => {},
+    onChangeBuildLaunchPermissions: () => {},
+    onAgreeProposal: () => {},
+    onUpdateProposal: () => {},
+    waking: false,
+    wakeMessage: null,
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    savedServiceChoices: {},
+    savedStrategyChoices: {},
+    onChangeSavedService: () => {},
+    onChangeSavedStrategy: () => {},
+    onStartSavedBrief: () => {},
+    onSendBrief: () => {},
+    composer: null,
+    adoption: briefStageProps.adoption,
+    serviceTitles: new Map(),
+    singleServiceKey: undefined,
+    agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: () => {}, openTerminal: () => {}, replyToMessage: () => {}, askArchitect: () => {}, refreshOptions: () => {} },
+    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: () => {}, draftDesignNote: () => {}, closeDesignNote: () => {}, sendDesignNote: () => {}, openLiveTrial: () => {}, copyEditablePath: () => {}, requestDesignAction: () => {}, diagramLayoutDraft: undefined, changeDiagramLayout: () => {}, saveDiagramLayout: () => {} },
+    onNavigate: () => {},
+    onRefresh: () => {},
+    onRender: () => {},
+    onUpdateBuild: () => {},
+  }));
+  assert.equal(pinnedServiceHomeHtml.includes("Choose existing process"), false,
+    "ProjectHome must suppress the no_serving_entrypoint notice when the held migration request already pins a service on the current commit");
+
+  // Controller routes cleanup diff and Story verification report through the generated operations.
+  const ctrlCalls = [];
+  const ctrlResponses = [
+    { ok: true, result: { candidate_commit: cleanupCommitA, text: "diff --git a/cmd/legacy/main.go b/cmd/legacy/main.go\n", next_cursor: "cur-1" } },
+    { ok: false, status: 422, kind: "server", message: "open the current candidate's diff again" },
+    {
+      ok: true,
+      result: {
+        run_id: storyRunID,
+        change_id: "chg-migrate",
+        target_id: "77777777777777777777777777777777",
+        agreements: [{ change_id: "chg-migrate", request_revision: "rev-1", summary: "Migrate existing orders" }],
+        request_revision: "rev-1",
+        candidate_commit: cleanupCommitA,
+        suite_commit: migrationCommit,
+        accepted_at: "2026-12-08T12:00:00Z",
+        inputs_current: true,
+        test_source: { type: "operator_evaluator", value: {} },
+        state: {
+          type: "completed",
+          value: {
+            suite_id: "orders-suite",
+            environment: "sim",
+            report: {
+              report_digest: "e".repeat(64),
+              counts: { required: 1, passed: 1, failed: 0, not_run: 0, harness_error: 0 },
+              passed: true,
+              suite_failed: false,
+              scenarios: [{ id: "create-order", outcome: "passed", checks: [] }],
+            },
+          },
+        },
+      },
+    },
+  ];
+  const ctrl = createAdoptionController({
+    request: async (op, payload) => {
+      ctrlCalls.push({ op, payload });
+      return ctrlResponses.shift();
+    },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    announceStatus: () => {},
+  });
+  ctrl.openCleanupDiff(cleanupID);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ctrlCalls[0].op, "get_legacy_cleanup_diff");
+  assert.equal(ctrl.state.diff.kind, "cleanup");
+  ctrl.loadMoreRepairDiff();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(ctrl.state.diff.staleCandidate, true);
+
+  await ctrl.openCleanupStoryReport(storyRunID);
+  assert.equal(ctrlCalls[2].op, "get_verification");
+  assert.equal(ctrlCalls[2].payload.run_id, storyRunID);
+  const reportHtml = renderToStaticMarkup(React.createElement(CleanupStoryReportDialog, {
+    report: ctrl.state.storyReport,
+    onClose: () => {},
+  }));
+  assert.ok(reportHtml.includes("All Story scenarios passed"));
+  assert.ok(reportHtml.includes("create-order"));
+
+  // Terminal ticket mint forwards exact agent_handle for legacy_cleanup role.
+  const cleanupTicketCalls = [];
+  const agentsCtrl = createAgentsController({
+    request: async (op, payload) => {
+      cleanupTicketCalls.push({ op, payload });
+      return { ok: true, result: { ticket: "ticket-abcdef0123456789", expires_at: "2026-12-08T23:00:00Z" } };
+    },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    isSessionActive: () => true,
+  });
+  const minted = await agentsCtrl.createTerminalTicket(
+    {
+      role: "legacy_cleanup",
+      handle: "cleanup-111111111111111111111111",
+      state: "working",
+      attention: "none",
+      assignment: "unread",
+      has_terminal: true,
+      terminal_managed: true,
+    },
+    new AbortController().signal,
+  );
+  assert.equal(minted.ok, true);
+  assert.equal(cleanupTicketCalls[0].payload.role, "legacy_cleanup");
+  assert.equal(cleanupTicketCalls[0].payload.agent_handle, "cleanup-111111111111111111111111");
+  assert.equal(cleanupTicketCalls[0].payload.service_key, undefined);
 });

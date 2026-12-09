@@ -76,6 +76,14 @@ type Server struct {
 	BeginChange                 http.Handler
 	GetBrief                    http.Handler
 	RecordBriefOutcomes         http.Handler
+	BeginMigrationChange        http.Handler
+	SkipLegacyCleanup           http.Handler
+	StartLegacyCleanup          http.Handler
+	ApproveLegacyCleanup        http.Handler
+	DiscardLegacyCleanup        http.Handler
+	GetLegacyCleanupDiff        http.Handler
+	GetLegacyCleanupAssignment  http.Handler
+	CheckLegacyCleanup          http.Handler
 	StartTestRepair             http.Handler
 	ApproveTestRepair           http.Handler
 	DiscardTestRepair           http.Handler
@@ -211,6 +219,14 @@ func New(
 			{"BeginChange", "POST", "/changes/begin"},
 			{"GetBrief", "POST", "/changes/briefs/{change_id}/open"},
 			{"RecordBriefOutcomes", "PUT", "/changes/briefs/{change_id}/outcomes"},
+			{"BeginMigrationChange", "POST", "/changes/migration"},
+			{"SkipLegacyCleanup", "POST", "/workspace/adoption/migrations/{feature_change_id}/skip-cleanup"},
+			{"StartLegacyCleanup", "POST", "/workspace/adoption/migrations/{feature_change_id}/cleanup"},
+			{"ApproveLegacyCleanup", "POST", "/workspace/adoption/cleanups/{cleanup_id}/approve"},
+			{"DiscardLegacyCleanup", "POST", "/workspace/adoption/cleanups/{cleanup_id}/discard"},
+			{"GetLegacyCleanupDiff", "GET", "/workspace/adoption/cleanups/{cleanup_id}/diff"},
+			{"GetLegacyCleanupAssignment", "GET", "/workspace/adoption/cleanup-assignment"},
+			{"CheckLegacyCleanup", "POST", "/workspace/adoption/cleanup-assignment/check"},
 			{"StartTestRepair", "POST", "/workspace/adoption/repairs"},
 			{"ApproveTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/approve"},
 			{"DiscardTestRepair", "POST", "/workspace/adoption/repairs/{repair_id}/discard"},
@@ -313,6 +329,14 @@ func New(
 		BeginChange:                 NewBeginChangeHandler(e.BeginChange, mux, decoder, encoder, errhandler, formatter),
 		GetBrief:                    NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
 		RecordBriefOutcomes:         NewRecordBriefOutcomesHandler(e.RecordBriefOutcomes, mux, decoder, encoder, errhandler, formatter),
+		BeginMigrationChange:        NewBeginMigrationChangeHandler(e.BeginMigrationChange, mux, decoder, encoder, errhandler, formatter),
+		SkipLegacyCleanup:           NewSkipLegacyCleanupHandler(e.SkipLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
+		StartLegacyCleanup:          NewStartLegacyCleanupHandler(e.StartLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
+		ApproveLegacyCleanup:        NewApproveLegacyCleanupHandler(e.ApproveLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
+		DiscardLegacyCleanup:        NewDiscardLegacyCleanupHandler(e.DiscardLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
+		GetLegacyCleanupDiff:        NewGetLegacyCleanupDiffHandler(e.GetLegacyCleanupDiff, mux, decoder, encoder, errhandler, formatter),
+		GetLegacyCleanupAssignment:  NewGetLegacyCleanupAssignmentHandler(e.GetLegacyCleanupAssignment, mux, decoder, encoder, errhandler, formatter),
+		CheckLegacyCleanup:          NewCheckLegacyCleanupHandler(e.CheckLegacyCleanup, mux, decoder, encoder, errhandler, formatter),
 		StartTestRepair:             NewStartTestRepairHandler(e.StartTestRepair, mux, decoder, encoder, errhandler, formatter),
 		ApproveTestRepair:           NewApproveTestRepairHandler(e.ApproveTestRepair, mux, decoder, encoder, errhandler, formatter),
 		DiscardTestRepair:           NewDiscardTestRepairHandler(e.DiscardTestRepair, mux, decoder, encoder, errhandler, formatter),
@@ -422,6 +446,14 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.BeginChange = m(s.BeginChange)
 	s.GetBrief = m(s.GetBrief)
 	s.RecordBriefOutcomes = m(s.RecordBriefOutcomes)
+	s.BeginMigrationChange = m(s.BeginMigrationChange)
+	s.SkipLegacyCleanup = m(s.SkipLegacyCleanup)
+	s.StartLegacyCleanup = m(s.StartLegacyCleanup)
+	s.ApproveLegacyCleanup = m(s.ApproveLegacyCleanup)
+	s.DiscardLegacyCleanup = m(s.DiscardLegacyCleanup)
+	s.GetLegacyCleanupDiff = m(s.GetLegacyCleanupDiff)
+	s.GetLegacyCleanupAssignment = m(s.GetLegacyCleanupAssignment)
+	s.CheckLegacyCleanup = m(s.CheckLegacyCleanup)
 	s.StartTestRepair = m(s.StartTestRepair)
 	s.ApproveTestRepair = m(s.ApproveTestRepair)
 	s.DiscardTestRepair = m(s.DiscardTestRepair)
@@ -530,6 +562,14 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountBeginChangeHandler(mux, h.BeginChange)
 	MountGetBriefHandler(mux, h.GetBrief)
 	MountRecordBriefOutcomesHandler(mux, h.RecordBriefOutcomes)
+	MountBeginMigrationChangeHandler(mux, h.BeginMigrationChange)
+	MountSkipLegacyCleanupHandler(mux, h.SkipLegacyCleanup)
+	MountStartLegacyCleanupHandler(mux, h.StartLegacyCleanup)
+	MountApproveLegacyCleanupHandler(mux, h.ApproveLegacyCleanup)
+	MountDiscardLegacyCleanupHandler(mux, h.DiscardLegacyCleanup)
+	MountGetLegacyCleanupDiffHandler(mux, h.GetLegacyCleanupDiff)
+	MountGetLegacyCleanupAssignmentHandler(mux, h.GetLegacyCleanupAssignment)
+	MountCheckLegacyCleanupHandler(mux, h.CheckLegacyCleanup)
 	MountStartTestRepairHandler(mux, h.StartTestRepair)
 	MountApproveTestRepairHandler(mux, h.ApproveTestRepair)
 	MountDiscardTestRepairHandler(mux, h.DiscardTestRepair)
@@ -3506,6 +3546,417 @@ func NewRecordBriefOutcomesHandler(
 			return
 		}
 		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountBeginMigrationChangeHandler configures the mux to serve the "highbay"
+// service "begin_migration_change" endpoint.
+func MountBeginMigrationChangeHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/changes/migration", f)
+}
+
+// NewBeginMigrationChangeHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "begin_migration_change" endpoint.
+func NewBeginMigrationChangeHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeBeginMigrationChangeRequest(mux, decoder)
+		encodeResponse = EncodeBeginMigrationChangeResponse(encoder)
+		encodeError    = EncodeBeginMigrationChangeError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "begin_migration_change")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountSkipLegacyCleanupHandler configures the mux to serve the "highbay"
+// service "skip_legacy_cleanup" endpoint.
+func MountSkipLegacyCleanupHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/migrations/{feature_change_id}/skip-cleanup", f)
+}
+
+// NewSkipLegacyCleanupHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "skip_legacy_cleanup" endpoint.
+func NewSkipLegacyCleanupHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeSkipLegacyCleanupRequest(mux, decoder)
+		encodeResponse = EncodeSkipLegacyCleanupResponse(encoder)
+		encodeError    = EncodeSkipLegacyCleanupError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "skip_legacy_cleanup")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountStartLegacyCleanupHandler configures the mux to serve the "highbay"
+// service "start_legacy_cleanup" endpoint.
+func MountStartLegacyCleanupHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/migrations/{feature_change_id}/cleanup", f)
+}
+
+// NewStartLegacyCleanupHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "start_legacy_cleanup" endpoint.
+func NewStartLegacyCleanupHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStartLegacyCleanupRequest(mux, decoder)
+		encodeResponse = EncodeStartLegacyCleanupResponse(encoder)
+		encodeError    = EncodeStartLegacyCleanupError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "start_legacy_cleanup")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountApproveLegacyCleanupHandler configures the mux to serve the "highbay"
+// service "approve_legacy_cleanup" endpoint.
+func MountApproveLegacyCleanupHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/cleanups/{cleanup_id}/approve", f)
+}
+
+// NewApproveLegacyCleanupHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "approve_legacy_cleanup" endpoint.
+func NewApproveLegacyCleanupHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeApproveLegacyCleanupRequest(mux, decoder)
+		encodeResponse = EncodeApproveLegacyCleanupResponse(encoder)
+		encodeError    = EncodeApproveLegacyCleanupError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "approve_legacy_cleanup")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountDiscardLegacyCleanupHandler configures the mux to serve the "highbay"
+// service "discard_legacy_cleanup" endpoint.
+func MountDiscardLegacyCleanupHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/cleanups/{cleanup_id}/discard", f)
+}
+
+// NewDiscardLegacyCleanupHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "discard_legacy_cleanup" endpoint.
+func NewDiscardLegacyCleanupHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeDiscardLegacyCleanupRequest(mux, decoder)
+		encodeResponse = EncodeDiscardLegacyCleanupResponse(encoder)
+		encodeError    = EncodeDiscardLegacyCleanupError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "discard_legacy_cleanup")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetLegacyCleanupDiffHandler configures the mux to serve the "highbay"
+// service "get_legacy_cleanup_diff" endpoint.
+func MountGetLegacyCleanupDiffHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/cleanups/{cleanup_id}/diff", f)
+}
+
+// NewGetLegacyCleanupDiffHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "get_legacy_cleanup_diff" endpoint.
+func NewGetLegacyCleanupDiffHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetLegacyCleanupDiffRequest(mux, decoder)
+		encodeResponse = EncodeGetLegacyCleanupDiffResponse(encoder)
+		encodeError    = EncodeGetLegacyCleanupDiffError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_legacy_cleanup_diff")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetLegacyCleanupAssignmentHandler configures the mux to serve the
+// "highbay" service "get_legacy_cleanup_assignment" endpoint.
+func MountGetLegacyCleanupAssignmentHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/workspace/adoption/cleanup-assignment", f)
+}
+
+// NewGetLegacyCleanupAssignmentHandler creates a HTTP handler which loads the
+// HTTP request and calls the "highbay" service "get_legacy_cleanup_assignment"
+// endpoint.
+func NewGetLegacyCleanupAssignmentHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeGetLegacyCleanupAssignmentResponse(encoder)
+		encodeError    = EncodeGetLegacyCleanupAssignmentError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get_legacy_cleanup_assignment")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		var err error
+		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountCheckLegacyCleanupHandler configures the mux to serve the "highbay"
+// service "check_legacy_cleanup" endpoint.
+func MountCheckLegacyCleanupHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/workspace/adoption/cleanup-assignment/check", f)
+}
+
+// NewCheckLegacyCleanupHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "check_legacy_cleanup" endpoint.
+func NewCheckLegacyCleanupHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		encodeResponse = EncodeCheckLegacyCleanupResponse(encoder)
+		encodeError    = EncodeCheckLegacyCleanupError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "check_legacy_cleanup")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		var err error
+		res, err := endpoint(ctx, nil)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

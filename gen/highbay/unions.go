@@ -2977,6 +2977,164 @@ func (u *DesignUpdateWork) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// LegacyCleanupApproval holds exactly one of its branch values.
+type LegacyCleanupApproval struct {
+	kind        LegacyCleanupApprovalKind
+	available   *RepairApprovalAvailable
+	unavailable *RepairApprovalUnavailable
+}
+
+// LegacyCleanupApprovalKind records which LegacyCleanupApproval branch is selected.
+type LegacyCleanupApprovalKind string
+
+const (
+	// LegacyCleanupApprovalKindAvailable identifies the available branch.
+	LegacyCleanupApprovalKindAvailable LegacyCleanupApprovalKind = "available"
+	// LegacyCleanupApprovalKindUnavailable identifies the unavailable branch.
+	LegacyCleanupApprovalKindUnavailable LegacyCleanupApprovalKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u LegacyCleanupApproval) Kind() LegacyCleanupApprovalKind {
+	return u.kind
+}
+
+// NewLegacyCleanupApprovalAvailable constructs LegacyCleanupApproval with the available branch set.
+func NewLegacyCleanupApprovalAvailable(v *RepairApprovalAvailable) LegacyCleanupApproval {
+	return LegacyCleanupApproval{
+		kind:      LegacyCleanupApprovalKindAvailable,
+		available: v,
+	}
+}
+
+// AsAvailable returns the value when the available branch is selected.
+func (u LegacyCleanupApproval) AsAvailable() (_ *RepairApprovalAvailable, ok bool) {
+	if u.kind != LegacyCleanupApprovalKindAvailable {
+		return
+	}
+	return u.available, true
+}
+
+// SetAvailable selects the available branch and stores v.
+func (u *LegacyCleanupApproval) SetAvailable(v *RepairApprovalAvailable) {
+	*u = LegacyCleanupApproval{
+		kind:      LegacyCleanupApprovalKindAvailable,
+		available: v,
+	}
+}
+
+// NewLegacyCleanupApprovalUnavailable constructs LegacyCleanupApproval with the unavailable branch set.
+func NewLegacyCleanupApprovalUnavailable(v *RepairApprovalUnavailable) LegacyCleanupApproval {
+	return LegacyCleanupApproval{
+		kind:        LegacyCleanupApprovalKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u LegacyCleanupApproval) AsUnavailable() (_ *RepairApprovalUnavailable, ok bool) {
+	if u.kind != LegacyCleanupApprovalKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *LegacyCleanupApproval) SetUnavailable(v *RepairApprovalUnavailable) {
+	*u = LegacyCleanupApproval{
+		kind:        LegacyCleanupApprovalKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u LegacyCleanupApproval) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u LegacyCleanupApproval) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(LegacyCleanupApprovalKindAvailable),
+			string(LegacyCleanupApprovalKindUnavailable),
+		})
+	case LegacyCleanupApprovalKindAvailable:
+		if u.available == nil {
+			return nil, goa.MissingFieldError("value", "LegacyCleanupApproval")
+		}
+		return u.available, nil
+	case LegacyCleanupApprovalKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "LegacyCleanupApproval")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(LegacyCleanupApprovalKindAvailable),
+			string(LegacyCleanupApprovalKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u LegacyCleanupApproval) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *LegacyCleanupApproval) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "LegacyCleanupApproval")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(LegacyCleanupApprovalKindAvailable):
+		var v *RepairApprovalAvailable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAvailable(v)
+	case string(LegacyCleanupApprovalKindUnavailable):
+		var v *RepairApprovalUnavailable
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "LegacyCleanupApproval")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(LegacyCleanupApprovalKindAvailable),
+			string(LegacyCleanupApprovalKindUnavailable),
+		})
+	}
+	return nil
+}
+
 // LiveTargetLifecycle holds exactly one of its branch values.
 type LiveTargetLifecycle struct {
 	kind                LiveTargetLifecycleKind

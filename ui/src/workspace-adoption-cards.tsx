@@ -1,45 +1,89 @@
-// Connects Discover repository readiness and baseline test repair cards to
-// the workspace adoption controller without coupling feature views to app state.
+// Connects Discover repository readiness, baseline test repair, and migrate-first
+// legacy cleanup cards to the adoption controller without coupling views to app state.
 import React from "react";
-import { AdoptionPanel } from "./features/project/adoption-panel";
+import { BriefView } from "./features/brief/brief-view";
+import { AdoptionPanel, ServiceChoiceSection, StrategyChoiceSection } from "./features/project/adoption-panel";
+import { RepositoryMigrationPanel } from "./features/project/migration-panel";
 import { TestRepairPanel, type RepairAttentionTerminal } from "./features/project/test-repair-panel";
-import { isUnblockedNewWorkspace } from "./domain/adoption";
+import {
+  isUnblockedNewWorkspace, needsAdoptionStrategy, needsServiceChoice,
+  resolveServiceSelection, resolveStrategySelection,
+  type AdoptionService, type AdoptionStrategy,
+} from "./domain/adoption";
+import type { WorkspaceAddress } from "./domain/journey";
+import { describeRoleAttention } from "./domain/roles";
 import { canStartTestRepair, isActiveTestRepair } from "./domain/test-repair";
-import type { TestRepair, WorkspaceAdoption } from "./types";
+import type {
+  RepositoryMigration, SubmittedBrief, TeamMessage, TeamRoleState,
+  TeamSnapshot, TestRepair, WorkspaceAdoption,
+} from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
+import type { DesignNoteDraft } from "./workspace-route";
 
 export interface AdoptionCardsOptions {
   hideServiceNotice?: boolean;
   requestSaved?: boolean;
+  inFeatureBrief?: boolean;
   placement?: "above" | "below";
 }
 
 export interface WorkspaceAdoptionCardsProps {
   workspaceAdoption: WorkspaceAdoption | undefined;
   testRepair: TestRepair | undefined;
+  migration: RepositoryMigration | undefined;
+  roles: readonly TeamRoleState[];
   adoption: AdoptionController;
   disabled: boolean;
   primaryBaselineAction: boolean;
   options?: AdoptionCardsOptions;
-  attentionTerminal?: RepairAttentionTerminal;
+  onRetryArchitect?: (featureChangeID: string) => void;
+  onOpenTerminal: (role: TeamRoleState) => void;
+  onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
 }
 
-// WorkspaceAdoptionCards renders the active baseline repair card ahead of the
-// repository readiness summary whenever either is relevant on Discover.
+function workerAttentionTerminal(
+  roles: readonly TeamRoleState[],
+  roleKind: "test_repair" | "legacy_cleanup",
+  label: string,
+  onOpenTerminal: (role: TeamRoleState) => void,
+): RepairAttentionTerminal | undefined {
+  const role = roles.find((item) => item.role === roleKind && item.has_terminal);
+  if (role === undefined) return undefined;
+  const needsAttention = role.state === "needs_you" || role.state === "error" ||
+    (role.attention !== "none" && role.attention !== "unknown");
+  if (!needsAttention) return undefined;
+  return {
+    detail: role.state === "error"
+      ? `The ${label} worker stopped with an error. Open its terminal to inspect.`
+      : `${label} worker: ${describeRoleAttention(role.attention)}.`,
+    onOpen: () => onOpenTerminal(role),
+  };
+}
+
+// WorkspaceAdoptionCards renders active baseline repair, migrate-first workflow
+// and legacy cleanup, and repository readiness summaries whenever relevant.
 export function WorkspaceAdoptionCards({
   workspaceAdoption,
   testRepair,
+  migration,
+  roles,
   adoption,
   disabled,
   primaryBaselineAction,
   options,
-  attentionTerminal,
+  onRetryArchitect,
+  onOpenTerminal,
+  onNavigate,
   onRefresh,
 }: WorkspaceAdoptionCardsProps): React.ReactElement | null {
   const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
   const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
-  if (!showAdoptionPanel && activeRepair === undefined) return null;
+  const showMigrationPanel = migration !== undefined &&
+    !(options?.inFeatureBrief && migration.state === "restart");
+  if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel) return null;
+  const repairAttention = workerAttentionTerminal(roles, "test_repair", "Test repair", onOpenTerminal);
+  const cleanupAttention = workerAttentionTerminal(roles, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
   return (
     <>
       {activeRepair === undefined ? null : (
@@ -50,13 +94,37 @@ export function WorkspaceAdoptionCards({
           error={adoption.state.repairError}
           confirmedKey={adoption.state.confirmedRepairKey}
           placement={options?.placement}
-          attentionTerminal={attentionTerminal}
+          attentionTerminal={repairAttention}
           onResume={(baseCommit) => void adoption.startTestRepair(baseCommit)}
           onApprove={(repairID, candidateCommit) => void adoption.approveTestRepair(repairID, candidateCommit)}
           onDiscard={(repairID) => void adoption.discardTestRepair(repairID)}
           onConfirmChange={adoption.setRepairConfirmed}
           onOpenDiff={adoption.openRepairDiff}
           onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
+          onRefresh={onRefresh}
+        />
+      )}
+      {!showMigrationPanel ? null : (
+        <RepositoryMigrationPanel
+          migration={migration}
+          disabled={disabled}
+          pending={adoption.state.cleanupPending}
+          error={adoption.state.cleanupError}
+          confirmedKey={adoption.state.confirmedCleanupKey}
+          baselineFailed={workspaceAdoption?.next === "fix_tests"}
+          inFeatureBrief={options?.inFeatureBrief}
+          placement={options?.placement}
+          attentionTerminal={cleanupAttention}
+          onStartCleanup={(featureChangeID) => void adoption.startLegacyCleanup(featureChangeID)}
+          onSkipCleanup={(featureChangeID) => void adoption.skipLegacyCleanup(featureChangeID)}
+          onApproveCleanup={(cleanupID, candidateCommit) => void adoption.approveLegacyCleanup(cleanupID, candidateCommit)}
+          onDiscardCleanup={(cleanupID) => void adoption.discardLegacyCleanup(cleanupID)}
+          onConfirmChange={adoption.setCleanupConfirmed}
+          onOpenCleanupDiff={adoption.openCleanupDiff}
+          onOpenOutput={(opID, title) => adoption.openOutput(opID, title)}
+          onOpenStoryReport={(runID) => void adoption.openCleanupStoryReport(runID)}
+          onRetryArchitect={onRetryArchitect}
+          onNavigate={onNavigate}
           onRefresh={onRefresh}
         />
       )}
@@ -80,5 +148,155 @@ export function WorkspaceAdoptionCards({
         />
       ) : null}
     </>
+  );
+}
+
+export interface WorkspaceBriefStageProps {
+  brief: SubmittedBrief;
+  workspaceAdoption: WorkspaceAdoption | undefined;
+  testRepair: TestRepair | undefined;
+  migration: RepositoryMigration | undefined;
+  team: TeamSnapshot;
+  messages: readonly TeamMessage[];
+  adoption: AdoptionController;
+  disabled: boolean;
+  waking: boolean;
+  wakeMessage: string | null;
+  startingSavedBrief: boolean;
+  startSavedBriefMessage: string | null;
+  savedServiceChoices: Readonly<Record<string, AdoptionService>>;
+  savedStrategyChoices: Readonly<Record<string, AdoptionStrategy>>;
+  activeNote: DesignNoteDraft | null;
+  sendingNote: boolean;
+  agentsChannelOpen: boolean;
+  onChangeSavedService: (changeID: string, service: AdoptionService) => void;
+  onChangeSavedStrategy: (changeID: string, strategy: AdoptionStrategy) => void;
+  onStartSavedBrief: (
+    changeID: string,
+    commit: string,
+    service: AdoptionService | undefined,
+    strategy: AdoptionStrategy | undefined,
+  ) => void;
+  onSendBrief: (changeID: string) => void;
+  onCorrect: (subject: string) => void;
+  onDraftNote: (words: string) => void;
+  onCancelNote: () => void;
+  onSendNote: () => void;
+  onOpenChannel: () => void;
+  onOpenTerminal: (role: TeamRoleState) => void;
+  onReplyMessage: (message: TeamMessage) => void;
+  onNavigate: (address: WorkspaceAddress) => void;
+  onRefresh: () => void;
+}
+
+// WorkspaceBriefStage renders a saved request with its repository readiness,
+// baseline repair, migrate-first cleanup, and saved start-parameter controls.
+export function WorkspaceBriefStage({
+  brief, workspaceAdoption, testRepair, migration, team, messages, adoption,
+  disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
+  savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
+  agentsChannelOpen, onChangeSavedService, onChangeSavedStrategy,
+  onStartSavedBrief, onSendBrief, onCorrect, onDraftNote, onCancelNote,
+  onSendNote, onOpenChannel, onOpenTerminal, onReplyMessage, onNavigate, onRefresh,
+}: WorkspaceBriefStageProps): React.ReactElement {
+  const changeID = brief.change_id;
+  const migrationForBrief = migration?.feature_change_id === changeID ? migration : undefined;
+  const postMigrationReady = migrationForBrief?.state === "ready" && migrationForBrief.feature_commit !== undefined;
+  const migrationRestart = migrationForBrief?.state === "restart";
+  const currentCommit = postMigrationReady ? migrationForBrief.feature_commit : workspaceAdoption?.repository.commit;
+  const showSavedStrategy = !postMigrationReady && !migrationRestart && brief.action === "start" &&
+    needsAdoptionStrategy(workspaceAdoption);
+  const chosenSavedStrategy = savedStrategyChoices[changeID] ?? brief.delivery?.strategy;
+  const resolvedSavedStrategy = showSavedStrategy ? resolveStrategySelection(chosenSavedStrategy) : undefined;
+  const showSavedService = !postMigrationReady && brief.action === "start" && workspaceAdoption !== undefined &&
+    needsServiceChoice(workspaceAdoption);
+  const chosenSavedService = savedServiceChoices[changeID] ?? brief.delivery?.service;
+  const resolvedSavedService = showSavedService && workspaceAdoption !== undefined
+    ? resolveServiceSelection(workspaceAdoption.repository.main_packages, chosenSavedService)
+    : undefined;
+  const canStartSaved = brief.action === "start" && currentCommit !== undefined;
+  const staleSavedBrief = !postMigrationReady && brief.delivery !== undefined && currentCommit !== undefined &&
+    brief.delivery.commit !== currentCommit;
+  const activeRepair = isActiveTestRepair(testRepair) ? testRepair : undefined;
+  const showAdoptionPanel = workspaceAdoption !== undefined && !isUnblockedNewWorkspace(workspaceAdoption);
+  const adoptionPanel = !showAdoptionPanel && activeRepair === undefined && migrationForBrief === undefined
+    ? undefined
+    : (
+      <WorkspaceAdoptionCards
+        workspaceAdoption={workspaceAdoption}
+        testRepair={testRepair}
+        migration={migrationForBrief}
+        roles={team.roles}
+        adoption={adoption}
+        disabled={disabled}
+        primaryBaselineAction={!canStartSaved}
+        options={{
+          hideServiceNotice: showSavedService || (brief.delivery?.service !== undefined &&
+            (workspaceAdoption?.repository.commit === undefined ||
+              brief.delivery.commit === workspaceAdoption.repository.commit)),
+          requestSaved: true,
+          inFeatureBrief: true,
+          placement: canStartSaved ? "below" : "above",
+        }}
+        onRetryArchitect={onSendBrief}
+        onOpenTerminal={onOpenTerminal}
+        onNavigate={onNavigate}
+        onRefresh={onRefresh}
+      />
+    );
+
+  return (
+    <BriefView
+      key={changeID}
+      brief={brief}
+      adoption={workspaceAdoption}
+      testRepair={testRepair}
+      migration={migrationForBrief}
+      adoptionPanel={adoptionPanel}
+      savedStrategySelector={showSavedStrategy ? (
+        <StrategyChoiceSection
+          value={chosenSavedStrategy}
+          disabled={disabled || startingSavedBrief}
+          embedded
+          onChange={(strategy) => onChangeSavedStrategy(changeID, strategy)}
+        />
+      ) : undefined}
+      savedServiceSelector={showSavedService && workspaceAdoption !== undefined ? (
+        <ServiceChoiceSection
+          mainPackages={workspaceAdoption.repository.main_packages}
+          value={chosenSavedService}
+          disabled={disabled || startingSavedBrief}
+          omitHeading={!staleSavedBrief}
+          embedded
+          onChange={(service) => onChangeSavedService(changeID, service)}
+        />
+      ) : undefined}
+      team={team}
+      messages={messages}
+      disabled={disabled}
+      sending={waking}
+      message={wakeMessage}
+      startingSaved={startingSavedBrief}
+      startSavedLabel={migrationRestart
+        ? "Restart migration"
+        : resolvedSavedStrategy === "migrate_first"
+          ? "Start migration"
+          : "Start designing"}
+      startSavedMessage={startSavedBriefMessage}
+      activeNote={activeNote}
+      sendingNote={sendingNote}
+      agentsChannelOpen={agentsChannelOpen}
+      onSend={() => onSendBrief(changeID)}
+      onStartSaved={canStartSaved
+        ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy)
+        : undefined}
+      onCorrect={onCorrect}
+      onDraftNote={onDraftNote}
+      onCancelNote={onCancelNote}
+      onSendNote={onSendNote}
+      onOpenChannel={onOpenChannel}
+      onOpenTerminal={onOpenTerminal}
+      onReplyMessage={onReplyMessage}
+    />
   );
 }

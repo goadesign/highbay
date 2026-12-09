@@ -62,10 +62,17 @@ var NewService = Type("NewService", func() {
 	Description("Add a service alongside the existing code, without selecting an existing main package.")
 })
 
-// RepositoryScope identifies the commit and service for one accepted request.
+// RepositoryStrategy records when the owner wants an existing module migrated.
+var RepositoryStrategy = Type("RepositoryStrategy", String, func() {
+	Description("The owner can design the request during adoption or migrate the existing behavior first and keep the request queued.")
+	Enum("adopt_with_request", "migrate_first")
+})
+
+// RepositoryScope identifies the commit, service, and adoption decision for one accepted request.
 var RepositoryScope = Type("RepositoryScope", func() {
-	Description("The observed commit and, when the repository has no serving entry point, the owner's service choice for one request.")
+	Description("The observed commit, the owner's adoption decision for a Go module outside Golden Path, and the service choice for a module without a serving entry point.")
 	Attribute("commit", RepositoryCommit, "Commit shown in Discover when the owner requests design.")
+	Attribute("strategy", RepositoryStrategy, "Required for an existing Go module outside Golden Path. Omit for a Golden Path repository.")
 	OneOf("service", "Adopt an existing process or add a new service.", func() {
 		TypeName("AdoptionService")
 		Attribute("existing", ExistingService)

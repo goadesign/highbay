@@ -11,8 +11,9 @@ import (
 	"go.opentelemetry.io/otel"
 )
 
-// testRepairTask is the running preparation or verification for one saved repair.
-type testRepairTask struct {
+// repositoryWorkTask is the running preparation or verification for one saved attempt.
+type repositoryWorkTask struct {
+	id     string
 	cancel context.CancelFunc
 	done   chan struct{}
 }
@@ -45,7 +46,7 @@ func (c *ControlPlane) GetTestRepairAssignment(ctx context.Context) (*genhighbay
 	for {
 		c.mu.RLock()
 		repair, err := c.ownedTestRepair(ctx)
-		task := c.testRepairTask
+		task := c.repositoryTask(string(repair.ID))
 		c.mu.RUnlock()
 		if err != nil {
 			return nil, err
@@ -80,7 +81,7 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 	if repair.State == "checking" {
 		return repair.progress(), nil
 	}
-	if c.serverCtx.Err() != nil || c.testRepairTask != nil ||
+	if c.serverCtx.Err() != nil || c.repositoryWork != nil ||
 		(repair.State != "working" && repair.State != "ready_for_approval" && repair.State != "interrupted") {
 		return nil, genhighbay.MakeConflict(errors.New("the repair cannot start a check now"))
 	}
@@ -105,7 +106,7 @@ func (c *ControlPlane) CheckTestRepair(ctx context.Context) (*genhighbay.TestRep
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return nil, err
 	}
-	c.startTestRepairTask(ctx, func(work context.Context) { c.verifyTestRepair(work, repair) })
+	c.startRepositoryWork(ctx, string(repair.ID), func(work context.Context) { c.verifyTestRepair(work, repair) })
 	return repair.progress(), nil
 }
 
@@ -137,8 +138,11 @@ func (c *ControlPlane) admitTestRepair(
 		if err := c.cards.saveTestRepair(current); err != nil {
 			return testRepairRecord{}, err
 		}
-		c.startTestRepairTask(ctx, func(work context.Context) { c.prepareTestRepair(work, current) })
+		c.startRepositoryWork(ctx, string(current.ID), func(work context.Context) { c.prepareTestRepair(work, current) })
 		return current, nil
+	}
+	if c.repositoryWork != nil {
+		return testRepairRecord{}, genhighbay.MakeConflict(errors.New("wait for the active isolated repository operation"))
 	}
 	if err := c.requirePendingAdoption(); err != nil {
 		return testRepairRecord{}, err
@@ -171,23 +175,23 @@ func (c *ControlPlane) admitTestRepair(
 	if err := c.cards.saveTestRepair(repair); err != nil {
 		return testRepairRecord{}, err
 	}
-	c.startTestRepairTask(ctx, func(work context.Context) { c.prepareTestRepair(work, repair) })
+	c.startRepositoryWork(ctx, string(repair.ID), func(work context.Context) { c.prepareTestRepair(work, repair) })
 	return repair, nil
 }
 
-// startTestRepairTask transfers preparation or checking to the project
+// startRepositoryWork transfers preparation or checking to the project
 // lifetime. The caller holds the card lock and admits work before Close waits.
-func (c *ControlPlane) startTestRepairTask(ctx context.Context, run func(context.Context)) {
+func (c *ControlPlane) startRepositoryWork(ctx context.Context, id string, run func(context.Context)) {
 	work, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	stop := context.AfterFunc(c.serverCtx, cancel)
-	task := &testRepairTask{cancel: cancel, done: make(chan struct{})}
-	c.testRepairTask = task
+	task := &repositoryWorkTask{id: id, cancel: cancel, done: make(chan struct{})}
+	c.repositoryWork = task
 	c.checkOps.Go(func() {
 		defer func() {
 			stop()
 			cancel()
 			c.mu.Lock()
-			c.testRepairTask = nil
+			c.repositoryWork = nil
 			c.mu.Unlock()
 			close(task.done)
 		}()
@@ -195,12 +199,43 @@ func (c *ControlPlane) startTestRepairTask(ctx context.Context, run func(context
 	})
 }
 
+// repositoryTask returns only the work an operation may wait for or cancel.
+// The caller holds the card lock.
+func (c *ControlPlane) repositoryTask(id string) *repositoryWorkTask {
+	if c.repositoryWork == nil || c.repositoryWork.id != id {
+		return nil
+	}
+	return c.repositoryWork
+}
+
+// repositoryWorkerAction allows an idle server to resume a stopped worker,
+// retry a failed setup, or finish accepting work interrupted by shutdown.
+// The caller holds the card lock and separately checks the intended checkout.
+func (c *ControlPlane) repositoryWorkerAction(
+	kind CallerKind, handle, state string,
+) genhighbay.RepairWorkerAction {
+	if c.repositoryWork != nil || c.serverCtx.Err() != nil {
+		return "none"
+	}
+	switch state {
+	case "setup_failed":
+		return "retry"
+	case "preparing", "interrupted":
+		return "resume"
+	case "working":
+		if c.team.Service.RepositoryWorkerNeedsResume(kind, handle) {
+			return "resume"
+		}
+	}
+	return "none"
+}
+
 // prepareTestRepair sets up this job's exact copy and registers its dedicated
 // worker. A partially started or failed launch is recoverable on Repeat Start.
 func (c *ControlPlane) prepareTestRepair(ctx context.Context, repair testRepairRecord) {
 	work, cancel := context.WithTimeout(ctx, mergeWriteTimeout)
 	defer cancel()
-	err := c.createRepairWorktree(work, repair)
+	err := repair.checkout(c.cards.dir).create(work, string(repair.Target.Commit))
 	if err == nil {
 		folder := filepath.Join(repair.worktree(c.cards.dir), filepath.FromSlash(repair.Prefix))
 		err = c.team.Service.StartTestRepairWorker(work, repair.workerHandle(), folder)
@@ -327,21 +362,8 @@ func (c *ControlPlane) readTestRepairOverview(ctx context.Context) (*genhighbay.
 func (c *ControlPlane) repairWorkerAction(
 	ctx context.Context, repair testRepairRecord,
 ) (genhighbay.RepairWorkerAction, error) {
-	if c.testRepairTask != nil || c.serverCtx.Err() != nil {
-		return "none", nil
-	}
-	var action genhighbay.RepairWorkerAction
-	switch repair.State {
-	case "setup_failed":
-		action = "retry"
-	case "preparing", "interrupted":
-		action = "resume"
-	case "working":
-		if !c.team.Service.TestRepairWorkerNeedsResume(repair.workerHandle()) {
-			return "none", nil
-		}
-		action = "resume"
-	default:
+	action := c.repositoryWorkerAction(CallerTestRepair, repair.workerHandle(), string(repair.State))
+	if action == "none" {
 		return "none", nil
 	}
 	if c.activeWorkspaceDir != repair.Target.Directory ||

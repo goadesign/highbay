@@ -6,7 +6,8 @@ import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
 
 export interface RepairDiffState {
   open: boolean;
-  repairID: string | null;
+  kind: "repair" | "cleanup";
+  subjectID: string | null;
   candidateCommit: string | null;
   loading: boolean;
   text: string;

@@ -40,6 +40,18 @@ func (c *ControlPlane) ReadCheckOutput(ctx context.Context, p *genhighbay.ReadCh
 			return nil, err
 		}
 	}
+	if principal.Kind == CallerLegacyCleanup {
+		c.mu.RLock()
+		feature, err := c.ownedLegacyCleanup(ctx)
+		c.mu.RUnlock()
+		if err != nil {
+			return nil, err
+		}
+		candidate := feature.Delivery.Migration.Cleanup.Candidate
+		if candidate == nil || candidate.ModuleCheck.OpID != p.OpID {
+			return nil, genhighbay.MakeNotFound(errors.New("this cleanup has no check with the requested operation ID"))
+		}
+	}
 	_, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.read_check_output")
 	span.SetAttributes(attribute.String("highbay.check.op_id", p.OpID))
 	defer func() { endCheckSpan(span, retErr) }()

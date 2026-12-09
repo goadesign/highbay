@@ -53,14 +53,20 @@ type (
 		) (*genhighbay.TeamMessage, error)
 		// WakeArchitect starts a missing Architect and tells it which saved brief to open.
 		WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error
+		// WakeRepositoryMigration asks the Architect to frame a separate migration.
+		WakeRepositoryMigration(context.Context) error
 		// WakeDesignUpdate tells the Architect which change has a pending Design update.
 		WakeDesignUpdate(context.Context, string) error
 		// StartTestRepairWorker binds and starts a credential for one isolated repair.
 		StartTestRepairWorker(ctx context.Context, handle, folder string) error
-		// TestRepairWorkerNeedsResume observes whether this exact worker stopped.
-		TestRepairWorkerNeedsResume(handle string) bool
+		// RepositoryWorkerNeedsResume observes whether an exact repair or cleanup worker stopped.
+		RepositoryWorkerNeedsResume(kind CallerKind, handle string) bool
 		// StopTestRepairWorker removes only the terminal and credential for this repair.
 		StopTestRepairWorker(ctx context.Context, handle string) error
+		// StartLegacyCleanupWorker launches the dedicated cleanup worker in its isolated module.
+		StartLegacyCleanupWorker(ctx context.Context, handle, folder string) error
+		// StopLegacyCleanupWorker stops one cleanup worker and revokes its credential.
+		StopLegacyCleanupWorker(ctx context.Context, handle string) error
 		// PrepareAgentChoices validates preferences against installed clients.
 		// The returned write saves them without probing processes or reading
 		// assignments, so the caller can commit them under the change lock.

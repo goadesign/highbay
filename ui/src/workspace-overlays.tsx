@@ -2,6 +2,7 @@
 import React from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
 import { BaselineOutputDialog } from "./features/project/adoption-panel";
+import { CleanupStoryReportDialog } from "./features/project/migration-panel";
 import { RepairDiffDialog } from "./features/project/test-repair-panel";
 import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
@@ -142,14 +143,22 @@ export function WorkspaceOverlays({
       <RepairDiffDialog
         diff={adoption.state.diff}
         latestCandidateCommit={
-          workspace.test_repair?.repair_id === adoption.state.diff.repairID
-            ? workspace.test_repair?.candidate?.commit
-            : undefined
+          adoption.state.diff.kind === "cleanup"
+            ? workspace.migration?.cleanup?.cleanup_id === adoption.state.diff.subjectID
+              ? workspace.migration?.cleanup?.candidate?.commit
+              : undefined
+            : workspace.test_repair?.repair_id === adoption.state.diff.subjectID
+              ? workspace.test_repair?.candidate?.commit
+              : undefined
         }
         disabled={disabled}
         onClose={adoption.closeRepairDiff}
         onLoadMore={adoption.loadMoreRepairDiff}
         onReload={adoption.reloadRepairDiff}
+      />
+      <CleanupStoryReportDialog
+        report={adoption.state.storyReport}
+        onClose={adoption.closeCleanupStoryReport}
       />
       {verdictSetAside === undefined ? null : (
         <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />

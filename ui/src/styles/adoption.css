@@ -29,6 +29,7 @@
 
 .adoption-title {
   display: grid;
+  flex: 1 1 220px;
   gap: var(--s1);
   min-inline-size: 0;
 }
@@ -340,6 +341,18 @@
 }
 
 .repair-file-row:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.repair-story-scenario {
+  display: grid;
+  gap: var(--s1);
+  padding: var(--s1) 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.repair-story-scenario:first-child {
   border-block-start: 0;
   padding-block-start: 0;
 }

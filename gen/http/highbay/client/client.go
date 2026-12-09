@@ -244,6 +244,38 @@ type Client struct {
 	// record_brief_outcomes endpoint.
 	RecordBriefOutcomesDoer goahttp.Doer
 
+	// BeginMigrationChange Doer is the HTTP client used to make requests to the
+	// begin_migration_change endpoint.
+	BeginMigrationChangeDoer goahttp.Doer
+
+	// SkipLegacyCleanup Doer is the HTTP client used to make requests to the
+	// skip_legacy_cleanup endpoint.
+	SkipLegacyCleanupDoer goahttp.Doer
+
+	// StartLegacyCleanup Doer is the HTTP client used to make requests to the
+	// start_legacy_cleanup endpoint.
+	StartLegacyCleanupDoer goahttp.Doer
+
+	// ApproveLegacyCleanup Doer is the HTTP client used to make requests to the
+	// approve_legacy_cleanup endpoint.
+	ApproveLegacyCleanupDoer goahttp.Doer
+
+	// DiscardLegacyCleanup Doer is the HTTP client used to make requests to the
+	// discard_legacy_cleanup endpoint.
+	DiscardLegacyCleanupDoer goahttp.Doer
+
+	// GetLegacyCleanupDiff Doer is the HTTP client used to make requests to the
+	// get_legacy_cleanup_diff endpoint.
+	GetLegacyCleanupDiffDoer goahttp.Doer
+
+	// GetLegacyCleanupAssignment Doer is the HTTP client used to make requests to
+	// the get_legacy_cleanup_assignment endpoint.
+	GetLegacyCleanupAssignmentDoer goahttp.Doer
+
+	// CheckLegacyCleanup Doer is the HTTP client used to make requests to the
+	// check_legacy_cleanup endpoint.
+	CheckLegacyCleanupDoer goahttp.Doer
+
 	// StartTestRepair Doer is the HTTP client used to make requests to the
 	// start_test_repair endpoint.
 	StartTestRepairDoer goahttp.Doer
@@ -504,6 +536,14 @@ func NewClient(
 		BeginChangeDoer:                 doer,
 		GetBriefDoer:                    doer,
 		RecordBriefOutcomesDoer:         doer,
+		BeginMigrationChangeDoer:        doer,
+		SkipLegacyCleanupDoer:           doer,
+		StartLegacyCleanupDoer:          doer,
+		ApproveLegacyCleanupDoer:        doer,
+		DiscardLegacyCleanupDoer:        doer,
+		GetLegacyCleanupDiffDoer:        doer,
+		GetLegacyCleanupAssignmentDoer:  doer,
+		CheckLegacyCleanupDoer:          doer,
 		StartTestRepairDoer:             doer,
 		ApproveTestRepairDoer:           doer,
 		DiscardTestRepairDoer:           doer,
@@ -1818,6 +1858,173 @@ func (c *Client) RecordBriefOutcomes() goa.Endpoint {
 		resp, err := c.RecordBriefOutcomesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "record_brief_outcomes", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// BeginMigrationChange returns an endpoint that makes HTTP requests to the
+// highbay service begin_migration_change server.
+func (c *Client) BeginMigrationChange() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeBeginMigrationChangeRequest(c.encoder)
+		decodeResponse = DecodeBeginMigrationChangeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildBeginMigrationChangeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.BeginMigrationChangeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "begin_migration_change", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// SkipLegacyCleanup returns an endpoint that makes HTTP requests to the
+// highbay service skip_legacy_cleanup server.
+func (c *Client) SkipLegacyCleanup() goa.Endpoint {
+	var (
+		decodeResponse = DecodeSkipLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildSkipLegacyCleanupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.SkipLegacyCleanupDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "skip_legacy_cleanup", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StartLegacyCleanup returns an endpoint that makes HTTP requests to the
+// highbay service start_legacy_cleanup server.
+func (c *Client) StartLegacyCleanup() goa.Endpoint {
+	var (
+		decodeResponse = DecodeStartLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStartLegacyCleanupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StartLegacyCleanupDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "start_legacy_cleanup", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ApproveLegacyCleanup returns an endpoint that makes HTTP requests to the
+// highbay service approve_legacy_cleanup server.
+func (c *Client) ApproveLegacyCleanup() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeApproveLegacyCleanupRequest(c.encoder)
+		decodeResponse = DecodeApproveLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildApproveLegacyCleanupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ApproveLegacyCleanupDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "approve_legacy_cleanup", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// DiscardLegacyCleanup returns an endpoint that makes HTTP requests to the
+// highbay service discard_legacy_cleanup server.
+func (c *Client) DiscardLegacyCleanup() goa.Endpoint {
+	var (
+		decodeResponse = DecodeDiscardLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildDiscardLegacyCleanupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.DiscardLegacyCleanupDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "discard_legacy_cleanup", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetLegacyCleanupDiff returns an endpoint that makes HTTP requests to the
+// highbay service get_legacy_cleanup_diff server.
+func (c *Client) GetLegacyCleanupDiff() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetLegacyCleanupDiffRequest(c.encoder)
+		decodeResponse = DecodeGetLegacyCleanupDiffResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetLegacyCleanupDiffRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetLegacyCleanupDiffDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_legacy_cleanup_diff", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetLegacyCleanupAssignment returns an endpoint that makes HTTP requests to
+// the highbay service get_legacy_cleanup_assignment server.
+func (c *Client) GetLegacyCleanupAssignment() goa.Endpoint {
+	var (
+		decodeResponse = DecodeGetLegacyCleanupAssignmentResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetLegacyCleanupAssignmentRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetLegacyCleanupAssignmentDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "get_legacy_cleanup_assignment", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CheckLegacyCleanup returns an endpoint that makes HTTP requests to the
+// highbay service check_legacy_cleanup server.
+func (c *Client) CheckLegacyCleanup() goa.Endpoint {
+	var (
+		decodeResponse = DecodeCheckLegacyCleanupResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCheckLegacyCleanupRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CheckLegacyCleanupDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "check_legacy_cleanup", err)
 		}
 		return decodeResponse(resp)
 	}

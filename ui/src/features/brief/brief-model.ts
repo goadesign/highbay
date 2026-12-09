@@ -1,12 +1,12 @@
 // The browser keeps the brief draft until Highbay confirms its saved change.
 import { isPlainObject, isRoleAgentChoice, type RoleAgentChoice, type SubmitBriefRequestBody } from "../../types";
-import type { AdoptionService } from "../../domain/adoption";
+import type { AdoptionService, AdoptionStrategy } from "../../domain/adoption";
 import { encodeAttachments } from "../../domain/attachments";
 
 const draftKey = "highbay.brief";
 
 // BriefDraft keeps the exact words, uploaded file names, and optional per-request
-// service target for a pending save across browser reloads.
+// adoption strategy and service target for a pending save across browser reloads.
 export interface BriefDraft {
   key: string;
   words: string;
@@ -16,6 +16,12 @@ export interface BriefDraft {
   skepticChoice?: RoleAgentChoice;
   skipPermissions: boolean;
   service?: AdoptionService;
+  strategy?: AdoptionStrategy;
+}
+
+// parseStrategySelection narrows a stored draft adoption strategy without casts.
+function parseStrategySelection(value: unknown): AdoptionStrategy | undefined {
+  return value === "adopt_with_request" || value === "migrate_first" ? value : undefined;
 }
 
 // parseServiceSelection narrows a stored draft service value without type casts.
@@ -44,6 +50,7 @@ export function restoreBriefDraft(): BriefDraft {
         skepticChoice: isRoleAgentChoice(value.skepticChoice) ? value.skepticChoice : undefined,
         skipPermissions: value.skipPermissions !== false,
         service: parseServiceSelection(value.service),
+        strategy: parseStrategySelection(value.strategy),
       };
     }
   } catch {

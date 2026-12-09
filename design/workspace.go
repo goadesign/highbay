@@ -132,6 +132,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("initializing_phase", String, "What project initialization is doing now, absent when it is idle.")
 	Attribute("adoption", WorkspaceAdoption, "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.")
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
+	Attribute("migration", RepositoryMigration, "The migration holding a saved feature, including its cleanup decision when the migration lands.")
 	Required("version", "team", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
 		"set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "waiting", "unreadable")
 })

@@ -1,0 +1,311 @@
+// This file applies or discards an exact verified cleanup.
+package controlplane
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"reflect"
+	"strings"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/verifyrun"
+	"go.opentelemetry.io/otel"
+)
+
+// ApproveLegacyCleanup records the owner's exact candidate before changing Git.
+func (c *ControlPlane) ApproveLegacyCleanup(
+	ctx context.Context, p *genhighbay.ApproveLegacyCleanupPayload,
+) (*genhighbay.LegacyCleanup, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.workspaceMu.Lock()
+	defer c.workspaceMu.Unlock()
+	c.mu.Lock()
+	feature, err := c.admitLegacyCleanupApproval(ctx, p)
+	c.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if feature.Delivery.Migration.Cleanup.State != "merged" {
+		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
+		defer cancel()
+		if err := c.applyLegacyCleanup(work, &feature); err != nil {
+			c.settleLegacyMergeError(work, feature, err)
+			return nil, err
+		}
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.legacyCleanupResult(ctx, feature), nil
+}
+
+// DiscardLegacyCleanup stops the exact attempt before removing its private
+// checkout. A running accepted Story still owns its checkout inputs.
+func (c *ControlPlane) DiscardLegacyCleanup(
+	ctx context.Context, p *genhighbay.DiscardLegacyCleanupPayload,
+) (*genhighbay.LegacyCleanup, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.workspaceMu.Lock()
+	defer c.workspaceMu.Unlock()
+	c.mu.Lock()
+	feature, task, err := c.admitLegacyCleanupDiscard(p.CleanupID)
+	c.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if feature.Delivery.Migration.Cleanup.State != "discarded" {
+		work, cancel := context.WithTimeout(context.WithoutCancel(ctx), mergeWriteTimeout)
+		defer cancel()
+		if task != nil {
+			task.cancel()
+			select {
+			case <-task.done:
+			case <-work.Done():
+				return nil, work.Err()
+			}
+		}
+		if err := c.finishLegacyCleanupDiscard(work, &feature); err != nil {
+			return nil, err
+		}
+	}
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.legacyCleanupResult(ctx, feature), nil
+}
+
+// GetLegacyCleanupDiff reads one page from the checked candidate's captured diff.
+func (c *ControlPlane) GetLegacyCleanupDiff(
+	ctx context.Context, p *genhighbay.GetLegacyCleanupDiffPayload,
+) (*genhighbay.RepairDiffPage, error) {
+	if err := c.requireAdoptionOwner(ctx); err != nil {
+		return nil, err
+	}
+	c.mu.RLock()
+	feature, err := c.legacyCleanupByID(p.CleanupID)
+	c.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	cleanup := feature.Delivery.Migration.Cleanup
+	if cleanup.Candidate == nil || cleanup.State == "discarded" {
+		return nil, genhighbay.MakeNotFound(errors.New("this cleanup has no candidate diff"))
+	}
+	candidate := cleanup.Candidate
+	key := string(cleanup.ID) + "-" + string(candidate.Commit)
+	return c.readRepositoryDiff(candidate.ModuleCheck.OpID, key, candidate.Commit, p.Cursor)
+}
+
+// legacyCleanupByID selects the owner's exact saved attempt under the card lock.
+func (c *ControlPlane) legacyCleanupByID(id genhighbay.LegacyCleanupID) (briefRecord, error) {
+	return c.findLegacyCleanup(func(cleanup legacyCleanupRecord) bool { return cleanup.ID == id })
+}
+
+// legacyCleanupResult joins observed proof with the same approval predicate
+// the owner action uses. The caller holds the workspace and card locks.
+func (c *ControlPlane) legacyCleanupResult(ctx context.Context, feature briefRecord) *genhighbay.LegacyCleanup {
+	cleanup := feature.Delivery.Migration.Cleanup
+	state, candidate := c.legacyCleanupProof(feature)
+	result := &genhighbay.LegacyCleanup{
+		CleanupID: cleanup.ID, BaseCommit: cleanup.Base, State: genhighbay.LegacyCleanupState(state), Candidate: candidate,
+		WorkerAction: "none",
+	}
+	if action := c.repositoryWorkerAction(CallerLegacyCleanup, cleanup.workerHandle(), state); action != "none" &&
+		c.requireMigrationCheckout(ctx, *feature.Delivery.Migration, cleanup.Base) == nil {
+		result.WorkerAction = action
+	}
+	if cleanup.Message != "" {
+		result.Message = &cleanup.Message
+	}
+	if err := c.requireLegacyCleanupApproval(ctx, feature, state, candidate); err != nil {
+		result.Approval.SetUnavailable(&genhighbay.RepairApprovalUnavailable{Reason: err.Error()})
+	} else {
+		result.Approval.SetAvailable(&genhighbay.RepairApprovalAvailable{})
+	}
+	return result
+}
+
+// requireLegacyCleanupApproval rechecks the branch and both passes against the
+// currently reviewable commit. The Story must be the same one that verified
+// the migration, with only the candidate and scratch directory replaced.
+func (c *ControlPlane) requireLegacyCleanupApproval(
+	ctx context.Context, feature briefRecord, state string, candidate *genhighbay.LegacyCleanupCandidate,
+) error {
+	if c.repositoryWork != nil || state != "ready_for_approval" || candidate == nil ||
+		candidate.ModuleCheck.State != "passed" || candidate.StoryState != "passed" {
+		return genhighbay.MakeUnprocessable(errors.New("the cleanup needs passing Go module tests and migration Story verification"))
+	}
+	migration := *feature.Delivery.Migration
+	cleanup := *migration.Cleanup
+	if err := c.requireMigrationCheckout(ctx, migration, cleanup.Base); err != nil {
+		return err
+	}
+	if err := checkMergeWorktree(ctx, migration.Repo); err != nil {
+		return genhighbay.MakeUnprocessable(err)
+	}
+	tip, err := cleanup.checkout(c.cards.dir, migration).checkedCommit(ctx, string(cleanup.Base))
+	if err != nil {
+		return err
+	}
+	if tip != candidate.Commit {
+		return genhighbay.MakeConflict(errors.New("the cleanup changed; check the new candidate before approving"))
+	}
+	_, original, err := c.migrationLanding(feature)
+	if err != nil {
+		return err
+	}
+	replay, _, err := verifyrun.Read(c.runsDir, *candidate.StoryRunID)
+	if err != nil {
+		return err
+	}
+	expected := original.Plan
+	expected.CandidateCommit = string(candidate.Commit)
+	expected.WorkDir = filepath.Join(c.runsDir, replay.RunID, "work")
+	if original.RunID != replay.ReplaysRunID || original.ChangeID != replay.ChangeID || !reflect.DeepEqual(expected, replay.Plan) ||
+		!reflect.DeepEqual(original.StoryContext, replay.StoryContext) {
+		return genhighbay.MakeConflict(errors.New("the cleanup did not run the accepted migration Story and test suite"))
+	}
+	return nil
+}
+
+// admitLegacyCleanupApproval stores the exact owner's decision under the card lock.
+func (c *ControlPlane) admitLegacyCleanupApproval(
+	ctx context.Context, p *genhighbay.ApproveLegacyCleanupPayload,
+) (briefRecord, error) {
+	feature, err := c.legacyCleanupByID(p.CleanupID)
+	if err != nil {
+		return briefRecord{}, err
+	}
+	cleanup := feature.Delivery.Migration.Cleanup
+	if cleanup.Candidate == nil || cleanup.Candidate.Commit != p.CandidateCommit {
+		return briefRecord{}, genhighbay.MakeConflict(errors.New("the checked cleanup candidate changed; open the current diff"))
+	}
+	if cleanup.State == "merged" || cleanup.State == "merging" {
+		return feature, nil
+	}
+	state, candidate := c.legacyCleanupProof(feature)
+	if err := c.requireLegacyCleanupApproval(ctx, feature, state, candidate); err != nil {
+		return briefRecord{}, err
+	}
+	cleanup.State, cleanup.Message = "merging", ""
+	if err := c.cards.replaceBriefManifest(feature); err != nil {
+		return briefRecord{}, err
+	}
+	return feature, nil
+}
+
+// applyLegacyCleanup completes the recorded merge or resumes after Git has
+// already advanced. It never rewrites another branch or rolls back its work.
+func (c *ControlPlane) applyLegacyCleanup(ctx context.Context, feature *briefRecord) error {
+	migration := *feature.Delivery.Migration
+	cleanup := migration.Cleanup
+	commit := cleanup.Candidate.Commit
+	_, _, head, err := currentProjectCommit(ctx, migration.Target.Directory)
+	if err != nil {
+		return err
+	}
+	expected := cleanup.Base
+	if head == string(commit) {
+		expected = commit
+	}
+	if err := c.requireMigrationCheckout(ctx, migration, expected); err != nil {
+		return err
+	}
+	if err := c.team.Service.StopLegacyCleanupWorker(ctx, cleanup.workerHandle()); err != nil {
+		return err
+	}
+	if expected != commit {
+		if err := c.fastForwardLegacyCleanup(ctx, migration, *cleanup, commit); err != nil {
+			return err
+		}
+	}
+	if err := c.requireMigrationCheckout(ctx, migration, commit); err != nil {
+		return err
+	}
+	cleanup.State, cleanup.Commit = "merged", commit
+	c.mu.Lock()
+	err = c.cards.replaceBriefManifest(*feature)
+	c.mu.Unlock()
+	if err != nil {
+		return err
+	}
+	if err := cleanup.checkout(c.cards.dir, migration).remove(ctx, string(commit), false); err != nil {
+		otel.Handle(err)
+	}
+	return nil
+}
+
+// fastForwardLegacyCleanup checks configured Git write behavior before the
+// last exact branch comparison and then applies only the verified commit.
+func (c *ControlPlane) fastForwardLegacyCleanup(
+	ctx context.Context, migration repositoryMigration, cleanup legacyCleanupRecord, commit genhighbay.RepositoryCommit,
+) error {
+	if err := checkMergeGitSettings(ctx, migration.Repo, []string{string(cleanup.Base), string(commit)}); err != nil {
+		return err
+	}
+	hooks, err := mergeHooksPath(ctx, migration.Repo)
+	if err != nil {
+		return err
+	}
+	if err := c.requireMigrationCheckout(ctx, migration, cleanup.Base); err != nil {
+		return err
+	}
+	_, err = runMergeGit(ctx, migration.Repo, hooks, strings.TrimPrefix(migration.Ref, "refs/heads/"),
+		"merge", "--ff-only", "--no-overwrite-ignore", "--no-edit", "--", string(commit))
+	return err
+}
+
+// settleLegacyMergeError restores review when Git confirms the candidate did
+// not land, or retains the decision for recovery if the write may have landed.
+func (c *ControlPlane) settleLegacyMergeError(ctx context.Context, feature briefRecord, mergeErr error) {
+	migration := feature.Delivery.Migration
+	tip, err := runGitRead(ctx, migration.Repo, "rev-parse", "--verify", migration.Ref)
+	c.updateLegacyCleanup(feature, "merging", func(cleanup *legacyCleanupRecord) {
+		if err == nil && strings.TrimSpace(string(tip)) != string(cleanup.Candidate.Commit) {
+			cleanup.State = "verifying_story"
+		}
+		cleanup.Message = mergeErr.Error()
+	})
+}
+
+// admitLegacyCleanupDiscard persists the owner's discard before stopping the worker.
+func (c *ControlPlane) admitLegacyCleanupDiscard(id genhighbay.LegacyCleanupID) (briefRecord, *repositoryWorkTask, error) {
+	feature, err := c.legacyCleanupByID(id)
+	if err != nil {
+		return briefRecord{}, nil, err
+	}
+	cleanup := feature.Delivery.Migration.Cleanup
+	_, candidate := c.legacyCleanupProof(feature)
+	if cleanup.State == "merging" || cleanup.State == "merged" {
+		return briefRecord{}, nil, genhighbay.MakeConflict(errors.New("the cleanup is being applied or has already landed"))
+	}
+	if candidate != nil && candidate.StoryState == "running" {
+		return briefRecord{}, nil, genhighbay.MakeConflict(errors.New("wait for the migration Story check to finish before discarding its checkout"))
+	}
+	if cleanup.State != "discarded" && cleanup.State != "discarding" {
+		cleanup.State, cleanup.Message = "discarding", ""
+		if err := c.cards.replaceBriefManifest(feature); err != nil {
+			return briefRecord{}, nil, err
+		}
+	}
+	return feature, c.repositoryTask(string(cleanup.ID)), nil
+}
+
+// finishLegacyCleanupDiscard stops the worker and removes only its isolated copy.
+func (c *ControlPlane) finishLegacyCleanupDiscard(ctx context.Context, feature *briefRecord) error {
+	migration := *feature.Delivery.Migration
+	cleanup := migration.Cleanup
+	if err := c.team.Service.StopLegacyCleanupWorker(ctx, cleanup.workerHandle()); err != nil {
+		return err
+	}
+	if err := cleanup.checkout(c.cards.dir, migration).remove(ctx, "", true); err != nil {
+		return err
+	}
+	cleanup.State = "discarded"
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.cards.replaceBriefManifest(*feature)
+}

@@ -1,0 +1,294 @@
+package controlplane
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
+	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
+	"github.com/goadesign/highbay/verify/candidate"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestLegacyCleanupRequiresTheMigrationStory follows a verified landing through
+// the real isolated Git operations and run store. Only the check engines are faked.
+func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
+		if container.Args[0] == "test" {
+			return "{\"Action\":\"pass\",\"Package\":\"example.com/migration\"}\n", "", 0
+		}
+		return "", "", 0
+	})
+	repo := realTempDir(t)
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"go.mod":          "module example.com/migration\n\ngo 1.27\n",
+		"cmd/old/main.go": "package main\nfunc main() {}\n",
+	})
+	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "add", "--", "go.mod", "cmd/old/main.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Original command")
+	initial := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	writeWorkspaceFiles(t, repo, map[string]string{
+		"design/design.go":              "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = API(\"migration\", func() {})\n",
+		"services/api/design/design.go": "package design\nimport . \"goa.design/goa/v3/dsl\"\nvar _ = Service(\"api\", func() {})\n",
+		"services/api/cmd/api/main.go":  "package main\nimport \"net/http\"\nfunc main() { http.ListenAndServe(\":8080\", nil) }\n",
+	})
+	adoptionTestGit(t, repo, "add", "--", "design/design.go", "services/api/design/design.go", "services/api/cmd/api/main.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Migrated service")
+	migrated := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+
+	fixture := &teamServiceFixture{}
+	team := &TeamBinding{Owner: "owner", Service: fixture}
+	runs, reports := realTempDir(t), realTempDir(t)
+	cfg := &VerificationConfig{
+		RunsDir: runs, Timeout: time.Minute, Command: []string{"/bin/sh", "-c", "exit 0", "fixture"},
+		Plan: verify.Plan{CandidateRepo: repo, CandidateModule: ".", Binaries: map[string]string{"api": "./services/api/cmd/api"},
+			SuiteRepo: repo, SuiteCommit: string(migrated), SuiteModule: ".", SuiteCommand: "./eval/cmd/check", ReportDir: reports},
+	}
+	cp := newControlPlane(t, Options{
+		WorkspaceDir: repo, Team: team, Verification: cfg,
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	})
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerUser})
+	service := genhighbay.NewAdoptionServiceExisting(&genhighbay.ExistingService{PackageDir: "cmd/old"})
+	feature := briefRecord{
+		ChangeID: "feature", Owner: team.Owner, SubmissionKey: "feature", Brief: "Add a report.",
+		Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
+		Delivery: queuedRepositoryDelivery(initial, service),
+	}
+	feature.Delivery.Strategy = new(genhighbay.RepositoryStrategy("migrate_first"))
+	feature.Delivery.Migration = &repositoryMigration{
+		Repo: repo, Ref: "refs/heads/main", Notice: "sent",
+		Target: adoptionTarget{Directory: repo, Device: cp.boundWorkspaceDev, Inode: cp.boundWorkspaceIno,
+			Class: repoclass.ClassGo, Module: "example.com/migration", Commit: initial},
+	}
+	migrationID := migrationChangeID(feature)
+	scope := briefRecord{
+		ChangeID: migrationID, Owner: team.Owner, SubmissionKey: migrationID, Brief: "Preserve the old command's behavior.",
+		Attachments: []briefAttachment{}, SubmittedAt: time.Now().UTC(),
+	}
+	targetID := strings.Repeat("a", 32)
+	revision := strings.Repeat("f", 64)
+	otherRevision := strings.Repeat("e", 64)
+	startedAt := time.Now().UTC()
+	original := verifyrun.Request{
+		RunID: verifyrun.NewRunID(), Owner: team.Owner, ChangeID: "another-agreement", AcceptedAt: startedAt, Plan: cfg.Plan,
+		StoryContext: verifyrun.StoryContext{
+			State: verifyrun.StoryRecorded, BuildNumber: 1, BuildStartedAt: startedAt,
+			TargetID: targetID, BaseGeneration: new(0),
+			Agreements: []verifyrun.AgreementEvidence{
+				{ChangeID: "another-agreement", RequestRevision: otherRevision, Summary: "A separate agreement"},
+				{ChangeID: migrationID, RequestRevision: revision, Summary: "Migrate service"},
+			},
+		},
+	}
+	original.Plan.Tests, original.Plan.CandidateCommit, original.Plan.RequestRevision = verify.TestsEvaluator, string(migrated), otherRevision
+	original.Plan.WorkDir = filepath.Join(runs, original.RunID, "work")
+	writePassedCleanupStory(t, original, runs, reports)
+	builds := projectBuilds{Finished: []finishedBuild{{
+		Number: 1, ChangeID: "another-agreement", StartedAt: startedAt,
+		Targets: []buildTarget{{ID: targetID, ProjectCommit: string(initial), DesignCommit: string(migrated),
+			Agreements: []buildAgreement{
+				{ChangeID: "another-agreement", RequestRevision: otherRevision},
+				{ChangeID: migrationID, RequestRevision: revision},
+			}, Cause: buildTargetAgreement}},
+		Merge: &buildMerge{TargetID: targetID, RunID: original.RunID, Landing: &genhighbay.BranchCommit{
+			Branch: "main", HeadCommit: string(migrated),
+		}},
+	}}}
+	cp.mu.Lock()
+	featureErr := cp.cards.saveBrief(feature, nil)
+	scopeErr := cp.cards.saveBrief(scope, nil)
+	buildErr := cp.cards.saveProjectBuilds(builds)
+	cp.mu.Unlock()
+	require.NoError(t, featureErr)
+	require.NoError(t, scopeErr)
+	require.NoError(t, buildErr)
+
+	skip := &genhighbay.SkipLegacyCleanupPayload{FeatureChangeID: feature.ChangeID}
+	start := &genhighbay.StartLegacyCleanupPayload{FeatureChangeID: feature.ChangeID}
+	adoptionTestGit(t, repo, "switch", "-c", "different-branch")
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "checkout_changed", workspace.Migration.State)
+	assert.Equal(t, "main", workspace.Migration.TargetBranch)
+	assert.Equal(t, &migrated, workspace.Migration.MigrationCommit)
+	_, err = cp.StartLegacyCleanup(user, start)
+	require.ErrorContains(t, err, "check out the migration branch")
+	_, err = cp.SkipLegacyCleanup(user, skip)
+	require.ErrorContains(t, err, "check out the migration branch")
+	adoptionTestGit(t, repo, "switch", "main")
+
+	started, err := cp.StartLegacyCleanup(user, start)
+	require.NoError(t, err)
+	cp.checkOps.Wait()
+	handle := "cleanup-" + string(started.CleanupID[:24])
+	fixture.mu.Lock()
+	fixture.stoppedRepositoryWorker = handle
+	fixture.mu.Unlock()
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	require.NotNil(t, workspace.Migration.Cleanup)
+	assert.Equal(t, genhighbay.RepairWorkerAction("resume"), workspace.Migration.Cleanup.WorkerAction)
+	resumed, err := cp.StartLegacyCleanup(user, start)
+	require.NoError(t, err)
+	assert.Equal(t, started.CleanupID, resumed.CleanupID)
+	cp.checkOps.Wait()
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	require.NotNil(t, workspace.Migration.Cleanup)
+	assert.Equal(t, genhighbay.RepairWorkerAction("none"), workspace.Migration.Cleanup.WorkerAction)
+
+	_, err = cp.SkipLegacyCleanup(user, skip)
+	require.ErrorContains(t, err, "discard the isolated cleanup")
+	worker := WithPrincipal(t.Context(), Principal{
+		ID: team.Owner, Kind: CallerLegacyCleanup, CallerID: handle,
+	})
+	assignment, err := cp.GetLegacyCleanupAssignment(worker)
+	require.NoError(t, err)
+	adoptionTestGit(t, assignment.Folder, "rm", "--", "cmd/old/main.go")
+	adoptionTestGit(t, assignment.Folder, "commit", "-m", "Remove the retired command")
+	_, err = cp.CheckLegacyCleanup(worker)
+	require.NoError(t, err)
+	cp.checkOps.Wait()
+	checked, err := cp.GetLegacyCleanupAssignment(worker)
+	require.NoError(t, err)
+	require.NotNil(t, checked.Candidate.StoryRunID)
+	runID := *checked.Candidate.StoryRunID
+	require.NoError(t, verifyrun.Wait(runs, runID))
+	replay, _, err := verifyrun.Read(runs, runID)
+	require.NoError(t, err)
+	assert.Equal(t, original.RunID, replay.ReplaysRunID)
+	assert.Equal(t, original.StoryContext, replay.StoryContext)
+	expected := original.Plan
+	expected.CandidateCommit, expected.WorkDir = string(checked.Candidate.Commit), filepath.Join(runs, runID, "work")
+	assert.Equal(t, expected, replay.Plan)
+	latest, found, err := verifyrun.LatestTargetRequest(runs, team.Owner, targetID)
+	require.NoError(t, err)
+	assert.True(t, found)
+	assert.Equal(t, original.RunID, latest.RunID)
+	history, err := verifyrun.ListBuild(runs, team.Owner, original.StoryContext.BuildNumber, startedAt)
+	require.NoError(t, err)
+	require.Len(t, history, 1)
+	assert.Equal(t, original.RunID, history[0].Request.RunID)
+
+	cp.mu.RLock()
+	readback, err := cp.loadMigrationFeature(feature.ChangeID)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	readback.Delivery.Migration.Cleanup.Candidate.StoryRunID = new(verifyrun.NewRunID())
+	_, candidateWithoutRun := cp.legacyCleanupProof(readback)
+	assert.Nil(t, candidateWithoutRun.StoryRunID)
+	assert.Equal(t, "interrupted", candidateWithoutRun.StoryState)
+
+	approval := &genhighbay.ApproveLegacyCleanupPayload{CleanupID: started.CleanupID, CandidateCommit: checked.Candidate.Commit}
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, "passing Go module tests and migration Story verification")
+
+	replacement := replay
+	replacement.Plan.SuiteCommit = strings.Repeat("b", 40)
+	writePassedCleanupStory(t, replacement, runs, reports)
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, "accepted migration Story and test suite")
+	writePassedCleanupStory(t, replay, runs, reports)
+	getRun := &genhighbay.GetVerificationPayload{RunID: runID}
+	verification, err := cp.GetVerification(user, getRun)
+	require.NoError(t, err)
+	assert.Equal(t, runID, verification.RunID)
+	assert.Equal(t, replay.Plan.CandidateCommit, verification.CandidateCommit)
+	_, err = cp.GetVerification(worker, getRun)
+	require.ErrorContains(t, err, "only the project owner")
+	adoptionTestGit(t, repo, "switch", "different-branch")
+	workspace, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.Migration)
+	assert.Equal(t, "checkout_changed", workspace.Migration.State)
+	require.NotNil(t, workspace.Migration.Cleanup)
+	assert.Equal(t, &runID, workspace.Migration.Cleanup.Candidate.StoryRunID)
+	_, err = cp.ApproveLegacyCleanup(user, approval)
+	require.ErrorContains(t, err, "check out the migration branch")
+	adoptionTestGit(t, repo, "switch", "main")
+	merged, err := cp.ApproveLegacyCleanup(user, approval)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.LegacyCleanupState("merged"), merged.State)
+	assert.Equal(t, string(approval.CandidateCommit), adoptionTestGit(t, repo, "rev-parse", "refs/heads/main"))
+	assert.NoFileExists(t, filepath.Join(repo, "cmd/old/main.go"))
+	assert.FileExists(t, filepath.Join(repo, "services/api/cmd/api/main.go"))
+	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
+
+	adoptionTestGit(t, repo, "switch", "different-branch")
+	settled, err := cp.SkipLegacyCleanup(user, skip)
+	require.NoError(t, err)
+	assert.Equal(t, "checkout_changed", settled.State)
+	assert.Equal(t, &approval.CandidateCommit, settled.FeatureCommit)
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
+	adoptionTestGit(t, repo, "switch", "main")
+	adoptionTestGit(t, repo, "rm", "--", "design/design.go")
+	adoptionTestGit(t, repo, "commit", "-m", "Remove the top-level Goa design")
+	newer := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: newer,
+	})
+	require.ErrorContains(t, err, "the commit where migration and cleanup finished")
+
+	// Exercise the layout gate even when the requested commit matches the
+	// saved settlement. An accepted Story can pass on a non-Golden-Path tree.
+	offPath := *feature.Delivery.Migration
+	offPath.Cleanup = &legacyCleanupRecord{State: "skipped", Commit: newer}
+	offPathFeature := feature
+	delivery := *feature.Delivery
+	delivery.Migration = &offPath
+	offPathFeature.Delivery = &delivery
+	insp, err := repoclass.Inspect(user, repo)
+	require.NoError(t, err)
+	require.Equal(t, repoclass.ClassGoaOffPath, insp.Class)
+	err = cp.prepareMigratedFeature(user, offPathFeature, queuedRepositoryDelivery(newer, genhighbay.AdoptionService{}))
+	require.ErrorContains(t, err, "verified Golden Path repository")
+
+	// Keep the newer test commit on a separate ref and reopen the verified tip.
+	adoptionTestGit(t, repo, "branch", "later-work", string(newer))
+	adoptionTestGit(t, repo, "switch", "different-branch")
+	adoptionTestGit(t, repo, "update-ref", "refs/heads/main", string(approval.CandidateCommit), string(newer))
+	adoptionTestGit(t, repo, "switch", "main")
+	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "start")
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: approval.CandidateCommit, Service: service,
+	})
+	require.ErrorContains(t, err, "already has a serving entry point")
+	released, err := cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: approval.CandidateCommit,
+	})
+	require.NoError(t, err)
+	assert.Equal(t, feature.ChangeID, released.ChangeID)
+	assert.Equal(t, feature.Brief, released.Brief)
+	cp.checkOps.Wait()
+	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
+
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})
+	replayed, err := cp.BeginMigrationChange(guide, &genhighbay.BeginMigrationChangePayload{Brief: scope.Brief})
+	require.NoError(t, err)
+	assert.Equal(t, migrationID, replayed.ChangeID)
+}
+
+// writePassedCleanupStory records the evaluator verdict at the existing run-store seam.
+func writePassedCleanupStory(t *testing.T, request verifyrun.Request, runs, reports string) {
+	t.Helper()
+	report := passingReport(t, request.Plan.RequestRevision, request.Plan.CandidateCommit, reportSpec{
+		SuiteID: "migration", SuiteCommit: request.Plan.SuiteCommit, Environment: "sim",
+		Artifacts: map[string]string{"api": "artifact"},
+	})
+	writeStudioRunOnDisk(t, runs, reports, verifyrun.Run{
+		Request: request, State: verifyrun.State{Kind: verifyrun.StateCompleted, Report: report},
+	})
+}

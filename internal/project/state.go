@@ -114,7 +114,7 @@ func Discover(root, directory string) (*State, error) {
 	if err != nil {
 		return nil, err
 	}
-	if st, found, repairErr := discoverTestRepairState(root, physical); repairErr != nil {
+	if st, found, repairErr := discoverRepositoryWorktreeState(root, physical); repairErr != nil {
 		return nil, repairErr
 	} else if found {
 		return st, nil
@@ -807,8 +807,9 @@ func validateAgent(actor string, agent agentRecord) error {
 		return errors.New("agent handle must be a Chorus identifier of at most 32 characters")
 	}
 	if agent.Role != "guide" && agent.Role != "skeptic" && agent.Role != "builder" &&
-		agent.Role != "test_writer" && agent.Role != string(controlplane.CallerTestRepair) {
-		return errors.New("agent role must be guide, skeptic, builder, test_writer or test_repair")
+		agent.Role != "test_writer" && agent.Role != string(controlplane.CallerTestRepair) &&
+		agent.Role != string(controlplane.CallerLegacyCleanup) {
+		return errors.New("agent role must be guide, skeptic, builder, test_writer, test_repair or legacy_cleanup")
 	}
 	if !filepath.IsAbs(agent.Folder) || filepath.Clean(agent.Folder) != agent.Folder || strings.ContainsRune(agent.Folder, 0) {
 		return errors.New("agent folder must be an absolute clean directory path")

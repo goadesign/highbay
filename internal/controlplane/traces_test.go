@@ -861,10 +861,10 @@ func TestUserGETRoutesOnlyRead(t *testing.T) {
 			switch name {
 			case "{submission_key}":
 				return "056b336d-1e0f-41ad-bb39-093d3cbe960d"
-			case "{repair_id}":
-				return "0123456789abcdef0123456789abcdef"
 			case "{target_id}":
 				return buildRecord.newestAcceptedTarget().ID
+			case "{repair_id}", "{cleanup_id}":
+				return "0123456789abcdef0123456789abcdef"
 			default:
 				return card.ChangeID
 			}

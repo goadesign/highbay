@@ -20,7 +20,7 @@ var TestRepairState = Type("TestRepairState", String, func() {
 
 // RepairWorkerAction identifies what the owner can do to start the same worker again.
 var RepairWorkerAction = Type("RepairWorkerAction", String, func() {
-	Description("Resume an interrupted or ended repair worker, retry failed preparation, or wait when neither action is available.")
+	Description("Resume an interrupted or ended repository worker, retry failed preparation, or wait when neither action is available.")
 	Enum("none", "resume", "retry")
 })
 

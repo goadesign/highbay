@@ -69,7 +69,7 @@ export interface ApproveAndMergePayload {
   target_id: string;
 }
 
-export interface ApproveTestRepairRequestBody {
+export interface ApproveLegacyCleanupRequestBody {
   candidate_commit: string;
 }
 
@@ -104,6 +104,7 @@ export interface BriefDelivery {
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   state: "queued" | "sending" | "sent" | "retry";
+  strategy?: "adopt_with_request" | "migrate_first";
 }
 
 export interface BriefDesignDirection {
@@ -381,6 +382,24 @@ export interface InstalledAgentOption {
   yolo_supported: boolean;
 }
 
+export interface LegacyCleanup {
+  approval: ({ "type": "available"; "value": RepairApprovalAvailable } | { "type": "unavailable"; "value": RepairApprovalUnavailable });
+  base_commit: string;
+  candidate?: LegacyCleanupCandidate;
+  cleanup_id: string;
+  message?: string;
+  state: "preparing" | "working" | "checking" | "verifying_story" | "ready_for_approval" | "setup_failed" | "interrupted" | "merging" | "merged" | "discarding" | "discarded";
+  worker_action: "none" | "resume" | "retry";
+}
+
+export interface LegacyCleanupCandidate {
+  commit: string;
+  module_check: RepairCheck;
+  retired_files: string[];
+  story_run_id?: string;
+  story_state: "not_started" | "running" | "passed" | "failed" | "interrupted";
+}
+
 export interface ListTeamAgentOptionsResponseBody {
   agents: InstalledAgentOption[];
   build_roles: ("builder" | "test_writer")[];
@@ -548,6 +567,17 @@ export interface RepositoryInspection {
   source: "committed_tree" | "working_tree";
 }
 
+export interface RepositoryMigration {
+  cleanup?: LegacyCleanup;
+  feature_change_id: string;
+  feature_commit?: string;
+  migration_change_id?: string;
+  migration_commit?: string;
+  starting_commit: string;
+  state: "waiting_for_baseline" | "waiting_for_architect" | "retry_architect" | "restart" | "designing" | "cleanup" | "checkout_changed" | "ready";
+  target_branch: string;
+}
+
 export interface RequiredTest {
   example_ids?: string[];
   flow_key: string;
@@ -653,12 +683,14 @@ export interface StartRepositoryBriefRequestBody {
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
   skeptic_choice?: RoleAgentChoice;
+  strategy?: "adopt_with_request" | "migrate_first";
   submission_key: string;
 }
 
 export interface StartSavedRepositoryBriefRequestBody {
   commit: string;
   service?: ({ "type": "existing"; "value": ExistingService } | { "type": "new_service"; "value": NewService });
+  strategy?: "adopt_with_request" | "migrate_first";
 }
 
 export interface StartTeamRoleRequestBody {
@@ -1132,7 +1164,7 @@ export interface TeamMessage {
   model?: string;
   reply_to?: number;
   sender: string;
-  sender_role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "service" | "peer";
+  sender_role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup" | "service" | "peer";
   sent_at_ms: number;
   seq: number;
   target: string;
@@ -1147,7 +1179,7 @@ export interface TeamMessageAttachment {
 
 export interface TeamMessageMention {
   handle: string;
-  role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "service";
+  role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup" | "service";
   service_key?: string;
 }
 
@@ -1161,7 +1193,7 @@ export interface TeamRoleState {
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
-  role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair";
+  role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   state: "not_started" | "ended" | "starting" | "needs_you" | "working" | "waiting" | "error" | "unknown";
   terminal_managed: boolean;
@@ -1413,7 +1445,7 @@ export interface WorkspaceAdoption {
 export interface WorkspaceAgentRequest {
   handle: string;
   kind: "auth" | "permission" | "question";
-  role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair";
+  role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   summary: string;
 }
@@ -1453,6 +1485,7 @@ export interface WorkspaceOverview {
   designing: WorkspaceChange[];
   initializing_phase?: string;
   merged: MergedChange[];
+  migration?: RepositoryMigration;
   open_build?: WorkspaceOpenBuild;
   preparing_agreements: BuildAgreement[];
   ready_agreements: BuildAgreement[];
@@ -1515,11 +1548,30 @@ export type StartRepositoryBriefRequest = StartRepositoryBriefRequestBody;
 
 export type StartSavedRepositoryBriefRequest = StartSavedRepositoryBriefRequestBody & { "change_id": string };
 
+export interface SkipLegacyCleanupRequest {
+  "feature_change_id": string;
+}
+
+export interface StartLegacyCleanupRequest {
+  "feature_change_id": string;
+}
+
+export type ApproveLegacyCleanupRequest = ApproveLegacyCleanupRequestBody & { "cleanup_id": string };
+
+export interface DiscardLegacyCleanupRequest {
+  "cleanup_id": string;
+}
+
+export interface GetLegacyCleanupDiffRequest {
+  "cursor"?: string;
+  "cleanup_id": string;
+}
+
 export type ReadCheckOutputRequest = ReadCheckOutputPayload;
 
 export type StartTestRepairRequest = RunBaselineCheckRequestBody;
 
-export type ApproveTestRepairRequest = ApproveTestRepairRequestBody & { "repair_id": string };
+export type ApproveTestRepairRequest = ApproveLegacyCleanupRequestBody & { "repair_id": string };
 
 export interface DiscardTestRepairRequest {
   "repair_id": string;
@@ -1600,6 +1652,10 @@ export interface ListTargetVerificationsRequest {
   "target_id": string;
 }
 
+export interface GetVerificationRequest {
+  "run_id": string;
+}
+
 export interface ReviewVerificationRequest {
   "run_id": string;
 }
@@ -1667,7 +1723,7 @@ export type ListTeamAgentOptionsRequest = Record<string, never>;
 export interface CreateTerminalTicketRequest {
   "agent_handle": string;
   "service_key"?: string;
-  "role": "guide" | "skeptic" | "builder" | "test_writer" | "test_repair";
+  "role": "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
 }
 
 export interface ListTracesRequest {
@@ -1682,7 +1738,7 @@ export interface AttachRoleTerminalRequest {
   "cols"?: number;
   "rows"?: number;
   "observe"?: boolean;
-  "role": "guide" | "skeptic" | "builder" | "test_writer" | "test_repair";
+  "role": "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
 }
 
 // Operations maps each operation the page sends to its request, result and
@@ -1696,6 +1752,11 @@ export interface Operations {
   run_baseline_check: { request: RunBaselineCheckRequest; result: BaselineCheck; failure: ServerError };
   start_repository_brief: { request: StartRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
   start_saved_repository_brief: { request: StartSavedRepositoryBriefRequest; result: SubmittedBrief; failure: ServerError };
+  skip_legacy_cleanup: { request: SkipLegacyCleanupRequest; result: RepositoryMigration; failure: ServerError };
+  start_legacy_cleanup: { request: StartLegacyCleanupRequest; result: LegacyCleanup; failure: ServerError };
+  approve_legacy_cleanup: { request: ApproveLegacyCleanupRequest; result: LegacyCleanup; failure: ServerError };
+  discard_legacy_cleanup: { request: DiscardLegacyCleanupRequest; result: LegacyCleanup; failure: ServerError };
+  get_legacy_cleanup_diff: { request: GetLegacyCleanupDiffRequest; result: RepairDiffPage; failure: ServerError };
   read_check_output: { request: ReadCheckOutputRequest; result: CheckOutputPage; failure: ServerError };
   start_test_repair: { request: StartTestRepairRequest; result: TestRepair; failure: ServerError };
   approve_test_repair: { request: ApproveTestRepairRequest; result: TestRepair; failure: ServerError };
@@ -1721,6 +1782,7 @@ export interface Operations {
   run_checks_again: { request: RunChecksAgainRequest; result: BuildTargetProgress; failure: ServerError };
   verify_build_target: { request: VerifyBuildTargetRequest; result: VerificationRun; failure: ServerError | BuildTargetChanged };
   list_target_verifications: { request: ListTargetVerificationsRequest; result: BuildVerificationList; failure: ServerError };
+  get_verification: { request: GetVerificationRequest; result: VerificationRun; failure: ServerError };
   review_verification: { request: ReviewVerificationRequest; result: VerificationReviewResult; failure: ServerError };
   approve_and_merge: { request: ApproveAndMergeRequest; result: MergedBranch; failure: ServerError };
   merge_change: { request: MergeChangeRequest; result: MergedBranch; failure: ServerError };
@@ -1832,6 +1894,32 @@ function encodeStartSavedRepositoryBrief(request: StartSavedRepositoryBriefReque
   return { path: "/workspace/adoption/briefs/" + encodeURIComponent(String(request.change_id)) + "/start", body: JSON.stringify(payload) };
 }
 
+function encodeSkipLegacyCleanup(request: SkipLegacyCleanupRequest): EncodedRequest {
+  return { path: "/workspace/adoption/migrations/" + encodeURIComponent(String(request.feature_change_id)) + "/skip-cleanup", body: undefined };
+}
+
+function encodeStartLegacyCleanup(request: StartLegacyCleanupRequest): EncodedRequest {
+  return { path: "/workspace/adoption/migrations/" + encodeURIComponent(String(request.feature_change_id)) + "/cleanup", body: undefined };
+}
+
+function encodeApproveLegacyCleanup(request: ApproveLegacyCleanupRequest): EncodedRequest {
+  const { cleanup_id: _cleanup_id, ...payload } = request;
+  return { path: "/workspace/adoption/cleanups/" + encodeURIComponent(String(request.cleanup_id)) + "/approve", body: JSON.stringify(payload) };
+}
+
+function encodeDiscardLegacyCleanup(request: DiscardLegacyCleanupRequest): EncodedRequest {
+  return { path: "/workspace/adoption/cleanups/" + encodeURIComponent(String(request.cleanup_id)) + "/discard", body: undefined };
+}
+
+function encodeGetLegacyCleanupDiff(request: GetLegacyCleanupDiffRequest): EncodedRequest {
+  const query = new URLSearchParams();
+  if (request.cursor !== undefined) {
+    query.set("cursor", String(request.cursor));
+  }
+  const search = query.toString();
+  return { path: "/workspace/adoption/cleanups/" + encodeURIComponent(String(request.cleanup_id)) + "/diff" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
 function encodeReadCheckOutput(request: ReadCheckOutputRequest): EncodedRequest {
   return { path: "/workspace/check/output", body: JSON.stringify(request) };
 }
@@ -1939,6 +2027,10 @@ function encodeVerifyBuildTarget(request: VerifyBuildTargetRequest): EncodedRequ
 
 function encodeListTargetVerifications(request: ListTargetVerificationsRequest): EncodedRequest {
   return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/verifications", body: undefined };
+}
+
+function encodeGetVerification(request: GetVerificationRequest): EncodedRequest {
+  return { path: "/verifications/" + encodeURIComponent(String(request.run_id)), body: undefined };
 }
 
 function encodeReviewVerification(request: ReviewVerificationRequest): EncodedRequest {
@@ -2158,6 +2250,26 @@ function decodeStartSavedRepositoryBriefFailure(_status: number, value: unknown)
   return isServerError(value);
 }
 
+function decodeSkipLegacyCleanupFailure(_status: number, value: unknown): value is Operations["skip_legacy_cleanup"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeStartLegacyCleanupFailure(_status: number, value: unknown): value is Operations["start_legacy_cleanup"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeApproveLegacyCleanupFailure(_status: number, value: unknown): value is Operations["approve_legacy_cleanup"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeDiscardLegacyCleanupFailure(_status: number, value: unknown): value is Operations["discard_legacy_cleanup"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetLegacyCleanupDiffFailure(_status: number, value: unknown): value is Operations["get_legacy_cleanup_diff"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeReadCheckOutputFailure(_status: number, value: unknown): value is Operations["read_check_output"]["failure"] {
   return isServerError(value);
 }
@@ -2263,6 +2375,10 @@ function decodeVerifyBuildTargetFailure(status: number, value: unknown): value i
 }
 
 function decodeListTargetVerificationsFailure(_status: number, value: unknown): value is Operations["list_target_verifications"]["failure"] {
+  return isServerError(value);
+}
+
+function decodeGetVerificationFailure(_status: number, value: unknown): value is Operations["get_verification"]["failure"] {
   return isServerError(value);
 }
 
@@ -2396,6 +2512,11 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   run_baseline_check: { method: "POST", success: 202, encode: encodeRunBaselineCheck, decode: isBaselineCheck, decodeFailure: decodeRunBaselineCheckFailure },
   start_repository_brief: { method: "POST", success: 202, encode: encodeStartRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartRepositoryBriefFailure },
   start_saved_repository_brief: { method: "POST", success: 202, encode: encodeStartSavedRepositoryBrief, decode: isSubmittedBrief, decodeFailure: decodeStartSavedRepositoryBriefFailure },
+  skip_legacy_cleanup: { method: "POST", success: 200, encode: encodeSkipLegacyCleanup, decode: isRepositoryMigration, decodeFailure: decodeSkipLegacyCleanupFailure },
+  start_legacy_cleanup: { method: "POST", success: 202, encode: encodeStartLegacyCleanup, decode: isLegacyCleanup, decodeFailure: decodeStartLegacyCleanupFailure },
+  approve_legacy_cleanup: { method: "POST", success: 200, encode: encodeApproveLegacyCleanup, decode: isLegacyCleanup, decodeFailure: decodeApproveLegacyCleanupFailure },
+  discard_legacy_cleanup: { method: "POST", success: 200, encode: encodeDiscardLegacyCleanup, decode: isLegacyCleanup, decodeFailure: decodeDiscardLegacyCleanupFailure },
+  get_legacy_cleanup_diff: { method: "GET", success: 200, encode: encodeGetLegacyCleanupDiff, decode: isRepairDiffPage, decodeFailure: decodeGetLegacyCleanupDiffFailure },
   read_check_output: { method: "POST", success: 200, encode: encodeReadCheckOutput, decode: isCheckOutputPage, decodeFailure: decodeReadCheckOutputFailure },
   start_test_repair: { method: "POST", success: 202, encode: encodeStartTestRepair, decode: isTestRepair, decodeFailure: decodeStartTestRepairFailure },
   approve_test_repair: { method: "POST", success: 200, encode: encodeApproveTestRepair, decode: isTestRepair, decodeFailure: decodeApproveTestRepairFailure },
@@ -2421,6 +2542,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   run_checks_again: { method: "POST", success: 200, encode: encodeRunChecksAgain, decode: isBuildTargetProgress, decodeFailure: decodeRunChecksAgainFailure },
   verify_build_target: { method: "POST", success: 200, encode: encodeVerifyBuildTarget, decode: isVerificationRun, decodeFailure: decodeVerifyBuildTargetFailure },
   list_target_verifications: { method: "GET", success: 200, encode: encodeListTargetVerifications, decode: isBuildVerificationList, decodeFailure: decodeListTargetVerificationsFailure },
+  get_verification: { method: "GET", success: 200, encode: encodeGetVerification, decode: isVerificationRun, decodeFailure: decodeGetVerificationFailure },
   review_verification: { method: "GET", success: 200, encode: encodeReviewVerification, decode: isVerificationReviewResult, decodeFailure: decodeReviewVerificationFailure },
   approve_and_merge: { method: "POST", success: 200, encode: encodeApproveAndMerge, decode: isMergedBranch, decodeFailure: decodeApproveAndMergeFailure },
   merge_change: { method: "POST", success: 200, encode: encodeMergeChange, decode: isMergedBranch, decodeFailure: decodeMergeChangeFailure },
@@ -2782,7 +2904,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
-  "ApproveTestRepairRequestBody": {
+  "ApproveLegacyCleanupRequestBody": {
     "type": "object",
     "required": [
       "candidate_commit"
@@ -2946,6 +3068,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "sending",
           "sent",
           "retry"
+        ]
+      },
+      "strategy": {
+        "type": "string",
+        "enum": [
+          "adopt_with_request",
+          "migrate_first"
         ]
       }
     },
@@ -4662,6 +4791,135 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "LegacyCleanup": {
+    "type": "object",
+    "required": [
+      "cleanup_id",
+      "state",
+      "base_commit",
+      "worker_action",
+      "approval"
+    ],
+    "properties": {
+      "approval": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "available"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RepairApprovalAvailable"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/RepairApprovalUnavailable"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "base_commit": {
+        "type": "string"
+      },
+      "candidate": {
+        "$ref": "#/$defs/LegacyCleanupCandidate"
+      },
+      "cleanup_id": {
+        "type": "string"
+      },
+      "message": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "preparing",
+          "working",
+          "checking",
+          "verifying_story",
+          "ready_for_approval",
+          "setup_failed",
+          "interrupted",
+          "merging",
+          "merged",
+          "discarding",
+          "discarded"
+        ]
+      },
+      "worker_action": {
+        "type": "string",
+        "enum": [
+          "none",
+          "resume",
+          "retry"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "LegacyCleanupCandidate": {
+    "type": "object",
+    "required": [
+      "commit",
+      "retired_files",
+      "module_check",
+      "story_state"
+    ],
+    "properties": {
+      "commit": {
+        "type": "string"
+      },
+      "module_check": {
+        "$ref": "#/$defs/RepairCheck"
+      },
+      "retired_files": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "story_run_id": {
+        "type": "string"
+      },
+      "story_state": {
+        "type": "string",
+        "enum": [
+          "not_started",
+          "running",
+          "passed",
+          "failed",
+          "interrupted"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "ListTeamAgentOptionsResponseBody": {
     "type": "object",
     "required": [
@@ -5604,6 +5862,52 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RepositoryMigration": {
+    "type": "object",
+    "required": [
+      "feature_change_id",
+      "starting_commit",
+      "target_branch",
+      "state"
+    ],
+    "properties": {
+      "cleanup": {
+        "$ref": "#/$defs/LegacyCleanup"
+      },
+      "feature_change_id": {
+        "type": "string"
+      },
+      "feature_commit": {
+        "type": "string"
+      },
+      "migration_change_id": {
+        "type": "string"
+      },
+      "migration_commit": {
+        "type": "string"
+      },
+      "starting_commit": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "waiting_for_baseline",
+          "waiting_for_architect",
+          "retry_architect",
+          "restart",
+          "designing",
+          "cleanup",
+          "checkout_changed",
+          "ready"
+        ]
+      },
+      "target_branch": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "RequiredTest": {
     "type": "object",
     "required": [
@@ -6171,6 +6475,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "skeptic_choice": {
         "$ref": "#/$defs/RoleAgentChoice"
       },
+      "strategy": {
+        "type": "string",
+        "enum": [
+          "adopt_with_request",
+          "migrate_first"
+        ]
+      },
       "submission_key": {
         "type": "string",
         "format": "uuid"
@@ -6228,6 +6539,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             },
             "additionalProperties": false
           }
+        ]
+      },
+      "strategy": {
+        "type": "string",
+        "enum": [
+          "adopt_with_request",
+          "migrate_first"
         ]
       }
     },
@@ -8206,6 +8524,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "builder",
           "test_writer",
           "test_repair",
+          "legacy_cleanup",
           "service",
           "peer"
         ]
@@ -8265,6 +8584,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "builder",
           "test_writer",
           "test_repair",
+          "legacy_cleanup",
           "service"
         ]
       },
@@ -8341,7 +8661,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "skeptic",
           "builder",
           "test_writer",
-          "test_repair"
+          "test_repair",
+          "legacy_cleanup"
         ]
       },
       "service_key": {
@@ -10210,7 +10531,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "skeptic",
           "builder",
           "test_writer",
-          "test_repair"
+          "test_repair",
+          "legacy_cleanup"
         ]
       },
       "service_key": {
@@ -10470,6 +10792,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/MergedChange"
         }
+      },
+      "migration": {
+        "$ref": "#/$defs/RepositoryMigration"
       },
       "open_build": {
         "$ref": "#/$defs/WorkspaceOpenBuild"
@@ -10804,6 +11129,11 @@ export function isExportAgreedDesignViewResponseBody(value: unknown): value is E
   return matchesSchema(value, { $ref: "#/$defs/ExportAgreedDesignViewResponseBody" });
 }
 
+// isLegacyCleanup validates a parsed answer against the generated LegacyCleanup schema.
+export function isLegacyCleanup(value: unknown): value is LegacyCleanup {
+  return matchesSchema(value, { $ref: "#/$defs/LegacyCleanup" });
+}
+
 // isListTeamAgentOptionsResponseBody validates a parsed answer against the generated ListTeamAgentOptionsResponseBody schema.
 export function isListTeamAgentOptionsResponseBody(value: unknown): value is ListTeamAgentOptionsResponseBody {
   return matchesSchema(value, { $ref: "#/$defs/ListTeamAgentOptionsResponseBody" });
@@ -10832,6 +11162,11 @@ export function isModelConnection(value: unknown): value is ModelConnection {
 // isRepairDiffPage validates a parsed answer against the generated RepairDiffPage schema.
 export function isRepairDiffPage(value: unknown): value is RepairDiffPage {
   return matchesSchema(value, { $ref: "#/$defs/RepairDiffPage" });
+}
+
+// isRepositoryMigration validates a parsed answer against the generated RepositoryMigration schema.
+export function isRepositoryMigration(value: unknown): value is RepositoryMigration {
+  return matchesSchema(value, { $ref: "#/$defs/RepositoryMigration" });
 }
 
 // isRoleAgentChoice validates a parsed answer against the generated RoleAgentChoice schema.

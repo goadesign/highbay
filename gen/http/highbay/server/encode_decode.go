@@ -3780,8 +3780,8 @@ func DecodeCreateTerminalTicketRequest(mux goahttp.Muxer, decoder func(*http.Req
 			params = mux.Vars(r)
 		)
 		role = params["role"]
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair" || role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 		qp := r.URL.Query()
 		agentHandle = qp.Get("agent_handle")
@@ -3866,8 +3866,8 @@ func DecodeAttachRoleTerminalRequest(mux goahttp.Muxer, decoder func(*http.Reque
 			params = mux.Vars(r)
 		)
 		role = params["role"]
-		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair"}))
+		if !(role == "guide" || role == "skeptic" || role == "builder" || role == "test_writer" || role == "test_repair" || role == "legacy_cleanup") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("role", role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 		}
 		qp := r.URL.Query()
 		serviceKeyRaw := qp.Get("service_key")
@@ -5641,6 +5641,19 @@ func EncodeGetBriefError(encoder func(context.Context, http.ResponseWriter) goah
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusNotFound)
 			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetBriefUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -5751,6 +5764,19 @@ func EncodeRecordBriefOutcomesError(encoder func(context.Context, http.ResponseW
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewRecordBriefOutcomesUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -5760,6 +5786,767 @@ func EncodeRecordBriefOutcomesError(encoder func(context.Context, http.ResponseW
 				body = formatter(ctx, res)
 			} else {
 				body = NewRecordBriefOutcomesForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeBeginMigrationChangeResponse returns an encoder for responses returned
+// by the highbay begin_migration_change endpoint.
+func EncodeBeginMigrationChangeResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.BegunChange)
+		enc := encoder(ctx, w)
+		body := NewBeginMigrationChangeResponseBody(res)
+		w.WriteHeader(http.StatusCreated)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeBeginMigrationChangeRequest returns a decoder for requests sent to the
+// highbay begin_migration_change endpoint.
+func DecodeBeginMigrationChangeRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.BeginMigrationChangePayload, error) {
+	return func(r *http.Request) (*highbay.BeginMigrationChangePayload, error) {
+		var payload *highbay.BeginMigrationChangePayload
+		var (
+			body BeginMigrationChangeRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateBeginMigrationChangeRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewBeginMigrationChangePayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeBeginMigrationChangeError returns an encoder for errors returned by
+// the begin_migration_change highbay endpoint.
+func EncodeBeginMigrationChangeError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewBeginMigrationChangeNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewBeginMigrationChangeConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewBeginMigrationChangeUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewBeginMigrationChangeForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeSkipLegacyCleanupResponse returns an encoder for responses returned by
+// the highbay skip_legacy_cleanup endpoint.
+func EncodeSkipLegacyCleanupResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.RepositoryMigration)
+		enc := encoder(ctx, w)
+		body := NewSkipLegacyCleanupResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeSkipLegacyCleanupRequest returns a decoder for requests sent to the
+// highbay skip_legacy_cleanup endpoint.
+func DecodeSkipLegacyCleanupRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.SkipLegacyCleanupPayload, error) {
+	return func(r *http.Request) (*highbay.SkipLegacyCleanupPayload, error) {
+		var payload *highbay.SkipLegacyCleanupPayload
+		var (
+			featureChangeID string
+			err             error
+
+			params = mux.Vars(r)
+		)
+		featureChangeID = params["feature_change_id"]
+		if utf8.RuneCountInString(featureChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("feature_change_id", featureChangeID, utf8.RuneCountInString(featureChangeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewSkipLegacyCleanupPayload(featureChangeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeSkipLegacyCleanupError returns an encoder for errors returned by the
+// skip_legacy_cleanup highbay endpoint.
+func EncodeSkipLegacyCleanupError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSkipLegacyCleanupNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSkipLegacyCleanupConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewSkipLegacyCleanupForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeStartLegacyCleanupResponse returns an encoder for responses returned
+// by the highbay start_legacy_cleanup endpoint.
+func EncodeStartLegacyCleanupResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.LegacyCleanup)
+		enc := encoder(ctx, w)
+		body := NewStartLegacyCleanupResponseBody(res)
+		w.WriteHeader(http.StatusAccepted)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeStartLegacyCleanupRequest returns a decoder for requests sent to the
+// highbay start_legacy_cleanup endpoint.
+func DecodeStartLegacyCleanupRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StartLegacyCleanupPayload, error) {
+	return func(r *http.Request) (*highbay.StartLegacyCleanupPayload, error) {
+		var payload *highbay.StartLegacyCleanupPayload
+		var (
+			featureChangeID string
+			err             error
+
+			params = mux.Vars(r)
+		)
+		featureChangeID = params["feature_change_id"]
+		if utf8.RuneCountInString(featureChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("feature_change_id", featureChangeID, utf8.RuneCountInString(featureChangeID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewStartLegacyCleanupPayload(featureChangeID)
+
+		return payload, nil
+	}
+}
+
+// EncodeStartLegacyCleanupError returns an encoder for errors returned by the
+// start_legacy_cleanup highbay endpoint.
+func EncodeStartLegacyCleanupError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartLegacyCleanupNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartLegacyCleanupConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartLegacyCleanupUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewStartLegacyCleanupForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeApproveLegacyCleanupResponse returns an encoder for responses returned
+// by the highbay approve_legacy_cleanup endpoint.
+func EncodeApproveLegacyCleanupResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.LegacyCleanup)
+		enc := encoder(ctx, w)
+		body := NewApproveLegacyCleanupResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeApproveLegacyCleanupRequest returns a decoder for requests sent to the
+// highbay approve_legacy_cleanup endpoint.
+func DecodeApproveLegacyCleanupRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ApproveLegacyCleanupPayload, error) {
+	return func(r *http.Request) (*highbay.ApproveLegacyCleanupPayload, error) {
+		var payload *highbay.ApproveLegacyCleanupPayload
+		var (
+			body ApproveLegacyCleanupRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateApproveLegacyCleanupRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			cleanupID string
+
+			params = mux.Vars(r)
+		)
+		cleanupID = params["cleanup_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("cleanup_id", cleanupID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewApproveLegacyCleanupPayload(&body, cleanupID)
+
+		return payload, nil
+	}
+}
+
+// EncodeApproveLegacyCleanupError returns an encoder for errors returned by
+// the approve_legacy_cleanup highbay endpoint.
+func EncodeApproveLegacyCleanupError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveLegacyCleanupNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveLegacyCleanupConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveLegacyCleanupUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewApproveLegacyCleanupForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeDiscardLegacyCleanupResponse returns an encoder for responses returned
+// by the highbay discard_legacy_cleanup endpoint.
+func EncodeDiscardLegacyCleanupResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.LegacyCleanup)
+		enc := encoder(ctx, w)
+		body := NewDiscardLegacyCleanupResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeDiscardLegacyCleanupRequest returns a decoder for requests sent to the
+// highbay discard_legacy_cleanup endpoint.
+func DecodeDiscardLegacyCleanupRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.DiscardLegacyCleanupPayload, error) {
+	return func(r *http.Request) (*highbay.DiscardLegacyCleanupPayload, error) {
+		var payload *highbay.DiscardLegacyCleanupPayload
+		var (
+			cleanupID string
+			err       error
+
+			params = mux.Vars(r)
+		)
+		cleanupID = params["cleanup_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("cleanup_id", cleanupID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewDiscardLegacyCleanupPayload(cleanupID)
+
+		return payload, nil
+	}
+}
+
+// EncodeDiscardLegacyCleanupError returns an encoder for errors returned by
+// the discard_legacy_cleanup highbay endpoint.
+func EncodeDiscardLegacyCleanupError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDiscardLegacyCleanupNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDiscardLegacyCleanupConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDiscardLegacyCleanupForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetLegacyCleanupDiffResponse returns an encoder for responses returned
+// by the highbay get_legacy_cleanup_diff endpoint.
+func EncodeGetLegacyCleanupDiffResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.RepairDiffPage)
+		enc := encoder(ctx, w)
+		body := NewGetLegacyCleanupDiffResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetLegacyCleanupDiffRequest returns a decoder for requests sent to the
+// highbay get_legacy_cleanup_diff endpoint.
+func DecodeGetLegacyCleanupDiffRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetLegacyCleanupDiffPayload, error) {
+	return func(r *http.Request) (*highbay.GetLegacyCleanupDiffPayload, error) {
+		var payload *highbay.GetLegacyCleanupDiffPayload
+		var (
+			cleanupID string
+			cursor    *string
+			err       error
+
+			params = mux.Vars(r)
+		)
+		cleanupID = params["cleanup_id"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("cleanup_id", cleanupID, "^[0-9a-f]{32}$"))
+		cursorRaw := r.URL.Query().Get("cursor")
+		if cursorRaw != "" {
+			cursor = &cursorRaw
+		}
+		if cursor != nil {
+			if utf8.RuneCountInString(*cursor) > 512 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("cursor", *cursor, utf8.RuneCountInString(*cursor), 512, false))
+			}
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetLegacyCleanupDiffPayload(cleanupID, cursor)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetLegacyCleanupDiffError returns an encoder for errors returned by
+// the get_legacy_cleanup_diff highbay endpoint.
+func EncodeGetLegacyCleanupDiffError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetLegacyCleanupDiffNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetLegacyCleanupDiffUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetLegacyCleanupDiffUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetLegacyCleanupDiffForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeGetLegacyCleanupAssignmentResponse returns an encoder for responses
+// returned by the highbay get_legacy_cleanup_assignment endpoint.
+func EncodeGetLegacyCleanupAssignmentResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.LegacyCleanupAssignment)
+		enc := encoder(ctx, w)
+		body := NewGetLegacyCleanupAssignmentResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// EncodeGetLegacyCleanupAssignmentError returns an encoder for errors returned
+// by the get_legacy_cleanup_assignment highbay endpoint.
+func EncodeGetLegacyCleanupAssignmentError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetLegacyCleanupAssignmentNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetLegacyCleanupAssignmentForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeCheckLegacyCleanupResponse returns an encoder for responses returned
+// by the highbay check_legacy_cleanup endpoint.
+func EncodeCheckLegacyCleanupResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.LegacyCleanupAssignment)
+		enc := encoder(ctx, w)
+		body := NewCheckLegacyCleanupResponseBody(res)
+		w.WriteHeader(http.StatusAccepted)
+		return enc.Encode(body)
+	}
+}
+
+// EncodeCheckLegacyCleanupError returns an encoder for errors returned by the
+// check_legacy_cleanup highbay endpoint.
+func EncodeCheckLegacyCleanupError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckLegacyCleanupNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckLegacyCleanupConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckLegacyCleanupUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewCheckLegacyCleanupForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -12521,6 +13308,10 @@ func marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v *highbay.BriefDeli
 		State:  v.State,
 		Commit: string(v.Commit),
 	}
+	if v.Strategy != nil {
+		strategy := string(*v.Strategy)
+		res.Strategy = &strategy
+	}
 	if v.Service.Kind() != "" {
 		var serviceValue AdoptionServiceResponseBody
 		switch string(v.Service.Kind()) {
@@ -13181,6 +13972,95 @@ func marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseB
 	return res
 }
 
+// marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody builds a
+// value of type *RepositoryMigrationResponseBody from a value of type
+// *highbay.RepositoryMigration.
+func marshalHighbayRepositoryMigrationToRepositoryMigrationResponseBody(v *highbay.RepositoryMigration) *RepositoryMigrationResponseBody {
+	res := &RepositoryMigrationResponseBody{
+		FeatureChangeID:   v.FeatureChangeID,
+		MigrationChangeID: v.MigrationChangeID,
+		StartingCommit:    string(v.StartingCommit),
+		TargetBranch:      v.TargetBranch,
+		State:             v.State,
+	}
+	if v.MigrationCommit != nil {
+		migrationCommit := string(*v.MigrationCommit)
+		res.MigrationCommit = &migrationCommit
+	}
+	if v.FeatureCommit != nil {
+		featureCommit := string(*v.FeatureCommit)
+		res.FeatureCommit = &featureCommit
+	}
+	if v.Cleanup != nil {
+		res.Cleanup = marshalHighbayLegacyCleanupToLegacyCleanupResponseBody(v.Cleanup)
+	}
+
+	return res
+}
+
+// marshalHighbayLegacyCleanupToLegacyCleanupResponseBody builds a value of
+// type *LegacyCleanupResponseBody from a value of type *highbay.LegacyCleanup.
+func marshalHighbayLegacyCleanupToLegacyCleanupResponseBody(v *highbay.LegacyCleanup) *LegacyCleanupResponseBody {
+	res := &LegacyCleanupResponseBody{
+		CleanupID:    string(v.CleanupID),
+		State:        string(v.State),
+		BaseCommit:   string(v.BaseCommit),
+		WorkerAction: string(v.WorkerAction),
+		Message:      v.Message,
+	}
+	if v.Candidate != nil {
+		res.Candidate = marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(v.Candidate)
+	}
+	if v.Approval.Kind() != "" {
+		switch string(v.Approval.Kind()) {
+		case "available":
+			actual, _ := v.Approval.AsAvailable()
+			var obj *RepairApprovalAvailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalAvailableToRepairApprovalAvailableResponseBody(actual)
+			}
+			u := res.Approval
+			u.SetAvailable((*RepairApprovalAvailableResponseBody)(obj))
+			res.Approval = u
+		case "unavailable":
+			actual, _ := v.Approval.AsUnavailable()
+			var obj *RepairApprovalUnavailableResponseBody
+			if actual != nil {
+				obj = marshalHighbayRepairApprovalUnavailableToRepairApprovalUnavailableResponseBody(actual)
+			}
+			u := res.Approval
+			u.SetUnavailable((*RepairApprovalUnavailableResponseBody)(obj))
+			res.Approval = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody
+// builds a value of type *LegacyCleanupCandidateResponseBody from a value of
+// type *highbay.LegacyCleanupCandidate.
+func marshalHighbayLegacyCleanupCandidateToLegacyCleanupCandidateResponseBody(v *highbay.LegacyCleanupCandidate) *LegacyCleanupCandidateResponseBody {
+	res := &LegacyCleanupCandidateResponseBody{
+		Commit:     string(v.Commit),
+		StoryRunID: v.StoryRunID,
+		StoryState: v.StoryState,
+	}
+	if v.RetiredFiles != nil {
+		res.RetiredFiles = make([]string, len(v.RetiredFiles))
+		for i, val := range v.RetiredFiles {
+			res.RetiredFiles[i] = val
+		}
+	} else {
+		res.RetiredFiles = []string{}
+	}
+	if v.ModuleCheck != nil {
+		res.ModuleCheck = marshalHighbayRepairCheckToRepairCheckResponseBody(v.ModuleCheck)
+	}
+
+	return res
+}
+
 // marshalHighbayChangeSummaryToChangeSummaryResponseBody builds a value of
 // type *ChangeSummaryResponseBody from a value of type *highbay.ChangeSummary.
 func marshalHighbayChangeSummaryToChangeSummaryResponseBody(v *highbay.ChangeSummary) *ChangeSummaryResponseBody {
@@ -13377,6 +14257,10 @@ func marshalHighbayArchitectBriefFileToArchitectBriefFileResponseBody(v *highbay
 func marshalHighbayRepositoryScopeToRepositoryScopeResponseBody(v *highbay.RepositoryScope) *RepositoryScopeResponseBody {
 	res := &RepositoryScopeResponseBody{
 		Commit: string(v.Commit),
+	}
+	if v.Strategy != nil {
+		strategy := string(*v.Strategy)
+		res.Strategy = &strategy
 	}
 	if v.Service.Kind() != "" {
 		var serviceValue AdoptionServiceResponseBody

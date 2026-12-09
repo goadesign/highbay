@@ -113,6 +113,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 
 	firstRequest := &genhighbay.StartRepositoryBriefPayload{
+		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		SubmissionKey: "8b57c810-eb70-4e7f-b7de-fd1af1cb6161",
 		Commit:        commit, Brief: "Add a health page.",
 		Attachments: []*genhighbay.TeamMessageAttachment{
@@ -138,6 +139,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		t.Fatal("the baseline did not start after accepting the request")
 	}
 	second, err := client.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		SubmissionKey: "ff4123ca-c7f7-4fb2-868d-1b1865d14e78", Commit: commit,
 		Brief: "Add a maintenance page.", Attachments: []*genhighbay.TeamMessageAttachment{},
 		Service: newService,
@@ -169,7 +171,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		got, err := client.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: id})
 		require.NoError(t, err)
 		assert.Equal(t, &genhighbay.BriefDelivery{
-			Commit: commit, State: "sent", Service: accepted.Delivery.Service,
+			Commit: commit, State: "sent", Service: accepted.Delivery.Service, Strategy: firstRequest.Strategy,
 		}, got.Delivery)
 		assert.Equal(t, accepted.Attachments, got.Attachments)
 		assert.Nil(t, got.ArchitectReadAt)
@@ -179,7 +181,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		require.NoError(t, client.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: id}))
 		scope, err := cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: id})
 		require.NoError(t, err)
-		assert.Equal(t, &genhighbay.RepositoryScope{Commit: commit, Service: accepted.Delivery.Service}, scope.RepositoryScope)
+		assert.Equal(t, &genhighbay.RepositoryScope{Commit: commit, Service: accepted.Delivery.Service, Strategy: firstRequest.Strategy}, scope.RepositoryScope)
 	}
 	workspace, err := client.GetWorkspace(user)
 	require.NoError(t, err)
@@ -207,6 +209,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	assert.Nil(t, pending.ArchitectReadAt)
 	assert.Equal(t, genhighbay.BriefAction("start"), pending.Action)
 	scoped, err := client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: attached.ChangeID, Commit: commit, Service: existing,
 	})
 	require.NoError(t, err)
@@ -234,6 +237,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		}
 	})
 	staleRequest := &genhighbay.StartRepositoryBriefPayload{
+		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		SubmissionKey: "05092c37-c07c-4fa0-8946-b823b9d1189f", Commit: newCommit,
 		Brief: "Archive retired maintenance windows.", Attachments: []*genhighbay.TeamMessageAttachment{},
 		Service: existing,
@@ -258,6 +262,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	current := *advanced.Adoption.Repository.Commit
 	next, err := client.StartRepositoryBrief(user, &genhighbay.StartRepositoryBriefPayload{
+		Strategy:      new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		SubmissionKey: "3ed9332e-88b6-4638-9963-7f7c3c952526", Commit: current, Service: newService,
 		Brief: "Show recently resolved incidents.", Attachments: []*genhighbay.TeamMessageAttachment{},
 	})
@@ -272,6 +277,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	require.True(t, found)
 	_, err = client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: stale.ChangeID, Commit: current, Service: newService,
 	})
 	require.NoError(t, err)
@@ -280,7 +286,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, stale.ChangeID, replay.ChangeID)
 	assert.Equal(t, stale.Brief, replay.Brief)
-	assert.Equal(t, &genhighbay.BriefDelivery{Commit: current, Service: newService, State: "sent"}, replay.Delivery)
+	assert.Equal(t, &genhighbay.BriefDelivery{Commit: current, Service: newService, State: "sent", Strategy: firstRequest.Strategy}, replay.Delivery)
 	after, found, err := cp.lookupOwnedBrief(team.Owner, stale.ChangeID)
 	require.NoError(t, err)
 	require.True(t, found)
@@ -292,6 +298,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	cp.mu.Unlock()
 
 	restarted, err := client.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: first.ChangeID, Commit: current, Service: newService,
 	})
 	require.NoError(t, err)
@@ -304,6 +311,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	crashed, found, err := cp.cards.loadBrief(unsent.ChangeID)
 	if err == nil && found {
 		crashed.Delivery = queuedRepositoryDelivery(current, existing)
+		crashed.Delivery.Strategy = firstRequest.Strategy
 		crashed.Delivery.State = "sending"
 		err = cp.cards.replaceBriefManifest(crashed)
 	}
@@ -360,7 +368,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 					Commit: new(current), Findings: []*genhighbay.RepositoryFinding{{Code: "no_serving_entrypoint"}},
 				},
 			}
-			assert.Equal(t, tc.action, cp.briefNextAction(brief.Delivery.result(), tc.read, adoption))
+			assert.Equal(t, tc.action, cp.briefNextAction(brief.Delivery.result(), tc.read, adoption, nil))
 			err := requireBriefAdoption(brief, adoption)
 			if tc.refusal == "" {
 				require.NoError(t, err)

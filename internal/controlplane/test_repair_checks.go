@@ -61,7 +61,7 @@ func (c *ControlPlane) runRepairCheck(
 		if tool == checkToolOriginalTests {
 			return exportRepairProofTrees(work, repair, destination)
 		}
-		if err := captureTestRepairDiff(work, repair, filepath.Dir(destination)); err != nil {
+		if err := captureRepositoryDiff(work, repair.Repo, string(repair.Target.Commit), string(repair.Candidate.Commit), filepath.Dir(destination)); err != nil {
 			return err
 		}
 		return exportBaselineModule(work, repair.Repo, repair.Prefix, string(repair.Candidate.Commit), destination)

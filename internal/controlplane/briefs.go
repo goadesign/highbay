@@ -152,6 +152,8 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 			return nil, err
 		}
 	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	brief, found, err := c.cards.loadBrief(p.ChangeID)
@@ -160,6 +162,14 @@ func (c *ControlPlane) GetBrief(ctx context.Context, p *genhighbay.GetBriefPaylo
 	}
 	if !found || brief.Owner != principal.ID {
 		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if briefNeedsMigration(brief) {
+		return nil, migrationHoldsFeature()
+	}
+	if brief.Delivery != nil && brief.Delivery.Migration != nil {
+		if err := c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, brief.Delivery.Commit); err != nil {
+			return nil, err
+		}
 	}
 	var outcomes *genhighbay.BriefOutcomes
 	var scope *genhighbay.RepositoryScope
@@ -206,6 +216,9 @@ func (c *ControlPlane) RecordBriefOutcomes(
 	}
 	if !found || brief.Owner != principal.ID {
 		return nil, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
+	}
+	if briefNeedsMigration(brief) {
+		return nil, migrationHoldsFeature()
 	}
 	var revision int64
 	if saved := brief.Outcomes; saved != nil {
@@ -376,6 +389,14 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, brief briefRecord) err
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return err
 	}
+	if briefNeedsMigration(brief) {
+		c.workspaceMu.RLock()
+		defer c.workspaceMu.RUnlock()
+		return c.deliverMigrationNotice(ctx, brief.ChangeID, true)
+	}
+	if brief.Delivery != nil && brief.Delivery.Migration != nil {
+		return c.deliverMigratedFeature(ctx, brief, true)
+	}
 	adoption, err := c.readWorkspaceAdoption(ctx)
 	if err != nil {
 		return err
@@ -387,7 +408,7 @@ func (c *ControlPlane) wakeArchitect(ctx context.Context, brief briefRecord) err
 		return err
 	}
 	if brief.Delivery != nil {
-		if c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption) != "retry" {
+		if c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, nil) != "retry" {
 			return nil
 		}
 		return c.deliverRepositoryBrief(ctx, brief.ChangeID, brief.Delivery.Commit, adoption, true)
@@ -422,10 +443,17 @@ func (c *ControlPlane) submittedBriefResponse(ctx context.Context, brief briefRe
 	_, proposed, err := c.cards.load(brief.ChangeID)
 	c.mu.RUnlock()
 	if err == nil && !proposed {
-		var adoption *genhighbay.WorkspaceAdoption
-		adoption, err = c.readWorkspaceAdoption(ctx)
+		var (
+			adoption  *genhighbay.WorkspaceAdoption
+			migration *genhighbay.RepositoryMigration
+		)
+		if briefNeedsMigration(brief) {
+			migration, err = c.readRepositoryMigrationProgress(ctx, brief)
+		} else {
+			adoption, err = c.readWorkspaceAdoption(ctx)
+		}
 		if err == nil {
-			action = c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption)
+			action = c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, migration)
 		}
 	}
 	if err != nil {

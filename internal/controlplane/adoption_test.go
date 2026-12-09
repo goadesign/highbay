@@ -183,6 +183,7 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	require.NoError(t, os.Remove(draftInput))
 	require.ErrorContains(t, reopened.SendBriefToArchitect(user, input), "choose the service")
 	accepted, err := reopened.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 		ChangeID: brief.ChangeID, Commit: current,
 		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
 	})

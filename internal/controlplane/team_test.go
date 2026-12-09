@@ -59,8 +59,8 @@ type teamServiceFixture struct {
 	restartErr error
 	// wakeErr is returned when a saved brief cannot reach the Architect.
 	wakeErr error
-	// stoppedRepair identifies the repair worker whose terminal ended.
-	stoppedRepair string
+	// stoppedRepositoryWorker identifies the repository worker whose terminal ended.
+	stoppedRepositoryWorker string
 	// saveChoicesErr is returned before an explicit preference takes effect.
 	saveChoicesErr error
 	// validateChoices allows a test to hold the installed-client probe open.
@@ -171,22 +171,30 @@ func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string, _
 	return f.wakeErr
 }
 
+// WakeRepositoryMigration records a migration-only notice.
+func (f *teamServiceFixture) WakeRepositoryMigration(context.Context) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "wake-migration")
+	return f.wakeErr
+}
+
 // StartTestRepairWorker records the distinct handle and folder used by the repair.
 func (f *teamServiceFixture) StartTestRepairWorker(_ context.Context, handle, folder string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "start-repair:"+handle+":"+folder)
-	if f.stoppedRepair == handle {
-		f.stoppedRepair = ""
+	if f.stoppedRepositoryWorker == handle {
+		f.stoppedRepositoryWorker = ""
 	}
 	return nil
 }
 
-// TestRepairWorkerNeedsResume reports the stopped worker without opening a terminal.
-func (f *teamServiceFixture) TestRepairWorkerNeedsResume(handle string) bool {
+// RepositoryWorkerNeedsResume reports the stopped worker without opening a terminal.
+func (f *teamServiceFixture) RepositoryWorkerNeedsResume(_ CallerKind, handle string) bool {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	return f.stoppedRepair == handle
+	return f.stoppedRepositoryWorker == handle
 }
 
 // StopTestRepairWorker records revocation of this repair worker.
@@ -194,6 +202,25 @@ func (f *teamServiceFixture) StopTestRepairWorker(_ context.Context, handle stri
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "stop-repair:"+handle)
+	return nil
+}
+
+// StartLegacyCleanupWorker records the cleanup handle and its bound working folder.
+func (f *teamServiceFixture) StartLegacyCleanupWorker(_ context.Context, handle, folder string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "start-cleanup:"+handle+":"+folder)
+	if f.stoppedRepositoryWorker == handle {
+		f.stoppedRepositoryWorker = ""
+	}
+	return nil
+}
+
+// StopLegacyCleanupWorker records revocation of the named cleanup worker.
+func (f *teamServiceFixture) StopLegacyCleanupWorker(_ context.Context, handle string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.calls = append(f.calls, "stop-cleanup:"+handle)
 	return nil
 }
 

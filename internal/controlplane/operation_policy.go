@@ -27,6 +27,8 @@ const (
 	CallerBuilder CallerKind = "builder"
 	// CallerTestRepair can read and check one isolated baseline repair.
 	CallerTestRepair CallerKind = "test_repair"
+	// CallerLegacyCleanup can read and check one isolated migration cleanup.
+	CallerLegacyCleanup CallerKind = "legacy_cleanup"
 	// CallerTestWriter writes the tests a build requires: it reads its own test
 	// assignments and reports them finished.
 	CallerTestWriter CallerKind = "test_writer"
@@ -51,39 +53,47 @@ var operationRoles = map[string][]CallerKind{
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
 	"read_submitted_brief": {CallerUser}, "send_brief_to_architect": {CallerUser},
-	"begin_change": {CallerGuide}, "get_brief": {CallerGuide, CallerSkeptic},
+	"begin_change": {CallerGuide}, "begin_migration_change": {CallerGuide},
+	"get_brief":             {CallerGuide, CallerSkeptic},
 	"record_brief_outcomes": {CallerGuide},
 	"propose_change":        {CallerGuide}, "revise_change": {CallerGuide}, "refresh_story": {CallerGuide},
 	"get_story_refresh": {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder}, "init_project": {CallerGuide},
 	"generate_code": {CallerBuilder}, "check_project": {CallerBuilder}, "update_dependencies": {CallerBuilder},
 	"start_live_target": {CallerBuilder}, "stop_live_target": {CallerUser, CallerBuilder}, "draft_override": {CallerBuilder},
 	"get_live_target": {CallerUser, CallerBuilder}, "get_model_connection": {CallerUser},
-	"verify_change":                {CallerBuilder},
-	"verify_build_target":          {CallerUser},
-	"list_target_verifications":    {CallerUser},
-	"review_verification":          {CallerUser},
-	"get_change":                   {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"preview_architecture":         {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"diff":                         {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"get_verification":             {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
-	"list_verifications":           {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
-	"list_traces":                  {CallerUser, CallerGuide, CallerBuilder},
-	"read_check_output":            {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair},
-	"golden_path":                  {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
-	"model_diagram_writing":        {CallerUser, CallerGuide, CallerSkeptic},
-	"list_changes":                 {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
-	"get_workspace":                {CallerUser},
-	"wait_for_changes":             {CallerUser},
-	"run_baseline_check":           {CallerUser},
-	"start_repository_brief":       {CallerUser},
-	"start_saved_repository_brief": {CallerUser},
-	"start_test_repair":            {CallerUser},
-	"approve_test_repair":          {CallerUser},
-	"discard_test_repair":          {CallerUser},
-	"get_test_repair_diff":         {CallerUser},
-	"get_test_repair_assignment":   {CallerTestRepair},
-	"check_test_repair":            {CallerTestRepair},
-	"get_team":                     {CallerUser}, "start_team_agents": {CallerUser},
+	"verify_change":                 {CallerBuilder},
+	"verify_build_target":           {CallerUser},
+	"list_target_verifications":     {CallerUser},
+	"review_verification":           {CallerUser},
+	"get_change":                    {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"preview_architecture":          {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"diff":                          {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"get_verification":              {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
+	"list_verifications":            {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter},
+	"list_traces":                   {CallerUser, CallerGuide, CallerBuilder},
+	"read_check_output":             {CallerUser, CallerGuide, CallerBuilder, CallerTestRepair, CallerLegacyCleanup},
+	"golden_path":                   {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter},
+	"model_diagram_writing":         {CallerUser, CallerGuide, CallerSkeptic},
+	"list_changes":                  {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"get_workspace":                 {CallerUser},
+	"wait_for_changes":              {CallerUser},
+	"run_baseline_check":            {CallerUser},
+	"start_repository_brief":        {CallerUser},
+	"start_saved_repository_brief":  {CallerUser},
+	"skip_legacy_cleanup":           {CallerUser},
+	"start_legacy_cleanup":          {CallerUser},
+	"approve_legacy_cleanup":        {CallerUser},
+	"discard_legacy_cleanup":        {CallerUser},
+	"get_legacy_cleanup_diff":       {CallerUser},
+	"get_legacy_cleanup_assignment": {CallerLegacyCleanup},
+	"check_legacy_cleanup":          {CallerLegacyCleanup},
+	"start_test_repair":             {CallerUser},
+	"approve_test_repair":           {CallerUser},
+	"discard_test_repair":           {CallerUser},
+	"get_test_repair_diff":          {CallerUser},
+	"get_test_repair_assignment":    {CallerTestRepair},
+	"check_test_repair":             {CallerTestRepair},
+	"get_team":                      {CallerUser}, "start_team_agents": {CallerUser},
 	// The conversation and the terminals are the user's alone: an agent reads
 	// and posts through Chorus, and never types into another role's terminal.
 	"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser},
@@ -174,6 +184,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.ReadSubmittedBrief = wrap("read_submitted_brief", e.ReadSubmittedBrief)
 	e.SendBriefToArchitect = wrap("send_brief_to_architect", e.SendBriefToArchitect)
 	e.BeginChange = wrap("begin_change", e.BeginChange)
+	e.BeginMigrationChange = wrap("begin_migration_change", e.BeginMigrationChange)
 	e.GetBrief = wrap("get_brief", e.GetBrief)
 	e.RecordBriefOutcomes = wrap("record_brief_outcomes", e.RecordBriefOutcomes)
 	e.ProposeChange = wrap("propose_change", e.ProposeChange)
@@ -210,6 +221,13 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.RunBaselineCheck = wrap("run_baseline_check", e.RunBaselineCheck)
 	e.StartRepositoryBrief = wrap("start_repository_brief", e.StartRepositoryBrief)
 	e.StartSavedRepositoryBrief = wrap("start_saved_repository_brief", e.StartSavedRepositoryBrief)
+	e.SkipLegacyCleanup = wrap("skip_legacy_cleanup", e.SkipLegacyCleanup)
+	e.StartLegacyCleanup = wrap("start_legacy_cleanup", e.StartLegacyCleanup)
+	e.ApproveLegacyCleanup = wrap("approve_legacy_cleanup", e.ApproveLegacyCleanup)
+	e.DiscardLegacyCleanup = wrap("discard_legacy_cleanup", e.DiscardLegacyCleanup)
+	e.GetLegacyCleanupDiff = wrap("get_legacy_cleanup_diff", e.GetLegacyCleanupDiff)
+	e.GetLegacyCleanupAssignment = wrap("get_legacy_cleanup_assignment", e.GetLegacyCleanupAssignment)
+	e.CheckLegacyCleanup = wrap("check_legacy_cleanup", e.CheckLegacyCleanup)
 	e.StartTestRepair = wrap("start_test_repair", e.StartTestRepair)
 	e.ApproveTestRepair = wrap("approve_test_repair", e.ApproveTestRepair)
 	e.DiscardTestRepair = wrap("discard_test_repair", e.DiscardTestRepair)

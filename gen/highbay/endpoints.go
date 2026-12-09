@@ -72,6 +72,14 @@ type Endpoints struct {
 	BeginChange                 goa.Endpoint
 	GetBrief                    goa.Endpoint
 	RecordBriefOutcomes         goa.Endpoint
+	BeginMigrationChange        goa.Endpoint
+	SkipLegacyCleanup           goa.Endpoint
+	StartLegacyCleanup          goa.Endpoint
+	ApproveLegacyCleanup        goa.Endpoint
+	DiscardLegacyCleanup        goa.Endpoint
+	GetLegacyCleanupDiff        goa.Endpoint
+	GetLegacyCleanupAssignment  goa.Endpoint
+	CheckLegacyCleanup          goa.Endpoint
 	StartTestRepair             goa.Endpoint
 	ApproveTestRepair           goa.Endpoint
 	DiscardTestRepair           goa.Endpoint
@@ -188,6 +196,14 @@ func NewEndpoints(s Service) *Endpoints {
 		BeginChange:                 NewBeginChangeEndpoint(s),
 		GetBrief:                    NewGetBriefEndpoint(s),
 		RecordBriefOutcomes:         NewRecordBriefOutcomesEndpoint(s),
+		BeginMigrationChange:        NewBeginMigrationChangeEndpoint(s),
+		SkipLegacyCleanup:           NewSkipLegacyCleanupEndpoint(s),
+		StartLegacyCleanup:          NewStartLegacyCleanupEndpoint(s),
+		ApproveLegacyCleanup:        NewApproveLegacyCleanupEndpoint(s),
+		DiscardLegacyCleanup:        NewDiscardLegacyCleanupEndpoint(s),
+		GetLegacyCleanupDiff:        NewGetLegacyCleanupDiffEndpoint(s),
+		GetLegacyCleanupAssignment:  NewGetLegacyCleanupAssignmentEndpoint(s),
+		CheckLegacyCleanup:          NewCheckLegacyCleanupEndpoint(s),
 		StartTestRepair:             NewStartTestRepairEndpoint(s),
 		ApproveTestRepair:           NewApproveTestRepairEndpoint(s),
 		DiscardTestRepair:           NewDiscardTestRepairEndpoint(s),
@@ -294,6 +310,14 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.BeginChange = m(e.BeginChange)
 	e.GetBrief = m(e.GetBrief)
 	e.RecordBriefOutcomes = m(e.RecordBriefOutcomes)
+	e.BeginMigrationChange = m(e.BeginMigrationChange)
+	e.SkipLegacyCleanup = m(e.SkipLegacyCleanup)
+	e.StartLegacyCleanup = m(e.StartLegacyCleanup)
+	e.ApproveLegacyCleanup = m(e.ApproveLegacyCleanup)
+	e.DiscardLegacyCleanup = m(e.DiscardLegacyCleanup)
+	e.GetLegacyCleanupDiff = m(e.GetLegacyCleanupDiff)
+	e.GetLegacyCleanupAssignment = m(e.GetLegacyCleanupAssignment)
+	e.CheckLegacyCleanup = m(e.CheckLegacyCleanup)
 	e.StartTestRepair = m(e.StartTestRepair)
 	e.ApproveTestRepair = m(e.ApproveTestRepair)
 	e.DiscardTestRepair = m(e.DiscardTestRepair)
@@ -835,6 +859,76 @@ func NewRecordBriefOutcomesEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*RecordBriefOutcomesPayload)
 		return s.RecordBriefOutcomes(ctx, p)
+	}
+}
+
+// NewBeginMigrationChangeEndpoint returns an endpoint function that calls the
+// method "begin_migration_change" of service "highbay".
+func NewBeginMigrationChangeEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*BeginMigrationChangePayload)
+		return s.BeginMigrationChange(ctx, p)
+	}
+}
+
+// NewSkipLegacyCleanupEndpoint returns an endpoint function that calls the
+// method "skip_legacy_cleanup" of service "highbay".
+func NewSkipLegacyCleanupEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*SkipLegacyCleanupPayload)
+		return s.SkipLegacyCleanup(ctx, p)
+	}
+}
+
+// NewStartLegacyCleanupEndpoint returns an endpoint function that calls the
+// method "start_legacy_cleanup" of service "highbay".
+func NewStartLegacyCleanupEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StartLegacyCleanupPayload)
+		return s.StartLegacyCleanup(ctx, p)
+	}
+}
+
+// NewApproveLegacyCleanupEndpoint returns an endpoint function that calls the
+// method "approve_legacy_cleanup" of service "highbay".
+func NewApproveLegacyCleanupEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ApproveLegacyCleanupPayload)
+		return s.ApproveLegacyCleanup(ctx, p)
+	}
+}
+
+// NewDiscardLegacyCleanupEndpoint returns an endpoint function that calls the
+// method "discard_legacy_cleanup" of service "highbay".
+func NewDiscardLegacyCleanupEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*DiscardLegacyCleanupPayload)
+		return s.DiscardLegacyCleanup(ctx, p)
+	}
+}
+
+// NewGetLegacyCleanupDiffEndpoint returns an endpoint function that calls the
+// method "get_legacy_cleanup_diff" of service "highbay".
+func NewGetLegacyCleanupDiffEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetLegacyCleanupDiffPayload)
+		return s.GetLegacyCleanupDiff(ctx, p)
+	}
+}
+
+// NewGetLegacyCleanupAssignmentEndpoint returns an endpoint function that
+// calls the method "get_legacy_cleanup_assignment" of service "highbay".
+func NewGetLegacyCleanupAssignmentEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.GetLegacyCleanupAssignment(ctx)
+	}
+}
+
+// NewCheckLegacyCleanupEndpoint returns an endpoint function that calls the
+// method "check_legacy_cleanup" of service "highbay".
+func NewCheckLegacyCleanupEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		return s.CheckLegacyCleanup(ctx)
 	}
 }
 

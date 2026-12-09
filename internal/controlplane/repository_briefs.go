@@ -25,11 +25,12 @@ func (c *ControlPlane) StartRepositoryBrief(
 	owner, key := c.team.Owner, strings.ToLower(p.SubmissionKey)
 	changeID := briefIdentity(owner, "browser", key, 0)
 	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
+	delivery.Strategy = p.Strategy
 	brief, created, err := c.acceptBrowserBrief(ctx, owner, changeID, key, &genhighbay.SubmitBriefPayload{
 		SubmissionKey: p.SubmissionKey, Brief: p.Brief, Attachments: p.Attachments,
 		ArchitectChoice: p.ArchitectChoice, SkepticChoice: p.SkepticChoice,
 	}, delivery, func() error {
-		_, err := c.repositoryBriefAdoption(ctx, delivery.briefRepositoryScope)
+		_, err := c.repositoryBriefAdoption(ctx, delivery)
 		return err
 	})
 	if err == nil && created {
@@ -52,9 +53,14 @@ func (c *ControlPlane) StartSavedRepositoryBrief(
 	}
 	c.workspaceMu.RLock()
 	delivery := queuedRepositoryDelivery(p.Commit, p.Service)
+	delivery.Strategy = p.Strategy
 	brief, changed, err := c.setSavedRepositoryScope(ctx, p.ChangeID, delivery)
 	if err == nil && changed {
-		c.checkOps.Go(func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
+		if delivery.Migration != nil && !briefNeedsMigration(brief) {
+			c.checkOps.Go(func() { c.resumeMigratedFeature(context.WithoutCancel(ctx), brief) })
+		} else {
+			c.checkOps.Go(func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
+		}
 	}
 	c.workspaceMu.RUnlock()
 	if err != nil {
@@ -77,6 +83,14 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	if !found || brief.Owner != c.team.Owner {
 		return briefRecord{}, false, genhighbay.MakeNotFound(errors.New("there is no saved brief for this change"))
 	}
+	migrationPending := briefNeedsMigration(brief)
+	restart := migrationPending && (brief.Delivery.Migration.Cleanup == nil || !brief.Delivery.Migration.Cleanup.settled())
+	if restart {
+		if delivery.Strategy != nil {
+			return briefRecord{}, false, genhighbay.MakeUnprocessable(errors.New("this request already has a migration strategy; omit strategy when restarting it"))
+		}
+		delivery.Strategy = brief.Delivery.Strategy
+	}
 	if brief.Delivery != nil {
 		if reflect.DeepEqual(brief.Delivery.briefRepositoryScope, delivery.briefRepositoryScope) {
 			return brief, false, nil
@@ -87,12 +101,23 @@ func (c *ControlPlane) setSavedRepositoryScope(
 	} else if proposed {
 		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this request already has a Change Card; open it in the workspace"))
 	}
-	adoption, err := c.repositoryBriefAdoption(ctx, delivery.briefRepositoryScope)
-	if err != nil {
-		return briefRecord{}, false, err
-	}
-	if c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption) != "start" {
-		return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
+	switch {
+	case restart:
+		if err := c.prepareMigrationRestart(ctx, brief, delivery); err != nil {
+			return briefRecord{}, false, err
+		}
+	case migrationPending:
+		if err := c.prepareMigratedFeature(ctx, brief, delivery); err != nil {
+			return briefRecord{}, false, err
+		}
+	default:
+		adoption, err := c.repositoryBriefAdoption(ctx, delivery)
+		if err != nil {
+			return briefRecord{}, false, err
+		}
+		if c.briefNextAction(brief.Delivery.result(), brief.ArchitectReadAt != nil, adoption, nil) != "start" {
+			return briefRecord{}, false, genhighbay.MakeConflict(errors.New("this brief already started with a different repository scope"))
+		}
 	}
 	if brief.OriginalSubmission == nil && brief.SubmissionKey != brief.ChangeID {
 		brief.OriginalSubmission = &briefSubmissionScope{}
@@ -112,8 +137,9 @@ func (c *ControlPlane) setSavedRepositoryScope(
 // baseline conditions before accepting scope for a new or saved request. The
 // caller holds the workspace and card locks across the save.
 func (c *ControlPlane) repositoryBriefAdoption(
-	ctx context.Context, scope briefRepositoryScope,
+	ctx context.Context, delivery *briefDelivery,
 ) (*genhighbay.WorkspaceAdoption, error) {
+	scope := delivery.briefRepositoryScope
 	if c.serverCtx.Err() != nil {
 		return nil, genhighbay.MakeUnavailable(errors.New("the project server is shutting down"))
 	}
@@ -128,6 +154,9 @@ func (c *ControlPlane) repositoryBriefAdoption(
 		return nil, err
 	}
 	if err := validateRepositoryService(insp, scope.Service); err != nil {
+		return nil, err
+	}
+	if err := c.admitRepositoryStrategy(ctx, insp, target, delivery); err != nil {
 		return nil, err
 	}
 	saved, err := c.cards.loadAdoption()
@@ -170,7 +199,19 @@ func (c *ControlPlane) adoptionAllowsBriefStart(adoption *genhighbay.WorkspaceAd
 // used when starting or retrying a saved request.
 func (c *ControlPlane) briefNextAction(
 	delivery *genhighbay.BriefDelivery, read bool, adoption *genhighbay.WorkspaceAdoption,
+	migration *genhighbay.RepositoryMigration,
 ) genhighbay.BriefAction {
+	if delivery != nil && delivery.Strategy != nil && *delivery.Strategy == "migrate_first" {
+		if migration != nil {
+			switch migration.State {
+			case "retry_architect":
+				return "retry"
+			case "ready", "restart":
+				return "start"
+			}
+		}
+		return "none"
+	}
 	if adoption == nil || adoption.Next == "write_request" {
 		if !read && (delivery == nil || delivery.State == "retry") {
 			return "retry"
@@ -216,6 +257,9 @@ func validateRepositoryService(insp repoclass.Inspection, service *genhighbay.Ad
 // requireBriefAdoption checks the readiness of a specific request. A passing
 // workspace baseline does not authorize an unselected service.
 func requireBriefAdoption(brief briefRecord, adoption *genhighbay.WorkspaceAdoption) error {
+	if briefNeedsMigration(brief) {
+		return migrationHoldsFeature()
+	}
 	if !adoptionReady(adoption) {
 		return adoptionNotReady()
 	}
@@ -244,6 +288,11 @@ func (c *ControlPlane) requireProposalAdoption(ctx context.Context, brief briefR
 	if brief.Owner != c.team.Owner {
 		return nil
 	}
+	if brief.Delivery != nil && brief.Delivery.Migration != nil && !briefNeedsMigration(brief) {
+		c.workspaceMu.RLock()
+		defer c.workspaceMu.RUnlock()
+		return c.requireMigrationCheckout(ctx, *brief.Delivery.Migration, brief.Delivery.Commit)
+	}
 	adoption, err := c.readWorkspaceAdoption(ctx)
 	if err != nil {
 		return err
@@ -263,13 +312,31 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 		return
 	}
 	queued := make(map[genhighbay.RepositoryCommit]struct{})
+	var released []briefRecord
 	for _, brief := range briefs.pending {
 		if brief.Delivery == nil {
 			continue
 		}
+		if briefNeedsMigration(brief) {
+			migration := brief.Delivery.Migration
+			switch migration.Notice {
+			case "queued":
+				queued[brief.Delivery.Commit] = struct{}{}
+			case "sending":
+				migration.Notice = "retry"
+				if err := c.cards.replaceBriefManifest(brief); err != nil {
+					otel.Handle(err)
+				}
+			}
+			continue
+		}
 		switch brief.Delivery.State {
 		case "queued":
-			queued[brief.Delivery.Commit] = struct{}{}
+			if brief.Delivery.Migration != nil {
+				released = append(released, brief)
+			} else {
+				queued[brief.Delivery.Commit] = struct{}{}
+			}
 		case "sending":
 			brief.Delivery.State = "retry"
 			if err := c.cards.replaceBriefManifest(brief); err != nil {
@@ -278,6 +345,9 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 		}
 	}
 	c.mu.Unlock()
+	for _, brief := range released {
+		c.checkOps.Go(func() { c.resumeMigratedFeature(c.serverCtx, brief) })
+	}
 	if len(queued) == 0 {
 		return
 	}
@@ -330,10 +400,10 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 		otel.Handle(err)
 		return false
 	}
-	var queued []string
+	var queued []briefRecord
 	for _, brief := range briefs.pending {
 		if brief.Delivery != nil && brief.Delivery.Commit == commit && brief.Delivery.State == "queued" {
-			queued = append(queued, brief.ChangeID)
+			queued = append(queued, brief)
 		}
 	}
 	if len(queued) == 0 {
@@ -360,7 +430,7 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 	if adoption.Next != "send_request" {
 		return false
 	}
-	for _, changeID := range queued {
+	for _, brief := range queued {
 		probe, finishProbe := context.WithTimeout(ctx, workspaceGitTimeout)
 		err := c.requireCurrentAdoption(probe, target)
 		finishProbe()
@@ -370,7 +440,13 @@ func (c *ControlPlane) notifyQueuedBriefs(ctx context.Context, commit genhighbay
 			}
 			break
 		}
-		if err := c.deliverRepositoryBrief(ctx, changeID, commit, adoption, false); err != nil {
+		if briefNeedsMigration(brief) {
+			if err := c.deliverMigrationNotice(ctx, brief.ChangeID, false); err != nil && !expectedRequestRefusal(err) {
+				otel.Handle(err)
+			}
+			continue
+		}
+		if err := c.deliverRepositoryBrief(ctx, brief.ChangeID, commit, adoption, false); err != nil {
 			otel.Handle(err)
 		}
 	}
@@ -420,6 +496,9 @@ func (c *ControlPlane) claimRepositoryBrief(
 	if !found || brief.Owner != c.team.Owner || brief.Delivery == nil {
 		return false, genhighbay.MakeNotFound(errors.New("there is no saved repository brief for this change"))
 	}
+	if briefNeedsMigration(brief) {
+		return false, migrationHoldsFeature()
+	}
 	if brief.Delivery.Commit != commit ||
 		(brief.Delivery.State != "queued" && !(explicit && brief.Delivery.State == "retry")) {
 		return false, nil
@@ -457,7 +536,7 @@ func sameSubmissionScope(brief briefRecord, request *briefDelivery) bool {
 
 // result projects the stored scope through the generated response type.
 func (scope briefRepositoryScope) result() *genhighbay.RepositoryScope {
-	result := &genhighbay.RepositoryScope{Commit: scope.Commit}
+	result := &genhighbay.RepositoryScope{Commit: scope.Commit, Strategy: scope.Strategy}
 	if scope.Service != nil {
 		result.Service = *scope.Service
 	}
@@ -470,5 +549,7 @@ func (delivery *briefDelivery) result() *genhighbay.BriefDelivery {
 		return nil
 	}
 	scope := delivery.briefRepositoryScope.result()
-	return &genhighbay.BriefDelivery{Commit: scope.Commit, Service: scope.Service, State: delivery.State}
+	return &genhighbay.BriefDelivery{
+		Commit: scope.Commit, Service: scope.Service, Strategy: scope.Strategy, State: delivery.State,
+	}
 }

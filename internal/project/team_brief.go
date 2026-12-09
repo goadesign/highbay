@@ -15,6 +15,11 @@ func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *g
 	return s.wakeArchitect(ctx, architectBriefMessage(changeID, adoption))
 }
 
+// WakeRepositoryMigration asks the Architect to frame the saved migration.
+func (s *Server) WakeRepositoryMigration(ctx context.Context) error {
+	return s.wakeArchitect(ctx, "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it.")
+}
+
 // WakeDesignUpdate delivers a pointer to the saved update without publishing
 // the person's document text in the project channel.
 func (s *Server) WakeDesignUpdate(ctx context.Context, changeID string) error {

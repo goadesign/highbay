@@ -1,0 +1,403 @@
+// Pure presentation helpers for migrate-first repository adoption and
+// owner-approved isolated legacy cleanup on Discover.
+import type {
+  LegacyCleanup, LegacyCleanupCandidate, RepositoryMigration, TestRepair,
+  VerificationRun, WorkspaceChange,
+} from "../types";
+import { shortCommit, type AdoptionBadgeVariant } from "./adoption";
+import { repairRowLabel } from "./test-repair";
+
+export interface MigrationStatusSummary {
+  badgeVariant: AdoptionBadgeVariant;
+  badgeLabel: string;
+  detail: string;
+}
+
+export interface CleanupStoryCheckSummary {
+  badgeVariant: AdoptionBadgeVariant;
+  badgeLabel: string;
+  detail: string;
+}
+
+export interface CleanupStoryReportState {
+  open: boolean;
+  runID: string | null;
+  loading: boolean;
+  run: VerificationRun | null;
+  error: string | null;
+}
+
+export interface PartitionedRetiredFiles {
+  tests: string[];
+  repoFiles: string[];
+  other: string[];
+}
+
+// isRetiredTestOrFixturePath reports whether a module-relative path is a Go
+// test file or sits inside a testdata fixture directory.
+function isRetiredTestOrFixturePath(filePath: string): boolean {
+  if (filePath.endsWith("_test.go")) return true;
+  return filePath === "testdata" || filePath.startsWith("testdata/") || filePath.includes("/testdata/");
+}
+
+// isRetiredWorkflowOrDocPath reports whether a module-relative path is a CI
+// workflow (.github/) or README documentation file that needs deliberate review.
+function isRetiredWorkflowOrDocPath(filePath: string): boolean {
+  if (filePath === ".github" || filePath.startsWith(".github/")) return true;
+  const slash = filePath.lastIndexOf("/");
+  const base = (slash === -1 ? filePath : filePath.slice(slash + 1)).toLowerCase();
+  return base.startsWith("readme");
+}
+
+// partitionRetiredFiles separates deleted legacy tests/fixtures and CI/README
+// files from other retired paths so the owner explicitly reviews sensitive removals.
+export function partitionRetiredFiles(paths: readonly string[]): PartitionedRetiredFiles {
+  const tests: string[] = [];
+  const repoFiles: string[] = [];
+  const other: string[] = [];
+  for (const file of paths) {
+    if (isRetiredTestOrFixturePath(file)) tests.push(file);
+    else if (isRetiredWorkflowOrDocPath(file)) repoFiles.push(file);
+    else other.push(file);
+  }
+  return { tests, repoFiles, other };
+}
+
+// requiresDeliberateCleanupConfirmation reports whether the owner must confirm
+// retired legacy tests, fixtures, workflows, or READMEs before applying cleanup.
+export function requiresDeliberateCleanupConfirmation(candidate: LegacyCleanupCandidate): boolean {
+  const grouped = partitionRetiredFiles(candidate.retired_files);
+  return grouped.tests.length > 0 || grouped.repoFiles.length > 0;
+}
+
+// cleanupConfirmationLabel explains exactly which sensitive retired paths the
+// owner is confirming before approving a legacy cleanup candidate.
+export function cleanupConfirmationLabel(candidate: LegacyCleanupCandidate): string {
+  const grouped = partitionRetiredFiles(candidate.retired_files);
+  if (grouped.tests.length > 0 && grouped.repoFiles.length > 0) {
+    return "I reviewed the diff, the retired tests and fixtures, and the retired workflows or README files.";
+  }
+  if (grouped.tests.length > 0) {
+    return "I reviewed the diff and the retired tests and fixtures.";
+  }
+  return "I reviewed the diff and the retired workflows or README files.";
+}
+
+// cleanupConfirmationKey binds the owner's deliberate confirmation to one exact
+// cleanup attempt and candidate commit so a new candidate resets it.
+export function cleanupConfirmationKey(cleanup: LegacyCleanup): string | null {
+  if (cleanup.candidate === undefined) return null;
+  return `${cleanup.cleanup_id}:${cleanup.candidate.commit}`;
+}
+
+// isActiveLegacyCleanup reports whether a saved legacy cleanup attempt is still
+// in progress or waiting for owner review/recovery (excluding settled records).
+export function isActiveLegacyCleanup(cleanup: LegacyCleanup | undefined): cleanup is LegacyCleanup {
+  return cleanup !== undefined && cleanup.state !== "merged" && cleanup.state !== "discarded";
+}
+
+// canDiscardLegacyCleanup reports whether the owner can discard the cleanup now.
+export function canDiscardLegacyCleanup(cleanup: LegacyCleanup): boolean {
+  return cleanup.state !== "merging" && cleanup.state !== "merged" &&
+    cleanup.state !== "discarding" && cleanup.state !== "discarded";
+}
+
+// expectedMigrationCommit returns the exact commit the owner's branch must point
+// to in order to continue the current migration or cleanup stage.
+export function expectedMigrationCommit(migration: RepositoryMigration): string {
+  return migration.feature_commit ?? migration.migration_commit ?? migration.starting_commit;
+}
+
+// migrationStatusSummary describes the overall migrate-first lifecycle state.
+export function migrationStatusSummary(
+  migration: RepositoryMigration,
+  baselineFailed = false,
+): MigrationStatusSummary {
+  const startShort = shortCommit(migration.starting_commit) ?? migration.starting_commit;
+  const migrationShort = shortCommit(migration.migration_commit);
+  const featureShort = shortCommit(migration.feature_commit);
+  switch (migration.state) {
+    case "waiting_for_baseline":
+      if (baselineFailed) {
+        return {
+          badgeVariant: "warning",
+          badgeLabel: "Tests failed",
+          detail: `Your feature request is saved until baseline tests pass on commit ${startShort}. Fix the failing tests below to continue.`,
+        };
+      }
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Waiting for baseline",
+        detail: `Your feature request is saved until baseline tests pass on commit ${startShort} before Highbay starts migrating the existing behavior to the Golden Path.`,
+      };
+    case "waiting_for_architect":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Starting migration",
+        detail: `Baseline tests passed on commit ${startShort}. The Architect is opening a separate migration change to preserve existing behavior while your feature stays queued.`,
+      };
+    case "retry_architect":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Needs retry",
+        detail: `Highbay could not confirm that the Architect received the migration notice for commit ${startShort}. Retry notifying the Architect to continue.`,
+      };
+    case "restart":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Ready to restart",
+        detail: `Baseline tests passed on the current checkout after commit ${startShort}. Restart migration on the passing commit to keep your feature queued while migrating first.`,
+      };
+    case "designing":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Migrating first",
+        detail: "Highbay is migrating the existing behavior to the Golden Path in a separate change. Your feature request stays queued until the migration lands and cleanup settles.",
+      };
+    case "cleanup":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Legacy cleanup",
+        detail: migrationShort !== undefined
+          ? `The Golden Path migration landed at commit ${migrationShort} on ${migration.target_branch}. Clean up superseded pre-migration files in an isolated worktree, or keep them and start your queued feature.`
+          : `The Golden Path migration landed on ${migration.target_branch}. Clean up superseded pre-migration files in an isolated worktree, or keep them and start your queued feature.`,
+      };
+    case "checkout_changed":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Branch moved",
+        detail: migration.cleanup?.candidate !== undefined
+          ? "Your repository checkout moved away from the commit recorded for this migration. Any checked cleanup evidence remains available to inspect below."
+          : "Your repository checkout moved away from the commit recorded for this migration.",
+      };
+    case "ready":
+      return {
+        badgeVariant: "success",
+        badgeLabel: "Ready for feature",
+        detail: featureShort !== undefined
+          ? `Migration and legacy cleanup settled on commit ${featureShort} (${migration.target_branch}). Start designing your saved feature request now.`
+          : `Migration and legacy cleanup settled on ${migration.target_branch}. Start designing your saved feature request now.`,
+      };
+  }
+}
+
+// cleanupStatusSummary describes the lifecycle state of one isolated legacy cleanup.
+export function cleanupStatusSummary(
+  cleanup: LegacyCleanup,
+  targetBranch: string,
+): MigrationStatusSummary {
+  const baseShort = shortCommit(cleanup.base_commit) ?? cleanup.base_commit;
+  const candidateShort = shortCommit(cleanup.candidate?.commit);
+  switch (cleanup.state) {
+    case "preparing":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Preparing",
+        detail: `Creating an isolated worktree and branch from migration commit ${baseShort} on ${targetBranch} without modifying your working tree.`,
+      };
+    case "working":
+      if (cleanup.worker_action !== "none") {
+        return {
+          badgeVariant: "warning",
+          badgeLabel: "Worker stopped",
+          detail: cleanup.message ??
+            "The legacy cleanup worker stopped before finishing. Resume cleanup to continue from the isolated worktree, or discard it to keep your migration intact.",
+        };
+      }
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Cleaning up legacy code",
+        detail: cleanup.message ??
+          `The cleanup worker is retiring superseded pre-migration files on an isolated branch from commit ${baseShort}.`,
+      };
+    case "checking":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Checking module tests",
+        detail: `Running Go module tests on isolated cleanup commit ${candidateShort ?? "latest"} and verifying only pre-migration files outside protected Golden Path paths were removed.`,
+      };
+    case "verifying_story":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Verifying migration Story",
+        detail: `Module tests passed on commit ${candidateShort ?? "latest"}. Now replaying the accepted migration Story and evaluation suite against the cleaned-up tree.`,
+      };
+    case "ready_for_approval":
+      if (cleanup.approval.type === "available") {
+        return {
+          badgeVariant: "success",
+          badgeLabel: "Ready to review",
+          detail: `Both Go module tests and the accepted migration Story passed. Review the retired files and diff before applying commit ${candidateShort ?? ""} onto ${targetBranch}.`,
+        };
+      }
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Cannot approve",
+        detail: `Cleanup commit ${candidateShort ?? ""} was checked, but it cannot be applied onto ${targetBranch} right now.`,
+      };
+    case "merging":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Applying cleanup",
+        detail: `Fast-forwarding ${targetBranch} to commit ${candidateShort ?? ""} and unblocking your saved feature request.`,
+      };
+    case "discarding":
+      return {
+        badgeVariant: "outline",
+        badgeLabel: "Discarding",
+        detail: "Stopping the legacy cleanup worker and removing its isolated worktree without modifying your landed migration.",
+      };
+    case "interrupted":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Interrupted",
+        detail: cleanup.message ?? "The server stopped while legacy cleanup was running. Resume or discard the cleanup.",
+      };
+    case "setup_failed":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Setup failed",
+        detail: cleanup.message ?? "Highbay could not prepare the legacy cleanup worker. Retry or discard this cleanup.",
+      };
+    case "merged":
+      return {
+        badgeVariant: "success",
+        badgeLabel: "Applied",
+        detail: `Applied cleanup commit ${candidateShort ?? ""} onto ${targetBranch}.`,
+      };
+    case "discarded":
+      return {
+        badgeVariant: "outline",
+        badgeLabel: "Discarded",
+        detail: "This cleanup was discarded without modifying your landed migration.",
+      };
+  }
+}
+
+// cleanupStoryCheckSummary explains the accepted migration Story replay verdict.
+export function cleanupStoryCheckSummary(candidate: LegacyCleanupCandidate): CleanupStoryCheckSummary {
+  switch (candidate.story_state) {
+    case "not_started":
+      return {
+        badgeVariant: "outline",
+        badgeLabel: "Waiting",
+        detail: "Accepted migration Story verification starts after Go module tests pass.",
+      };
+    case "running":
+      return {
+        badgeVariant: "accent",
+        badgeLabel: "Running",
+        detail: "Replaying the accepted migration Story and test suite against the cleaned-up commit.",
+      };
+    case "passed":
+      return {
+        badgeVariant: "success",
+        badgeLabel: "Passed",
+        detail: "The accepted migration Story and evaluation suite passed unchanged after retiring the legacy files.",
+      };
+    case "failed":
+      return {
+        badgeVariant: "destructive",
+        badgeLabel: "Failed",
+        detail: "The accepted migration Story failed on this cleanup commit. Inspect the verification report before continuing.",
+      };
+    case "interrupted":
+      return {
+        badgeVariant: "warning",
+        badgeLabel: "Interrupted",
+        detail: "The accepted migration Story verification stopped before completing a verdict.",
+      };
+  }
+}
+
+// migrationHeadingForBrief returns the Discover Saved Brief headline when a
+// migrate-first workflow owns the queued feature's next step.
+export function migrationHeadingForBrief(
+  migration: RepositoryMigration,
+  action: WorkspaceChange["action"],
+  baselineFailed = false,
+): string {
+  if (action === "start" && migration.state === "ready") {
+    return "Migration finished — ready to start your request";
+  }
+  if (action === "start" && migration.state === "restart") {
+    return "Restart migration on the passing commit";
+  }
+  switch (migration.state) {
+    case "waiting_for_baseline":
+      return baselineFailed
+        ? "Fix failing baseline tests before migrating"
+        : "Checking baseline tests before migrating";
+    case "waiting_for_architect":
+      return "Starting Golden Path migration first";
+    case "retry_architect":
+      return "Could not confirm migration delivery to the Architect";
+    case "restart":
+      return "Restart migration on the passing commit";
+    case "designing":
+      return "Migrating existing system to Golden Path first";
+    case "checkout_changed":
+      return "Switch back to the migration branch to continue";
+    case "cleanup": {
+      const cleanup = migration.cleanup;
+      if (isActiveLegacyCleanup(cleanup)) {
+        if (cleanup.state === "ready_for_approval") {
+          return cleanup.approval.type === "available"
+            ? "Review legacy cleanup before starting your request"
+            : "Legacy cleanup cannot be applied yet";
+        }
+        if (cleanup.state === "setup_failed" || cleanup.state === "interrupted" ||
+          (cleanup.state === "working" && cleanup.worker_action !== "none")) {
+          return "Legacy cleanup needs attention";
+        }
+        return "Cleaning up legacy code before starting your request";
+      }
+      return "Migration landed — review legacy cleanup before starting";
+    }
+    case "ready":
+      return "Migration finished — ready to start your request";
+  }
+}
+
+// migrationRowLabel returns the Designing-band row label for a feature held by
+// a migrate-first repository migration.
+export function migrationRowLabel(
+  migration: RepositoryMigration,
+  action: WorkspaceChange["action"],
+  testRepair?: TestRepair,
+  baselineFailed = false,
+): string {
+  if (action === "start" && migration.state === "ready") return "Ready to start";
+  if (action === "start" && migration.state === "restart") return "Restart migration";
+  if (action === "retry" || migration.state === "retry_architect") return "Needs retry";
+  switch (migration.state) {
+    case "waiting_for_baseline":
+      return repairRowLabel(testRepair) ?? (baselineFailed ? "Fix baseline tests" : "Waiting for baseline");
+    case "waiting_for_architect":
+      return "Starting migration";
+    case "restart":
+      return "Restart migration";
+    case "designing":
+      return "Migrating first";
+    case "checkout_changed":
+      return "Branch moved";
+    case "cleanup": {
+      const cleanup = migration.cleanup;
+      if (isActiveLegacyCleanup(cleanup)) {
+        if (cleanup.state === "ready_for_approval") {
+          return cleanup.approval.type === "available" ? "Review legacy cleanup" : "Cleanup blocked";
+        }
+        if (cleanup.state === "setup_failed" || cleanup.state === "interrupted" ||
+          (cleanup.state === "working" && cleanup.worker_action !== "none")) {
+          return "Cleanup needs attention";
+        }
+        if (cleanup.state === "merging") return "Applying cleanup";
+        if (cleanup.state === "discarding") return "Discarding cleanup";
+        return "Cleaning up legacy code";
+      }
+      return "Legacy cleanup";
+    }
+    case "ready":
+      return "Ready to start";
+  }
+}

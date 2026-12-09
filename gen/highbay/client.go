@@ -72,6 +72,14 @@ type Client struct {
 	BeginChangeEndpoint                 goa.Endpoint
 	GetBriefEndpoint                    goa.Endpoint
 	RecordBriefOutcomesEndpoint         goa.Endpoint
+	BeginMigrationChangeEndpoint        goa.Endpoint
+	SkipLegacyCleanupEndpoint           goa.Endpoint
+	StartLegacyCleanupEndpoint          goa.Endpoint
+	ApproveLegacyCleanupEndpoint        goa.Endpoint
+	DiscardLegacyCleanupEndpoint        goa.Endpoint
+	GetLegacyCleanupDiffEndpoint        goa.Endpoint
+	GetLegacyCleanupAssignmentEndpoint  goa.Endpoint
+	CheckLegacyCleanupEndpoint          goa.Endpoint
 	StartTestRepairEndpoint             goa.Endpoint
 	ApproveTestRepairEndpoint           goa.Endpoint
 	DiscardTestRepairEndpoint           goa.Endpoint
@@ -119,7 +127,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -178,6 +186,14 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		BeginChangeEndpoint:                 beginChange,
 		GetBriefEndpoint:                    getBrief,
 		RecordBriefOutcomesEndpoint:         recordBriefOutcomes,
+		BeginMigrationChangeEndpoint:        beginMigrationChange,
+		SkipLegacyCleanupEndpoint:           skipLegacyCleanup,
+		StartLegacyCleanupEndpoint:          startLegacyCleanup,
+		ApproveLegacyCleanupEndpoint:        approveLegacyCleanup,
+		DiscardLegacyCleanupEndpoint:        discardLegacyCleanup,
+		GetLegacyCleanupDiffEndpoint:        getLegacyCleanupDiff,
+		GetLegacyCleanupAssignmentEndpoint:  getLegacyCleanupAssignment,
+		CheckLegacyCleanupEndpoint:          checkLegacyCleanup,
 		StartTestRepairEndpoint:             startTestRepair,
 		ApproveTestRepairEndpoint:           approveTestRepair,
 		DiscardTestRepairEndpoint:           discardTestRepair,
@@ -1103,6 +1119,7 @@ func (c *Client) BeginChange(ctx context.Context, p *BeginChangePayload) (res *B
 // GetBrief calls the "get_brief" endpoint of the "highbay" service.
 // GetBrief may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The caller has no saved brief with this change identifier.
+//   - "unprocessable" (type *goa.ServiceError): The owner selected migration before this feature can be read for design.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GetBrief(ctx context.Context, p *GetBriefPayload) (res *ArchitectBrief, err error) {
@@ -1119,6 +1136,7 @@ func (c *Client) GetBrief(ctx context.Context, p *GetBriefPayload) (res *Archite
 // RecordBriefOutcomes may return the following errors:
 //   - "not_found" (type *goa.ServiceError): The Architect has no saved brief with this change ID.
 //   - "conflict" (type *goa.ServiceError): Another outcome report replaced the one named by the request, or the brief already has a proposal.
+//   - "unprocessable" (type *goa.ServiceError): The owner must finish migration and start the saved feature before the Architect can report its outcomes.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) RecordBriefOutcomes(ctx context.Context, p *RecordBriefOutcomesPayload) (res *BriefOutcomes, err error) {
@@ -1128,6 +1146,138 @@ func (c *Client) RecordBriefOutcomes(ctx context.Context, p *RecordBriefOutcomes
 		return
 	}
 	return ires.(*BriefOutcomes), nil
+}
+
+// BeginMigrationChange calls the "begin_migration_change" endpoint of the
+// "highbay" service.
+// BeginMigrationChange may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The project has no saved migrate-first decision.
+//   - "conflict" (type *goa.ServiceError): The project records more than one migration or the selected branch moved.
+//   - "unprocessable" (type *goa.ServiceError): The migration's starting baseline has not passed.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) BeginMigrationChange(ctx context.Context, p *BeginMigrationChangePayload) (res *BegunChange, err error) {
+	var ires any
+	ires, err = c.BeginMigrationChangeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*BegunChange), nil
+}
+
+// SkipLegacyCleanup calls the "skip_legacy_cleanup" endpoint of the "highbay"
+// service.
+// SkipLegacyCleanup may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The saved feature has no migration.
+//   - "conflict" (type *goa.ServiceError): The migration or an active cleanup must finish before the owner can skip cleanup, or the branch moved.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) SkipLegacyCleanup(ctx context.Context, p *SkipLegacyCleanupPayload) (res *RepositoryMigration, err error) {
+	var ires any
+	ires, err = c.SkipLegacyCleanupEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RepositoryMigration), nil
+}
+
+// StartLegacyCleanup calls the "start_legacy_cleanup" endpoint of the
+// "highbay" service.
+// StartLegacyCleanup may return the following errors:
+//   - "not_found" (type *goa.ServiceError): There is no saved migration for that feature.
+//   - "conflict" (type *goa.ServiceError): The migration has not reached its starting branch or its cleanup was settled.
+//   - "unavailable" (type *goa.ServiceError): The configured project cannot start the cleanup worker now.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) StartLegacyCleanup(ctx context.Context, p *StartLegacyCleanupPayload) (res *LegacyCleanup, err error) {
+	var ires any
+	ires, err = c.StartLegacyCleanupEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*LegacyCleanup), nil
+}
+
+// ApproveLegacyCleanup calls the "approve_legacy_cleanup" endpoint of the
+// "highbay" service.
+// ApproveLegacyCleanup may return the following errors:
+//   - "not_found" (type *goa.ServiceError): That cleanup no longer exists.
+//   - "conflict" (type *goa.ServiceError): The candidate or original branch changed.
+//   - "unprocessable" (type *goa.ServiceError): The candidate does not have both passing checks or the worktree is busy.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ApproveLegacyCleanup(ctx context.Context, p *ApproveLegacyCleanupPayload) (res *LegacyCleanup, err error) {
+	var ires any
+	ires, err = c.ApproveLegacyCleanupEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*LegacyCleanup), nil
+}
+
+// DiscardLegacyCleanup calls the "discard_legacy_cleanup" endpoint of the
+// "highbay" service.
+// DiscardLegacyCleanup may return the following errors:
+//   - "not_found" (type *goa.ServiceError): That cleanup no longer exists.
+//   - "conflict" (type *goa.ServiceError): The cleanup is being applied or has already been applied.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) DiscardLegacyCleanup(ctx context.Context, p *DiscardLegacyCleanupPayload) (res *LegacyCleanup, err error) {
+	var ires any
+	ires, err = c.DiscardLegacyCleanupEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*LegacyCleanup), nil
+}
+
+// GetLegacyCleanupDiff calls the "get_legacy_cleanup_diff" endpoint of the
+// "highbay" service.
+// GetLegacyCleanupDiff may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The cleanup has no candidate diff.
+//   - "unprocessable" (type *goa.ServiceError): The cursor belongs to an earlier candidate or is invalid.
+//   - "unavailable" (type *goa.ServiceError): The complete diff is unavailable.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetLegacyCleanupDiff(ctx context.Context, p *GetLegacyCleanupDiffPayload) (res *RepairDiffPage, err error) {
+	var ires any
+	ires, err = c.GetLegacyCleanupDiffEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RepairDiffPage), nil
+}
+
+// GetLegacyCleanupAssignment calls the "get_legacy_cleanup_assignment"
+// endpoint of the "highbay" service.
+// GetLegacyCleanupAssignment may return the following errors:
+//   - "not_found" (type *goa.ServiceError): This credential has no active cleanup.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetLegacyCleanupAssignment(ctx context.Context) (res *LegacyCleanupAssignment, err error) {
+	var ires any
+	ires, err = c.GetLegacyCleanupAssignmentEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*LegacyCleanupAssignment), nil
+}
+
+// CheckLegacyCleanup calls the "check_legacy_cleanup" endpoint of the
+// "highbay" service.
+// CheckLegacyCleanup may return the following errors:
+//   - "not_found" (type *goa.ServiceError): This credential has no active cleanup.
+//   - "conflict" (type *goa.ServiceError): The checkout cannot accept a new check now.
+//   - "unprocessable" (type *goa.ServiceError): The candidate changes a protected file, has the wrong history, or its checkout is dirty.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) CheckLegacyCleanup(ctx context.Context) (res *LegacyCleanupAssignment, err error) {
+	var ires any
+	ires, err = c.CheckLegacyCleanupEndpoint(ctx, nil)
+	if err != nil {
+		return
+	}
+	return ires.(*LegacyCleanupAssignment), nil
 }
 
 // StartTestRepair calls the "start_test_repair" endpoint of the "highbay"

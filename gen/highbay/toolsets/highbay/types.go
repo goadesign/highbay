@@ -129,6 +129,37 @@ type (
 		// Current setup and next action for a first-use repository.
 		Adoption *WorkspaceAdoption
 	}
+	// BeginMigrationChangePayload defines the JSON payload for the highbay.begin_migration_change tool.
+	BeginMigrationChangePayload = struct {
+		// Describe the existing behavior this migration must preserve.
+		Brief string
+	}
+	// BeginMigrationChangeResult defines the JSON result for the highbay.begin_migration_change tool.
+	BeginMigrationChangeResult = struct {
+		// Server-issued identity to name in propose_change.
+		ChangeID string
+		// Current setup and next action for a first-use repository.
+		Adoption *WorkspaceAdoption
+	}
+	// CheckLegacyCleanupPayload defines the JSON payload for the highbay.check_legacy_cleanup tool.
+	CheckLegacyCleanupPayload = struct {
+	}
+	// CheckLegacyCleanupResult defines the JSON result for the highbay.check_legacy_cleanup tool.
+	CheckLegacyCleanupResult = struct {
+		// Physical folder of the selected Go module in the isolated checkout.
+		Folder string
+		// Private branch assigned to this worker.
+		Branch string
+		// Repository commit from before migration; cleanup can retire only files that
+		// existed here.
+		StartingCommit RepositoryCommit
+		// Verified migration commit used as the cleanup's single parent.
+		MigrationCommit RepositoryCommit
+		// Current progress of the task.
+		State LegacyCleanupState
+		// Worker-facing check results for the latest checked commit.
+		Candidate *LegacyCleanupCandidate
+	}
 	// CheckProjectPayload defines the JSON payload for the highbay.check_project tool.
 	CheckProjectPayload = struct {
 	}
@@ -638,6 +669,25 @@ type (
 		// The change owner's current Design updates history, available when the user
 		// reads this change with get_change.
 		DesignUpdates *DesignUpdates
+	}
+	// GetLegacyCleanupAssignmentPayload defines the JSON payload for the highbay.get_legacy_cleanup_assignment tool.
+	GetLegacyCleanupAssignmentPayload = struct {
+	}
+	// GetLegacyCleanupAssignmentResult defines the JSON result for the highbay.get_legacy_cleanup_assignment tool.
+	GetLegacyCleanupAssignmentResult = struct {
+		// Physical folder of the selected Go module in the isolated checkout.
+		Folder string
+		// Private branch assigned to this worker.
+		Branch string
+		// Repository commit from before migration; cleanup can retire only files that
+		// existed here.
+		StartingCommit RepositoryCommit
+		// Verified migration commit used as the cleanup's single parent.
+		MigrationCommit RepositoryCommit
+		// Current progress of the task.
+		State LegacyCleanupState
+		// Worker-facing check results for the latest checked commit.
+		Candidate *LegacyCleanupCandidate
 	}
 	// GetLiveTargetPayload defines the JSON payload for the highbay.get_live_target tool.
 	GetLiveTargetPayload = struct {
@@ -1767,6 +1817,9 @@ type (
 		State string
 		// Commit shown in Discover when the owner requests design.
 		Commit RepositoryCommit
+		// Required for an existing Go module outside Golden Path. Omit for a Golden
+		// Path repository.
+		Strategy *RepositoryStrategy
 		// Adopt an existing process or add a new service.
 		Service AdoptionService
 	}
@@ -2401,6 +2454,21 @@ type (
 		// Module-relative directory of the main package from the repository inspection.
 		PackageDir string
 	}
+	// LegacyCleanupCandidate is a nested type used by the generated JSON contract.
+	LegacyCleanupCandidate = struct {
+		// Cleanup commit whose results are shown.
+		Commit RepositoryCommit
+		// Module-relative paths this commit deletes.
+		RetiredFiles []string
+		// Result of running the selected Go module's tests with this cleanup.
+		ModuleCheck *RepairCheck
+		// Verification run of the original migration Story on this cleanup commit.
+		StoryRunID *string
+		// Outcome of executing the accepted migration verification inputs.
+		StoryState string
+	}
+	// LegacyCleanupState is a nested type used by the generated JSON contract.
+	LegacyCleanupState = string
 	// LivePrompt is a nested type used by the generated JSON contract.
 	LivePrompt = struct {
 		// Service key owning this prompt in a multi-service live target.
@@ -2608,6 +2676,19 @@ type (
 		// Writer statements for this report; empty means Not stated.
 		CoverageStatements []*TestCoverageStatement
 	}
+	// RepairCheck is a nested type used by the generated JSON contract.
+	RepairCheck = struct {
+		// Packages that ran and failed.
+		FailedPackages []*TestPackageFailure
+		// Test packages that could not build against the checked source.
+		BuildFailedPackages []string
+		// Identifier to pass to read_check_output.
+		OpID string
+		// Result of the check or the reason it could not produce a complete verdict.
+		State string
+		// Brief outcome or recovery instruction, when the check has stopped.
+		Message *string
+	}
 	// RepairCheckStatus is a nested type used by the generated JSON contract.
 	RepairCheckStatus = struct {
 		// Identifier to pass to read_check_output.
@@ -2685,9 +2766,14 @@ type (
 	RepositoryScope = struct {
 		// Commit shown in Discover when the owner requests design.
 		Commit RepositoryCommit
+		// Required for an existing Go module outside Golden Path. Omit for a Golden
+		// Path repository.
+		Strategy *RepositoryStrategy
 		// Adopt an existing process or add a new service.
 		Service AdoptionService
 	}
+	// RepositoryStrategy is a nested type used by the generated JSON contract.
+	RepositoryStrategy = string
 	// RequiredTest is a nested type used by the generated JSON contract.
 	RequiredTest = struct {
 		// Name of the Story the flow belongs to.
@@ -3519,6 +3605,13 @@ type (
 		// Plain-language interaction or outcome the writer says exercises these
 		// requirements. The person reads it in Validate and the merged design.
 		Explanation string
+	}
+	// TestPackageFailure is a nested type used by the generated JSON contract.
+	TestPackageFailure = struct {
+		// Import path named in the Go test result.
+		Package string
+		// Failing test names. Empty when Go reports only a package failure.
+		FailedTests []string
 	}
 	// TestRepairProgress is a nested type used by the generated JSON contract.
 	TestRepairProgress = struct {
