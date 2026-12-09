@@ -137,6 +137,7 @@ function checkTypeScript(file, source, classes, docs, errors) {
     errors.push(`${file}:${line + 1}: ${message}`);
   };
   const importerIsUI = file.startsWith("ui/");
+  const readsDesignDocs = /\b(?:design_docs|markdown_files)\b/.test(source);
   const checkImport = (node, specifier) => {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
     const otherFeature = target.match(/^features\/([^/]+)/)?.[1];
@@ -177,6 +178,11 @@ function checkTypeScript(file, source, classes, docs, errors) {
           }
         }
       }
+    }
+    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression) &&
+      node.expression.text === "renderMessageMarkdown" && readsDesignDocs &&
+      file !== "ui/design-markdown.tsx" && node.arguments.length < 2) {
+      report(node, "use DesignMarkdown or createDesignMarkdownResolvers from src/ui for design documents");
     }
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(ast);

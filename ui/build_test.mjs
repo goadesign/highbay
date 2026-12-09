@@ -326,6 +326,7 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     ["src/styles/invalid.css", ".unused {}", /No workspace element uses \.unused/],
     [feature, 'document.getElementById("highbay-checkpoint-view");', /use a highbay-workspace- ID/],
     ["src/styles/invalid.css", "#highbay-checkpoint-view {}", /use a highbay-workspace- ID/],
+    [feature, 'const doc = snapshot.design_docs.markdown_files["docs/design/index.md"]; renderMessageMarkdown(doc);', /use DesignMarkdown or createDesignMarkdownResolvers/],
   ]) {
     const target = write(name, source);
     assert.throws(check, error, name + " " + source);
@@ -4766,4 +4767,341 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   }));
   assert.ok(definingHtml.includes("Architect · Defining outcomes"),
     "Discover channel footer still renders distinct observed activity steps");
+});
+
+test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design Markdown and resizable panes", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry, globals = {}) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module,
+      exports: module.exports,
+      URL,
+      URLSearchParams,
+      Intl,
+      ...globals,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return module.exports;
+  };
+
+  const { WalkView } = bundleModule("src/features/walk/walk-view.tsx");
+  const { WorkspaceStageBody } = bundleModule("src/workspace-stage-body.tsx");
+  const storage = new Map();
+  const mockWindow = {
+    localStorage: {
+      getItem: (key) => storage.has(key) ? storage.get(key) : null,
+      setItem: (key, value) => storage.set(key, String(value)),
+    },
+  };
+  const { SplitPane } = bundleModule("src/ui/split-pane.tsx", { window: mockWindow });
+
+  const snapshot = {
+    subject_kind: "proposal",
+    change_id: "chg-orders",
+    request_revision: "rev-1",
+    compared_with: "none",
+    refresh_state: "succeeded",
+    stale: false,
+    baseline_layout_dirty: false,
+    head_verified: false,
+    model_json: "",
+    layout_json: "",
+    agreed_predecessors: [],
+    based_on: [],
+    proposal_flow_keys: ["place_order"],
+    changes: [],
+    diagnostics: [],
+    decisions: [],
+    decision_answers: [],
+    defects_to_recheck: [],
+    skeptic_findings: [],
+    skeptic_status: "reviewed",
+    system_context_views: [],
+    services_views: [],
+    trace_ticks: [],
+    areas: [],
+    flows: [{
+      key: "place_order",
+      title: "Place an order",
+      complete: true,
+      decisions: [],
+      branches: [],
+      examples: [],
+      steps: [],
+    }],
+    pulse_pools: [],
+    pulse_streams: [{
+      key: "order_events",
+      max_len: 100,
+      unbounded: false,
+      types: [],
+      topics: { created: { type_name: "OrderCreated" } },
+    }],
+    service_contracts: [{
+      service_key: "orders",
+      container_key: "orders",
+      title: "Orders",
+      transports: ["grpc"],
+      area_keys: [],
+      owned_state: [],
+      agents: [],
+      agent_tools: [],
+      clients: [],
+      publishes: [],
+      subscribes: [],
+      dispatches: [],
+      processes: [],
+      types: [],
+      methods: [{
+        name: "create",
+        doc_symbol: "orders.create",
+        exposure_key: "orders.create.grpc",
+        kind: "grpc",
+        access: [],
+        callers: [],
+        errors: [],
+        wire: {},
+      }],
+    }],
+    design_docs: {
+      has_modular_index: true,
+      files: ["docs/design/index.md", "docs/design/orders.md", "docs/design/boundary/report.md"],
+      service_docs: { orders: "docs/design/orders.md" },
+      decision_docs: {},
+      source_files: { "design/orders.go": "package design\n" },
+      markdown_files: {
+        "docs/design/index.md": [
+          "# Orders system",
+          "",
+          "See [Order intake](orders.md#rules), [System boundary](boundary/report.md), and [Goa source](../../design/orders.go).",
+          "",
+          "<!-- highbay:generated summary -->",
+          "Service @service:orders runs @flow:place_order via @method:orders.create and emits @event:order_events.created.",
+          "<!-- /highbay:generated -->",
+        ].join("\n"),
+        "docs/design/orders.md": "# Orders\n\n## Rules\n",
+        "docs/design/boundary/report.md": [
+          "# System boundary",
+          "",
+          "Read [System overview](../index.md) alongside @service:orders.",
+          "",
+          "| Area | Fact | Source |",
+          "| --- | --- | --- |",
+          "| Payments | External gateway | Confirmed |",
+        ].join("\n"),
+      },
+    },
+  };
+
+  const noop = () => {};
+  const scopeHtml = renderToStaticMarkup(React.createElement(WalkView, {
+    changeID: "chg-orders",
+    revision: "rev-1",
+    position: { kind: "scope" },
+    flows: snapshot.flows,
+    snapshot,
+    agreement: () => null,
+    disabled: false,
+    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
+    onNavigate: noop,
+  }));
+
+  assert.ok(scopeHtml.includes('class="doc-paper"'), "Walk Scope & doc wraps rendered docs in .doc-paper");
+  assert.ok(scopeHtml.includes('class="doc-derived"'), "Walk Scope & doc renders generated blocks with provenance");
+  assert.ok(scopeHtml.includes('class="doc-chip"'), "Walk Scope & doc renders @symbol tokens as .doc-chip");
+  assert.ok(scopeHtml.includes("Place an order"), "Walk Scope & doc resolves @flow:place_order title");
+  assert.ok(scopeHtml.includes("orders.create"), "Walk Scope & doc resolves @method:orders.create");
+  assert.ok(scopeHtml.includes("order_events.created"), "Walk Scope & doc resolves @event:order_events.created");
+  assert.ok(scopeHtml.includes("file=docs%2Fdesign%2Forders.md&amp;section=rules"), "Walk Scope & doc resolves relative .md section links");
+  assert.ok(scopeHtml.includes("file=docs%2Fdesign%2Fboundary%2Freport.md"), "Walk Scope & doc resolves relative boundary links");
+  assert.ok(scopeHtml.includes("view=source&amp;file=design%2Forders.go"), "Walk Scope & doc resolves relative Goa source links");
+  assert.ok(scopeHtml.includes("file=docs%2Fdesign%2Findex.md"), "Walk Scope & doc resolves ../index.md inside boundary report");
+  assert.ok(scopeHtml.includes('class="message-table"'), "Walk Scope & doc formats boundary GFM tables");
+  assert.equal(scopeHtml.includes("@service:orders"), false, "no raw @service token in Walk Scope & doc");
+  assert.equal(scopeHtml.includes("@flow:place_order"), false, "no raw @flow token in Walk Scope & doc");
+  assert.equal(scopeHtml.includes("](orders.md"), false, "no raw relative markdown link in Walk Scope & doc");
+  assert.equal(scopeHtml.includes("](boundary/report.md)"), false, "no raw relative boundary link in Walk Scope & doc");
+  assert.equal(scopeHtml.includes("highbay:generated"), false, "no raw generated comment marker in Walk Scope & doc");
+  assert.ok(scopeHtml.includes('role="separator"'), "Walk Scope & doc renders accessible resizable splitter");
+  assert.ok(scopeHtml.includes('aria-orientation="vertical"'), "Walk splitter declares vertical orientation");
+  assert.ok(scopeHtml.includes('aria-valuenow="44"'), "Walk splitter starts at default 44% ratio");
+
+  // Single-pane fallback omits separator when docs/design/index.md is absent.
+  const boundaryOnlyHtml = renderToStaticMarkup(React.createElement(WalkView, {
+    changeID: "chg-orders",
+    revision: "rev-1",
+    position: { kind: "scope" },
+    flows: snapshot.flows,
+    snapshot: {
+      ...snapshot,
+      design_docs: {
+        ...snapshot.design_docs,
+        markdown_files: { "docs/design/boundary/report.md": snapshot.design_docs.markdown_files["docs/design/boundary/report.md"] },
+      },
+    },
+    agreement: () => null,
+    disabled: false,
+    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
+    onNavigate: noop,
+  }));
+  assert.equal(boundaryOnlyHtml.includes('role="separator"'), false, "single-pane Scope & doc must not render a splitter");
+  assert.ok(boundaryOnlyHtml.includes('data-single="true"'));
+
+  // Sibling Proposal Overview boundary card also resolves @service and relative links via DesignMarkdown.
+  const stageHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
+    projectName: "orders",
+    address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
+    workspace: {
+      version: "v1",
+      team: { team: "t", channel: "#c", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      designing: [],
+      merged: [],
+      waiting: [],
+      unreadable: [],
+      ready_proposals: [],
+      ready_agreements: [],
+      waiting_agreements: [],
+      preparing_agreements: [],
+      set_aside_agreements: [],
+      agreement_summaries: [],
+      checkable_merges: [],
+    },
+    disconnected: false,
+    disabled: false,
+    buildBusy: false,
+    showBuild: false,
+    heading: undefined,
+    buildTitle: "",
+    buildAddress: { kind: "build" },
+    buildVerdict: undefined,
+    building: false,
+    missingAgreementTitle: false,
+    agreementRow: () => ({ id: "", title: "", address: { kind: "project" } }),
+    included: [],
+    waitingAgreements: [],
+    preparingAgreements: [],
+    setAsideAgreements: [],
+    buildDetails: null,
+    buildDesign: null,
+    testFindings: null,
+    testFindingsError: undefined,
+    buildError: undefined,
+    buildOutcome: undefined,
+    refusedStart: undefined,
+    refusedAgreement: undefined,
+    mergedDesign: null,
+    verdict: null,
+    verdictError: null,
+    verdictActionError: undefined,
+    verdictPending: false,
+    onSelectVerdictSetAside: noop,
+    onMergeVerdict: noop,
+    onCheckTargetAgain: noop,
+    selected: {
+      brief: { change_id: "chg-orders", brief: "Add order intake.", attachments: [], submitted_at: "2026-12-09T12:00:00Z", action: "none" },
+      design: {
+        revision: { change_id: "chg-orders", request_revision: "rev-1", design_kind: "system", summary: "Add orders." },
+        snapshot,
+      },
+    },
+    subjectError: null,
+    proposalError: null,
+    proposalPending: false,
+    currentChangeID: "chg-orders",
+    questionDraft: { choice: "", words: "" },
+    unsentAnswer: "",
+    onDraftAnswer: noop,
+    historyButton: null,
+    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
+    documentDrafts: { read: () => ({ markdown: "", write: noop }), status: () => ({ sending: false, accepted: false, error: null, retry: noop }), unsent: () => [], observe: noop, resume: noop, discard: noop },
+    buildLaunchDraft: null,
+    onChangeBuildLaunchChoice: noop,
+    onChangeBuildLaunchPermissions: noop,
+    onAgreeProposal: noop,
+    onUpdateProposal: noop,
+    waking: false,
+    wakeMessage: null,
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    savedServiceChoices: {},
+    savedStrategyChoices: {},
+    onChangeSavedService: noop,
+    onChangeSavedStrategy: noop,
+    onStartSavedBrief: noop,
+    onSendBrief: noop,
+    composer: null,
+    adoption: {
+      state: {
+        startingBaseline: false, baselineError: null, repairPending: null, repairError: null, confirmedRepairKey: null,
+        cleanupPending: null, cleanupError: null, confirmedCleanupKey: null,
+        output: { open: false, title: "", opID: null, loading: false, text: "", nextCursor: undefined, capturedBytes: 0, droppedBytes: 0, error: null },
+        diff: { open: false, kind: "repair", subjectID: null, candidateCommit: null, loading: false, text: "", nextCursor: undefined, error: null, staleCandidate: false },
+        storyReport: { open: false, runID: null, loading: false, run: null, error: null },
+      },
+      runBaseline: noop, openOutput: noop, closeOutput: noop, loadMoreOutput: noop,
+      startTestRepair: noop, approveTestRepair: noop, discardTestRepair: noop, setRepairConfirmed: noop,
+      startLegacyCleanup: noop, skipLegacyCleanup: noop, approveLegacyCleanup: noop, discardLegacyCleanup: noop, setCleanupConfirmed: noop,
+      openCleanupStoryReport: noop, closeCleanupStoryReport: noop, openRepairDiff: noop, openCleanupDiff: noop,
+      loadMoreRepairDiff: noop, reloadRepairDiff: noop, closeRepairDiff: noop, resetSession: noop,
+    },
+    serviceTitles: new Map(),
+    singleServiceKey: undefined,
+    agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, toggleChannel: noop, toggleTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
+    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    onNavigate: noop,
+    onRefresh: noop,
+    onRender: noop,
+    onUpdateBuild: noop,
+  }));
+  assert.ok(stageHtml.includes('class="doc-chip"'), "Proposal Overview boundary resolves @service chip");
+  assert.ok(stageHtml.includes("file=docs%2Fdesign%2Findex.md"), "Proposal Overview boundary resolves relative ../index.md link");
+  assert.equal(stageHtml.includes("@service:orders"), false, "Proposal Overview boundary leaves no raw @service token");
+  assert.equal(stageHtml.includes("](../index.md)"), false, "Proposal Overview boundary leaves no raw relative link");
+
+  // SplitPane restores and clamps persisted localStorage ratios cleanly.
+  storage.set("highbay:test-split", "0.62");
+  const savedSplitHtml = renderToStaticMarkup(React.createElement(SplitPane, {
+    storageKey: "highbay:test-split",
+    label: "Resize panes",
+    primary: React.createElement("div", null, "Left"),
+    secondary: React.createElement("div", null, "Right"),
+  }));
+  assert.ok(savedSplitHtml.includes('aria-valuenow="62"'));
+
+  storage.set("highbay:test-split", "0.95");
+  const clampedHighHtml = renderToStaticMarkup(React.createElement(SplitPane, {
+    storageKey: "highbay:test-split",
+    label: "Resize panes",
+    primary: React.createElement("div", null, "Left"),
+    secondary: React.createElement("div", null, "Right"),
+  }));
+  assert.ok(clampedHighHtml.includes('aria-valuenow="76"'));
+
+  storage.set("highbay:test-split", "not-a-number");
+  const fallbackSplitHtml = renderToStaticMarkup(React.createElement(SplitPane, {
+    storageKey: "highbay:test-split",
+    label: "Resize panes",
+    primary: React.createElement("div", null, "Left"),
+    secondary: React.createElement("div", null, "Right"),
+  }));
+  assert.ok(fallbackSplitHtml.includes('aria-valuenow="44"'));
 });

@@ -1,0 +1,270 @@
+// Shared design-document Markdown renderer resolving @symbol chips, relative
+// design/source links, generated provenance blocks, and embedded evaluated diagrams.
+import React from "react";
+import { documentParts } from "../domain/document-text";
+import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../domain/journey";
+import type { StudioSnapshot } from "../types";
+import { DesignDiagram } from "./design-diagram";
+import { Icon } from "./icon";
+import { renderMessageMarkdown, type MarkdownOptions, type MarkdownSymbolKind } from "./message-markdown";
+import { WorkspaceLink } from "./workspace-bar";
+
+export interface DesignMarkdownResolverParams {
+  file: string | undefined;
+  snapshot: StudioSnapshot;
+  address: (position: DesignPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
+  flowAddress?: (position: Extract<WalkPosition, { kind: "flow" }>) => WorkspaceAddress;
+  onSystemContextDiagram?: () => void;
+}
+
+export interface DesignMarkdownResolvers {
+  link: NonNullable<MarkdownOptions["link"]>;
+  symbol: NonNullable<MarkdownOptions["symbol"]>;
+  image: NonNullable<MarkdownOptions["image"]>;
+}
+
+export interface DesignMarkdownProps {
+  markdown: string;
+  file: string;
+  snapshot: StudioSnapshot;
+  address: (position: DesignPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
+  flowAddress?: (position: Extract<WalkPosition, { kind: "flow" }>) => WorkspaceAddress;
+  diagrams?: boolean;
+  baseHeadingLevel?: 2 | 3;
+  surface?: "document" | "card";
+}
+
+// createDesignMarkdownResolvers builds the single set of link, @symbol chip, and
+// evaluated-diagram resolvers shared by Design doc, Walk, and Proposal surfaces.
+export function createDesignMarkdownResolvers({
+  file, snapshot, address, onNavigate, flowAddress, onSystemContextDiagram,
+}: DesignMarkdownResolverParams): DesignMarkdownResolvers {
+  const docs = snapshot.design_docs;
+  const view = (targetFile?: string, section?: string): WorkspaceAddress =>
+    address({ kind: "document", file: targetFile, section });
+
+  const link: NonNullable<MarkdownOptions["link"]> = (label, destination, key) => {
+    const target = file === undefined ? undefined : documentLink(file, destination, docs.markdown_files, docs.source_files);
+    return target === undefined ? undefined : (
+      <WorkspaceLink
+        key={key}
+        address={target.source ? address({ kind: "source", file: target.file }) : view(target.file, target.section)}
+        onNavigate={onNavigate}
+      >
+        {label}
+      </WorkspaceLink>
+    );
+  };
+
+  const symbol: NonNullable<MarkdownOptions["symbol"]> = (kind, target, key) => {
+    const resolved = resolveDesignSymbol(snapshot, kind, target, address);
+    if (resolved.target === undefined) {
+      return <span key={key} className="doc-chip">{resolved.mono ? <code>{resolved.label}</code> : resolved.label}</span>;
+    }
+    return (
+      <span key={key} className="doc-chip">
+        <WorkspaceLink address={resolved.target} onNavigate={onNavigate}>
+          {resolved.mono ? <code>{resolved.label}</code> : resolved.label}
+        </WorkspaceLink>
+      </span>
+    );
+  };
+
+  const image: NonNullable<MarkdownOptions["image"]> = (alt, target, key) => {
+    const path = /^(?:\.\/)?diagrams\/(sequence\/)?([\w.-]+)\.svg$/.exec(target);
+    if (path === null || snapshot.model_json.trim() === "") return undefined;
+    const name = path[2];
+    const staticView = path[1] !== undefined ? undefined : name === "system-context" ? snapshot.system_context_views[0] :
+      [...snapshot.system_context_views, ...snapshot.services_views].find((item) => item.view_key === name);
+    const flow = staticView !== undefined ? undefined : snapshot.flows.find((item) =>
+      item.diagram_view_key === name || item.branches.some((branch) => branch.diagram_view_key === name),
+    );
+    const viewKey = staticView?.view_key ?? (flow === undefined ? undefined : name);
+    if (viewKey === undefined) return undefined;
+    const branch = flow?.branches.find((item) => item.diagram_view_key === name);
+    const walk = flow === undefined ? undefined : flowAddress?.({
+      kind: "flow", flowKey: flow.key, sequence: true,
+      path: branch === undefined ? undefined : { kind: "branch", key: branch.label },
+    });
+    if (viewKey === snapshot.system_context_views[0]?.view_key) onSystemContextDiagram?.();
+    return (
+      <div key={key} className="doc-diagram">
+        <DesignDiagram
+          embedded
+          scope={alt.trim() || staticView?.title || flow?.title || "System context"}
+          snapshot={snapshot}
+          viewKey={viewKey}
+          presentation={flow === undefined ? undefined : "sequence"}
+          address={address}
+          onNavigate={onNavigate}
+        />
+        <WorkspaceLink address={walk ?? address({ kind: "architecture", viewKey })} onNavigate={onNavigate}>
+          {walk === undefined ? "Open diagram" : "Walk this sequence"} <Icon name="arrow" />
+        </WorkspaceLink>
+      </div>
+    );
+  };
+
+  return { link, symbol, image };
+}
+
+// DesignMarkdown renders a read-only design Markdown document with design-doc prose
+// typography, generated provenance bands, @symbol chips, relative links, and diagrams.
+export function DesignMarkdown({
+  markdown, file, snapshot, address, onNavigate, flowAddress,
+  diagrams = true, baseHeadingLevel = 2, surface = "document",
+}: DesignMarkdownProps) {
+  const resolvers = createDesignMarkdownResolvers({ file, snapshot, address, onNavigate, flowAddress });
+  const heading: NonNullable<MarkdownOptions["heading"]> = (_label, level, key, content) => {
+    if (surface === "document" && baseHeadingLevel === 2 && level === 1) {
+      return <h2 className="doc-h1" key={key}>{content}</h2>;
+    }
+    const targetLevel = Math.min(level + (baseHeadingLevel - 1), 6);
+    return React.createElement(`h${targetLevel}`, { key }, content);
+  };
+
+  return (
+    <div className="doc-paper" data-doc-surface={surface === "card" ? "card" : undefined}>
+      {documentParts(markdown).map((part) => {
+        const authored = part.kind === "authored";
+        const content = authored
+          ? markdown.slice(part.start, part.end)
+          : markdown.slice(part.contentStart, part.contentEnd);
+        if (content.trim() === "") return null;
+        const body = renderMessageMarkdown(content, {
+          softBreak: "space",
+          stripHtmlComments: true,
+          heading,
+          link: resolvers.link,
+          symbol: resolvers.symbol,
+          image: diagrams ? resolvers.image : undefined,
+        });
+        if (!authored) {
+          return (
+            <div className="doc-derived" key={part.start}>
+              <span className="doc-source">Generated</span>
+              {body}
+            </div>
+          );
+        }
+        return <React.Fragment key={part.start}>{body}</React.Fragment>;
+      })}
+    </div>
+  );
+}
+
+// resolveDesignSymbol maps @service:, @method:, @flow:, @event:, and @client: tokens
+// to exact evaluated snapshot routes without guessing across ambiguous exposures.
+function resolveDesignSymbol(
+  snapshot: StudioSnapshot,
+  kind: MarkdownSymbolKind,
+  target: string,
+  address: (position: DesignPosition) => WorkspaceAddress,
+): { label: string; mono: boolean; target?: WorkspaceAddress } {
+  const docs = snapshot.design_docs;
+  switch (kind) {
+    case "service": {
+      const service = snapshot.service_contracts.find((item) => item.service_key === target);
+      if (service === undefined) return { label: target, mono: true };
+      const docFile = docs.service_docs[service.service_key];
+      const dest: DesignPosition = docFile !== undefined && Object.hasOwn(docs.markdown_files, docFile)
+        ? { kind: "document", file: docFile }
+        : { kind: "contracts", serviceKey: service.service_key };
+      return { label: service.title, mono: false, target: address(dest) };
+    }
+    case "method": {
+      for (const service of snapshot.service_contracts) {
+        const matches = service.methods.filter(
+          (item) => item.doc_symbol === target || `${service.service_key}.${item.name}` === target,
+        );
+        if (matches.length === 1) {
+          return {
+            label: target,
+            mono: true,
+            target: address({ kind: "contracts", serviceKey: service.service_key, exposure: matches[0].exposure_key }),
+          };
+        }
+        if (matches.length > 1) {
+          // Do not guess one transport when a method has multiple exposures.
+          return {
+            label: target,
+            mono: true,
+            target: address({ kind: "contracts", serviceKey: service.service_key }),
+          };
+        }
+      }
+      return { label: target, mono: true };
+    }
+    case "flow": {
+      const flow = snapshot.flows.find((item) => item.key === target);
+      if (flow === undefined) return { label: target, mono: true };
+      return { label: flow.title, mono: false, target: address({ kind: "overview", flowKey: flow.key }) };
+    }
+    case "event": {
+      for (const stream of snapshot.pulse_streams) {
+        const prefix = stream.key + ".";
+        if (target.startsWith(prefix)) {
+          const topic = target.slice(prefix.length);
+          if (Object.hasOwn(stream.topics, topic)) {
+            return {
+              label: target,
+              mono: true,
+              target: address({ kind: "contracts", serviceKey: `stream:${stream.key}`, exposure: topic }),
+            };
+          }
+        }
+      }
+      for (const pool of snapshot.pulse_pools) {
+        const prefix = pool.key + ".";
+        if (target.startsWith(prefix)) {
+          const job = target.slice(prefix.length);
+          if (Object.hasOwn(pool.jobs, job)) {
+            return {
+              label: target,
+              mono: true,
+              target: address({ kind: "contracts", serviceKey: `pool:${pool.key}`, exposure: job }),
+            };
+          }
+        }
+      }
+      return { label: target, mono: true };
+    }
+    case "client": {
+      for (const service of snapshot.service_contracts) {
+        const client = service.clients.find((item) => item.doc_symbol === target);
+        if (client !== undefined) {
+          const destService =
+            snapshot.service_contracts.find((item) => item.container_key === client.target_key) ??
+            snapshot.service_contracts.find((item) => item.service_key === client.target_key);
+          if (destService === undefined) {
+            return { label: target, mono: true };
+          }
+          return {
+            label: target,
+            mono: true,
+            target: address({ kind: "contracts", serviceKey: destService.service_key }),
+          };
+        }
+      }
+      return { label: target, mono: true };
+    }
+  }
+}
+
+// documentLink links only files in this evaluation using repository-relative addresses.
+function documentLink(file: string, destination: string, markdown: Record<string, string>, source: Record<string, string>) {
+  if (/^(?:[^/#]+:|\/|\\)/.test(destination)) return undefined;
+  try {
+    const url = new URL(destination, "https://project.invalid/" + file);
+    if (url.origin !== "https://project.invalid" || url.search !== "") return undefined;
+    const path = decodeURIComponent(url.pathname.slice(1));
+    const goSource = Object.hasOwn(source, path);
+    return !goSource && !Object.hasOwn(markdown, path) ? undefined : {
+      file: path, section: url.hash === "" ? undefined : decodeURIComponent(url.hash.slice(1)), source: goSource,
+    };
+  } catch {
+    return undefined;
+  }
+}

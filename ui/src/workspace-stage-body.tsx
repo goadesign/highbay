@@ -19,8 +19,8 @@ import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
-  Button, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
-  renderMessageMarkdown, stageWorkRoleHandles, type AgreedDiagramExport, type QuestionDraft,
+  Button, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
+  stageWorkRoleHandles, type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
   canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
@@ -888,7 +888,18 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         questionsToAnswer={questionsToAnswer}
         original={<OriginalBrief brief={brief} />}
         activity={channelActivity}
-        boundary={boundary === undefined ? undefined : renderMessageMarkdown(boundary)}
+        boundary={boundary === undefined ? undefined : (
+          <DesignMarkdown
+            markdown={boundary}
+            file="docs/design/boundary/report.md"
+            snapshot={design.snapshot}
+            address={(designPos) => ({ kind: "change", id: changeID, proposal: { revision: requestRevision, design: designPos } })}
+            flowAddress={(walkPos) => ({ kind: "change", id: changeID, proposal: { revision: requestRevision, walk: walkPos } })}
+            onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
+            baseHeadingLevel={3}
+            surface="card"
+          />
+        )}
         privateSources={<BriefSources sources={brief.outcomes?.direction.source_reads} />}
         agreement={agreement}
         walkFlows={walkFlows}

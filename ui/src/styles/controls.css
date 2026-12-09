@@ -252,3 +252,89 @@
   gap: 8px 10px;
   margin-block-start: 2px;
 }
+
+/* Resizable desktop two-pane split container with single-column mobile collapse. */
+.ui-split-pane {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, var(--split-left)) 1px minmax(0, var(--split-right));
+  min-block-size: min(760px, calc(100dvh - var(--topbar-h) - 50px));
+}
+
+.ui-split-pane[data-single="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.ui-split-pane[data-dragging="true"] {
+  cursor: col-resize;
+  user-select: none;
+}
+
+.ui-split-pane[data-dragging="true"] > :not(.ui-split-handle) {
+  pointer-events: none;
+}
+
+.ui-split-handle {
+  position: relative;
+  z-index: 2;
+  inline-size: 9px;
+  margin-inline: -4px;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+.ui-split-handle::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 4px;
+  inline-size: 1px;
+  background: var(--border);
+  transition: background-color 120ms ease-out, inline-size 120ms ease-out, inset-inline-start 120ms ease-out;
+}
+
+.ui-split-handle::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 3px;
+  inline-size: 3px;
+  block-size: 36px;
+  transform: translateY(-50%);
+  border-radius: var(--r-pill);
+  background: var(--border-strong);
+  opacity: 0.55;
+  transition: opacity 120ms ease-out, background-color 120ms ease-out;
+}
+
+.ui-split-handle:hover::before,
+.ui-split-handle:focus-visible::before,
+.ui-split-pane[data-dragging="true"] .ui-split-handle::before {
+  inset-inline-start: 3px;
+  inline-size: 3px;
+  background: var(--accent);
+}
+
+.ui-split-handle:hover::after,
+.ui-split-handle:focus-visible::after,
+.ui-split-pane[data-dragging="true"] .ui-split-handle::after {
+  opacity: 1;
+  background: var(--accent);
+}
+
+.ui-split-handle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (max-width: 900px) {
+  .ui-split-pane {
+    grid-template-columns: minmax(0, 1fr);
+    min-block-size: 0;
+  }
+
+  .ui-split-handle {
+    display: none;
+  }
+}
