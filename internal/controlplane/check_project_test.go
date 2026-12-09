@@ -1022,6 +1022,9 @@ func TestReadCheckOutputPages(t *testing.T) {
 	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{Cursor: &bad})
 	assertServiceError(t, err, "unprocessable")
 
+	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{Cursor: new(encodeCursor("", 0))})
+	assertServiceError(t, err, "unprocessable")
+
 	otherID := strings.Repeat("cd", 16)
 	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(otherID)})
 	assertServiceError(t, err, "not_found")

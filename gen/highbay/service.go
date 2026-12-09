@@ -10452,9 +10452,7 @@ func validatejsonDraftOverridePayloadTransport(value *jsonDraftOverridePayloadTr
 		err = goa.MergeErrors(err, goa.MissingFieldError("new_content", "body"))
 	}
 	if value.ServiceKey != nil {
-		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.service_key", *value.ServiceKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if value.PromptID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.prompt_id", *value.PromptID, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
@@ -22980,9 +22978,7 @@ func validateDraftCorrectionOriginal(value *DraftCorrection) (err error) {
 // validateDraftOverridePayloadOriginal checks the original typed value before JSON conversion.
 func validateDraftOverridePayloadOriginal(value *DraftOverridePayload) (err error) {
 	if value.ServiceKey != nil {
-		if utf8.RuneCountInString(*value.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("value.service_key", *value.ServiceKey, utf8.RuneCountInString(*value.ServiceKey), 1, true))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.service_key", *value.ServiceKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.prompt_id", value.PromptID, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	err = goa.MergeErrors(err, goa.ValidatePattern("value.new_content", value.NewContent, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))

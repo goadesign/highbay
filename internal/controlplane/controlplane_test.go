@@ -233,13 +233,13 @@ func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
 
 	const example = `{"scenario":"Refund at the limit","input_summary":"Order total $50.00","expected_outcome":"Instant store credit","verification_kind":"deterministic"}`
 	analysis := func(fields string) string {
-		return `{"change_id":"chg","prompt":"Refunds up to $50 are instant.","analysis":{` + fields + `}}`
+		return `{"change_id":"chg","analysis":{` + fields + `}}`
 	}
 	valid := `"summary":"Refunds up to $50 are instant.","ambiguities":[],"examples":[` + example + `],"preserved_behaviors":[]`
 	structural := []struct {
 		name, payload, want string
 	}{
-		{"missing analysis", `{"change_id":"chg","prompt":"Refunds up to $50 are instant."}`, "analysis"},
+		{"missing analysis", `{"change_id":"chg"}`, "analysis"},
 		{"blank summary", analysis(strings.Replace(valid, `"summary":"Refunds up to $50 are instant."`, `"summary":" \n\t"`, 1)), "summary"},
 		{"missing summary", analysis(strings.Replace(valid, `"summary":"Refunds up to $50 are instant.",`, ``, 1)), "summary"},
 		{"missing ambiguities", analysis(strings.Replace(valid, `"ambiguities":[],`, ``, 1)), "ambiguities"},
@@ -256,6 +256,7 @@ func TestChangeAnalysisIsRejectedAtTheBoundary(t *testing.T) {
 	undeclared := []struct {
 		name, payload, want string
 	}{
+		{"caller-written prompt", strings.Replace(analysis(valid), `"analysis":`, `"prompt":"Different words.","analysis":`, 1), "prompt"},
 		{"caller-chosen ambiguity id", analysis(strings.Replace(valid, `"ambiguities":[]`, `"ambiguities":[{"id":"m1","question":"Is $50.00 itself instant?","options":["instant","manager"]}]`, 1)), "id"},
 		{"unknown analysis field", analysis(valid + `,"unexpected":true`), "unexpected"},
 	}

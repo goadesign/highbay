@@ -1365,9 +1365,6 @@ func (c *ControlPlane) DraftOverride(ctx context.Context, p *genhighbay.DraftOve
 	serviceKey := ""
 	if p.ServiceKey != nil {
 		serviceKey = strings.TrimSpace(*p.ServiceKey)
-		if serviceKey == "" {
-			return nil, genhighbay.MakeInvalidPrompt(errors.New("service_key must not be blank when provided; omit service_key to auto-route unique prompts"))
-		}
 	}
 	lt, err := c.boundLive()
 	if err != nil {

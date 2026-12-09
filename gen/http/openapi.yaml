@@ -17438,12 +17438,12 @@ definitions:
             service_key:
                 type: string
                 description: Service that owns the prompt, required when more than one live service registers the same prompt ID.
-                example: b
-                minLength: 1
+                example: "\U000904E7"
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
         example:
             new_content: "\U000E3901"
             prompt_id: "\U0002606A"
-            service_key: b
+            service_key: "\U000904E7"
         required:
             - prompt_id
             - new_content

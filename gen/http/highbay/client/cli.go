@@ -241,12 +241,10 @@ func BuildDraftOverridePayload(highbayDraftOverrideBody *string) (*highbay.Draft
 		}
 		err = json.Unmarshal([]byte(*highbayDraftOverrideBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"new_content\": \"\U000e3901\",\n      \"prompt_id\": \"𦁪\",\n      \"service_key\": \"b\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"new_content\": \"\U000e3901\",\n      \"prompt_id\": \"𦁪\",\n      \"service_key\": \"\U000904e7\"\n   }'")
 		}
 		if body.ServiceKey != nil {
-			if utf8.RuneCountInString(*body.ServiceKey) < 1 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-			}
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.service_key", *body.ServiceKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		}
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.prompt_id", body.PromptID, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.new_content", body.NewContent, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))

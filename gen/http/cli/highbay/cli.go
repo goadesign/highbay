@@ -1912,7 +1912,7 @@ func highbayDraftOverrideUsage() {
 
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
-	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay draft-override --body '{\n      \"new_content\": \"\U000e3901\",\n      \"prompt_id\": \"𦁪\",\n      \"service_key\": \"b\"\n   }'")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay draft-override --body '{\n      \"new_content\": \"\U000e3901\",\n      \"prompt_id\": \"𦁪\",\n      \"service_key\": \"\U000904e7\"\n   }'")
 }
 
 func highbayStartLiveTargetUsage() {

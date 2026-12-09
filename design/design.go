@@ -432,7 +432,7 @@ var ArchitecturePreviewResult = Type("ArchitecturePreviewResult", func() {
 var DraftOverridePayload = Type("DraftOverridePayload", func() {
 	Description("Replace a registered prompt template on the live target started by start_live_target.")
 	Attribute("service_key", String, "Service that owns the prompt, required when more than one live service registers the same prompt ID.", func() {
-		MinLength(1)
+		Pattern(nonBlank)
 	})
 	Attribute("prompt_id", String, "Identifier of the registered prompt to update.", func() {
 		Pattern(nonBlank)

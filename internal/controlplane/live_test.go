@@ -1333,10 +1333,13 @@ func TestMultiServiceLiveTargetRoutingAndStatus(t *testing.T) {
 	assert.Empty(t, readLast(running.Services[1].URL))
 	assert.Empty(t, readLast(running.Services[2].URL))
 
-	// 2. Blank service_key -> invalid_prompt; unknown service_key or wrong prompt -> prompt_not_found.
-	_, err = draftWithService("   ", "triage.plan", "Blank svc")
-	require.Error(t, err)
-	assert.Equal(t, "invalid_prompt", goaErrorName(err))
+	// 2. HTTP refuses a blank service_key before routing a unique prompt.
+	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"tok": {ID: "alice@example.com"}})))
+	t.Cleanup(srv.Close)
+	httpStatus, body := postJSON(t, srv.URL+"/sandbox/draft", "tok",
+		`{"service_key":"   ","prompt_id":"triage.plan","new_content":"Blank svc"}`)
+	assert.Equal(t, http.StatusBadRequest, httpStatus, body)
+	assert.Contains(t, body, "service_key")
 	_, err = draftWithService("ghost", "shared.system", "Nope")
 	require.Error(t, err)
 	assert.Equal(t, "prompt_not_found", goaErrorName(err))

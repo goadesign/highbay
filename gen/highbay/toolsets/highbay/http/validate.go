@@ -607,9 +607,7 @@ func ValidateDraftOverridePayloadTransport(body *DraftOverridePayloadTransport) 
 		err = goa.MergeErrors(err, goa.MissingFieldError("new_content", "body"))
 	}
 	if body.ServiceKey != nil {
-		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
-		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.service_key", *body.ServiceKey, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
 	}
 	if body.PromptID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.prompt_id", *body.PromptID, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
