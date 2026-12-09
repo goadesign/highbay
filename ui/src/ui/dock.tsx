@@ -70,7 +70,7 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
             aria-label={(expanded ? "Restore " : "Maximize ") + label}>
             <Icon name={expanded ? "restore" : "maximize"} />
           </button>
-          <button type="button" className="ui-dock-window" onClick={onClose} aria-label={"Close " + label}>
+          <button id="highbay-dock-close" type="button" className="ui-dock-window" onClick={onClose} aria-label={"Close " + label}>
             <Icon name="close" />
           </button>
         </header>

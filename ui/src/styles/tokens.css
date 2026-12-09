@@ -31,6 +31,28 @@
   --l2-soft: light-dark(#f8eedf, #2e2410);
   --l3: light-dark(#6d28d9, #c4b5fd);
   --l3-soft: light-dark(#efe8fc, #231d3d);
+  /* Architecture C4 diagram role and relationship palette (ported from DDD palette.json). */
+  --diagram-aspect: 1.7;
+  --diagram-system-bg: light-dark(#dfeaff, #172b4d);
+  --diagram-system-fg: light-dark(#172554, #eff6ff);
+  --diagram-system-stroke: light-dark(#2f64c8, #60a5fa);
+  --diagram-service-bg: light-dark(#eff5ff, #132238);
+  --diagram-service-fg: light-dark(#0f172a, #f1f5f9);
+  --diagram-service-stroke: light-dark(#4f7bd9, #528bff);
+  --diagram-external-bg: light-dark(#f1f5f9, #182232);
+  --diagram-external-fg: light-dark(#334155, #cbd5e1);
+  --diagram-external-stroke: light-dark(#6e7f96, #7689a3);
+  --diagram-person-bg: light-dark(#e6f4f1, #132a28);
+  --diagram-person-fg: light-dark(#0f2e2a, #e6f4f1);
+  --diagram-person-stroke: light-dark(#3d8b80, #4fb8aa);
+  --diagram-store-bg: light-dark(#fbf2df, #2c2212);
+  --diagram-store-fg: light-dark(#3b2106, #fef3c7);
+  --diagram-store-stroke: light-dark(#b8791f, #e0a33e);
+  --diagram-stream-bg: light-dark(#f2ebfc, #241b3b);
+  --diagram-stream-fg: light-dark(#27134a, #f3e8ff);
+  --diagram-stream-stroke: light-dark(#7e5bef, #a78bfa);
+  --diagram-rel-stroke: light-dark(#5b6b82, #8b9db5);
+  --diagram-async-stroke: light-dark(#6d52b8, #a78bfa);
   --term-bg: #0b1220;
   --term-text: #dbe4f0;
   --term-dim: #94a3b8;

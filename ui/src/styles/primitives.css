@@ -433,6 +433,10 @@ summary:focus-visible {
   padding: var(--s3) var(--s6) var(--s4);
 }
 
+.ui-dock[data-tab="terminals"] .ui-dock-content {
+  padding: var(--s2) var(--s4);
+}
+
 .ui-dock-content[hidden] {
   display: none;
 }
@@ -482,10 +486,12 @@ summary:focus-visible {
 .highbay-terminal-pane-label {
   flex: 0 0 auto;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 0.5rem;
-  padding: 0.32rem 0.75rem;
+  gap: 0.4rem 0.75rem;
+  min-block-size: 32px;
+  padding: 0.24rem 0.65rem;
   font-size: 0.75rem;
   color: var(--term-heading-fg);
   background: var(--term-heading-bg);
@@ -493,8 +499,19 @@ summary:focus-visible {
 }
 .highbay-terminal-pane-title {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.38rem;
+  gap: 0.4rem;
+  min-inline-size: 0;
+}
+.highbay-terminal-pane-end {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-inline-start: auto;
+}
+.highbay-terminal-pane-end [role="alert"] {
+  color: var(--term-error);
 }
 .highbay-terminal-pane-status {
   color: var(--term-dim);

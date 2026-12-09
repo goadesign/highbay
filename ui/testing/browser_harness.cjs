@@ -909,12 +909,12 @@ async function runFirstBriefScenario(dt, input, facts) {
     await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
     const channel = await until(tab,
       `document.querySelector('#highbay-agents [aria-selected="true"][role="tab"]')?.textContent === "Project channel" &&
-        document.querySelector('.channel-intro p')?.textContent === "Where your agents coordinate" &&
+        document.querySelector('.workspace-channel textarea') !== null &&
         document.querySelector('.workspace-channel h2') === null`);
     if (channel.timed_out) throw new Error("The brief activity link did not open the project channel");
     await captureBriefScreens(tab, input.capture_directory, "project-channel");
     await evaluate(tab, `document.querySelector('[title="Open Architect terminal"]').click(), true`);
-    const terminal = await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`);
+    const terminal = await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null && document.querySelector('#highbay-terminal-close') === null && document.querySelector('.highbay-terminal-pane-label .terminal-escape-hint') !== null`);
     if (terminal.timed_out) throw new Error("Selecting the Architect did not open its terminal");
     await evaluate(tab, "Array.from(document.querySelectorAll('#highbay-agents [role=tab]')).find((item) => item.textContent === 'Models').focus(), true");
     const models = await until(tab, `document.querySelector('.models-controls [aria-label^="Architect model,"]') !== null && !document.querySelector('.models-controls').closest('[role=tabpanel]').hidden`);

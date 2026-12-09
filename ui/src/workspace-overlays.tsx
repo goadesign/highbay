@@ -372,8 +372,18 @@ export function WorkspaceOverlays({
                   )
                 ) : (
                   <section className="workspace-terminal" aria-label={ROLE_TITLES[terminalRole.role] + " terminal"}>
-                    <div className="workspace-terminal-actions">
-                      {terminals.length > 1 ? (
+                    <TerminalPane
+                      key={terminalRole.handle}
+                      role={terminalRole.role}
+                      roleState={terminalRole}
+                      changes={changes}
+                      autoFocus={agentsState.terminalAutoFocus}
+                      restartSeq={agentsState.terminalRevision}
+                      disabled={disabled}
+                      restarting={agentsState.restartRole}
+                      showPaneLabel
+                      labelledByTab={false}
+                      toolbarLeading={terminals.length > 1 ? (
                         <ul className="terminal-switcher" aria-label="Switch terminal">
                           {terminals.map((item) => (
                             <li key={item.handle}>
@@ -388,32 +398,13 @@ export function WorkspaceOverlays({
                             </li>
                           ))}
                         </ul>
-                      ) : <span />}
-                      <div className="terminal-toolbar-end">
-                        {agentsState.terminalError === null ? null : <p role="alert">{agentsState.terminalError}</p>}
-                        <span className="terminal-escape-hint" aria-hidden="true">
-                          <kbd>Ctrl</kbd><kbd>Shift</kbd><kbd>Esc</kbd> returns focus to the page
-                        </span>
-                        <Button id="highbay-terminal-close" variant="ghost" onClick={agents.closeTerminal}>
-                          Close terminal
-                        </Button>
-                      </div>
-                    </div>
-                    <TerminalPane
-                      key={terminalRole.handle}
-                      role={terminalRole.role}
-                      roleState={terminalRole}
-                      changes={changes}
-                      autoFocus={agentsState.terminalAutoFocus}
-                      restartSeq={agentsState.terminalRevision}
-                      disabled={disabled}
-                      restarting={agentsState.restartRole}
-                      showPaneLabel
-                      labelledByTab={false}
+                      ) : undefined}
+                      toolbarError={agentsState.terminalError}
+                      showEscapeHint
                       onConsumeAutoFocus={agents.consumeTerminalAutoFocus}
                       onCreateTicket={(_, signal) => agents.createTerminalTicket(terminalRole, signal)}
                       onRestart={isConfigurableAgentRole(terminalRole.role) ? () => void agents.restartTerminal(terminalRole) : undefined}
-                      onFocusEscape={() => document.getElementById("highbay-terminal-close")?.focus()}
+                      onFocusEscape={() => document.getElementById("highbay-dock-close")?.focus()}
                     />
                   </section>
                 ),

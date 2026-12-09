@@ -3032,3 +3032,475 @@ test("check-output paging sends only op_id on first page, only cursor on continu
   assert.equal(ctrl.state.output.text, "other-check\n");
   assert.equal(ctrl.state.output.nextCursor, undefined);
 });
+
+test("diagram legend, compact mode, terminal top bar, and clickable auto-advancing design answers", () => {
+  const entry = `
+    export { DesignDiagram } from "./src/ui/design-diagram.tsx";
+    export { TerminalPane } from "./src/ui/terminal.tsx";
+    export { ProposalView, nextUnansweredDecisionKey } from "./src/features/proposal/proposal-view.tsx";
+    export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
+    export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
+    export { QuestionCard } from "./src/ui/design-review.tsx";
+    export { default as React } from "react";
+    export { renderToStaticMarkup } from "react-dom/server";
+  `;
+  const built = buildSync({
+    stdin: { contents: entry, resolveDir: dirname, loader: "tsx", sourcefile: "diagram-terminal-proposal-test.tsx" },
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "react-dom/server", "@goadesign/model-viewer", "@xterm/xterm", "@xterm/addon-fit"],
+  });
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const ReactMod = localRequire("react");
+  const jsxRuntimeMod = localRequire("react/jsx-runtime");
+  const capturedQuestionCards = [];
+  const wrapJsx = (fn) => (type, props, key) => {
+    if (typeof type === "function" && type.name === "QuestionCard") {
+      capturedQuestionCards.push(props);
+    }
+    return fn(type, props, key);
+  };
+  const testRequire = (id) => {
+    if (id === "react/jsx-runtime") {
+      return {
+        ...jsxRuntimeMod,
+        jsx: wrapJsx(jsxRuntimeMod.jsx),
+        jsxs: wrapJsx(jsxRuntimeMod.jsxs),
+      };
+    }
+    if (id === "@goadesign/model-viewer") {
+      return {
+        ModelViewer: ReactMod.forwardRef((props, _ref) =>
+          ReactMod.createElement("div", {
+            className: "mdl-viewer",
+            "data-stub-name-only": String(Boolean(props.nameOnly)),
+            "data-stub-view": props.viewKey,
+          })
+        ),
+      };
+    }
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return localRequire(id);
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: testRequire,
+    console,
+    URL,
+    URLSearchParams,
+    Intl,
+  });
+  const {
+    DesignDiagram, TerminalPane, ProposalView, nextUnansweredDecisionKey,
+    WorkspaceStageBody, createAdoptionController, React, renderToStaticMarkup,
+  } = module.exports;
+
+  // 1. Diagram legend shows only visible roles/edges/marks; embedded sets data-model-compact; sequence omits legend.
+  const model = JSON.stringify({
+    name: "Dispatch",
+    model: {
+      people: [{
+        id: "p1", key: "operator", name: "Operator", tags: "Element,Person",
+        relationships: [{ id: "r1", key: "call_api", sourceId: "p1", destinationId: "c1", tags: "Relationship" }],
+      }],
+      softwareSystems: [
+        { id: "ext1", key: "billing", name: "Billing", tags: "Element,Software System,External" },
+        {
+          id: "sys1", key: "dispatch", name: "Dispatch", tags: "Element,Software System",
+          containers: [
+            {
+              id: "c1", key: "api", name: "API", tags: "Element,Container",
+              relationships: [
+                { id: "r2", key: "pub_ev", sourceId: "c1", destinationId: "c3", tags: "Relationship,Async" },
+              ],
+            },
+            { id: "c2", key: "db", name: "Jobs DB", tags: "Element,Container,State store" },
+            { id: "c3", key: "events", name: "Job Events", tags: "Element,Container,Event stream" },
+          ],
+        },
+      ],
+    },
+    views: {
+      containerViews: [{
+        key: "services",
+        title: "Services",
+        softwareSystemId: "sys1",
+        elements: [{ id: "p1" }, { id: "c1" }, { id: "c2" }, { id: "c3" }, { id: "ext1" }],
+        relationships: [{ id: "r1" }, { id: "r2" }],
+      }],
+    },
+  });
+  const snapshotBase = {
+    model_json: model,
+    service_contracts: [],
+    subject_kind: "proposal",
+    change_id: "chg-1",
+    request_revision: "rev-1",
+  };
+  const addr = (design) => ({ kind: "project-design", design });
+  const fullHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
+    scope: "Whole system",
+    viewKey: "services",
+    snapshot: snapshotBase,
+    diffMarks: { api: "added", db: "changed" },
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(fullHtml.includes('class="model-legend"'), "spatial diagram must render Diagram key legend");
+  assert.ok(fullHtml.includes('data-diagram-full="true"'), "full Architecture diagram must set data-diagram-full");
+  assert.ok(fullHtml.includes(">Person<"), "legend must include visible Person role");
+  assert.ok(fullHtml.includes(">Service<"), "legend must include visible Service role");
+  assert.ok(fullHtml.includes(">State store<"), "legend must include visible State store role");
+  assert.ok(fullHtml.includes(">Event stream<"), "legend must include visible Event stream role");
+  assert.ok(fullHtml.includes(">Outside system<"), "legend must include visible Outside system role");
+  assert.equal(fullHtml.includes(">This system<"), false, "legend must omit Software System when not drawn in view");
+  assert.ok(fullHtml.includes(">Calls<"), "legend must include sync Calls arrow");
+  assert.ok(fullHtml.includes(">Publishes or subscribes<"), "legend must include async arrow");
+  assert.ok(fullHtml.includes("+ Added"), "legend must include visible Added diff mark");
+  assert.ok(fullHtml.includes("~ Changed"), "legend must include visible Changed diff mark");
+  assert.equal(fullHtml.includes("Removed"), false, "legend must omit absent Removed diff mark");
+
+  const embeddedHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
+    scope: "Preview",
+    viewKey: "services",
+    embedded: true,
+    snapshot: snapshotBase,
+    diffMarks: { api: "added" },
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(embeddedHtml.includes('data-model-compact="true"'), "embedded diagram must set data-model-compact for non-bold titles");
+  assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
+  assert.equal(embeddedHtml.includes(">Calls<"), false, "embedded preview legend omits arrow entries");
+
+  const seqHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
+    scope: "Sequence",
+    viewKey: "services",
+    presentation: "sequence",
+    snapshot: snapshotBase,
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.equal(seqHtml.includes('class="model-legend"'), false, "sequence diagram must omit spatial legend");
+
+  // 2. TerminalPane renders escape hint inside its single top label bar with no duplicate Close button.
+  const termHtml = renderToStaticMarkup(React.createElement(TerminalPane, {
+    role: "guide",
+    roleState: {
+      role: "guide",
+      handle: "guide-1",
+      state: "working",
+      attention: "none",
+      assignment: "read",
+      has_terminal: true,
+      terminal_managed: true,
+    },
+    changes: [],
+    autoFocus: false,
+    restartSeq: 0,
+    disabled: false,
+    restarting: false,
+    showPaneLabel: true,
+    labelledByTab: false,
+    showEscapeHint: true,
+    onConsumeAutoFocus: () => {},
+    onCreateTicket: async () => ({ ok: false, message: "unused" }),
+    onFocusEscape: () => {},
+  }));
+  assert.ok(termHtml.includes('class="highbay-terminal-pane-label"'));
+  assert.ok(termHtml.includes('class="terminal-escape-hint"'), "escape hint must live inside terminal pane label");
+  assert.equal(termHtml.includes("Close terminal"), false, "terminal pane must not duplicate dock close button");
+
+  // 2b. Empty/stopped terminal renders switcher inside .highbay-terminal-empty, and dark switcher colors stay scoped to the dark terminal label bar.
+  const emptyTermHtml = renderToStaticMarkup(React.createElement(TerminalPane, {
+    role: "builder",
+    roleState: {
+      role: "builder",
+      handle: "builder-1",
+      state: "ended",
+      attention: "none",
+      assignment: "read",
+      has_terminal: false,
+      terminal_managed: true,
+    },
+    changes: [],
+    autoFocus: false,
+    restartSeq: 0,
+    disabled: false,
+    restarting: false,
+    showPaneLabel: true,
+    labelledByTab: false,
+    showEscapeHint: true,
+    toolbarLeading: React.createElement("div", { className: "terminal-switcher" },
+      React.createElement("button", { type: "button", className: "ui-button", "aria-pressed": "true" }, "Builder"),
+      React.createElement("button", { type: "button", className: "ui-button", "aria-pressed": "false" }, "Architect"),
+    ),
+    onConsumeAutoFocus: () => {},
+    onCreateTicket: async () => ({ ok: false, message: "unused" }),
+    onFocusEscape: () => {},
+  }));
+  assert.ok(emptyTermHtml.includes('class="highbay-terminal-empty"'), "stopped role without terminal renders empty state");
+  assert.ok(emptyTermHtml.includes('class="terminal-switcher"'), "empty terminal keeps switcher visible");
+  assert.equal(emptyTermHtml.includes('class="highbay-terminal-pane-label"'), false, "empty terminal sits on light/dark dock surface, not dark terminal label bar");
+  const teamCss = fs.readFileSync(path.join(dirname, "src/styles/team.css"), "utf8");
+  const baseSwitcherRule = teamCss.match(/^\.terminal-switcher \.ui-button\s*\{([^}]*)\}/m);
+  assert.ok(baseSwitcherRule !== null, "expected base .terminal-switcher .ui-button rule");
+  assert.ok(baseSwitcherRule[1].includes("color: var(--muted)"), "base switcher button must use theme-adaptive --muted for WCAG AA on light dock surface");
+  assert.equal(baseSwitcherRule[1].includes("--term-dim"), false, "dark terminal-only color must not apply unconditionally to light empty state");
+  assert.ok(teamCss.includes(".highbay-terminal-pane-label .terminal-switcher .ui-button"), "dark switcher override must be scoped to .highbay-terminal-pane-label");
+
+  // 3. ProposalView renders clickable Answer buttons (not static Badges) in Design questions and auto-advances to the next unanswered question.
+  assert.equal(nextUnansweredDecisionKey([{ key: "q1" }, { key: "q2" }], "q1"), "q2", "answering q1 advances to q2");
+  assert.equal(nextUnansweredDecisionKey([{ key: "q1" }, { key: "q2" }], "q2"), "q1", "answering q2 out of order wraps to q1");
+  assert.equal(nextUnansweredDecisionKey([{ key: "q2" }], "q2"), undefined, "answering the last remaining question returns to overview");
+  assert.equal(nextUnansweredDecisionKey([{ key: "q2" }], "q1"), undefined, "editing an already-answered question returns to overview");
+
+  const proposalSnapshot = {
+    ...snapshotBase,
+    compared_with: "none",
+    stale: false,
+    refresh_state: "succeeded",
+    layout_json: "{}",
+    baseline_layout_dirty: false,
+    system_context_views: [],
+    services_views: [],
+    proposal_flow_keys: [],
+    diagnostics: [],
+    based_on: [],
+    agreed_predecessors: [],
+    defects_to_recheck: [],
+    skeptic_status: "pending",
+    skeptic_findings: [],
+    agreement: { state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
+    areas: [],
+    decisions: [
+      { key: "q1", prompt: "First question?", architect_view: "Why 1", options: [{ label: "Yes", no_structural_change: true }] },
+      { key: "q2", prompt: "Second question?", architect_view: "Why 2", options: [{ label: "No", no_structural_change: true }] },
+    ],
+    decision_answers: [],
+    changes: [],
+    flows: [],
+    trace_ticks: [],
+    design_docs: { files: [], markdown_files: {} },
+    goa_sources: [],
+    story_sources: [],
+  };
+  const proposalBaseProps = {
+    changeID: "chg-1",
+    revision: { change_id: "chg-1", summary: "Proposal summary", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
+    snapshot: proposalSnapshot,
+    decisionKey: undefined,
+    questionsToAnswer: new Set(["q1", "q2"]),
+    original: React.createElement("p", null, "Request"),
+    disabled: false,
+    error: null,
+    draft: { choice: "option:Yes", words: "" },
+    activeNote: null,
+    sendingNote: false,
+    onDraft: () => {},
+    agreement: {
+      state: "blocked", prominent: false, disabled: true, launchUnavailable: false,
+      updating: false, includes: [], waitingForProposals: false, onNavigate: () => {}, onAgree: () => {},
+    },
+    walkFlows: [],
+    onWalk: () => {},
+    designAddress: addr,
+    onNavigate: () => {},
+    onDecision: () => {},
+    onAnswer: () => {},
+    replacingBuild: false,
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+  };
+  const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, proposalBaseProps));
+  const rowStart = proposalHtml.indexOf('class="proposal-question-row"');
+  assert.ok(rowStart >= 0, "expected proposal-question-row");
+  const rowSlice = proposalHtml.slice(rowStart, rowStart + 400);
+  assert.ok(rowSlice.includes('<button') && rowSlice.includes('>Answer</button>'), "Answer control must be a clickable button");
+  assert.equal(rowSlice.includes('class="ui-badge"'), false, "Answer control must not be a static unclickable Badge");
+
+  // 3b. Answering a flow decision or ambiguity inside ProposalView passes nextAfterAnswer through to onAnswer.
+  const recordedAnswers = [];
+  capturedQuestionCards.length = 0;
+  const q1Html = renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    decisionKey: "q1",
+    onAnswer: (...args) => recordedAnswers.push(args),
+  }));
+  assert.ok(q1Html.includes("First question?"), "question screen renders active decision prompt");
+  assert.equal(capturedQuestionCards.length, 1, "expected one QuestionCard mounted for q1");
+  capturedQuestionCards[0].onAnswer({ kind: "option", value: "Yes" });
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[0])), ["q1", { kind: "option", value: "Yes" }, true, "q2"]);
+
+  capturedQuestionCards.length = 0;
+  renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    decisionKey: "q2",
+    questionsToAnswer: new Set(["q1", "q2"]),
+    onAnswer: (...args) => recordedAnswers.push(args),
+  }));
+  capturedQuestionCards[0].onAnswer({ kind: "option", value: "No" });
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[1])), ["q2", { kind: "option", value: "No" }, true, "q1"]);
+
+  capturedQuestionCards.length = 0;
+  renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    decisionKey: "q2",
+    questionsToAnswer: new Set(["q2"]),
+    onAnswer: (...args) => recordedAnswers.push(args),
+  }));
+  capturedQuestionCards[0].onAnswer({ kind: "option", value: "No" });
+  assert.equal(recordedAnswers[2][0], "q2");
+  assert.equal(recordedAnswers[2][2], true);
+  assert.equal(recordedAnswers[2][3], undefined);
+
+  capturedQuestionCards.length = 0;
+  renderToStaticMarkup(React.createElement(ProposalView, {
+    ...proposalBaseProps,
+    revision: {
+      ...proposalBaseProps.revision,
+      ambiguities: [{ id: "amb-1", question: "Which region?", explanation: "Region choice", options: ["US", "EU"], draft_option: "US" }],
+    },
+    decisionKey: "amb-1",
+    questionsToAnswer: new Set(["q1", "amb-1"]),
+    onAnswer: (...args) => recordedAnswers.push(args),
+  }));
+  capturedQuestionCards[0].onAnswer({ kind: "option", value: "US" });
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[3])), ["amb-1", { kind: "option", value: "US" }, false, "q1"]);
+
+  // 3c. WorkspaceStageBody routes afterAnswer to the next unanswered decision when present, and back to overview when undefined.
+  const noop = () => {};
+  const proposalUpdates = [];
+  const stageRevision = {
+    change_id: "chg-1",
+    summary: "Proposal summary",
+    status: "needs_confirmation",
+    request_revision: "rev-1",
+    ambiguities: [],
+  };
+  const stageTeam = {
+    team: "dispatch", channel: "#dispatch", roles: [], recent_messages: [],
+    conversation_version: "1", saved_choices: {}, dismissed_notices: [], chorus_status: "connected", parallel_builder_limit: 1,
+  };
+  const stageEl = WorkspaceStageBody({
+    workspace: {
+      project: "dispatch",
+      changes: [],
+      ready_proposals: [],
+      ready_agreements: [],
+      merged: [],
+      waiting: [],
+      team: stageTeam,
+    },
+    address: { kind: "change", id: "chg-1", proposal: { revision: "rev-1", decision: "q1" } },
+    team: stageTeam,
+    messages: [],
+    waiting: [
+      { id: "w1", kind: "question", request: { type: "question", value: { change_id: "chg-1", request_revision: "rev-1", decision_key: "q1" } } },
+      { id: "w2", kind: "question", request: { type: "question", value: { change_id: "chg-1", request_revision: "rev-1", decision_key: "q2" } } },
+    ],
+    disconnected: false,
+    disabled: false,
+    buildBusy: false,
+    showBuild: false,
+    heading: undefined,
+    buildTitle: "",
+    buildAddress: { kind: "build" },
+    buildVerdict: undefined,
+    building: false,
+    missingAgreementTitle: false,
+    agreementRow: () => ({ id: "", title: "", address: { kind: "project" } }),
+    included: [],
+    waitingAgreements: [],
+    preparingAgreements: [],
+    setAsideAgreements: [],
+    buildDetails: null,
+    buildDesign: null,
+    testFindings: null,
+    testFindingsError: undefined,
+    buildError: undefined,
+    buildOutcome: undefined,
+    refusedStart: undefined,
+    refusedAgreement: undefined,
+    mergedDesign: null,
+    verdict: null,
+    verdictError: null,
+    verdictActionError: undefined,
+    verdictPending: false,
+    onSelectVerdictSetAside: noop,
+    onMergeVerdict: noop,
+    onCheckTargetAgain: noop,
+    selected: {
+      brief: {
+        change_id: "chg-1",
+        brief: "Add dispatch alerts.",
+        attachments: [],
+        submitted_at: "2026-12-08T12:00:00Z",
+        action: "none",
+      },
+      design: {
+        revision: stageRevision,
+        snapshot: proposalSnapshot,
+      },
+      card: {
+        change_id: "chg-1",
+        summary: "Proposal summary",
+        status: "needs_confirmation",
+        request_revision: "rev-1",
+        proposed_revision: stageRevision,
+      },
+    },
+    subjectError: null,
+    proposalError: null,
+    proposalPending: false,
+    currentChangeID: "chg-1",
+    questionDraft: { choice: "option:Yes", words: "" },
+    unsentAnswer: "",
+    onDraftAnswer: noop,
+    historyButton: null,
+    exportAgreed: async () => ({ ok: false, kind: "network", status: 0, message: "" }),
+    documentDrafts: { read: () => ({ markdown: "", write: noop }), status: () => ({ sending: false, accepted: false, error: null, retry: noop }), unsent: () => [], observe: noop, resume: noop, discard: noop },
+    buildLaunchDraft: null,
+    onChangeBuildLaunchChoice: noop,
+    onChangeBuildLaunchPermissions: noop,
+    onAgreeProposal: noop,
+    onUpdateProposal: (op, body, afterAddress) => proposalUpdates.push({ op, body, afterAddress }),
+    waking: false,
+    wakeMessage: null,
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    savedServiceChoices: {},
+    savedStrategyChoices: {},
+    onChangeSavedService: noop,
+    onChangeSavedStrategy: noop,
+    onStartSavedBrief: noop,
+    onSendBrief: noop,
+    composer: null,
+    adoption: createAdoptionController({
+      request: async () => ({ ok: true, result: {} }),
+      refresh: async () => true,
+      render: noop,
+      canAct: () => true,
+      announceStatus: noop,
+    }),
+    serviceTitles: new Map(),
+    singleServiceKey: undefined,
+    agents: { state: { open: false, tab: "channel", options: null, optionsChecked: true, refreshingOptions: false, optionsError: null }, openChannel: noop, openTerminal: noop, replyToMessage: noop, askArchitect: noop, refreshOptions: noop },
+    companion: { state: { designNote: null, sentWalkNote: null, sendingDesignNote: false, editablePath: undefined, designUpdatePending: false, savingLayout: false, layoutError: null }, openDesignNote: noop, draftDesignNote: noop, closeDesignNote: noop, sendDesignNote: noop, openLiveTrial: noop, copyEditablePath: noop, requestDesignAction: noop, diagramLayoutDraft: undefined, changeDiagramLayout: noop, saveDiagramLayout: noop },
+    onNavigate: noop,
+    onRefresh: noop,
+    onRender: noop,
+    onUpdateBuild: noop,
+  });
+  stageEl.props.onAnswer("q1", { kind: "option", value: "Yes" }, true, "q2");
+  stageEl.props.onAnswer("q2", { kind: "option", value: "No" }, true, undefined);
+  assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[0].afterAddress)), { kind: "change", id: "chg-1", proposal: { revision: "rev-1", decision: "q2" } });
+  assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[1].afterAddress)), { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } });
+});

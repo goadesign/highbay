@@ -144,3 +144,172 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	assert.ElementsMatch(t, []*mdl.ElementView{{ID: "n"}, {ID: "p"}, {ID: "db"}}, proposal.ElementViews)
 	assert.ElementsMatch(t, []*mdl.RelationshipView{{ID: "r"}, {ID: "rb"}, {ID: "rd"}}, proposal.RelationshipViews)
 }
+
+// TestStudioDiagramDefaultStylesAndSemanticTags verifies that PopulateStudioDiagramViews
+// attaches default C4 role shapes/colors and infers semantic tags (External,
+// State store, Event stream, Async) for untagged models while preserving
+// explicit author styles and tags.
+func TestStudioDiagramDefaultStylesAndSemanticTags(t *testing.T) {
+	t.Parallel()
+	const model = `{
+	  "name":"Dispatch",
+	  "model":{
+	    "people":[
+	      {"id":"p","key":"operator","name":"Operator","relationships":[
+	        {"id":"r1","key":"open_job","sourceId":"p","destinationId":"api","description":"Creates a job"}
+	      ]}
+	    ],
+	    "softwareSystems":[
+	      {"id":"ext","key":"billing","name":"Billing API","location":"External"},
+	      {"id":"sys","key":"dispatch","name":"Dispatch","containers":[
+	        {"id":"api","key":"api","name":"API service","serviceName":"api","technology":"Go / Goa","relationships":[
+	          {"id":"r2","key":"write_db","sourceId":"api","destinationId":"pg","description":"Saves job state"},
+	          {"id":"r3","key":"pub_ev","sourceId":"api","destinationId":"bus","description":"Publishes job events","publishes":[{"stream":"jobs","topics":["created"]}]},
+	          {"id":"r4","key":"call_ext","sourceId":"api","destinationId":"ext","description":"Charges account"}
+	        ]},
+	        {"id":"pg","key":"jobs_db","name":"Jobs database","technology":"PostgreSQL"},
+	        {"id":"bus","key":"job_stream","name":"Job events","technology":"Pulse Stream"},
+	        {"id":"spa","key":"dashboard","name":"Operator console","technology":"React SPA"}
+	      ]}
+	    ]
+	  },
+	  "views":{
+	    "containerViews":[{"key":"services","title":"Services","softwareSystemId":"sys","elements":[{"id":"p"},{"id":"api"},{"id":"pg"},{"id":"bus"},{"id":"spa"},{"id":"ext"}]}],
+	    "styles":{
+	      "elements":[{"tag":"Person","background":"#123456","color":"#ffffff","stroke":"#000000","shape":"Circle"}]
+	    }
+	  }
+	}`
+	snapshot := &genhighbay.StudioSnapshot{
+		SubjectKind:  "repository_head",
+		ComparedWith: "none",
+		ModelJSON:    model,
+	}
+	require.NoError(t, PopulateStudioDiagramViews(snapshot))
+
+	var rendered mdl.Design
+	require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &rendered))
+	require.NotNil(t, rendered.Views.Styles)
+
+	// Explicit Person author style is preserved; the remaining 5 default roles are added.
+	byTag := map[string]*mdl.ElementStyle{}
+	for _, style := range rendered.Views.Styles.Elements {
+		byTag[style.Tag] = style
+	}
+	require.Len(t, byTag, 6)
+	assert.Equal(t, "#123456", byTag["Person"].Background, "author ElementStyle must not be overwritten")
+	assert.Equal(t, mdl.ShapeCircle, byTag["Person"].Shape)
+	assert.Equal(t, mdl.ShapeRoundedBox, byTag["Software System"].Shape)
+	assert.Equal(t, mdl.ShapeRoundedBox, byTag["Container"].Shape)
+	assert.Equal(t, mdl.ShapeBox, byTag["External"].Shape)
+	assert.Equal(t, mdl.ShapeCylinder, byTag["State store"].Shape)
+	assert.Equal(t, mdl.ShapePipe, byTag["Event stream"].Shape)
+
+	// Default Relationship (solid) and Async (dashed) edge styles are added.
+	relByTag := map[string]*mdl.RelationshipStyle{}
+	for _, style := range rendered.Views.Styles.Relationships {
+		relByTag[style.Tag] = style
+	}
+	require.Len(t, relByTag, 2)
+	require.NotNil(t, relByTag["Relationship"].Dashed)
+	assert.False(t, *relByTag["Relationship"].Dashed)
+	require.NotNil(t, relByTag["Async"].Dashed)
+	assert.True(t, *relByTag["Async"].Dashed)
+
+	// Semantic tags are inferred without misclassifying a React SPA as a store.
+	systemByKey := map[string]*mdl.SoftwareSystem{}
+	for _, sys := range rendered.Model.Systems {
+		systemByKey[sys.Key] = sys
+	}
+	require.NotNil(t, systemByKey["billing"])
+	require.NotNil(t, systemByKey["dispatch"])
+	assert.Contains(t, systemByKey["billing"].Tags, "External")
+
+	containerByKey := map[string]*mdl.Container{}
+	for _, ctr := range systemByKey["dispatch"].Containers {
+		containerByKey[ctr.Key] = ctr
+	}
+	require.NotNil(t, containerByKey["api"])
+	require.NotNil(t, containerByKey["jobs_db"])
+	require.NotNil(t, containerByKey["job_stream"])
+	require.NotNil(t, containerByKey["dashboard"])
+	assert.NotContains(t, containerByKey["api"].Tags, "State store")
+	assert.NotContains(t, containerByKey["api"].Tags, "Event stream")
+	assert.Contains(t, containerByKey["jobs_db"].Tags, "State store")
+	assert.Contains(t, containerByKey["job_stream"].Tags, "Event stream")
+	assert.NotContains(t, containerByKey["dashboard"].Tags, "State store")
+	assert.NotContains(t, containerByKey["dashboard"].Tags, "Event stream")
+
+	edgeByKey := map[string]*mdl.Relationship{}
+	for _, edge := range containerByKey["api"].Relationships {
+		edgeByKey[edge.Key] = edge
+	}
+	require.NotNil(t, edgeByKey["write_db"])
+	require.NotNil(t, edgeByKey["pub_ev"])
+	assert.NotContains(t, edgeByKey["write_db"].Tags, "Async")
+	assert.Contains(t, edgeByKey["pub_ev"].Tags, "Async")
+}
+
+// TestStudioDiagramTagPrecedenceAndCustomAuthorStyles verifies that required
+// base tags are prefixed rather than appended after specialized tags and that
+// custom author-styled tags are never overwritten by heuristic role tags.
+func TestStudioDiagramTagPrecedenceAndCustomAuthorStyles(t *testing.T) {
+	t.Parallel()
+	const model = `{
+	  "name":"Dispatch",
+	  "model":{
+	    "softwareSystems":[
+	      {"id":"ext","key":"partner","name":"Partner","location":"External","tags":"External"},
+	      {"id":"sys","key":"dispatch","name":"Dispatch","containers":[
+	        {"id":"api","key":"api","name":"API","serviceName":"api","relationships":[
+	          {"id":"r1","key":"pub","sourceId":"api","destinationId":"store","tags":"Async"},
+	          {"id":"r2","key":"audit","sourceId":"api","destinationId":"ledger","interactionStyle":"Asynchronous","tags":"Relationship,Audit"}
+	        ]},
+	        {"id":"store","key":"store","name":"Custom Cache","tags":"State store"},
+	        {"id":"ledger","key":"ledger","name":"Order Ledger","technology":"PostgreSQL","tags":"Element,Container,Compliance"}
+	      ]}
+	    ]
+	  },
+	  "views":{
+	    "containerViews":[{"key":"services","title":"Services","softwareSystemId":"sys","elements":[{"id":"api"},{"id":"store"},{"id":"ledger"},{"id":"ext"}]}],
+	    "styles":{
+	      "elements":[{"tag":"Compliance","shape":"Hexagon","background":"#223344","color":"#ffffff","stroke":"#112233"}],
+	      "relationships":[{"tag":"Audit","color":"#990000"}]
+	    }
+	  }
+	}`
+	snapshot := &genhighbay.StudioSnapshot{
+		SubjectKind:  "repository_head",
+		ComparedWith: "none",
+		ModelJSON:    model,
+	}
+	require.NoError(t, PopulateStudioDiagramViews(snapshot))
+
+	var rendered mdl.Design
+	require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &rendered))
+
+	systemByKey := map[string]*mdl.SoftwareSystem{}
+	for _, sys := range rendered.Model.Systems {
+		systemByKey[sys.Key] = sys
+	}
+	assert.Equal(t, "Element,Software System,External", systemByKey["partner"].Tags,
+		"base tags must be prefixed before External so last-tag-wins keeps External active")
+
+	containerByKey := map[string]*mdl.Container{}
+	for _, ctr := range systemByKey["dispatch"].Containers {
+		containerByKey[ctr.Key] = ctr
+	}
+	assert.Equal(t, "Element,Container,State store", containerByKey["store"].Tags,
+		"base tags must be prefixed before State store so last-tag-wins keeps State store active")
+	assert.Equal(t, "Element,Container,Compliance", containerByKey["ledger"].Tags,
+		"inferred State store must not clobber a container with an explicit custom ElementStyle")
+
+	edgeByKey := map[string]*mdl.Relationship{}
+	for _, edge := range containerByKey["api"].Relationships {
+		edgeByKey[edge.Key] = edge
+	}
+	assert.Equal(t, "Relationship,Async", edgeByKey["pub"].Tags,
+		"Relationship base tag must be prefixed before Async")
+	assert.Equal(t, "Relationship,Audit", edgeByKey["audit"].Tags,
+		"inferred Async must not clobber an edge with an explicit custom RelationshipStyle")
+}
