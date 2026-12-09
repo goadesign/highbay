@@ -194,11 +194,15 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		slices.Equal(current.revisions, revisions) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		state := current.state
-		res := storyRefreshResultFromOp(current, wsDir)
+		done := current.done
+		var res *genhighbay.StoryRefresh
+		if state != storyRefreshStateRunning || done == nil {
+			res = storyRefreshResultFromOp(current, wsDir)
+		}
 		c.storyRefreshMu.Unlock()
 		c.mu.RUnlock()
 		c.workspaceMu.RUnlock()
-		if state == storyRefreshStateRunning && current.done != nil {
+		if state == storyRefreshStateRunning && done != nil {
 			return c.waitStoryRefresh(ctx, current, wsDir), nil
 		}
 		return res, nil

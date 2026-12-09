@@ -3585,4 +3585,18 @@ test("build preparation steps stream live progress across initial and successor 
   assert.ok(html.includes('class="build-prep-card"'), "preparing build renders animated setup checklist card");
   assert.ok(html.includes('data-status="active"'), "active setup phase is marked active");
   assert.ok(html.includes("Generate service contracts and code"));
+  assert.ok(html.includes("work starts automatically once ready."));
+
+  const pausedHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Build paused",
+    preparationSteps: buildPreparationSteps({ ...baseTarget, paused: true, setup: { progress: { state: "preparing", step: "prepare_workers" } } }),
+    services: [],
+    included: [],
+    waiting: [],
+    proposals: [],
+    controls: { title: "Build", resume: () => {}, attachedWorkers: [] },
+    busy: false,
+    onNavigate: () => {},
+  }));
+  assert.ok(pausedHtml.includes("work waits until you resume."), "paused preparing build omits auto-start wording");
 });

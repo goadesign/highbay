@@ -406,6 +406,7 @@ func TestRefreshReuseRequiresTheDraftAndTheList(t *testing.T) {
 	require.NoError(t, cp.cards.saveMadeFrom(list))
 	cp.draftMu.Unlock()
 	installFakeGo(t, "#!/bin/sh\nexec sleep 600\n")
+	cp.storyRefreshWait = 50 * time.Millisecond
 	started, err := cp.RefreshStory(owner)
 	require.NoError(t, err)
 	assert.NotEqual(t, opID, *started.OpID)

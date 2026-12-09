@@ -287,7 +287,9 @@ export function BuildView({
         {preparationSteps.length === 0 ? null : (
           <section className="build-prep-card" aria-label="Build setup progress">
             <p className="stage-subtitle">
-              Your agreement is saved. Highbay is preparing the build in the background; work starts automatically once ready.
+              {controls?.resume !== undefined
+                ? "Build is paused — setup is finishing in the background; work waits until you resume."
+                : "Your agreement is saved. Highbay is preparing the build in the background; work starts automatically once ready."}
             </p>
             <ol className="build-prep-steps">
               {preparationSteps.map((step) => (

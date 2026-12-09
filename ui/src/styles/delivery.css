@@ -440,6 +440,10 @@
   color: var(--success);
   flex: none;
 }
+.build-prep-mark .icon {
+  inline-size: 12px;
+  block-size: 12px;
+}
 .build-prep-steps > li[data-status="done"] .build-prep-mark {
   border-color: var(--success);
   background: var(--success-soft);

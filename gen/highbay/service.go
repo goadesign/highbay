@@ -1298,8 +1298,8 @@ type BuildPassedTests struct {
 // Highbay is generating the target base, carrying work, preparing working
 // copies, or starting workers.
 type BuildSetupPreparing struct {
-	// Preparation stage currently running, when recorded.
-	Step *string
+	// Preparation stage currently running.
+	Step string
 }
 
 // The generated base and the roles' working copies are ready.
@@ -7623,14 +7623,17 @@ func validatejsonBuildPassedTransport(value *jsonBuildPassedTransport) (err erro
 
 // jsonBuildSetupPreparingTransport stores JSON fields until they have been validated.
 type jsonBuildSetupPreparingTransport struct {
-	// Preparation stage currently running, when recorded.
-	Step *string `json:"step,omitempty"`
+	// Preparation stage currently running.
+	Step *string `json:"step"`
 }
 
 // validatejsonBuildSetupPreparingTransport checks decoded JSON before it becomes a service value.
 func validatejsonBuildSetupPreparingTransport(value *jsonBuildSetupPreparingTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
 		if !(*value.Step == "prepare_base" || *value.Step == "carry_work" || *value.Step == "prepare_workers" || *value.Step == "start_workers") {
@@ -21306,10 +21309,8 @@ func validateBuildPassedTestsOriginal(value *BuildPassedTests) (err error) {
 
 // validateBuildSetupPreparingOriginal checks the original typed value before JSON conversion.
 func validateBuildSetupPreparingOriginal(value *BuildSetupPreparing) (err error) {
-	if value.Step != nil {
-		if !(*value.Step == "prepare_base" || *value.Step == "carry_work" || *value.Step == "prepare_workers" || *value.Step == "start_workers") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", *value.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
-		}
+	if !(value.Step == "prepare_base" || value.Step == "carry_work" || value.Step == "prepare_workers" || value.Step == "start_workers") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", value.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
 	}
 	return err
 }
@@ -34916,7 +34917,7 @@ func EncodeBuildSetupPreparing(in *BuildSetupPreparing) ([]byte, error) {
 	var body *jsonBuildSetupPreparingTransport
 	{
 		body = &jsonBuildSetupPreparingTransport{
-			Step: in.Step,
+			Step: &in.Step,
 		}
 	}
 	if err := validatejsonBuildSetupPreparingTransport(body); err != nil {
@@ -34947,7 +34948,7 @@ func ValidateBuildSetupPreparingValue(in *BuildSetupPreparing) error {
 	var body *jsonBuildSetupPreparingTransport
 	{
 		body = &jsonBuildSetupPreparingTransport{
-			Step: in.Step,
+			Step: &in.Step,
 		}
 	}
 	if err := validatejsonBuildSetupPreparingTransport(body); err != nil {
@@ -34982,7 +34983,7 @@ func DecodeBuildSetupPreparing(data []byte) (out *BuildSetupPreparing, err error
 	}
 	{
 		out = &BuildSetupPreparing{
-			Step: body.Step,
+			Step: *body.Step,
 		}
 	}
 	return out, nil
@@ -66612,7 +66613,7 @@ func decodeBuildPassedTransportToBuildPassed(v *jsonBuildPassedTransport) *Build
 
 func decodeBuildSetupPreparingTransportToBuildSetupPreparing(v *jsonBuildSetupPreparingTransport) *BuildSetupPreparing {
 	res := &BuildSetupPreparing{
-		Step: v.Step,
+		Step: *v.Step,
 	}
 
 	return res
@@ -70651,7 +70652,7 @@ func encodeBuildPassedToBuildPassedTransport(v *BuildPassed) *jsonBuildPassedTra
 
 func encodeBuildSetupPreparingToBuildSetupPreparingTransport(v *BuildSetupPreparing) *jsonBuildSetupPreparingTransport {
 	res := &jsonBuildSetupPreparingTransport{
-		Step: v.Step,
+		Step: &v.Step,
 	}
 
 	return res
@@ -78774,7 +78775,7 @@ func validateBuildSetupPreparingJSONValue(path string, value any, description st
 		case "step":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Preparation stage currently running, when recorded.",
+				typed[key], "Preparation stage currently running.",
 			); err != nil {
 				return err
 			}
@@ -102663,10 +102664,8 @@ func checkBuildSetupPreparingBuildSetupPreparingValue(in *BuildSetupPreparing, f
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
-		if in.Step != nil {
-			if !utf8.ValidString(string(*in.Step)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "step", false))
-			}
+		if !utf8.ValidString(string(in.Step)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "step", false))
 		}
 	}
 	return nil

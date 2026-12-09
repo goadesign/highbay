@@ -65,7 +65,10 @@ func TestStudioStoredEvaluatorJourney(t *testing.T) {
 	client := &genmcphighbay.Client{ToolsCallEndpoint: wire.ToolsCall()}
 	userTransport := genhttpclient.NewClient(serverURL.Scheme, serverURL.Host, doer,
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
-	user := &genhighbay.Client{AddToBuildEndpoint: userTransport.AddToBuild()}
+	user := &genhighbay.Client{
+		AddToBuildEndpoint: userTransport.AddToBuild(),
+		GetBuildEndpoint:   userTransport.GetBuild(),
+	}
 	assertTrustedSuiteJourney(t, client, user, dir, opts.CardsDir, opts.RunsDir, commit, promotion)
 }
 
@@ -121,9 +124,17 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	require.Equal(t, controlplane.StatusConfirmed, card.Status)
 	phaseStart = time.Now()
 	startedBuild, err := user.AddToBuild(setupCtx, firstBuildAgreement(changeID, card.RequestRevision))
-	t.Logf("start build: %s", time.Since(phaseStart))
 	require.NoError(t, err)
 	assert.Equal(t, card.RequestRevision, startedBuild.Target.Agreements[0].RequestRevision)
+	require.Eventually(t, func() bool {
+		read, getErr := user.GetBuild(setupCtx, &genhighbay.GetBuildPayload{ChangeID: changeID})
+		if getErr != nil {
+			return false
+		}
+		s, ok := read.Build.AsStarted()
+		return ok && s.TargetProgress != nil && s.TargetProgress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady
+	}, journeyOwnerWait, 50*time.Millisecond)
+	t.Logf("start build: %s", time.Since(phaseStart))
 	args, err = genhighbaytools.MarshalGetBuilderAssignmentPayload(&genhighbaytools.GetBuilderAssignmentPayload{ChangeID: changeID})
 	require.NoError(t, err)
 	assignment, err := genhighbay.DecodeBuilderAssignment(trustedSuiteCall(t, setupCtx, client, "get_builder_assignment", args))

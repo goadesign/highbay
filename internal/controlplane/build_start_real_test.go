@@ -138,8 +138,7 @@ func TestStartBuildCanceledDuringBaseGeneration(t *testing.T) {
 		"AddToBuild must return immediately while base generation runs asynchronously")
 	prep, ok := started.Setup.Progress.AsPreparing()
 	require.True(t, ok)
-	require.NotNil(t, prep.Step)
-	assert.Equal(t, "prepare_base", *prep.Step)
+	assert.Equal(t, "prepare_base", prep.Step)
 
 	// First deadline belongs to startStudioBuild admission; second belongs to prepareTargetTransitions.
 	admissionCancel := receive(t, phase)

@@ -81,7 +81,7 @@ export function buildPreparationSteps(target: BuildTargetProgress): readonly Bui
     { key: "prepare_workers", label: "Create isolated working copies" },
     { key: "start_workers", label: "Start build agents" },
   );
-  const current = target.setup.progress.step ?? "prepare_base";
+  const current = target.setup.progress.step;
   const activeIndex = Math.max(0, steps.findIndex((item) => item.key === current));
   return steps.map((item, index) => ({
     ...item,
@@ -93,8 +93,7 @@ export function buildPreparationSteps(target: BuildTargetProgress): readonly Bui
 export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgress): string {
   if (target.paused) return "Build paused";
   if (target.setup.progress.state === "preparing") {
-    const step = target.setup.progress.step;
-    return step === undefined ? "Preparing the build" : preparingHeadings[step];
+    return preparingHeadings[target.setup.progress.step];
   }
   if (target.setup.progress.state === "stopped") return "Build setup stopped";
   if (target.latest_run?.state === "running") return "Running tests against the assembled build";

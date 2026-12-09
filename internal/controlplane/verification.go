@@ -140,7 +140,7 @@ func (c *ControlPlane) acceptVerificationRun(
 	ctx context.Context, principal Principal, held buildFile, candidate string, span trace.Span,
 ) (*genhighbay.VerificationRun, error) {
 	target := held.newestAcceptedTarget()
-	if target == nil || held.TargetSetup.State != "ready" {
+	if target == nil || !held.targetSetupAcceptsWork() {
 		return nil, genhighbay.MakeConflict(errors.New("Finish preparing this build target before verifying it."))
 	}
 	workspace := c.currentWorkspaceDir()
@@ -241,7 +241,7 @@ func (c *ControlPlane) buildForVerificationStart(
 		return buildFile{}, err
 	}
 	target := current.file.newestAcceptedTarget()
-	if target == nil || target.ID != targetID || current.file.TargetSetup.State != "ready" {
+	if target == nil || target.ID != targetID || !current.file.targetSetupAcceptsWork() {
 		return buildFile{}, genhighbay.MakeConflict(errors.New("The open build changed while preparing verification. Read your current assignment and verify again."))
 	}
 	return current.file, nil

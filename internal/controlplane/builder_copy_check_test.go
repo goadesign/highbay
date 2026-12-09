@@ -191,10 +191,10 @@ func TestBuilderCopyCheckTurnCoversCleanup(t *testing.T) {
 	installFakeDocker(t)
 	for _, canceled := range []bool{false, true} {
 		t.Run(fmt.Sprintf("canceled=%t", canceled), func(t *testing.T) {
-			_, cp, _, _ := builderCheckCopyFixture(t, ".")
-			configureBuilderCopyCheck(t, cp)
 			daemon := newFakeDockerDaemon(t)
 			t.Setenv("DOCKER_HOST", daemon.hostURI)
+			_, cp, _, _ := builderCheckCopyFixture(t, ".")
+			configureBuilderCopyCheck(t, cp)
 			held, release := make(chan struct{}), make(chan struct{})
 			releaseOnce := sync.OnceFunc(func() { close(release) })
 			defer releaseOnce()
@@ -225,27 +225,35 @@ func TestBuilderCopyCheckTurnCoversCleanup(t *testing.T) {
 			}
 			if canceled {
 				cancel()
+				select {
+				case err := <-done:
+					assert.ErrorIs(t, err, context.Canceled)
+				case <-wait.Done():
+					require.FailNow(t, "canceled check_project did not detach promptly")
+				}
 			}
 			_, err := cp.UpdateDependencies(asCaller("alice@example.com", CallerBuilder))
 			assertServiceError(t, err, "working_copy_busy")
 			assert.Len(t, cp.builderCopyTurn, 1)
-			select {
-			case err := <-done:
-				require.FailNowf(t, "helper returned before cleanup", "%v", err)
-			default:
+			if !canceled {
+				select {
+				case err := <-done:
+					require.FailNowf(t, "helper returned before cleanup", "%v", err)
+				default:
+				}
 			}
 			releaseOnce()
-			select {
-			case err := <-done:
-				if canceled {
-					assert.Error(t, err)
-				} else {
+			if !canceled {
+				select {
+				case err := <-done:
 					assert.NoError(t, err)
+				case <-wait.Done():
+					require.FailNow(t, "helper did not finish cleanup")
 				}
-			case <-wait.Done():
-				require.FailNow(t, "helper did not finish cleanup")
 			}
-			assert.Empty(t, cp.builderCopyTurn)
+			require.Eventually(t, func() bool {
+				return len(cp.builderCopyTurn) == 0
+			}, lifecycleWaitTimeout, 10*time.Millisecond)
 		})
 	}
 }

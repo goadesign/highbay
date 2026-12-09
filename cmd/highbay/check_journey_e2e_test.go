@@ -110,6 +110,7 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	user := &genhighbay.Client{
 		ConfirmIntentEndpoint: userTransport.ConfirmIntent(), AddToBuildEndpoint: userTransport.AddToBuild(),
+		GetBuildEndpoint: userTransport.GetBuild(),
 	}
 
 	assignment := journeyBuild(t, client, user)
@@ -224,6 +225,14 @@ func journeyBuild(
 	started, err := user.AddToBuild(buildCtx, firstBuildAgreement(confirmed.ChangeID, confirmed.RequestRevision))
 	require.NoError(t, err)
 	require.Equal(t, confirmed.RequestRevision, started.Target.Agreements[0].RequestRevision)
+	require.Eventually(t, func() bool {
+		read, getErr := user.GetBuild(buildCtx, &genhighbay.GetBuildPayload{ChangeID: confirmed.ChangeID})
+		if getErr != nil {
+			return false
+		}
+		s, ok := read.Build.AsStarted()
+		return ok && s.TargetProgress != nil && s.TargetProgress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady
+	}, journeyCallTimeout, 50*time.Millisecond)
 	args, err = json.Marshal(map[string]string{"change_id": confirmed.ChangeID})
 	require.NoError(t, err)
 	assignment, err := genhighbay.DecodeBuilderAssignment(

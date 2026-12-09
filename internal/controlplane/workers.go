@@ -155,6 +155,7 @@ func (c *ControlPlane) GetBuilderAssignment(
 		span.AddEvent("assignment read for the first time")
 	}
 	c.mu.Unlock()
+	c.clearUnconsumedCheck(0)
 	return builderAssignmentResult(held, folder), nil
 }
 
@@ -544,7 +545,7 @@ func (c *ControlPlane) workerOwnedBuild(principal Principal, changeID string) (h
 	if saved.Paused {
 		return heldBuild{}, pausedBuildWork()
 	}
-	if saved.newestAcceptedTarget() != nil && saved.TargetSetup.State != "ready" {
+	if !saved.targetSetupAcceptsWork() {
 		return heldBuild{}, preparingBuildWork()
 	}
 	provenance, hasProvenance, err := c.cards.loadMadeFrom()
@@ -609,7 +610,7 @@ func (c *ControlPlane) builderCopyReady(
 		c.mu.RUnlock()
 		return builderReadyCopy{}, pausedBuildWork()
 	}
-	if saved.newestAcceptedTarget() != nil && saved.TargetSetup.State != "ready" {
+	if !saved.targetSetupAcceptsWork() {
 		c.mu.RUnlock()
 		return builderReadyCopy{}, preparingBuildWork()
 	}

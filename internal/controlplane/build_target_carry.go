@@ -33,17 +33,16 @@ func (c *ControlPlane) prepareAcceptedTargets(ctx context.Context, finish func()
 		found, err = c.activeBuildFound(saved, found)
 	}
 	c.mu.RUnlock()
-	if err == nil && found && !saved.Paused &&
-		(saved.TargetSetup.State == "ready" || (saved.TargetSetup.State == "preparing" && saved.TargetSetup.Step == "start_workers")) {
+	if err == nil && found && !saved.Paused && saved.targetSetupAcceptsWork() {
 		target := saved.newestAcceptedTarget()
 		if target != nil {
 			err = team.StartBuildWorkers(ctx, genhighbay.BuildTargetID(target.ID))
-			if saved.TargetSetup.State == "preparing" {
+			if saved.TargetSetup.State == "preparing" && c.serverCtx.Err() == nil {
 				err = errors.Join(err, c.saveBuildTargetSetup(target.ID, buildTargetSetup{State: "ready"}))
 			}
 		}
 	} else if err == nil && found && saved.Paused && saved.TargetSetup.State == "preparing" && saved.TargetSetup.Step == "start_workers" {
-		if target := saved.newestAcceptedTarget(); target != nil {
+		if target := saved.newestAcceptedTarget(); target != nil && c.serverCtx.Err() == nil {
 			err = c.saveBuildTargetSetup(target.ID, buildTargetSetup{State: "ready"})
 		}
 	}
@@ -282,7 +281,8 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		}
 	}
 	updated.AssembledCommit = next.CandidateCommit
-	if err := c.prepareTransitionRoles(ctx, team, saved, updated, next, workspace, prefix); err != nil {
+	folders, err := c.prepareTransitionFolders(ctx, saved, updated, next, workspace, prefix)
+	if err != nil {
 		return err
 	}
 	target := publishedBuildTarget{
@@ -291,10 +291,15 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	if err := c.publishTargetRecord(ctx, repo, next, target, updated); err != nil {
 		return err
 	}
-	if isInitial {
-		return c.syncStudioWorkerHandles(ctx, team, updated.AttemptID)
+	if err := team.RegisterBuildRoles(ctx, folders); err != nil {
+		return err
 	}
-	return nil
+	if isInitial {
+		if err := c.syncStudioWorkerHandles(ctx, team, updated.AttemptID); err != nil {
+			return err
+		}
+	}
+	return c.advancePublishedTargetSetup(next.ID)
 }
 
 // holdTargetCopies reserves the worker copies in the same order as build
@@ -369,16 +374,45 @@ func (c *ControlPlane) pendingTargetBuild(id string) (buildFile, error) {
 	return saved, nil
 }
 
-// stopTargetAfterFailure preserves the first unfinished transition and makes
-// its reason readable from the newest target the owner accepted.
+// stopTargetAfterFailure preserves the failed target's setup reason whether
+// the failure occurred before or after publishTargetRecord installed it.
 func (c *ControlPlane) stopTargetAfterFailure(id string, setup buildTargetSetup) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	saved, found, err := c.cards.loadOpenBuild()
-	if err != nil || !found || len(saved.PendingTargets) == 0 || saved.PendingTargets[0].ID != id {
+	if err != nil || !found {
 		return err
 	}
+	matchesPending := len(saved.PendingTargets) > 0 && saved.PendingTargets[0].ID == id
+	current := saved.newestAcceptedTarget()
+	matchesCurrent := current != nil && current.ID == id
+	if !matchesPending && !matchesCurrent {
+		return nil
+	}
 	saved.TargetSetup = setup
+	return c.cards.saveOpenBuild(saved)
+}
+
+// advancePublishedTargetSetup moves a freshly published and registered target
+// to start_workers (or ready when paused) once no older pending target remains.
+func (c *ControlPlane) advancePublishedTargetSetup(id string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	saved, found, err := c.cards.loadOpenBuild()
+	if err != nil || !found {
+		return err
+	}
+	current := saved.newestAcceptedTarget()
+	if current == nil || current.ID != id {
+		return nil
+	}
+	if len(saved.PendingTargets) > 0 {
+		saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
+	} else if saved.Paused {
+		saved.TargetSetup = buildTargetSetup{State: "ready"}
+	} else {
+		saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "start_workers"}
+	}
 	return c.cards.saveOpenBuild(saved)
 }
 
@@ -424,11 +458,12 @@ func transitionBuild(
 	return updated
 }
 
-// prepareTransitionRoles ensures only newly required copies are created.
+// prepareTransitionFolders ensures only newly required copies are created and
+// returns the BuildFolders to register once publishTargetRecord saves updated.
 // Existing assigned copies join the new target when their worker reads it.
-func (c *ControlPlane) prepareTransitionRoles(
-	ctx context.Context, team Team, previous, updated buildFile, target buildTargetTransition, workspace, prefix string,
-) error {
+func (c *ControlPlane) prepareTransitionFolders(
+	ctx context.Context, previous, updated buildFile, target buildTargetTransition, workspace, prefix string,
+) (BuildFolders, error) {
 	var builders []BuilderWorkerSlot
 	for _, slot := range updated.WorkerSlots {
 		idx := activeSliceIndexForSlot(updated, slot.Slot)
@@ -446,7 +481,7 @@ func (c *ControlPlane) prepareTransitionRoles(
 		branch := testwriter.SliceBranch(updated.Number, slice.ServiceKey)
 		copy, exists, err := testwriter.InspectCopy(ctx, workspace, role, branch)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		folder := copy.Project()
 		if !exists {
@@ -460,7 +495,7 @@ func (c *ControlPlane) prepareTransitionRoles(
 			} else {
 				copy, err = testwriter.MakeCopy(ctx, workspace, role, branch, target.BaseCommit)
 				if err != nil {
-					return err
+					return nil, err
 				}
 				folder = copy.Project()
 			}
@@ -471,17 +506,17 @@ func (c *ControlPlane) prepareTransitionRoles(
 	if updated.Roles != buildRolesBuilderOnly {
 		copy, err := testwriter.MakeCopy(ctx, workspace, testwriter.TestsRole, testwriter.TestsRole.Branch(updated.Number), target.BaseCommit)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		tester = copy.Project()
 	}
 	if updated.TestWriterOnly {
-		return team.RegisterBuildRoles(ctx, TestWriterOnly{TestWriterFolder: tester})
+		return TestWriterOnly{TestWriterFolder: tester}, nil
 	}
 	if len(builders) > 0 {
-		return team.RegisterBuildRoles(ctx, SliceBuilders{Builders: builders, TestWriterFolder: tester})
+		return SliceBuilders{Builders: builders, TestWriterFolder: tester}, nil
 	}
-	return errors.New("The prepared service slices have no Builder slot to take the build.")
+	return nil, errors.New("The prepared service slices have no Builder slot to take the build.")
 }
 
 // publishTargetRecord installs the target and its assignments together. An
@@ -517,13 +552,10 @@ func (c *ControlPlane) publishTargetRecord(
 	updated.Paused = saved.Paused
 	updated.PendingTargets = saved.PendingTargets[1:]
 	updated.Targets = append(saved.Targets, published)
-	updated.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
-	if len(updated.PendingTargets) == 0 {
-		if updated.Paused {
-			updated.TargetSetup = buildTargetSetup{State: "ready"}
-		} else {
-			updated.TargetSetup = buildTargetSetup{State: "preparing", Step: "start_workers"}
-		}
+	updated.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_workers"}
+	if err := c.cards.saveOpenBuild(updated); err != nil {
+		return err
 	}
-	return c.cards.saveOpenBuild(updated)
+	c.clearAllUnconsumedChecks()
+	return nil
 }

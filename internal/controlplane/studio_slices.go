@@ -397,37 +397,60 @@ func (c *ControlPlane) acquireAllBuilderSlotTurns() (func(), bool) {
 	return release, true
 }
 
+// builderCheckIdentity identifies the exact Builder slot, build generation, and
+// service slice for server-owned check_project reattachment.
+type builderCheckIdentity struct {
+	slot       int
+	buildStart time.Time
+	baseGen    int
+	serviceKey string
+}
+
 // resolveBuilderCallerSlot resolves the calling Builder's slot (0 on pre-Studio
 // and 1-worker Studio builds, 1..4 on parallel Studio builds) and open build
-// timestamp without taking a copy turn.
-func (c *ControlPlane) resolveBuilderCallerSlot(principal Principal) (int, time.Time, error) {
-	slot := 0
+// identity without taking a copy turn.
+func (c *ControlPlane) resolveBuilderCallerSlot(principal Principal) (builderCheckIdentity, error) {
+	id := builderCheckIdentity{}
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
 	c.mu.RUnlock()
 	if err != nil {
-		return 0, time.Time{}, err
+		return builderCheckIdentity{}, err
 	}
-	if found && saved.StudioBuild && !saved.TestWriterOnly {
+	if !found {
+		return id, nil
+	}
+	if !saved.targetSetupAcceptsWork() {
+		return builderCheckIdentity{}, preparingBuildWork()
+	}
+	id.buildStart = saved.StartedAt
+	id.baseGen = saved.BaseGeneration
+	if saved.StudioBuild && !saved.TestWriterOnly {
 		resolved, ok := resolveBuilderSlot(saved, principal.CallerID)
 		if !ok {
-			return 0, time.Time{}, genhighbay.MakeForbidden(errors.New(
+			return builderCheckIdentity{}, genhighbay.MakeForbidden(errors.New(
 				"caller is not a registered Builder worker for the open Studio build",
 			))
 		}
-		slot = resolved
+		id.slot = resolved
+		if idx := activeSliceIndexForSlot(saved, resolved); idx >= 0 {
+			id.serviceKey = saved.Slices[idx].ServiceKey
+		} else if idx := lastCheckedSliceIndexForSlot(saved, resolved); idx >= 0 {
+			id.serviceKey = saved.Slices[idx].ServiceKey
+		}
 	}
-	return slot, saved.StartedAt, nil
+	return id, nil
 }
 
 // acquireBuilderCallerTurn resolves the calling Builder's slot (0 on pre-Studio
 // and 1-worker Studio builds, 1..4 on parallel Studio builds) and takes only
 // that slot's non-blocking copy turn.
 func (c *ControlPlane) acquireBuilderCallerTurn(principal Principal, busyMsg string) (int, func(), error) {
-	slot, _, err := c.resolveBuilderCallerSlot(principal)
+	id, err := c.resolveBuilderCallerSlot(principal)
 	if err != nil {
 		return 0, nil, err
 	}
+	slot := id.slot
 	turnCh := c.builderSlotTurns[slot]
 	if turnCh == nil {
 		turnCh = c.builderCopyTurn
@@ -458,6 +481,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		return nil, recordBuildError(span, err, "acquire builder slot turn")
 	}
 	defer releaseTurn()
+	c.clearUnconsumedCheck(slot)
 
 	if err := c.maybeReopenStudioSlicesForRepair(ctx, principal, changeID, c.activeWorkspaceDir); err != nil {
 		return nil, recordBuildError(span, err, "reopen failed slices for repair")

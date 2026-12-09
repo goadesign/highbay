@@ -17899,7 +17899,7 @@ func unmarshalBuildTargetSetupResponseBodyToHighbayBuildTargetSetup(v *BuildTarg
 // *BuildSetupPreparingResponseBody.
 func unmarshalBuildSetupPreparingResponseBodyToHighbayBuildSetupPreparing(v *BuildSetupPreparingResponseBody) *highbay.BuildSetupPreparing {
 	res := &highbay.BuildSetupPreparing{
-		Step: v.Step,
+		Step: *v.Step,
 	}
 
 	return res

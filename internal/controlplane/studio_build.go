@@ -543,20 +543,16 @@ func (c *ControlPlane) agreedDesignMatchesCommit(
 }
 
 // inspectInitialBuildCopies performs fast pre-save working-copy folder and
-// branch conflict checks without synthesizing a base commit.
+// branch conflict checks without synthesizing a base commit. Whenever the
+// cardinality rule (studioWorkerCount) guarantees a single sequential Builder
+// (slot 0), it checks slot 0 up front; parallel slots 1..N depend on which
+// services changed and are inspected in prepareTransitionFolders instead.
 func inspectInitialBuildCopies(
 	ctx context.Context, workspace string, source testSource, number, serviceCount, maxBuilders int,
 ) error {
-	count := studioWorkerCount(serviceCount, maxBuilders)
-	if count == 1 {
+	if studioWorkerCount(serviceCount, max(maxBuilders, 1)) == 1 {
 		if _, _, err := testwriter.InspectCopy(ctx, workspace, testwriter.BuilderSlotRole(0), testwriter.BuilderRole.Branch(number)); err != nil {
 			return err
-		}
-	} else {
-		for slot := 1; slot <= count; slot++ {
-			if _, _, err := testwriter.InspectCopy(ctx, workspace, testwriter.BuilderSlotRole(slot), ""); err != nil {
-				return err
-			}
 		}
 	}
 	if source != testSourceStoredEvaluator {

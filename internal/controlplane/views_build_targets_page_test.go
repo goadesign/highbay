@@ -58,7 +58,7 @@ func TestViewsPageActsOnTheBuildItShows(t *testing.T) {
 	})
 	require.NoError(t, err)
 	preparing, summaries := viewsBuildTargetFixture(agreed.ChangeID, agreed.RequestRevision, title, "main")
-	preparing.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{})
+	preparing.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{Step: "prepare_base"})
 	merged := *preparing.Target
 	merged.ID = genhighbay.BuildTargetID(strings.Repeat("e", 32))
 	preparing.Target.Agreements = append(preparing.Target.Agreements, &genhighbay.BuildAgreement{
@@ -102,7 +102,7 @@ const menu = async (page, name, choice) => {
 };
 const openBuild = link => openPage(origin, {link, search: "?view=build"});
 let page = await openBuild(input.link);
-await until(() => page.text("main h1") === "Preparing the build", "the unfinished target did not appear");
+await until(() => page.text("main h1") === "Generating service contracts and code", "the unfinished target did not appear");
 const pause = await until(() => page.$('button[aria-label="Pause build"]'), "the preparing build could not be paused");
 pause.click();
 const pausePath = "/build/target/" + input.target + "/pause";
@@ -123,7 +123,7 @@ const rebuildPath = "/build/target/" + input.target + "/rebuild";
 expect(page.sent("POST", rebuildPath).length === 0, "opening the rebuild dialog rebuilt the target");
 await clickButton(page, "Rebuild from scratch", "#rebuild-from-scratch[open]");
 await until(() => page.sent("POST", rebuildPath).length === 1, "rebuild did not name the current target");
-await until(() => page.text("main h1") === "Preparing the build", "the accepted rebuild did not appear");
+await until(() => page.text("main h1") === "Generating service contracts and code", "the accepted rebuild did not appear");
 expect(page.text(".build-membership").includes(input.title), "the rebuilt target lost its agreement");
 page.close();
 
@@ -331,7 +331,7 @@ func (fixture *buildOperationsPageFixture) RebuildFromScratch(
 	rebuilt.Target = &target
 	rebuilt.Paused = false
 	rebuilt.Setup = &genhighbay.BuildTargetSetup{
-		Progress: genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{}),
+		Progress: genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{Step: "prepare_base"}),
 	}
 	fixture.progress = &rebuilt
 	return fixture.progress, nil

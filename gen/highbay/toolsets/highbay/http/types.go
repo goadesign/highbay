@@ -2251,8 +2251,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	BuildSetupPreparingTransport struct {
-		// Preparation stage currently running, when recorded.
-		Step *string `json:"step,omitempty"`
+		// Preparation stage currently running.
+		Step *string `json:"step"`
 	}
 	// BuildSetupReadyTransport is the internal JSON transport type for BuildSetupReadyTransport.
 	// It lives in the toolset-local http package and is used only for JSON

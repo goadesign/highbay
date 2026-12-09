@@ -12319,8 +12319,8 @@ type BuildTargetSetupResponseBody struct {
 // BuildSetupPreparingResponseBody is used to define fields on response body
 // types.
 type BuildSetupPreparingResponseBody struct {
-	// Preparation stage currently running, when recorded.
-	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
+	// Preparation stage currently running.
+	Step string `form:"step" json:"step" xml:"step"`
 }
 
 // BuildSetupReadyResponseBody is used to define fields on response body types.

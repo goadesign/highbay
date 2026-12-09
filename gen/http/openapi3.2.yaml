@@ -49959,7 +49959,7 @@ components:
                                     - preparing
                             step:
                                 type: string
-                                description: Preparation stage currently running, when recorded.
+                                description: Preparation stage currently running.
                                 example: carry_work
                                 enum:
                                     - prepare_base
@@ -49969,6 +49969,7 @@ components:
                           example:
                             step: carry_work
                           required:
+                            - step
                             - state
                         - type: object
                           properties:

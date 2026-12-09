@@ -1900,8 +1900,8 @@ type (
 	}
 	// BuildSetupPreparing is a nested type used by the generated JSON contract.
 	BuildSetupPreparing = struct {
-		// Preparation stage currently running, when recorded.
-		Step *string
+		// Preparation stage currently running.
+		Step string
 	}
 	// BuildSetupReady is a nested type used by the generated JSON contract.
 	BuildSetupReady = struct {

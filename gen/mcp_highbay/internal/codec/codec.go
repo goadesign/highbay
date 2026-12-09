@@ -7303,14 +7303,17 @@ func ValidateGetBuildResultBuildPassedTransport(value *GetBuildResultBuildPassed
 
 // GetBuildResultBuildSetupPreparingTransport stores JSON fields until they have been validated.
 type GetBuildResultBuildSetupPreparingTransport struct {
-	// Preparation stage currently running, when recorded.
-	Step *string `json:"step,omitempty"`
+	// Preparation stage currently running.
+	Step *string `json:"step"`
 }
 
 // ValidateGetBuildResultBuildSetupPreparingTransport checks decoded JSON before it becomes a service value.
 func ValidateGetBuildResultBuildSetupPreparingTransport(value *GetBuildResultBuildSetupPreparingTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
 	}
 	if value.Step != nil {
 		if !(*value.Step == "prepare_base" || *value.Step == "carry_work" || *value.Step == "prepare_workers" || *value.Step == "start_workers") {
@@ -40224,7 +40227,7 @@ func encodeBuildPassedToGetBuildResultBuildPassedTransport(v *highbay.BuildPasse
 
 func encodeBuildSetupPreparingToGetBuildResultBuildSetupPreparingTransport(v *highbay.BuildSetupPreparing) *GetBuildResultBuildSetupPreparingTransport {
 	res := &GetBuildResultBuildSetupPreparingTransport{
-		Step: v.Step,
+		Step: &v.Step,
 	}
 
 	return res

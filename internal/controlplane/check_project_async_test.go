@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
@@ -263,6 +264,119 @@ func TestCheckProjectDiscardsDetachedResultAfterWorkingCopyEdit(t *testing.T) {
 	assert.Equal(t, "completed", fresh.State)
 	assert.NotEqual(t, running.OpID, fresh.OpID, "editing the builder copy must invalidate an unconsumed detached result")
 	assert.Len(t, daemon.createdContainers(), 4, "second fresh check_project run must execute after working-copy edit")
+}
+
+// TestCheckProjectDiscardsDetachedResultAfterGitCommit verifies that committing
+// an already-existing uncommitted file in the Builder copy (which leaves file
+// sizes and mtimes unchanged) invalidates an unconsumed detached check result.
+func TestCheckProjectDiscardsDetachedResultAfterGitCommit(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	workspace := newShopModule(t, nil)
+	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp.checkWait = 80 * time.Millisecond
+	defer func() { assert.NoError(t, cp.Close()) }()
+	readCheckBuilderFixture(t, cp)
+
+	builderCopy := filepath.Join(workspace, testwriter.BuilderRole.Folder)
+	require.NoError(t, os.WriteFile(filepath.Join(builderCopy, "pending.go"), []byte("package shop\n"), 0o600))
+
+	blocked, release := make(chan struct{}), make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
+	var first atomic.Bool
+	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
+		if verb != "create" || !first.CompareAndSwap(false, true) {
+			return
+		}
+		close(blocked)
+		select {
+		case <-release:
+		case <-reqCtx.Done():
+		}
+	})
+
+	alice := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	running, err := cp.CheckProject(alice)
+	require.NoError(t, err)
+	assert.Equal(t, "running", running.State)
+
+	<-blocked
+	releaseOnce()
+	require.Eventually(t, func() bool {
+		cp.activeChecksMu.Lock()
+		active := cp.activeChecks[0]
+		cp.activeChecksMu.Unlock()
+		if active == nil {
+			return false
+		}
+		select {
+		case <-active.done:
+			return true
+		default:
+			return false
+		}
+	}, 10*time.Second, 10*time.Millisecond)
+
+	// Commit pending.go without modifying its working-tree content, size, or mtime.
+	gitForLayoutTest(t, builderCopy, "add", "pending.go")
+	gitForLayoutTest(t, builderCopy, "-c", "user.name=Builder", "-c", "user.email=builder@example.com", "commit", "-qm", "Seal pending.go")
+
+	cp.checkWait = 10 * time.Second
+	fresh, err := cp.CheckProject(alice)
+	require.NoError(t, err)
+	assert.Equal(t, "completed", fresh.State)
+	assert.NotEqual(t, running.OpID, fresh.OpID, "committing inside the builder copy must invalidate an unconsumed detached result")
+	assert.Len(t, daemon.createdContainers(), 4, "committing must trigger a fresh check_project run")
+}
+
+// TestCheckProjectReturnsNoBuildWhileTargetPreparing verifies that a Studio
+// Builder calling check_project while TargetSetup is still preparing receives
+// no_build rather than forbidden before WorkerSlots are populated.
+func TestCheckProjectReturnsNoBuildWhileTargetPreparing(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	repo, _, cp := newStudioBuildHarness(t)
+	cp.checker = candidate.NewContainerRunner()
+	cp.checkHelper = testCheckHelper(t)
+	cp.checkWorkDir = filepath.Join(cp.cards.dir, "check-work")
+	require.NoError(t, os.MkdirAll(cp.checkWorkDir, 0o700))
+
+	project := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	files, evaluated, deps, module := studioTwoServiceDesign(t)
+	card := confirmStudioChange(t, cp, "chg-prep-check", project, files, module, deps, evaluated)
+
+	entered, release := make(chan struct{}), make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
+	cp.studioGenerate = func(ctx context.Context, files map[string]string) (map[string][]byte, error) {
+		close(entered)
+		select {
+		case <-release:
+			return cp.evaluator.Generate(ctx, files)
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+
+	user := asCaller(studioOwner, CallerUser)
+	_, err := cp.AddToBuild(user, &genhighbay.AddToBuildPayload{
+		Agreements: []*genhighbay.BuildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+		Base:       genhighbay.NewActiveBuildStateNoOpenBuild(&genhighbay.ActiveBuildStateBranchNoOpenBuild{}),
+	})
+	require.NoError(t, err)
+	select {
+	case <-entered:
+	case <-time.After(time.Minute):
+		require.FailNow(t, "build preparation did not reach synthesis")
+	}
+
+	builder := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+	_, err = cp.CheckProject(builder)
+	assertServiceError(t, err, "no_build")
+	releaseOnce()
 }
 
 // openCheckCPWithCaches opens a check-helper control plane with explicit

@@ -12319,7 +12319,7 @@ type BuildTargetSetupResponseBody struct {
 // BuildSetupPreparingResponseBody is used to define fields on response body
 // types.
 type BuildSetupPreparingResponseBody struct {
-	// Preparation stage currently running, when recorded.
+	// Preparation stage currently running.
 	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
 }
 
@@ -53642,6 +53642,9 @@ func validateBuildTargetSetupResponseBody(body *BuildTargetSetupResponseBody, pa
 // ValidateBuildSetupPreparingResponseBody runs the validations defined on
 // BuildSetupPreparing
 func ValidateBuildSetupPreparingResponseBody(body *BuildSetupPreparingResponseBody) (err error) {
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
 	if body.Step != nil {
 		if !(*body.Step == "prepare_base" || *body.Step == "carry_work" || *body.Step == "prepare_workers" || *body.Step == "start_workers") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
@@ -53653,6 +53656,9 @@ func ValidateBuildSetupPreparingResponseBody(body *BuildSetupPreparingResponseBo
 // validateBuildSetupPreparingResponseBody checks BuildSetupPreparing and
 // reports errors using the path supplied by its caller
 func validateBuildSetupPreparingResponseBody(body *BuildSetupPreparingResponseBody, path string) (err error) {
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", path))
+	}
 	if body.Step != nil {
 		if !(*body.Step == "prepare_base" || *body.Step == "carry_work" || *body.Step == "prepare_workers" || *body.Step == "start_workers") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".step", *body.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))

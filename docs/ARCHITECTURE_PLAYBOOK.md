@@ -840,20 +840,25 @@ Highbay's files. Deleting the build cache forces recompilation but does not
 authenticate those other inputs.
 
 For Docker `check_project` and `update_dependencies`, the project composition
-derives a separate private `check-modcache/` under project state and injects it
-as `controlplane.Options.CheckModuleCacheDir`. The control plane validates its
-ownership, permissions and separation from source and operation storage, then
-sends it only in the check helper's transient stdin specification. No model
-input or durable operation record contains the path. The helper validates that
-process input before Docker admission. Dependency preparation and tidy mount
-the cache writable; test containers mount it read-only, with network disabled
-and `GOPROXY=off`. Compiler cache, HOME, TMPDIR and work remain fresh for each
-command. The retained directory survives cancellation, cleanup and restart;
-recovery removes only operation-owned scratch. Embedded checkers that omit the
-option keep an operation-local module cache and need no `BuildCacheDir`.
-Go's recorded download checks do not rehash extracted cached source. The
-read-only test mount preserves the dependency write boundary; it does not
-confine other same-user host processes.
+derives two private directories under project state — `check-modcache/`
+(`controlplane.Options.CheckModuleCacheDir`) and `check-gocache/`
+(`controlplane.Options.CheckBuildCacheDir`). The control plane validates both
+for ownership, `0700` permissions, symlink rejection, and separation from source
+and operation storage, then sends them only in the check helper's transient
+stdin specification. No model input or durable operation record contains either
+path. The helper validates that process input before Docker admission.
+Dependency preparation and tidy mount `check-modcache/` writable; test
+containers mount `check-modcache/` read-only with network disabled and
+`GOPROXY=off`, and mount `check-gocache/` read-write at `/gocache`
+(`GOCACHE=/gocache`) so repeated Linux slice checks reuse compiled standard
+library and dependency objects instead of recompiling cold. HOME, TMPDIR and
+work remain fresh for each command. Both retained directories survive
+cancellation, cleanup and restart; recovery removes only operation-owned
+scratch. Embedded checkers that omit the cache options keep operation-local
+caches and need no `BuildCacheDir`. Go's recorded download checks do not rehash
+extracted cached source, and Go's build cache trusts its compiled objects on
+disk. The read-only module mount preserves the dependency write boundary;
+neither cache confines other same-user host processes.
 
 ### Project state cleanup
 

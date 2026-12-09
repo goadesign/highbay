@@ -409,7 +409,7 @@ func (c *ControlPlane) finishStudioDependencyUpdate(
 		dependencyTarget := *target
 		dependencyTarget.ID, dependencyTarget.Cause = id, buildTargetDependencies
 		current.PendingBaseGen.Target = &dependencyTarget
-		current.TargetSetup = buildTargetSetup{State: "preparing"}
+		current.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 	}
 	if saveErr := c.cards.saveOpenBuild(current); saveErr != nil {
 		c.mu.Unlock()
@@ -540,9 +540,9 @@ func (c *ControlPlane) completePendingBaseGeneration(
 		}
 		latest.Targets = append(latest.Targets, published)
 		latest.TestWriter, latest.ReportNumber = testWriterAssignment{State: testsAssigned}, 0
-		latest.TargetSetup = buildTargetSetup{State: "preparing"}
+		latest.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 		if len(latest.PendingTargets) == 0 {
-			latest.TargetSetup.State = "ready"
+			latest.TargetSetup = buildTargetSetup{State: "ready"}
 		}
 	}
 	if allSlicesCheckedAt(latest) {
@@ -555,6 +555,7 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	if err := c.cards.saveOpenBuild(latest); err != nil {
 		return "", false, err
 	}
+	c.clearAllUnconsumedChecks()
 	return nextBaseCommit, callerRebased, nil
 }
 

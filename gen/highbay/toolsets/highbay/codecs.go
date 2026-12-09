@@ -9211,7 +9211,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("step")},
 		JSONType:    "string",
-		Description: "Preparation stage currently running, when recorded.",
+		Description: "Preparation stage currently running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -51964,7 +51964,7 @@ func validateGetBuildResultBuildSetupPreparingTransportJSONValue(path string, va
 		case "step":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Preparation stage currently running, when recorded.",
+				typed[key], "Preparation stage currently running.",
 			); err != nil {
 				return err
 			}
@@ -60435,7 +60435,7 @@ func decodeBuildTargetSetupTransportToBuildTargetSetup(v *toolhttp.BuildTargetSe
 }
 func decodeBuildSetupPreparingTransportToBuildSetupPreparing(v *toolhttp.BuildSetupPreparingTransport) *BuildSetupPreparing {
 	res := &BuildSetupPreparing{
-		Step: v.Step,
+		Step: *v.Step,
 	}
 
 	return res
@@ -60923,7 +60923,7 @@ func encodeBuildTargetSetupToBuildTargetSetupTransport(v *BuildTargetSetup) *too
 }
 func encodeBuildSetupPreparingToBuildSetupPreparingTransport(v *BuildSetupPreparing) *toolhttp.BuildSetupPreparingTransport {
 	res := &toolhttp.BuildSetupPreparingTransport{
-		Step: v.Step,
+		Step: &v.Step,
 	}
 
 	return res

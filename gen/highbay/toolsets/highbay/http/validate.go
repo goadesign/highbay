@@ -3249,6 +3249,9 @@ func ValidateBuildPassedTransport(body *BuildPassedTransport) (err error) {
 
 // ValidateBuildSetupPreparingTransport runs the validations defined on BuildSetupPreparingTransport.
 func ValidateBuildSetupPreparingTransport(body *BuildSetupPreparingTransport) (err error) {
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
 	if body.Step != nil {
 		if !(*body.Step == "prepare_base" || *body.Step == "carry_work" || *body.Step == "prepare_workers" || *body.Step == "start_workers") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
