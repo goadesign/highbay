@@ -57,12 +57,23 @@ func (c *ControlPlane) ReportProgress(
 	} else {
 		if p.ChangeID != nil {
 			requested := strings.TrimSpace(*p.ChangeID)
-			_, exists, err := c.cards.load(requested)
-			c.mu.RUnlock()
+			card, cardExists, err := c.cards.load(requested)
 			if err != nil {
+				c.mu.RUnlock()
 				return nil, err
 			}
-			if !exists {
+			allowed := cardExists && card.owner == principal.ID
+			if !allowed {
+				brief, briefExists, briefErr := c.cards.loadBrief(requested)
+				c.mu.RUnlock()
+				if briefErr != nil {
+					return nil, briefErr
+				}
+				allowed = briefExists && brief.Owner == principal.ID
+			} else {
+				c.mu.RUnlock()
+			}
+			if !allowed {
 				return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", requested))
 			}
 			changeID = &requested

@@ -3669,6 +3669,16 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     "",
     "AgentWorkCard must not show unbound progress on a specific change's stage",
   );
+  const unboundWithLaterActivity = {
+    ...baseRole,
+    active_change_id: "chg-invoices",
+    progress: { ...baseRole.progress, change_id: undefined },
+  };
+  assert.equal(
+    renderToStaticMarkup(React.createElement(ui.AgentWorkCard, { roles: [unboundWithLaterActivity], changeID: "chg-invoices" })),
+    "",
+    "AgentWorkCard must not re-bind an omitted-change progress checklist onto role.active_change_id",
+  );
   assert.ok(
     renderToStaticMarkup(React.createElement(ui.AgentWorkCard, { roles: [unboundRole] })).includes("Modeling refund approval flow"),
     "Project home (changeID undefined) may still show unbound project-wide work",

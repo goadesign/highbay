@@ -32,27 +32,27 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 		terminalsKnown: true,
 		terminals: map[string]hc.Terminal{
 			"t-guide": {
-				Address:  "t-guide",
-				State:    hc.StateLive,
-				Reported: true,
-				Labels:   map[string]string{labelProject: "p", labelRole: "guide", "chorus.handle": "guide-abc"},
-				Status:   &hc.Status{State: "working"},
+				Address:    "t-guide",
+				State:      hc.StateLive,
+				Reported:   true,
+				Labels:     map[string]string{labelProject: "p", labelRole: "guide", "chorus.handle": "guide-abc"},
+				Status:     &hc.Status{State: "working"},
 				Foreground: &hc.Foreground{Name: "claude"},
 			},
 			"t-b1": {
-				Address:  "t-b1",
-				State:    hc.StateLive,
-				Reported: true,
-				Labels:   map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": "builder-1-abc"},
-				Status:   &hc.Status{State: "working"},
+				Address:    "t-b1",
+				State:      hc.StateLive,
+				Reported:   true,
+				Labels:     map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": "builder-1-abc"},
+				Status:     &hc.Status{State: "working"},
 				Foreground: &hc.Foreground{Name: "claude"},
 			},
 			"t-b2": {
-				Address:  "t-b2",
-				State:    hc.StateLive,
-				Reported: true,
-				Labels:   map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": "builder-2-abc"},
-				Status:   &hc.Status{State: "working"},
+				Address:    "t-b2",
+				State:      hc.StateLive,
+				Reported:   true,
+				Labels:     map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": "builder-2-abc"},
+				Status:     &hc.Status{State: "working"},
 				Foreground: &hc.Foreground{Name: "claude"},
 			},
 		},
@@ -162,4 +162,43 @@ func TestReadTeamProjectsChorusChannelReadSeq(t *testing.T) {
 	assert.Equal(t, 12, *byHandle["guide-123"].ChannelReadSeq)
 	require.NotNil(t, byHandle["builder-123"].ChannelReadSeq)
 	assert.Equal(t, 9, *byHandle["builder-123"].ChannelReadSeq)
+}
+
+// TestProgressScopeStaysFixedAcrossActiveChangeSwitch proves an Architect
+// progress checklist recorded without a change_id stays Project-only even after
+// the Architect later switches activity onto a different change.
+func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	guideRole := teamRole{Role: "guide", Handle: "guide-abc"}
+	obs := &teamObservation{
+		terminalsKnown: true,
+		terminals: map[string]hc.Terminal{
+			"t-guide": {
+				Address:    "t-guide",
+				State:      hc.StateLive,
+				Reported:   true,
+				Labels:     map[string]string{labelProject: "p", labelRole: "guide", "chorus.handle": "guide-abc"},
+				Status:     &hc.Status{State: "working"},
+				Foreground: &hc.Foreground{Name: "claude"},
+			},
+		},
+	}
+
+	obs.recordRoleActivity("guide", "guide-abc", "chg-receipts", "Reading receipts brief", nil)
+	obs.recordRoleProgress("guide", "guide-abc", &genhighbay.TeamRoleProgress{
+		Stage:     "discovering",
+		Headline:  "Mapping receipt delivery paths",
+		UpdatedAt: now.Format(time.RFC3339),
+		Steps:     []*genhighbay.ProgressStep{{Title: "Inspect receipts brief", Status: "in_progress"}},
+	}, nil)
+
+	// Architect later reads a separate invoices brief without sending a new report_progress.
+	obs.recordRoleActivity("guide", "guide-abc", "chg-invoices", "Reading invoices brief", nil)
+
+	got := obs.roleState(now, guideRole, "/bin/zsh")
+	require.NotNil(t, got.ActiveChangeID)
+	assert.Equal(t, "chg-invoices", *got.ActiveChangeID)
+	require.NotNil(t, got.Progress)
+	assert.Nil(t, got.Progress.ChangeID, "omitted progress change_id must stay Project-only and never re-bind to a later ActiveChangeID")
 }

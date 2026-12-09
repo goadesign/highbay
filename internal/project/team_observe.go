@@ -485,15 +485,9 @@ func (o *teamObservation) applyRoleProgress(state *genhighbay.TeamRoleState) {
 		}
 	}
 	progress := cloneTeamRoleProgress(entry.progress)
-	if progress.ChangeID == nil {
-		switch {
-		case state.ActiveChangeID != nil && *state.ActiveChangeID != "":
-			id := *state.ActiveChangeID
-			progress.ChangeID = &id
-		case entry.build != nil && entry.build.ChangeID != "":
-			id := entry.build.ChangeID
-			progress.ChangeID = &id
-		}
+	if progress.ChangeID == nil && entry.build != nil && entry.build.ChangeID != "" {
+		id := entry.build.ChangeID
+		progress.ChangeID = &id
 	}
 	state.Progress = progress
 }

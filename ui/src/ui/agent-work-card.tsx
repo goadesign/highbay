@@ -43,7 +43,7 @@ function activeStageWorkRoles(roles: readonly TeamRoleState[], changeID?: string
     const hasSignal = progress !== undefined || (role.activity !== undefined && role.activity !== "");
     if (!hasSignal) return false;
     if (changeID !== undefined) {
-      const workChangeID = progress?.change_id ?? role.active_change_id;
+      const workChangeID = progress !== undefined ? progress.change_id : role.active_change_id;
       return workChangeID === changeID;
     }
     return true;

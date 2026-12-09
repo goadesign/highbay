@@ -100,15 +100,27 @@ func TestReportProgressValidatesChangeOwnershipAndRejectsBlockedStatus(t *testin
 	assert.Equal(t, "not_found", svcErr.GoaErrorName())
 	assert.Equal(t, 0, recorded)
 
-	// 2. Seed two saved Change Cards and an open build bound to chg-active.
+	// 2. Seed a saved unproposed Discover brief, two Change Cards, and an open build bound to chg-active.
+	saveBriefFixture(t, cp, "alice@example.com", "chg-brief-only", "Add receipt delivery alerts")
 	activeCard := buildableChange(t, cp, "chg-active")
 	_ = buildableChange(t, cp, "chg-other")
 	savedBuild := fixtureOpenBuild(t, cp, activeCard, buildRolesBuilderOnly)
 	require.NoError(t, cp.cards.saveOpenBuild(savedBuild))
 
+	// 2b. Architect reporting against a saved unproposed Discover brief succeeds.
+	briefID := "chg-brief-only"
+	res, err := cp.ReportProgress(guideCtx, &genhighbay.ReportProgressPayload{
+		ChangeID: &briefID,
+		Stage:    "discovering",
+		Headline: "Inspecting workspace for brief",
+	})
+	require.NoError(t, err)
+	require.NotNil(t, res.ChangeID)
+	assert.Equal(t, "chg-brief-only", *res.ChangeID)
+
 	// 3. Architect reporting against a real saved change succeeds.
 	validOther := "chg-other"
-	res, err := cp.ReportProgress(guideCtx, &genhighbay.ReportProgressPayload{
+	res, err = cp.ReportProgress(guideCtx, &genhighbay.ReportProgressPayload{
 		ChangeID: &validOther,
 		Stage:    "designing",
 		Headline: "Designing second change",
