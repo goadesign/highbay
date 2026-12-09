@@ -3,7 +3,9 @@ import React from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
 import { Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage } from "../../ui";
-import { scenarioOutcome, verificationFlows, verificationHeading, verificationTime } from "./verification-model";
+import {
+  earlierRunBannerText, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
+} from "./verification-model";
 
 interface VerificationEvidenceProps {
   address: VerdictAddress;
@@ -61,14 +63,9 @@ export function VerificationEvidenceView({
         </label>}
         {currentResult === undefined || currentResult.runID === result.run_id ? null : (() => {
           const currentRun = history.runs.find((run) => run.run_id === currentResult.runID);
-          const sameCommit = currentRun?.candidate_commit === result.candidate_commit;
           return (
             <p className="verdict-current-banner">
-              <span>
-                {sameCommit
-                  ? "Earlier verification run — Approve and merge on Validate uses the latest passed run."
-                  : "Earlier run from an outdated commit — Approve and merge on Validate applies only to the current passed build."}
-              </span>
+              <span>{earlierRunBannerText(result, currentRun)}</span>
               <WorkspaceLink variant="accent" address={currentResult} onNavigate={onNavigate}>
                 Open current result <Icon name="arrow" />
               </WorkspaceLink>

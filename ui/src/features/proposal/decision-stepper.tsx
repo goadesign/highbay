@@ -9,7 +9,7 @@ import type {
 } from "../../types";
 import {
   Badge, Button, DesignDiagram, FlowTimeline, Icon, LinkButton, ModalDialog, QuestionCard, WorkspaceLink,
-  type QuestionDraft,
+  useNarrowViewport, type QuestionDraft,
 } from "../../ui";
 import { proposalDecisionStorageKey, readProposalAnswer, saveStoredValue } from "../../workspace-route";
 
@@ -385,26 +385,13 @@ export function DecisionImpactRail({
   onNavigate: (address: WorkspaceAddress) => void;
   fallback: React.ReactNode;
 }) {
-  const [narrow, setNarrow] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(max-width: 900px)").matches
-      : false,
-  );
+  const narrow = useNarrowViewport();
   const preview = useMemo(
     () => decision === undefined ? undefined : buildDecisionDiagramPreview(snapshot, decision, option),
     [snapshot, decision, option],
   );
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const canShowPreview = previewOpen && preview !== undefined && preview.viewKey !== undefined;
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(max-width: 900px)");
-    const update = () => setNarrow(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
 
   useEffect(() => {
     if (canShowPreview) {

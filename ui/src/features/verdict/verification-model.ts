@@ -35,6 +35,42 @@ export function verificationHeading(run: VerificationRun): string {
   return failures > 0 ? `${failures} ${failures === 1 ? "test" : "tests"} failed` : "Verification did not pass";
 }
 
+// earlierRunBannerText explains how an earlier verification run relates to the
+// current build's latest run without claiming Approve and merge unless the
+// current run actually passed on current inputs.
+export function earlierRunBannerText(
+  result: Pick<VerificationReviewResult, "candidate_commit">,
+  currentRun: VerificationRun | undefined,
+): string {
+  if (currentRun === undefined) {
+    return "Earlier verification run — open the current result to see the latest build check.";
+  }
+  const sameCommit = currentRun.candidate_commit === result.candidate_commit;
+  if (currentRun.state.type === "completed" && currentRun.state.value.report.passed) {
+    if (currentRun.inputs_current) {
+      return sameCommit
+        ? "Earlier verification run — Approve and merge on Validate uses the latest passed run."
+        : "Earlier run from an outdated commit — Approve and merge on Validate applies only to the current passed build.";
+    }
+    return sameCommit
+      ? "Earlier verification run — the build has newer changes since its latest check."
+      : "Earlier run from an outdated commit — the build has newer changes since its latest check.";
+  }
+  if (currentRun.state.type === "running") {
+    return sameCommit
+      ? "Earlier verification run — a newer check is running on this build."
+      : "Earlier run from an outdated commit — a newer check is running on the current build.";
+  }
+  if (currentRun.state.type === "not_completed") {
+    return sameCommit
+      ? "Earlier verification run — the current check on this build did not finish."
+      : "Earlier run from an outdated commit — the current check on the current build did not finish.";
+  }
+  return sameCommit
+    ? "Earlier verification run — the current check on this build did not pass."
+    : "Earlier run from an outdated commit — the current check on the current build did not pass.";
+}
+
 // verificationTime identifies a run by when the server accepted it.
 export function verificationTime(acceptedAt: string): string {
   return checkTime.format(new Date(acceptedAt));

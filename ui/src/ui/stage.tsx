@@ -1,6 +1,31 @@
 // Shared page stage frames keep solo forms, lead-and-rail decisions, wide
 // design overviews, and split rehearsals on one centralized layout system.
-import React, { createContext, useContext } from "react";
+import React, { createContext, useContext, useEffect, useState } from "react";
+
+const NARROW_VIEWPORT_QUERY = "(max-width: 900px)";
+
+// isNarrowViewport checks whether the browser currently matches the workspace's
+// single-column mobile breakpoint (max-width: 900px).
+export function isNarrowViewport(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function"
+    ? window.matchMedia(NARROW_VIEWPORT_QUERY).matches
+    : false;
+}
+
+// useNarrowViewport reports whether the browser matches the workspace's
+// single-column mobile breakpoint (max-width: 900px), updating on resize.
+export function useNarrowViewport(): boolean {
+  const [narrow, setNarrow] = useState(isNarrowViewport);
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const mq = window.matchMedia(NARROW_VIEWPORT_QUERY);
+    const update = () => setNarrow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  return narrow;
+}
 
 const StageBannerContext = createContext<React.ReactNode>(null);
 

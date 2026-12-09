@@ -13,7 +13,9 @@ export { FlowStepLane } from "./flow-lane";
 export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";
-export { StageBannerProvider, StageLead, StageRail, WorkspaceStage, type StageLayout } from "./stage";
+export {
+  StageBannerProvider, StageLead, StageRail, WorkspaceStage, useNarrowViewport, type StageLayout,
+} from "./stage";
 export { AgentWorkCard, StageLiveRegion, stageWorkRoleHandles } from "./agent-work-card";
 export {
   AgentMessageCallout,

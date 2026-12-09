@@ -163,8 +163,11 @@ export function BriefView({
                           ? "Starting the Architect…"
                           : "Architect is reading your request";
 
-  const statusText = activity.length > 0
-    ? activity.map((role) => `${ROLE_TITLES[role.role]} · ${role.activity}`).join(" · ")
+  const visibleActivity = heading === "Architect is reading your request"
+    ? activity.filter((role) => !(role.role === "guide" && role.activity === "Reading the brief"))
+    : activity;
+  const statusText = visibleActivity.length > 0
+    ? visibleActivity.map((role) => `${ROLE_TITLES[role.role]} · ${role.activity}`).join(" · ")
     : delivery?.state === "sent" && !read
       ? "Waiting for the Architect to open your request…"
       : !running

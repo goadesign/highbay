@@ -733,8 +733,8 @@ export function bootstrapViewsPage() {
     const buildVerdict: VerdictAddress | undefined =
       openBuild !== undefined && latestRun !== undefined && latestRun.state !== "running"
         ? { kind: "verdict", id: openBuild.change_id, runID: latestRun.run_id } : undefined;
-    const heading = targetProgress === undefined || openBuild === undefined ? undefined
-      : latestRun?.state === "passed" && latestRun.inputs_current ? "Verification passed" : buildHeading(openBuild, targetProgress);
+    const heading = targetProgress === undefined || openBuild === undefined
+      ? undefined : buildHeading(openBuild, targetProgress);
     const buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title));
     const knownContracts = (buildDesign?.snapshot ?? selected?.design?.snapshot ?? mergedDesign)?.service_contracts ?? [];
     const serviceTitles = new Map(knownContracts.map((service) => [service.service_key, service.title]));

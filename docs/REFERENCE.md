@@ -1016,6 +1016,7 @@ all act for that owner.
 | [`confirm_intent`](#confirm_intent) | ✓ | | | | | | MCP tool and HTTP |
 | [`decline_revision`](#decline_revision) | ✓ | | | | | | MCP tool and HTTP |
 | [`get_studio_snapshot`](#get_studio_snapshot) | ✓ | ✓ | ✓ | ✓ | | | MCP tool and HTTP |
+| [`get_studio_source_index`](#get_studio_source_index) | ✓ | | | | | | HTTP |
 | [`answer_decisions`](#answer_decisions) | ✓ | | | | | | HTTP |
 | [`submit_design_review`](#submit_design_review) | | | ✓ | | | | MCP tool and HTTP |
 | [`save_diagram_layout`](#save_diagram_layout) | ✓ | | | | | | HTTP |
@@ -1072,6 +1073,7 @@ all act for that owner.
 | [`start_team_agents`](#start_team_agents) | ✓ | | | | | | HTTP |
 | [`list_team_agent_options`](#list_team_agent_options) | ✓ | | | | | | HTTP |
 | [`dismiss_team_notice`](#dismiss_team_notice) | ✓ | | | | | | HTTP |
+| [`report_progress`](#report_progress) | | ✓ | ✓ | ✓ | ✓ | | MCP tool and HTTP (plus `test_repair` and `legacy_cleanup` workers) |
 | `get_browser_session` (`GET /project/browser-session`) | ✓ | | | | | | HTTP |
 | [`get_update_status`](#get_update_status-and-apply_update) (`GET /project/update`) | ✓ | | | | | | HTTP |
 | [`apply_update`](#get_update_status-and-apply_update) (`POST /project/update`) | ✓ | | | | | ✓ | HTTP |
@@ -1865,6 +1867,24 @@ Builders use it to see the same design.
 | `conflict` (`409`) | `request_revision` does not identify a saved design for the change. |
 | `unprocessable` (`422`) | `request_revision` was supplied without `change_id`. |
 
+#### `get_studio_source_index`
+
+`POST /studio/source-index`, the user only. Pass `target` to select either an
+exact saved Change Card revision (`{"type":"revision","value":{"change_id":"...","request_revision":"..."}}`)
+or the committed repository design already open in the workspace
+(`{"type":"head_commit","value":"..."}`).
+
+Highbay reads the authored Go files of that exact design and returns read-only
+navigation facts: `symbols` (package-level declarations and methods in physical
+source order), `references` (identifier uses linked to their declaration in the
+same design), `services` (recognized Goa service and method calls), and `types`
+(recognized Goa named type and result declarations).
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | No card has the requested `change_id`. |
+| `conflict` (`409`) | The saved revision is unavailable or repository `HEAD` has moved. |
+
 #### `export_agreed_design_view`
 
 The project owner sends `POST /studio/diagram/export` with the `change_id`,
@@ -1879,8 +1899,6 @@ exports require a flow or branch view.
 | `conflict` (`409`) | The revision does not identify an agreed design. |
 | `unprocessable` (`422`) | The requested view or presentation is unavailable on the agreement. |
 | `unavailable` (`503`) | The renderer could not complete the picture. Chrome or Chromium must be available to the server. The design source can still be opened. |
-
-<a id="answer_decision"></a>
 
 #### `answer_decisions`
 
@@ -3587,6 +3605,8 @@ read.
 | `choice` | The role's saved agent choice, when set. |
 | `active_change_id` | The Change Card the active role is currently working on, when Highbay knows it. |
 | `activity` | Plain-English description of the active role's latest observed step while working. |
+| `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
+| `progress` | Latest live checklist reported by this role via [`report_progress`](#report_progress) while active; omitted once idle or cleared. |
 
 ### `get_team_conversation`
 
@@ -3745,6 +3765,29 @@ in their terminal. The client resolves model access and effort at launch.
 
 `POST /team/notices/dismiss` saves a project dismissal. Send `notice`
 with `single_agent_family`. A successful request returns `204`.
+
+### `report_progress`
+
+`POST /team/progress` or MCP tool `report_progress`, callable by registered
+project agents (`guide`, `skeptic`, `builder`, `test_writer`, `test_repair`,
+and `legacy_cleanup`). **Input:** `stage` (`discovering`, `designing`,
+`reviewing`, `building`, `testing`, `verifying`, or `fixing`), `headline`
+(1–120 non-blank characters), optional `change_id`, optional `next_step`
+(1–120 non-blank characters), and optional `steps` (up to eight ordered items,
+each with `title`, `status` of `pending`, `in_progress`, or `done`, and
+optional `detail`). **Output:** `TeamRoleProgress` with the server-recorded
+`updated_at` timestamp.
+
+Highbay derives the calling role and Chorus handle from authentication,
+validates or derives `change_id` from the caller's real work, keeps the
+checklist ephemerally in memory for the browser workspace, and clears it
+automatically once the role goes idle or its build ends.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | The supplied `change_id` does not match any saved Change Card in this project. |
+| `unprocessable` (`422`) | The supplied `change_id` is not part of this worker's active build. |
+| `team_unavailable` (`503`) | The project team is not configured to accept agent progress updates. |
 
 ### `ensure_team` (management)
 
