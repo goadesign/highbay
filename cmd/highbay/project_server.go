@@ -53,6 +53,8 @@ type projectRuntime struct {
 	stopHerdr func(context.Context) (herdrDownClient, error)
 	// listen binds only the saved project address; tests observe the actual close boundary.
 	listen func(string, string) (net.Listener, error)
+	// idleWindow overrides the project's quiet period in tests.
+	idleWindow time.Duration
 	// teamDependencies binds the server login environment and accepted-work lifetime; its
 	// []string holds the login environment for herdr-core and the agents it runs.
 	teamDependencies func(context.Context, []string) (project.TeamDependencies, error)
@@ -81,6 +83,8 @@ type ownedProjectListener struct {
 }
 
 const (
+	// projectIdleWindow is the quiet period before a project can stop on its own.
+	projectIdleWindow = 30 * time.Minute
 	// projectDrainWait is how long requests in progress get to finish once
 	// the server is asked to stop.
 	projectDrainWait = 5 * time.Second
@@ -610,6 +614,20 @@ func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverH
 	application.Handle("GET /views", controlplane.ViewsPage())
 	application.Handle("/", controlplane.NewHTTPHandler(cp, management.Authenticate))
 	server := &http.Server{Handler: management.Handler(application), ReadHeaderTimeout: 10 * time.Second}
+	idleWindow := runtime.idleWindow
+	if idleWindow <= 0 {
+		idleWindow = projectIdleWindow
+	}
+	idleCtx, cancelIdle := context.WithCancel(ctx)
+	idleDone := make(chan struct{})
+	go func() {
+		defer close(idleDone)
+		management.StopWhenIdle(idleCtx, idleWindow, cp.StopWhileIdle)
+	}()
+	defer func() {
+		cancelIdle()
+		<-idleDone
+	}()
 	writeServeStatus(os.Stderr, listener.Addr().(*net.TCPAddr), opts)
 	err = serveProjectHTTP(ctx, server, &ownedProjectListener{Listener: listener, management: management})
 	return pending.Load(), err

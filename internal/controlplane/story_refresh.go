@@ -224,7 +224,7 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		prevCancel = current.cancel
 	}
 	res := storyRefreshResultFromOp(op, wsDir)
-	c.storyRefreshOps.Add(1)
+	c.work.begin(storyRefreshWork)
 	c.storyRefreshMu.Unlock()
 	c.mu.RUnlock()
 	c.workspaceMu.RUnlock()
@@ -291,7 +291,7 @@ func (c *ControlPlane) runStoryRefresh(
 	op *storyRefreshOp,
 	files map[string]string,
 ) {
-	defer c.storyRefreshOps.Done()
+	defer c.work.finish(storyRefreshWork)
 	defer cancel()
 
 	spanCtx, span := c.tracer("highbay/controlplane").Start(evalCtx, "highbay.controlplane.run_story_refresh")
@@ -355,7 +355,7 @@ func (c *ControlPlane) runStoryRefresh(
 // finish after c.cancelServer() and removes any interrupted running entries so
 // shutdown never leaves an operation running or publishes after Close.
 func (c *ControlPlane) closeStoryRefreshes() {
-	c.storyRefreshOps.Wait()
+	c.work.wait(storyRefreshWork)
 	c.storyRefreshMu.Lock()
 	for k, op := range c.storyRefreshes {
 		if op.state == storyRefreshStateRunning {

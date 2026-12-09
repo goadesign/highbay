@@ -186,7 +186,7 @@ func (c *ControlPlane) startRepositoryWork(ctx context.Context, id string, run f
 	stop := context.AfterFunc(c.serverCtx, cancel)
 	task := &repositoryWorkTask{id: id, cancel: cancel, done: make(chan struct{})}
 	c.repositoryWork = task
-	c.checkOps.Go(func() {
+	c.work.start(checkWork, func() {
 		defer func() {
 			stop()
 			cancel()

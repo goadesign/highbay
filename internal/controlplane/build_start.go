@@ -308,7 +308,7 @@ func (c *ControlPlane) admitBuildStart(ctx context.Context) (context.Context, fu
 	if c.serverCtx.Err() != nil {
 		return nil, nil, genhighbay.MakeUnavailable(errors.New("the server is shutting down; call again on a running server"))
 	}
-	c.buildStartOps.Add(1)
+	c.work.begin(buildStartWork)
 	accepted, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	stop := context.AfterFunc(c.serverCtx, cancel)
 	if c.serverCtx.Err() != nil {
@@ -317,7 +317,7 @@ func (c *ControlPlane) admitBuildStart(ctx context.Context) (context.Context, fu
 	return accepted, func() {
 		cancel()
 		stop()
-		c.buildStartOps.Done()
+		c.work.finish(buildStartWork)
 	}, nil
 }
 

@@ -85,7 +85,7 @@ func (c *ControlPlane) runBaselineCheck(
 		return nil, err
 	}
 	c.activeAdoptionBaseline = result.OpID
-	c.checkOps.Add(1)
+	c.work.begin(checkWork)
 	go c.finishBaselineCheck(context.WithoutCancel(ctx), result, insp.GitRoot, insp.ModulePrefix)
 	return &result, nil
 }
@@ -95,7 +95,7 @@ func (c *ControlPlane) runBaselineCheck(
 func (c *ControlPlane) finishBaselineCheck(
 	ctx context.Context, accepted genhighbay.BaselineCheck, repo, prefix string,
 ) {
-	defer c.checkOps.Done()
+	defer c.work.finish(checkWork)
 	deliveryCtx := ctx
 	ctx, cancel := c.checkDeadline(ctx)
 	defer cancel()

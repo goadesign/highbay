@@ -49,7 +49,7 @@ func (c *ControlPlane) resumeTestRepair() {
 			otel.Handle(err)
 		}
 	case "merging", "discarding":
-		c.checkOps.Go(func() { c.reconcileRepairWrite(repair) })
+		c.work.start(checkWork, func() { c.reconcileRepairWrite(repair) })
 	}
 }
 

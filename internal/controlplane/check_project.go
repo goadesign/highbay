@@ -191,7 +191,7 @@ func (c *ControlPlane) CheckProject(ctx context.Context) (res *genhighbay.CheckP
 	defer func() {
 		summarizeCheckFailure(request, span, "check_project", ctx, retErr, c.checkTimeout)
 		endCheckRequestSpan(span, retErr)
-		c.checkOps.Done()
+		c.work.finish(checkWork)
 	}()
 	result, err := c.runCheckHelper(ctx, checkToolProject)
 	if err != nil {
@@ -225,11 +225,11 @@ func (c *ControlPlane) recordBuilderCheck(ctx context.Context, build time.Time, 
 	}
 }
 
-// admitCheckOperation registers a new operation with checkOps, or refuses it
+// admitCheckOperation registers a new operation as check work, or refuses it
 // once Close has started. The check and the registration happen under a
 // read lock of workspaceMu, which Close takes exclusively after canceling
 // serverCtx: an operation admitted before that point is registered before
-// Close waits on checkOps, and every later one sees serverCtx ended. Admitted
+// Close waits for check work, and every later one sees serverCtx ended. Admitted
 // operations reserve the builder copy separately and refuse a busy copy.
 func (c *ControlPlane) admitCheckOperation() error {
 	if c.checker == nil || c.checkWorkDir == "" {
@@ -240,7 +240,7 @@ func (c *ControlPlane) admitCheckOperation() error {
 	if c.serverCtx.Err() != nil {
 		return genhighbay.MakeUnavailable(errors.New("the server is shutting down; call again on a running server"))
 	}
-	c.checkOps.Add(1)
+	c.work.begin(checkWork)
 	return nil
 }
 

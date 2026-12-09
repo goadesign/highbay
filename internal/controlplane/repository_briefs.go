@@ -34,7 +34,7 @@ func (c *ControlPlane) StartRepositoryBrief(
 		return err
 	})
 	if err == nil && created {
-		c.checkOps.Go(func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
+		c.work.start(checkWork, func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
 	}
 	c.workspaceMu.RUnlock()
 	if err != nil {
@@ -57,9 +57,9 @@ func (c *ControlPlane) StartSavedRepositoryBrief(
 	brief, changed, err := c.setSavedRepositoryScope(ctx, p.ChangeID, delivery)
 	if err == nil && changed {
 		if delivery.Migration != nil && !briefNeedsMigration(brief) {
-			c.checkOps.Go(func() { c.resumeMigratedFeature(context.WithoutCancel(ctx), brief) })
+			c.work.start(checkWork, func() { c.resumeMigratedFeature(context.WithoutCancel(ctx), brief) })
 		} else {
-			c.checkOps.Go(func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
+			c.work.start(checkWork, func() { c.advanceRepositoryBriefs(context.WithoutCancel(ctx), p.Commit) })
 		}
 	}
 	c.workspaceMu.RUnlock()
@@ -346,12 +346,12 @@ func (c *ControlPlane) resumeRepositoryBriefs() {
 	}
 	c.mu.Unlock()
 	for _, brief := range released {
-		c.checkOps.Go(func() { c.resumeMigratedFeature(c.serverCtx, brief) })
+		c.work.start(checkWork, func() { c.resumeMigratedFeature(c.serverCtx, brief) })
 	}
 	if len(queued) == 0 {
 		return
 	}
-	c.checkOps.Go(func() {
+	c.work.start(checkWork, func() {
 		ctx, cancel := context.WithTimeout(c.serverCtx, workspaceGitTimeout)
 		defer cancel()
 		c.workspaceMu.RLock()

@@ -505,8 +505,8 @@ type (
 		checkTimeout time.Duration
 		// goProxyEnv is Options.GoProxyEnv.
 		goProxyEnv []string
-		// checkOps counts checks and request delivery so Close can wait for their helpers.
-		checkOps sync.WaitGroup
+		// work tracks finite operations before they start so Close and idle shutdown can observe them.
+		work ownedWork
 		// activeAdoptionBaseline identifies the check this server owns. A saved
 		// running check without this live operation was interrupted. Guarded by mu.
 		activeAdoptionBaseline string
@@ -519,9 +519,6 @@ type (
 		// storyRefreshes holds the current in-memory Story refresh operation per
 		// authenticated principal and bound workspace identity.
 		storyRefreshes map[storyRefreshKey]*storyRefreshOp
-		// storyRefreshOps counts running Story refresh evaluations so Close can
-		// wait for them to finish before closing the evaluator.
-		storyRefreshOps sync.WaitGroup
 		// storyRefreshWithTimeout injects the refresh deadline in deterministic tests.
 		storyRefreshWithTimeout func(context.Context, time.Duration) (context.Context, context.CancelFunc)
 		// changesWait and changesPoll override defaultChangesWait and
@@ -625,9 +622,6 @@ type (
 		// when the host gave no such signal.
 		stopping     <-chan struct{}
 		reportWorker sync.WaitGroup
-		// buildStartOps counts accepted starts, admitted through workspaceMu's
-		// existing shutdown barrier and drained before stores and evaluators close.
-		buildStartOps sync.WaitGroup
 		// buildStartWithTimeout injects the phase deadline in deterministic tests.
 		buildStartWithTimeout func(context.Context, time.Duration) (context.Context, context.CancelFunc)
 		// team is the single injected owner; teamWorker drains before stores close.
@@ -1221,10 +1215,10 @@ func (c *ControlPlane) Close() error {
 	// admitCheckOperation).
 	c.workspaceMu.Lock()
 	c.workspaceMu.Unlock()
-	c.buildStartOps.Wait()
+	c.work.wait(buildStartWork)
 	// Running checks see the server context end, remove their containers
 	// and return; then any container still unconfirmed gets one more try.
-	c.checkOps.Wait()
+	c.work.wait(checkWork)
 	checkErr := c.recoverCheckOperations()
 	c.closeStoryRefreshes()
 	liveErr := c.closeLive()
