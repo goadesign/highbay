@@ -614,6 +614,22 @@ func ReportDesignUpdateAttentionResultCodec() tools.JSONCodec[*ReportDesignUpdat
 	}
 }
 
+// ReportProgressPayloadCodec returns a fresh codec for *ReportProgressPayload.
+func ReportProgressPayloadCodec() tools.JSONCodec[*ReportProgressPayload] {
+	return tools.JSONCodec[*ReportProgressPayload]{
+		ToJSON:   MarshalReportProgressPayload,
+		FromJSON: UnmarshalReportProgressPayload,
+	}
+}
+
+// ReportProgressResultCodec returns a fresh codec for *ReportProgressResult.
+func ReportProgressResultCodec() tools.JSONCodec[*ReportProgressResult] {
+	return tools.JSONCodec[*ReportProgressResult]{
+		ToJSON:   MarshalReportProgressResult,
+		FromJSON: UnmarshalReportProgressResult,
+	}
+}
+
 // ReportTestsFinishedPayloadCodec returns a fresh codec for *ReportTestsFinishedPayload.
 func ReportTestsFinishedPayloadCodec() tools.JSONCodec[*ReportTestsFinishedPayload] {
 	return tools.JSONCodec[*ReportTestsFinishedPayload]{
@@ -1767,6 +1783,32 @@ var (
 		},
 		FromJSON: func(data []byte) (any, error) {
 			return UnmarshalReportDesignUpdateAttentionResult(data)
+		},
+	}
+	// reportProgressPayloadCodec provides an untyped codec for *ReportProgressPayload.
+	reportProgressPayloadCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*ReportProgressPayload); ok {
+				return MarshalReportProgressPayload(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *ReportProgressPayload: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalReportProgressPayload(data)
+		},
+	}
+	// reportProgressResultCodec provides an untyped codec for *ReportProgressResult.
+	reportProgressResultCodec = tools.JSONCodec[any]{
+		ToJSON: func(v any) ([]byte, error) {
+			// Prefer typed marshal when the value matches the expected type.
+			if typed, ok := v.(*ReportProgressResult); ok {
+				return MarshalReportProgressResult(typed)
+			}
+			return nil, fmt.Errorf("invalid value type for *ReportProgressResult: %T", v)
+		},
+		FromJSON: func(data []byte) (any, error) {
+			return UnmarshalReportProgressResult(data)
 		},
 	}
 	// reportTestsFinishedPayloadCodec provides an untyped codec for *ReportTestsFinishedPayload.
@@ -23697,6 +23739,112 @@ var reportDesignUpdateAttentionResultFields = []tools.FieldMetadata{
 		Description: "Identifier of the saved Design update.",
 	},
 }
+var reportProgressPayloadFields = []tools.FieldMetadata{
+	{
+		JSONType: "object",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current high-level work phase.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("headline")},
+		JSONType:    "string",
+		Description: "One plain-English sentence describing what you are doing right now.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_step")},
+		JSONType:    "string",
+		Description: "Optional short note describing what happens next or what you are waiting on.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps")},
+		JSONType:    "array",
+		Description: "Full ordered checklist of up to eight steps for this turn.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Full ordered checklist of up to eight steps for this turn.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short plain-English description of this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "Current step status.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("detail")},
+		JSONType:    "string",
+		Description: "Optional short note describing the current observation or what this step is waiting on.",
+	},
+}
+var reportProgressResultFields = []tools.FieldMetadata{
+	{
+		JSONType:    "object",
+		Description: "Latest live work checklist reported by an active project agent for display in the browser workspace. Cleared automatically once the role goes idle or its build ends.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Optional saved change identifier this work belongs to.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current high-level work phase.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("headline")},
+		JSONType:    "string",
+		Description: "One plain-English sentence describing what the agent is doing right now.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("next_step")},
+		JSONType:    "string",
+		Description: "Optional short note describing what the agent plans to do next or what it is waiting on.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps")},
+		JSONType:    "array",
+		Description: "Ordered live checklist of up to eight steps for the current turn.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Ordered live checklist of up to eight steps for the current turn.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short plain-English description of this step.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "Current step status.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("detail")},
+		JSONType:    "string",
+		Description: "Optional short note describing the current observation or what this step is waiting on.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("updated_at")},
+		JSONType:    "string",
+		Description: "UTC timestamp recorded by Highbay when this progress update was accepted.",
+	},
+}
 var reportTestsFinishedPayloadFields = []tools.FieldMetadata{
 	{
 		JSONType: "object",
@@ -30595,6 +30743,40 @@ func enrichReportDesignUpdateAttentionResultValidationError(err error) error {
 	}
 	return tools.NewValidationError(ve.Error(), issues, m)
 }
+func enrichReportProgressPayloadValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(reportProgressPayloadFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
+func enrichReportProgressResultValidationError(err error) error {
+	var ve *tools.ValidationError
+	if !errors.As(err, &ve) {
+		return err
+	}
+	issues := ve.Issues()
+	if len(issues) == 0 {
+		return err
+	}
+	m := make(map[string]string)
+	for _, is := range issues {
+		if field, ok := tools.LookupFieldMetadata(reportProgressResultFields, is.Field); ok && field.Description != "" {
+			m[is.Field] = field.Description
+		}
+	}
+	return tools.NewValidationError(ve.Error(), issues, m)
+}
 func enrichReportTestsFinishedPayloadValidationError(err error) error {
 	var ve *tools.ValidationError
 	if !errors.As(err, &ve) {
@@ -33243,6 +33425,68 @@ func invalidReportDesignUpdateAttentionResultFieldTypeError(err error) error {
 		field = "$payload"
 	}
 	metadata, ok := tools.LookupFieldMetadata(reportDesignUpdateAttentionResultFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidReportProgressPayloadFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "ReportProgressPayloadTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(reportProgressPayloadFields, field)
+	if !ok || metadata.JSONType == "" {
+		return err
+	}
+	actual := generatedUnmarshalJSONType(typeErr.Value)
+	if actual == "" {
+		return err
+	}
+	return tools.NewValidationError(
+		err.Error(),
+		[]*tools.FieldIssue{
+			{
+				Field:            field,
+				Constraint:       "invalid_field_type",
+				ExpectedJSONType: metadata.JSONType,
+				ActualJSONType:   actual,
+			},
+		},
+		nil,
+	)
+}
+func invalidReportProgressResultFieldTypeError(err error) error {
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		return err
+	}
+	field := typeErr.Field
+	field = strings.TrimPrefix(field, "ReportProgressResultTransport.")
+	if field == "" {
+		field = "$payload"
+	}
+	metadata, ok := tools.LookupFieldMetadata(reportProgressResultFields, field)
 	if !ok || metadata.JSONType == "" {
 		return err
 	}
@@ -39203,6 +39447,140 @@ func UnmarshalReportDesignUpdateAttentionResult(data []byte) (*ReportDesignUpdat
 	return out, nil
 }
 
+// MarshalReportProgressPayload serializes *ReportProgressPayload into JSON.
+func MarshalReportProgressPayload(v *ReportProgressPayload) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("reportProgressPayload is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.ReportProgressPayloadTransport
+	out = &toolhttp.ReportProgressPayloadTransport{
+		ChangeID: in.ChangeID,
+		Stage:    &in.Stage,
+		Headline: &in.Headline,
+		NextStep: in.NextStep,
+	}
+	if in.Steps != nil {
+		out.Steps = make([]*toolhttp.ProgressStepTransport, len(in.Steps))
+		for i, val := range in.Steps {
+			if val == nil {
+				out.Steps[i] = nil
+				continue
+			}
+			out.Steps[i] = encodeProgressStepToProgressStepTransport(val)
+		}
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalReportProgressPayload deserializes JSON into *ReportProgressPayload.
+func UnmarshalReportProgressPayload(data []byte) (*ReportProgressPayload, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("reportProgressPayload JSON is empty")
+	}
+	var tv toolhttp.ReportProgressPayloadTransport
+	if err := validateReportProgressPayloadJSON(data); err != nil {
+		return nil, invalidReportProgressPayloadFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidReportProgressPayloadFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateReportProgressPayloadTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichReportProgressPayloadValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *ReportProgressPayload
+	out = &ReportProgressPayload{
+		ChangeID: in.ChangeID,
+		Stage:    *in.Stage,
+		Headline: *in.Headline,
+		NextStep: in.NextStep,
+	}
+	if in.Steps != nil {
+		out.Steps = make([]*ProgressStep, len(in.Steps))
+		for i, val := range in.Steps {
+			if val == nil {
+				out.Steps[i] = nil
+				continue
+			}
+			out.Steps[i] = decodeProgressStepTransportToProgressStep(val)
+		}
+	}
+	return out, nil
+}
+
+// MarshalReportProgressResult serializes *ReportProgressResult into JSON.
+func MarshalReportProgressResult(v *ReportProgressResult) ([]byte, error) {
+	if v == nil {
+		return nil, fmt.Errorf("reportProgressResult is nil")
+	}
+	in := v
+	_ = in
+	var out *toolhttp.ReportProgressResultTransport
+	out = &toolhttp.ReportProgressResultTransport{
+		ChangeID:  in.ChangeID,
+		Stage:     &in.Stage,
+		Headline:  &in.Headline,
+		NextStep:  in.NextStep,
+		UpdatedAt: &in.UpdatedAt,
+	}
+	if in.Steps != nil {
+		out.Steps = make([]*toolhttp.ProgressStepTransport, len(in.Steps))
+		for i, val := range in.Steps {
+			if val == nil {
+				out.Steps[i] = nil
+				continue
+			}
+			out.Steps[i] = encodeProgressStepToProgressStepTransport(val)
+		}
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalReportProgressResult deserializes JSON into *ReportProgressResult.
+func UnmarshalReportProgressResult(data []byte) (*ReportProgressResult, error) {
+	if len(data) == 0 {
+		return nil, fmt.Errorf("reportProgressResult JSON is empty")
+	}
+	var tv toolhttp.ReportProgressResultTransport
+	if err := validateReportProgressResultJSON(data); err != nil {
+		return nil, invalidReportProgressResultFieldTypeError(err)
+	}
+	if err := json.Unmarshal(data, &tv); err != nil {
+		return nil, invalidReportProgressResultFieldTypeError(err)
+	}
+	if err := toolhttp.ValidateReportProgressResultTransport(&tv); err != nil {
+		err = newValidationError(err)
+		err = enrichReportProgressResultValidationError(err)
+		return nil, err
+	}
+	in := &tv
+	_ = in
+	var out *ReportProgressResult
+	out = &ReportProgressResult{
+		ChangeID:  in.ChangeID,
+		Stage:     *in.Stage,
+		Headline:  *in.Headline,
+		NextStep:  in.NextStep,
+		UpdatedAt: *in.UpdatedAt,
+	}
+	if in.Steps != nil {
+		out.Steps = make([]*ProgressStep, len(in.Steps))
+		for i, val := range in.Steps {
+			if val == nil {
+				out.Steps[i] = nil
+				continue
+			}
+			out.Steps[i] = decodeProgressStepTransportToProgressStep(val)
+		}
+	}
+	return out, nil
+}
+
 // MarshalReportTestsFinishedPayload serializes *ReportTestsFinishedPayload into JSON.
 func MarshalReportTestsFinishedPayload(v *ReportTestsFinishedPayload) ([]byte, error) {
 	if v == nil {
@@ -41211,6 +41589,26 @@ func validateUpdateDraftResultJSON(data []byte) error {
 		return err
 	}
 	return validateUpdateDraftResultJSONValue("", root, "")
+}
+
+// validateReportProgressPayloadJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateReportProgressPayloadJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateReportProgressPayloadJSONValue("", root, "")
+}
+
+// validateReportProgressResultJSON parses one JSON document and checks the exact value
+// shapes known from this generated Goa type.
+func validateReportProgressResultJSON(data []byte) error {
+	root, err := readStrictToolJSON(data)
+	if err != nil {
+		return err
+	}
+	return validateReportProgressResultJSONValue("", root, "")
 }
 
 // validateOpenViewsResultJSON parses one JSON document and checks the exact value
@@ -48706,6 +49104,226 @@ func validateUpdateDraftResultDraftCorrectionTransportJSONValue(path string, val
 				"folder",
 				"path",
 				"problem",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReportProgressPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportProgressPayloadJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).",
+			); err != nil {
+				return err
+			}
+		case "headline":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "One plain-English sentence describing what you are doing right now.",
+			); err != nil {
+				return err
+			}
+		case "next_step":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional short note describing what happens next or what you are waiting on.",
+			); err != nil {
+				return err
+			}
+		case "stage":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current high-level work phase.",
+			); err != nil {
+				return err
+			}
+		case "steps":
+			if err := validateReportProgressPayloadRootStepsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full ordered checklist of up to eight steps for this turn.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"headline",
+				"next_step",
+				"stage",
+				"steps",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReportProgressPayloadRootStepsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportProgressPayloadRootStepsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateReportProgressPayloadProgressStepTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateReportProgressPayloadProgressStepTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportProgressPayloadProgressStepTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "detail":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional short note describing the current observation or what this step is waiting on.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current step status.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short plain-English description of this step.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"detail",
+				"status",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReportProgressResultJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportProgressResultJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional saved change identifier this work belongs to.",
+			); err != nil {
+				return err
+			}
+		case "headline":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "One plain-English sentence describing what the agent is doing right now.",
+			); err != nil {
+				return err
+			}
+		case "next_step":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional short note describing what the agent plans to do next or what it is waiting on.",
+			); err != nil {
+				return err
+			}
+		case "stage":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current high-level work phase.",
+			); err != nil {
+				return err
+			}
+		case "steps":
+			if err := validateReportProgressPayloadRootStepsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Ordered live checklist of up to eight steps for the current turn.",
+			); err != nil {
+				return err
+			}
+		case "updated_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "UTC timestamp recorded by Highbay when this progress update was accepted.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"headline",
+				"next_step",
+				"stage",
+				"steps",
+				"updated_at",
 			})
 		}
 	}
@@ -64031,6 +64649,24 @@ func encodeReportedDesignUpdateObstacleOpenedQuestionToReportedDesignUpdateObsta
 func encodeReportedDesignUpdateObstacleCannotApplyToReportedDesignUpdateObstacleCannotApplyTransport(v *ReportedDesignUpdateObstacleCannotApply) *toolhttp.ReportedDesignUpdateObstacleCannotApplyTransport {
 	res := &toolhttp.ReportedDesignUpdateObstacleCannotApplyTransport{
 		Reason: &v.Reason,
+	}
+
+	return res
+}
+func decodeProgressStepTransportToProgressStep(v *toolhttp.ProgressStepTransport) *ProgressStep {
+	res := &ProgressStep{
+		Title:  *v.Title,
+		Status: *v.Status,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+func encodeProgressStepToProgressStepTransport(v *ProgressStep) *toolhttp.ProgressStepTransport {
+	res := &toolhttp.ProgressStepTransport{
+		Title:  &v.Title,
+		Status: &v.Status,
+		Detail: v.Detail,
 	}
 
 	return res

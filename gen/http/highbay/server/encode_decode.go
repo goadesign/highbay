@@ -4127,6 +4127,116 @@ func EncodeDismissTeamNoticeError(encoder func(context.Context, http.ResponseWri
 	}
 }
 
+// EncodeReportProgressResponse returns an encoder for responses returned by
+// the highbay report_progress endpoint.
+func EncodeReportProgressResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.TeamRoleProgress)
+		enc := encoder(ctx, w)
+		body := NewReportProgressResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeReportProgressRequest returns a decoder for requests sent to the
+// highbay report_progress endpoint.
+func DecodeReportProgressRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ReportProgressPayload, error) {
+	return func(r *http.Request) (*highbay.ReportProgressPayload, error) {
+		var payload *highbay.ReportProgressPayload
+		var (
+			body ReportProgressRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateReportProgressRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewReportProgressPayload(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeReportProgressError returns an encoder for errors returned by the
+// report_progress highbay endpoint.
+func EncodeReportProgressError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReportProgressNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReportProgressUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "team_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReportProgressTeamUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewReportProgressForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeOpenViewsResponse returns an encoder for responses returned by the
 // highbay open_views endpoint.
 func EncodeOpenViewsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -12893,12 +13003,16 @@ func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleS
 		AttachedClient:  v.AttachedClient,
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
+		ChannelReadSeq:  v.ChannelReadSeq,
 	}
 	if v.Choice != nil {
 		res.Choice = marshalHighbayRoleAgentChoiceToRoleAgentChoiceResponseBody(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = marshalHighbayManagedAgentLaunchToManagedAgentLaunchResponseBody(v.Launched)
+	}
+	if v.Progress != nil {
+		res.Progress = marshalHighbayTeamRoleProgressToTeamRoleProgressResponseBody(v.Progress)
 	}
 
 	return res
@@ -12928,6 +13042,43 @@ func marshalHighbayManagedAgentLaunchToManagedAgentLaunchResponseBody(v *highbay
 		Model:           v.Model,
 		Thinking:        v.Thinking,
 		SkipPermissions: v.SkipPermissions,
+	}
+
+	return res
+}
+
+// marshalHighbayTeamRoleProgressToTeamRoleProgressResponseBody builds a value
+// of type *TeamRoleProgressResponseBody from a value of type
+// *highbay.TeamRoleProgress.
+func marshalHighbayTeamRoleProgressToTeamRoleProgressResponseBody(v *highbay.TeamRoleProgress) *TeamRoleProgressResponseBody {
+	res := &TeamRoleProgressResponseBody{
+		ChangeID:  v.ChangeID,
+		Stage:     v.Stage,
+		Headline:  v.Headline,
+		NextStep:  v.NextStep,
+		UpdatedAt: v.UpdatedAt,
+	}
+	if v.Steps != nil {
+		res.Steps = make([]*ProgressStepResponseBody, len(v.Steps))
+		for i, val := range v.Steps {
+			if val == nil {
+				res.Steps[i] = nil
+				continue
+			}
+			res.Steps[i] = marshalHighbayProgressStepToProgressStepResponseBody(val)
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayProgressStepToProgressStepResponseBody builds a value of type
+// *ProgressStepResponseBody from a value of type *highbay.ProgressStep.
+func marshalHighbayProgressStepToProgressStepResponseBody(v *highbay.ProgressStep) *ProgressStepResponseBody {
+	res := &ProgressStepResponseBody{
+		Title:  v.Title,
+		Status: v.Status,
+		Detail: v.Detail,
 	}
 
 	return res
@@ -13228,6 +13379,18 @@ func marshalHighbayInstalledAgentModelToInstalledAgentModelResponseBody(v *highb
 		}
 	} else {
 		res.Efforts = []string{}
+	}
+
+	return res
+}
+
+// unmarshalProgressStepRequestBodyToHighbayProgressStep builds a value of type
+// *highbay.ProgressStep from a value of type *ProgressStepRequestBody.
+func unmarshalProgressStepRequestBodyToHighbayProgressStep(v *ProgressStepRequestBody) *highbay.ProgressStep {
+	res := &highbay.ProgressStep{
+		Title:  *v.Title,
+		Status: *v.Status,
+		Detail: v.Detail,
 	}
 
 	return res

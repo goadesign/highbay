@@ -2819,7 +2819,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
 
   assert.equal(channelHtml.includes("Teammate"), false, "ProjectChannel must never render Teammate");
   assert.ok(channelHtml.includes('aria-label="Agent terminals"'), "ProjectChannel keeps the terminal chooser available");
-  assert.ok(channelHtml.includes('title="Open Builder terminal"'), "Active Builder message keeps terminal access");
+  assert.ok(channelHtml.includes('aria-label="Builder actions"'), "Active Builder byline exposes the role-context actions menu");
   assert.equal(channelHtml.includes('aria-label="Reply to Builder · Billing"'), false,
     "Historical Builder message must not be relabeled with the slot's later Billing slice");
   assert.ok(channelHtml.includes('aria-label="Reply to Builder"'));
@@ -3504,4 +3504,537 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   stageEl.props.onAnswer("q2", { kind: "option", value: "No" }, true, undefined);
   assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[0].afterAddress)), { kind: "change", id: "chg-1", proposal: { revision: "rev-1", decision: "q2" } });
   assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[1].afterAddress)), { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } });
+});
+
+test("live report_progress cards, needs_you banner, 4-stage Chorus delivery tracker, Cmd+J messaging, and B2/B4 fixes", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "react-dom/client", "@radix-ui/*", "@xterm/*", "../model-viewer/model-viewer.js"],
+    });
+    const module = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module,
+      exports: module.exports,
+      URLSearchParams,
+      Date,
+      Intl,
+      document: { activeElement: null },
+      HTMLElement: class {},
+      require: (id) => {
+        if (id === "react") return React;
+        if (id === "react/jsx-runtime") return jsxRuntime;
+        if (id.startsWith("@xterm/") || id.includes("model-viewer")) return {};
+        return uiRequire(id);
+      },
+    });
+    return module.exports;
+  };
+  const conv = bundleModule("src/domain/conversation.ts");
+  const ui = bundleModule("src/ui/index.ts");
+  const qm = bundleModule("src/features/agents/quick-message.tsx");
+  const ov = bundleModule("src/workspace-overlays.tsx");
+
+  const baseRole = {
+    role: "guide",
+    handle: "guide-1",
+    state: "working",
+    attention: "none",
+    assignment: "active",
+    has_terminal: true,
+    terminal_managed: true,
+    channel_read_seq: 4,
+    progress: {
+      stage: "designing",
+      headline: "Modeling refund approval flow",
+      change_id: "chg-1",
+      updated_at: new Date().toISOString(),
+      next_step: "Publish proposal for review",
+      steps: [
+        { title: "Read request", status: "done" },
+        { title: "Write service contracts", status: "in_progress", detail: "design/refunds.go" },
+      ],
+    },
+  };
+  const userMsg1 = {
+    id: "#team:5", seq: 5, target: "#team", sender: "you", sender_role: "you",
+    text: "@guide-1 please also check partial refunds", sent_at_ms: Date.now() - 5000,
+    mentions: [{ handle: "guide-1", role: "guide" }],
+  };
+  const userMsg2 = {
+    id: "#team:6", seq: 6, target: "#team", sender: "you", sender_role: "you",
+    text: "@guide-1 and cap retries at 3", sent_at_ms: Date.now() - 2000,
+    mentions: [{ handle: "guide-1", role: "guide" }],
+  };
+
+  // 1. Delivery tracker: unread + working -> queued with consecutive count + current headline.
+  const queued = conv.messageDeliveryStatus([userMsg1, userMsg2], [baseRole], "#team");
+  assert.equal(queued?.phase, "queued");
+  assert.equal(queued?.queuedCount, 2);
+  assert.equal(queued?.currentWork, "Modeling refund approval flow");
+
+  // 2. Read watermark advances past userMsg2 while working -> working.
+  const working = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, channel_read_seq: 6 }], "#team");
+  assert.equal(working?.phase, "working");
+  assert.equal(working?.readByAgent, true);
+
+  // 3. Read watermark advances and role goes idle without replying -> calm "read" (no infinite spinner).
+  const read = conv.messageDeliveryStatus([userMsg1, userMsg2], [{ ...baseRole, state: "waiting", channel_read_seq: 6, progress: undefined }], "#team");
+  assert.equal(read?.phase, "read");
+
+  // 4. Starting -> waking; waiting & unread -> delivering; real needs_you (permission/auth/question) -> blocked; silent -> delivering (never false blocker); ended -> offline.
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "starting", channel_read_seq: 4 }], "#team")?.phase, "waking");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "waiting", channel_read_seq: 4 }], "#team")?.phase, "delivering");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4 }], "#team")?.phase, "blocked");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "silent", channel_read_seq: 4 }], "#team")?.phase, "delivering");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "silent", channel_read_seq: 5 }], "#team")?.phase, "read");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "ended", channel_read_seq: 4 }], "#team")?.phase, "offline");
+
+  // 5. Direct reply_to clears delivery tracking AND surfaces in latestUnansweredMessageForYouWithContext with quotedParent!
+  const directReply = {
+    id: "#team:7", seq: 7, target: "#team", sender: "guide-1", sender_role: "guide", reply_to: 6,
+    text: "Added partial refund support and capped retries at 3.", sent_at_ms: Date.now(),
+    mentions: [],
+  };
+  assert.equal(conv.messageDeliveryStatus([userMsg1, userMsg2, directReply], [baseRole], "#team"), undefined);
+  const match = conv.latestUnansweredMessageForYouWithContext([userMsg1, userMsg2, directReply], null);
+  assert.equal(match?.message.id, "#team:7");
+  assert.equal(match?.quotedParent?.id, "#team:6");
+
+  // 6. StageLiveRegion renders needs_you banner, quoted reply callout with inline reply, and scoped AgentWorkCard.
+  const blockedBuilder = {
+    role: "builder", handle: "builder-2", service_key: "billing",
+    state: "needs_you", attention: "permission", assignment: "active",
+    has_terminal: true, terminal_managed: true, activity: "Waiting for tool approval",
+  };
+  const externalWorking = {
+    ...baseRole, handle: "guide-ext", terminal_managed: false,
+  };
+  const liveHtml = renderToStaticMarkup(React.createElement(ui.StageLiveRegion, {
+    stage: "design",
+    roles: [baseRole, externalWorking, blockedBuilder],
+    changeID: "chg-1",
+    offline: false,
+    attentionMessage: directReply,
+    attentionQuotedParent: userMsg2,
+    onQuickReply: async () => true,
+    onReply: () => {},
+    onOpenChannel: () => {},
+    onDismissMessage: () => {},
+    onFocusAgent: () => {},
+    onOpenTerminal: () => {},
+  }));
+  assert.ok(liveHtml.includes("Open Builder · Billing terminal"), "needs_you banner surfaces primary terminal CTA");
+  assert.ok(liveHtml.includes("replied to your message"), "direct reply callout distinguishes direct replies");
+  assert.ok(liveHtml.includes("Your message:"), "direct reply callout quotes user message");
+  assert.ok(liveHtml.includes("Modeling refund approval flow"), "AgentWorkCard renders live progress headline");
+  assert.ok(liveHtml.includes("Write service contracts"), "AgentWorkCard renders ordered progress steps");
+  assert.ok(liveHtml.includes("in your session"), "unmanaged external role stays clearly labeled without fake pulse");
+
+  // Offline disables pulse animation and suppresses live StageAttentionBanner.
+  const offlineHtml = renderToStaticMarkup(React.createElement(ui.AgentWorkCard, {
+    roles: [baseRole], changeID: "chg-1", offline: true,
+  }));
+  assert.equal(offlineHtml.includes('data-pulse="true"'), false, "offline AgentWorkCard must not animate pulse");
+  assert.equal(offlineHtml.includes(">Terminal<"), false, "AgentWorkCard keeps terminal access out of default work chrome");
+  const offlineBannerHtml = renderToStaticMarkup(React.createElement(ui.StageAttentionBanner, {
+    roles: [blockedBuilder], offline: true, onOpenTerminal: () => {},
+  }));
+  assert.equal(offlineBannerHtml, "", "offline browser must not render prominent live blocker banner");
+  const silentBannerHtml = renderToStaticMarkup(React.createElement(ui.StageAttentionBanner, {
+    roles: [{ ...blockedBuilder, attention: "silent" }], offline: false, onOpenTerminal: () => {},
+  }));
+  assert.equal(silentBannerHtml, "", "silent terminal observation must not claim the role needs user input");
+
+  // Change scoping hides work from another change AND unbound work lacking a matching change_id.
+  const otherChangeHtml = renderToStaticMarkup(React.createElement(ui.AgentWorkCard, {
+    roles: [baseRole], changeID: "chg-other",
+  }));
+  assert.equal(otherChangeHtml, "", "AgentWorkCard must not leak another change's progress");
+  const unboundRole = {
+    ...baseRole,
+    active_change_id: undefined,
+    progress: { ...baseRole.progress, change_id: undefined },
+  };
+  assert.equal(
+    renderToStaticMarkup(React.createElement(ui.AgentWorkCard, { roles: [unboundRole], changeID: "chg-1" })),
+    "",
+    "AgentWorkCard must not show unbound progress on a specific change's stage",
+  );
+  const unboundWithLaterActivity = {
+    ...baseRole,
+    active_change_id: "chg-invoices",
+    progress: { ...baseRole.progress, change_id: undefined },
+  };
+  assert.equal(
+    renderToStaticMarkup(React.createElement(ui.AgentWorkCard, { roles: [unboundWithLaterActivity], changeID: "chg-invoices" })),
+    "",
+    "AgentWorkCard must not re-bind an omitted-change progress checklist onto role.active_change_id",
+  );
+  assert.ok(
+    renderToStaticMarkup(React.createElement(ui.AgentWorkCard, { roles: [unboundRole] })).includes("Modeling refund approval flow"),
+    "Project home (changeID undefined) may still show unbound project-wide work",
+  );
+  // Focused Design decision view suppresses ordinary AgentWorkCard so work updates never push the question off-screen,
+  // while .stage-live-region spans full grid width across split layouts.
+  const decisionBannerEl = ov.WorkspaceStageBanner({
+    address: { kind: "change", id: "chg-1", proposal: { revision: "rev-1", decision: "dec-1" } },
+    stage: "Design",
+    team: {
+      team: "demo", channel: "#team", chorus_status: "connected", max_parallel_builders: 1,
+      saved_choices: {}, dismissed_notices: [], recent_messages: [],
+      roles: [baseRole],
+    },
+    changeID: "chg-1",
+    disconnected: false,
+    agents: {
+      state: { open: false, tab: "channel", sendingCalloutReply: false, calloutReplyError: null },
+      unansweredForYouWithContext: () => undefined,
+      sendQuickReply: async () => true,
+      clearCalloutReplyError: () => {},
+      replyToMessage: () => {},
+      openChannel: () => {},
+      dismissYouMessage: () => {},
+      focusAgentInChannel: () => {},
+      openTerminal: () => {},
+    },
+    serviceTitles: new Map(),
+    singleServiceKey: undefined,
+  });
+  assert.equal(renderToStaticMarkup(decisionBannerEl), "",
+    "Ordinary report_progress work must not interrupt a focused Design decision view");
+  const liveWorkCss = fs.readFileSync(path.join(dirname, "src/styles/live-work.css"), "utf8");
+  assert.ok(liveWorkCss.includes("grid-column: 1 / -1;"),
+    ".stage-live-region must span all split-grid columns so StageLead never shifts into StageRail");
+  assert.equal(liveWorkCss.includes('data-status="blocked"'), false,
+    "Rule 2/5/14: live-work.css must never style model-reported steps with danger/error colors");
+  assert.equal(liveWorkCss.includes("var(--danger)"), false,
+    "Rule 2/5/14: live-work.css must not use var(--danger) for progress step statuses");
+
+  // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
+  // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
+  const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
+    open: true, stage: "build", roles: [baseRole, blockedBuilder],
+    words: "", recipient: { to: "guide" }, busy: true, disabled: false, error: null,
+    tracker: queued, onClose: () => {}, onWords: () => {}, onRecipient: () => {},
+    onSend: () => {}, onOpenChannel: () => {},
+  }));
+  assert.ok(popHtml.includes("Suggested prompts"));
+  assert.ok(popHtml.includes("2 messages sent · Waiting for Architect"));
+  assert.ok(popHtml.includes("Busy · your message is waiting"), "working banner must state only observed waiting status");
+  assert.equal(popHtml.includes("will read next"), false, "Rule 5: must not promise unread processing order");
+  assert.equal(popHtml.includes("@Architect"), false, "Rule 9/10: quick message must use plain role labels matching Project channel");
+  assert.ok(popHtml.includes('readOnly=""') && !/<textarea[^>]*\bdisabled\b/.test(popHtml),
+    "QuickMessagePopover textarea must use readOnly while sending so focus does not drop to BODY");
+
+  // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
+  const blockedTracker = conv.messageDeliveryStatus(
+    [{ id: "#team:40", seq: 40, target: "#team", sender: "you", sender_role: "you", text: "@builder-1 status?", mentions: [{ handle: "builder-1", role: "builder" }], sent_at_ms: Date.now() }],
+    [blockedBuilder],
+    "#team",
+  );
+  assert.equal(blockedTracker?.phase, "blocked");
+  const blockedReceiptHtml = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, {
+    tracker: blockedTracker,
+    onOpenChannel: () => {},
+    compact: true,
+  }));
+  assert.equal(blockedReceiptHtml.includes("Open terminal"), false,
+    "DeliveryStatusLine must not duplicate StageAttentionBanner's Open terminal button");
+
+  // 7aa. resolveAddressedRole never falls back to roles[0] when no Architect or addressed role exists.
+  assert.equal(
+    conv.messageDeliveryStatus(
+      [{ id: "#team:41", seq: 41, target: "#team", sender: "you", sender_role: "you", text: "Hello?", mentions: [], sent_at_ms: Date.now() }],
+      [blockedBuilder],
+      "#team",
+    ),
+    undefined,
+    "messageDeliveryStatus must return undefined rather than attributing an unmentioned message to roles[0]",
+  );
+  assert.equal(
+    conv.messageDeliveryStatus(
+      [{ id: "#team:42", seq: 42, target: "#team", sender: "you", sender_role: "you", text: "@skeptic check", mentions: [{ handle: "skeptic-1", role: "skeptic" }], sent_at_ms: Date.now() }],
+      [baseRole],
+      "#team",
+    ),
+    undefined,
+    "messageDeliveryStatus must return undefined when an explicitly mentioned role is absent",
+  );
+
+  // 7ab. Rule 8: AgentMessageCallout inline Send button is secondary so only one primary CTA appears per viewport.
+  const calloutHtml = renderToStaticMarkup(React.createElement(ui.AgentMessageCallout, {
+    message: {
+      id: "#team:43", seq: 43, target: "#team", sender: "guide-1", sender_role: "guide",
+      text: "@you Ready when you are.", mentions: [{ handle: "you", role: "you" }], sent_at_ms: Date.now(),
+    },
+    roles: [baseRole],
+    onQuickReply: async () => true,
+    onReply: () => {},
+    onDismiss: () => {},
+  }));
+  assert.ok(/<button[^>]*data-variant="secondary"[^>]*>Send<\/button>/.test(calloutHtml),
+    "AgentMessageCallout inline Send must use secondary variant (Rule 8)");
+  assert.equal(calloutHtml.includes('data-primary-action="true"'), false,
+    "AgentMessageCallout with inline reply must not emit a competing primary action (Rule 8)");
+
+  // 7ac. Single work-status owner: BuildChannelActivity omits duplicate working heartbeat for roles shown in AgentWorkCard.
+  const buildViewMod = bundleModule("src/features/build/build-view.tsx");
+  const shownDesignHandles = ui.stageWorkRoleHandles("design", [baseRole], "chg-1");
+  assert.ok(shownDesignHandles.has(baseRole.handle));
+  const activityHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildChannelActivity, {
+    messages: [{
+      id: "#team:44", seq: 44, target: "#team", sender: "guide-1", sender_role: "guide",
+      text: "Starting event storming.", mentions: [], sent_at_ms: Date.now(),
+    }],
+    roles: [baseRole],
+    omitHeartbeatHandles: shownDesignHandles,
+    onOpenChannel: () => {},
+    onToggleTerminal: () => {},
+  }));
+  assert.ok(activityHtml.includes("Starting event storming."), "genuine message rows stay visible");
+  assert.ok(activityHtml.includes("Open Project channel"), "Project channel entry stays visible");
+  assert.equal(activityHtml.includes("Architect is working"), false,
+    "BuildChannelActivity must not duplicate working status already owned by AgentWorkCard");
+
+  // 7ad. #4673: Discover first-brief working state uses durable heading while Architect narrates progress,
+  // stays channel-first (no healthy "Architect terminal" footer shortcut), and keeps the Project channel
+  // toggle mounted when the dock opens while AgentWorkCard owns live work status.
+  const briefViewMod = bundleModule("src/features/brief/brief-view.tsx");
+  const briefTeam = {
+    team: "demo", channel: "#team", chorus_status: "connected", max_parallel_builders: 1,
+    saved_choices: {}, dismissed_notices: [], recent_messages: [],
+    roles: [baseRole],
+  };
+  const baseBrief = {
+    change_id: "chg-1",
+    brief: "Add refund approvals with a 3-retry cap.",
+    attachments: [],
+    architect_read_at: new Date().toISOString(),
+    action: "none",
+    delivery: { state: "sent", commit: "a".repeat(40) },
+  };
+  const briefClosedHtml = renderToStaticMarkup(React.createElement(briefViewMod.BriefView, {
+    brief: baseBrief,
+    team: briefTeam,
+    messages: [],
+    disabled: false,
+    sending: false,
+    message: null,
+    startingSaved: false,
+    startSavedMessage: null,
+    activeNote: null,
+    sendingNote: false,
+    agentsChannelOpen: false,
+    onSend: () => {},
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+    onToggleChannel: () => {},
+    onToggleTerminal: () => {},
+  }));
+  assert.ok(briefClosedHtml.includes("<h1>Designing your request</h1>"),
+    "#4673: Discover H1 must switch to durable heading while Architect narrates live progress");
+  assert.equal(briefClosedHtml.includes("Architect is reading your request"), false,
+    "#4673: Discover H1 must not contradict a completed Read request step");
+  assert.equal(briefClosedHtml.includes("Architect terminal"), false,
+    "#4673 / U12: healthy Discover footer must stay channel-first without an Architect terminal shortcut");
+  assert.ok(briefClosedHtml.includes(">Project channel<"),
+    "#4673: Project channel toggle stays available even when AgentWorkCard owns the heartbeat");
+  const briefOpenHtml = renderToStaticMarkup(React.createElement(briefViewMod.BriefView, {
+    brief: baseBrief,
+    team: briefTeam,
+    messages: [{
+      id: "#team:45", seq: 45, target: "#team", sender: "guide-1", sender_role: "guide",
+      text: "Inspecting existing packages.", mentions: [], sent_at_ms: Date.now(),
+    }],
+    disabled: false,
+    sending: false,
+    message: null,
+    startingSaved: false,
+    startSavedMessage: null,
+    activeNote: null,
+    sendingNote: false,
+    agentsChannelOpen: true,
+    onSend: () => {},
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+    onToggleChannel: () => {},
+    onToggleTerminal: () => {},
+  }));
+  assert.ok(briefOpenHtml.includes('aria-expanded="true"') && briefOpenHtml.includes(">Project channel<"),
+    "#4680: Project channel toggle must stay mounted with aria-expanded=true while dock is open and AgentWorkCard owns heartbeat");
+
+  // 7b. Closed-channel bursts never drop pending receipts or reply-to-user parents when recent_messages scrolls past 5 items.
+  const ctrlMod = bundleModule("src/workspace-agents-controller.ts");
+  const freshCtrl = ctrlMod.createAgentsController({
+    request: async () => ({ ok: true, result: {} }),
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    isSessionActive: () => true,
+  });
+  freshCtrl.state.conversation = {
+    team: "orders", channel: "#team", chorus_status: "connected",
+    messages: [userMsg1],
+  };
+  freshCtrl.state.readConversationVersion = "v26";
+  const offlineBuilder = {
+    role: "builder", handle: "builder-intake", service_key: "intake",
+    state: "ended", attention: "none", assignment: "unread",
+    has_terminal: false, terminal_managed: true, channel_read_seq: 5,
+  };
+  const newerBuilderMsg = {
+    id: "#team:27", seq: 27, target: "#team", sender: "you", sender_role: "you",
+    text: "@builder-intake check timeout", sent_at_ms: Date.now() - 10000,
+    mentions: [{ handle: "builder-intake", role: "builder", service_key: "intake" }],
+  };
+  const updatedTeam = {
+    team: "orders", channel: "#team", chorus_status: "connected",
+    conversation_version: "v27", max_parallel_builders: 1,
+    dismissed_notices: [], saved_choices: {},
+    roles: [{ ...baseRole, state: "waiting", channel_read_seq: 5, progress: undefined }, offlineBuilder],
+    recent_messages: [userMsg1, newerBuilderMsg],
+  };
+  const updatedTracker = freshCtrl.deliveryTracker(updatedTeam);
+  assert.equal(updatedTracker?.sent.seq, 27, "deliveryTracker must prefer fresher recent_messages over stale closed-channel cache");
+  assert.equal(updatedTracker?.agent.handle, "builder-intake");
+  assert.equal(updatedTracker?.phase, "offline");
+  assert.equal(updatedTracker?.queuedCount, 1, "delivery count must not include earlier user messages addressed to a different agent");
+  // Now suppose #27 was cached in the closed channel (or accepted via send) and 5 unrelated Architect updates push #27 out of recent_messages.
+  freshCtrl.state.conversation = {
+    team: "orders", channel: "#team", chorus_status: "connected",
+    messages: [userMsg1, newerBuilderMsg],
+  };
+  freshCtrl.state.readConversationVersion = "v27";
+  const burstUpdates = [28, 29, 30, 31, 32].map((seq) => ({
+    id: `#team:${seq}`, seq, target: "#team", sender: "guide-1", sender_role: "guide",
+    text: `Architect status update ${seq}`, mentions: [], sent_at_ms: Date.now() - (35 - seq) * 1000,
+  }));
+  const burstTeam = {
+    ...updatedTeam,
+    conversation_version: "v32",
+    recent_messages: burstUpdates,
+  };
+  const burstTracker = freshCtrl.deliveryTracker(burstTeam);
+  assert.equal(burstTracker?.sent.seq, 27,
+    "5 unrelated updates pushing #27 out of recent_messages must not erase its pending Builder receipt");
+  assert.equal(burstTracker?.agent.handle, "builder-intake");
+  // When Builder then posts a plain reply #33 (reply_to: 27, no @You mention), the reply parent #27 is still resolved.
+  const plainReplyTeam = {
+    ...updatedTeam,
+    conversation_version: "v33",
+    recent_messages: [
+      ...burstUpdates.slice(1),
+      {
+        id: "#team:33", seq: 33, target: "#team", sender: "builder-intake", sender_role: "builder",
+        service_key: "intake", reply_to: 27, text: "Checked timeout — fixed in handler.",
+        mentions: [], sent_at_ms: Date.now(),
+      },
+    ],
+  };
+  const replyCtx = freshCtrl.unansweredForYouWithContext(plainReplyTeam);
+  assert.equal(replyCtx?.message.id, "#team:33",
+    "plain reply_to user message pushed out of recent_messages must still announce without reopening Channel");
+  assert.equal(replyCtx?.quotedParent?.seq, 27,
+    "quoted parent #27 must stay attached to plain reply #33 across a 5-message burst");
+  assert.equal(freshCtrl.deliveryTracker(plainReplyTeam), undefined,
+    "Builder reply #33 clears the pending receipt for #27");
+
+  // Same burst protection holds even when Project channel was never opened (acceptedMessages remembers the send).
+  const neverOpenedCtrl = ctrlMod.createAgentsController({
+    request: async (op) => op === "send_team_message" ? { ok: true, result: newerBuilderMsg } : { ok: true, result: {} },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    isSessionActive: () => true,
+  });
+  neverOpenedCtrl.setChannelWords("@builder-intake check timeout", { to: "builder", serviceKey: "intake" });
+  await neverOpenedCtrl.sendChannelMessage();
+  assert.equal(neverOpenedCtrl.deliveryTracker(burstTeam)?.sent.seq, 27,
+    "accepted send stays tracked through a 5-message burst even if Channel was never opened");
+  assert.equal(neverOpenedCtrl.unansweredForYouWithContext(plainReplyTeam)?.quotedParent?.seq, 27,
+    "plain reply to accepted send resolves its quoted parent even if Channel was never opened");
+
+  // 8. B2 regression: LiveTrialDialog onAsk sends service_key ONLY inside context.value (never top-level duplicate)
+  // and B4(3) regression: Terminals roster includes eligible not_started Builder.
+  const sentTrialCalls = [];
+  const overlayEl = ov.WorkspaceOverlays({
+    address: { kind: "project" },
+    disabled: false,
+    buildBusy: false,
+    buildToPause: undefined,
+    onClosePauseBuild: () => {},
+    verdictSetAside: undefined,
+    onCloseVerdictSetAside: () => {},
+    trialChecking: false,
+    card: undefined,
+    selected: null,
+    mergedDesign: null,
+    session: { project_name: "Demo", authenticated: true, workspace_dir: "/tmp/demo" },
+    workspace: {
+      team: {
+        team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
+        saved_choices: {}, dismissed_notices: [], recent_messages: [],
+        roles: [
+          { role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, terminal_managed: true },
+          { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, terminal_managed: true },
+        ],
+      },
+      changes: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+    },
+    changes: [],
+    buildStatus: undefined,
+    serviceTitles: new Map([["alpha", "Alpha"], ["beta", "Beta"]]),
+    singleServiceKey: undefined,
+    adoption: { state: { output: { open: false }, diff: { open: false }, storyReport: { open: false } }, closeOutput: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
+    agents: {
+      state: { open: true, tab: "terminals", terminal: null, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, sendingCalloutReply: false, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, teamActionPending: false, teamActionError: null, restartRole: false, terminalRevision: 0, terminalError: null, terminalAutoFocus: false },
+      deliveryTracker: () => undefined,
+      openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
+      closeQuickMessage: () => {}, setChannelWords: () => {}, setChannelRecipient: () => {},
+      sendChannelMessage: async () => {}, mentionAgentInChannel: () => {}, startModelRole: async () => {},
+      rememberChannelReading: () => {}, forceChannelRefresh: () => {}, setChannelReply: () => {},
+      setChannelFiles: () => {}, consumeTerminalAutoFocus: () => {}, createTerminalTicket: async () => ({ ok: false, message: "" }),
+      restartTerminal: async () => {}, refreshOptions: async () => {}, setModelDraftChoice: () => {},
+      saveModelChoice: async () => {}, setParallelBuilderLimit: () => {},
+    },
+    companion: {
+      state: {
+        liveTrial: { subject: { change_id: "chg-1", candidate_commit: "a".repeat(40), target_id: "tgt-1" }, fromBuild: false },
+        trialLive: { running: true, services: [] },
+        trialModel: null, trialError: null, trialNotice: null, trialPending: false,
+        designNote: null, sendingDesignNote: false, editablePath: null, openDesignUpdates: null,
+        referenceOpen: false, supportOpen: false, supportInfo: null, supportError: null, supportLoading: false,
+      },
+      closeLiveTrial: () => {},
+      updateLiveTrial: async (op, payload) => { sentTrialCalls.push({ op, payload }); return true; },
+      closeSupport: () => {}, refreshSupport: () => {}, copySupport: () => {},
+    },
+    onNavigate: () => {},
+    onRender: () => {},
+  });
+  const children = React.Children.toArray(overlayEl.props.children);
+  const trialDialog = children.find((el) => el && typeof el === "object" && el.props && typeof el.props.onAsk === "function");
+  assert.ok(trialDialog, "LiveTrialDialog should be mounted");
+  await trialDialog.props.onAsk("Please inspect beta timeout", "beta");
+  assert.equal(sentTrialCalls.length, 1);
+  assert.equal(sentTrialCalls[0].op, "send_team_message");
+  assert.equal("service_key" in sentTrialCalls[0].payload, false, "B2: LiveTrialDialog must not duplicate top-level service_key alongside live_target context");
+  assert.equal(sentTrialCalls[0].payload.context.value.service_key, "beta", "B2: live_target context carries the selected second Builder service");
+  const dockEl = children.find((el) => el && typeof el === "object" && el.props && Array.isArray(el.props.tabs));
+  const terminalsTab = dockEl.props.tabs.find((tab) => tab.id === "terminals");
+  const terminalsHtml = renderToStaticMarkup(terminalsTab.content);
+  assert.ok(terminalsHtml.includes("Builder · Beta"), "B4(3): Terminals roster must include eligible not_started Builder");
 });

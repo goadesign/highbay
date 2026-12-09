@@ -56,6 +56,7 @@ type Endpoints struct {
 	AttachRoleTerminal          goa.Endpoint
 	ListTeamAgentOptions        goa.Endpoint
 	DismissTeamNotice           goa.Endpoint
+	ReportProgress              goa.Endpoint
 	OpenViews                   goa.Endpoint
 	MergeChange                 goa.Endpoint
 	ApproveAndMerge             goa.Endpoint
@@ -180,6 +181,7 @@ func NewEndpoints(s Service) *Endpoints {
 		AttachRoleTerminal:          NewAttachRoleTerminalEndpoint(s),
 		ListTeamAgentOptions:        NewListTeamAgentOptionsEndpoint(s),
 		DismissTeamNotice:           NewDismissTeamNoticeEndpoint(s),
+		ReportProgress:              NewReportProgressEndpoint(s),
 		OpenViews:                   NewOpenViewsEndpoint(s),
 		MergeChange:                 NewMergeChangeEndpoint(s),
 		ApproveAndMerge:             NewApproveAndMergeEndpoint(s),
@@ -294,6 +296,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.AttachRoleTerminal = m(e.AttachRoleTerminal)
 	e.ListTeamAgentOptions = m(e.ListTeamAgentOptions)
 	e.DismissTeamNotice = m(e.DismissTeamNotice)
+	e.ReportProgress = m(e.ReportProgress)
 	e.OpenViews = m(e.OpenViews)
 	e.MergeChange = m(e.MergeChange)
 	e.ApproveAndMerge = m(e.ApproveAndMerge)
@@ -718,6 +721,15 @@ func NewDismissTeamNoticeEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*DismissTeamNoticePayload)
 		return nil, s.DismissTeamNotice(ctx, p)
+	}
+}
+
+// NewReportProgressEndpoint returns an endpoint function that calls the method
+// "report_progress" of service "highbay".
+func NewReportProgressEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ReportProgressPayload)
+		return s.ReportProgress(ctx, p)
 	}
 }
 

@@ -562,6 +562,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"start_team_agents", http.MethodPost, "/team/agents", `{}`},
 		{"list_team_agent_options", http.MethodGet, "/team/agent-options", ""},
 		{"dismiss_team_notice", http.MethodPost, "/team/notices/dismiss", `{"notice":"single_agent_family"}`},
+		{"report_progress", http.MethodPost, "/team/progress", `{"stage":"building","headline":"Implementing handlers","steps":[{"title":"Write service handlers","status":"in_progress"}]}`},
 		{"open_views", http.MethodPost, "/views/open", ""},
 		{"merge_change", http.MethodPost, "/changes/change/merge", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q,"report_digest":"report","target_branch":"main","expected_head_commit":%q,"target_id":%q,"run_id":%q}`, revision, commit, commit, strings.Repeat("a", 32), strings.Repeat("b", 32))},
 		{"approve_and_merge", http.MethodPost, "/changes/change/approve-and-merge", fmt.Sprintf(`{"request_revision":%q,"candidate_commit":%q,"report_digest":"report","target_branch":"main","expected_head_commit":%q,"target_id":%q,"run_id":%q}`, revision, commit, commit, strings.Repeat("a", 32), strings.Repeat("b", 32))},

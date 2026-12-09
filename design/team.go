@@ -2,7 +2,10 @@
 // role lifecycle controls, and interactive herdr-core terminal WebSocket stream.
 package design
 
-import . "goa.design/goa/v3/dsl"
+import (
+	. "goa.design/goa-ai/dsl"
+	. "goa.design/goa/v3/dsl"
+)
 
 // projectAgentRole keeps observed agents and their terminal endpoints on the
 // same role set, including roles whose launch belongs to a separate workflow.
@@ -20,6 +23,54 @@ var ManagedAgentLaunch = Type("ManagedAgentLaunch", func() {
 	Attribute("thinking", String, "Reasoning effort passed when starting this client.", func() { MinLength(1) })
 	Attribute("skip_permissions", Boolean, "Whether this launch enabled the client's unattended permission setting.")
 	Required("client", "skip_permissions")
+})
+
+// ProgressStep describes one step in an agent's live work checklist shown in
+// the browser workspace while that agent is actively working.
+var ProgressStep = Type("ProgressStep", func() {
+	Description("One plain-English step in an agent's live work checklist shown in the browser workspace.")
+	Attribute("title", String, "Short plain-English description of this step.", func() {
+		MinLength(1)
+		MaxLength(120)
+		Pattern(nonBlank)
+	})
+	Attribute("status", String, "Current step status.", func() {
+		Enum("pending", "in_progress", "done")
+	})
+	Attribute("detail", String, "Optional short note describing the current observation or what this step is waiting on.", func() {
+		MinLength(1)
+		MaxLength(160)
+		Pattern(nonBlank)
+	})
+	Required("title", "status")
+})
+
+// TeamRoleProgress holds the latest live progress checklist an agent reported
+// via report_progress. Highbay keeps it in memory and clears it automatically
+// once the agent finishes its turn or its build ends.
+var TeamRoleProgress = Type("TeamRoleProgress", func() {
+	Description("Latest live work checklist reported by an active project agent for display in the browser workspace. Cleared automatically once the role goes idle or its build ends.")
+	Attribute("change_id", String, "Optional saved change identifier this work belongs to.", func() { MinLength(1) })
+	Attribute("stage", String, "Current high-level work phase.", func() {
+		Enum("discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing")
+	})
+	Attribute("headline", String, "One plain-English sentence describing what the agent is doing right now.", func() {
+		MinLength(1)
+		MaxLength(120)
+		Pattern(nonBlank)
+	})
+	Attribute("next_step", String, "Optional short note describing what the agent plans to do next or what it is waiting on.", func() {
+		MinLength(1)
+		MaxLength(120)
+		Pattern(nonBlank)
+	})
+	Attribute("steps", ArrayOf(ProgressStep), "Ordered live checklist of up to eight steps for the current turn.", func() {
+		MaxLength(8)
+	})
+	Attribute("updated_at", String, "UTC timestamp recorded by Highbay when this progress update was accepted.", func() {
+		Format(FormatDateTime)
+	})
+	Required("stage", "headline", "updated_at")
 })
 
 // TeamRoleState contains the observed runtime state of one project role.
@@ -48,6 +99,10 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	Attribute("launched", ManagedAgentLaunch, "Options used to start this live managed terminal, when observed. Absent for a user-attached session.")
 	Attribute("active_change_id", String, "Saved change the role is currently working on, when Highbay knows it.")
 	Attribute("activity", String, "Latest observed work step for an active role, when Highbay knows it.")
+	Attribute("channel_read_seq", Int, "Highest project-channel message sequence number Chorus reports this role has read, when known.", func() {
+		Minimum(0)
+	})
+	Attribute("progress", TeamRoleProgress, "Latest live checklist reported by this role via report_progress while active; omitted once idle or cleared.")
 	Required("role", "handle", "has_terminal", "terminal_managed", "state", "attention", "assignment")
 })
 
@@ -479,6 +534,41 @@ func teamMethods() {
 		HTTP(func() {
 			POST("/team/notices/dismiss")
 			Response(StatusNoContent)
+			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("report_progress", func() {
+		Description("Publish the calling agent's current plain-English work headline and ordered checklist for the browser workspace. Highbay derives the calling role and handle from authentication, validates or derives change_id from the caller's real work, stores the update ephemerally in memory, and clears it automatically once the role goes idle or its build ends.")
+		Tool("report_progress", "Publish your current work headline and ordered checklist (up to 8 steps) so the user sees live progress on the Highbay page without opening your terminal. Send the full updated checklist each time a step starts or finishes. Use detail or next_step when waiting on another check or dependency. Highbay derives your role from authentication and clears the checklist automatically when your turn finishes.")
+		Payload(func() {
+			Attribute("change_id", String, "Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).", func() { MinLength(1) })
+			Attribute("stage", String, "Current high-level work phase.", func() {
+				Enum("discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing")
+			})
+			Attribute("headline", String, "One plain-English sentence describing what you are doing right now.", func() {
+				MinLength(1)
+				MaxLength(120)
+				Pattern(nonBlank)
+			})
+			Attribute("next_step", String, "Optional short note describing what happens next or what you are waiting on.", func() {
+				MinLength(1)
+				MaxLength(120)
+				Pattern(nonBlank)
+			})
+			Attribute("steps", ArrayOf(ProgressStep), "Full ordered checklist of up to eight steps for this turn.", func() {
+				MaxLength(8)
+			})
+			Required("stage", "headline")
+		})
+		Result(TeamRoleProgress)
+		Error("not_found", ErrorResult, "The supplied change_id does not match any saved Change Card in this project.")
+		Error("unprocessable", ErrorResult, "The supplied change_id is not part of this worker's active build.")
+		Error("team_unavailable", ErrorResult, "The project team is not configured to accept agent progress updates.")
+		HTTP(func() {
+			POST("/team/progress")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("unprocessable", StatusUnprocessableEntity)
 			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})

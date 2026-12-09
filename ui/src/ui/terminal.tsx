@@ -558,6 +558,8 @@ export function TerminalPane({
             ? "Legacy cleanup starts from Discover after a migration lands."
             : role === "guide"
             ? "Architect has no terminal yet."
+            : shouldOfferManualStart && roleState?.state === "not_started"
+            ? `${ROLE_TITLES[role]} is assigned and ready to start.`
             : shouldOfferManualStart
             ? `${ROLE_TITLES[role]} stopped before finishing its current assignment.`
             : `${ROLE_TITLES[role]} starts automatically when a build needs it.`}

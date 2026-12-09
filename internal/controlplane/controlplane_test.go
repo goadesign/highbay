@@ -669,7 +669,7 @@ var _ = Service("orders", func() {
 		"list_test_writer_assignments", "get_test_writer_assignment", "report_tests_finished",
 		"wait_for_builder_assignment", "wait_for_test_writer_assignment",
 		"get_studio_snapshot", "submit_design_review", "record_dissent_response",
-		"take_design_update", "report_design_update_attention",
+		"take_design_update", "report_design_update_attention", "report_progress",
 	}, toolNames)
 	// The views page reads the server directly; no tool asks a client to
 	// embed a page for its result.

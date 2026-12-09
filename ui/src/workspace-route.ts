@@ -1,5 +1,6 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
 import type { QuestionDraft } from "./ui";
+import { agreementKey } from "./features/build/build-model";
 import { workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type {
   BuildAgreement, BuildVerificationList, ChangeCard, DesignUpdate,
@@ -360,6 +361,56 @@ export async function readBookmarkedVerdict(
     result = evidence.result;
   }
   return { ok: true, read: { address: workspaceURL(current), result, history: history.result } };
+}
+
+// agreementRowFor formats a confirmed agreement into a row linked to its saved overview.
+export function agreementRowFor(agreement: BuildAgreement, titles: ReadonlyMap<string, string>) {
+  const id = agreementKey(agreement);
+  const address: WorkspaceAddress = {
+    kind: "change",
+    id: agreement.change_id,
+    proposal: { revision: agreement.request_revision, saved: true, design: { kind: "overview" } },
+  };
+  return { id, title: titles.get(id) ?? "Agreement title unavailable", address };
+}
+
+// hasMissingAgreementTitle reports whether any active, queued, or mergeable
+// agreement is missing its title in workspace.agreement_summaries.
+export function hasMissingAgreementTitle(
+  workspace: WorkspaceOverview,
+  targetAgreements: readonly BuildAgreement[] | undefined,
+  titles: ReadonlyMap<string, string>,
+): boolean {
+  return [
+    ...(targetAgreements ?? []), ...workspace.waiting_agreements, ...workspace.preparing_agreements,
+    ...workspace.set_aside_agreements, ...workspace.ready_agreements,
+    ...workspace.checkable_merges.flatMap((merge) => merge.agreements),
+  ].some((agreement) => !titles.has(agreementKey(agreement)));
+}
+
+// StageKey is the canonical lowercase stage identifier shared by live work cards
+// and contextual quick-message prompt suggestions.
+export type StageKey = "project" | "discover" | "design" | "build" | "validate";
+
+// stageKeyFor maps the workspace bar's stage label to its lowercase StageKey.
+export function stageKeyFor(stage: "Discover" | "Design" | "Build" | "Validate" | undefined): StageKey {
+  switch (stage) {
+    case "Discover": return "discover";
+    case "Design": return "design";
+    case "Build": return "build";
+    case "Validate": return "validate";
+    default: return "project";
+  }
+}
+
+// resetWorkspaceScroll returns the document and stage container to the top on a stage change.
+export function resetWorkspaceScroll(view: HTMLElement) {
+  const scroller = document.scrollingElement ?? document.documentElement;
+  if (scroller !== null) scroller.scrollTop = 0;
+  if (document.body !== null) document.body.scrollTop = 0;
+  view.scrollTop = 0;
+  const mainStage = view.querySelector("main");
+  if (mainStage !== null) mainStage.scrollTop = 0;
 }
 
 // browserPause lets a hidden tab or an ended session interrupt a wait.

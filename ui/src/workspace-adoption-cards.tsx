@@ -183,6 +183,7 @@ export interface WorkspaceBriefStageProps {
   onCancelNote: () => void;
   onSendNote: () => void;
   visibleTerminalHandle?: string;
+  onFocusAgent?: (role: TeamRoleState, messageID?: string) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onToggleChannel: (trigger: HTMLButtonElement) => void;
   onToggleTerminal: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
@@ -199,7 +200,7 @@ export function WorkspaceBriefStage({
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   agentsChannelOpen, onChangeSavedService, onChangeSavedStrategy,
   onStartSavedBrief, onSendBrief, onCorrect, onDraftNote, onCancelNote,
-  onSendNote, visibleTerminalHandle, onOpenTerminal, onToggleChannel, onToggleTerminal, onReplyMessage, onNavigate, onRefresh,
+  onSendNote, visibleTerminalHandle, onFocusAgent, onOpenTerminal, onToggleChannel, onToggleTerminal, onReplyMessage, onNavigate, onRefresh,
 }: WorkspaceBriefStageProps): React.ReactElement {
   const changeID = brief.change_id;
   const migrationForBrief = migration?.feature_change_id === changeID ? migration : undefined;
@@ -297,6 +298,7 @@ export function WorkspaceBriefStage({
       onCancelNote={onCancelNote}
       onSendNote={onSendNote}
       visibleTerminalHandle={visibleTerminalHandle}
+      onFocusAgent={onFocusAgent}
       onToggleChannel={onToggleChannel}
       onToggleTerminal={onToggleTerminal}
       onReplyMessage={onReplyMessage}

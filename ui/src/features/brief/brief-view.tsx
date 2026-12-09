@@ -4,6 +4,7 @@
 import React, { useState } from "react";
 import {
   Button, Ledger, LedgerRow, LinkButton, LiveTeamCard, ModalDialog, RowRequest, Stage, StageLead, StageRail, WorkspaceStage,
+  stageWorkRoleHandles,
 } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../domain/adoption";
@@ -43,6 +44,7 @@ interface BriefViewProps {
   onCancelNote: () => void;
   onSendNote: () => void;
   visibleTerminalHandle?: string;
+  onFocusAgent?: (role: TeamRoleState, messageID?: string) => void;
   onToggleChannel: (trigger: HTMLButtonElement) => void;
   onToggleTerminal?: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
   onReplyMessage?: (message: TeamMessage) => void;
@@ -76,6 +78,7 @@ export function BriefView({
   onCancelNote,
   onSendNote,
   visibleTerminalHandle,
+  onFocusAgent,
   onToggleChannel,
   onToggleTerminal,
   onReplyMessage,
@@ -117,6 +120,9 @@ export function BriefView({
   const designMessages = messages.filter((item) =>
     item.sender_role === "guide" || item.sender_role === "skeptic" || item.sender_role === "you");
 
+  const architectShownInStage = architect !== undefined &&
+    stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
+  const architectNarrating = architectShownInStage && architect?.progress !== undefined;
   const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next === "fix_tests")
     : canStartSaved
@@ -127,8 +133,10 @@ export function BriefView({
           : "Ready to start design"
       : direction !== undefined
         ? "What the proposal will cover"
-        : read
-          ? "Architect is reading your request"
+        : architectNarrating
+          ? "Designing your request"
+          : read
+            ? "Architect is reading your request"
           : delivery?.state === "sending"
             ? "Sending your request to the Architect…"
             : delivery?.state === "sent" && !staleDelivery
@@ -278,17 +286,13 @@ export function BriefView({
               label="Agent activity"
               messages={agentsChannelOpen ? [] : designMessages}
               roles={team?.roles ?? []}
-              heartbeatActive={running}
-              heartbeat={<span>{statusText}</span>}
-              terminalAction={
-                architect?.has_terminal
-                  ? { label: "Architect terminal", role: architect }
-                  : undefined
-              }
+              heartbeatActive={architectShownInStage ? false : running}
+              heartbeat={architectShownInStage ? undefined : <span>{statusText}</span>}
               actionLabel="Project channel"
               channelOpen={agentsChannelOpen}
               visibleTerminalHandle={visibleTerminalHandle}
               onOpenChannel={(event) => onToggleChannel(event.currentTarget)}
+              onFocusAgent={onFocusAgent}
               onToggleTerminal={onToggleTerminal}
               onReplyMessage={onReplyMessage}
             />

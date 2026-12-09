@@ -1568,6 +1568,42 @@ type (
 		// Identifier of the saved Design update.
 		UpdateID *string `json:"update_id"`
 	}
+	// ReportProgressPayloadTransport is the internal JSON transport type for ReportProgressPayload.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ReportProgressPayloadTransport struct {
+		// Optional saved change identifier this work belongs to. Must identify a real
+		// Change Card (and for build workers, a change included in the active build).
+		ChangeID *string `json:"change_id,omitempty"`
+		// Current high-level work phase.
+		Stage *string `json:"stage"`
+		// One plain-English sentence describing what you are doing right now.
+		Headline *string `json:"headline"`
+		// Optional short note describing what happens next or what you are waiting on.
+		NextStep *string `json:"next_step,omitempty"`
+		// Full ordered checklist of up to eight steps for this turn.
+		Steps []*ProgressStepTransport `json:"steps,omitempty"`
+	}
+	// ReportProgressResultTransport is the internal JSON transport type for ReportProgressResult.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ReportProgressResultTransport struct {
+		// Optional saved change identifier this work belongs to.
+		ChangeID *string `json:"change_id,omitempty"`
+		// Current high-level work phase.
+		Stage *string `json:"stage"`
+		// One plain-English sentence describing what the agent is doing right now.
+		Headline *string `json:"headline"`
+		// Optional short note describing what the agent plans to do next or what it is
+		// waiting on.
+		NextStep *string `json:"next_step,omitempty"`
+		// Ordered live checklist of up to eight steps for the current turn.
+		Steps []*ProgressStepTransport `json:"steps,omitempty"`
+		// UTC timestamp recorded by Highbay when this progress update was accepted.
+		UpdatedAt *string `json:"updated_at"`
+	}
 	// ReportTestsFinishedPayloadTransport is the internal JSON transport type for ReportTestsFinishedPayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3084,6 +3120,19 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	OperatorEvaluatorTestsTransport struct {
+	}
+	// ProgressStepTransport is the internal JSON transport type for ProgressStepTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ProgressStepTransport struct {
+		// Short plain-English description of this step.
+		Title *string `json:"title"`
+		// Current step status.
+		Status *string `json:"status"`
+		// Optional short note describing the current observation or what this step is
+		// waiting on.
+		Detail *string `json:"detail,omitempty"`
 	}
 	// PromotionApprovalTransport is the internal JSON transport type for PromotionApprovalTransport.
 	// It lives in the toolset-local http package and is used only for JSON
