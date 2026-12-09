@@ -436,18 +436,28 @@
   min-block-size: 24px;
   padding: 1px 8px;
   font-size: 12px;
-  color: var(--term-dim);
+  color: var(--muted);
 }
 
 .terminal-switcher .ui-button:hover {
-  background: var(--term-notice-bg);
-  color: var(--term-heading-fg);
+  background: var(--surface-2);
+  color: var(--text);
 }
 
 .terminal-switcher .ui-button[aria-pressed="true"] {
+  background: var(--surface-2);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.highbay-terminal-pane-label .terminal-switcher .ui-button {
+  color: var(--term-dim);
+}
+
+.highbay-terminal-pane-label .terminal-switcher .ui-button:hover,
+.highbay-terminal-pane-label .terminal-switcher .ui-button[aria-pressed="true"] {
   background: var(--term-notice-bg);
   color: var(--term-heading-fg);
-  font-weight: 600;
 }
 
 .terminal-switcher .role-avatar {

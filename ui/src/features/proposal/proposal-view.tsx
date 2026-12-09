@@ -104,9 +104,7 @@ export function ProposalView({
   const questionProgress = totalQuestionIndex >= 0 && questions.length > 1
     ? { position: totalQuestionIndex + 1, count: questions.length } : undefined;
   const skipQuestion = questionIndex < 0 ? undefined : () => onDecision(unanswered[questionIndex + 1]?.key);
-  const nextAfterAnswer = questionIndex < 0
-    ? undefined
-    : (unanswered[questionIndex + 1] ?? unanswered.find((item) => item.key !== decisionKey))?.key;
+  const nextAfterAnswer = nextUnansweredDecisionKey(unanswered, decisionKey);
   const assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap((step) =>
     step.assumptions.map((text) => ({ text, flow: entry.title, step: step.summary, key: entry.key + "/" + step.key + "/" + text })),
   ));
@@ -719,6 +717,19 @@ function ProposalFlow({ flow, disabled, isSubjectOpen, onToggleCorrection, rende
       </div>}
     </>
   );
+}
+
+// nextUnansweredDecisionKey selects the next unanswered question to open after
+// answering currentKey, wrapping to an earlier unanswered question when the
+// user answered out of order and returning undefined once no others remain or
+// when editing an already-answered question.
+export function nextUnansweredDecisionKey(
+  unanswered: readonly { key: string }[],
+  currentKey: string | undefined,
+): string | undefined {
+  const index = unanswered.findIndex((item) => item.key === currentKey);
+  if (index < 0) return undefined;
+  return (unanswered[index + 1] ?? unanswered.find((item) => item.key !== currentKey))?.key;
 }
 
 // formatChangedDocTitle turns raw design markdown paths into plain document titles.

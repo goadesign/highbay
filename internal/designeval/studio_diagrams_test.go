@@ -249,3 +249,67 @@ func TestStudioDiagramDefaultStylesAndSemanticTags(t *testing.T) {
 	assert.NotContains(t, edgeByKey["write_db"].Tags, "Async")
 	assert.Contains(t, edgeByKey["pub_ev"].Tags, "Async")
 }
+
+// TestStudioDiagramTagPrecedenceAndCustomAuthorStyles verifies that required
+// base tags are prefixed rather than appended after specialized tags and that
+// custom author-styled tags are never overwritten by heuristic role tags.
+func TestStudioDiagramTagPrecedenceAndCustomAuthorStyles(t *testing.T) {
+	t.Parallel()
+	const model = `{
+	  "name":"Dispatch",
+	  "model":{
+	    "softwareSystems":[
+	      {"id":"ext","key":"partner","name":"Partner","location":"External","tags":"External"},
+	      {"id":"sys","key":"dispatch","name":"Dispatch","containers":[
+	        {"id":"api","key":"api","name":"API","serviceName":"api","relationships":[
+	          {"id":"r1","key":"pub","sourceId":"api","destinationId":"store","tags":"Async"},
+	          {"id":"r2","key":"audit","sourceId":"api","destinationId":"ledger","interactionStyle":"Asynchronous","tags":"Relationship,Audit"}
+	        ]},
+	        {"id":"store","key":"store","name":"Custom Cache","tags":"State store"},
+	        {"id":"ledger","key":"ledger","name":"Order Ledger","technology":"PostgreSQL","tags":"Element,Container,Compliance"}
+	      ]}
+	    ]
+	  },
+	  "views":{
+	    "containerViews":[{"key":"services","title":"Services","softwareSystemId":"sys","elements":[{"id":"api"},{"id":"store"},{"id":"ledger"},{"id":"ext"}]}],
+	    "styles":{
+	      "elements":[{"tag":"Compliance","shape":"Hexagon","background":"#223344","color":"#ffffff","stroke":"#112233"}],
+	      "relationships":[{"tag":"Audit","color":"#990000"}]
+	    }
+	  }
+	}`
+	snapshot := &genhighbay.StudioSnapshot{
+		SubjectKind:  "repository_head",
+		ComparedWith: "none",
+		ModelJSON:    model,
+	}
+	require.NoError(t, PopulateStudioDiagramViews(snapshot))
+
+	var rendered mdl.Design
+	require.NoError(t, json.Unmarshal([]byte(snapshot.ModelJSON), &rendered))
+
+	systemByKey := map[string]*mdl.SoftwareSystem{}
+	for _, sys := range rendered.Model.Systems {
+		systemByKey[sys.Key] = sys
+	}
+	assert.Equal(t, "Element,Software System,External", systemByKey["partner"].Tags,
+		"base tags must be prefixed before External so last-tag-wins keeps External active")
+
+	containerByKey := map[string]*mdl.Container{}
+	for _, ctr := range systemByKey["dispatch"].Containers {
+		containerByKey[ctr.Key] = ctr
+	}
+	assert.Equal(t, "Element,Container,State store", containerByKey["store"].Tags,
+		"base tags must be prefixed before State store so last-tag-wins keeps State store active")
+	assert.Equal(t, "Element,Container,Compliance", containerByKey["ledger"].Tags,
+		"inferred State store must not clobber a container with an explicit custom ElementStyle")
+
+	edgeByKey := map[string]*mdl.Relationship{}
+	for _, edge := range containerByKey["api"].Relationships {
+		edgeByKey[edge.Key] = edge
+	}
+	assert.Equal(t, "Relationship,Async", edgeByKey["pub"].Tags,
+		"Relationship base tag must be prefixed before Async")
+	assert.Equal(t, "Relationship,Audit", edgeByKey["audit"].Tags,
+		"inferred Async must not clobber an edge with an explicit custom RelationshipStyle")
+}

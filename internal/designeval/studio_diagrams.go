@@ -31,6 +31,9 @@ type (
 
 	// defaultDiagramRole pairs a Model element tag with Highbay's default light
 	// palette and C4 shape when the author did not supply a custom ElementStyle.
+	// In the browser UI, Highbay's light/dark CSS tokens theme the six standard
+	// C4 role colors while preserving shapes; standalone SVG exports use the
+	// Model style colors directly.
 	defaultDiagramRole struct {
 		tag        string
 		shape      mdl.ShapeKind
@@ -201,32 +204,48 @@ func PopulateStudioDiagramViews(snapshot *genhighbay.StudioSnapshot) error {
 	return nil
 }
 
-// applyDefaultDiagramStyles attaches semantic role tags where the authored
-// Model left them implicit (External systems, State stores, Event streams, and
-// Async relationships) and appends Highbay's default C4 shapes and palette for
-// any tag the author did not explicitly style. Existing author tags and styles
-// are preserved unchanged.
+// applyDefaultDiagramStyles prefixes required Model base tags when absent,
+// attaches semantic role tags where the authored Model left them implicit
+// (External systems, State stores, Event streams, and Async relationships), and
+// appends Highbay's default C4 shapes and palette for any tag the author did
+// not explicitly style. Existing author tags and custom styles stay last so
+// Model's last-tag-wins resolution preserves them; in the browser UI, Highbay's
+// light/dark CSS tokens theme colors on the six standard C4 tags while
+// standalone SVG exports use the Model style palette.
 func applyDefaultDiagramStyles(design *mdl.Design) bool {
 	changed := false
+	existingElements := map[string]bool{}
+	existingRelations := map[string]bool{}
+	if design.Views.Styles != nil {
+		for _, style := range design.Views.Styles.Elements {
+			if style != nil && style.Tag != "" {
+				existingElements[style.Tag] = true
+			}
+		}
+		for _, style := range design.Views.Styles.Relationships {
+			if style != nil && style.Tag != "" {
+				existingRelations[style.Tag] = true
+			}
+		}
+	}
 	enrichRelation := func(edge *mdl.Relationship) {
 		if edge == nil {
 			return
 		}
-		if ensureDiagramTag(&edge.Tags, "Relationship") {
+		if prefixDiagramTags(&edge.Tags, "Relationship") {
 			changed = true
 		}
 		isAsync := edge.InteractionStyle == mdl.InteractionAsynchronous ||
 			len(edge.Publishes) > 0 || len(edge.Subscribes) > 0 ||
 			len(edge.Dispatches) > 0 || len(edge.Processes) > 0
-		if isAsync && ensureDiagramTag(&edge.Tags, "Async") {
+		if isAsync &&
+			!hasAuthorStyledTag(edge.Tags, existingRelations, "Relationship") &&
+			ensureDiagramTag(&edge.Tags, "Async") {
 			changed = true
 		}
 	}
 	for _, person := range design.Model.People {
-		if ensureDiagramTag(&person.Tags, "Element") {
-			changed = true
-		}
-		if ensureDiagramTag(&person.Tags, "Person") {
+		if prefixDiagramTags(&person.Tags, "Element", "Person") {
 			changed = true
 		}
 		for _, edge := range person.Relationships {
@@ -234,27 +253,24 @@ func applyDefaultDiagramStyles(design *mdl.Design) bool {
 		}
 	}
 	for _, system := range design.Model.Systems {
-		if ensureDiagramTag(&system.Tags, "Element") {
+		if prefixDiagramTags(&system.Tags, "Element", "Software System") {
 			changed = true
 		}
-		if ensureDiagramTag(&system.Tags, "Software System") {
-			changed = true
-		}
-		if system.Location == mdl.LocationExternal && ensureDiagramTag(&system.Tags, "External") {
+		if system.Location == mdl.LocationExternal &&
+			!hasAuthorStyledTag(system.Tags, existingElements, "Element", "Software System") &&
+			ensureDiagramTag(&system.Tags, "External") {
 			changed = true
 		}
 		for _, edge := range system.Relationships {
 			enrichRelation(edge)
 		}
 		for _, container := range system.Containers {
-			if ensureDiagramTag(&container.Tags, "Element") {
-				changed = true
-			}
-			if ensureDiagramTag(&container.Tags, "Container") {
+			if prefixDiagramTags(&container.Tags, "Element", "Container") {
 				changed = true
 			}
 			if container.ServiceName == "" &&
-				!hasAnyDiagramTag(container.Tags, "State store", "Event stream", "External") {
+				!hasAnyDiagramTag(container.Tags, "State store", "Event stream", "External") &&
+				!hasAuthorStyledTag(container.Tags, existingElements, "Element", "Container") {
 				if matchesDiagramTokens(container.Technology, container.Name, eventStreamTokens) {
 					if ensureDiagramTag(&container.Tags, "Event stream") {
 						changed = true
@@ -278,12 +294,6 @@ func applyDefaultDiagramStyles(design *mdl.Design) bool {
 	if design.Views.Styles == nil {
 		design.Views.Styles = &mdl.Styles{}
 	}
-	existingElements := make(map[string]bool, len(design.Views.Styles.Elements))
-	for _, style := range design.Views.Styles.Elements {
-		if style != nil && style.Tag != "" {
-			existingElements[style.Tag] = true
-		}
-	}
 	for _, role := range defaultDiagramRoles {
 		if existingElements[role.tag] {
 			continue
@@ -297,12 +307,6 @@ func applyDefaultDiagramStyles(design *mdl.Design) bool {
 			Border:     mdl.BorderSolid,
 		})
 		changed = true
-	}
-	existingRelations := make(map[string]bool, len(design.Views.Styles.Relationships))
-	for _, style := range design.Views.Styles.Relationships {
-		if style != nil && style.Tag != "" {
-			existingRelations[style.Tag] = true
-		}
 	}
 	for _, rel := range defaultDiagramRelations {
 		if existingRelations[rel.tag] {
@@ -320,6 +324,45 @@ func applyDefaultDiagramStyles(design *mdl.Design) bool {
 		changed = true
 	}
 	return changed
+}
+
+// prefixDiagramTags prepends any missing base tags to a comma-separated Model
+// tag list so more specific role and author tags stay last (last-tag-wins).
+func prefixDiagramTags(tags *string, base ...string) bool {
+	var missing []string
+	for _, tag := range base {
+		if !hasAnyDiagramTag(*tags, tag) {
+			missing = append(missing, tag)
+		}
+	}
+	if len(missing) == 0 {
+		return false
+	}
+	prefix := strings.Join(missing, ",")
+	if strings.TrimSpace(*tags) == "" {
+		*tags = prefix
+		return true
+	}
+	*tags = prefix + "," + *tags
+	return true
+}
+
+// hasAuthorStyledTag reports whether tags contains any tag outside baseTags
+// that already has an explicit style declared by the author.
+func hasAuthorStyledTag(tags string, styled map[string]bool, baseTags ...string) bool {
+	if len(styled) == 0 {
+		return false
+	}
+	for part := range strings.SplitSeq(tags, ",") {
+		trimmed := strings.TrimSpace(part)
+		if trimmed == "" || slices.Contains(baseTags, trimmed) {
+			continue
+		}
+		if styled[trimmed] {
+			return true
+		}
+	}
+	return false
 }
 
 // ensureDiagramTag appends tag to a comma-separated Model tag list when absent.
