@@ -7,6 +7,7 @@ import type { Outcome } from "../transport";
 import type { Operations, StudioSnapshot } from "../types";
 import { Icon } from "./icon";
 import { Badge, Button, LinkButton } from "./primitives";
+import { isNarrowViewport, useNarrowViewport } from "./stage";
 import { WorkspaceLink } from "./workspace-bar";
 
 type ExportView = Operations["export_agreed_design_view"];
@@ -401,11 +402,7 @@ function DiagramSelectionCard({
   onMobileSheetChange?: (open: boolean) => void;
   onClear: () => void;
 }) {
-  const [narrow, setNarrow] = useState(() =>
-    typeof window !== "undefined" && typeof window.matchMedia === "function"
-      ? window.matchMedia("(max-width: 900px)").matches
-      : false,
-  );
+  const narrow = useNarrowViewport();
   const [mobileExpanded, setMobileExpanded] = useState(false);
   const panelRef = useRef<HTMLElement | null>(null);
   const showButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -417,15 +414,6 @@ function DiagramSelectionCard({
     openedFromShelfRef.current = false;
     onMobileSheetChange?.(false);
   }, [itemKey]);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mq = window.matchMedia("(max-width: 900px)");
-    const update = () => setNarrow(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
 
   useEffect(() => {
     onMobileSheetChange?.(narrow && mobileExpanded);
@@ -663,7 +651,7 @@ function DiagramSelectionCard({
 // picks the first non-overlapping corner ([right, left] x [top, bottom]) at a
 // 12px margin, or falls back to "below" when all four overlap the selected node.
 function placeDiagramCard(slot: HTMLDivElement, host: HTMLDivElement) {
-  if (typeof window === "undefined" || (typeof window.matchMedia === "function" && window.matchMedia("(max-width: 900px)").matches)) {
+  if (typeof window === "undefined" || isNarrowViewport()) {
     delete slot.dataset.placement;
     return;
   }

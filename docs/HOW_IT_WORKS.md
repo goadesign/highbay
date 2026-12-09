@@ -40,11 +40,11 @@ to 5 MiB. Select **Start designing**.
 
 Highbay saves your words and files and adds the change to **Designing**. In an
 empty folder or established Highbay project, it then contacts the Architect and
-starts one when needed. The change immediately shows the **Discover** stage,
-live team activity (`Architect is reading your request`), and a link to the
-**Architect terminal** alongside **Project channel**. If the project channel or
-Architect is unavailable, the page offers **Send to Architect** on the same
-saved request. A reopened tab can recover a request whose save reply was lost.
+starts one when needed. The change immediately opens **Discover**, showing live
+work updates as the Architect reads your request and reports checklist steps,
+alongside **Project channel**. If the project channel or Architect is
+unavailable, the page offers **Send to Architect** on the same saved request. A
+reopened tab can recover a request whose save reply was lost.
 
 ### Existing Go and Goa repositories
 
@@ -117,13 +117,16 @@ you follow the design. When the Architect posts its first outcomes, use the edit
 action beside an outcome to open an inline correction box beneath that row. The
 Architect continues drafting while the outcomes are visible. Open **Project
 channel** to read the agents' messages, pick or mention a recipient with `@`,
-or send a note with `Command+Enter` (`Ctrl+Enter`). The Architect receives a
-plain note. Use `@Skeptic` or `@Tester` to address that agent,
-`@Builder(billing-v2)` to address the Builder for that service, or `@all` to
-address the whole channel. A reply reaches the agent who wrote the message when
-they are still in the channel. Open **Agent terminals** to choose a terminal
-without leaving the workspace. The browser keeps your reading position as
-messages arrive and remembers unsent words for the project.
+or send a note with `Command+Enter` (`Ctrl+Enter`). From any workspace screen,
+press `Command+J` (`Ctrl+J`) to open quick messaging without opening the full
+dock. The Architect receives a plain note. Use `@Skeptic` or `@Tester` to
+address that agent, `@Builder(billing-v2)` to address the Builder for that
+service, or `@all` to address the whole channel. Clicking an agent's name
+focuses its latest message in **Project channel**; open **Agents** and choose
+**Terminals** when you want direct terminal access. A reply reaches the agent
+who wrote the message when they are still in the channel. The browser keeps
+your reading position as messages arrive, shows when your note is sent, read,
+or answered, and remembers unsent words for the project.
 
 You can also give the Architect a new request directly in a coding session
 with `/highbay` or `$highbay`. The Architect saves your words through Highbay
@@ -190,18 +193,31 @@ if a notification recipient has muted a channel, should an escalation
 still reach them? The Architect ties the Decision to the flow or step it
 affects and records the alternatives the design can represent.
 
+When a proposal has open Decisions, the **Design** overview shows them inline
+in one stepper so you can move through questions, pick options or enter a
+custom answer, and submit one choice or all staged answers together. Select
+**Preview on architecture** on an option to see its structural changes on the
+diagram before submitting.
+
 The Skeptic independently checks the evaluated design for missed outcomes,
-failure modes, trust boundaries, and choices that need an answer. If the
-Skeptic finds a defect, the Architect repairs it and the Skeptic checks
-the repair on the current proposal. You can agree early while the review
-runs if all other checks pass. A filed defect still blocks Agreement.
-When the Skeptic identifies a choice only you can make, the Architect
-links a Decision for you to answer. After Highbay accepts a review or recheck,
-the Skeptic posts a short outcome in Project channel when connected. Read the
-proposal for the detailed findings and available actions. See
-[the agreement gate](REFERENCE.md#agreement-gate).
+failure modes, trust boundaries, and choices that need an answer. The
+**Independent review** summary card reports the review status and opens the
+full findings in **Open review record**. If the Skeptic finds a defect, the
+Architect repairs it and the Skeptic checks the repair on the current proposal.
+You can agree early while the review runs if all other checks pass. A filed
+defect still blocks Agreement. When the Skeptic identifies a choice only you
+can make, the Architect links a Decision for you to answer. After Highbay
+accepts a review or recheck, the Skeptic posts a short outcome in Project
+channel when connected. See [the agreement gate](REFERENCE.md#agreement-gate).
 
 ### Agreeing
+
+Switch between **Overview**, **Architecture**, **Contracts**, **Goa source**,
+**Design doc**, and **Before and after** (when an earlier agreed revision
+exists) inside the Design studio to review the same revision without losing
+your place. For example, a method exposed over HTTP and gRPC has a separate
+contract for each transport, and **Architecture** lets you zoom, search for a
+service, inspect details, or jump directly to **Source**.
 
 Open **Walk the design** on a ready proposal to rehearse its flows. Choose a
 case to see the expected outcome, the steps that run together, and the steps
@@ -209,14 +225,12 @@ that wait for them. A named branch is readable even when the Architect has
 written no example for it. You can send a correction from the case and
 continue reading. Use **Agree and build** when you want to start.
 
-Open **Inspect** to read the architecture, service contracts, and design
-document for the revision you are reading. For example, a method exposed over
-HTTP and gRPC has a separate contract for each transport. Use **Download SVG**
-to export the selected diagram from an agreement, including an earlier
-agreement. Architecture exports use that revision's saved arrangement.
-Once the system has merged, **Design** on the project page opens the merged version. In its
-architecture view, **Arrange layout** lets you move items. **Save layout**
-writes the arrangement to `diagram/layout.json` when the working tree is clean.
+Use **Download SVG** to export the selected diagram from an agreement,
+including an earlier agreement. Architecture exports use that revision's saved
+arrangement. Once the system has merged, **Design** on the project page opens
+the merged version. In its architecture view, **Arrange layout** lets you move
+items. **Save layout** writes the arrangement to `diagram/layout.json` when the
+working tree is clean.
 
 Agreement applies to one exact proposal and its answers. If the Architect
 changes an agreed design, the new proposal waits alongside the agreed
@@ -225,11 +239,12 @@ the commitment you chose on the proposal you read. It carries forward when
 the same commitment is available and the new design passes its checks. If
 the commitment changes, you choose again.
 
-Open a question from **Needs you** to see the proposal it came from. If the
-proposal changes while you are answering, Highbay keeps your draft so you can
-read the latest proposal before submitting. **Skip for now** leaves the
-question open so you can come back to it. On a ready proposal, **Change** beside
-**Agree and build** shows who will start and their launch choices.
+Open a question from **Needs you** to jump straight to that Decision in the
+proposal it came from. If the proposal changes while you are answering,
+Highbay keeps your draft so you can read the latest proposal before submitting.
+**Skip for now** leaves the question open so you can come back to it. On a
+ready proposal, **Change** beside **Agree and build** shows who will start and
+their launch choices.
 
 The [change operations](REFERENCE.md#changes) describe how the user and
 agents read or act on each revision.
@@ -303,12 +318,16 @@ result is a separate operator action.
 ## When an agent needs you
 
 Open **Needs you** to find proposals to review, unanswered questions, agent
-requests, and passing verifications. Open **Agents** to find Project channel,
-Terminals, and Models. Select an agent in the channel to see its terminal.
-An attached terminal opens read-only. Reply in the window where you started it.
-Use Models to save a choice for the next start or restart an eligible managed
-agent. To limit parallel work on a new build, set **Max parallel Builders**
-in Models.
+requests, and passing verifications. While agents work, live progress cards at
+the top of the stage show their current step checklist and surface a direct
+action whenever an agent is blocked waiting for terminal input. Open **Agents**
+to find Project channel, Terminals, and Models, or press `Command+J` (`Ctrl+J`)
+from any view to send a quick message. Selecting an agent focuses its latest
+message in **Project channel**; use **Terminals** under **Agents** (or the
+attention banner when an agent needs input) to open its terminal. An attached
+terminal opens read-only. Reply in the window where you started it. Use Models
+to save a choice for the next start or restart an eligible managed agent. To
+limit parallel work on a new build, set **Max parallel Builders** in Models.
 
 ## Workspace help
 

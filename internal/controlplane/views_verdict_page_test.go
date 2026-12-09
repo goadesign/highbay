@@ -91,6 +91,89 @@ func (fixture earlyReviewPageFixture) ListTargetVerifications(
 	}, nil
 }
 
+// failedCurrentVerificationFixture supplies an active build whose current run
+// failed on the same candidate commit as an earlier passed run.
+type failedCurrentVerificationFixture struct {
+	*ControlPlane
+	build buildFile
+}
+
+// GetWorkspace projects the open build with a current failed latest verification run.
+func (fixture failedCurrentVerificationFixture) GetWorkspace(
+	ctx context.Context,
+) (*genhighbay.WorkspaceOverview, error) {
+	overview, err := fixture.ControlPlane.GetWorkspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	principal, _ := PrincipalFromContext(ctx)
+	fixture.mu.RLock()
+	record, err := fixture.ownedCard(principal, fixture.build.ChangeID)
+	fixture.mu.RUnlock()
+	if err != nil {
+		return nil, err
+	}
+	held := heldBuild{file: fixture.build, record: record, inForce: buildInForce(fixture.build, record)}
+	view, err := startedBuild(held, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
+	if err != nil {
+		return nil, err
+	}
+	open := &genhighbay.OpenBuildSummary{
+		ChangeID: record.card.ChangeID, RequestRevision: view.RequestRevision, StartedAt: view.StartedAt,
+	}
+	target, summaries := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, record.card.Summary, "main")
+	target.LatestRun = &genhighbay.VerificationRunSummary{
+		RunID: "failed-build", State: "failed", InputsCurrent: true, AcceptedAt: open.StartedAt,
+	}
+	checked, total := 1, 1
+	addWorkspaceBuild(overview, record.card.Summary, open, &projectChanges{held: view, target: target})
+	overview.OpenBuild.CheckedSlices, overview.OpenBuild.TotalSlices = &checked, &total
+	overview.AgreementSummaries = summaries
+	return overview, nil
+}
+
+// ReviewVerification returns either the current failed run or the earlier passed run on the same commit.
+func (fixture failedCurrentVerificationFixture) ReviewVerification(
+	ctx context.Context, payload *genhighbay.ReviewVerificationPayload,
+) (*genhighbay.VerificationReviewResult, error) {
+	if payload.RunID != "failed-build" && payload.RunID != "passed-build" {
+		return nil, genhighbay.MakeNotFound(errors.New("The selected run does not exist."))
+	}
+	card, err := fixture.ControlPlane.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: fixture.build.ChangeID})
+	if err != nil {
+		return nil, err
+	}
+	progress, agreements := viewsBuildTargetFixture(card.ChangeID, fixture.build.RequestRevision, card.Summary, "main")
+	passed := payload.RunID == "passed-build"
+	result := pageVerification(payload.RunID, progress.Target.ID, agreements, passed)
+	result.InputsCurrent = payload.RunID == "failed-build"
+	return result, nil
+}
+
+// ListTargetVerifications lists the current failed run first and the earlier passed run second.
+func (fixture failedCurrentVerificationFixture) ListTargetVerifications(
+	ctx context.Context, payload *genhighbay.ListTargetVerificationsPayload,
+) (*genhighbay.BuildVerificationList, error) {
+	if payload.TargetID != genhighbay.BuildTargetID(strings.Repeat("a", 32)) {
+		return nil, genhighbay.MakeNotFound(errors.New("The selected build does not exist."))
+	}
+	failedRun, err := fixture.ReviewVerification(ctx, &genhighbay.ReviewVerificationPayload{RunID: "failed-build"})
+	if err != nil {
+		return nil, err
+	}
+	passedRun, err := fixture.ReviewVerification(ctx, &genhighbay.ReviewVerificationPayload{RunID: "passed-build"})
+	if err != nil {
+		return nil, err
+	}
+	return &genhighbay.BuildVerificationList{
+		CurrentTargetID: &failedRun.TargetID,
+		Runs: []*genhighbay.VerificationRun{
+			pageRunSummary(failedRun),
+			pageRunSummary(passedRun),
+		},
+	}, nil
+}
+
 // TestViewsPageShowsReviewAfterAgreement reads the same verdict before and
 // after the Skeptic reports, including a completed review with no findings.
 func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
@@ -215,4 +298,55 @@ page.close();
 `)
 		})
 	}
+}
+
+// TestViewsPageFailedCurrentVerificationShowsTruthfulLabels proves that a
+// current failing verification surfaces "Verification failed" on Build and
+// stops earlier-run evidence from promising "Approve and merge" on Validate.
+func TestViewsPageFailedCurrentVerificationShowsTruthfulLabels(t *testing.T) {
+	t.Parallel()
+	cp, _, agreed := agreementBeforeReviewFixture(t, pageOwner)
+	ps := startPageServer(t, failedCurrentVerificationFixture{
+		ControlPlane: cp,
+		build: buildFile{
+			ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision,
+			StartedAt: time.Now().UTC(), Number: 1,
+		},
+	})
+	runPageScript(t, ps, map[string]any{"change": agreed.ChangeID}, `
+const page = await openPage(origin, { link: input.link });
+await until(() => page.$(".project-build-progress") !== null, "Project page did not show the active build");
+expect(page.text(".project-build-progress") === "Verification failed",
+  "Project page In the build progress must report Verification failed, got: " + page.text(".project-build-progress"));
+const openBuild = page.$$("main a").find((link) => link.textContent.includes("Open build"));
+expect(openBuild !== undefined, "Project page lost the Open build link");
+openBuild.click();
+await until(() => page.$('main[data-view="build"]') && page.text("main h1") === "Verification failed",
+  "Build did not report Verification failed when the current verification run failed, got: " + page.text("main h1"));
+const reviewLink = page.$$("main a").find((link) => link.textContent.trim() === "Review result");
+expect(reviewLink !== undefined, "Build lost the Review result link for the failed run");
+reviewLink.click();
+await until(() => page.$('main[data-view="verdict"]') && page.text("main h1") === "1 test failed",
+  "Review result did not open the failed verification result");
+expect(!page.$$("main button").some((btn) => btn.textContent.includes("Approve and merge")),
+  "a failed verdict must not expose Approve and merge");
+const evidenceLink = page.$$("main a").find((link) => link.textContent.includes("See verification evidence"));
+expect(evidenceLink !== undefined, "failed verdict lost the See verification evidence link");
+evidenceLink.click();
+await until(() => page.$('main[data-view="verification-evidence"]'), "evidence view did not open");
+page.win.history.pushState(null, "", "/views?change=" + input.change + "&verdict=failed-build&view=evidence&run=passed-build");
+page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
+await until(() => page.$(".verdict-current-banner") !== null, "earlier passed run banner did not appear");
+const banner = page.text(".verdict-current-banner");
+expect(banner.includes("Earlier verification run — the current check on this build did not pass."),
+  "earlier-run banner did not truthfully report that the current check failed: " + banner);
+expect(!banner.includes("Approve and merge"),
+  "earlier-run banner falsely promised Approve and merge while the current check failed: " + banner);
+const openCurrent = page.$(".verdict-current-banner a");
+expect(openCurrent !== null, "earlier-run banner lost Open current result link");
+openCurrent.click();
+await until(() => page.$('main[data-view="verdict"]') && page.text("main h1") === "1 test failed",
+  "Open current result did not return to the current failed verdict");
+page.close();
+`)
 }

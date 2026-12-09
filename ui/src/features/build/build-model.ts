@@ -89,14 +89,21 @@ export function buildPreparationSteps(target: BuildTargetProgress): readonly Bui
   }));
 }
 
-// buildHeading describes saved preparation and pause before reporting checked services.
+// buildHeading describes saved preparation, pause, and current verification results
+// before reporting checked services so Build, Project, and Needs you share one headline.
 export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgress): string {
+  const latestRun = target.latest_run;
+  if (latestRun?.inputs_current && latestRun.state === "passed") return "Verification passed";
   if (target.paused) return "Build paused";
   if (target.setup.progress.state === "preparing") {
     return preparingHeadings[target.setup.progress.step];
   }
   if (target.setup.progress.state === "stopped") return "Build setup stopped";
-  if (target.latest_run?.state === "running") return "Running tests against the assembled build";
+  if (latestRun?.state === "running") return "Running tests against the assembled build";
+  if (latestRun?.inputs_current) {
+    if (latestRun.state === "failed") return "Verification failed";
+    if (latestRun.state === "not_completed") return "Verification did not finish";
+  }
   if (open.total_slices === undefined || open.checked_slices === undefined) return "Build in progress";
   if (open.total_slices === 1) return open.checked_slices === 1 ? "Service checked" : "Building the service";
   return `${open.checked_slices} of ${open.total_slices} services checked`;

@@ -3473,8 +3473,9 @@ type ReportDesignUpdateAttentionPayload struct {
 // ReportProgressPayload is the payload type of the highbay service
 // report_progress method.
 type ReportProgressPayload struct {
-	// Optional saved change identifier this work belongs to. Must identify a real
-	// Change Card (and for build workers, a change included in the active build).
+	// Optional saved change identifier this work belongs to. Must identify a saved
+	// Change Card or brief owned by this caller (and for build workers, a change
+	// included in the active build).
 	ChangeID *string
 	// Current high-level work phase.
 	Stage string

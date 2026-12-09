@@ -488,6 +488,7 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
 .live-team-pip {
   inline-size: 7px;
   block-size: 7px;
+  margin-block-start: 5px;
   flex: none;
   border-radius: 50%;
   background: var(--pip-live);
@@ -501,6 +502,10 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
 }
 
 .live-team-status {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  flex: 1 1 140px;
   min-inline-size: 0;
   color: var(--muted);
 }

@@ -4534,3 +4534,236 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     mobileDiagramHtml.includes(">Show details<"),
     "DesignDiagram renders <900px mobile selection shelf for the selected service");
 });
+
+test("Wave 5C: truthful failed-current Build heading, Validate history banner, and non-repetitive Discover footer", () => {
+  const entry = `
+    export { buildHeading } from "./src/features/build/build-model.ts";
+    export { earlierRunBannerText } from "./src/features/verdict/verification-model.ts";
+    export { VerificationEvidenceView } from "./src/features/verdict/verification-evidence.tsx";
+    export { BriefView } from "./src/features/brief/brief-view.tsx";
+    export { default as React } from "react";
+    export { renderToStaticMarkup } from "react-dom/server";
+  `;
+  const built = buildSync({
+    stdin: { contents: entry, resolveDir: dirname, loader: "tsx", sourcefile: "wave5c-test.tsx" },
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "react-dom/server", "@goadesign/model-viewer", "@xterm/xterm", "@xterm/addon-fit"],
+  });
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const testRequire = (id) => {
+    if (id === "@goadesign/model-viewer") return { ModelViewer: () => null };
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return localRequire(id);
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: testRequire,
+    console,
+    URL,
+    URLSearchParams,
+    Intl,
+  });
+  const { buildHeading, earlierRunBannerText, VerificationEvidenceView, BriefView, React, renderToStaticMarkup } = module.exports;
+  const buildModel = { buildHeading };
+  const verificationModel = { earlierRunBannerText };
+  const evidenceMod = { VerificationEvidenceView };
+  const briefMod = { BriefView };
+
+  const baseOpen = {
+    change_id: "chg-1",
+    request_revision: "a".repeat(64),
+    started_at: "2026-12-09T18:00:00Z",
+    checked_slices: 1,
+    total_slices: 1,
+  };
+  const makeTarget = (latestRun, paused = false) => ({
+    target: { id: "t".repeat(32), agreements: [{ change_id: "chg-1", request_revision: "a".repeat(64) }], project_commit: "1".repeat(40) },
+    paused,
+    setup: { progress: { state: "ready" } },
+    running_attached_workers: [],
+    unavailable_workers: [],
+    latest_run: latestRun,
+  });
+
+  // 1. buildHeading owns current verification outcomes without contradicting Review result.
+  assert.equal(
+    buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r1", state: "passed", inputs_current: true, accepted_at: "2026-12-09T18:05:00Z" })),
+    "Verification passed",
+  );
+  assert.equal(
+    buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r2", state: "failed", inputs_current: true, accepted_at: "2026-12-09T18:06:00Z" })),
+    "Verification failed",
+  );
+  assert.equal(
+    buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r3", state: "not_completed", inputs_current: true, accepted_at: "2026-12-09T18:07:00Z" })),
+    "Verification did not finish",
+  );
+  assert.equal(
+    buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r4", state: "failed", inputs_current: false, accepted_at: "2026-12-09T18:07:00Z" })),
+    "Service checked",
+    "stale failed run falls back to service check progress",
+  );
+  assert.equal(
+    buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r5", state: "failed", inputs_current: true, accepted_at: "2026-12-09T18:07:00Z" }, true)),
+    "Build paused",
+    "paused build takes precedence over failed run heading",
+  );
+  assert.equal(
+    buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r6", state: "running", inputs_current: true, accepted_at: "2026-12-09T18:08:00Z" })),
+    "Running tests against the assembled build",
+  );
+
+  // 2. earlierRunBannerText and VerificationEvidenceView never promise Approve and merge unless current run passed on current inputs.
+  const makeRun = (runID, commit, inputsCurrent, state) => ({
+    run_id: runID,
+    change_id: "chg-1",
+    request_revision: "a".repeat(64),
+    target_id: "t".repeat(32),
+    agreements: [{ change_id: "chg-1", request_revision: "a".repeat(64), summary: "Apply refund limit" }],
+    accepted_at: "2026-12-09T18:00:00Z",
+    candidate_commit: commit,
+    suite_commit: "d".repeat(40),
+    inputs_current: inputsCurrent,
+    test_source: { source: "evaluator" },
+    state,
+  });
+  const completedState = (passed) => ({
+    type: "completed",
+    value: {
+      suite_id: "refund-tests",
+      environment: "simulated devices",
+      report: {
+        report_digest: "e".repeat(64),
+        passed,
+        counts: { required: 1, passed: passed ? 1 : 0, failed: passed ? 0 : 1 },
+        scenarios: [{ id: "refund_limit", outcome: passed ? "passed" : "failed" }],
+      },
+    },
+  });
+  const earlierPass = makeRun("passed-old", "c".repeat(40), false, completedState(true));
+  const currentFailSameCommit = makeRun("failed-now", "c".repeat(40), true, completedState(false));
+  const currentFailNewCommit = makeRun("failed-new", "9".repeat(40), true, completedState(false));
+  const currentPassSameCommit = makeRun("passed-now", "c".repeat(40), true, completedState(true));
+  const currentPassStale = makeRun("passed-stale", "c".repeat(40), false, completedState(true));
+  const currentIncomplete = makeRun("incomplete-now", "c".repeat(40), true, {
+    type: "not_completed", value: { summary: "Candidate failed to start." },
+  });
+  const currentRunning = makeRun("running-now", "c".repeat(40), true, {
+    type: "running", value: { started_at: "2026-12-09T18:10:00Z" },
+  });
+
+  const failedSameMsg = verificationModel.earlierRunBannerText(earlierPass, currentFailSameCommit);
+  assert.equal(failedSameMsg.includes("Approve and merge"), false, "failed current run must never promise Approve and merge");
+  assert.ok(failedSameMsg.includes("did not pass"), "failed current run states that the current check did not pass");
+  assert.ok(verificationModel.earlierRunBannerText(earlierPass, currentFailNewCommit).includes("outdated commit") &&
+    verificationModel.earlierRunBannerText(earlierPass, currentFailNewCommit).includes("did not pass"));
+  assert.ok(verificationModel.earlierRunBannerText(earlierPass, currentPassSameCommit).includes("Approve and merge"));
+  assert.equal(verificationModel.earlierRunBannerText(earlierPass, currentPassStale).includes("Approve and merge"), false);
+  assert.ok(verificationModel.earlierRunBannerText(earlierPass, currentIncomplete).includes("did not finish"));
+  assert.ok(verificationModel.earlierRunBannerText(earlierPass, currentRunning).includes("newer check is running"));
+  assert.ok(verificationModel.earlierRunBannerText(earlierPass, undefined).includes("latest build check"));
+
+  const evidenceHtml = renderToStaticMarkup(React.createElement(evidenceMod.VerificationEvidenceView, {
+    address: { kind: "verdict", id: "chg-1", runID: "passed-old", evidence: { kind: "runs", runID: "passed-old" } },
+    result: {
+      ...earlierPass,
+      review: {
+        story_context: { state: "not_recorded" },
+        test_coverage: { state: "not_recorded" },
+        binary_digests: [],
+        approval: { state: "blocked", reason: "Earlier run." },
+      },
+    },
+    history: { current_target_id: "t".repeat(32), runs: [currentFailSameCommit, earlierPass] },
+    currentResult: { kind: "verdict", id: "chg-1", runID: "failed-now" },
+    onNavigate: () => {},
+    pending: false,
+  }));
+  assert.equal(evidenceHtml.includes("Approve and merge"), false,
+    "VerificationEvidenceView omits Approve and merge claim when current build run failed");
+  assert.ok(evidenceHtml.includes("the current check on this build did not pass"),
+    "VerificationEvidenceView explains that the current build check did not pass");
+
+  // 3. Discover brief view avoids repeating "Reading the brief" directly under "Architect is reading your request".
+  const briefTeamReading = {
+    team: "demo",
+    channel: "#team",
+    chorus_status: "connected",
+    max_parallel_builders: 1,
+    saved_choices: {},
+    dismissed_notices: [],
+    recent_messages: [],
+    roles: [{
+      role: "guide",
+      handle: "guide-1",
+      has_terminal: true,
+      terminal_managed: true,
+      state: "waiting",
+      attention: "none",
+      assignment: "no_work",
+      active_change_id: "chg-1",
+      activity: "Reading the brief",
+    }],
+  };
+  const briefRecord = {
+    change_id: "chg-1",
+    brief: "Show warehouse parcels arriving today.",
+    attachments: [],
+    architect_read_at: "2026-12-09T18:00:00Z",
+    action: "none",
+    delivery: { state: "sent", commit: "a".repeat(40) },
+  };
+  const readingHtml = renderToStaticMarkup(React.createElement(briefMod.BriefView, {
+    brief: briefRecord,
+    team: briefTeamReading,
+    messages: [],
+    disabled: false,
+    sending: false,
+    message: null,
+    startingSaved: false,
+    startSavedMessage: null,
+    activeNote: null,
+    sendingNote: false,
+    onSend: () => {},
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+    onToggleChannel: () => {},
+  }));
+  assert.ok(readingHtml.includes("<h1>Architect is reading your request</h1>"));
+  assert.equal(readingHtml.includes("Reading the brief"), false,
+    "Discover channel footer must not repeat 'Reading the brief' under 'Architect is reading your request'");
+  assert.ok(readingHtml.includes('<div class="live-team-status"><span class="live-team-pip" aria-hidden="true"></span><span>Mapping outcomes…</span></div>'),
+    "Discover channel footer keeps the activity dot attached inside .live-team-status with compact 'Mapping outcomes…' copy");
+
+  const definingHtml = renderToStaticMarkup(React.createElement(briefMod.BriefView, {
+    brief: briefRecord,
+    team: {
+      ...briefTeamReading,
+      roles: [{ ...briefTeamReading.roles[0], activity: "Defining outcomes" }],
+    },
+    messages: [],
+    disabled: false,
+    sending: false,
+    message: null,
+    startingSaved: false,
+    startSavedMessage: null,
+    activeNote: null,
+    sendingNote: false,
+    onSend: () => {},
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+    onToggleChannel: () => {},
+  }));
+  assert.ok(definingHtml.includes("Architect · Defining outcomes"),
+    "Discover channel footer still renders distinct observed activity steps");
+});
