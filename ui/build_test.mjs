@@ -5105,3 +5105,159 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
   }));
   assert.ok(fallbackSplitHtml.includes('aria-valuenow="44"'));
 });
+
+test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa source scrolls matches into upper viewport", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+
+  // 1. ?change=<id>&stage=discover round-trips cleanly and overrides Build / Design stages.
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  const { addressFromURL, workspaceURL } = bundleModule("src/domain/journey.ts");
+  const discoverAddr = { kind: "change", id: "chg-orders", discover: true };
+  assert.equal(workspaceURL(discoverAddr), "/views?change=chg-orders&stage=discover");
+  assert.deepEqual(plain(addressFromURL("?change=chg-orders&stage=discover")), discoverAddr);
+
+  const { showsOpenBuild, stageScrollKey, workspaceStageAddressesFor, workspaceStageFor } = bundleModule("src/workspace-route.ts");
+  const openBuild = {
+    change_id: "chg-orders",
+    request_revision: "rev-2",
+    target_progress: {
+      target: { id: "tgt-1", agreements: [{ change_id: "chg-orders", request_revision: "rev-2" }] },
+      latest_run: { run_id: "run-9", state: "passed" },
+    },
+  };
+  assert.equal(showsOpenBuild(discoverAddr, openBuild), false, "revisiting Discover must not stay stuck on Build");
+  assert.equal(workspaceStageFor(discoverAddr, {
+    showBuild: false, hasRefusedStart: false, hasSelectedDesign: true, projectHasChanges: true,
+  }), "Discover");
+  assert.equal(stageScrollKey(discoverAddr, "Discover", false), "discover:chg-orders");
+
+  // 2. Stage links expose only reachable stages and jump directly between them.
+  const buildLinks = workspaceStageAddressesFor({ kind: "change", id: "chg-orders" }, {
+    showBuild: true,
+    openBuild,
+    waiting: [],
+    selectedDesignRevision: "rev-2",
+    verdict: null,
+    buildAddress: { kind: "change", id: "chg-orders" },
+    buildVerdict: { kind: "verdict", id: "chg-orders", runID: "run-9" },
+  });
+  assert.deepEqual(plain(buildLinks.Discover), { kind: "change", id: "chg-orders", discover: true });
+  assert.deepEqual(plain(buildLinks.Design), {
+    kind: "change", id: "chg-orders", proposal: { revision: "rev-2", saved: true, design: { kind: "overview" } },
+  });
+  assert.deepEqual(plain(buildLinks.Build), { kind: "change", id: "chg-orders" });
+  assert.deepEqual(plain(buildLinks.Validate), { kind: "verdict", id: "chg-orders", runID: "run-9" });
+
+  // Before a build or verdict exists, only Discover and Design are clickable.
+  const designOnlyLinks = workspaceStageAddressesFor({ kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } }, {
+    showBuild: false,
+    openBuild: undefined,
+    waiting: [],
+    selectedDesignRevision: "rev-1",
+    verdict: null,
+    buildAddress: { kind: "build" },
+  });
+  assert.deepEqual(plain(designOnlyLinks.Discover), { kind: "change", id: "chg-orders", discover: true });
+  assert.deepEqual(plain(designOnlyLinks.Design), { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } });
+  assert.equal(designOnlyLinks.Build, undefined);
+  assert.equal(designOnlyLinks.Validate, undefined);
+
+  // 3. WorkspaceBar renders clickable stage links and removes the Inspect link.
+  const { WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
+  const barHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
+    project: "Commerce",
+    subject: "Add checkout",
+    reviewCount: 0,
+    statusUnknown: false,
+    disconnected: false,
+    address: { kind: "change", id: "chg-orders" },
+    stage: "Build",
+    stageAddresses: buildLinks,
+    showAgents: false,
+    agentsOpen: false,
+    onAgents: () => {},
+    onNavigate: () => {},
+    onNewChange: () => {},
+    onSupport: () => {},
+    onReference: () => {},
+  }));
+  assert.ok(!barHtml.includes(">Inspect<"), "top bar no longer renders the separate Inspect link");
+  assert.ok(barHtml.includes('href="/views?change=chg-orders&amp;stage=discover"'), "Discover stage is clickable");
+  assert.ok(barHtml.includes('href="/views?change=chg-orders&amp;revision=rev-2&amp;version=saved&amp;view=overview"'), "Design stage is clickable");
+  assert.ok(barHtml.includes('href="/views?change=chg-orders"'), "Build stage is clickable");
+  assert.ok(barHtml.includes('href="/views?change=chg-orders&amp;verdict=run-9"'), "Validate stage is clickable");
+  assert.ok(barHtml.includes('data-current="true"') && barHtml.includes('aria-current="step"'), "current stage keeps semantic current markers");
+
+  // Unreachable stages render as inert text rather than links.
+  const designBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
+    project: "Commerce",
+    subject: "Add checkout",
+    reviewCount: 0,
+    statusUnknown: false,
+    disconnected: false,
+    address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
+    stage: "Design",
+    stageAddresses: designOnlyLinks,
+    showAgents: false,
+    agentsOpen: false,
+    onAgents: () => {},
+    onNavigate: () => {},
+    onNewChange: () => {},
+    onSupport: () => {},
+    onReference: () => {},
+  }));
+  assert.ok(designBarHtml.includes("<li>Build</li>") && designBarHtml.includes("<li>Validate</li>"),
+    "unreachable future stages stay non-clickable text");
+
+  // 4. Goa source scroll places jumped lines near the upper quarter of the code pane, not the bottom edge.
+  const { scrollSourceLineIntoUpperView } = bundleModule("src/features/inspect/source-view.tsx");
+  const container = {
+    scrollTop: 0,
+    scrollLeft: 0,
+    scrollHeight: 2400,
+    clientHeight: 500,
+    scrollWidth: 1400,
+    clientWidth: 600,
+    getBoundingClientRect: () => ({ top: 100, left: 40, right: 640, bottom: 600, width: 600, height: 500 }),
+  };
+  const line = {
+    getBoundingClientRect: () => ({ top: 900, left: 40, right: 640, bottom: 922, width: 600, height: 22 }),
+    scrollIntoView: () => { throw new Error("should scroll container directly rather than nearest"); },
+  };
+  const token = {
+    getBoundingClientRect: () => ({ top: 900, left: 820, right: 900, bottom: 922, width: 80, height: 22 }),
+  };
+  scrollSourceLineIntoUpperView(container, line, token);
+  // Line starts 800px below container top; upper-quarter inset (22% of 500 = 110px) scrolls to 690px.
+  assert.equal(container.scrollTop, 690, "jumped source line should sit ~22% down from the top of the code pane");
+  assert.ok(container.scrollLeft >= 600, "off-screen selected token should scroll horizontally into view");
+});

@@ -24,9 +24,10 @@ import { WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./wor
 import {
   addressForBuildTarget, agreementRowFor, browserLink, browserPause, clearProposalRevisionDrafts,
   confirmationFor, followProposal, hasMissingAgreementTitle, hasUnsentProposalDraft,
-  inspectAddressFor, proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer,
-  resetWorkspaceScroll, saveStoredValue, showsOpenBuild, stageScrollKey,
-  submittedBatchDecisionKeys, unsentProposalDraftText, verdictAt, workspaceStageFor,
+  proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer,
+  resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor, showsOpenBuild, stageScrollKey,
+  submittedBatchDecisionKeys, unsentProposalDraftText, verdictAt,
+  workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
@@ -306,6 +307,11 @@ export function bootstrapViewsPage() {
           subjectError = proposal.message;
         } else if (proposal === null) {
           selected = { brief: briefRead.result };
+          subjectError = null;
+        } else if (current.discover === true) {
+          const card = proposal.result;
+          documentDrafts.observe(card.change_id, card.design_updates?.items ?? []);
+          selected = { brief: briefRead.result, card };
           subjectError = null;
         } else {
           const card = proposal.result;
@@ -765,16 +771,13 @@ export function bootstrapViewsPage() {
           agreed={agreedSubject}
           address={address}
           stage={stage}
+          stageAddresses={workspaceStageAddressesFor(address, {
+            showBuild, openBuild, waiting: workspace.waiting, verdict, buildAddress, buildVerdict,
+            selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_proposals, current),
+          })}
           showAgents={projectHasChanges || hasActiveAgent || agents.state.open || unansweredYouMessage !== undefined || hasBlockedRole}
           agentsAttention={unansweredYouMessage !== undefined || hasBlockedRole}
           activeFaces={activeCrewFaces(team.roles)}
-          inspectAddress={inspectAddressFor(address, {
-            showBuild,
-            openBuild,
-            selectedDesignRevision: selected?.design?.revision.request_revision,
-            verdict,
-            hasMergedChanges: workspace.merged.length > 0,
-          })}
           buildStatus={latestRun?.state === "running" ? "Verifying" :
             building && (latestRun?.state !== "passed" || !latestRun.inputs_current) ? activeBuildLabel : undefined}
           statusUnknown={unreadable.length > 0}

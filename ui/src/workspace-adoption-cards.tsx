@@ -153,6 +153,7 @@ export function WorkspaceAdoptionCards({
 
 export interface WorkspaceBriefStageProps {
   brief: SubmittedBrief;
+  designAddress?: WorkspaceAddress;
   workspaceAdoption: WorkspaceAdoption | undefined;
   testRepair: TestRepair | undefined;
   migration: RepositoryMigration | undefined;
@@ -195,7 +196,7 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief, workspaceAdoption, testRepair, migration, team, messages, adoption,
+  brief, designAddress, workspaceAdoption, testRepair, migration, team, messages, adoption,
   disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   agentsChannelOpen, onChangeSavedService, onChangeSavedStrategy,
@@ -252,6 +253,8 @@ export function WorkspaceBriefStage({
     <BriefView
       key={changeID}
       brief={brief}
+      designAddress={designAddress}
+      onNavigate={onNavigate}
       adoption={workspaceAdoption}
       testRepair={testRepair}
       migration={migrationForBrief}

@@ -8,6 +8,8 @@ import type { CrewFace } from "../domain/roles";
 
 const stages = ["Discover", "Design", "Build", "Validate"] as const;
 
+export type WorkspaceBarStage = typeof stages[number];
+
 export interface WorkspaceBarProps {
   project: string;
   subject?: string;
@@ -16,7 +18,8 @@ export interface WorkspaceBarProps {
   statusUnknown: boolean;
   disconnected: boolean;
   address: WorkspaceAddress;
-  stage?: typeof stages[number];
+  stage?: WorkspaceBarStage;
+  stageAddresses?: Partial<Record<WorkspaceBarStage, WorkspaceAddress>>;
   buildStatus?: string;
   onPauseBuild?: () => void;
   pauseBuildDisabled?: boolean;
@@ -24,7 +27,6 @@ export interface WorkspaceBarProps {
   showAgents: boolean;
   agentsAttention?: boolean;
   activeFaces?: readonly CrewFace[];
-  inspectAddress?: WorkspaceAddress;
   agentsOpen: boolean;
   onAgents: () => void;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -34,8 +36,8 @@ export interface WorkspaceBarProps {
 }
 
 export function WorkspaceBar({
-  project, subject, agreed, reviewCount, statusUnknown, disconnected, address, stage, buildStatus, onPauseBuild, pauseBuildDisabled, pausedBuild,
-  showAgents, agentsAttention, activeFaces = [], inspectAddress, agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
+  project, subject, agreed, reviewCount, statusUnknown, disconnected, address, stage, stageAddresses, buildStatus, onPauseBuild, pauseBuildDisabled, pausedBuild,
+  showAgents, agentsAttention, activeFaces = [], agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const stageIndex = stage === undefined ? -1 : stages.indexOf(stage);
   return (
@@ -55,12 +57,34 @@ export function WorkspaceBar({
       </nav>
       {stage !== undefined ? (
         <ol className="workspace-journey" aria-label="Change stages">
-          {stages.map((step, index) => (
-            <li key={step} data-done={index < stageIndex || undefined} aria-current={step === stage ? "step" : undefined}>
-              {index < stageIndex ? <Icon name="check" /> : null}
-              {step}
-            </li>
-          ))}
+          {stages.map((step, index) => {
+            const current = step === stage;
+            const target = stageAddresses?.[step];
+            return (
+              <li
+                key={step}
+                data-done={index < stageIndex || undefined}
+                data-current={current || undefined}
+                aria-current={target === undefined && current ? "step" : undefined}
+              >
+                {target !== undefined ? (
+                  <WorkspaceLink
+                    address={target}
+                    current={current ? "step" : undefined}
+                    onNavigate={onNavigate}
+                  >
+                    {index < stageIndex ? <Icon name="check" /> : null}
+                    {step}
+                  </WorkspaceLink>
+                ) : (
+                  <>
+                    {index < stageIndex ? <Icon name="check" /> : null}
+                    {step}
+                  </>
+                )}
+              </li>
+            );
+          })}
         </ol>
       ) : null}
       <nav className="workspace-nav" aria-label="Workspace">
@@ -110,10 +134,6 @@ export function WorkspaceBar({
             <Icon name="caret" />
           </button>
         ) : null}
-        {inspectAddress === undefined ? null : <WorkspaceLink address={inspectAddress} onNavigate={onNavigate}
-          current={address.kind === "project-design" || (address.kind === "change" && address.proposal?.design !== undefined)}>
-          Inspect
-        </WorkspaceLink>}
         <button className="workspace-link workspace-help" type="button" aria-label="Reference"
           title="Reference" onClick={onReference}>?</button>
         <DropdownMenu label="Project options" trigger={<Icon name="more" />}>
@@ -127,7 +147,7 @@ export function WorkspaceBar({
 
 export function WorkspaceLink({ address, current, muted, label, title, variant, children, onNavigate }: {
   address: WorkspaceAddress;
-  current?: boolean;
+  current?: boolean | "step";
   muted?: boolean;
   label?: string;
   title?: string;
@@ -138,7 +158,7 @@ export function WorkspaceLink({ address, current, muted, label, title, variant, 
   return (
     <a className="workspace-link" href={workspaceURL(address)} data-variant={variant}
       data-muted={muted || undefined} title={title}
-      aria-current={current ? "page" : undefined} aria-label={label}
+      aria-current={current === true ? "page" : current || undefined} aria-label={label}
       onClick={(event) => {
         if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         event.preventDefault();

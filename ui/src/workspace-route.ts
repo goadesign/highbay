@@ -339,7 +339,7 @@ export function showsOpenBuild(
   openBuild: WorkspaceOverview["open_build"],
 ): boolean {
   if (address.kind === "build") return true;
-  if (address.kind !== "change" || address.proposal !== undefined) return false;
+  if (address.kind !== "change" || address.discover === true || address.proposal !== undefined) return false;
   const target = openBuild?.target_progress?.target;
   if (target !== undefined) {
     return target.agreements.some((item) => item.change_id === address.id);
@@ -360,6 +360,7 @@ export function workspaceStageFor(
   if (options.showBuild || options.hasRefusedStart) return "Build";
   if (address.kind === "verdict") return "Validate";
   if (address.kind === "change") {
+    if (address.discover === true) return "Discover";
     return address.proposal !== undefined || options.hasSelectedDesign ? "Design" : "Discover";
   }
   if (address.kind === "project" && !options.projectHasChanges) return "Discover";
@@ -386,6 +387,7 @@ export function stageScrollKey(
     case "verdict":
       return `verdict:${address.id}:${address.runID}:${address.evidence?.kind ?? ""}`;
     case "change": {
+      if (address.discover === true) return `discover:${address.id}`;
       const proposal = address.proposal;
       if (proposal?.walk !== undefined) {
         const flowKey = proposal.walk.kind === "flow" ? proposal.walk.flowKey : "";
@@ -403,44 +405,98 @@ export function stageScrollKey(
   }
 }
 
-// inspectAddressFor resolves the top-bar Inspect / Design shortcut for the current view.
-export function inspectAddressFor(
+// selectedDesignRevisionFor returns the single known design revision for a
+// change across its loaded snapshot, card, or workspace proposal summary.
+export function selectedDesignRevisionFor(
+  selected: SelectedChangeContent | null | undefined,
+  readyProposals: WorkspaceOverview["ready_proposals"],
+  changeID: string | null | undefined,
+): string | undefined {
+  return selected?.design?.revision.request_revision ??
+    selected?.card?.proposed_revision?.request_revision ??
+    selected?.card?.request_revision ??
+    (changeID === null || changeID === undefined
+      ? undefined
+      : readyProposals.find((item) => item.change_id === changeID)?.request_revision);
+}
+
+// workspaceStageAddressesFor resolves clickable top-bar Discover, Design, Build,
+// and Validate links for whichever stages are reachable on the current change.
+export function workspaceStageAddressesFor(
   address: WorkspaceAddress,
   options: {
     showBuild: boolean;
     openBuild: WorkspaceOverview["open_build"];
+    waiting: WorkspaceOverview["waiting"];
     selectedDesignRevision?: string;
     verdict: VerdictRead | null;
-    hasMergedChanges: boolean;
+    buildAddress: WorkspaceAddress;
+    buildVerdict?: VerdictAddress;
   },
-): WorkspaceAddress | undefined {
-  if (options.showBuild && options.openBuild !== undefined) {
-    return {
-      kind: "change",
-      id: options.openBuild.change_id,
-      proposal: { revision: options.openBuild.request_revision, saved: true, design: { kind: "overview" } },
-    };
+): Partial<Record<WorkspaceStageName, WorkspaceAddress>> {
+  const { openBuild, waiting, selectedDesignRevision, verdict, buildAddress, buildVerdict } = options;
+  const links: Partial<Record<WorkspaceStageName, WorkspaceAddress>> = {};
+  const changeID = address.kind === "change"
+    ? address.id
+    : address.kind === "verdict"
+      ? address.id
+      : options.showBuild
+        ? openBuild?.change_id
+        : undefined;
+
+  if (changeID !== undefined) {
+    links.Discover = { kind: "change", id: changeID, discover: true };
   }
-  if (address.kind === "change" && options.selectedDesignRevision !== undefined) {
-    return {
+
+  // Design target: opens the proposal studio (or agreed Design studio while building/validating).
+  if (options.showBuild && openBuild !== undefined) {
+    links.Design = {
+      kind: "change",
+      id: openBuild.change_id,
+      proposal: { revision: openBuild.request_revision, saved: true, design: { kind: "overview" } },
+    };
+  } else if (address.kind === "verdict" && verdict !== null) {
+    links.Design = {
+      kind: "change",
+      id: verdict.result.change_id,
+      proposal: { revision: verdict.result.request_revision, saved: true, design: { kind: "overview" } },
+    };
+  } else if (address.kind === "change" && selectedDesignRevision !== undefined) {
+    links.Design = {
       kind: "change",
       id: address.id,
-      proposal: { revision: options.selectedDesignRevision, saved: address.proposal?.saved, design: { kind: "overview" } },
+      proposal: { revision: selectedDesignRevision, saved: address.proposal?.saved },
     };
   }
-  if (address.kind === "verdict" && options.verdict !== null) {
-    return options.verdict.history.merged_branch?.run_id === options.verdict.result.run_id
-      ? { kind: "project-design", design: { kind: "architecture" } }
-      : {
-          kind: "change",
-          id: options.verdict.result.change_id,
-          proposal: { revision: options.verdict.result.request_revision, saved: true, design: { kind: "overview" } },
-        };
+
+  // Build target: reachable whenever the active change belongs to the open build.
+  const targetAgreements = openBuild?.target_progress?.target.agreements;
+  const inOpenBuild = openBuild !== undefined && (
+    address.kind === "build" ||
+    (changeID !== undefined && (
+      openBuild.change_id === changeID ||
+      targetAgreements?.some((item) => item.change_id === changeID) === true
+    ))
+  );
+  if (inOpenBuild) {
+    links.Build = buildAddress;
   }
-  if (address.kind === "project-design" || (address.kind === "project" && options.hasMergedChanges)) {
-    return { kind: "project-design", design: { kind: "overview" } };
+
+  // Validate target: reachable when viewing a verdict or a finished run exists for this change/build.
+  if (address.kind === "verdict") {
+    links.Validate = { kind: "verdict", id: address.id, runID: address.runID };
+  } else if (inOpenBuild && buildVerdict !== undefined) {
+    links.Validate = buildVerdict;
+  } else if (changeID !== undefined) {
+    const waitingVerdict = waiting.find((item) =>
+      item.request.type === "verdict" && item.request.value.change_id === changeID,
+    );
+    if (waitingVerdict?.request.type === "verdict") {
+      links.Validate = { kind: "verdict", id: changeID, runID: waitingVerdict.request.value.run_id };
+    }
   }
-  return undefined;
+
+  return links;
 }
 
 // readBookmarkedVerdict loads the addressed verification run and its build history.
