@@ -317,7 +317,7 @@ export function WorkspaceOverlays({
         <Dock<AgentsTab>
           label="Agents"
           value={agentsState.tab}
-          onClose={agents.close}
+          onClose={() => agents.close()}
           onChange={agents.selectTab}
           tabs={[
             {

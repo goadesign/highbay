@@ -239,9 +239,9 @@ await until(() => !dialog(), "waiting left the dialog open");
 expect(page.sent("POST", "/changes/confirm").length === 0, "waiting agreed to the design");
 early.click();
 const form = await until(dialog, "the early agreement confirmation did not reopen");
-const changeChoices = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent === "Change"),
-  "Builder and Tester choices did not load");
-changeChoices.click();
+const buildTeam = await until(() => Array.from(form.querySelectorAll("button")).find((button) => button.textContent.trim() === "Build team"),
+  "the Build team settings did not load");
+buildTeam.click();
 const skip = await until(() => page.$(".model-permissions input"), "the build launch permissions did not open");
 expect(skip.checked, "the permission option did not default on");
 skip.click();
@@ -576,13 +576,14 @@ const page = await openPage(origin, { link: input.link });
 const brief = await until(() => page.$("textarea[name=brief]"), "the brief did not open");
 page.type(brief, "Track parcels.");
 const submit = () => page.$("[data-brief-form] button[type=submit]");
-const button = (text) => page.$$("button").find((control) => control.textContent === text);
+const button = (text) => page.$$("button").find((control) => control.textContent.trim() === text);
 await until(() => page.text(".model-install").includes("No supported coding agent"), "empty discovery was not shown");
 expect(submit().disabled, "a missing Architect could start without an installed client");
 await control(origin, "act", { key: "install-client" });
 button("Refresh installed").click();
 await until(() => !submit().disabled, "refresh did not discover the installed agents");
-button("Change").click();
+const designAgents = await until(() => button("Design agents"), "the Design agents settings did not load");
+designAgents.click();
 const skip = await until(() => page.$(".model-permissions input"), "permission settings did not open");
 expect(skip.checked && page.text(".model-permissions").includes("without Codex sandboxing"),
   "the launch did not disclose the default permission choice");

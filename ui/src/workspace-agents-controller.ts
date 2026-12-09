@@ -69,6 +69,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     channelError: null as string | null,
     channelReadError: null as string | null,
     terminal: null as TeamRoleState | null,
+    get visibleTerminalHandle(): string | undefined {
+      return this.open && this.tab === "terminals" ? this.terminal?.handle : undefined;
+    },
     terminalAutoFocus: false,
     restartRole: false,
     terminalRevision: 0,
@@ -107,9 +110,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     host.render();
   }
 
-  function reveal(tab: AgentsTab) {
+  function reveal(tab: AgentsTab, opener?: HTMLElement) {
     if (!state.open) {
-      state.opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      state.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     }
     state.open = true;
     state.tab = tab;
@@ -119,6 +122,12 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function openChannel() {
     reveal("channel");
+  }
+
+  // The Project channel shortcut closes the dock only when the channel is visible.
+  function toggleChannel(trigger: HTMLButtonElement) {
+    if (state.open && state.tab === "channel") close(trigger);
+    else reveal("channel", trigger);
   }
 
   function replyToMessage(message: TeamMessage, roles: readonly TeamRoleState[]) {
@@ -133,9 +142,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  function close() {
+  function close(opener = state.opener) {
     state.open = false;
-    const opener = state.opener;
     state.opener = null;
     state.terminal = null;
     state.terminalAutoFocus = false;
@@ -276,11 +284,17 @@ export function createAgentsController(host: AgentsControllerHost) {
     }
   }
 
-  function openTerminal(role: TeamRoleState) {
+  function openTerminal(role: TeamRoleState, opener?: HTMLElement) {
     state.terminalAutoFocus = role.has_terminal;
     state.terminalError = null;
     state.terminal = role;
-    reveal("terminals");
+    reveal("terminals", opener);
+  }
+
+  // A shortcut on the page closes only the terminal it shows and returns focus to that shortcut.
+  function toggleTerminal(role: TeamRoleState, trigger: HTMLButtonElement) {
+    if (state.visibleTerminalHandle === role.handle) close(trigger);
+    else openTerminal(role, trigger);
   }
 
   function consumeTerminalAutoFocus() {
@@ -361,6 +375,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     unansweredForYou,
     dismissYouMessage,
     openChannel,
+    toggleChannel,
     replyToMessage,
     close,
     toggle,
@@ -375,6 +390,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     forceChannelRefresh,
     sendChannelMessage,
     openTerminal,
+    toggleTerminal,
     consumeTerminalAutoFocus,
     createTerminalTicket,
     restartTerminal,

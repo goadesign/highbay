@@ -2,15 +2,19 @@
 import React from "react";
 import { Popover as Primitive } from "radix-ui";
 import { useDialogPortalContainer } from "./dialog";
+import { Icon } from "./icon";
+import { Button } from "./primitives";
 
 // Popover opens nearby settings with a named button and keeps them in keyboard reach.
 export function Popover({ label, children }: { label: string; children: React.ReactNode }) {
   const portalContainer = useDialogPortalContainer();
   return (
     <Primitive.Root>
-      <Primitive.Trigger className="ui-popover-trigger">{label}</Primitive.Trigger>
+      <Primitive.Trigger asChild>
+        <Button variant="ghost">{label} <Icon name="caret" /></Button>
+      </Primitive.Trigger>
       <Primitive.Portal container={portalContainer}>
-        <Primitive.Content className="ui-popover" align="start" sideOffset={8} collisionPadding={12}>
+        <Primitive.Content className="ui-popover" aria-label={label} align="start" sideOffset={8} collisionPadding={12}>
           {children}
         </Primitive.Content>
       </Primitive.Portal>

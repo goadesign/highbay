@@ -2,26 +2,13 @@
    using the shared DDD theme.css token names in tokens.css, with mock-only .play-strip selectors omitted. */
 
 .model-launch {
-  position: relative;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 5px 8px;
-  width: fit-content;
-  max-width: 100%;
-  margin: var(--s2) 0;
+  align-items: center;
+  gap: var(--s1) var(--s2);
+  margin-block-start: var(--s3);
   color: var(--muted);
   font-size: 13px;
-  line-height: 1.45;
-  overflow-wrap: anywhere;
-}
-
-.model-launch-summary {
-  overflow-wrap: break-word;
-}
-
-.model-launch-sep {
-  color: var(--faint);
 }
 
 .models-controls {
