@@ -82,6 +82,12 @@ type ownedProjectListener struct {
 	err error
 }
 
+// replaceProjectServer stops the running build, if it can safely be replaced,
+// while the caller holds the project's start lock.
+type replaceProjectServer func(
+	context.Context, *project.State, *genproject.Client, *genproject.ProjectIdentity,
+) error
+
 const (
 	// projectIdleWindow is the quiet period before a project can stop on its own.
 	projectIdleWindow = 30 * time.Minute
@@ -150,12 +156,28 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 	if err != nil {
 		return err
 	}
-	client, created, err := runtime.attachProject(context.Background(), state)
+	var replacement func() error
+	var replace replaceProjectServer
+	if openBrowser {
+		replace = func(ctx context.Context, state *project.State, client *genproject.Client, identity *genproject.ProjectIdentity) error {
+			ended, err := runtime.stopForUpgrade(ctx, state, client, identity)
+			if err == nil {
+				replacement = func() error { return writeUpgradeRestartNotice(diagnostics, ended) }
+			}
+			return err
+		}
+	}
+	client, created, err := runtime.attachProject(context.Background(), state, replace)
 	if created {
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
 	}
 	if err != nil {
 		return err
+	}
+	if replacement != nil {
+		if err := replacement(); err != nil {
+			return err
+		}
 	}
 
 	// The server answered for this project, so this shell's model provider
@@ -189,7 +211,7 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 // attachProject waits for the project's authenticated owner. It observes only the
 // server this command launches and leaves a working server under its own lifetime.
 func (runtime projectRuntime) attachProject(
-	parent context.Context, state *project.State,
+	parent context.Context, state *project.State, replace replaceProjectServer,
 ) (client *genproject.Client, created bool, err error) {
 	ctx, cancel := context.WithTimeout(parent, 45*time.Second)
 	defer cancel()
@@ -230,7 +252,7 @@ func (runtime projectRuntime) attachProject(
 		}
 		watch(func(ctx context.Context) (bool, error) { return runtime.waitTerminal(ctx, terminal) })
 		return "the project server in Herdr terminal " + terminal, nil
-	})
+	}, replace)
 	if finished == nil {
 		return client, created, err
 	}
@@ -287,6 +309,7 @@ func attachOrStartProject(
 	ctx context.Context,
 	state *project.State,
 	launch func(context.Context, *project.State) (string, error),
+	replace replaceProjectServer,
 ) (client *genproject.Client, created bool, err error) {
 	lock, err := state.StartLock(ctx)
 	if err != nil {
@@ -301,28 +324,37 @@ func attachOrStartProject(
 	if err != nil {
 		return nil, created, err
 	}
-	description := ""
-	if !inUse {
-		if err := state.RemoveRunning(); err != nil {
-			return nil, created, err
-		}
-		listener, err := net.Listen("tcp", state.Address())
+	client = projectClient(state)
+	if inUse {
+		identity, err := confirmProject(ctx, state, client)
 		if err != nil {
-			return nil, created, takenPortError(state, err)
+			return nil, created, fmt.Errorf("%s; no second server was started: %w", projectHolder(state), err)
 		}
-		if err := listener.Close(); err != nil {
+		if err := confirmBuild(identity); err == nil {
+			return client, created, nil
+		} else if !errors.Is(err, errOtherBuild) || replace == nil {
 			return nil, created, err
 		}
-		if description, err = launch(ctx, state); err != nil {
+		if err := replace(ctx, state, client, identity); err != nil {
 			return nil, created, err
 		}
 	}
-	client = projectClient(state)
+	if err := state.RemoveRunning(); err != nil {
+		return nil, created, err
+	}
+	listener, err := net.Listen("tcp", state.Address())
+	if err != nil {
+		return nil, created, takenPortError(state, err)
+	}
+	if err := listener.Close(); err != nil {
+		return nil, created, err
+	}
+	description, err := launch(ctx, state)
+	if err != nil {
+		return nil, created, err
+	}
 	identity, err := confirmProject(ctx, state, client)
 	if err != nil {
-		if inUse {
-			return nil, created, fmt.Errorf("%s; no second server was started: %w", projectHolder(state), err)
-		}
 		return nil, created, fmt.Errorf("%s did not start answering: %w", description, err)
 	}
 	if err := confirmBuild(identity); err != nil {
@@ -605,6 +637,7 @@ func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverH
 		return nil, err
 	}
 	management.BindStatusReader(cp.ProjectStatus)
+	management.BindShutdownWork(cp.StopWhileIdle)
 
 	listener, err := runtime.listen("tcp", state.Address())
 	if err != nil {
@@ -622,7 +655,7 @@ func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverH
 	idleDone := make(chan struct{})
 	go func() {
 		defer close(idleDone)
-		management.StopWhenIdle(idleCtx, idleWindow, cp.StopWhileIdle)
+		management.StopWhenIdle(idleCtx, idleWindow)
 	}()
 	defer func() {
 		cancelIdle()
@@ -729,6 +762,7 @@ func projectClient(state *project.State) *genproject.Client {
 		managementEndpoint(state, teamClient, (*genprojectclient.Client).AttachGuide),
 		managementEndpoint(state, client, (*genprojectclient.Client).Status),
 		managementEndpoint(state, client, (*genprojectclient.Client).Stop),
+		managementEndpoint(state, client, (*genprojectclient.Client).StopForUpgrade),
 		managementEndpoint(state, client, (*genprojectclient.Client).BrowserLink),
 		managementEndpoint(state, client, (*genprojectclient.Client).ExchangeBrowserLink),
 		managementEndpoint(state, client, (*genprojectclient.Client).GetBrowserSession),
@@ -795,6 +829,10 @@ func managementCall(
 		var unavailable *genproject.TeamUnavailable
 		if errors.As(err, &unavailable) {
 			return nil, fmt.Errorf("%s (HTTP %d)", teamUnavailableStep(state, unavailable.Cause), doer.lastStatus)
+		}
+		var upgradeBlocked *genproject.UpgradeStopRefusal
+		if errors.As(err, &upgradeBlocked) {
+			return nil, upgradeBlocked
 		}
 		var serviceErr *goa.ServiceError
 		if errors.As(err, &serviceErr) {

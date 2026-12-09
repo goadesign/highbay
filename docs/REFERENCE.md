@@ -280,6 +280,15 @@ The first message to the Architect starts one when needed. See [team operations]
 If opening the page fails, the command reports `open project views: …` and
 the server stays running.
 
+If another build of Highbay is serving the folder, running `highbay` asks that
+server to stop when the project is idle. A check, build preparation, test run,
+live prompt target, or active managed agent keeps it running. If the server
+accepts, Highbay closes its idle managed agent terminals, starts the selected
+build, and opens a fresh browser session. Terminals you attached stay open.
+If the running build cannot answer whether it is safe to restart, finish its
+work and run `highbay stop`, then `highbay`. The `--print-link` and `stdio`
+commands require a server from their own build.
+
 When a project goes 30 minutes without an authenticated request, Highbay stops
 its server if it can confirm the project is idle. Requests from a visible
 workspace page count as activity. Highbay keeps the server running while it
@@ -300,8 +309,9 @@ It prints one line with the settings' names, for example
 Model settings held by the project server: ANTHROPIC_API_KEY, ANTHROPIC_BASE_URL (from this shell); not sent: ANTHROPIC_ADMIN_KEY. Live targets use anthropic/claude-sonnet-4-6. highbay stop makes the project server forget them.
 ```
 
-A shell without a key sends nothing and keeps what an earlier `highbay` handed
-over, marked `(from an earlier highbay)`. A family variable without its key is
+A shell without a key sends nothing. An existing server keeps what an earlier
+`highbay` handed over, marked `(from an earlier highbay)`. A restart opens a
+fresh server with the settings from the current shell. A family variable without its key is
 named as not sent, such as `ANTHROPIC_BASE_URL (ANTHROPIC_API_KEY is not
 set)`. With nothing held and nothing left unsent, no line prints. A refused
 hand-over stops `highbay` before opening the page; a value longer than 4,096

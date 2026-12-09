@@ -37107,6 +37107,60 @@ paths:
                                 name: unprocessable
                                 temporary: false
                                 timeout: false
+    /project/stop-for-upgrade:
+        post:
+            tags:
+                - project
+            summary: stop_for_upgrade project
+            description: An interactive launcher asks the answering project server to stop before starting a different Highbay build. The server accepts only for the observed build and while no owned operation, request that must finish, or managed agent needs to keep running.
+            operationId: project#stop_for_upgrade
+            requestBody:
+                description: Request body for stop_for_upgrade.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/StopForUpgradeRequestBody'
+                        example:
+                            build: f6f1cee8fbacd2408e0b4812b0f3bb0803b0451ae104890a868e885e139a4a18
+            responses:
+                "202":
+                    description: Accepted response.
+                "403":
+                    description: 'forbidden: The trusted credential or browser session cannot perform this operation.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'upgrade_blocked: The server cannot accept a conditional stop and continues serving.'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UpgradeStopRefusal'
+                            example:
+                                cause: check
+                                name: Quo tempora quasi est quod.
+                "422":
+                    description: 'unprocessable: The requested credential exchange does not exist or is invalid.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
     /project/team:
         post:
             tags:
@@ -67845,6 +67899,19 @@ components:
                 - examples
                 - coverage_statements
                 - taking
+        StopForUpgradeRequestBody:
+            type: object
+            properties:
+                build:
+                    type: string
+                    description: Executable digest reported by the running server's identity.
+                    example: f6f1cee8fbacd2408e0b4812b0f3bb0803b0451ae104890a868e885e139a4a18
+                    pattern: ^[0-9a-f]{64}$
+            description: Request body for stop_for_upgrade.
+            example:
+                build: f6f1cee8fbacd2408e0b4812b0f3bb0803b0451ae104890a868e885e139a4a18
+            required:
+                - build
         StopLiveTargetResult:
             type: object
             properties:
@@ -91436,6 +91503,38 @@ components:
                 - update_available
                 - release_url
                 - can_auto_update
+        UpgradeStopRefusal:
+            type: object
+            properties:
+                cause:
+                    type: string
+                    description: The operation or observation that prevents the server from stopping.
+                    example: check
+                    enum:
+                        - build_changed
+                        - requests_active
+                        - team_active
+                        - agent_active
+                        - agent_state_unknown
+                        - check
+                        - build_preparation
+                        - story_refresh
+                        - test_report
+                        - initialization
+                        - live_target
+                        - verification
+                        - work_state_unknown
+                name:
+                    type: string
+                    description: Error name.
+                    example: Quo tempora quasi est quod.
+            description: The running project server's reason for declining an automatic upgrade stop.
+            example:
+                cause: check
+                name: Quo tempora quasi est quod.
+            required:
+                - name
+                - cause
         VerificationCheck:
             type: object
             properties:

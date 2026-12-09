@@ -49,6 +49,11 @@ type Service interface {
 	// server revokes management access and withdraws its running record; an
 	// authorized stop response can finish.
 	Stop(context.Context) (err error)
+	// An interactive launcher asks the answering project server to stop before
+	// starting a different Highbay build. The server accepts only for the observed
+	// build and while no owned operation, request that must finish, or managed
+	// agent needs to keep running.
+	StopForUpgrade(context.Context, *StopForUpgradePayload) (err error)
 	// The CLI mints a short-lived single-use browser link. The URL is the only
 	// credential allowed in a browser-launch command line.
 	BrowserLink(context.Context) (res *BrowserLinkResult, err error)
@@ -83,7 +88,7 @@ const ServiceName = "project"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [10]string{"identity", "ensure_team", "attach_guide", "status", "stop", "browser_link", "exchange_browser_link", "get_browser_session", "get_update_status", "apply_update"}
+var MethodNames = [11]string{"identity", "ensure_team", "attach_guide", "status", "stop", "stop_for_upgrade", "browser_link", "exchange_browser_link", "get_browser_session", "get_update_status", "apply_update"}
 
 // ApplyUpdatePayload is the payload type of the project service apply_update
 // method.
@@ -261,6 +266,13 @@ type RoleAgentChoice struct {
 	Yolo bool
 }
 
+// StopForUpgradePayload is the payload type of the project service
+// stop_for_upgrade method.
+type StopForUpgradePayload struct {
+	// Executable digest reported by the running server's identity.
+	Build string
+}
+
 // Latest live work checklist reported by an active project agent for display
 // in the browser workspace. Cleared automatically once the role goes idle or
 // its build ends.
@@ -360,6 +372,14 @@ type UpdateStatusResult struct {
 	ManualCommand *string
 }
 
+// The running project server's reason for declining an automatic upgrade stop.
+type UpgradeStopRefusal struct {
+	// Error name.
+	Name string
+	// The operation or observation that prevents the server from stopping.
+	Cause string
+}
+
 // Error returns an error description.
 func (e *TeamUnavailable) Error() string {
 	return "Structured failure cause returned when project team preparation or agent launch cannot proceed."
@@ -374,6 +394,23 @@ func (e *TeamUnavailable) ErrorName() string {
 
 // GoaErrorName returns the error name.
 func (e *TeamUnavailable) GoaErrorName() string {
+	return e.Name
+}
+
+// Error returns an error description.
+func (e *UpgradeStopRefusal) Error() string {
+	return "The running project server's reason for declining an automatic upgrade stop."
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *UpgradeStopRefusal) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *UpgradeStopRefusal) GoaErrorName() string {
 	return e.Name
 }
 
@@ -1107,6 +1144,33 @@ func validatejsonUpdateStatusResultTransport(value *jsonUpdateStatusResultTransp
 	return err
 }
 
+// jsonUpgradeStopRefusalTransport stores JSON fields until they have been validated.
+type jsonUpgradeStopRefusalTransport struct {
+	// Error name.
+	Name *string `json:"name"`
+	// The operation or observation that prevents the server from stopping.
+	Cause *string `json:"cause"`
+}
+
+// validatejsonUpgradeStopRefusalTransport checks decoded JSON before it becomes a service value.
+func validatejsonUpgradeStopRefusalTransport(value *jsonUpgradeStopRefusalTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Cause == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cause", "body"))
+	}
+	if value.Cause != nil {
+		if !(*value.Cause == "build_changed" || *value.Cause == "requests_active" || *value.Cause == "team_active" || *value.Cause == "agent_active" || *value.Cause == "agent_state_unknown" || *value.Cause == "check" || *value.Cause == "build_preparation" || *value.Cause == "story_refresh" || *value.Cause == "test_report" || *value.Cause == "initialization" || *value.Cause == "live_target" || *value.Cause == "verification" || *value.Cause == "work_state_unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.cause", *value.Cause, []any{"build_changed", "requests_active", "team_active", "agent_active", "agent_state_unknown", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target", "verification", "work_state_unknown"}))
+		}
+	}
+	return err
+}
+
 // projectStatusIntTransport stores JSON fields until they have been validated.
 type projectStatusIntTransport int
 
@@ -1379,6 +1443,14 @@ func validateUpdateStatusResultOriginal(value *UpdateStatusResult) (err error) {
 		if utf8.RuneCountInString(*value.ManualCommand) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("value.manual_command", *value.ManualCommand, utf8.RuneCountInString(*value.ManualCommand), 1, true))
 		}
+	}
+	return err
+}
+
+// validateUpgradeStopRefusalOriginal checks the original typed value before JSON conversion.
+func validateUpgradeStopRefusalOriginal(value *UpgradeStopRefusal) (err error) {
+	if !(value.Cause == "build_changed" || value.Cause == "requests_active" || value.Cause == "team_active" || value.Cause == "agent_active" || value.Cause == "agent_state_unknown" || value.Cause == "check" || value.Cause == "build_preparation" || value.Cause == "story_refresh" || value.Cause == "test_report" || value.Cause == "initialization" || value.Cause == "live_target" || value.Cause == "verification" || value.Cause == "work_state_unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.cause", value.Cause, []any{"build_changed", "requests_active", "team_active", "agent_active", "agent_state_unknown", "check", "build_preparation", "story_refresh", "test_report", "initialization", "live_target", "verification", "work_state_unknown"}))
 	}
 	return err
 }
@@ -2723,6 +2795,92 @@ func DecodeUpdateStatusResult(data []byte) (out *UpdateStatusResult, err error) 
 	return out, nil
 }
 
+// EncodeUpgradeStopRefusal turns a service value into JSON using the field names in the Goa design.
+func EncodeUpgradeStopRefusal(in *UpgradeStopRefusal) ([]byte, error) {
+	if err := checkUpgradeStopRefusalValue(in); err != nil {
+		return nil, fmt.Errorf("encode UpgradeStopRefusal JSON: %w", err)
+	}
+	if err := validateUpgradeStopRefusalOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate UpgradeStopRefusal value: %w", err)
+	}
+	var body *jsonUpgradeStopRefusalTransport
+	{
+		body = &jsonUpgradeStopRefusalTransport{
+			Name:  &in.Name,
+			Cause: &in.Cause,
+		}
+	}
+	if err := validatejsonUpgradeStopRefusalTransport(body); err != nil {
+		return nil, fmt.Errorf("validate UpgradeStopRefusal JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode UpgradeStopRefusal JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateUpgradeStopRefusalValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateUpgradeStopRefusalValue(in *UpgradeStopRefusal) error {
+	if err := checkUpgradeStopRefusalValue(in); err != nil {
+		return fmt.Errorf("validate UpgradeStopRefusal value: %w", err)
+	}
+	if err := validateUpgradeStopRefusalOriginal(in); err != nil {
+		return fmt.Errorf("validate UpgradeStopRefusal value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "UpgradeStopRefusal")
+	}
+
+	var body *jsonUpgradeStopRefusalTransport
+	{
+		body = &jsonUpgradeStopRefusalTransport{
+			Name:  &in.Name,
+			Cause: &in.Cause,
+		}
+	}
+	if err := validatejsonUpgradeStopRefusalTransport(body); err != nil {
+		return fmt.Errorf("validate UpgradeStopRefusal value: %w", err)
+	}
+	return nil
+}
+
+// DecodeUpgradeStopRefusal checks JSON field names from the Goa design and returns a service value.
+func DecodeUpgradeStopRefusal(data []byte) (out *UpgradeStopRefusal, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode UpgradeStopRefusal JSON: %w", err)
+	}
+	if err := validateUpgradeStopRefusalJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode UpgradeStopRefusal JSON: %w", err)
+	}
+	var body *jsonUpgradeStopRefusalTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode UpgradeStopRefusal JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode UpgradeStopRefusal JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode UpgradeStopRefusal JSON after first value: %w", err)
+	}
+	if err := validatejsonUpgradeStopRefusalTransport(body); err != nil {
+		return out, fmt.Errorf("validate UpgradeStopRefusal JSON: %w", err)
+	}
+	{
+		out = &UpgradeStopRefusal{
+			Name:  *body.Name,
+			Cause: *body.Cause,
+		}
+	}
+	return out, nil
+}
+
 func decodeManagedAgentLaunchTransportToManagedAgentLaunch(v *jsonManagedAgentLaunchTransport) *ManagedAgentLaunch {
 	res := &ManagedAgentLaunch{
 		Client:          *v.Client,
@@ -3956,6 +4114,50 @@ func validateUpdateStatusResultJSONValue(path string, value any, description str
 	return nil
 }
 
+// validateUpgradeStopRefusalJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateUpgradeStopRefusalJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "cause":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The operation or observation that prevents the server from stopping.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateApplyUpdateResultJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Error name.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"cause",
+				"name",
+			})
+		}
+	}
+	return nil
+}
+
 // readStrictJSON checks the complete JSON document for malformed text and
 // duplicate members, then returns values with their original number text.
 func readStrictJSON(data []byte) (any, error) {
@@ -4678,6 +4880,39 @@ func checkUpdateStatusResultUpdateStatusResultValue(in *UpdateStatusResult, fiel
 			if !utf8.ValidString(string(*in.ManualCommand)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "manual_command", false))
 			}
+		}
+	}
+	return nil
+}
+
+// checkUpgradeStopRefusalValue checks text and cycles before conversion.
+func checkUpgradeStopRefusalValue(in *UpgradeStopRefusal) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkUpgradeStopRefusalUpgradeStopRefusalValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkUpgradeStopRefusalUpgradeStopRefusalValue checks one generated value on the active path.
+func checkUpgradeStopRefusalUpgradeStopRefusalValue(in *UpgradeStopRefusal, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+		if !utf8.ValidString(string(in.Cause)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "cause", false))
 		}
 	}
 	return nil

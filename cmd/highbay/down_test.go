@@ -923,6 +923,17 @@ func (f *fakeHerdrDownClient) List(_ context.Context, req hc.ListRequest) ([]hc.
 	return out, nil
 }
 
+// Get observes the terminal's current state before a conditional removal.
+func (f *fakeHerdrDownClient) Get(_ context.Context, address string) (hc.Terminal, error) {
+	*f.events = append(*f.events, "hc.get:"+address)
+	for _, terminal := range f.terminals {
+		if terminal.Address == address {
+			return terminal, nil
+		}
+	}
+	return hc.Terminal{}, hc.ErrNotFound
+}
+
 // Kill marks a live terminal finished and records the call.
 func (f *fakeHerdrDownClient) Kill(_ context.Context, address string) (hc.Terminal, error) {
 	*f.events = append(*f.events, "hc.kill:"+address)

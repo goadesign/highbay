@@ -105,6 +105,8 @@ func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
 		case "/project/stop":
 			w.WriteHeader(http.StatusAccepted)
 			go closeStore()
+		case "/project/stop-for-upgrade":
+			w.WriteHeader(http.StatusNotFound)
 		default:
 			t.Errorf("unexpected request: %s", r.URL.Path)
 		}
@@ -140,7 +142,7 @@ func TestServerOfAnotherBuildNamesRestartStep(t *testing.T) {
 			_, _, err = attachOrStartProject(ctx, state, func(context.Context, *project.State) (string, error) {
 				t.Error("a running server is never started again")
 				return "", nil
-			})
+			}, nil)
 			if tc.name == "same build" {
 				assert.NoError(t, err)
 				return
@@ -189,9 +191,9 @@ func TestStopProjectAgentsRefusesAReplacementServer(t *testing.T) {
 		return nil, nil
 	}
 	locked, err := controlplane.WithIdleCardStore(state.CardsDir(), func() error {
-		ended, err := runtime.stopProjectAgents(ctx, state)
+		ended, err := stopProjectAgents(ctx, state, runtime.stopHerdr, removeHighbayTerminal)
 		assert.ErrorContains(t, err, "project restarted during shutdown")
-		assert.Zero(t, ended)
+		assert.Empty(t, ended)
 		return nil
 	})
 	require.NoError(t, err)

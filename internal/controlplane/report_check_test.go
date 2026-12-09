@@ -223,7 +223,7 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			}
 			report("Statement from report one")
 			require.Equal(t, 1, receive(t, checking))
-			stopped, err := cp.StopWhileIdle(t.Context(), func() bool { return true })
+			stopped, _, err := cp.StopWhileIdle(t.Context(), func() bool { return true })
 			require.NoError(t, err)
 			assert.False(t, stopped, "an accepted report keeps the project server running while its checks execute")
 			report("Statement from report two")

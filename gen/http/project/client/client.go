@@ -35,6 +35,10 @@ type Client struct {
 	// Stop Doer is the HTTP client used to make requests to the stop endpoint.
 	StopDoer goahttp.Doer
 
+	// StopForUpgrade Doer is the HTTP client used to make requests to the
+	// stop_for_upgrade endpoint.
+	StopForUpgradeDoer goahttp.Doer
+
 	// BrowserLink Doer is the HTTP client used to make requests to the
 	// browser_link endpoint.
 	BrowserLinkDoer goahttp.Doer
@@ -80,6 +84,7 @@ func NewClient(
 		AttachGuideDoer:         doer,
 		StatusDoer:              doer,
 		StopDoer:                doer,
+		StopForUpgradeDoer:      doer,
 		BrowserLinkDoer:         doer,
 		ExchangeBrowserLinkDoer: doer,
 		GetBrowserSessionDoer:   doer,
@@ -188,6 +193,30 @@ func (c *Client) Stop() goa.Endpoint {
 		resp, err := c.StopDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("project", "stop", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// StopForUpgrade returns an endpoint that makes HTTP requests to the project
+// service stop_for_upgrade server.
+func (c *Client) StopForUpgrade() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeStopForUpgradeRequest(c.encoder)
+		decodeResponse = DecodeStopForUpgradeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildStopForUpgradeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.StopForUpgradeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("project", "stop_for_upgrade", err)
 		}
 		return decodeResponse(resp)
 	}

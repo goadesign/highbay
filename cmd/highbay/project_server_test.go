@@ -73,7 +73,7 @@ func TestProjectStartSerializesAndRecovers(t *testing.T) {
 	require.NoError(t, err)
 	var group sync.WaitGroup
 	for _, state := range []*project.State{first, second} {
-		group.Go(func() { _, _, err := attachOrStartProject(ctx, state, launch); assert.NoError(t, err) })
+		group.Go(func() { _, _, err := attachOrStartProject(ctx, state, launch, nil); assert.NoError(t, err) })
 	}
 	group.Wait()
 	require.EqualValues(t, 1, starts.Load())
@@ -83,7 +83,7 @@ func TestProjectStartSerializesAndRecovers(t *testing.T) {
 	// An abrupt exit leaves running.json; the free store lock is the recovery authority.
 	recovered, err := project.Discover(root, dir)
 	require.NoError(t, err)
-	_, _, err = attachOrStartProject(ctx, recovered, launch)
+	_, _, err = attachOrStartProject(ctx, recovered, launch, nil)
 	require.NoError(t, err)
 	assert.EqualValues(t, 2, starts.Load())
 	assert.Equal(t, oldPort, active.Record.Port)
@@ -115,7 +115,7 @@ func TestProjectStartRefusesTakenPortAndHeldUnansweringStore(t *testing.T) {
 			called := false
 			ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 			defer cancel()
-			_, _, err = attachOrStartProject(ctx, state, func(context.Context, *project.State) (string, error) { called = true; return "stand-in", nil })
+			_, _, err = attachOrStartProject(ctx, state, func(context.Context, *project.State) (string, error) { called = true; return "stand-in", nil }, nil)
 			assert.Error(t, err)
 			assert.False(t, called)
 		})
@@ -152,7 +152,7 @@ func TestTakenPortNamesHolderAndStep(t *testing.T) {
 			_, _, err = attachOrStartProject(ctx, state, func(context.Context, *project.State) (string, error) {
 				t.Error("no server starts on a taken port")
 				return "", nil
-			})
+			}, nil)
 			require.Error(t, err)
 			if holder == "another project" {
 				assert.Contains(t, err.Error(), "the Highbay server of the project in "+otherFolder)

@@ -41,7 +41,8 @@ const (
 // operationRoles is the only role-to-operation table. Missing operations are refused.
 var operationRoles = map[string][]CallerKind{
 	"ensure_team": {CallerManagement}, "identity": {CallerManagement}, "stop": {CallerManagement}, "browser_link": {CallerManagement},
-	"attach_guide": {CallerManagement}, "status": {CallerManagement},
+	"stop_for_upgrade": {CallerManagement},
+	"attach_guide":     {CallerManagement}, "status": {CallerManagement},
 	// A browser session asks whether the credential it stored is still its own.
 	"get_browser_session": {CallerUser},
 	// The page reads whether a newer release exists. The page and the

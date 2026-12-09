@@ -517,6 +517,120 @@ func DecodeStopResponse(decoder func(*http.Response) goahttp.Decoder, restoreBod
 	}
 }
 
+// BuildStopForUpgradeRequest instantiates a HTTP request object with method
+// and path set to call the "project" service "stop_for_upgrade" endpoint
+func (c *Client) BuildStopForUpgradeRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StopForUpgradeProjectPath()}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("project", "stop_for_upgrade", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeStopForUpgradeRequest returns an encoder for requests sent to the
+// project stop_for_upgrade server.
+func EncodeStopForUpgradeRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*project.StopForUpgradePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("project", "stop_for_upgrade", "*project.StopForUpgradePayload", v)
+		}
+		body := NewStopForUpgradeRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("project", "stop_for_upgrade", err)
+		}
+		return nil
+	}
+}
+
+// DecodeStopForUpgradeResponse returns a decoder for responses returned by the
+// project stop_for_upgrade endpoint. restoreBody controls whether the response
+// body should be restored after having been read.
+// DecodeStopForUpgradeResponse may return the following errors:
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "upgrade_blocked" (type *project.UpgradeStopRefusal): http.StatusConflict
+//   - error: internal error
+func DecodeStopForUpgradeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("project", "stop_for_upgrade", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("project", "stop_for_upgrade", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusAccepted:
+			return nil, nil
+		case http.StatusForbidden:
+			var (
+				body StopForUpgradeForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project", "stop_for_upgrade", err)
+			}
+			err = ValidateStopForUpgradeForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project", "stop_for_upgrade", err)
+			}
+			return nil, NewStopForUpgradeForbidden(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body StopForUpgradeUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project", "stop_for_upgrade", err)
+			}
+			err = ValidateStopForUpgradeUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project", "stop_for_upgrade", err)
+			}
+			return nil, NewStopForUpgradeUnprocessable(&body)
+		case http.StatusConflict:
+			var (
+				body StopForUpgradeUpgradeBlockedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project", "stop_for_upgrade", err)
+			}
+			err = ValidateStopForUpgradeUpgradeBlockedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project", "stop_for_upgrade", err)
+			}
+			return nil, NewStopForUpgradeUpgradeBlocked(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project", "stop_for_upgrade", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("project", "stop_for_upgrade", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildBrowserLinkRequest instantiates a HTTP request object with method and
 // path set to call the "project" service "browser_link" endpoint
 func (c *Client) BuildBrowserLinkRequest(ctx context.Context, v any) (*http.Request, error) {

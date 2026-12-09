@@ -24,6 +24,7 @@ type Server struct {
 	AttachGuide         http.Handler
 	Status              http.Handler
 	Stop                http.Handler
+	StopForUpgrade      http.Handler
 	BrowserLink         http.Handler
 	ExchangeBrowserLink http.Handler
 	GetBrowserSession   http.Handler
@@ -63,6 +64,7 @@ func New(
 			{"AttachGuide", "POST", "/project/attach-guide"},
 			{"Status", "GET", "/project/status"},
 			{"Stop", "POST", "/project/stop"},
+			{"StopForUpgrade", "POST", "/project/stop-for-upgrade"},
 			{"BrowserLink", "POST", "/project/browser-link"},
 			{"ExchangeBrowserLink", "POST", "/project/browser-session"},
 			{"GetBrowserSession", "GET", "/project/browser-session"},
@@ -74,6 +76,7 @@ func New(
 		AttachGuide:         NewAttachGuideHandler(e.AttachGuide, mux, decoder, encoder, errhandler, formatter),
 		Status:              NewStatusHandler(e.Status, mux, decoder, encoder, errhandler, formatter),
 		Stop:                NewStopHandler(e.Stop, mux, decoder, encoder, errhandler, formatter),
+		StopForUpgrade:      NewStopForUpgradeHandler(e.StopForUpgrade, mux, decoder, encoder, errhandler, formatter),
 		BrowserLink:         NewBrowserLinkHandler(e.BrowserLink, mux, decoder, encoder, errhandler, formatter),
 		ExchangeBrowserLink: NewExchangeBrowserLinkHandler(e.ExchangeBrowserLink, mux, decoder, encoder, errhandler, formatter),
 		GetBrowserSession:   NewGetBrowserSessionHandler(e.GetBrowserSession, mux, decoder, encoder, errhandler, formatter),
@@ -92,6 +95,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.AttachGuide = m(s.AttachGuide)
 	s.Status = m(s.Status)
 	s.Stop = m(s.Stop)
+	s.StopForUpgrade = m(s.StopForUpgrade)
 	s.BrowserLink = m(s.BrowserLink)
 	s.ExchangeBrowserLink = m(s.ExchangeBrowserLink)
 	s.GetBrowserSession = m(s.GetBrowserSession)
@@ -109,6 +113,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountAttachGuideHandler(mux, h.AttachGuide)
 	MountStatusHandler(mux, h.Status)
 	MountStopHandler(mux, h.Stop)
+	MountStopForUpgradeHandler(mux, h.StopForUpgrade)
 	MountBrowserLinkHandler(mux, h.BrowserLink)
 	MountExchangeBrowserLinkHandler(mux, h.ExchangeBrowserLink)
 	MountGetBrowserSessionHandler(mux, h.GetBrowserSession)
@@ -344,6 +349,59 @@ func NewStopHandler(
 		ctx = context.WithValue(ctx, goa.ServiceKey, "project")
 		var err error
 		res, err := endpoint(ctx, nil)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountStopForUpgradeHandler configures the mux to serve the "project" service
+// "stop_for_upgrade" endpoint.
+func MountStopForUpgradeHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/project/stop-for-upgrade", f)
+}
+
+// NewStopForUpgradeHandler creates a HTTP handler which loads the HTTP request
+// and calls the "project" service "stop_for_upgrade" endpoint.
+func NewStopForUpgradeHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeStopForUpgradeRequest(mux, decoder)
+		encodeResponse = EncodeStopForUpgradeResponse(encoder)
+		encodeError    = EncodeStopForUpgradeError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "stop_for_upgrade")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "project")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
 		if err != nil {
 			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
 				errhandler(ctx, w, err)

@@ -9,6 +9,9 @@ import (
 )
 
 type (
+	// ProjectWork names an operation that needs the project server to keep running.
+	ProjectWork string
+
 	// workKind preserves the shutdown order of checks, build starts and Story refreshes.
 	workKind int
 
@@ -30,6 +33,17 @@ type (
 )
 
 const (
+	// NoProjectWork means no owned operation prevented the host's stop decision.
+	NoProjectWork ProjectWork = ""
+	// InitializingProject covers the initialization operation.
+	InitializingProject ProjectWork = "initialization"
+	// RunningLiveTarget includes live target startup, service, and shutdown.
+	RunningLiveTarget ProjectWork = "live_target"
+	// RunningVerification covers a supervisor holding its run lock.
+	RunningVerification ProjectWork = "verification"
+)
+
+const (
 	// checkWork includes checks, repository delivery, test repair and legacy cleanup.
 	checkWork workKind = iota
 	// buildStartWork covers preparation of an accepted build.
@@ -42,34 +56,49 @@ const (
 	workKindCount
 )
 
+// projectWorkNames describes the same owned batches that ordered shutdown drains.
+var projectWorkNames = [workKindCount]ProjectWork{
+	checkWork:        "check",
+	buildStartWork:   "build_preparation",
+	storyRefreshWork: "story_refresh",
+	reportWork:       "test_report",
+}
+
 // StopWhileIdle calls stop while no accepted background work or live target
 // needs the server. The host's callback must recheck request admission before
-// cancelling the server lifetime. A refused decision leaves work admissible.
-func (c *ControlPlane) StopWhileIdle(ctx context.Context, stop func() bool) (bool, error) {
+// cancelling the server lifetime. It returns the first owned operation that
+// blocked the decision, when there is one.
+func (c *ControlPlane) StopWhileIdle(ctx context.Context, stop func() bool) (bool, ProjectWork, error) {
 	if err := ctx.Err(); err != nil {
-		return false, err
+		return false, NoProjectWork, err
 	}
 	c.work.mu.Lock()
 	defer c.work.mu.Unlock()
-	for _, batch := range c.work.batches {
+	for kind, batch := range c.work.batches {
 		if batch.running > 0 {
-			return false, nil
+			return false, projectWorkNames[kind], nil
 		}
 	}
-	if c.initPhase.Load() != nil || !c.liveMu.TryLock() {
-		return false, nil
+	if c.initPhase.Load() != nil {
+		return false, InitializingProject, nil
+	}
+	if !c.liveMu.TryLock() {
+		return false, RunningLiveTarget, nil
 	}
 	defer c.liveMu.Unlock()
 	if c.owned != nil {
-		return false, nil
+		return false, RunningLiveTarget, nil
 	}
 	if c.runsDir != "" {
 		inUse, err := verifyrun.RunsInUse(c.runsDir)
-		if err != nil || inUse {
-			return false, err
+		if err != nil {
+			return false, NoProjectWork, err
+		}
+		if inUse {
+			return false, RunningVerification, nil
 		}
 	}
-	return stop(), nil
+	return stop(), NoProjectWork, nil
 }
 
 // begin admits work before the caller starts it.

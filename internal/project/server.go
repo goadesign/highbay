@@ -36,6 +36,8 @@ type (
 		state *State
 		// stop requests the composition root's ordered shutdown.
 		stop func()
+		// stopWhileIdle checks the control plane's work while the host commits a stop.
+		stopWhileIdle func(context.Context, func() bool) (bool, controlplane.ProjectWork, error)
 		// mu serializes management revocation, link consumption, session issuance and idle admission.
 		mu sync.Mutex
 		// idle tracks use of this server's HTTP routes and the idle stop decision.
@@ -258,7 +260,11 @@ func (s *Server) Handler(application http.Handler) http.Handler {
 			writeAccessError(w, r, http.StatusForbidden, "forbidden", "request must come from the project's own page; run highbay in the project folder, or ask your coding agent to open Highbay views")
 			return
 		}
-		activity := &requestActivity{}
+		// A visible workspace waits for changes continuously. It keeps the
+		// idle timer awake, but the read ends when an upgrade stops the server.
+		activity := &requestActivity{
+			following: r.Method == http.MethodGet && r.URL.Path == genhighbayserver.WaitForChangesHighbayPath(),
+		}
 		r = r.WithContext(context.WithValue(r.Context(), requestActivityKey{}, activity))
 		defer s.finishRequest(activity)
 		if strings.HasPrefix(r.URL.Path, "/project/") {
@@ -301,6 +307,14 @@ func (s *Server) Stop(ctx context.Context) error {
 	}
 	s.stop()
 	return nil
+}
+
+// BindShutdownWork connects the control plane's work gate before listening.
+// Both elapsed-idle and upgrade shutdown use this same owner.
+func (s *Server) BindShutdownWork(
+	stopWhileIdle func(context.Context, func() bool) (bool, controlplane.ProjectWork, error),
+) {
+	s.stopWhileIdle = stopWhileIdle
 }
 
 // BrowserLink creates a short-lived value usable for one browser exchange only.
