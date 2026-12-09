@@ -391,6 +391,35 @@ func newCheckHelperError(err error) *checkHelperError {
 	return e
 }
 
+// stageModuleManifest copies only go.mod (required) and go.sum (optional) as
+// regular files into dstDir so `go mod download` never sees or mutates srcDir.
+func stageModuleManifest(srcDir, dstDir string) error {
+	if err := os.MkdirAll(dstDir, 0o700); err != nil {
+		return fmt.Errorf("create manifest staging directory: %w", err)
+	}
+	for _, name := range []string{"go.mod", "go.sum"} {
+		src := filepath.Join(srcDir, name)
+		info, err := os.Lstat(src)
+		if errors.Is(err, os.ErrNotExist) && name == "go.sum" {
+			continue
+		}
+		if err != nil {
+			return fmt.Errorf("stat %s for dependency download: %w", name, err)
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("%s is not a regular file", name)
+		}
+		raw, err := os.ReadFile(src)
+		if err != nil {
+			return fmt.Errorf("read %s for dependency download: %w", name, err)
+		}
+		if err := os.WriteFile(filepath.Join(dstDir, name), raw, 0o600); err != nil {
+			return fmt.Errorf("stage %s for dependency download: %w", name, err)
+		}
+	}
+	return nil
+}
+
 // Unwrap gives transports the service error they encode.
 func (e *engineUnavailableError) Unwrap() error { return e.ServiceError }
 
@@ -667,4 +696,117 @@ func (e *checkHelperError) err() error {
 		return &engineUnavailableError{service}
 	}
 	return service
+}
+
+// prepareContainerWork reserves the next container name and creates its
+// writable work and temporary directories.
+func (op *checkOperation) prepareContainerWork() (string, string, error) {
+	name := fmt.Sprintf("highbay-check-%s-%d", op.id, op.containers)
+	work := op.path(fmt.Sprintf("work-%d", op.containers))
+	op.containers++
+	if err := os.MkdirAll(filepath.Join(work, "tmp"), 0o700); err != nil {
+		return "", "", fmt.Errorf("create container work directory: %w", err)
+	}
+	return name, work, nil
+}
+
+// downloadModuleManifest populates the shared module cache by running
+// `go mod download` (without `all`) against disposable copies of only go.mod
+// and optional go.sum inside the container's writable work directory. That
+// leaves the exported source snapshot unmounted and untouched, avoids EROFS
+// when Go loads pruned Go 1.17+ module graphs, and does not parse Go source or
+// test files (so broken tests still reach `go test` as tests_failed or
+// build_failed instead of setup_failed).
+func (op *checkOperation) downloadModuleManifest(
+	ctx context.Context, mod string,
+) (moduleOutcome, bool, error) {
+	if err := ctx.Err(); err != nil {
+		return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled before download of %s: %w", op.checkTimeout, mod, err)
+	}
+	name, work, err := op.prepareContainerWork()
+	if err != nil {
+		return moduleOutcome{}, false, err
+	}
+	srcModDir := filepath.Join(op.path("src"), filepath.FromSlash(op.moduleGrantRel(mod)))
+	if err := stageModuleManifest(srcModDir, filepath.Join(work, "mod")); err != nil {
+		return moduleOutcome{}, false, err
+	}
+	mounts := []candidate.Mount{
+		{Source: op.moduleCacheDir, Target: containerModCache, ReadOnly: false},
+		{Source: work, Target: containerWork},
+	}
+	return op.runGoContainer(
+		ctx, name, mod, "download", "bridge",
+		filepath.Join(containerWork, "mod"), mounts, op.goProxyEnv, "mod", "download",
+	)
+}
+
+// runGoContainer executes one containerized `go` invocation, recording
+// container ownership before create, tracing its lifecycle, and settling the
+// container on every exit path.
+func (op *checkOperation) runGoContainer(
+	ctx context.Context, name, mod, step, network, workDir string,
+	mounts []candidate.Mount, extraEnv []string, args ...string,
+) (moduleOutcome, bool, error) {
+	ctx, span := checkTracer(ctx).Start(ctx, "highbay.check.container", trace.WithAttributes(
+		attribute.String("highbay.check.container", name),
+		attribute.String("highbay.check.module", mod),
+		attribute.String("highbay.check.step", step),
+	))
+	op.owner.Containers = append(op.owner.Containers, ownedContainer{Name: name, State: stateCreationPending})
+	if err := op.writeOwner(); err != nil {
+		endCheckSpan(span, err)
+		return moduleOutcome{}, false, err
+	}
+	env := append([]string{
+		"HOME=" + containerWork,
+		"TMPDIR=" + containerWork + "/tmp",
+		"GOCACHE=" + containerWork + "/gocache",
+		"GOPATH=" + containerWork + "/gopath",
+		"GOMODCACHE=" + containerModCache,
+		"GOTOOLCHAIN=auto",
+		"GOWORK=off",
+		"GOTELEMETRY=off",
+		"PATH=/usr/local/go/bin:/usr/bin:/bin",
+	}, extraEnv...)
+	spec := candidate.ContainerSpec{
+		Name:      name,
+		Operation: op.id,
+		Network:   network,
+		User:      fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
+		WorkDir:   workDir,
+		Mounts:    mounts,
+		Env:       env,
+		Args:      args,
+	}
+	fmt.Fprintf(op.out, "==> %s %s: go %s\n", step, mod, strings.Join(args, " "))
+	start := op.out.size()
+	code, err := op.runContainer(ctx, spec)
+	end := op.out.size()
+	if err != nil && ctx.Err() != nil {
+		err = fmt.Errorf("check exceeded check timeout (%s) or was canceled during %s of %s: %w", op.checkTimeout, step, mod, err)
+	}
+	if kept := op.settle(ctx, name); kept != nil {
+		// The container may still exist or still appear; owner.json keeps
+		// its entry for Close and the next startup, and finish keeps the
+		// scratch while an entry may have run.
+		err = errors.Join(err, kept)
+		endCheckSpan(span, err)
+		return moduleOutcome{}, false, err
+	}
+	if err != nil {
+		endCheckSpan(span, err)
+		return moduleOutcome{}, false, err
+	}
+	fmt.Fprintf(op.out, "<== %s %s: exit %d\n", step, mod, code)
+	span.AddEvent("go_command_exited", trace.WithAttributes(
+		attribute.String("highbay.check.module", mod),
+		attribute.String("highbay.check.step", step),
+		attribute.Int("highbay.check.exit_code", code),
+	))
+	span.End()
+	if code != 0 {
+		return moduleOutcome{dir: mod, step: step, exitCode: code, start: start, end: end}, false, nil
+	}
+	return moduleOutcome{}, true, nil
 }

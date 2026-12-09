@@ -43,6 +43,7 @@ func TestStudioThreeServiceJourney(t *testing.T) {
 		return deps, nil
 	}
 	j.serveProjectWithRuntime(t, runtime)
+	j.completeBaselineCheck(t)
 	j.confirmed = j.agreeStudioJourney(t, design)
 	_, err := j.user.AddToBuild(stepContext(t, journeyStepWait), firstBuildAgreement(j.changeID, j.confirmed))
 	require.NoError(t, err)

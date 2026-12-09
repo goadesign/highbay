@@ -151,6 +151,10 @@ func TestAdoptionBaselineFollowsTheInspectedCommit(t *testing.T) {
 	for _, call := range calls {
 		assert.True(t, slices.Contains(call.Env, "GOWORK=off"), call.Env)
 	}
+	assert.Equal(t, "bridge", calls[0].Network)
+	assert.Equal(t, []string{"mod", "download"}, calls[0].Args)
+	assert.Equal(t, filepath.Join(containerWork, "mod"), calls[0].WorkDir)
+	assert.Len(t, calls[0].Mounts, 2, "manifest download mounts only modcache and disposable work dir")
 	assert.Equal(t, "none", calls[1].Network)
 	assert.Contains(t, calls[1].Args, "./...")
 

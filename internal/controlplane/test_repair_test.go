@@ -43,6 +43,15 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	daemon.setOnStart(func(container *recordedContainer) (string, string, int) {
 		switch container.Args[0] {
 		case "mod":
+			if !slices.Equal(container.Args, []string{"mod", "download"}) ||
+				container.WorkDir != filepath.Join(containerWork, "mod") ||
+				len(container.Mounts) != 2 {
+				return "unexpected manifest download", "", 1
+			}
+			workMount := findMount(t, container, containerWork)
+			if _, err := os.Stat(filepath.Join(workMount.Source, "mod", "go.mod")); err != nil {
+				return "missing staged go.mod", "", 1
+			}
 			return "", "", 0
 		case "list":
 			if originalProof.Load() == 1 && filepath.Base(container.WorkDir) == "hybrid" {

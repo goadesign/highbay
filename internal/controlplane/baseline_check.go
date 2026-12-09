@@ -188,7 +188,7 @@ func (op *checkOperation) checkBaseline(ctx context.Context) (*baselineOutcome, 
 	if !slices.Contains(op.copy.modules, ".") {
 		return nil, op.finish(errors.New("the selected committed snapshot has no root Go module"))
 	}
-	setup, ok, err := op.runGo(ctx, ".", "download", "bridge", true, op.goProxyEnv, "mod", "download", "all")
+	setup, ok, err := op.downloadModuleManifest(ctx, ".")
 	if err != nil {
 		return nil, op.finish(err)
 	}

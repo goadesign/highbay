@@ -173,7 +173,7 @@ func (op *checkOperation) checkRepair(ctx context.Context, original bool) (*genh
 
 // downloadRepairModules separates dependency preparation from test outcomes.
 func (op *checkOperation) downloadRepairModules(ctx context.Context, module string) (*genhighbay.RepairCheck, error) {
-	_, ok, err := op.runGo(ctx, module, "download", "bridge", true, op.goProxyEnv, "mod", "download", "all")
+	_, ok, err := op.downloadModuleManifest(ctx, module)
 	if err != nil {
 		return nil, err
 	}

@@ -526,77 +526,17 @@ func (op *checkOperation) runGo(ctx context.Context, mod, step, network string, 
 	if err := ctx.Err(); err != nil {
 		return moduleOutcome{}, false, fmt.Errorf("check exceeded check timeout (%s) or was canceled before %s of %s: %w", op.checkTimeout, step, mod, err)
 	}
-	name := fmt.Sprintf("highbay-check-%s-%d", op.id, op.containers)
-	work := op.path(fmt.Sprintf("work-%d", op.containers))
-	op.containers++
-	if err := os.MkdirAll(filepath.Join(work, "tmp"), 0o700); err != nil {
-		return moduleOutcome{}, false, fmt.Errorf("create container work directory: %w", err)
-	}
-	ctx, span := checkTracer(ctx).Start(ctx, "highbay.check.container", trace.WithAttributes(
-		attribute.String("highbay.check.container", name),
-		attribute.String("highbay.check.module", mod),
-		attribute.String("highbay.check.step", step),
-	))
-	op.owner.Containers = append(op.owner.Containers, ownedContainer{Name: name, State: stateCreationPending})
-	if err := op.writeOwner(); err != nil {
-		endCheckSpan(span, err)
-		return moduleOutcome{}, false, err
-	}
-	env := append([]string{
-		"HOME=" + containerWork,
-		"TMPDIR=" + containerWork + "/tmp",
-		"GOCACHE=" + containerWork + "/gocache",
-		"GOPATH=" + containerWork + "/gopath",
-		"GOMODCACHE=" + containerModCache,
-		"GOTOOLCHAIN=auto",
-		"GOWORK=off",
-		"GOTELEMETRY=off",
-		"PATH=/usr/local/go/bin:/usr/bin:/bin",
-	}, extraEnv...)
-	spec := candidate.ContainerSpec{
-		Name:      name,
-		Operation: op.id,
-		Network:   network,
-		User:      fmt.Sprintf("%d:%d", os.Getuid(), os.Getgid()),
-		WorkDir:   filepath.Join(op.grantRoot, filepath.FromSlash(op.moduleGrantRel(mod))),
-		Mounts: []candidate.Mount{
-			{Source: op.path("src"), Target: op.grantRoot, ReadOnly: srcReadOnly},
-			{Source: op.moduleCacheDir, Target: containerModCache, ReadOnly: step == "test" || step == "inventory"},
-			{Source: work, Target: containerWork},
-		},
-		Env:  env,
-		Args: args,
-	}
-	fmt.Fprintf(op.out, "==> %s %s: go %s\n", step, mod, strings.Join(args, " "))
-	start := op.out.size()
-	code, err := op.runContainer(ctx, spec)
-	end := op.out.size()
-	if err != nil && ctx.Err() != nil {
-		err = fmt.Errorf("check exceeded check timeout (%s) or was canceled during %s of %s: %w", op.checkTimeout, step, mod, err)
-	}
-	if kept := op.settle(ctx, name); kept != nil {
-		// The container may still exist or still appear; owner.json keeps
-		// its entry for Close and the next startup, and finish keeps the
-		// scratch while an entry may have run.
-		err = errors.Join(err, kept)
-		endCheckSpan(span, err)
-		return moduleOutcome{}, false, err
-	}
+	name, work, err := op.prepareContainerWork()
 	if err != nil {
-		endCheckSpan(span, err)
 		return moduleOutcome{}, false, err
 	}
-	fmt.Fprintf(op.out, "<== %s %s: exit %d\n", step, mod, code)
-	span.AddEvent("go_command_exited", trace.WithAttributes(
-		attribute.String("highbay.check.module", mod),
-		attribute.String("highbay.check.step", step),
-		attribute.Int("highbay.check.exit_code", code),
-	))
-	span.End()
-	if code != 0 {
-		return moduleOutcome{dir: mod, step: step, exitCode: code, start: start, end: end}, false, nil
+	mounts := []candidate.Mount{
+		{Source: op.path("src"), Target: op.grantRoot, ReadOnly: srcReadOnly},
+		{Source: op.moduleCacheDir, Target: containerModCache, ReadOnly: step == "test" || step == "inventory"},
+		{Source: work, Target: containerWork},
 	}
-	return moduleOutcome{}, true, nil
+	workDir := filepath.Join(op.grantRoot, filepath.FromSlash(op.moduleGrantRel(mod)))
+	return op.runGoContainer(ctx, name, mod, step, network, workDir, mounts, extraEnv, args...)
 }
 
 // runContainer creates container spec.Name, records the engine's answer,
