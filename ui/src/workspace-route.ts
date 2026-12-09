@@ -20,7 +20,7 @@ export type WorkspaceStageName = "Discover" | "Design" | "Build" | "Validate";
 export type DesignNoteContext =
   | { kind: "correction" }
   | { kind: "walk"; location: string; flowKey: string }
-  | { kind: "document"; location: string };
+  | { kind: "inspection"; location: string; label: "Design document" | "Contract" };
 
 export interface DesignNoteDraft {
   key: string;

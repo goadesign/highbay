@@ -535,14 +535,23 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
     "document.querySelector('#workspace-reference[open]')?.textContent.includes('Event Storming') && document.querySelectorAll('.workspace-reference section').length === 4");
   if (reference.timed_out) throw new Error("Reference did not open with the design and agent guidance");
   await captureBriefScreens(views, input.capture_directory, "reference");
-  await evaluate(views, "document.querySelector('#workspace-reference .highbay-modal-footer button').click(), true");
-  const support = await until(views, "document.querySelector('#workspace-support[open]') && !document.querySelector('#workspace-reference[open]')");
+  const referenceSupport = "document.querySelector('#workspace-reference .highbay-modal-footer button')";
+  const backInReference = `!document.querySelector('#workspace-support[open]') &&
+    document.querySelector('#workspace-reference[open]') && document.activeElement === (${referenceSupport})`;
+  await evaluate(views, `(${referenceSupport}).focus(), (${referenceSupport}).click(), true`);
+  const support = await until(views, "document.querySelector('#workspace-support[open]') !== null");
   if (support.timed_out) throw new Error("Support info did not open from Reference");
+  await captureBriefScreens(views, input.capture_directory, "support-from-reference");
   await views.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
   }, views.sessionId);
-  const supportClosed = await until(views, "!document.querySelector('#workspace-support[open]')");
-  if (supportClosed.timed_out) throw new Error("Escape did not close Support info");
+  if ((await until(views, backInReference)).timed_out) throw new Error("Escape did not return to the Reference Support info button");
+  await evaluate(views, `(${referenceSupport}).click(), true`);
+  await until(views, "document.querySelector('#workspace-support[open]') !== null");
+  await evaluate(views, "document.querySelector('#workspace-support-close').click(), true");
+  if ((await until(views, backInReference)).timed_out) throw new Error("Close did not return to the Reference Support info button");
+  await evaluate(views, "document.querySelector('#workspace-reference-close').click(), true");
+  await until(views, "!document.querySelector('#workspace-reference[open]')");
 
   // Open a saved change and measure the viewport without layout assumptions.
   const vBeforeChange = await evaluate(views, "window.__highbayViolations.length");
@@ -756,7 +765,24 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   const otherPortStorage = await evaluate(otherPortTab, "localStorage.length");
   await dt.send("Target.closeTarget", { targetId: otherPortTab.targetId });
 
+  await evaluate(views, `(() => {
+    const field = document.querySelector('textarea[name=brief]');
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Draft to recover after restart");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    return true;
+  })()`);
   await fetch(input.origin + "/__test/restart", { method: "POST" });
+  const ended = await until(views, "document.getElementById('highbay-session-ended-edits')?.textContent === 'Draft to recover after restart'");
+  if (ended.timed_out) throw new Error("An already open page did not preserve the draft after the project rejected its session");
+  const recoveryLink = await mintLink();
+  await evaluate(views, `location.hash = ${JSON.stringify("link=" + recoveryLink)}, true`);
+  const stay = "Array.from(document.querySelectorAll('#highbay-pending-link button')).find((button) => button.textContent.trim() === 'Stay on this page')";
+  if ((await until(views, stay + " != null")).timed_out) throw new Error("The replacement link did not offer to stay on the ended session");
+  await evaluate(views, `(${stay}).focus(), (${stay}).click(), true`);
+  const copyFocused = await until(views, `document.activeElement?.textContent.trim() === "Copy unsent text" &&
+    !document.getElementById('highbay-pending-link')`);
+  if (copyFocused.timed_out) throw new Error("Staying on the ended session did not focus Copy unsent text");
+  await captureBriefScreens(views, input.capture_directory, "ended-session-stay");
   const restartReqStart = views.requests.length;
   await reload(views);
   const signedOut = await until(views, "document.getElementById('highbay-signed-out') !== null");
@@ -850,6 +876,34 @@ async function runDiagramExportScenario(dt, input, facts) {
   })()`);
   const exported = await until(tab, "Boolean(window.exportedDiagramName === 'highbay-diagram.svg' && window.exportedDiagram?.includes('<svg') && !document.querySelector('figure [role=alert]'))");
   facts.diagram = { width, retained: retained.value === true, exported: exported.value === true };
+
+  await navigate(tab, input.origin + "/views?view=document");
+  const context = await until(tab, `document.querySelectorAll('.doc-diagram').length === 1 &&
+    document.querySelector('.doc-diagram figure[aria-label="System context"] .mdl-zoom') !== null &&
+    document.querySelector('.doc-diagram a[href*="diagram=context"]') !== null`);
+  if (context.timed_out) throw new Error("The authored system context link did not render exactly one evaluated picture");
+  const safeImages = await evaluate(tab, `!document.querySelector('.doc-paper img') &&
+    document.querySelector('.doc-paper').textContent.includes("External illustration") &&
+    document.querySelector('.doc-paper').textContent.includes("Unavailable sketch")`);
+  if (!safeImages) throw new Error("Unrecognized diagrams did not remain as readable alt text");
+  await captureBriefScreens(tab, input.capture_directory, "design-document-system-context");
+  await evaluate(tab, "document.querySelector('.doc-nav a[href*=flows]').click(), true");
+  const flows = await until(tab, `document.querySelectorAll('.doc-diagram .mdl-zoom').length === 2 &&
+    document.querySelector('.doc-paper li')?.textContent === "Check available stock." &&
+    document.querySelector('.doc-paper').textContent.includes("Show that the item is unavailable.")`);
+  if (flows.timed_out) throw new Error("The generated Flows document lost evaluated steps, examples or sequence pictures");
+  await captureBriefScreens(tab, input.capture_directory, "design-document-flow-sequence");
+  await evaluate(tab, "document.querySelector('.doc-diagram a[href*=\"diagram=stock-recheck\"]').click(), true");
+  if ((await until(tab, `new URL(location.href).searchParams.get("diagram") === "stock-recheck" &&
+    document.querySelector('main[data-section="architecture"] .mdl-zoom') !== null`)).timed_out) {
+    throw new Error("The sequence picture did not open the exact evaluated branch");
+  }
+  await navigate(tab, input.origin + "/views?view=document&file=docs%2Fdesign%2Fflows.md&section=stock-changed&format=markdown");
+  if ((await until(tab, `document.activeElement?.id === "design-section-stock-changed" &&
+    document.querySelector('.doc-go-source').textContent.includes("![Stock changed](diagrams/stock-recheck.svg)") &&
+    !document.querySelector('textarea[aria-label="Authored Markdown"]')`)).timed_out) {
+    throw new Error("The generated branch did not reopen at its read-only Markdown section");
+  }
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
@@ -903,6 +957,28 @@ async function runFirstBriefScenario(dt, input, facts) {
     document.activeElement === (${designAgentsButton})`)).timed_out) {
     throw new Error("Design agent settings did not close and retain focus on their button");
   }
+  const launchPermissions = `document.querySelector('[role=dialog][aria-label="Design agents"] input[type=checkbox]')`;
+  await evaluate(tab, `(${designAgentsButton}).click(), true`);
+  await until(tab, `${launchPermissions} !== null`);
+  const initialPermissions = await evaluate(tab, `${launchPermissions}.checked`);
+  await evaluate(tab, `${launchPermissions}.click(), true`);
+  const launchModels = `Array.from(document.querySelectorAll('[aria-label="Design agents"] button'))
+    .find((button) => button.textContent.trim() === "Models")`;
+  if ((await until(tab, launchModels + " != null")).timed_out) throw new Error("Design agent settings did not link to Models");
+  await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
+  if ((await until(tab, `document.activeElement?.getAttribute("role") === "tab" &&
+    document.activeElement.textContent.trim() === "Models" && !(${launchPermissions})`)).timed_out) {
+    throw new Error("The Models shortcut did not close launch settings and focus the Models tab");
+  }
+  await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  if ((await until(tab, `document.activeElement === (${designAgentsButton})`)).timed_out) {
+    throw new Error("Closing Models did not return to the launch settings trigger");
+  }
+  await evaluate(tab, `(${designAgentsButton}).click(), true`);
+  if ((await until(tab, `${launchPermissions}?.checked === ${!initialPermissions}`)).timed_out) {
+    throw new Error("Opening Models discarded the unsent launch settings");
+  }
+  await evaluate(tab, `${launchPermissions}.click(), (${designAgentsButton}).click(), true`);
   await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,

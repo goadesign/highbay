@@ -278,6 +278,7 @@ export function createBriefController(host: BriefControllerHost) {
               ? { ...state.draft, architectChoice: choice } : { ...state.draft, skepticChoice: choice })}
             onPermissions={(skipPermissions) => saveDraft({ ...state.draft, skipPermissions })}
             onRefresh={() => void host.agents.refreshOptions()}
+            onModels={host.agents.openModels}
             refreshing={agentsState.refreshingOptions}
             refreshError={agentsState.optionsError}
           />

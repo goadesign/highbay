@@ -760,6 +760,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onChoice={(role, choice) => onChangeBuildLaunchChoice(launchDraft, role, choice)}
         onPermissions={(skipPermissions) => onChangeBuildLaunchPermissions(launchDraft, skipPermissions)}
         onRefresh={() => void agents.refreshOptions()}
+        onModels={agents.openModels}
         refreshing={agentsState.refreshingOptions}
         refreshError={agentsState.optionsError}
       />
@@ -816,10 +817,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           notice={revisionNotice}
           historical={address.proposal.saved === true && !currentDesign}
           exportAgreed={exportAgreed}
-          onDocumentQuestion={(file, passage) => companion.openDesignNote(changeID, passage, {
-            kind: "document",
+          onQuestion={(position, subject) => companion.openDesignNote(changeID, subject, {
+            kind: "inspection",
+            label: position.kind === "contracts" ? "Contract" : "Design document",
             location: workspaceURL({ kind: "change", id: changeID, proposal: {
-              revision: requestRevision, saved: address.proposal?.saved, design: { kind: "document", file },
+              revision: requestRevision, saved: address.proposal?.saved, design: position,
             } }),
           })}
           subject={{

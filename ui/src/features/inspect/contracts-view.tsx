@@ -2,7 +2,7 @@
 // named type using DDD's rail-and-pane layout (assets/contracts.css).
 import React, { useState } from "react";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
-import { Badge, Select, TextInput, WorkspaceLink } from "../../ui";
+import { Badge, Button, Select, TextInput, WorkspaceLink } from "../../ui";
 import type {
   StudioContractType, StudioContractValue, StudioMethod, StudioPulsePool, StudioPulseStream,
   StudioServiceContract, StudioSnapshot,
@@ -17,23 +17,28 @@ interface ContractLinks {
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
+type ContractPosition = Extract<DesignPosition, { kind: "contracts" }>;
+
 // ContractsView renders a searchable Services / Event streams / Job pools rail
 // beside a single focused overview, exposure, or type pane.
-export function ContractsView({ snapshot, position, address, onNavigate }: ContractLinks & {
+export function ContractsView({ snapshot, position, address, onNavigate, onAsk }: ContractLinks & {
   snapshot: StudioSnapshot;
-  position: Extract<DesignPosition, { kind: "contracts" }>;
+  position: ContractPosition;
+  onAsk?: (position: ContractPosition, subject: string) => void;
 }) {
   const [search, setSearch] = useState("");
   const term = search.trim().toLowerCase();
 
-  const matchingServices = snapshot.service_contracts.filter((service) =>
-    term === "" ||
-    service.title.toLowerCase().includes(term) ||
-    service.service_key.toLowerCase().includes(term) ||
-    service.methods.some((method) => method.name.toLowerCase().includes(term) || exposureLabels[method.kind].toLowerCase().includes(term)) ||
-    service.publishes.some((event) => `${event.stream_key}.${event.topic}`.toLowerCase().includes(term)) ||
-    service.subscribes.some((event) => `${event.stream_key}.${event.topic}`.toLowerCase().includes(term)),
-  );
+  const matches = (value: string) => value.toLowerCase().includes(term);
+  const matchingServices = snapshot.service_contracts.flatMap((service) => {
+    const serviceMatch = matches(service.title) || matches(service.service_key) ||
+      service.publishes.some((event) => matches(`${event.stream_key}.${event.topic}`)) ||
+      service.subscribes.some((event) => matches(`${event.stream_key}.${event.topic}`));
+    const methods = serviceMatch ? service.methods : service.methods.filter((method) =>
+      matches(method.name) || matches(exposureLabels[method.kind]),
+    );
+    return serviceMatch || methods.length > 0 ? [{ service, methods }] : [];
+  });
   const matchingStreams = snapshot.pulse_streams.filter((stream) =>
     term === "" ||
     stream.key.toLowerCase().includes(term) ||
@@ -45,6 +50,15 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
     Object.keys(pool.jobs).some((job) => `${pool.key}.${job}`.toLowerCase().includes(term)),
   );
   const nothingMatched = term !== "" && matchingServices.length === 0 && matchingStreams.length === 0 && matchingPools.length === 0;
+  const changedServices = new Set(snapshot.changes.flatMap((change) => {
+    if (change.kind === "service") return [change.key];
+    return change.parent_key !== undefined && ["method", "agent", "tool", "client"].includes(change.kind)
+      ? [change.parent_key] : [];
+  }));
+  const serviceGroups = snapshot.compared_with === "none" ? [{ title: "Services", entries: matchingServices }] : [
+    { title: "Changed services", entries: matchingServices.filter(({ service }) => changedServices.has(service.service_key)) },
+    { title: "Unchanged services", entries: matchingServices.filter(({ service }) => !changedServices.has(service.service_key)) },
+  ];
 
   // Keep the open contract pane stable even when a search query matches nothing.
   const isStreamKey = position.serviceKey?.startsWith("stream:") === true;
@@ -62,6 +76,31 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
       : snapshot.service_contracts.find((item) => item.service_key === position.serviceKey);
   const method = service?.methods.find((item) => item.exposure_key === position.exposure);
   const selectedType = service?.types.find((item) => item.type_key === position.typeKey);
+  const mobileContracts = [
+    ...serviceGroups.flatMap(({ entries }) => entries.map(({ service }) => ({ value: service.service_key, label: service.title }))),
+    ...matchingStreams.map((stream) => ({ value: `stream:${stream.key}`, label: `Stream · ${stream.key}` })),
+    ...matchingPools.map((pool) => ({ value: `pool:${pool.key}`, label: `Pool · ${pool.key}` })),
+  ];
+  const selectedService = position.serviceKey ?? service?.service_key ?? "";
+  const activePicker = mobileContracts.some((contract) => contract.value === selectedService);
+  const mobileMethods = matchingServices.find((entry) => entry.service === service)?.methods ?? [];
+  const selectedMethod = mobileMethods.some((item) => item === method) ? method?.exposure_key ?? "" : "";
+  const actions = service === undefined || (service.doc_file === undefined && onAsk === undefined) ? null : (
+    <div className="ct-doc">
+      {service.doc_file === undefined ? null : (
+        <WorkspaceLink address={address({ kind: "document", file: service.doc_file })} onNavigate={onNavigate}>
+          Read in Design doc
+        </WorkspaceLink>
+      )}
+      {onAsk === undefined ? null : (
+        <Button variant="ghost" onClick={() => onAsk({
+          kind: "contracts", serviceKey: service.service_key, exposure: method?.exposure_key,
+        }, method === undefined ? service.title : `${service.title} · ${method.name} (${exposureLabels[method.kind]})`)}>
+          Ask Architect
+        </Button>
+      )}
+    </div>
+  );
 
   const openType = (key: string, label: string) => (
     <WorkspaceLink
@@ -96,17 +135,13 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
           />
         </div>
         {nothingMatched ? <p className="ct-none">No matching service, method, or topic.</p> : null}
-        {matchingServices.length === 0 ? null : (
-          <section className="ct-group" aria-label="Services">
-            <h2>Services</h2>
+        {serviceGroups.map(({ title, entries }) => entries.length === 0 ? null : (
+          <section className="ct-group" key={title} aria-label={title}>
+            <h2>{title}</h2>
             <ul>
-              {matchingServices.map((item) => {
+              {entries.map(({ service: item, methods }) => {
                 const isOpen = service?.service_key === item.service_key;
-                const filteredMethods = term === ""
-                  ? item.methods
-                  : item.methods.filter((m) => m.name.toLowerCase().includes(term) || exposureLabels[m.kind].toLowerCase().includes(term));
-                const showChildren = (isOpen && item.methods.length > 0) || (term !== "" && filteredMethods.length > 0);
-                const listedMethods = term !== "" && filteredMethods.length > 0 ? filteredMethods : item.methods;
+                const showChildren = methods.length > 0 && (isOpen || term !== "");
                 return (
                   <li key={item.service_key} className="ct-item" data-open={isOpen || undefined}>
                     <div className="ct-svc">
@@ -121,7 +156,7 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
                     </div>
                     {showChildren ? (
                       <ul className="ct-children">
-                        {listedMethods.map((m) => (
+                        {methods.map((m) => (
                           <li key={m.exposure_key} className="ct-sub">
                             <WorkspaceLink
                               address={address({ kind: "contracts", serviceKey: item.service_key, exposure: m.exposure_key })}
@@ -142,7 +177,7 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
               })}
             </ul>
           </section>
-        )}
+        ))}
         {matchingStreams.length === 0 ? null : (
           <section className="ct-group" aria-label="Event streams">
             <h2>Event streams</h2>
@@ -246,28 +281,30 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
                 onChange={(event) => setSearch(event.currentTarget.value)}
               />
             </label>
-            <label className="ct-pick-row">
-              Service or stream
-              <Select
-                aria-label="Service"
-                value={position.serviceKey ?? service?.service_key ?? ""}
-                options={[
-                  ...snapshot.service_contracts.map((item) => ({ value: item.service_key, label: item.title })),
-                  ...snapshot.pulse_streams.map((stream) => ({ value: `stream:${stream.key}`, label: `Stream · ${stream.key}` })),
-                  ...snapshot.pulse_pools.map((pool) => ({ value: `pool:${pool.key}`, label: `Pool · ${pool.key}` })),
-                ]}
-                onValueChange={(next) => onNavigate(address({ kind: "contracts", serviceKey: next || undefined }))}
-              />
-            </label>
-            {service !== undefined && service.methods.length > 0 ? (
+            {nothingMatched ? <p className="ct-none">No matching service, method, or topic.</p> : (
+              <label className="ct-pick-row">
+                Service or stream
+                <Select
+                  aria-label="Service"
+                  value={activePicker ? selectedService : ""}
+                  options={activePicker ? mobileContracts : [
+                    { value: "", label: "Choose a contract", disabled: true },
+                    ...mobileContracts,
+                  ]}
+                  onValueChange={(next) => onNavigate(address({ kind: "contracts", serviceKey: next }))}
+                />
+              </label>
+            )}
+            {service !== undefined && mobileMethods.length > 0 ? (
               <label className="ct-pick-row">
                 Method
                 <Select
                   aria-label="Method"
-                  value={method?.exposure_key ?? ""}
+                  value={selectedMethod}
                   options={[
-                    { value: "", label: "Service overview" },
-                    ...service.methods.map((item) => ({
+                    method !== undefined && selectedMethod === ""
+                      ? { value: "", label: "Choose a matching method", disabled: true } : { value: "", label: "Service overview" },
+                    ...mobileMethods.map((item) => ({
                       value: item.exposure_key,
                       label: `${item.name} · ${exposureLabels[item.kind]}`,
                     })),
@@ -299,6 +336,7 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
               selectedType={selectedType}
               snapshot={snapshot}
               resolver={{ types: service.types, openType }}
+              actions={actions}
               address={address}
               onNavigate={onNavigate}
             />
@@ -316,13 +354,7 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
           <div className="ct-view">
             <div className="ct-head">
               <h2><code>{service.service_key}</code>{service.title !== service.service_key ? <Badge>{service.title}</Badge> : null}</h2>
-              {service.doc_file === undefined ? null : (
-                <span className="ct-doc">
-                  <WorkspaceLink address={address({ kind: "document", file: service.doc_file })} onNavigate={onNavigate}>
-                    Read in Design doc
-                  </WorkspaceLink>
-                </span>
-              )}
+              {actions}
             </div>
             {service.transports.length === 0 ? null : (
               <p className="ct-meta">{service.transports.map((t) => t.toUpperCase()).join(" · ")}</p>
@@ -381,12 +413,13 @@ export function ContractsView({ snapshot, position, address, onNavigate }: Contr
 
 // MethodContract presents one exact exposure cleanly: heading, wire summary,
 // auth & callers, side-by-side Takes/Returns field cards, errors, and flow links.
-function MethodContract({ service, method, selectedType, snapshot, resolver, address, onNavigate }: ContractLinks & {
+function MethodContract({ service, method, selectedType, snapshot, resolver, address, onNavigate, actions }: ContractLinks & {
   service: StudioServiceContract;
   method: StudioMethod;
   selectedType?: StudioContractType;
   snapshot: StudioSnapshot;
   resolver: TypeResolver;
+  actions: React.ReactNode;
 }) {
   const grpc = method.kind === "grpc" || method.kind === "grpc_stream";
   const wireLine = methodWireSummary(method);
@@ -407,13 +440,7 @@ function MethodContract({ service, method, selectedType, snapshot, resolver, add
           <code>{method.name}</code>
           <Badge>{exposureLabels[method.kind]}</Badge>
         </h2>
-        {service.doc_file === undefined ? null : (
-          <span className="ct-doc">
-            <WorkspaceLink address={address({ kind: "document", file: service.doc_file })} onNavigate={onNavigate}>
-              Read in Design doc
-            </WorkspaceLink>
-          </span>
-        )}
+        {actions}
       </div>
       {wireLine === undefined ? null : <p className="ct-meta"><code>{wireLine}</code></p>}
       {method.description === undefined ? null : <p className="ct-sum">{method.description}</p>}

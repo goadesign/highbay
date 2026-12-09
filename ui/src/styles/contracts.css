@@ -208,6 +208,10 @@
 }
 
 .ct-doc {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s2);
   white-space: nowrap;
   font-size: 13.5px;
 }

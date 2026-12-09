@@ -1,5 +1,5 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
-import React from "react";
+import React, { useRef } from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
 import { BaselineOutputDialog } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
@@ -49,11 +49,12 @@ export function WorkspaceNotices({
   updateStatus, updateProgress, uiBuildChanged, selectedFileNames, disabled,
   onInstallUpdate, onCheckUpdateRestart, onReloadPage,
 }: WorkspaceNoticesProps) {
+  const copyUnsent = useRef<HTMLButtonElement>(null);
   const unsent = fileNames.length === 0 ? "Unsent text" : unsavedLines.length === 0 ? "Unsent files" : "Unsent text and files";
   return (
     <>
       {sessionStatus === "ended" ? (
-        <SessionEndedNotice unsavedLines={unsavedLines} fileNames={fileNames} />
+        <SessionEndedNotice unsavedLines={unsavedLines} fileNames={fileNames} copyButtonRef={copyUnsent} />
       ) : null}
       {showReconnecting ? (
         <div className="recovery-banner recovery-stack" role="status">
@@ -68,7 +69,10 @@ export function WorkspaceNotices({
             <Button id="highbay-open-pending-link" variant="secondary" onClick={onOpenPendingLink} disabled={openingPendingLink}>
               {openingPendingLink ? "Opening link…" : "Open link and discard draft"}
             </Button>
-            <Button variant="ghost" onClick={onStayOnPage} disabled={openingPendingLink}>Stay on this page</Button>
+            <Button variant="ghost" onClick={() => {
+              onStayOnPage();
+              copyUnsent.current?.focus();
+            }} disabled={openingPendingLink}>Stay on this page</Button>
           </div>
         </section>
       ) : null}
@@ -141,7 +145,7 @@ export function WorkspaceOverlays({
     ? mergedDesign ?? undefined
     : selected?.earlierDesign ?? selected?.design?.snapshot;
   const newerProposal = selected?.newerProposal;
-  const canSendDocumentQuestion = !disabled && newerProposal === undefined &&
+  const canSendInspectionQuestion = !disabled && newerProposal === undefined &&
     !companionState.sendingDesignNote && (designNote?.words.trim() ?? "") !== "";
 
   return (
@@ -255,7 +259,7 @@ export function WorkspaceOverlays({
       )}
       <ModalDialog
         id="workspace-design-note"
-        open={designNote !== null && designNote.context.kind === "document"}
+        open={designNote !== null && designNote.context.kind === "inspection"}
         title="Ask the Architect"
         dismissible={!companionState.sendingDesignNote}
         onClose={companion.closeDesignNote}
@@ -264,7 +268,7 @@ export function WorkspaceOverlays({
             variant="primary"
             type="submit"
             form="workspace-design-note-form"
-            disabled={!canSendDocumentQuestion}
+            disabled={!canSendInspectionQuestion}
           >
             {companionState.sendingDesignNote ? "Sending…" : "Send to Architect"}
           </Button>
@@ -283,7 +287,7 @@ export function WorkspaceOverlays({
               id="workspace-design-note-form"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (canSendDocumentQuestion) void companion.sendDesignNote();
+                if (canSendInspectionQuestion) void companion.sendDesignNote();
               }}
             >
               <Textarea
@@ -295,7 +299,7 @@ export function WorkspaceOverlays({
                 onChange={(event) => companion.draftDesignNote(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing) return;
-                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSendDocumentQuestion) {
+                  if ((event.metaKey || event.ctrlKey) && event.key === "Enter" && canSendInspectionQuestion) {
                     event.preventDefault();
                     void companion.sendDesignNote();
                   }
@@ -313,7 +317,7 @@ export function WorkspaceOverlays({
         title="How Highbay designs your system"
         onClose={() => { companionState.referenceOpen = false; onRender(); }}
         footer={
-          <Button variant="ghost" onClick={() => { companionState.referenceOpen = false; companion.openSupport(); }}>
+          <Button variant="ghost" onClick={companion.openSupport}>
             Support info <Icon name="arrow" />
           </Button>
         }
