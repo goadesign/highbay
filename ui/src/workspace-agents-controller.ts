@@ -297,14 +297,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     else openTerminal(role, trigger);
   }
 
-  function closeTerminal() {
-    state.terminal = null;
-    host.render();
-    window.requestAnimationFrame(() => {
-      document.querySelector<HTMLElement>('#highbay-agents [role="tab"][aria-selected="true"]')?.focus();
-    });
-  }
-
   function consumeTerminalAutoFocus() {
     state.terminalAutoFocus = false;
   }
@@ -399,7 +391,6 @@ export function createAgentsController(host: AgentsControllerHost) {
     sendChannelMessage,
     openTerminal,
     toggleTerminal,
-    closeTerminal,
     consumeTerminalAutoFocus,
     createTerminalTicket,
     restartTerminal,

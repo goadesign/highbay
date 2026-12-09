@@ -196,6 +196,57 @@ func TestAgentDiscoveryReturnsPartialResultsAtDeadline(t *testing.T) {
 	})
 }
 
+// TestInstalledAgentsLaunchArgs checks that the single installed-agent help
+// probe records --no-daemon only for Codex builds that advertise it, leaves
+// older Codex and non-Codex clients without it, and fails admission when Codex
+// help cannot be read instead of silently falling back to a shared daemon.
+func TestInstalledAgentsLaunchArgs(t *testing.T) {
+	t.Run("codex advertising --no-daemon records it once while non-codex ignores it", func(t *testing.T) {
+		bin := t.TempDir()
+		t.Setenv("PATH", bin)
+		writeAgentProbeFixture(t, bin, "codex", `case "$*" in
+"--help") printf '%s\n' "Usage: codex [OPTIONS]" "  --no-daemon  Run without shared daemon" "  --model MODEL" ;;
+*) exit 2 ;;
+esac`)
+		writeAgentProbeFixture(t, bin, "claude", `case "$*" in
+"--help") printf '%s\n' "--no-daemon" "--model MODEL" ;;
+*) exit 2 ;;
+esac`)
+		commands := teamCommands{run: runTeamCommand, agentEnv: []string{}}
+		agents, err := commands.installedAgents(t.Context())
+		require.NoError(t, err)
+		require.Len(t, agents, 2)
+		assert.Equal(t, "codex", agents[0].Option.Client)
+		assert.Equal(t, []string{"--no-daemon"}, agents[0].LaunchArgs)
+		assert.Equal(t, "claude", agents[1].Option.Client)
+		assert.Empty(t, agents[1].LaunchArgs)
+	})
+
+	t.Run("older codex without --no-daemon leaves launch args empty", func(t *testing.T) {
+		bin := t.TempDir()
+		t.Setenv("PATH", bin)
+		writeAgentProbeFixture(t, bin, "codex", `case "$*" in
+"--help") printf '%s\n' "Usage: codex [OPTIONS]" "  --model MODEL" ;;
+*) exit 2 ;;
+esac`)
+		commands := teamCommands{run: runTeamCommand, agentEnv: []string{}}
+		agents, err := commands.installedAgents(t.Context())
+		require.NoError(t, err)
+		require.Len(t, agents, 1)
+		assert.Equal(t, "codex", agents[0].Option.Client)
+		assert.Empty(t, agents[0].LaunchArgs)
+	})
+
+	t.Run("broken codex help probe fails instead of launching without isolation", func(t *testing.T) {
+		bin := t.TempDir()
+		t.Setenv("PATH", bin)
+		writeAgentProbeFixture(t, bin, "codex", "exit 2")
+		commands := teamCommands{run: runTeamCommand, agentEnv: []string{}}
+		_, err := commands.installedAgents(t.Context())
+		require.Error(t, err)
+	})
+}
+
 // writeAgentProbeFixture puts a controlled program on the tests' private PATH.
 func writeAgentProbeFixture(t *testing.T, bin, name, script string) {
 	t.Helper()

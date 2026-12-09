@@ -512,8 +512,9 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   await until(() => dockTab("Terminals").getAttribute("aria-selected") === "true", "the terminal tab did not reopen");
   expect(visibleTab.$(".workspace-terminal") === builderPane && builderTickets().length === 1,
     "reopening the terminal tab created a new connection");
-  visibleTab.$("#highbay-terminal-close").click();
-  await until(() => !visibleTab.$(".workspace-terminal"), "closing the terminal did not return to the channel");
+  expect(!visibleTab.$("#highbay-terminal-close"), "terminal toolbar must not duplicate the dock close control");
+  visibleTab.$("#highbay-dock-close").click();
+  await until(() => !visibleTab.$(".workspace-terminal"), "closing the dock did not unmount the terminal");
 
   const updateVisible = await fetch(origin + "/__test/external-update", {
     method: "POST",

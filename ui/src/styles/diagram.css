@@ -1,0 +1,211 @@
+/* Architecture C4 diagrams: full-height unclipped viewport, DDD role palette
+   variables, compact non-bold titles, floating selection card, and dynamic SVG legend. */
+
+.ui-design-diagram {
+  display: grid;
+  gap: var(--s2);
+  margin: 0;
+  min-inline-size: 0;
+}
+
+.ui-diagram-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+}
+
+.ui-diagram-head figcaption {
+  margin: 0;
+  font: 600 13px/1.3 var(--font);
+  color: var(--muted);
+}
+
+.ui-diagram-canvas {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.ui-design-diagram-stage {
+  --mdl-accent: var(--accent);
+  --mdl-selection: var(--accent);
+  --mdl-success: var(--success);
+  --mdl-warning: var(--warning);
+  --mdl-neutral: var(--muted);
+  --mdl-danger: var(--danger);
+  --mdl-surface: var(--surface);
+  --mdl-text: var(--text);
+  --mdl-software-system-bg: var(--diagram-system-bg);
+  --mdl-software-system-color: var(--diagram-system-fg);
+  --mdl-software-system-stroke: var(--diagram-system-stroke);
+  --mdl-container-bg: var(--diagram-service-bg);
+  --mdl-container-color: var(--diagram-service-fg);
+  --mdl-container-stroke: var(--diagram-service-stroke);
+  --mdl-external-bg: var(--diagram-external-bg);
+  --mdl-external-color: var(--diagram-external-fg);
+  --mdl-external-stroke: var(--diagram-external-stroke);
+  --mdl-person-bg: var(--diagram-person-bg);
+  --mdl-person-color: var(--diagram-person-fg);
+  --mdl-person-stroke: var(--diagram-person-stroke);
+  --mdl-state-store-bg: var(--diagram-store-bg);
+  --mdl-state-store-color: var(--diagram-store-fg);
+  --mdl-state-store-stroke: var(--diagram-store-stroke);
+  --mdl-event-stream-bg: var(--diagram-stream-bg);
+  --mdl-event-stream-color: var(--diagram-stream-fg);
+  --mdl-event-stream-stroke: var(--diagram-stream-stroke);
+  --mdl-rel-relationship-color: var(--diagram-rel-stroke);
+  --mdl-rel-async-color: var(--diagram-async-stroke);
+  position: relative;
+  min-inline-size: 0;
+  inline-size: 100%;
+  block-size: max(480px, calc(100dvh - var(--topbar-h) - 210px));
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+}
+
+.ui-design-diagram-stage[data-diagram-full="true"] {
+  block-size: max(460px, calc(100dvh - var(--topbar-h) - 275px));
+}
+
+/* Embedded previews follow the drawing's measured proportions without clipping tall diagrams. */
+.ui-design-diagram-stage[data-embedded="true"] {
+  block-size: auto;
+  aspect-ratio: clamp(1.25, calc(var(--diagram-aspect, 1.7) * 0.82), 2.4);
+  min-block-size: 220px;
+  max-block-size: min(56dvh, 480px);
+}
+
+:root[data-theme="dark"] .ui-design-diagram-stage {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] .ui-design-diagram-stage {
+  color-scheme: light;
+}
+
+.ui-design-diagram-stage [class~="mdl-viewer"] {
+  color-scheme: inherit;
+}
+
+.ui-design-diagram-stage [class~="mdl-viewer"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.ui-design-diagram-stage [class~="mdl-viewer"] :is(g[class~="node"], g[class~="edge"]) {
+  cursor: pointer;
+}
+
+.ui-design-diagram-stage [class~="mdl-viewer"] :is(g[class~="node"], g[class~="edge"]):hover {
+  filter: drop-shadow(0 0 1px var(--accent));
+}
+
+/* Un-bold element names when compact mode hides technology and description details. */
+.ui-design-diagram-stage[data-model-compact="true"] text[data-field="name"],
+.ui-design-diagram-stage[data-model-compact="true"] text[data-field="name"] tspan {
+  font-weight: 500;
+}
+
+.model-scale-hint {
+  margin: 0;
+  color: var(--muted);
+  font: 500 12px/1.3 var(--font);
+}
+
+.model-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px 14px;
+  list-style: none;
+  padding: 0;
+  margin: 2px 0 0;
+  color: var(--muted);
+  font: 400 12px/1.35 var(--font);
+}
+
+.model-legend[data-embedded="true"] {
+  column-gap: 10px;
+  font-size: 11.5px;
+}
+
+.model-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.model-legend svg {
+  flex: none;
+}
+
+.model-legend [data-model-mark="added"] {
+  color: var(--success);
+}
+
+.model-legend [data-model-mark="changed"] {
+  color: var(--warning);
+}
+
+.model-legend [data-model-mark="removed"] {
+  color: var(--danger);
+}
+
+.ui-diagram-selection {
+  display: grid;
+  gap: var(--s2);
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  font-size: 13.5px;
+  line-height: 1.48;
+  overflow-wrap: anywhere;
+}
+
+.ui-diagram-selection h3 {
+  margin: 0;
+  font: 650 14.5px/1.35 var(--font);
+  color: var(--text);
+}
+
+.ui-diagram-selection p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.ui-diagram-selection[data-floating="true"] {
+  position: absolute;
+  inset-block-start: var(--s3);
+  inset-inline-end: var(--s3);
+  z-index: 4;
+  inline-size: min(320px, calc(100% - 2 * var(--s3)));
+  max-block-size: calc(100% - 2 * var(--s3));
+  overflow: auto;
+  box-shadow: var(--shadow);
+}
+
+@media (max-width: 740px) {
+  .ui-diagram-selection[data-floating="true"] {
+    position: static;
+    inline-size: auto;
+    max-block-size: none;
+    margin-block-start: var(--s2);
+    box-shadow: var(--shadow-card);
+  }
+}
+
+@media (max-width: 600px) {
+  .ui-design-diagram-stage,
+  .ui-design-diagram-stage[data-diagram-full="true"] {
+    block-size: max(300px, 52dvh);
+  }
+  .model-legend {
+    column-gap: 10px;
+  }
+}

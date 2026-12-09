@@ -892,11 +892,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision },
         }) : undefined}
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
-        onAnswer={(key, answer, fromFlow) => {
+        onAnswer={(key, answer, fromFlow, nextDecision) => {
+          const afterAnswer: WorkspaceAddress = nextDecision === undefined
+            ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
           if (fromFlow) {
             onUpdateProposal("answer_decision", {
               change_id: changeID, request_revision: requestRevision, decision_key: key, answer,
-            }, next);
+            }, afterAnswer);
           } else {
             onUpdateProposal("send_team_message", {
               to: "guide",
@@ -905,7 +907,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
                 type: "revise_answers",
                 value: { change_id: changeID, request_revision: requestRevision, answers: { [key]: answer.value } },
               },
-            }, next);
+            }, afterAnswer);
           }
         }}
         replacingBuild={replacingBuild}

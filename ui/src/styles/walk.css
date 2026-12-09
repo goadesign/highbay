@@ -278,21 +278,8 @@
   padding: var(--s4);
 }
 
-.walk-diagram-body .ui-design-diagram {
-  grid-template-columns: fit-content(35%) minmax(0, 1fr);
-  align-items: center;
-}
-
-.walk-diagram-body .ui-design-diagram > .workspace-actions {
-  justify-content: end;
-}
-
-.walk-diagram-body .ui-design-diagram > :not(figcaption, .workspace-actions) {
-  grid-column: 1 / -1;
-}
-
 .walk-diagram-body .ui-design-diagram-stage {
-  block-size: clamp(320px, 66dvh, 720px);
+  block-size: max(420px, calc(100dvh - var(--topbar-h) - 180px));
 }
 
 .walk-pane-link {
@@ -329,12 +316,6 @@
   }
   .walk-nav-item small {
     display: none;
-  }
-  .walk-diagram-body .ui-design-diagram {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .walk-diagram-body .ui-design-diagram > .workspace-actions {
-    justify-content: start;
   }
 }
 .flow-lane-tick {
