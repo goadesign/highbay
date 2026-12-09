@@ -99,6 +99,8 @@
   --r-xl: 20px;
   --r-pill: 9999px;
   --topbar-h: 56px;
+  --split-left: 440fr;
+  --split-right: 560fr;
 
   font: 400 15px/1.55 var(--font);
   letter-spacing: -0.005em;

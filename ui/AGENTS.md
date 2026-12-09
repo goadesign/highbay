@@ -119,6 +119,8 @@ happening, whether they need to do anything, and what they can do if they want t
 | `Popover` | Open a small set of choices beside their action. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
+| `DesignMarkdown`, `createDesignMarkdownResolvers` | Render read-only design Markdown with `@symbol` chips, relative design/source links, generated provenance bands, and embedded evaluated diagrams, or reuse the same resolvers in `DesignDocument`. |
+| `SplitPane` | Render a resizable desktop two-pane layout with pointer drag, keyboard resizing, double-click reset, persistence, and mobile single-column collapse. |
 | `Icon` | Add a decorative shape to an already named control. |
 | `ModalDialog` | Open a centered dialog or right-hand side sheet using the browser's modal behavior. |
 | `Stage` | Show where the Architect is in the design. |
