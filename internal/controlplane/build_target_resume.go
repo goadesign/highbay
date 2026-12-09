@@ -42,6 +42,7 @@ func (c *ControlPlane) ResumeBuild(
 	if err := team.StartBuildWorkers(accepted, genhighbay.BuildTargetID(target.ID)); err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
+	c.scheduleAutoVerification()
 	return c.readBuildTarget(accepted, team, target.ID)
 }
 

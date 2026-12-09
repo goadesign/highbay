@@ -2553,6 +2553,10 @@ type AddToBuildResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2577,6 +2581,10 @@ type PauseBuildResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2601,6 +2609,10 @@ type ResumeBuildResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2625,6 +2637,10 @@ type FinishBuildSetupResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2649,6 +2665,10 @@ type StartBuildWorkersResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2791,6 +2811,10 @@ type RebuildFromScratchResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2869,6 +2893,10 @@ type RunChecksAgainResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -12562,6 +12590,10 @@ type BuildTargetProgressResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -12601,6 +12633,15 @@ type BuildWorkerResponseBody struct {
 	Handle string `form:"handle" json:"handle" xml:"handle"`
 	// The service a Builder is assigned to.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+}
+
+// AutoVerifyFailureResponseBody is used to define fields on response body
+// types.
+type AutoVerifyFailureResponseBody struct {
+	// Plain-English reason automatic verification could not start.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// UTC time when automatic verification failed to start.
+	FailedAt string `form:"failed_at" json:"failed_at" xml:"failed_at"`
 }
 
 // VerificationRunSummaryResponseBody is used to define fields on response body
@@ -25232,6 +25273,9 @@ func NewAddToBuildResponseBody(res *highbay.BuildTargetProgress) *AddToBuildResp
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
 	}
+	if res.AutoVerifyFailure != nil {
+		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
+	}
 	if res.LatestRun != nil {
 		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
 	}
@@ -25277,6 +25321,9 @@ func NewPauseBuildResponseBody(res *highbay.BuildTargetProgress) *PauseBuildResp
 		}
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.AutoVerifyFailure != nil {
+		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
 	if res.LatestRun != nil {
 		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
@@ -25324,6 +25371,9 @@ func NewResumeBuildResponseBody(res *highbay.BuildTargetProgress) *ResumeBuildRe
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
 	}
+	if res.AutoVerifyFailure != nil {
+		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
+	}
 	if res.LatestRun != nil {
 		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
 	}
@@ -25370,6 +25420,9 @@ func NewFinishBuildSetupResponseBody(res *highbay.BuildTargetProgress) *FinishBu
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
 	}
+	if res.AutoVerifyFailure != nil {
+		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
+	}
 	if res.LatestRun != nil {
 		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
 	}
@@ -25415,6 +25468,9 @@ func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBu
 		}
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.AutoVerifyFailure != nil {
+		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
 	if res.LatestRun != nil {
 		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
@@ -25782,6 +25838,9 @@ func NewRebuildFromScratchResponseBody(res *highbay.BuildTargetProgress) *Rebuil
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
 	}
+	if res.AutoVerifyFailure != nil {
+		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
+	}
 	if res.LatestRun != nil {
 		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
 	}
@@ -25939,6 +25998,9 @@ func NewRunChecksAgainResponseBody(res *highbay.BuildTargetProgress) *RunChecksA
 		}
 	} else {
 		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+	}
+	if res.AutoVerifyFailure != nil {
+		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
 	if res.LatestRun != nil {
 		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)

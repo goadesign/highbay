@@ -192,7 +192,8 @@ func (c *ControlPlane) restartBuildSetup(ctx context.Context, targetID string) (
 }
 
 // resumeSavedBuildSetup continues accepted preparation after a process
-// restart. A saved failure stays available for the owner's Finish setup.
+// restart and reconciles automatic verification for an already-ready build.
+// A saved failure stays available for the owner's recovery action.
 func (c *ControlPlane) resumeSavedBuildSetup() error {
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
@@ -200,8 +201,12 @@ func (c *ControlPlane) resumeSavedBuildSetup() error {
 		found, err = c.activeBuildFound(saved, found)
 	}
 	c.mu.RUnlock()
-	if err != nil || !found || saved.TargetSetup.State != "preparing" {
+	if err != nil || !found {
 		return err
+	}
+	if saved.TargetSetup.State != "preparing" {
+		c.scheduleAutoVerification()
+		return nil
 	}
 	ctx := WithPrincipal(c.serverCtx, Principal{ID: c.team.Owner, CallerID: "highbay", Kind: CallerUser})
 	accepted, finish, err := c.admitBuildStart(ctx)

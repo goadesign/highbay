@@ -9511,6 +9511,39 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("auto_verify_failure")},
+		JSONType:    "object",
+		Description: "Saved failure when automatic verification could not start on the current assembled candidate; omitted once verification starts or before automatic verification runs.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("auto_verify_failure"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "Plain-English reason automatic verification could not start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("auto_verify_failure"), tools.FixedField("failed_at")},
+		JSONType:    "string",
+		Description: "UTC time when automatic verification failed to start.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run")},
 		JSONType:    "object",
 		Description: "Most recently accepted verification run of this target, including its observed state.",
@@ -52473,6 +52506,13 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "auto_verify_failure":
+			if err := validateGetBuildResultAutoVerifyFailureTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved failure when automatic verification could not start on the current assembled candidate; omitted once verification starts or before automatic verification runs.",
+			); err != nil {
+				return err
+			}
 		case "latest_run":
 			if err := validateListChangesResultVerificationRunSummaryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -52525,6 +52565,7 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"assembled_commit",
+				"auto_verify_failure",
 				"latest_run",
 				"paused",
 				"previous_target",
@@ -52532,6 +52573,50 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 				"setup",
 				"target",
 				"unavailable_workers",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultAutoVerifyFailureTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultAutoVerifyFailureTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "failed_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "UTC time when automatic verification failed to start.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English reason automatic verification could not start.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"failed_at",
+				"reason",
 			})
 		}
 	}
@@ -61203,6 +61288,9 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTa
 		}
 		res.UnavailableWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
 	}
+	if v.AutoVerifyFailure != nil {
+		res.AutoVerifyFailure = decodeAutoVerifyFailureTransportToAutoVerifyFailure(v.AutoVerifyFailure)
+	}
 	if v.LatestRun != nil {
 		res.LatestRun = decodeVerificationRunSummaryTransportToVerificationRunSummary(v.LatestRun)
 	}
@@ -61293,6 +61381,14 @@ func decodeBuildWorkerTransportToBuildWorker(v *toolhttp.BuildWorkerTransport) *
 		Role:       *v.Role,
 		Handle:     *v.Handle,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+func decodeAutoVerifyFailureTransportToAutoVerifyFailure(v *toolhttp.AutoVerifyFailureTransport) *AutoVerifyFailure {
+	res := &AutoVerifyFailure{
+		Reason:   *v.Reason,
+		FailedAt: *v.FailedAt,
 	}
 
 	return res
@@ -61688,6 +61784,9 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 		}
 		res.UnavailableWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 	}
+	if v.AutoVerifyFailure != nil {
+		res.AutoVerifyFailure = encodeAutoVerifyFailureToAutoVerifyFailureTransport(v.AutoVerifyFailure)
+	}
 	if v.LatestRun != nil {
 		res.LatestRun = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestRun)
 	}
@@ -61781,6 +61880,14 @@ func encodeBuildWorkerToBuildWorkerTransport(v *BuildWorker) *toolhttp.BuildWork
 		Role:       &v.Role,
 		Handle:     &v.Handle,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+func encodeAutoVerifyFailureToAutoVerifyFailureTransport(v *AutoVerifyFailure) *toolhttp.AutoVerifyFailureTransport {
+	res := &toolhttp.AutoVerifyFailureTransport{
+		Reason:   &v.Reason,
+		FailedAt: &v.FailedAt,
 	}
 
 	return res

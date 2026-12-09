@@ -107,11 +107,23 @@ type (
 		// AssembledCommit is the combined candidate commit on refs/heads/highbay/build-<n>
 		// once every slice is verified at BaseGeneration (or BaseCommits[0] on TestWriterOnly).
 		AssembledCommit string `json:"assembled_commit,omitempty"`
+		// AutoVerifyFailure records why automatic verification failed to start
+		// on AssembledCommit so the Build screen can surface recovery. Cleared
+		// when verification starts or when AssembledCommit changes.
+		AutoVerifyFailure *autoVerifyFailure `json:"auto_verify_failure,omitempty"`
 		// LastRepairedRunID records the failed verification run ID that last
 		// reopened checked Studio slices for repair so reopening occurs once per failed run.
 		LastRepairedRunID string `json:"last_repaired_run_id,omitempty"`
 		// TestWriterOnly marks a Studio build where |S| == 0 and only Flows or Examples changed.
 		TestWriterOnly bool `json:"test_writer_only,omitempty"`
+	}
+
+	// autoVerifyFailure records a failed automatic verification start pinned to
+	// the exact assembled candidate commit that could not begin verifying.
+	autoVerifyFailure struct {
+		AssembledCommit string    `json:"assembled_commit"`
+		Reason          string    `json:"reason"`
+		FailedAt        time.Time `json:"failed_at"`
 	}
 
 	// pendingBaseGeneration records validated manifests before Git publication
@@ -319,6 +331,13 @@ func validateStudioOpenBuild(saved buildFile) error {
 	}
 	if saved.AssembledCommit != "" && !commitIDPattern.MatchString(saved.AssembledCommit) {
 		return errors.New("studio build has invalid assembled_commit")
+	}
+	if saved.AutoVerifyFailure != nil {
+		if !commitIDPattern.MatchString(saved.AutoVerifyFailure.AssembledCommit) ||
+			!boundedText(saved.AutoVerifyFailure.Reason, maxCheckReason) ||
+			saved.AutoVerifyFailure.FailedAt.IsZero() {
+			return errors.New("studio build has invalid auto_verify_failure")
+		}
 	}
 	if saved.PendingBaseGen != nil && saved.PendingBaseGen.Generation != saved.BaseGeneration+1 {
 		return errors.New("studio build pending_base_gen must equal base_generation + 1")

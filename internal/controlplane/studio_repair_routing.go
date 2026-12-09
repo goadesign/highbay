@@ -677,6 +677,7 @@ func (c *ControlPlane) maybeReopenStudioSlicesForRepair(
 		}
 	}
 	saved.AssembledCommit = ""
+	saved.AutoVerifyFailure = nil
 	saved.LastRepairedRunID = failed.Request.RunID
 	return c.cards.saveOpenBuild(saved)
 }

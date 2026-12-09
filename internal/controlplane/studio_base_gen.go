@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 	goa "goa.design/goa/v3/pkg"
@@ -68,6 +69,7 @@ func applyCommittedBaseGeneration(
 	saved.BaseCommits[nextGen] = nextBaseCommit
 	saved.PendingBaseGen = nil
 	saved.AssembledCommit = ""
+	saved.AutoVerifyFailure = nil
 	now := time.Now().UTC()
 
 	for i := range saved.Slices {
@@ -488,7 +490,12 @@ func (c *ControlPlane) completePendingBaseGeneration(
 	}
 
 	c.mu.Lock()
-	defer c.mu.Unlock()
+	locked := true
+	defer func() {
+		if locked {
+			c.mu.Unlock()
+		}
+	}()
 	latest, err := c.currentPendingStudioBase(current.AttemptID, nextGen)
 	if err != nil {
 		return "", false, err
@@ -551,11 +558,18 @@ func (c *ControlPlane) completePendingBaseGeneration(
 			return "", false, fmt.Errorf("assemble Studio candidate after advancing to g%d: %w", nextGen, asmErr)
 		}
 		latest.AssembledCommit = assembled
+		latest.AutoVerifyFailure = nil
 	}
 	if err := c.cards.saveOpenBuild(latest); err != nil {
 		return "", false, err
 	}
 	c.clearAllUnconsumedChecks()
+	autoVerify := readyForAutoVerification(latest, c.storedEvaluator())
+	locked = false
+	c.mu.Unlock()
+	if autoVerify {
+		c.scheduleAutoVerification()
+	}
 	return nextBaseCommit, callerRebased, nil
 }
 
@@ -842,34 +856,56 @@ func (c *ControlPlane) commitManifestBaseGeneration(
 	return commit, nil
 }
 
-// triggerTestWriterOnlyVerification starts verification directly against
-// highbay/base-<n>-g0 once a |S| == 0 Tester-only build's tests are accepted.
-// Callers invoke it after releasing reportMu and workingCopyTurn.
-func (c *ControlPlane) triggerTestWriterOnlyVerification(ctx context.Context, saved buildFile) {
+// readyForAutoVerification reports whether a Studio build has both an
+// assembled candidate and accepted/configured tests so the server can start
+// verification directly without waiting on a Builder turn.
+func readyForAutoVerification(saved buildFile, storedEvaluator bool) bool {
+	if !saved.StudioBuild || saved.Paused || saved.AssembledCommit == "" {
+		return false
+	}
+	if saved.TargetSetup.State != "ready" {
+		return false
+	}
+	if !saved.TestWriterOnly && !allSlicesCheckedAt(saved) {
+		return false
+	}
+	return storedEvaluator || saved.existingSuiteCommit() != "" || saved.TestWriter.State == testsAccepted
+}
+
+// scheduleAutoVerification runs level-triggered verification reconciliation on
+// the server lifetime under checkWork so Close waits for it and no caller holds
+// working-copy turns across verification start.
+func (c *ControlPlane) scheduleAutoVerification() {
+	if c.verifier == nil {
+		return
+	}
 	if _, none := c.verifier.(noVerification); none {
 		return
 	}
-	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.trigger_test_writer_only_verification")
+	if c.serverCtx == nil || c.serverCtx.Err() != nil {
+		return
+	}
+	c.work.start(checkWork, func() {
+		c.reconcileAutoVerification(c.serverCtx)
+	})
+}
+
+// reconcileAutoVerification is the single level-triggered owner that starts
+// verification against the saved open build whenever its assembled candidate
+// and tests are ready and no verification run for those exact inputs exists
+// yet. Callers invoke it after releasing c.mu, reportMu, and workingCopyTurn.
+func (c *ControlPlane) reconcileAutoVerification(ctx context.Context) {
+	if c.verifier == nil {
+		return
+	}
+	if _, none := c.verifier.(noVerification); none {
+		return
+	}
+	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.reconcile_auto_verification")
 	defer span.End()
 
-	c.mu.RLock()
-	record, found, err := c.cards.load(saved.ChangeID)
-	c.mu.RUnlock()
-	if err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "load change card for TestWriterOnly verification")
-		return
-	}
-	if !found || record.owner == "" {
-		return
-	}
-	verifyCtx := WithPrincipal(ctx, Principal{ID: record.owner, Kind: CallerBuilder})
-	payload := &genhighbay.VerifyChangePayload{
-		ChangeID:        saved.ChangeID,
-		RequestRevision: saved.RequestRevision,
-		CandidateCommit: saved.AssembledCommit,
-	}
 	backoffs := []time.Duration{0, 100 * time.Millisecond, 250 * time.Millisecond, 500 * time.Millisecond}
+	var current buildFile
 	var lastErr error
 	for _, wait := range backoffs {
 		if wait > 0 {
@@ -878,12 +914,52 @@ func (c *ControlPlane) triggerTestWriterOnlyVerification(ctx context.Context, sa
 			case <-ctx.Done():
 				timer.Stop()
 				span.RecordError(ctx.Err())
-				span.SetStatus(codes.Error, "canceled before TestWriterOnly verification started")
+				span.SetStatus(codes.Error, "canceled before automatic verification started")
 				return
 			case <-timer.C:
 			}
 		}
-		if _, vErr := c.VerifyChange(verifyCtx, payload); vErr == nil {
+		c.mu.RLock()
+		loaded, hasCurrent, curErr := c.cards.loadOpenBuild()
+		if curErr == nil && hasCurrent {
+			hasCurrent, curErr = c.activeBuildFound(loaded, hasCurrent)
+		}
+		var record storedChangeCard
+		var found bool
+		var recErr error
+		var alreadyExists bool
+		var existsErr error
+		if curErr == nil && hasCurrent {
+			record, found, recErr = c.cards.load(loaded.ChangeID)
+		}
+		if curErr == nil && recErr == nil && hasCurrent && found && record.owner != "" &&
+			c.usableBuild(loaded) && readyForAutoVerification(loaded, c.storedEvaluator()) &&
+			(loaded.AutoVerifyFailure == nil || loaded.AutoVerifyFailure.AssembledCommit != loaded.AssembledCommit) {
+			alreadyExists, existsErr = c.hasCurrentVerificationRunLocked(Principal{ID: record.owner, Kind: CallerUser}, loaded)
+		}
+		c.mu.RUnlock()
+		if curErr != nil || recErr != nil || existsErr != nil {
+			loadErr := errors.Join(curErr, recErr, existsErr)
+			span.RecordError(loadErr)
+			span.SetStatus(codes.Error, "load build for automatic verification")
+			return
+		}
+		if !hasCurrent || !found || record.owner == "" || !c.usableBuild(loaded) {
+			return
+		}
+		if !readyForAutoVerification(loaded, c.storedEvaluator()) {
+			return
+		}
+		if loaded.AutoVerifyFailure != nil && loaded.AutoVerifyFailure.AssembledCommit == loaded.AssembledCommit {
+			return
+		}
+		if alreadyExists {
+			return
+		}
+		current = loaded
+		span.SetAttributes(attribute.String("highbay.change_id", current.ChangeID))
+		principal := Principal{ID: record.owner, Kind: CallerUser}
+		if _, _, vErr := c.acceptVerificationRunWithDedupe(ctx, principal, current, current.AssembledCommit, span, true); vErr == nil {
 			return
 		} else {
 			lastErr = vErr
@@ -894,8 +970,25 @@ func (c *ControlPlane) triggerTestWriterOnlyVerification(ctx context.Context, sa
 			break
 		}
 	}
-	if lastErr != nil {
-		span.RecordError(lastErr)
-		span.SetStatus(codes.Error, "start TestWriterOnly verification")
+	if lastErr == nil || current.AssembledCommit == "" || ctx.Err() != nil || (c.serverCtx != nil && c.serverCtx.Err() != nil) {
+		return
 	}
+	span.RecordError(lastErr)
+	span.SetStatus(codes.Error, "start automatic verification")
+	reason := boundedBuildReason(testwriter.WithoutAbsolutePaths(lastErr.Error()))
+	failedAt := time.Now().UTC()
+	c.mu.Lock()
+	if latest, ok, loadErr := c.cards.loadOpenBuild(); loadErr == nil && ok &&
+		latest.ChangeID == current.ChangeID && latest.StartedAt.Equal(current.StartedAt) &&
+		latest.AssembledCommit == current.AssembledCommit {
+		latest.AutoVerifyFailure = &autoVerifyFailure{
+			AssembledCommit: current.AssembledCommit,
+			Reason:          reason,
+			FailedAt:        failedAt,
+		}
+		if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
+			span.RecordError(saveErr)
+		}
+	}
+	c.mu.Unlock()
 }

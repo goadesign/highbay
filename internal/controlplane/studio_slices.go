@@ -283,25 +283,13 @@ func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgres
 	return items
 }
 
-// verifierBuilderSlot returns the canonical Builder slot (saved.WorkerSlots[0].Slot)
-// responsible for calling verify_change once all slices are checked and assembled.
-func verifierBuilderSlot(saved buildFile) int {
-	if len(saved.WorkerSlots) > 0 {
-		return saved.WorkerSlots[0].Slot
-	}
-	return 0
-}
-
 // studioSlotHasWork reports whether a numbered Studio Builder worker slot still
-// owes slice implementation or final candidate verification.
+// owns an active slice for implementation or repair.
 func studioSlotHasWork(saved buildFile, slot int, builderWork bool) bool {
 	if !builderWork || saved.TestWriterOnly {
 		return false
 	}
-	if activeSliceIndexForSlot(saved, slot) >= 0 {
-		return true
-	}
-	return slot == verifierBuilderSlot(saved)
+	return activeSliceIndexForSlot(saved, slot) >= 0
 }
 
 // studioBuilderAssignmentForSlot renders the Studio assignment. Studio only
@@ -332,8 +320,6 @@ func studioBuilderAssignmentForSlot(
 		}
 		if activeIdx >= 0 {
 			res.Read = sl.Read && sl.PendingBaseGen == nil
-		} else if slot == verifierBuilderSlot(held.file) {
-			res.Read = held.file.Builder.Read
 		} else {
 			res.Read = sl.Read
 		}
@@ -614,9 +600,6 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 			curSlice.ConflictPaths = nil
 			changed = true
 		}
-	} else if waitingOnly && slot == verifierBuilderSlot(held.file) && !held.file.Builder.Read {
-		held.file.Builder.Read = true
-		changed = true
 	}
 	if !held.file.Builder.Read && !waitingOnly && allActiveSlicesRead(held.file) {
 		held.file.Builder.Read = true
@@ -703,7 +686,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 			))
 		}
 		return builderReadyCopy{}, genhighbay.MakeConflict(errors.New(
-			"All slices assigned to your Builder slot are already verified; call wait_for_builder_assignment until sibling slices and tests finish, then run verify_change.",
+			"All slices assigned to your Builder slot are already verified. Highbay runs verification automatically once all slices and tests are ready — wait on chorus watch for any repair assignment.",
 		))
 	}
 	sl := saved.Slices[sliceIdx]

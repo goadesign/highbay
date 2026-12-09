@@ -281,6 +281,7 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 		}
 	}
 	updated.AssembledCommit = next.CandidateCommit
+	updated.AutoVerifyFailure = nil
 	folders, err := c.preparePublishedTargetFolders(ctx, updated, &saved, workspace, prefix, next.BaseCommit)
 	if err != nil {
 		return err

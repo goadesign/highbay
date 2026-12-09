@@ -114,7 +114,7 @@ func (c *ControlPlane) saveFreshBuild(
 	saved.AttemptID, saved.Number, saved.StartedAt = id, number, time.Now().UTC()
 	saved.Paused, saved.ReplaceCopies = false, true
 	saved.BaseGeneration, saved.BaseCommits, saved.PendingBaseGen = 0, map[int]string{0: target.BaseCommit}, nil
-	saved.AssembledCommit, saved.LastRepairedRunID = "", ""
+	saved.AssembledCommit, saved.AutoVerifyFailure, saved.LastRepairedRunID = "", nil, ""
 	if saved.TestWriterOnly {
 		saved.AssembledCommit = target.BaseCommit
 	}

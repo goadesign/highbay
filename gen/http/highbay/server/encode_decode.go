@@ -13929,6 +13929,9 @@ func marshalHighbayBuildTargetProgressToBuildTargetProgressResponseBody(v *highb
 	} else {
 		res.UnavailableWorkers = []*BuildWorkerResponseBody{}
 	}
+	if v.AutoVerifyFailure != nil {
+		res.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(v.AutoVerifyFailure)
+	}
 	if v.LatestRun != nil {
 		res.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v.LatestRun)
 	}
@@ -14015,6 +14018,18 @@ func marshalHighbayBuildWorkerToBuildWorkerResponseBody(v *highbay.BuildWorker) 
 		Role:       v.Role,
 		Handle:     v.Handle,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+// marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody builds a
+// value of type *AutoVerifyFailureResponseBody from a value of type
+// *highbay.AutoVerifyFailure.
+func marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(v *highbay.AutoVerifyFailure) *AutoVerifyFailureResponseBody {
+	res := &AutoVerifyFailureResponseBody{
+		Reason:   v.Reason,
+		FailedAt: v.FailedAt,
 	}
 
 	return res
