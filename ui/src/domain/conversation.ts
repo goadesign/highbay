@@ -187,21 +187,25 @@ export interface MessageDeliveryTracker {
 }
 
 // resolveAddressedRole selects the primary project role addressed by a user's
-// channel message from its server-resolved mentions, defaulting to the Architect.
+// channel message from its server-resolved mentions, defaulting to the
+// Architect only when the message has no explicit role mention.
 function resolveAddressedRole(
   message: TeamMessage,
   roles: readonly TeamRoleState[],
 ): TeamRoleState | undefined {
-  for (const mention of message.mentions) {
-    if (mention.role === "you" || mention.role === "service") continue;
-    const byHandle = roles.find((role) => role.handle === mention.handle);
-    if (byHandle !== undefined) return byHandle;
-    const byRole = roles.find((role) =>
-      role.role === mention.role &&
-      (mention.service_key === undefined || role.service_key === mention.service_key));
-    if (byRole !== undefined) return byRole;
+  const roleMentions = message.mentions.filter((mention) => mention.role !== "you" && mention.role !== "service");
+  if (roleMentions.length > 0) {
+    for (const mention of roleMentions) {
+      const byHandle = roles.find((role) => role.handle === mention.handle);
+      if (byHandle !== undefined) return byHandle;
+      const byRole = roles.find((role) =>
+        role.role === mention.role &&
+        (mention.service_key === undefined || role.service_key === mention.service_key));
+      if (byRole !== undefined) return byRole;
+    }
+    return undefined;
   }
-  return roles.find((role) => role.role === "guide") ?? roles[0];
+  return roles.find((role) => role.role === "guide");
 }
 
 // messageDeliveryStatus computes the truthful delivery state of the user's

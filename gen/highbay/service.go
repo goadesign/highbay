@@ -439,8 +439,9 @@ type Service interface {
 	DismissTeamNotice(context.Context, *DismissTeamNoticePayload) (err error)
 	// Publish the calling agent's current plain-English work headline and ordered
 	// checklist for the browser workspace. Highbay derives the calling role and
-	// handle from authentication, stores the update ephemerally in memory, and
-	// clears it automatically once the role goes idle or its build ends.
+	// handle from authentication, validates or derives change_id from the caller's
+	// real work, stores the update ephemerally in memory, and clears it
+	// automatically once the role goes idle or its build ends.
 	ReportProgress(context.Context, *ReportProgressPayload) (res *TeamRoleProgress, err error)
 	// Open Highbay's browser workspace at the user's request and return the
 	// project's Chorus team, #channel, and guide handle. The project owner mints
@@ -3046,8 +3047,8 @@ type ProgressStep struct {
 	Title string
 	// Current step status.
 	Status string
-	// Optional short note describing the current observation or blocker for this
-	// step.
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
 	Detail *string
 }
 
@@ -3388,7 +3389,8 @@ type ReportDesignUpdateAttentionPayload struct {
 // ReportProgressPayload is the payload type of the highbay service
 // report_progress method.
 type ReportProgressPayload struct {
-	// Optional saved change identifier this work belongs to.
+	// Optional saved change identifier this work belongs to. Must identify a real
+	// Change Card (and for build workers, a change included in the active build).
 	ChangeID *string
 	// Current high-level work phase.
 	Stage string
@@ -12169,8 +12171,8 @@ type jsonProgressStepTransport struct {
 	Title *string `json:"title"`
 	// Current step status.
 	Status *string `json:"status"`
-	// Optional short note describing the current observation or blocker for this
-	// step.
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
 	Detail *string `json:"detail,omitempty"`
 }
 
@@ -12195,8 +12197,8 @@ func validatejsonProgressStepTransport(value *jsonProgressStepTransport) (err er
 		}
 	}
 	if value.Status != nil {
-		if !(*value.Status == "pending" || *value.Status == "in_progress" || *value.Status == "done" || *value.Status == "blocked") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		if !(*value.Status == "pending" || *value.Status == "in_progress" || *value.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"pending", "in_progress", "done"}))
 		}
 	}
 	if value.Detail != nil {
@@ -23792,8 +23794,8 @@ func validateProgressStepOriginal(value *ProgressStep) (err error) {
 	if utf8.RuneCountInString(value.Title) > 120 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.title", value.Title, utf8.RuneCountInString(value.Title), 120, false))
 	}
-	if !(value.Status == "pending" || value.Status == "in_progress" || value.Status == "done" || value.Status == "blocked") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"pending", "in_progress", "done", "blocked"}))
+	if !(value.Status == "pending" || value.Status == "in_progress" || value.Status == "done") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"pending", "in_progress", "done"}))
 	}
 	if value.Detail != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("value.detail", *value.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
@@ -90282,7 +90284,7 @@ func validateProgressStepJSONValue(path string, value any, description string) e
 		case "detail":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional short note describing the current observation or blocker for this step.",
+				typed[key], "Optional short note describing the current observation or what this step is waiting on.",
 			); err != nil {
 				return err
 			}

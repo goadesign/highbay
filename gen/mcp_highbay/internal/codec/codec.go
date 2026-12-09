@@ -21016,8 +21016,8 @@ type ReportProgressPayloadProgressStepTransport struct {
 	Title *string `json:"title"`
 	// Current step status.
 	Status *string `json:"status"`
-	// Optional short note describing the current observation or blocker for this
-	// step.
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
 	Detail *string `json:"detail,omitempty"`
 }
 
@@ -21042,8 +21042,8 @@ func ValidateReportProgressPayloadProgressStepTransport(value *ReportProgressPay
 		}
 	}
 	if value.Status != nil {
-		if !(*value.Status == "pending" || *value.Status == "in_progress" || *value.Status == "done" || *value.Status == "blocked") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		if !(*value.Status == "pending" || *value.Status == "in_progress" || *value.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"pending", "in_progress", "done"}))
 		}
 	}
 	if value.Detail != nil {
@@ -21060,7 +21060,8 @@ func ValidateReportProgressPayloadProgressStepTransport(value *ReportProgressPay
 
 // ReportProgressPayloadTransport stores JSON fields until they have been validated.
 type ReportProgressPayloadTransport struct {
-	// Optional saved change identifier this work belongs to.
+	// Optional saved change identifier this work belongs to. Must identify a real
+	// Change Card (and for build workers, a change included in the active build).
 	ChangeID *string `json:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage *string `json:"stage"`
@@ -21130,8 +21131,8 @@ type ReportProgressResultProgressStepTransport struct {
 	Title *string `json:"title"`
 	// Current step status.
 	Status *string `json:"status"`
-	// Optional short note describing the current observation or blocker for this
-	// step.
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
 	Detail *string `json:"detail,omitempty"`
 }
 
@@ -21156,8 +21157,8 @@ func ValidateReportProgressResultProgressStepTransport(value *ReportProgressResu
 		}
 	}
 	if value.Status != nil {
-		if !(*value.Status == "pending" || *value.Status == "in_progress" || *value.Status == "done" || *value.Status == "blocked") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		if !(*value.Status == "pending" || *value.Status == "in_progress" || *value.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"pending", "in_progress", "done"}))
 		}
 	}
 	if value.Detail != nil {

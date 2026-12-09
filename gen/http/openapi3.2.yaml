@@ -3426,13 +3426,13 @@ paths:
                                             stage: designing
                                             steps:
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
@@ -3465,13 +3465,13 @@ paths:
                                             stage: designing
                                             steps:
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
@@ -4188,13 +4188,13 @@ paths:
                                             stage: designing
                                             steps:
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
@@ -4227,13 +4227,13 @@ paths:
                                             stage: designing
                                             steps:
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
@@ -14146,13 +14146,13 @@ paths:
                                             stage: designing
                                             steps:
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
@@ -14185,13 +14185,13 @@ paths:
                                             stage: designing
                                             steps:
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
@@ -36932,52 +36932,13 @@ paths:
                                         stage: designing
                                         steps:
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
-                                              title: m8
-                                        updated_at: "2014-03-11T06:07:44Z"
-                                      role: test_writer
-                                      service_key: cd
-                                      state: ended
-                                      terminal_managed: false
-                                    - active_change_id: Doloribus numquam aliquam.
-                                      activity: Error placeat amet atque et.
-                                      assignment: nothing_owed
-                                      attached_client: cursor
-                                      attention: permission
-                                      channel_read_seq: 8812636947172678316
-                                      choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
-                                      handle: Libero at velit sunt quae.
-                                      has_terminal: false
-                                      launched:
-                                        client: opencode
-                                        model: "9"
-                                        skip_permissions: true
-                                        thinking: 7yt
-                                      progress:
-                                        change_id: f4w
-                                        headline: "625"
-                                        next_step: ab3
-                                        stage: designing
-                                        steps:
-                                            - detail: "12"
-                                              status: done
-                                              title: m8
-                                            - detail: "12"
-                                              status: done
-                                              title: m8
-                                            - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
@@ -37010,13 +36971,13 @@ paths:
                                         stage: designing
                                         steps:
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
@@ -37049,13 +37010,52 @@ paths:
                                         stage: designing
                                         steps:
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
+                                      role: test_writer
+                                      service_key: cd
+                                      state: ended
+                                      terminal_managed: false
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
+                                      attached_client: cursor
+                                      attention: permission
+                                      channel_read_seq: 8812636947172678316
+                                      choice:
+                                        client: antigravity
+                                        model: Et voluptates occaecati consequatur eos.
+                                        program: f
+                                        thinking: Sapiente vero ut impedit.
+                                        yolo: true
+                                      handle: Libero at velit sunt quae.
+                                      has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
@@ -40860,52 +40860,13 @@ paths:
                                         stage: designing
                                         steps:
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
-                                              title: m8
-                                        updated_at: "2014-03-11T06:07:44Z"
-                                      role: test_writer
-                                      service_key: cd
-                                      state: ended
-                                      terminal_managed: false
-                                    - active_change_id: Doloribus numquam aliquam.
-                                      activity: Error placeat amet atque et.
-                                      assignment: nothing_owed
-                                      attached_client: cursor
-                                      attention: permission
-                                      channel_read_seq: 8812636947172678316
-                                      choice:
-                                        client: antigravity
-                                        model: Et voluptates occaecati consequatur eos.
-                                        program: f
-                                        thinking: Sapiente vero ut impedit.
-                                        yolo: true
-                                      handle: Libero at velit sunt quae.
-                                      has_terminal: false
-                                      launched:
-                                        client: opencode
-                                        model: "9"
-                                        skip_permissions: true
-                                        thinking: 7yt
-                                      progress:
-                                        change_id: f4w
-                                        headline: "625"
-                                        next_step: ab3
-                                        stage: designing
-                                        steps:
-                                            - detail: "12"
-                                              status: done
-                                              title: m8
-                                            - detail: "12"
-                                              status: done
-                                              title: m8
-                                            - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
@@ -40938,13 +40899,13 @@ paths:
                                         stage: designing
                                         steps:
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
@@ -40977,13 +40938,52 @@ paths:
                                         stage: designing
                                         steps:
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
                                               title: m8
                                             - detail: "12"
-                                              status: done
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
+                                      role: test_writer
+                                      service_key: cd
+                                      state: ended
+                                      terminal_managed: false
+                                    - active_change_id: Doloribus numquam aliquam.
+                                      activity: Error placeat amet atque et.
+                                      assignment: nothing_owed
+                                      attached_client: cursor
+                                      attention: permission
+                                      channel_read_seq: 8812636947172678316
+                                      choice:
+                                        client: antigravity
+                                        model: Et voluptates occaecati consequatur eos.
+                                        program: f
+                                        thinking: Sapiente vero ut impedit.
+                                        yolo: true
+                                      handle: Libero at velit sunt quae.
+                                      has_terminal: false
+                                      launched:
+                                        client: opencode
+                                        model: "9"
+                                        skip_permissions: true
+                                        thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
                                               title: m8
                                         updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
@@ -41564,7 +41564,7 @@ paths:
             tags:
                 - highbay
             summary: report_progress highbay
-            description: Publish the calling agent's current plain-English work headline and ordered checklist for the browser workspace. Highbay derives the calling role and handle from authentication, stores the update ephemerally in memory, and clears it automatically once the role goes idle or its build ends.
+            description: Publish the calling agent's current plain-English work headline and ordered checklist for the browser workspace. Highbay derives the calling role and handle from authentication, validates or derives change_id from the caller's real work, stores the update ephemerally in memory, and clears it automatically once the role goes idle or its build ends.
             operationId: highbay#report_progress
             requestBody:
                 description: Request body for report_progress.
@@ -41580,13 +41580,13 @@ paths:
                             stage: reviewing
                             steps:
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
             responses:
                 "200":
@@ -41602,13 +41602,13 @@ paths:
                                 stage: fixing
                                 steps:
                                     - detail: "12"
-                                      status: done
+                                      status: pending
                                       title: m8
                                     - detail: "12"
-                                      status: done
+                                      status: pending
                                       title: m8
                                     - detail: "12"
-                                      status: done
+                                      status: pending
                                       title: m8
                                 updated_at: "1999-10-13T11:05:42Z"
                 "403":
@@ -41622,6 +41622,32 @@ paths:
                                 id: 123abc
                                 message: parameter 'p' must be an integer
                                 name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The supplied change_id does not match any saved Change Card in this project.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied change_id is not part of this worker''s active build.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
                                 temporary: false
                                 timeout: false
                 "503":
@@ -45313,13 +45339,13 @@ paths:
                                             stage: designing
                                             steps:
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
@@ -45352,13 +45378,13 @@ paths:
                                             stage: designing
                                             steps:
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                                 - detail: "12"
-                                                  status: done
+                                                  status: pending
                                                   title: m8
                                             updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
@@ -61030,7 +61056,7 @@ components:
             properties:
                 detail:
                     type: string
-                    description: Optional short note describing the current observation or blocker for this step.
+                    description: Optional short note describing the current observation or what this step is waiting on.
                     example: "12"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                     minLength: 1
@@ -61038,12 +61064,11 @@ components:
                 status:
                     type: string
                     description: Current step status.
-                    example: done
+                    example: pending
                     enum:
                         - pending
                         - in_progress
                         - done
-                        - blocked
                 title:
                     type: string
                     description: Short plain-English description of this step.
@@ -61054,7 +61079,7 @@ components:
             description: One plain-English step in an agent's live work checklist shown in the browser workspace.
             example:
                 detail: "12"
-                status: done
+                status: pending
                 title: m8
             required:
                 - title
@@ -61150,52 +61175,13 @@ components:
                             stage: designing
                             steps:
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
-                                  title: m8
-                            updated_at: "2014-03-11T06:07:44Z"
-                          role: test_writer
-                          service_key: cd
-                          state: ended
-                          terminal_managed: false
-                        - active_change_id: Doloribus numquam aliquam.
-                          activity: Error placeat amet atque et.
-                          assignment: nothing_owed
-                          attached_client: cursor
-                          attention: permission
-                          channel_read_seq: 8812636947172678316
-                          choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
-                          handle: Libero at velit sunt quae.
-                          has_terminal: false
-                          launched:
-                            client: opencode
-                            model: "9"
-                            skip_permissions: true
-                            thinking: 7yt
-                          progress:
-                            change_id: f4w
-                            headline: "625"
-                            next_step: ab3
-                            stage: designing
-                            steps:
-                                - detail: "12"
-                                  status: done
-                                  title: m8
-                                - detail: "12"
-                                  status: done
-                                  title: m8
-                                - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
@@ -61228,13 +61214,13 @@ components:
                             stage: designing
                             steps:
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
@@ -61267,13 +61253,52 @@ components:
                             stage: designing
                             steps:
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
+                          role: test_writer
+                          service_key: cd
+                          state: ended
+                          terminal_managed: false
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
+                          attached_client: cursor
+                          attention: permission
+                          channel_read_seq: 8812636947172678316
+                          choice:
+                            client: antigravity
+                            model: Et voluptates occaecati consequatur eos.
+                            program: f
+                            thinking: Sapiente vero ut impedit.
+                            yolo: true
+                          handle: Libero at velit sunt quae.
+                          has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
@@ -61329,52 +61354,13 @@ components:
                         stage: designing
                         steps:
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
-                              title: m8
-                        updated_at: "2014-03-11T06:07:44Z"
-                      role: test_writer
-                      service_key: cd
-                      state: ended
-                      terminal_managed: false
-                    - active_change_id: Doloribus numquam aliquam.
-                      activity: Error placeat amet atque et.
-                      assignment: nothing_owed
-                      attached_client: cursor
-                      attention: permission
-                      channel_read_seq: 8812636947172678316
-                      choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
-                      handle: Libero at velit sunt quae.
-                      has_terminal: false
-                      launched:
-                        client: opencode
-                        model: "9"
-                        skip_permissions: true
-                        thinking: 7yt
-                      progress:
-                        change_id: f4w
-                        headline: "625"
-                        next_step: ab3
-                        stage: designing
-                        steps:
-                            - detail: "12"
-                              status: done
-                              title: m8
-                            - detail: "12"
-                              status: done
-                              title: m8
-                            - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
@@ -61407,13 +61393,13 @@ components:
                         stage: designing
                         steps:
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
@@ -61446,13 +61432,52 @@ components:
                         stage: designing
                         steps:
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
+                      role: test_writer
+                      service_key: cd
+                      state: ended
+                      terminal_managed: false
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
+                      attached_client: cursor
+                      attention: permission
+                      channel_read_seq: 8812636947172678316
+                      choice:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+                      handle: Libero at velit sunt quae.
+                      has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
@@ -65393,7 +65418,7 @@ components:
             properties:
                 change_id:
                     type: string
-                    description: Optional saved change identifier this work belongs to.
+                    description: Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).
                     example: a
                     minLength: 1
                 headline:
@@ -65429,13 +65454,13 @@ components:
                     description: Full ordered checklist of up to eight steps for this turn.
                     example:
                         - detail: "12"
-                          status: done
+                          status: pending
                           title: m8
                         - detail: "12"
-                          status: done
+                          status: pending
                           title: m8
                         - detail: "12"
-                          status: done
+                          status: pending
                           title: m8
                     maxItems: 8
             description: Request body for report_progress.
@@ -65446,13 +65471,13 @@ components:
                 stage: reviewing
                 steps:
                     - detail: "12"
-                      status: done
+                      status: pending
                       title: m8
                     - detail: "12"
-                      status: done
+                      status: pending
                       title: m8
                     - detail: "12"
-                      status: done
+                      status: pending
                       title: m8
             required:
                 - stage
@@ -83714,13 +83739,13 @@ components:
                     description: Ordered live checklist of up to eight steps for the current turn.
                     example:
                         - detail: "12"
-                          status: done
+                          status: pending
                           title: m8
                         - detail: "12"
-                          status: done
+                          status: pending
                           title: m8
                         - detail: "12"
-                          status: done
+                          status: pending
                           title: m8
                     maxItems: 8
                 updated_at:
@@ -83736,13 +83761,13 @@ components:
                 stage: designing
                 steps:
                     - detail: "12"
-                      status: done
+                      status: pending
                       title: m8
                     - detail: "12"
-                      status: done
+                      status: pending
                       title: m8
                     - detail: "12"
-                      status: done
+                      status: pending
                       title: m8
                 updated_at: "2014-03-11T06:07:44Z"
             required:
@@ -83871,13 +83896,13 @@ components:
                     stage: designing
                     steps:
                         - detail: "12"
-                          status: done
+                          status: pending
                           title: m8
                         - detail: "12"
-                          status: done
+                          status: pending
                           title: m8
                         - detail: "12"
-                          status: done
+                          status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
                 role: test_writer
@@ -84034,52 +84059,13 @@ components:
                             stage: designing
                             steps:
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
-                                  title: m8
-                            updated_at: "2014-03-11T06:07:44Z"
-                          role: test_writer
-                          service_key: cd
-                          state: ended
-                          terminal_managed: false
-                        - active_change_id: Doloribus numquam aliquam.
-                          activity: Error placeat amet atque et.
-                          assignment: nothing_owed
-                          attached_client: cursor
-                          attention: permission
-                          channel_read_seq: 8812636947172678316
-                          choice:
-                            client: antigravity
-                            model: Et voluptates occaecati consequatur eos.
-                            program: f
-                            thinking: Sapiente vero ut impedit.
-                            yolo: true
-                          handle: Libero at velit sunt quae.
-                          has_terminal: false
-                          launched:
-                            client: opencode
-                            model: "9"
-                            skip_permissions: true
-                            thinking: 7yt
-                          progress:
-                            change_id: f4w
-                            headline: "625"
-                            next_step: ab3
-                            stage: designing
-                            steps:
-                                - detail: "12"
-                                  status: done
-                                  title: m8
-                                - detail: "12"
-                                  status: done
-                                  title: m8
-                                - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
@@ -84112,13 +84098,13 @@ components:
                             stage: designing
                             steps:
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
@@ -84151,13 +84137,52 @@ components:
                             stage: designing
                             steps:
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
+                          role: test_writer
+                          service_key: cd
+                          state: ended
+                          terminal_managed: false
+                        - active_change_id: Doloribus numquam aliquam.
+                          activity: Error placeat amet atque et.
+                          assignment: nothing_owed
+                          attached_client: cursor
+                          attention: permission
+                          channel_read_seq: 8812636947172678316
+                          choice:
+                            client: antigravity
+                            model: Et voluptates occaecati consequatur eos.
+                            program: f
+                            thinking: Sapiente vero ut impedit.
+                            yolo: true
+                          handle: Libero at velit sunt quae.
+                          has_terminal: false
+                          launched:
+                            client: opencode
+                            model: "9"
+                            skip_permissions: true
+                            thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
@@ -84289,52 +84314,13 @@ components:
                         stage: designing
                         steps:
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
-                              title: m8
-                        updated_at: "2014-03-11T06:07:44Z"
-                      role: test_writer
-                      service_key: cd
-                      state: ended
-                      terminal_managed: false
-                    - active_change_id: Doloribus numquam aliquam.
-                      activity: Error placeat amet atque et.
-                      assignment: nothing_owed
-                      attached_client: cursor
-                      attention: permission
-                      channel_read_seq: 8812636947172678316
-                      choice:
-                        client: antigravity
-                        model: Et voluptates occaecati consequatur eos.
-                        program: f
-                        thinking: Sapiente vero ut impedit.
-                        yolo: true
-                      handle: Libero at velit sunt quae.
-                      has_terminal: false
-                      launched:
-                        client: opencode
-                        model: "9"
-                        skip_permissions: true
-                        thinking: 7yt
-                      progress:
-                        change_id: f4w
-                        headline: "625"
-                        next_step: ab3
-                        stage: designing
-                        steps:
-                            - detail: "12"
-                              status: done
-                              title: m8
-                            - detail: "12"
-                              status: done
-                              title: m8
-                            - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
@@ -84367,13 +84353,13 @@ components:
                         stage: designing
                         steps:
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
@@ -84406,13 +84392,52 @@ components:
                         stage: designing
                         steps:
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
                               title: m8
                             - detail: "12"
-                              status: done
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
+                      role: test_writer
+                      service_key: cd
+                      state: ended
+                      terminal_managed: false
+                    - active_change_id: Doloribus numquam aliquam.
+                      activity: Error placeat amet atque et.
+                      assignment: nothing_owed
+                      attached_client: cursor
+                      attention: permission
+                      channel_read_seq: 8812636947172678316
+                      choice:
+                        client: antigravity
+                        model: Et voluptates occaecati consequatur eos.
+                        program: f
+                        thinking: Sapiente vero ut impedit.
+                        yolo: true
+                      handle: Libero at velit sunt quae.
+                      has_terminal: false
+                      launched:
+                        client: opencode
+                        model: "9"
+                        skip_permissions: true
+                        thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
@@ -97705,13 +97730,13 @@ components:
                             stage: designing
                             steps:
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
@@ -97744,13 +97769,13 @@ components:
                             stage: designing
                             steps:
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                                 - detail: "12"
-                                  status: done
+                                  status: pending
                                   title: m8
                             updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer

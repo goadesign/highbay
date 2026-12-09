@@ -5658,6 +5658,8 @@ func EncodeReportProgressRequest(encoder func(*http.Request) goahttp.Encoder) fu
 // highbay report_progress endpoint. restoreBody controls whether the response
 // body should be restored after having been read.
 // DecodeReportProgressResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
@@ -5697,6 +5699,34 @@ func DecodeReportProgressResponse(decoder func(*http.Response) goahttp.Decoder, 
 			}
 			res := NewReportProgressTeamRoleProgressOK(&body)
 			return res, nil
+		case http.StatusNotFound:
+			var (
+				body ReportProgressNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "report_progress", err)
+			}
+			err = ValidateReportProgressNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "report_progress", err)
+			}
+			return nil, NewReportProgressNotFound(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body ReportProgressUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "report_progress", err)
+			}
+			err = ValidateReportProgressUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "report_progress", err)
+			}
+			return nil, NewReportProgressUnprocessable(&body)
 		case http.StatusServiceUnavailable:
 			var (
 				body ReportProgressTeamUnavailableResponseBody

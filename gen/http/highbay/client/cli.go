@@ -1205,7 +1205,7 @@ func BuildReportProgressPayload(highbayReportProgressBody *string) (*highbay.Rep
 		}
 		err = json.Unmarshal([]byte(*highbayReportProgressBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"change_id\": \"a\",\n      \"headline\": \"i8t\",\n      \"next_step\": \"pw\",\n      \"stage\": \"reviewing\",\n      \"steps\": [\n         {\n            \"detail\": \"12\",\n            \"status\": \"done\",\n            \"title\": \"m8\"\n         },\n         {\n            \"detail\": \"12\",\n            \"status\": \"done\",\n            \"title\": \"m8\"\n         },\n         {\n            \"detail\": \"12\",\n            \"status\": \"done\",\n            \"title\": \"m8\"\n         }\n      ]\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"change_id\": \"a\",\n      \"headline\": \"i8t\",\n      \"next_step\": \"pw\",\n      \"stage\": \"reviewing\",\n      \"steps\": [\n         {\n            \"detail\": \"12\",\n            \"status\": \"pending\",\n            \"title\": \"m8\"\n         },\n         {\n            \"detail\": \"12\",\n            \"status\": \"pending\",\n            \"title\": \"m8\"\n         },\n         {\n            \"detail\": \"12\",\n            \"status\": \"pending\",\n            \"title\": \"m8\"\n         }\n      ]\n   }'")
 		}
 		if body.ChangeID != nil {
 			if utf8.RuneCountInString(*body.ChangeID) < 1 {

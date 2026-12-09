@@ -820,6 +820,7 @@ export function bootstrapViewsPage() {
           <WorkspaceStageBody
           projectName={session.project_name}
           address={address}
+          stage={stage}
           workspace={workspace}
           bannerMessageID={showYouCallout ? unansweredYouMessage.id : undefined}
           disconnected={disconnected}

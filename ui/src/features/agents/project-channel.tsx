@@ -109,28 +109,38 @@ export function ProjectChannel({
 
   useLayoutEffect(() => {
     if (!active || conversation === null || focusMessageSeq <= focusedMsgSeq.current) return;
-    focusedMsgSeq.current = focusMessageSeq;
-    if (focusMessageID === undefined || focusMessageID === null) return;
+    if (focusMessageID === undefined || focusMessageID === null) {
+      focusedMsgSeq.current = focusMessageSeq;
+      return;
+    }
     const loaded = conversation.messages.filter((item) => item.sender_role !== "service");
     const index = loaded.findIndex((item) => item.id === focusMessageID);
     if (index < 0) return;
     setFollowing(false);
+    remembered.current.following = false;
     const currentStart = firstVisibleID === null
       ? Math.max(0, loaded.length - 20)
       : Math.max(0, loaded.findIndex((item) => item.id === firstVisibleID));
-    if (index < currentStart) setFirstVisibleID(focusMessageID);
+    if (index < currentStart) {
+      setFirstVisibleID(focusMessageID);
+      return;
+    }
+    const targetEl = document.getElementById("channel-message-" + focusMessageID);
+    const pane = scroller.current;
+    if (targetEl === null || pane === null) return;
+    focusedMsgSeq.current = focusMessageSeq;
     setHighlightedID(focusMessageID);
     const scrollToTarget = () => {
-      const targetEl = document.getElementById("channel-message-" + focusMessageID);
-      const pane = scroller.current;
-      if (targetEl !== null && pane !== null) {
-        const paneRect = pane.getBoundingClientRect();
-        const itemRect = targetEl.getBoundingClientRect();
-        const delta = itemRect.top - paneRect.top - Math.max(0, (pane.clientHeight - itemRect.height) / 2);
-        pane.scrollTop = Math.max(0, pane.scrollTop + delta);
+      const el = document.getElementById("channel-message-" + focusMessageID);
+      const container = scroller.current;
+      if (el !== null && container !== null) {
+        const paneRect = container.getBoundingClientRect();
+        const itemRect = el.getBoundingClientRect();
+        const delta = itemRect.top - paneRect.top - Math.max(0, (container.clientHeight - itemRect.height) / 2);
+        container.scrollTop = Math.max(0, container.scrollTop + delta);
         remembered.current.following = false;
-        remembered.current.scrollTop = pane.scrollTop;
-        targetEl.focus({ preventScroll: true });
+        remembered.current.scrollTop = container.scrollTop;
+        el.focus({ preventScroll: true });
       }
     };
     scrollToTarget();
@@ -398,7 +408,6 @@ export function ProjectChannel({
           offline={offline}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
-          onOpenTerminal={onTerminal}
           onStartRole={onStartRole}
           inChannel
         />

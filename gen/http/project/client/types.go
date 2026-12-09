@@ -738,8 +738,8 @@ type ProgressStepResponseBody struct {
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 	// Current step status.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// Optional short note describing the current observation or blocker for this
-	// step.
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
@@ -2571,8 +2571,8 @@ func ValidateProgressStepResponseBody(body *ProgressStepResponseBody) (err error
 		}
 	}
 	if body.Status != nil {
-		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done" || *body.Status == "blocked") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done"}))
 		}
 	}
 	if body.Detail != nil {
@@ -2606,8 +2606,8 @@ func validateProgressStepResponseBody(body *ProgressStepResponseBody, path strin
 		}
 	}
 	if body.Status != nil {
-		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done" || *body.Status == "blocked") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"pending", "in_progress", "done"}))
 		}
 	}
 	if body.Detail != nil {

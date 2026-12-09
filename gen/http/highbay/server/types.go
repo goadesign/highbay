@@ -309,7 +309,8 @@ type DismissTeamNoticeRequestBody struct {
 // ReportProgressRequestBody is the type of the "highbay" service
 // "report_progress" endpoint HTTP request body.
 type ReportProgressRequestBody struct {
-	// Optional saved change identifier this work belongs to.
+	// Optional saved change identifier this work belongs to. Must identify a real
+	// Change Card (and for build workers, a change included in the active build).
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
@@ -6096,6 +6097,42 @@ type DismissTeamNoticeTeamUnavailableResponseBody struct {
 // DismissTeamNoticeForbiddenResponseBody is the type of the "highbay" service
 // "dismiss_team_notice" endpoint HTTP response body for the "forbidden" error.
 type DismissTeamNoticeForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReportProgressNotFoundResponseBody is the type of the "highbay" service
+// "report_progress" endpoint HTTP response body for the "not_found" error.
+type ReportProgressNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReportProgressUnprocessableResponseBody is the type of the "highbay" service
+// "report_progress" endpoint HTTP response body for the "unprocessable" error.
+type ReportProgressUnprocessableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -12036,8 +12073,8 @@ type ProgressStepResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Current step status.
 	Status string `form:"status" json:"status" xml:"status"`
-	// Optional short note describing the current observation or blocker for this
-	// step.
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
@@ -14216,8 +14253,8 @@ type ProgressStepRequestBody struct {
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
 	// Current step status.
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
-	// Optional short note describing the current observation or blocker for this
-	// step.
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
@@ -28650,6 +28687,34 @@ func NewDismissTeamNoticeForbiddenResponseBody(res *goa.ServiceError) *DismissTe
 	return body
 }
 
+// NewReportProgressNotFoundResponseBody builds the HTTP response body from the
+// result of the "report_progress" endpoint of the "highbay" service.
+func NewReportProgressNotFoundResponseBody(res *goa.ServiceError) *ReportProgressNotFoundResponseBody {
+	body := &ReportProgressNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReportProgressUnprocessableResponseBody builds the HTTP response body
+// from the result of the "report_progress" endpoint of the "highbay" service.
+func NewReportProgressUnprocessableResponseBody(res *goa.ServiceError) *ReportProgressUnprocessableResponseBody {
+	body := &ReportProgressUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewReportProgressTeamUnavailableResponseBody builds the HTTP response body
 // from the result of the "report_progress" endpoint of the "highbay" service.
 func NewReportProgressTeamUnavailableResponseBody(res *goa.ServiceError) *ReportProgressTeamUnavailableResponseBody {
@@ -36330,8 +36395,8 @@ func ValidateProgressStepRequestBody(body *ProgressStepRequestBody) (err error) 
 		}
 	}
 	if body.Status != nil {
-		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done" || *body.Status == "blocked") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done"}))
 		}
 	}
 	if body.Detail != nil {
@@ -36365,8 +36430,8 @@ func validateProgressStepRequestBody(body *ProgressStepRequestBody, path string)
 		}
 	}
 	if body.Status != nil {
-		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done" || *body.Status == "blocked") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"pending", "in_progress", "done"}))
 		}
 	}
 	if body.Detail != nil {

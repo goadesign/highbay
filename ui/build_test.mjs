@@ -3704,8 +3704,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const liveWorkCss = fs.readFileSync(path.join(dirname, "src/styles/live-work.css"), "utf8");
   assert.ok(liveWorkCss.includes("grid-column: 1 / -1;"),
     ".stage-live-region must span all split-grid columns so StageLead never shifts into StageRail");
+  assert.equal(liveWorkCss.includes('data-status="blocked"'), false,
+    "Rule 2/5/14: live-work.css must never style model-reported steps with danger/error colors");
+  assert.equal(liveWorkCss.includes("var(--danger)"), false,
+    "Rule 2/5/14: live-work.css must not use var(--danger) for progress step statuses");
 
-  // 7. QuickMessagePopover renders contextual suggestions, uses readOnly while busy so focus stays off BODY, and shows DeliveryStatusLine.
+  // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
+  // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
   const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
     open: true, stage: "build", roles: [baseRole, blockedBuilder],
     words: "", recipient: { to: "guide" }, busy: true, disabled: false, error: null,
@@ -3713,11 +3718,84 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     onSend: () => {}, onOpenChannel: () => {},
   }));
   assert.ok(popHtml.includes("Suggested prompts"));
-  assert.ok(popHtml.includes("2 messages sent · Queued for Architect"));
+  assert.ok(popHtml.includes("2 messages sent · Waiting for Architect"));
+  assert.ok(popHtml.includes("Busy · your message is waiting"), "working banner must state only observed waiting status");
+  assert.equal(popHtml.includes("will read next"), false, "Rule 5: must not promise unread processing order");
+  assert.equal(popHtml.includes("@Architect"), false, "Rule 9/10: quick message must use plain role labels matching Project channel");
   assert.ok(popHtml.includes('readOnly=""') && !/<textarea[^>]*\bdisabled\b/.test(popHtml),
     "QuickMessagePopover textarea must use readOnly while sending so focus does not drop to BODY");
 
-  // 7b. Stale cached conversation never overrides fresher team.recent_messages when Project channel is closed.
+  // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
+  const blockedTracker = conv.messageDeliveryStatus(
+    [{ id: "#team:40", seq: 40, target: "#team", sender: "you", sender_role: "you", text: "@builder-1 status?", mentions: [{ handle: "builder-1", role: "builder" }], sent_at_ms: Date.now() }],
+    [blockedBuilder],
+    "#team",
+  );
+  assert.equal(blockedTracker?.phase, "blocked");
+  const blockedReceiptHtml = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, {
+    tracker: blockedTracker,
+    onOpenChannel: () => {},
+    compact: true,
+  }));
+  assert.equal(blockedReceiptHtml.includes("Open terminal"), false,
+    "DeliveryStatusLine must not duplicate StageAttentionBanner's Open terminal button");
+
+  // 7aa. resolveAddressedRole never falls back to roles[0] when no Architect or addressed role exists.
+  assert.equal(
+    conv.messageDeliveryStatus(
+      [{ id: "#team:41", seq: 41, target: "#team", sender: "you", sender_role: "you", text: "Hello?", mentions: [], sent_at_ms: Date.now() }],
+      [blockedBuilder],
+      "#team",
+    ),
+    undefined,
+    "messageDeliveryStatus must return undefined rather than attributing an unmentioned message to roles[0]",
+  );
+  assert.equal(
+    conv.messageDeliveryStatus(
+      [{ id: "#team:42", seq: 42, target: "#team", sender: "you", sender_role: "you", text: "@skeptic check", mentions: [{ handle: "skeptic-1", role: "skeptic" }], sent_at_ms: Date.now() }],
+      [baseRole],
+      "#team",
+    ),
+    undefined,
+    "messageDeliveryStatus must return undefined when an explicitly mentioned role is absent",
+  );
+
+  // 7ab. Rule 8: AgentMessageCallout inline Send button is secondary so only one primary CTA appears per viewport.
+  const calloutHtml = renderToStaticMarkup(React.createElement(ui.AgentMessageCallout, {
+    message: {
+      id: "#team:43", seq: 43, target: "#team", sender: "guide-1", sender_role: "guide",
+      text: "@you Ready when you are.", mentions: [{ handle: "you", role: "you" }], sent_at_ms: Date.now(),
+    },
+    roles: [baseRole],
+    onQuickReply: async () => true,
+    onReply: () => {},
+    onDismiss: () => {},
+  }));
+  assert.ok(/<button[^>]*data-variant="secondary"[^>]*>Send<\/button>/.test(calloutHtml),
+    "AgentMessageCallout inline Send must use secondary variant (Rule 8)");
+  assert.equal(calloutHtml.includes('data-primary-action="true"'), false,
+    "AgentMessageCallout with inline reply must not emit a competing primary action (Rule 8)");
+
+  // 7ac. Single work-status owner: BuildChannelActivity omits duplicate working heartbeat for roles shown in AgentWorkCard.
+  const buildViewMod = bundleModule("src/features/build/build-view.tsx");
+  const shownDesignHandles = ui.stageWorkRoleHandles("design", [baseRole], "chg-1");
+  assert.ok(shownDesignHandles.has(baseRole.handle));
+  const activityHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildChannelActivity, {
+    messages: [{
+      id: "#team:44", seq: 44, target: "#team", sender: "guide-1", sender_role: "guide",
+      text: "Starting event storming.", mentions: [], sent_at_ms: Date.now(),
+    }],
+    roles: [baseRole],
+    omitHeartbeatHandles: shownDesignHandles,
+    onOpenChannel: () => {},
+    onToggleTerminal: () => {},
+  }));
+  assert.ok(activityHtml.includes("Starting event storming."), "genuine message rows stay visible");
+  assert.ok(activityHtml.includes("Open Project channel"), "Project channel entry stays visible");
+  assert.equal(activityHtml.includes("Architect is working"), false,
+    "BuildChannelActivity must not duplicate working status already owned by AgentWorkCard");
+
+  // 7b. Closed-channel bursts never drop pending receipts or reply-to-user parents when recent_messages scrolls past 5 items.
   const ctrlMod = bundleModule("src/workspace-agents-controller.ts");
   const freshCtrl = ctrlMod.createAgentsController({
     request: async () => ({ ok: true, result: {} }),
@@ -3738,7 +3816,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   };
   const newerBuilderMsg = {
     id: "#team:27", seq: 27, target: "#team", sender: "you", sender_role: "you",
-    text: "@builder-intake check timeout", sent_at_ms: Date.now(),
+    text: "@builder-intake check timeout", sent_at_ms: Date.now() - 10000,
     mentions: [{ handle: "builder-intake", role: "builder", service_key: "intake" }],
   };
   const updatedTeam = {
@@ -3753,21 +3831,60 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(updatedTracker?.agent.handle, "builder-intake");
   assert.equal(updatedTracker?.phase, "offline");
   assert.equal(updatedTracker?.queuedCount, 1, "delivery count must not include earlier user messages addressed to a different agent");
-  // Same freshness check applies to unansweredForYouWithContext when a new @You reply arrives while Channel is closed.
-  const freshReplyTeam = {
+  // Now suppose #27 was cached in the closed channel (or accepted via send) and 5 unrelated Architect updates push #27 out of recent_messages.
+  freshCtrl.state.conversation = {
+    team: "orders", channel: "#team", chorus_status: "connected",
+    messages: [userMsg1, newerBuilderMsg],
+  };
+  freshCtrl.state.readConversationVersion = "v27";
+  const burstUpdates = [28, 29, 30, 31, 32].map((seq) => ({
+    id: `#team:${seq}`, seq, target: "#team", sender: "guide-1", sender_role: "guide",
+    text: `Architect status update ${seq}`, mentions: [], sent_at_ms: Date.now() - (35 - seq) * 1000,
+  }));
+  const burstTeam = {
     ...updatedTeam,
-    conversation_version: "v28",
+    conversation_version: "v32",
+    recent_messages: burstUpdates,
+  };
+  const burstTracker = freshCtrl.deliveryTracker(burstTeam);
+  assert.equal(burstTracker?.sent.seq, 27,
+    "5 unrelated updates pushing #27 out of recent_messages must not erase its pending Builder receipt");
+  assert.equal(burstTracker?.agent.handle, "builder-intake");
+  // When Builder then posts a plain reply #33 (reply_to: 27, no @You mention), the reply parent #27 is still resolved.
+  const plainReplyTeam = {
+    ...updatedTeam,
+    conversation_version: "v33",
     recent_messages: [
-      userMsg1,
-      newerBuilderMsg,
-      { id: "#team:28", seq: 28, target: "#team", sender: "guide-1", sender_role: "guide", text: "@you Ready for review.", mentions: [{ handle: "you", role: "you" }], sent_at_ms: Date.now() },
+      ...burstUpdates.slice(1),
+      {
+        id: "#team:33", seq: 33, target: "#team", sender: "builder-intake", sender_role: "builder",
+        service_key: "intake", reply_to: 27, text: "Checked timeout — fixed in handler.",
+        mentions: [], sent_at_ms: Date.now(),
+      },
     ],
   };
-  assert.equal(
-    freshCtrl.unansweredForYouWithContext(freshReplyTeam)?.message.id,
-    "#team:28",
-    "unansweredForYouWithContext must prefer fresher recent_messages over stale closed-channel cache",
-  );
+  const replyCtx = freshCtrl.unansweredForYouWithContext(plainReplyTeam);
+  assert.equal(replyCtx?.message.id, "#team:33",
+    "plain reply_to user message pushed out of recent_messages must still announce without reopening Channel");
+  assert.equal(replyCtx?.quotedParent?.seq, 27,
+    "quoted parent #27 must stay attached to plain reply #33 across a 5-message burst");
+  assert.equal(freshCtrl.deliveryTracker(plainReplyTeam), undefined,
+    "Builder reply #33 clears the pending receipt for #27");
+
+  // Same burst protection holds even when Project channel was never opened (acceptedMessages remembers the send).
+  const neverOpenedCtrl = ctrlMod.createAgentsController({
+    request: async (op) => op === "send_team_message" ? { ok: true, result: newerBuilderMsg } : { ok: true, result: {} },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    isSessionActive: () => true,
+  });
+  neverOpenedCtrl.setChannelWords("@builder-intake check timeout", { to: "builder", serviceKey: "intake" });
+  await neverOpenedCtrl.sendChannelMessage();
+  assert.equal(neverOpenedCtrl.deliveryTracker(burstTeam)?.sent.seq, 27,
+    "accepted send stays tracked through a 5-message burst even if Channel was never opened");
+  assert.equal(neverOpenedCtrl.unansweredForYouWithContext(plainReplyTeam)?.quotedParent?.seq, 27,
+    "plain reply to accepted send resolves its quoted parent even if Channel was never opened");
 
   // 8. B2 regression: LiveTrialDialog onAsk sends service_key ONLY inside context.value (never top-level duplicate)
   // and B4(3) regression: Terminals roster includes eligible not_started Builder.

@@ -278,7 +278,7 @@ export function AgentMessageCallout({
               }
             }}
           />
-          <Button variant="primary" type="submit" disabled={!canSendInline}>
+          <Button variant="secondary" type="submit" disabled={!canSendInline}>
             {sendingReply ? "Sending…" : "Send"}
           </Button>
         </form>

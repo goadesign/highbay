@@ -499,7 +499,6 @@ export function WorkspaceOverlays({
         onRecipient={agents.setChannelRecipient}
         onSend={() => void agents.sendChannelMessage()}
         onOpenChannel={agents.openChannel}
-        onOpenTerminal={agents.openTerminal}
         onStartRole={startRoleFromTracker}
       />
       {showFloatingDelivery && deliveryTracker !== undefined ? (
@@ -510,7 +509,6 @@ export function WorkspaceOverlays({
             serviceTitles={serviceTitles}
             singleServiceKey={singleServiceKey}
             onOpenChannel={agents.openChannel}
-            onOpenTerminal={agents.openTerminal}
             onStartRole={startRoleFromTracker}
             compact
           />

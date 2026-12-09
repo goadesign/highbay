@@ -893,6 +893,8 @@ func (c *Client) DismissTeamNotice(ctx context.Context, p *DismissTeamNoticePayl
 
 // ReportProgress calls the "report_progress" endpoint of the "highbay" service.
 // ReportProgress may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The supplied change_id does not match any saved Change Card in this project.
+//   - "unprocessable" (type *goa.ServiceError): The supplied change_id is not part of this worker's active build.
 //   - "team_unavailable" (type *goa.ServiceError): The project team is not configured to accept agent progress updates.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error

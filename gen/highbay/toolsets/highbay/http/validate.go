@@ -4725,8 +4725,8 @@ func ValidateProgressStepTransport(body *ProgressStepTransport) (err error) {
 		}
 	}
 	if body.Status != nil {
-		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done" || *body.Status == "blocked") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done"}))
 		}
 	}
 	if body.Detail != nil {

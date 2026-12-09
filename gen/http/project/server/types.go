@@ -738,8 +738,8 @@ type ProgressStepResponseBody struct {
 	Title string `form:"title" json:"title" xml:"title"`
 	// Current step status.
 	Status string `form:"status" json:"status" xml:"status"`
-	// Optional short note describing the current observation or blocker for this
-	// step.
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
 	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 

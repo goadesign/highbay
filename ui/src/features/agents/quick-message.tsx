@@ -17,7 +17,6 @@ export interface DeliveryStatusLineProps {
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onOpenChannel?: () => void;
-  onOpenTerminal?: (role: TeamRoleState) => void;
   onStartRole?: (role: TeamRoleState) => void;
   compact?: boolean;
   inChannel?: boolean;
@@ -31,7 +30,6 @@ export function DeliveryStatusLine({
   serviceTitles,
   singleServiceKey,
   onOpenChannel,
-  onOpenTerminal,
   onStartRole,
   compact = false,
   inChannel = false,
@@ -45,8 +43,10 @@ export function DeliveryStatusLine({
   let detail: string | undefined;
   switch (phase) {
     case "queued":
-      summary = `${countPrefix} · Queued for ${name}`;
-      detail = currentWork !== undefined ? `Currently: ${currentWork} · will read next` : `${name} is busy · will read next`;
+      summary = `${countPrefix} · Waiting for ${name}`;
+      detail = currentWork !== undefined
+        ? `Busy: ${currentWork} · your message is waiting`
+        : `${name} is busy · your message is waiting`;
       break;
     case "waking":
       summary = `${countPrefix} · Waking ${name}…`;
@@ -89,9 +89,6 @@ export function DeliveryStatusLine({
         {detail === undefined ? null : <span className="delivery-detail">{detail}</span>}
       </span>
       <span className="delivery-actions">
-        {phase === "blocked" && agent.has_terminal && onOpenTerminal !== undefined ? (
-          <Button variant="secondary" onClick={() => onOpenTerminal(agent)}>Open terminal</Button>
-        ) : null}
         {phase === "offline" && onStartRole !== undefined ? (
           <Button variant="secondary" onClick={() => onStartRole(agent)}>{`Start ${name}`}</Button>
         ) : null}
@@ -121,7 +118,6 @@ export interface QuickMessagePopoverProps {
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onSend: () => void;
   onOpenChannel: () => void;
-  onOpenTerminal?: (role: TeamRoleState) => void;
   onStartRole?: (role: TeamRoleState) => void;
 }
 
@@ -146,7 +142,6 @@ export function QuickMessagePopover({
   onRecipient,
   onSend,
   onOpenChannel,
-  onOpenTerminal,
   onStartRole,
 }: QuickMessagePopoverProps) {
   const titleID = useId();
@@ -189,17 +184,17 @@ export function QuickMessagePopover({
   if (!open) return null;
 
   const recipientOptions: SelectOption[] = [
-    { value: "guide", label: "@Architect", detail: "Designs flows and architecture" },
-    { value: "skeptic", label: "@Skeptic", detail: "Independent design review" },
+    { value: "guide", label: "Architect", detail: "Always notify the Architect" },
+    { value: "skeptic", label: "Skeptic", detail: "Independent design review" },
     ...builders.map((builder) => {
       const display = formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey);
       const value = builders.length === 1 && builder.service_key === undefined
         ? "builder"
         : builder.service_key === undefined ? "builder" : `builder:${builder.service_key}`;
-      return { value, label: `@${display}`, detail: "Implements service" };
+      return { value, label: display, detail: "Implements the service" };
     }),
-    ...(tester === undefined ? [] : [{ value: "test_writer", label: "@Tester", detail: "Writes verification tests" }]),
-    { value: "all", label: "@all", detail: "Notify every active agent" },
+    ...(tester === undefined ? [] : [{ value: "test_writer", label: "Tester", detail: "Writes verification tests" }]),
+    { value: "all", label: "Everyone", detail: "Notify every active agent" },
   ];
 
   const activeRecipientValue = encodeRecipient(recipient.to === "team" && !recipient.broadcast ? { to: "guide" } : recipient);
@@ -247,7 +242,7 @@ export function QuickMessagePopover({
         </div>
       </div>
       {targetRole?.state === "working" ? (
-        <p className="quick-message-busy">Working · will read your message next</p>
+        <p className="quick-message-busy">Busy · your message is waiting</p>
       ) : null}
 
       {words.trim() === "" && suggestions.length > 0 ? (
@@ -313,7 +308,6 @@ export function QuickMessagePopover({
           offline={offline}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
-          onOpenTerminal={onOpenTerminal}
           onStartRole={onStartRole}
         />
       )}

@@ -169,10 +169,6 @@ main:where([data-layout="walk"], [data-layout="inspect"]) > .stage-live-region {
   font-weight: 500;
 }
 
-.agent-work-steps li[data-status="blocked"] {
-  color: var(--danger);
-}
-
 .agent-work-mark {
   display: inline-flex;
   align-items: center;

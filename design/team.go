@@ -35,9 +35,9 @@ var ProgressStep = Type("ProgressStep", func() {
 		Pattern(nonBlank)
 	})
 	Attribute("status", String, "Current step status.", func() {
-		Enum("pending", "in_progress", "done", "blocked")
+		Enum("pending", "in_progress", "done")
 	})
-	Attribute("detail", String, "Optional short note describing the current observation or blocker for this step.", func() {
+	Attribute("detail", String, "Optional short note describing the current observation or what this step is waiting on.", func() {
 		MinLength(1)
 		MaxLength(160)
 		Pattern(nonBlank)
@@ -538,10 +538,10 @@ func teamMethods() {
 		})
 	})
 	Method("report_progress", func() {
-		Description("Publish the calling agent's current plain-English work headline and ordered checklist for the browser workspace. Highbay derives the calling role and handle from authentication, stores the update ephemerally in memory, and clears it automatically once the role goes idle or its build ends.")
-		Tool("report_progress", "Publish your current work headline and ordered checklist (up to 8 steps) so the user sees live progress on the Highbay page without opening your terminal. Send the full updated checklist each time a step starts, finishes, or hits a blocker. Highbay derives your role from authentication and clears the checklist automatically when your turn finishes.")
+		Description("Publish the calling agent's current plain-English work headline and ordered checklist for the browser workspace. Highbay derives the calling role and handle from authentication, validates or derives change_id from the caller's real work, stores the update ephemerally in memory, and clears it automatically once the role goes idle or its build ends.")
+		Tool("report_progress", "Publish your current work headline and ordered checklist (up to 8 steps) so the user sees live progress on the Highbay page without opening your terminal. Send the full updated checklist each time a step starts or finishes. Use detail or next_step when waiting on another check or dependency. Highbay derives your role from authentication and clears the checklist automatically when your turn finishes.")
 		Payload(func() {
-			Attribute("change_id", String, "Optional saved change identifier this work belongs to.", func() { MinLength(1) })
+			Attribute("change_id", String, "Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).", func() { MinLength(1) })
 			Attribute("stage", String, "Current high-level work phase.", func() {
 				Enum("discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing")
 			})
@@ -561,10 +561,14 @@ func teamMethods() {
 			Required("stage", "headline")
 		})
 		Result(TeamRoleProgress)
+		Error("not_found", ErrorResult, "The supplied change_id does not match any saved Change Card in this project.")
+		Error("unprocessable", ErrorResult, "The supplied change_id is not part of this worker's active build.")
 		Error("team_unavailable", ErrorResult, "The project team is not configured to accept agent progress updates.")
 		HTTP(func() {
 			POST("/team/progress")
 			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("unprocessable", StatusUnprocessableEntity)
 			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})

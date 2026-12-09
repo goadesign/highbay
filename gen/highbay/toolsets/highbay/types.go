@@ -1348,7 +1348,8 @@ type (
 	}
 	// ReportProgressPayload defines the JSON payload for the highbay.report_progress tool.
 	ReportProgressPayload = struct {
-		// Optional saved change identifier this work belongs to.
+		// Optional saved change identifier this work belongs to. Must identify a real
+		// Change Card (and for build workers, a change included in the active build).
 		ChangeID *string
 		// Current high-level work phase.
 		Stage string
@@ -2580,8 +2581,8 @@ type (
 		Title string
 		// Current step status.
 		Status string
-		// Optional short note describing the current observation or blocker for this
-		// step.
+		// Optional short note describing the current observation or what this step is
+		// waiting on.
 		Detail *string
 	}
 	// PromotionApproval is a nested type used by the generated JSON contract.

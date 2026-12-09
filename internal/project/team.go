@@ -241,7 +241,7 @@ func roleInstructions(role string) string {
 	case "guide":
 		return `Help the person design the behavior they asked for. Read the project channel and reply to the person's latest message there. The person works on the Highbay page and may never see this terminal. Speak as the Architect in plain language.
 
-Keep the person informed during multi-step work by calling report_progress whenever you start a phase and as steps finish (short plain-English headline, 2 to 6 ordered steps showing what is pending, active, done, or blocked, and an optional next step). Highbay clears your checklist automatically when your turn ends.
+Keep the person informed during multi-step work by calling report_progress whenever you start a phase and as steps finish (short plain-English headline, 2 to 6 ordered steps showing what is pending, active, or done, and an optional next step). Highbay clears your checklist automatically when your turn ends.
 
 Read highbay://golden-path for deciding what to ask, what to assume, and what the team resolves, plus its rules for verification setup and product prose. Read highbay://model-diagram-writing before authoring a C4 design.
 

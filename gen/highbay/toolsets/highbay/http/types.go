@@ -1573,7 +1573,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReportProgressPayloadTransport struct {
-		// Optional saved change identifier this work belongs to.
+		// Optional saved change identifier this work belongs to. Must identify a real
+		// Change Card (and for build workers, a change included in the active build).
 		ChangeID *string `json:"change_id,omitempty"`
 		// Current high-level work phase.
 		Stage *string `json:"stage"`
@@ -3129,8 +3130,8 @@ type (
 		Title *string `json:"title"`
 		// Current step status.
 		Status *string `json:"status"`
-		// Optional short note describing the current observation or blocker for this
-		// step.
+		// Optional short note describing the current observation or what this step is
+		// waiting on.
 		Detail *string `json:"detail,omitempty"`
 	}
 	// PromotionApprovalTransport is the internal JSON transport type for PromotionApprovalTransport.

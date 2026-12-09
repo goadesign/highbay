@@ -482,7 +482,7 @@ export interface OpenDesignDocumentRequestBody {
 
 export interface ProgressStep {
   detail?: string;
-  status: "pending" | "in_progress" | "done" | "blocked";
+  status: "pending" | "in_progress" | "done";
   title: string;
 }
 
@@ -5450,8 +5450,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "pending",
           "in_progress",
-          "done",
-          "blocked"
+          "done"
         ]
       },
       "title": {

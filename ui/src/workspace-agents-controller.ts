@@ -60,6 +60,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     teamActionPending: false,
     teamActionError: null as string | null,
     conversation: null as TeamConversation | null,
+    acceptedMessages: [] as TeamMessage[],
     channelReading,
     readConversationVersion: undefined as string | undefined,
     channelDraft: restoreChannelDraft(),
@@ -86,6 +87,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function resetSession() {
     state.conversation = null;
+    state.acceptedMessages = [];
     state.channelReading = { firstVisibleID: null, following: true, scrollTop: 0 };
     state.readConversationVersion = undefined;
     state.channelReadError = null;
@@ -104,15 +106,34 @@ export function createAgentsController(host: AgentsControllerHost) {
     return state.channelDraft.words.length > 0 || state.channelFiles.length > 0;
   }
 
-  function freshMessages(team: TeamSnapshot): readonly TeamMessage[] {
-    const cached = state.conversation;
-    if (cached === null || cached.team !== team.team) return team.recent_messages;
-    if (team.conversation_version !== undefined) {
-      return state.readConversationVersion === team.conversation_version ? cached.messages : team.recent_messages;
+  function rememberAcceptedMessage(message: TeamMessage) {
+    state.acceptedMessages = [
+      ...state.acceptedMessages.filter((item) => item.id !== message.id),
+      message,
+    ];
+  }
+
+  // mergedMessages combines the last loaded transcript, any accepted user sends
+  // not yet observed in that transcript, and the live recent_messages window so
+  // bursts while Channel is closed never drop a pending receipt or reply parent.
+  function mergedMessages(team: TeamSnapshot): readonly TeamMessage[] {
+    const byID = new Map<string, TeamMessage>();
+    if (state.conversation !== null && state.conversation.team === team.team) {
+      for (const item of state.conversation.messages) byID.set(item.id, item);
     }
-    const cachedLatest = cached.messages.at(-1)?.seq ?? 0;
-    const recentLatest = team.recent_messages.at(-1)?.seq ?? 0;
-    return recentLatest > cachedLatest ? team.recent_messages : cached.messages;
+    for (const item of state.acceptedMessages) {
+      if (item.target === team.channel || item.target.startsWith("@")) {
+        byID.set(item.id, item);
+      }
+    }
+    for (const item of team.recent_messages) {
+      byID.set(item.id, item);
+    }
+    return Array.from(byID.values()).sort((left, right) => {
+      if (left.target === right.target && left.seq !== right.seq) return left.seq - right.seq;
+      if (left.sent_at_ms !== right.sent_at_ms) return left.sent_at_ms - right.sent_at_ms;
+      return left.seq - right.seq;
+    });
   }
 
   function unansweredForYou(team: TeamSnapshot | undefined): TeamMessage | undefined {
@@ -121,12 +142,12 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function unansweredForYouWithContext(team: TeamSnapshot | undefined): UnansweredMessageContext | undefined {
     if (team === undefined) return undefined;
-    return latestUnansweredMessageForYouWithContext(freshMessages(team), state.dismissedYouID);
+    return latestUnansweredMessageForYouWithContext(mergedMessages(team), state.dismissedYouID);
   }
 
   function deliveryTracker(team: TeamSnapshot | undefined): MessageDeliveryTracker | undefined {
     if (team === undefined) return undefined;
-    const source = freshMessages(team);
+    const source = mergedMessages(team);
     return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel);
   }
 
@@ -175,7 +196,13 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   function focusAgentInChannel(role: TeamRoleState, messageID?: string, recent?: readonly TeamMessage[]) {
-    const messages = state.conversation?.messages ?? recent ?? [];
+    const byID = new Map<string, TeamMessage>();
+    for (const item of state.conversation?.messages ?? []) byID.set(item.id, item);
+    for (const item of recent ?? []) byID.set(item.id, item);
+    const messages = Array.from(byID.values()).sort((left, right) => {
+      if (left.target === right.target && left.seq !== right.seq) return left.seq - right.seq;
+      return left.sent_at_ms - right.sent_at_ms;
+    });
     let targetID = messageID ?? null;
     if (targetID === null) {
       for (let i = messages.length - 1; i >= 0; i--) {
@@ -231,6 +258,7 @@ export function createAgentsController(host: AgentsControllerHost) {
         reply_to: channelMessage ? message.seq : undefined,
       });
       if (result.ok) {
+        rememberAcceptedMessage(result.result);
         state.dismissedYouID = message.id;
         saveStoredValue(dismissedYouMessageKey, message.id);
         void host.refresh();
@@ -334,6 +362,10 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (chat.ok) {
       state.conversation = chat.result;
       state.readConversationVersion = observed;
+      const loadedIDs = new Set(chat.result.messages.map((item) => item.id));
+      state.acceptedMessages = state.acceptedMessages.filter(
+        (item) => (item.target === chat.result.channel || item.target.startsWith("@")) && !loadedIDs.has(item.id),
+      );
       state.channelReadError = state.conversation.chorus_status === "unavailable"
         ? "Project channel is offline. Run highbay up in your terminal. Your unsent message is kept."
         : null;
@@ -413,6 +445,7 @@ export function createAgentsController(host: AgentsControllerHost) {
         reply_to: draft.replyTo,
       });
       if (result.ok) {
+        rememberAcceptedMessage(result.result);
         // Sending clears the submitted content even if the person chose a new reply.
         const remainingFiles = state.channelFiles.filter((file) => !files.includes(file));
         if (state.channelDraft === draft) discardDrafts();

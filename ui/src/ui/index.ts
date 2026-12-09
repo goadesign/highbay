@@ -13,7 +13,7 @@ export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";
 export { StageBannerProvider, StageLead, StageRail, WorkspaceStage, type StageLayout } from "./stage";
-export { AgentWorkCard, StageLiveRegion } from "./agent-work-card";
+export { AgentWorkCard, StageLiveRegion, stageWorkRoleHandles } from "./agent-work-card";
 export {
   AgentMessageCallout,
   LiveTeamCard,

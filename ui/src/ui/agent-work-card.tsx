@@ -50,6 +50,19 @@ function activeStageWorkRoles(roles: readonly TeamRoleState[], changeID?: string
   });
 }
 
+// stageWorkRoleHandles returns the handles of roles currently rendered in
+// AgentWorkCard for stage/changeID so secondary channel footers never repeat a
+// second working-status line for the same role.
+export function stageWorkRoleHandles(
+  stage: StageLiveRegionProps["stage"],
+  roles: readonly TeamRoleState[],
+  changeID?: string,
+): ReadonlySet<string> {
+  const stageRoles = STAGE_WORK_ROLES[stage];
+  const relevant = roles.filter((role) => stageRoles.includes(role.role));
+  return new Set(activeStageWorkRoles(relevant, changeID).map((role) => role.handle));
+}
+
 // AgentWorkCard renders calm, unframed live report_progress checklists (or
 // quiet observed work notes) for actively working roles, showing update age
 // and keeping non-managed or offline sessions free of false motion.
@@ -108,7 +121,7 @@ export function AgentWorkCard({
                     aria-current={step.status === "in_progress" ? "step" : undefined}
                   >
                     <span className="agent-work-mark" aria-hidden="true">
-                      {step.status === "done" ? <Icon name="check" /> : step.status === "blocked" ? "!" : null}
+                      {step.status === "done" ? <Icon name="check" /> : null}
                     </span>
                     <span className="agent-work-step-copy">
                       <span>{step.title}</span>

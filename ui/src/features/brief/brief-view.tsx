@@ -4,6 +4,7 @@
 import React, { useState } from "react";
 import {
   Button, Ledger, LedgerRow, LinkButton, LiveTeamCard, ModalDialog, RowRequest, Stage, StageLead, StageRail, WorkspaceStage,
+  stageWorkRoleHandles,
 } from "../../ui";
 import { formatBytes } from "../../domain/attachments";
 import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../domain/adoption";
@@ -185,7 +186,9 @@ export function BriefView({
   function renderCorrectionBox(subject: string): React.ReactNode | undefined {
     const current = rowNoteFor(subject);
     if (current === null) return undefined;
-    return (
+    const architectShownInStage = architect !== undefined &&
+    stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
+  return (
       <RowRequest
         words={current.words}
         saving={sendingNote}
@@ -198,6 +201,8 @@ export function BriefView({
     );
   }
 
+  const architectShownInStage = architect !== undefined &&
+    stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
   return (
     <WorkspaceStage layout="split" view="brief">
       <StageLead>
@@ -280,8 +285,8 @@ export function BriefView({
               label="Agent activity"
               messages={agentsChannelOpen ? [] : designMessages}
               roles={team?.roles ?? []}
-              heartbeatActive={running}
-              heartbeat={<span>{statusText}</span>}
+              heartbeatActive={architectShownInStage ? false : running}
+              heartbeat={architectShownInStage ? undefined : <span>{statusText}</span>}
               terminalAction={
                 architect?.has_terminal
                   ? { label: "Architect terminal", role: architect }

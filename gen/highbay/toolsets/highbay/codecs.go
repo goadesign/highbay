@@ -23746,7 +23746,7 @@ var reportProgressPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Optional saved change identifier this work belongs to.",
+		Description: "Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stage")},
@@ -23786,7 +23786,7 @@ var reportProgressPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("detail")},
 		JSONType:    "string",
-		Description: "Optional short note describing the current observation or blocker for this step.",
+		Description: "Optional short note describing the current observation or what this step is waiting on.",
 	},
 }
 var reportProgressResultFields = []tools.FieldMetadata{
@@ -23837,7 +23837,7 @@ var reportProgressResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("detail")},
 		JSONType:    "string",
-		Description: "Optional short note describing the current observation or blocker for this step.",
+		Description: "Optional short note describing the current observation or what this step is waiting on.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("updated_at")},
@@ -49133,7 +49133,7 @@ func validateReportProgressPayloadJSONValue(path string, value any, description 
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional saved change identifier this work belongs to.",
+				typed[key], "Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).",
 			); err != nil {
 				return err
 			}
@@ -49225,7 +49225,7 @@ func validateReportProgressPayloadProgressStepTransportJSONValue(path string, va
 		case "detail":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional short note describing the current observation or blocker for this step.",
+				typed[key], "Optional short note describing the current observation or what this step is waiting on.",
 			); err != nil {
 				return err
 			}

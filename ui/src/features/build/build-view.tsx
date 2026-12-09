@@ -147,11 +147,12 @@ export function AgreedBuildDesign({ flows, walk, document, onNavigate }: {
 
 // BuildChannelActivity composes LiveTeamCard so Build and Request share one channel/heartbeat surface.
 export function BuildChannelActivity({
-  messages, roles, serviceTitles, singleServiceKey, agentsChannelOpen = false,
+  messages, roles, omitHeartbeatHandles, serviceTitles, singleServiceKey, agentsChannelOpen = false,
   visibleTerminalHandle, onOpenChannel, onFocusAgent, onToggleTerminal, onReplyMessage,
 }: {
   messages: readonly TeamMessage[];
   roles: readonly TeamRoleState[];
+  omitHeartbeatHandles?: ReadonlySet<string>;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   agentsChannelOpen?: boolean;
@@ -161,7 +162,10 @@ export function BuildChannelActivity({
   onToggleTerminal: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
   onReplyMessage?: (message: TeamMessage) => void;
 }) {
-  const working = summarizeWorkingRoles(roles, serviceTitles, singleServiceKey);
+  const heartbeatRoles = omitHeartbeatHandles === undefined || omitHeartbeatHandles.size === 0
+    ? roles
+    : roles.filter((role) => !omitHeartbeatHandles.has(role.handle));
+  const working = summarizeWorkingRoles(heartbeatRoles, serviceTitles, singleServiceKey);
   return (
     <LiveTeamCard
       label="Project channel activity"
