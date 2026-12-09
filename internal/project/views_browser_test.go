@@ -426,6 +426,7 @@ func checkDiagramExportInBrowser(t *testing.T) {
 	browser := startBrowser(t, executable, t.TempDir())
 	facts := driveBrowser(t, node, harness, browserInput{
 		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link, DiagramExport: true,
+		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
 	})
 	require.NotNil(t, facts.Diagram)
 	assert.Greater(t, facts.Diagram.Width, 860.0, "the architecture did not use the 960px viewport")
@@ -434,8 +435,8 @@ func checkDiagramExportInBrowser(t *testing.T) {
 	browser.stopAndCheck(t)
 }
 
-// addDiagramToBrowserSnapshot adds one authored services view to the real
-// snapshot response. Session checks and the embedded browser page run unchanged.
+// addDiagramToBrowserSnapshot adds evaluated fixture views and document text to
+// the real snapshot response. Session checks and the embedded page run unchanged.
 func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 	t.Helper()
 	const model = `{
@@ -446,9 +447,34 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 	    ]},
 	    {"id":"stock","name":"Stock service","tags":"Element,Container,Service"}
 	  ]}]},
-	  "views":{"containerViews":[{"key":"services","softwareSystemId":"orders",
-	    "elements":[{"id":"intake"},{"id":"stock"}],"relationships":[{"id":"read"}]}]}
+	  "views":{
+	    "containerViews":[{"key":"services","softwareSystemId":"orders",
+	      "elements":[{"id":"intake"},{"id":"stock"}],"relationships":[{"id":"read"}]}],
+	    "systemContextViews":[{"key":"context","softwareSystemId":"orders","elements":[{"id":"orders"}]}],
+	    "dynamicViews":[
+	      {"key":"order-check","elements":[{"id":"intake"},{"id":"stock"}],"relationships":[{"id":"read","order":"1"}]},
+	      {"key":"stock-recheck","elements":[{"id":"intake"},{"id":"stock"}],"relationships":[{"id":"read","order":"1","description":"Rechecks stock"}]}
+	    ]
+	  }
 	}`
+	const docs = `{
+	  "files":["docs/design/index.md"],"has_modular_index":true,
+	  "markdown_files":{"docs/design/index.md":"# Orders\n\nRecord incoming orders.\n\n![System context](diagrams/system-context.svg)\n\n![External illustration](https://example.invalid/remote.svg)\n\n![Unavailable sketch](diagrams/missing.svg)\n"},
+	  "decision_docs":{},"service_docs":{},"source_files":{},"refs":[]
+	}`
+	const flows = `[{
+	  "key":"check-order","title":"Check an order","complete":true,"diagram_view_key":"order-check","decisions":[],
+	  "steps":[
+	    {"key":"check","kind":"happens","summary":"Check available stock.","is_outcome":true,"requires_confirmation":false,
+	     "after":[],"assumptions":[],"calls":[],"dispatches":[],"processes":[],"publishes":[]},
+	    {"key":"recheck","branch_label":"Stock changed","kind":"happens","summary":"Recheck available stock.","is_outcome":true,"requires_confirmation":false,
+	     "after":[],"assumptions":[],"calls":[],"dispatches":[],"processes":[],"publishes":[]}
+	  ],
+	  "branches":[{"label":"Stock changed","step_keys":["recheck"],"diagram_view_key":"stock-recheck"}],
+	  "examples":[{"key":"changed","title":"Inventory changed during the check","input":"A second order reserves the last item.",
+	    "expect":"Show that the item is unavailable.","branch_label":"Stock changed","diagram_view_key":"stock-recheck",
+	    "verification_kind":"deterministic","step_values":{}}]
+	}]`
 	modelJSON, err := json.Marshal(model)
 	require.NoError(t, err)
 	upstream := *vp.handler.Load()
@@ -477,6 +503,9 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 		w.Header().Del("Content-Length")
 		body["model_json"] = modelJSON
 		body["services_views"] = json.RawMessage(`[{"view_key":"services","title":"Services"}]`)
+		body["system_context_views"] = json.RawMessage(`[{"view_key":"context","title":"System context"}]`)
+		body["design_docs"] = json.RawMessage(docs)
+		body["flows"] = json.RawMessage(flows)
 		assert.NoError(t, json.NewEncoder(w).Encode(body))
 	})
 	vp.handler.Store(&routed)

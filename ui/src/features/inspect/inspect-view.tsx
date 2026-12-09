@@ -16,7 +16,7 @@ interface InspectViewProps {
   subject: { title: string; changeID: string; revision: string; saved?: true; latestRevision?: string } | undefined;
   layout?: LayoutEditor;
   onNavigate: (address: WorkspaceAddress) => void;
-  onDocumentQuestion?: (file: string, passage: string) => void;
+  onQuestion?: (position: Extract<DesignPosition, { kind: "document" | "contracts" }>, subject: string) => void;
   documentEditing?: DocumentEditing;
   documentHistory?: React.ReactNode;
   notice?: React.ReactNode;
@@ -39,7 +39,7 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 };
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
-export function InspectView({ snapshot, position, subject, layout, onNavigate, onDocumentQuestion,
+export function InspectView({ snapshot, position, subject, layout, onNavigate, onQuestion,
   documentEditing, documentHistory, notice, historical, exportAgreed }: InspectViewProps) {
   const saved = historical ? true : subject?.saved;
   const address = (design: DesignPosition): WorkspaceAddress => subject === undefined
@@ -90,9 +90,13 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
           <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
         </div>
       )}
-      {position.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={position} onNavigate={onNavigate} /> : null}
+      {position.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={position} onNavigate={onNavigate}
+        onAsk={onQuestion} /> : null}
       {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position}
-        onNavigate={onNavigate} onAsk={onDocumentQuestion} editing={documentEditing} /> : null}
+        flowAddress={subject === undefined || saved ? undefined :
+          (walk) => ({ kind: "change", id: subject.changeID, proposal: { revision: subject.revision, walk } })}
+        onNavigate={onNavigate} onAsk={onQuestion === undefined ? undefined :
+          (file, passage) => onQuestion({ kind: "document", file }, passage)} editing={documentEditing} /> : null}
       {position.kind === "changes" ? (
         <DesignChanges
           changes={snapshot.changes}
@@ -196,7 +200,15 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
   ];
   const flowViews = embedded ? [] : snapshot.flows.flatMap((flow) => flow.diagram_view_key === undefined ? [] :
     [{ view_key: flow.diagram_view_key, title: flow.title, scope: flow.title }]);
-  const views = [...primaryViews, ...flowViews];
+  // An exact link from a document can open a branch without filling the
+  // Architecture picker with branches the reader did not select.
+  const branchView = !embedded && position.viewKey !== undefined ? snapshot.flows.flatMap((flow) =>
+    flow.branches.filter((branch) => branch.diagram_view_key === position.viewKey).map((branch) => ({
+      view_key: branch.diagram_view_key, title: flow.title + " · " + branch.label, scope: branch.label,
+    })),
+  )[0] : undefined;
+  const views = [...primaryViews, ...flowViews, ...(branchView?.view_key === undefined ? [] :
+    [{ ...branchView, view_key: branchView.view_key }])];
   const view = position.viewKey === undefined ? views[0] : views.find((item) => item.view_key === position.viewKey);
   const key = position.selection;
   const draft = view === undefined ? null : layout?.draft(view.view_key) ?? null;
@@ -272,6 +284,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           scope={view.scope}
           snapshot={snapshot}
           viewKey={view.view_key}
+          presentation={branchView?.view_key === view.view_key ? "sequence" : undefined}
           embedded={embedded}
           address={address}
           onNavigate={onNavigate}

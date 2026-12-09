@@ -452,6 +452,7 @@ interface LaunchChoicesBoxProps {
   onChoice: (role: ConfigurableAgentRole, choice: RoleAgentChoice) => void;
   onPermissions: (skip: boolean) => void;
   onRefresh: () => void;
+  onModels: (opener: HTMLButtonElement) => void;
   refreshing: boolean;
   refreshError: string | null;
 }
@@ -459,8 +460,10 @@ interface LaunchChoicesBoxProps {
 // LaunchChoicesBox shows the permission setting before launch and opens the
 // client and model choices for each role. The page submits the draft choices.
 export function LaunchChoicesBox({
-  roles, runningArchitect, choices, agents, skipPermissions, onChoice, onPermissions, onRefresh, refreshing, refreshError,
+  roles, runningArchitect, choices, agents, skipPermissions, onChoice, onPermissions, onRefresh, onModels, refreshing, refreshError,
 }: LaunchChoicesBoxProps) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const openingModels = useRef(false);
   if (roles.length === 0) return null;
   const effects: string[] = [];
   let supportedCount = 0;
@@ -479,7 +482,11 @@ export function LaunchChoicesBox({
 
   return (
     <div className="model-launch">
-      <Popover label={groupLabel}>
+      <Popover label={groupLabel} triggerRef={trigger} onCloseAutoFocus={(event) => {
+        if (!openingModels.current) return;
+        openingModels.current = false;
+        event.preventDefault();
+      }}>
         <div className="models-controls">
           {runningArchitect && !roles.includes("guide") ? <p>Architect is already running.</p> : null}
           {roles.map((role) => (
@@ -511,6 +518,15 @@ export function LaunchChoicesBox({
             <Button variant="ghost" disabled={refreshing} onClick={onRefresh}>
               {refreshing ? "Checking installed coding agents…" : "Refresh installed"}
             </Button>
+            <RadixPopover.Close asChild>
+              <Button variant="ghost" onClick={() => {
+                if (trigger.current === null) return;
+                openingModels.current = true;
+                onModels(trigger.current);
+              }}>
+                Models <Icon name="arrow" />
+              </Button>
+            </RadixPopover.Close>
           </div>
         </div>
       </Popover>

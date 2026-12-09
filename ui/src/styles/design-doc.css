@@ -76,6 +76,10 @@
   padding-inline-start: 10px;
 }
 
+.doc-outline-picker {
+  display: none;
+}
+
 .doc-outline-links .workspace-link {
   padding-block: 3px;
   font-size: 13px;
@@ -229,6 +233,25 @@
   border: 0;
   border-block-start: 1px solid var(--border);
   margin-block: 22px;
+}
+
+.doc-diagram {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  min-inline-size: 0;
+  margin-block: var(--s4);
+}
+
+.doc-diagram .ui-design-diagram {
+  inline-size: 100%;
+  min-inline-size: 0;
+}
+
+.doc-diagram .ui-design-diagram-stage[data-embedded="true"] {
+  min-block-size: 180px;
+  max-block-size: min(44dvh, 360px);
+  box-shadow: none;
 }
 
 .doc-paper .message-table {
@@ -417,6 +440,7 @@
 }
 
 .document-source .ui-textarea {
+  max-block-size: 54dvh;
   border: 1px solid transparent;
   background: transparent;
   box-shadow: none;
@@ -623,6 +647,14 @@
 
   .doc-filebar {
     position: static;
+  }
+
+  .doc-outline-links {
+    display: none;
+  }
+
+  .doc-outline-picker {
+    display: block;
   }
 
   .doc-paper .doc-h1 {

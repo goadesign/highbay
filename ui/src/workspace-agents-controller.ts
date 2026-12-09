@@ -124,6 +124,17 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
+  // The launch shortcut opens Models with focus in the dock. Closing the dock
+  // returns to the launch trigger, which outlives the settings popover.
+  function openModels(opener: HTMLButtonElement) {
+    reveal("models", opener);
+    state.opener = opener;
+    if (!state.optionsChecked) void refreshOptions();
+    window.requestAnimationFrame(() => {
+      document.querySelector<HTMLElement>('#highbay-agents[data-tab="models"] [role="tab"][aria-selected="true"]')?.focus();
+    });
+  }
+
   // The Project channel shortcut closes the dock only when the channel is visible.
   function toggleChannel(trigger: HTMLButtonElement) {
     if (state.open && state.tab === "channel") close(trigger);
@@ -375,6 +386,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     unansweredForYou,
     dismissYouMessage,
     openChannel,
+    openModels,
     toggleChannel,
     replyToMessage,
     close,

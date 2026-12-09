@@ -5,7 +5,10 @@ import React, { useEffect, useRef, useState } from "react";
 export type MarkdownSymbolKind = "service" | "method" | "flow" | "event" | "client";
 
 export interface MarkdownOptions {
-  heading?: (text: string, level: number, key: string, content: React.ReactNode) => React.ReactNode;
+  heading?: (text: string, level: number, key: string, content: React.ReactNode, line: number) => React.ReactNode;
+  // Documents may resolve a standalone image from their evaluated model.
+  // Messages and unrecognized sources keep the written alt text.
+  image?: (alt: string, destination: string, key: string) => React.ReactNode;
   link?: (text: string, destination: string, key: string) => React.ReactNode;
   symbol?: (kind: MarkdownSymbolKind, target: string, key: string) => React.ReactNode;
   paragraph?: (firstLine: number, pastLastLine: number, key: string, content: React.ReactNode) => React.ReactNode;
@@ -28,6 +31,7 @@ interface ListNode {
 }
 
 interface InlineContext {
+  image?: MarkdownOptions["image"];
   link?: MarkdownOptions["link"];
   symbol?: MarkdownOptions["symbol"];
   refs: ReadonlyMap<string, string>;
@@ -494,6 +498,20 @@ function renderBlocks(
       continue;
     }
 
+    const imageLine = line.trim();
+    if (ctx.image !== undefined && imageLine.startsWith("![")) {
+      const close = findClosingBracket(imageLine, 1);
+      const target = close < 0 ? null : findLinkDestination(imageLine, close + 1);
+      if (target?.endIndex === imageLine.length) {
+        const picture = ctx.image(imageLine.slice(2, close), target.dest, "image-" + index);
+        if (picture !== undefined && picture !== null) {
+          blocks.push(picture);
+          index++;
+          continue;
+        }
+      }
+    }
+
     const headingMatch = ATX_HEADING_RE.exec(line);
     if (headingMatch !== null) {
       const key = "h-" + index;
@@ -505,7 +523,7 @@ function renderBlocks(
             <strong>{content}</strong>
           </p>
         ) : (
-          cfg.heading(headingText, headingMatch[1].length, key, content)
+          cfg.heading(headingText, headingMatch[1].length, key, content, index)
         ),
       );
       index++;
@@ -604,7 +622,7 @@ function renderBlocks(
               <strong>{content}</strong>
             </p>
           ) : (
-            cfg.heading(headingText, setextLevel, key, content)
+            cfg.heading(headingText, setextLevel, key, content, index)
           ),
         );
         index += 2;
@@ -646,7 +664,7 @@ export function renderMessageMarkdown(text: string, options?: MarkdownOptions): 
   const softBreak = options?.softBreak ?? "br";
   const stripComments = options?.stripHtmlComments === true;
   const { refs, defLines } = collectLinkDefinitions(lines);
-  const ctx: InlineContext = { link: options?.link, symbol: options?.symbol, refs };
+  const ctx: InlineContext = { image: options?.image, link: options?.link, symbol: options?.symbol, refs };
   const blocks = renderBlocks(lines, defLines, {
     softBreak,
     stripComments,

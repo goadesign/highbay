@@ -3,12 +3,21 @@
 // exact source ranges for inline edits.
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { documentLines, documentParts, firstChangedCharacter, generatedParts, relativeDocumentPath } from "../../domain/document-text";
-import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
-import { Button, Icon, Textarea, WorkspaceLink, renderMessageMarkdown } from "../../ui";
-import type { StudioSnapshot } from "../../types";
+import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
+import { Button, DesignDiagram, Icon, Select, Textarea, TextInput, WorkspaceLink, renderMessageMarkdown } from "../../ui";
+import type { StudioFlow, StudioSnapshot } from "../../types";
 import { DesignParagraph, type DocumentReference } from "./design-paragraph";
 
 type DocumentPosition = Extract<DesignPosition, { kind: "document" }>;
+const generatedFlowsPath = "docs/design/flows.md";
+
+interface DocumentHeading {
+  id: string;
+  label: string;
+  level: number;
+  partStart: number;
+  offset: number;
+}
 
 /** DocumentEditing keeps the write and the draft with the addressed change. */
 export interface DocumentEditing {
@@ -32,23 +41,28 @@ interface ActiveParagraph {
 }
 
 // DesignDocument opens a section of the saved Markdown or reads its exact Goa source.
-export function DesignDocument({ snapshot, position, address, onNavigate, editing, onAsk }: {
+export function DesignDocument({ snapshot, position, address, onNavigate, flowAddress, editing, onAsk }: {
   snapshot: StudioSnapshot;
   position: DocumentPosition;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
+  flowAddress?: (position: Extract<WalkPosition, { kind: "flow" }>) => WorkspaceAddress;
   editing?: DocumentEditing;
   onAsk?: (file: string, passage: string) => void;
 }) {
   const [activeParagraph, setActiveParagraph] = useState<ActiveParagraph>();
   const [editingAgreement, setEditingAgreement] = useState(false);
   const [passage, setPassage] = useState<{ key: string; words: string }>();
+  const [outlineFilter, setOutlineFilter] = useState<{ file?: string; query: string }>({ query: "" });
   const lastMarkdownRef = useRef<{ file?: string; section?: string }>({});
   const article = useRef<HTMLElement | null>(null);
+  const openingSection = useRef(false);
   const docs = snapshot.design_docs;
   const goSource = position.format === "go";
   const sources = Object.keys(docs.source_files);
-  const firstDocument = docs.has_modular_index ? "docs/design/index.md" : docs.files[0];
+  const hasGeneratedFlows = snapshot.flows.length > 0 && !Object.hasOwn(docs.markdown_files, generatedFlowsPath);
+  const firstDocument = docs.has_modular_index ? "docs/design/index.md" : docs.files[0] ??
+    (hasGeneratedFlows ? generatedFlowsPath : undefined);
 
   useEffect(() => {
     if (!goSource && position.file !== undefined) {
@@ -57,9 +71,11 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
   }, [goSource, position.file, position.section]);
 
   const file = position.file ?? (goSource ? sources[0] : firstDocument);
-  const evaluated = file === undefined ? undefined : (goSource ? docs.source_files[file] : docs.markdown_files[file]);
+  const generatedFlows = !goSource && hasGeneratedFlows && file === generatedFlowsPath;
+  const evaluated = file === undefined ? undefined : goSource ? docs.source_files[file] :
+    generatedFlows ? flowDocumentMarkdown(snapshot.flows) : docs.markdown_files[file];
   const agreed = snapshot.subject_kind === "confirmed";
-  const editor = goSource || agreed && !editingAgreement ? undefined : editing;
+  const editor = goSource || generatedFlows || agreed && !editingAgreement ? undefined : editing;
   const editable = file === undefined || evaluated === undefined ? undefined : editor?.read(file, evaluated);
   const text = editable?.markdown ?? evaluated;
   const active = editor !== undefined && position.format === undefined && activeParagraph?.file === file ? activeParagraph : undefined;
@@ -68,6 +84,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
   const changedAt = evaluated === undefined || text === undefined || evaluated === text ? undefined : firstChangedCharacter(evaluated, text);
   const checkedGenerated = evaluated === undefined || display === evaluated ? [] : generatedParts(evaluated);
   let generatedIndex = 0;
+  let sourceGeneratedIndex = 0;
 
   const jumpToEdit = changedAt === undefined ? undefined : () => {
     const targets = Array.from(article.current?.querySelectorAll<HTMLElement>("[data-document-offset]") ?? []);
@@ -76,7 +93,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
     target?.scrollIntoView({ block: "center" });
   };
 
-  const headings: { id: string; label: string; level: number }[] = [];
+  const headings: DocumentHeading[] = [];
   const view = (targetFile?: string, section?: string, format?: DocumentPosition["format"]): WorkspaceAddress =>
     address({ kind: "document", file: targetFile, section, format });
 
@@ -102,6 +119,35 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
           {resolved.mono ? <code>{resolved.label}</code> : resolved.label}
         </WorkspaceLink>
       </span>
+    );
+  };
+
+  let renderedSystemContext = false;
+  const image = (alt: string, target: string, key: string) => {
+    const path = /^(?:\.\/)?diagrams\/(sequence\/)?([\w.-]+)\.svg$/.exec(target);
+    if (path === null || snapshot.model_json.trim() === "") return undefined;
+    const name = path[2];
+    const staticView = path[1] !== undefined ? undefined : name === "system-context" ? snapshot.system_context_views[0] :
+      [...snapshot.system_context_views, ...snapshot.services_views].find((view) => view.view_key === name);
+    const flow = staticView !== undefined ? undefined : snapshot.flows.find((item) =>
+      item.diagram_view_key === name || item.branches.some((branch) => branch.diagram_view_key === name),
+    );
+    const viewKey = staticView?.view_key ?? (flow === undefined ? undefined : name);
+    if (viewKey === undefined) return undefined;
+    const branch = flow?.branches.find((item) => item.diagram_view_key === name);
+    const walk = flow === undefined ? undefined : flowAddress?.({
+      kind: "flow", flowKey: flow.key, sequence: true,
+      path: branch === undefined ? undefined : { kind: "branch", key: branch.label },
+    });
+    if (viewKey === snapshot.system_context_views[0]?.view_key) renderedSystemContext = true;
+    return (
+      <div key={key} className="doc-diagram">
+        <DesignDiagram embedded scope={alt.trim() || staticView?.title || flow?.title || "System context"} snapshot={snapshot}
+          viewKey={viewKey} presentation={flow === undefined ? undefined : "sequence"} address={address} onNavigate={onNavigate} />
+        <WorkspaceLink address={walk ?? address({ kind: "architecture", viewKey })} onNavigate={onNavigate}>
+          {walk === undefined ? "Open diagram" : "Walk this sequence"} <Icon name="arrow" />
+        </WorkspaceLink>
+      </div>
     );
   };
 
@@ -137,29 +183,32 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
     </React.Fragment>
   );
 
-  const renderDocHeading = (label: string, level: number, key: string, content: React.ReactNode) => {
+  const renderDocHeading = (label: string, level: number, key: string, content: React.ReactNode, partStart: number, offset: number) => {
     const base = headingID(label);
     let id = base;
     for (let suffix = 1; headings.some((heading) => heading.id === id); suffix++) id = `${base}-${suffix}`;
-    headings.push({ id, label, level });
+    headings.push({ id, label, level, partStart, offset });
     if (level === 1) {
       return <h2 className="doc-h1" id={sectionID(id)} key={key} tabIndex={-1}>{content}</h2>;
     }
     return React.createElement(`h${Math.min(level, 6)}`, { id: sectionID(id), key, tabIndex: -1 }, content);
   };
 
-  const rendered = display !== undefined && position.format === undefined ? documentParts(display).map((part) => {
+  const rendered = display !== undefined && !goSource ? documentParts(display).map((part) => {
     const authored = part.kind === "authored";
     const checked = authored ? undefined : checkedGenerated[generatedIndex++];
     const content = authored ? display.slice(part.start, part.end) : checked === undefined || evaluated === undefined ?
       display.slice(part.contentStart, part.contentEnd) : evaluated.slice(checked.contentStart, checked.contentEnd);
-    const lines = authored && editor !== undefined ? documentLines(content) : [];
+    const lines = documentLines(content);
+    const bodyOffset = authored ? part.start : checked === undefined ? part.contentStart :
+      part.start + checked.contentStart - checked.start;
     const body = renderMessageMarkdown(content, {
       softBreak: "space",
       stripHtmlComments: true,
-      heading: renderDocHeading,
+      heading: (label, level, key, words, line) => renderDocHeading(label, level, key, words, part.start, bodyOffset + lines[line].start),
       link,
       symbol,
+      image: position.format !== undefined || authored && display !== evaluated ? undefined : image,
       paragraph: !authored || (editor === undefined && onAsk === undefined) || file === undefined ? undefined : (firstLine, pastLastLine, key, pBody) => {
         const paragraph = `${part.start}-${firstLine}`;
         const canEdit = editor !== undefined && !editor.disabled;
@@ -188,7 +237,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
         );
       },
     });
-    if (!authored) {
+    if (!authored && !generatedFlows) {
       return (
         <div className="doc-derived" key={part.start}>
           <span className="doc-source">Generated</span>
@@ -212,17 +261,44 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
     .filter(([, decisionFile]) => Object.hasOwn(docs.markdown_files, decisionFile))
     .map(([key, decisionFile]) => ({ key, title: documentTitle(decisionFile), file: decisionFile }));
   const renderedDecisionPaths = new Set(decisionEntries.map((entry) => entry.file));
-  const generalDocs = docs.files.filter(
+  const generalDocs = [...docs.files, ...(hasGeneratedFlows ? [generatedFlowsPath] : [])].filter(
     (item) => item !== firstDocument && !renderedServicePaths.has(item) && !renderedDecisionPaths.has(item),
   );
-  const outlineHeadings = headings.filter((heading) => heading.level >= 2 || headings.length > 1);
+  const outlineHeadings = headings.filter((heading) => heading.level >= 2);
+  const filterableOutline = outlineHeadings.length >= 8;
+  const outlineQuery = filterableOutline && outlineFilter.file === file ? outlineFilter.query : "";
+  const matchingHeadings = outlineHeadings.filter(({ label }) => label.toLowerCase().includes(outlineQuery.trim().toLowerCase()));
+  const sourceHeading = headings.find(({ id }) => id === position.section);
+  const systemDiagram = position.format === undefined && file === "docs/design/index.md" &&
+    !renderedSystemContext && snapshot.system_context_views.length > 0
+    ? image("System context", "diagrams/system-context.svg", "system-context") : null;
 
   useEffect(() => {
-    if (position.section === undefined || position.format !== undefined) return;
+    if (position.section === undefined || goSource) return;
     const heading = document.getElementById(sectionID(position.section));
-    heading?.focus();
-    heading?.scrollIntoView({ block: "start" });
-  }, [file, position.section, position.format, evaluated]);
+    if (heading !== null) {
+      heading.focus();
+      heading.scrollIntoView({ block: "start" });
+    } else if (position.format === "markdown" && sourceHeading !== undefined) {
+      const field = article.current?.querySelector<HTMLTextAreaElement>(`textarea[data-document-offset="${sourceHeading.partStart}"]`);
+      if (field === undefined || field === null) return;
+      const prefix = text?.slice(sourceHeading.partStart, sourceHeading.offset).replaceAll("\r\n", "\n") ?? "";
+      const line = prefix.split("\n").length - 1;
+      field.focus({ preventScroll: true });
+      field.setSelectionRange(prefix.length, prefix.length);
+      field.scrollTop = line * Number.parseFloat(getComputedStyle(field).lineHeight);
+      field.scrollIntoView({ block: "start" });
+    }
+  }, [file, position.section, position.format, evaluated, goSource]);
+
+  // A read-only source points at the same heading as its rendered document.
+  function sourceText(content: string, start: number) {
+    if (sourceHeading === undefined || sourceHeading.offset < start || sourceHeading.offset >= start + content.length) return content;
+    const offset = sourceHeading.offset - start;
+    const lineEnd = content.indexOf("\n", offset);
+    const end = lineEnd === -1 ? content.length : lineEnd;
+    return <>{content.slice(0, offset)}<span id={sectionID(sourceHeading.id)} tabIndex={-1}>{content.slice(offset, end)}</span>{content.slice(end)}</>;
+  }
 
   useEffect(() => {
     setActiveParagraph(undefined);
@@ -254,7 +330,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
       <nav className="doc-nav" aria-label={goSource ? "Design documents and Go sources" : "Design documents"}>
         {firstDocument === undefined ? null : (
           <WorkspaceLink address={view(firstDocument)} current={!goSource && firstDocument === file} onNavigate={onNavigate}>
-            System
+            {firstDocument === generatedFlowsPath ? "Flows" : "System"}
           </WorkspaceLink>
         )}
         {generalDocs.map((item) => (
@@ -286,12 +362,35 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
             </div>
           </div>
         )}
-        {!goSource && outlineHeadings.length >= 2 ? (
+        {!goSource && outlineHeadings.length > 0 ? (
           <div className="doc-outline">
             <h2>In this document</h2>
+            {!filterableOutline ? null : (
+              <TextInput type="search" aria-label="Filter section headings" placeholder="Find a section…" value={outlineQuery}
+                onChange={(event) => setOutlineFilter({ file, query: event.currentTarget.value })} />
+            )}
+            {matchingHeadings.length > 0 ? null : <p className="highbay-muted">No matching sections.</p>}
+            {matchingHeadings.length === 0 ? null : (
+              <div className="doc-outline-picker">
+                <Select aria-label="In this document" value={matchingHeadings.some(({ id }) => id === position.section) ? position.section ?? "" : ""}
+                  options={[
+                    { value: "", label: "Jump to a section", disabled: true },
+                    ...matchingHeadings.map(({ id, label }) => ({ value: id, label })),
+                  ]}
+                  onValueChange={(section) => {
+                    openingSection.current = true;
+                    onNavigate(view(file, section, position.format));
+                  }}
+                  onCloseAutoFocus={(event) => {
+                    if (!openingSection.current) return;
+                    openingSection.current = false;
+                    event.preventDefault();
+                  }} />
+              </div>
+            )}
             <div className="doc-outline-links">
-              {outlineHeadings.map((heading) => (
-                <WorkspaceLink key={heading.id} address={view(file, heading.id)}
+              {matchingHeadings.map((heading) => (
+                <WorkspaceLink key={heading.id} address={view(file, heading.id, position.format)}
                   current={heading.id === position.section} onNavigate={onNavigate}>{heading.label}</WorkspaceLink>
               ))}
             </div>
@@ -319,7 +418,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
                 {editor?.actions(file)}
               </>
             )}
-            {goSource || !agreed || editing === undefined || active !== undefined ? null : (
+            {goSource || generatedFlows || !agreed || editing === undefined || active !== undefined ? null : (
               <Button variant="ghost" disabled={editing.disabled} onClick={() => setEditingAgreement(!editingAgreement)}>
                 {editingAgreement ? "Read agreed design" : "Edit document"}
               </Button>
@@ -345,23 +444,23 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
         {text === undefined || position.format === undefined ? rendered : goSource ? (
           <pre className="doc-go-source" tabIndex={0}><code>{text}</code></pre>
         ) : editor === undefined || editable === undefined ? (
-          <pre className="doc-go-source" tabIndex={0}><code>{text}</code></pre>
+          <pre className="doc-go-source" tabIndex={0}><code>{sourceText(text, 0)}</code></pre>
         ) : (
           <div className="document-source">
             {documentParts(text).map((part, index) => {
-              const checked = part.kind === "authored" ? undefined : checkedGenerated[generatedIndex++];
+              const checked = part.kind === "authored" ? undefined : checkedGenerated[sourceGeneratedIndex++];
               const content = checked === undefined || evaluated === undefined ? text.slice(part.start, part.end) :
                 evaluated.slice(checked.start, checked.end);
               return part.kind === "generated" ? (
                 <div className="doc-source-lock" key={index} data-document-offset={part.start}>
                   <span className="doc-source">Generated · Read-only</span>
-                  <pre tabIndex={0}><code>{content}</code></pre>
+                  <pre tabIndex={0}><code>{sourceText(content, part.start)}</code></pre>
                 </div>
               ) : (
                 <React.Fragment key={index}>
                   {pending && changedAt !== undefined && changedAt >= part.start && changedAt <= part.end ?
                     <small className="document-pending" role="status">Pending update</small> : null}
-                  <Textarea aria-label="Authored Markdown" data-document-offset={part.start} value={content} readOnly={editor.disabled}
+                  <Textarea aria-label="Authored Markdown" data-document-offset={part.start} value={content} readOnly={editor.disabled} wrap="off"
                     rows={Math.max(3, content.split("\n").length)}
                     onBlur={editable.finish}
                     onKeyDown={(event) => {
@@ -376,6 +475,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, editin
             })}
           </div>
         )}
+        {systemDiagram}
         {active?.kind === "section" ? paragraphEditor() :
           file === undefined || text === undefined || position.format !== undefined || editor === undefined || editor.disabled ||
           editable === undefined || active !== undefined ? null : (
@@ -486,6 +586,41 @@ function resolveDesignSymbol(
       return { label: target, mono: true };
     }
   }
+}
+
+// flowDocumentMarkdown uses the same evaluated steps and view keys as Walk.
+// The virtual document can be read as Markdown without writing project files.
+function flowDocumentMarkdown(flows: readonly StudioFlow[]): string {
+  const oneLine = (words: string) => words.replace(/\s+/g, " ").trim();
+  const picture = (title: string, viewKey?: string) => viewKey === undefined ? [] : [
+    `![${oneLine(title).replaceAll("[", "\\[").replaceAll("]", "\\]")}](diagrams/${viewKey}.svg)`,
+  ];
+  const sections = flows.flatMap((flow) => {
+    const steps = new Map(flow.steps.map((step) => [step.key, step]));
+    const shownSteps = (keys: readonly string[]) => keys.flatMap((key, index) => {
+      const step = steps.get(key);
+      return step === undefined ? [] : [
+        `${index + 1}. ${oneLine(step.summary)}${step.sees === undefined ? "" : ` · ${oneLine(step.sees)}`}`,
+      ];
+    }).join("\n");
+    return [
+      "## " + oneLine(flow.title),
+      flow.description ?? "",
+      ...picture(flow.title, flow.diagram_view_key),
+      shownSteps(flow.steps.filter((step) => step.branch_label === undefined).map((step) => step.key)),
+      ...flow.branches.flatMap((branch) => [
+        "### " + oneLine(branch.label),
+        ...picture(branch.label, branch.diagram_view_key),
+        shownSteps(branch.step_keys),
+      ]),
+      ...flow.examples.flatMap((example) => [
+        "### " + oneLine(example.title),
+        oneLine(example.input),
+        "**Expected outcome** " + oneLine(example.expect),
+      ]),
+    ];
+  });
+  return ["# Flows", "<!-- highbay:generated flows -->", ...sections.filter(Boolean), "<!-- /highbay:generated -->"].join("\n\n") + "\n";
 }
 
 /** documentReferences builds the shared autocomplete index of real symbols and documents. */

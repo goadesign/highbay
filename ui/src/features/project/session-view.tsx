@@ -36,7 +36,11 @@ export function SignedOutView({ reason, message }: { reason: SignedOutReason; me
 }
 
 // SessionEndedNotice keeps words and file names available when the project rejects its session.
-export function SessionEndedNotice({ unsavedLines, fileNames }: { unsavedLines: string[]; fileNames: string[] }) {
+export function SessionEndedNotice({ unsavedLines, fileNames, copyButtonRef }: {
+  unsavedLines: string[];
+  fileNames: string[];
+  copyButtonRef: React.Ref<HTMLButtonElement>;
+}) {
   const selection = useRef<HTMLPreElement>(null);
   const [copyStatus, setCopyStatus] = useState("");
   const words = unsavedLines.join("\n\n");
@@ -79,7 +83,7 @@ export function SessionEndedNotice({ unsavedLines, fileNames }: { unsavedLines: 
           )}
           {words === "" ? null : (
             <div className="workspace-actions">
-              <Button variant="secondary" onClick={() => void copyWords()}><Icon name="copy" /> Copy unsent text</Button>
+              <Button ref={copyButtonRef} variant="secondary" onClick={() => void copyWords()}><Icon name="copy" /> Copy unsent text</Button>
               <span role="status">{copyStatus}</span>
             </div>
           )}

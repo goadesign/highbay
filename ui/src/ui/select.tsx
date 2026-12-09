@@ -21,6 +21,7 @@ interface SelectProps {
   value: string;
   options: readonly SelectOption[];
   onValueChange: (value: string) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   disabled?: boolean;
   size?: "default" | "sm";
   "aria-label"?: string;
@@ -38,7 +39,7 @@ function decodeValue(value: string): string {
 
 // Select renders a themed combobox trigger and portaled top-layer option list.
 export function Select({
-  id, value, options, onValueChange, disabled, size = "default", ...aria
+  id, value, options, onValueChange, onCloseAutoFocus, disabled, size = "default", ...aria
 }: SelectProps) {
   const portalContainer = useDialogPortalContainer();
   const active = React.useContext(DockTabActive);
@@ -76,7 +77,10 @@ export function Select({
           position="popper"
           sideOffset={5}
           collisionPadding={12}
-          onCloseAutoFocus={(event) => { if (!active) event.preventDefault(); }}
+          onCloseAutoFocus={(event) => {
+            if (!active) event.preventDefault();
+            onCloseAutoFocus?.(event);
+          }}
         >
           <Primitive.Viewport className="ui-select-viewport">
             {options.map((option) => (

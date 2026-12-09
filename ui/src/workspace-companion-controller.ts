@@ -114,7 +114,7 @@ export function createCompanionController(host: CompanionControllerHost) {
   function openDesignNote(changeID: string, subject: string, context: DesignNoteContext = { kind: "correction" }) {
     const key = "highbay.design-note:" + (context.kind === "walk"
       ? context.location
-      : (context.kind === "document" ? context.location : changeID) + ":" + subject);
+      : (context.kind === "inspection" ? context.location : changeID) + ":" + subject);
     state.designNote = { key, changeID, subject, words: storedValue(key) ?? "", error: null, context };
     host.render();
   }
@@ -140,7 +140,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     const context = note.context;
     const quote = "> " + note.subject.replaceAll("\n", "\n> ");
     const text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location :
-      context.kind === "document" ? note.words + "\n\n" + quote + "\n\nDesign document: " + context.location :
+      context.kind === "inspection" ? note.words + "\n\n" + quote + "\n\n" + context.label + ": " + context.location :
         "Correction for change " + note.changeID + "\n\n" + quote + "\n\n" + note.words;
     const result = await host.request("send_team_message", {
       to: "guide",
@@ -155,7 +155,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (result.ok) {
       saveStoredValue(note.key, null);
       if (state.designNote === note) state.designNote = null;
-      host.announceStatus(context.kind === "document" ? "Question sent to the Architect." : "Correction sent to the Architect.");
+      host.announceStatus(context.kind === "inspection" ? "Question sent to the Architect." : "Correction sent to the Architect.");
       if (context.kind === "walk") state.sentWalkNote = { location: context.location, words: note.words };
       else host.openChannel();
     } else note.error = result.message;

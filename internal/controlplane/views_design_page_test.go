@@ -200,6 +200,13 @@ const section = await until(() => reopened.$$("main a").find((entry) => entry.te
 section.click();
 await until(() => reopened.win.document.activeElement.id === "design-section-failed-reports", "the section link did not focus its heading");
 expect(reopened.win.location.search.includes("revision=" + input.agreed), "the document section lost its agreement");
+const format = (label) => reopened.$$(".doc-mode a").find((entry) => entry.textContent === label);
+format("Markdown").click();
+await until(() => reopened.win.document.activeElement.id === "design-section-failed-reports" &&
+  reopened.win.document.activeElement.closest("pre"), "Markdown did not keep the focused section");
+format("Document").click();
+await until(() => reopened.win.document.activeElement.id === "design-section-failed-reports" &&
+  reopened.win.document.activeElement.matches("h2, h3"), "the section was lost when returning to the rendered document");
 const passage = reopened.$$("article p").find((paragraph) => paragraph.textContent === "Reject a report without an incident ID.");
 const selection = reopened.win.getSelection();
 const range = reopened.win.document.createRange();
@@ -542,6 +549,15 @@ func TestViewsPageDesignDocsAndContractsDetails(t *testing.T) {
 			"",
 			"- Generated assumption line.",
 			"<!-- /highbay:generated -->",
+			"",
+			"## Accepted alerts",
+			"## Missing payload",
+			"## Caller permissions",
+			"## Event delivery",
+			"## Retries",
+			"## Timeouts",
+			"## Intake safeguards",
+			"## Audit record",
 		}, "\n") + "\n",
 		"docs/design/flows.md":          "# Flows\n\nCustom flow architecture prose.\n",
 		"docs/design/intake.md":         "# Incident Intake\n\nOwns alert deduplication.\n",
@@ -585,6 +601,11 @@ expect(eventChip.search.includes("service=stream%3Aincident_events") && eventChi
 expect(clientChip.search.includes("service=intake"), "renamed container_key @client chip did not resolve to intake: " + clientChip.search);
 expect(!byText("commander.pager"), "unresolved external @client chip must stay unlinked instead of linking to the caller service");
 expect(page.text("article").includes("commander.pager"), "unresolved external @client chip must still display its label");
+const outline = page.$('input[aria-label="Filter section headings"]');
+expect(outline, "a long document did not offer a heading filter");
+page.type(outline, "safeguards");
+await until(() => page.$$(".doc-outline-links a").map((entry) => entry.textContent).join() === "Intake safeguards",
+  "the heading filter did not narrow the outline");
 
 // 4. Contracts view resolves "named" type -> IncidentSummary and preserves method context when opening the type panel.
 const contractsSearch = "?" + new URLSearchParams({
@@ -612,6 +633,35 @@ await until(() => ct.text(".ct-rail").includes("incident.opened") && !ct.text(".
 ct.type(filter, "nonexistent-xyz-contract");
 await until(() => ct.text(".ct-rail").includes("No matching service"), "empty search message missing");
 expect(ct.text(".ct-pane").includes("POST /v1/alerts"), "empty search wiped the open contract pane");
+ct.type(filter, "Timeline");
+const chooseMethod = await until(() => ct.$('.ct-pick [aria-label="Method"]'), "the phone did not show matching methods");
+chooseMethod.focus();
+chooseMethod.dispatchEvent(new ct.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+const timeline = await until(() => ct.$$('[role="option"]').find((entry) => entry.textContent.includes("Timeline")),
+  "the filtered phone method picker did not open");
+expect(!ct.$$('[role="option"]').some((entry) => entry.textContent.includes("Ingest")),
+  "the phone method picker ignored the same filter used by the rail");
+timeline.focus();
+timeline.dispatchEvent(new ct.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+await until(() => ct.win.location.search.includes("exposure=http_sse%2FTimeline"), "the phone picker lost the exact exposure");
+const ask = await until(() => ct.$$(".ct-doc button").find((entry) => entry.textContent === "Ask Architect"),
+  "the contract did not offer an exact Architect question");
+ask.click();
+const question = await until(() => ct.$('#workspace-design-note[open] textarea'), "the contract question did not open");
+expect(ct.text('#workspace-design-note blockquote').includes("Timeline"), "the question lost the selected operation");
+ct.type(question, "Can a caller resume this stream?");
+ct.$("#workspace-design-note-close").click();
+await until(() => !ct.$("#workspace-design-note[open]"), "the question did not close");
+expect(ct.sent("POST", "/team/messages").length === 0, "closing a draft sent the question");
+ask.click();
+const reopenedQuestion = await until(() => ct.$('#workspace-design-note[open] textarea'), "the question did not reopen");
+expect(reopenedQuestion.value === "Can a caller resume this stream?", "the question draft was discarded");
+ct.$("button[form=workspace-design-note-form]").click();
+await until(() => ct.text("#highbay-workspace-status") === "Question sent to the Architect.", "the question was not sent");
+const sentQuestion = ct.sent("POST", "/team/messages")[0].body;
+expect(sentQuestion.to === "guide" && sentQuestion.text.includes("revision=" + input.revision) &&
+  sentQuestion.text.includes("service=intake") && sentQuestion.text.includes("exposure=http_sse%2FTimeline"),
+  "the question did not identify the exact evaluated contract");
 
 // 6. Clients it uses links container_key ("intake_edge") to service "intake".
 const cmdr = await openPage(origin, {
@@ -623,6 +673,22 @@ const clientTarget = cmdr.$$(".ct-clients a").find((el) => el.textContent.trim()
 expect(clientTarget && clientTarget.search.includes("service=intake"), "container_key client target did not link to intake");
 cmdr.close();
 ct.close();
+const edit = page.$('article button[aria-label="Edit paragraph"]');
+edit.click();
+const editor = await until(() => page.$('textarea[aria-label="Edit paragraph"]'), "the paragraph editor did not open");
+const applyFormat = async (word, label, expected) => {
+  const start = editor.value.indexOf(word);
+  editor.focus();
+  editor.setSelectionRange(start, start + word.length);
+  editor.dispatchEvent(new page.win.MouseEvent("mouseup", { bubbles: true }));
+  const action = await until(() => page.$$('[aria-label="Format selected text"] button').find((entry) => entry.textContent === label),
+    "the selected text did not offer " + label);
+  action.click();
+  await until(() => editor.value.includes(expected), label + " did not format the selected text");
+};
+await applyFormat("Wrapped ", "Bold", "**Wrapped** ");
+await applyFormat("overview", "Code", "\x60overview\x60");
+await applyFormat("cleanly", "Link", "[cleanly](https://)");
 page.close();
 `)
 }

@@ -1,6 +1,6 @@
 // The document editor inserts real design @symbol references and Markdown links.
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Textarea } from "../../ui";
+import { Button, Textarea } from "../../ui";
 
 export interface DocumentReference {
   title: string;
@@ -21,12 +21,14 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
   const field = useRef<HTMLTextAreaElement | null>(null);
   const id = useId();
   const [caret, setCaret] = useState(words.length);
+  const [selectionEnd, setSelectionEnd] = useState(words.length);
   const [active, setActive] = useState(0);
   const [dismissed, setDismissed] = useState<number>();
+  const selectedWords = words.slice(caret, selectionEnd);
   const reference = /(?:^|\s)@([^@\n]*)$/.exec(words.slice(0, caret));
   const mark = reference === null ? undefined : caret - reference[1].length - 1;
   const query = reference?.[1].toLowerCase().trim();
-  const choices = disabled || query === undefined || dismissed === mark ? [] :
+  const choices = disabled || caret !== selectionEnd || query === undefined || dismissed === mark ? [] :
     references.filter(({ title, kind, insertText }) =>
       title.toLowerCase().includes(query) || kind.toLowerCase().includes(query) || insertText.toLowerCase().includes(query),
     ).slice(0, 8);
@@ -48,10 +50,45 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
     const cursor = mark + choice.insertText.length;
     onChange(words.slice(0, mark) + choice.insertText + words.slice(caret));
     setCaret(cursor);
+    setSelectionEnd(cursor);
     setActive(0);
     window.requestAnimationFrame(() => {
       field.current?.focus();
       field.current?.setSelectionRange(cursor, cursor);
+    });
+  }
+
+  function formatSelection(format: "bold" | "code" | "link") {
+    // Markdown emphasis needs to touch the text it formats. Keep the exact
+    // spaces or line breaks selected around it on the outside.
+    const chosen = selectedWords.trim();
+    if (chosen === "") return;
+    const from = caret + selectedWords.indexOf(chosen);
+    const to = from + chosen.length;
+    let formatted: string;
+    let start: number;
+    let end: number;
+    if (format === "link") {
+      const label = chosen.replaceAll("\\", "\\\\").replaceAll("[", "\\[").replaceAll("]", "\\]");
+      const target = "https://";
+      formatted = `[${label}](${target})`;
+      start = from + label.length + 3;
+      end = start + target.length;
+    } else {
+      const fences = chosen.match(/`+/g) ?? [];
+      const ticks = "`".repeat(fences.reduce((longest, run) => Math.max(longest, run.length), 0) + 1);
+      const marker = format === "bold" ? "**" : ticks;
+      const pad = format === "code" && (chosen.startsWith("`") || chosen.endsWith("`")) ? " " : "";
+      formatted = marker + pad + chosen + pad + marker;
+      start = from + marker.length + pad.length;
+      end = start + chosen.length;
+    }
+    onChange(words.slice(0, from) + formatted + words.slice(to));
+    setCaret(start);
+    setSelectionEnd(end);
+    window.requestAnimationFrame(() => {
+      field.current?.focus();
+      field.current?.setSelectionRange(start, end);
     });
   }
 
@@ -66,11 +103,15 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
         aria-activedescendant={selected < 0 ? undefined : id + "-" + selected}
         onChange={(event) => {
           setCaret(event.currentTarget.selectionStart);
+          setSelectionEnd(event.currentTarget.selectionEnd);
           setActive(0);
           setDismissed(undefined);
           onChange(event.currentTarget.value);
         }}
-        onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+        onSelect={(event) => {
+          setCaret(event.currentTarget.selectionStart);
+          setSelectionEnd(event.currentTarget.selectionEnd);
+        }}
         onKeyDown={(event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
             event.preventDefault();
@@ -89,6 +130,13 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
             setDismissed(mark);
           }
         }} />
+      {!disabled && selectedWords.trim() !== "" ? (
+        <div className="workspace-actions" role="group" aria-label="Format selected text" onMouseDown={(event) => event.preventDefault()}>
+          <Button variant="ghost" onClick={() => formatSelection("bold")}>Bold</Button>
+          <Button variant="ghost" onClick={() => formatSelection("code")}>Code</Button>
+          <Button variant="ghost" onClick={() => formatSelection("link")}>Link</Button>
+        </div>
+      ) : null}
       {choices.length === 0 ? null : (
         <ul id={id} className="document-references" role="listbox" aria-label="Link to design">
           {choices.map((choice, index) => (
