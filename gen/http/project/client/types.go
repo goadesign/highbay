@@ -714,6 +714,10 @@ type TeamRoleStateResponseBody struct {
 	TerminalManaged *bool `form:"terminal_managed,omitempty" json:"terminal_managed,omitempty" xml:"terminal_managed,omitempty"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// UTC time for the current role state when known. Uses the terminal's recorded
+	// transition time when available, or when Highbay observed the change in the
+	// live terminal stream.
+	StateSince *string `form:"state_since,omitempty" json:"state_since,omitempty" xml:"state_since,omitempty"`
 	// Reported block kind when the role needs the user (for example permission,
 	// question, auth, or silent after 60 seconds without progress).
 	Attention *string `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
@@ -733,6 +737,12 @@ type TeamRoleStateResponseBody struct {
 	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
 	Activity *string `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
+	// UTC time when Highbay started the operation described by activity, when
+	// known.
+	ActivitySince *string `form:"activity_since,omitempty" json:"activity_since,omitempty" xml:"activity_since,omitempty"`
+	// Short description from the working role's live terminal status or foreground
+	// process name. Omitted when the terminal reports no displayable activity.
+	ObservedActivity *string `form:"observed_activity,omitempty" json:"observed_activity,omitempty" xml:"observed_activity,omitempty"`
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
@@ -2390,6 +2400,9 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
 		}
 	}
+	if body.StateSince != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.state_since", *body.StateSince, goa.FormatDateTime))
+	}
 	if body.Attention != nil {
 		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
@@ -2413,6 +2426,18 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 	if body.Launched != nil {
 		if err2 := validateManagedAgentLaunchResponseBody(body.Launched, "body.launched"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ActivitySince != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.activity_since", *body.ActivitySince, goa.FormatDateTime))
+	}
+	if body.ObservedActivity != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed_activity", *body.ObservedActivity, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.ObservedActivity) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed_activity", *body.ObservedActivity, utf8.RuneCountInString(*body.ObservedActivity), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ObservedActivity) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed_activity", *body.ObservedActivity, utf8.RuneCountInString(*body.ObservedActivity), 120, false))
 		}
 	}
 	if body.ChannelReadSeq != nil {
@@ -2467,6 +2492,9 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
 		}
 	}
+	if body.StateSince != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".state_since", *body.StateSince, goa.FormatDateTime))
+	}
 	if body.Attention != nil {
 		if !(*body.Attention == "none" || *body.Attention == "permission" || *body.Attention == "question" || *body.Attention == "auth" || *body.Attention == "silent" || *body.Attention == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".attention", *body.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
@@ -2490,6 +2518,18 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	if body.Launched != nil {
 		if err2 := validateManagedAgentLaunchResponseBody(body.Launched, path+".launched"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ActivitySince != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".activity_since", *body.ActivitySince, goa.FormatDateTime))
+	}
+	if body.ObservedActivity != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".observed_activity", *body.ObservedActivity, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.ObservedActivity) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".observed_activity", *body.ObservedActivity, utf8.RuneCountInString(*body.ObservedActivity), 1, true))
+		}
+		if utf8.RuneCountInString(*body.ObservedActivity) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".observed_activity", *body.ObservedActivity, utf8.RuneCountInString(*body.ObservedActivity), 120, false))
 		}
 	}
 	if body.ChannelReadSeq != nil {

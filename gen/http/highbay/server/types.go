@@ -12090,6 +12090,10 @@ type TeamRoleStateResponseBody struct {
 	TerminalManaged bool `form:"terminal_managed" json:"terminal_managed" xml:"terminal_managed"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State string `form:"state" json:"state" xml:"state"`
+	// UTC time for the current role state when known. Uses the terminal's recorded
+	// transition time when available, or when Highbay observed the change in the
+	// live terminal stream.
+	StateSince *string `form:"state_since,omitempty" json:"state_since,omitempty" xml:"state_since,omitempty"`
 	// Reported block kind when the role needs the user (for example permission,
 	// question, auth, or silent after 60 seconds without progress).
 	Attention string `form:"attention" json:"attention" xml:"attention"`
@@ -12109,6 +12113,12 @@ type TeamRoleStateResponseBody struct {
 	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
 	Activity *string `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
+	// UTC time when Highbay started the operation described by activity, when
+	// known.
+	ActivitySince *string `form:"activity_since,omitempty" json:"activity_since,omitempty" xml:"activity_since,omitempty"`
+	// Short description from the working role's live terminal status or foreground
+	// process name. Omitted when the terminal reports no displayable activity.
+	ObservedActivity *string `form:"observed_activity,omitempty" json:"observed_activity,omitempty" xml:"observed_activity,omitempty"`
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`

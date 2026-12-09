@@ -120,8 +120,8 @@ func TestRecordBriefOutcomesMovesArchitectActivityToDrafting(t *testing.T) {
 	readActivity(guide, "Updating the design draft")
 }
 
-// TestWorkerActivityUsesCurrentBuild starts an unscoped work step before
-// there are any assignment observations or prior activity for the worker.
+// TestWorkerActivityUsesCurrentBuild starts work before the assignment
+// observer has seen a build and recognizes each agreement in its target.
 func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	t.Parallel()
 	const owner = "owner"
@@ -130,12 +130,27 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	t.Cleanup(func() { assert.NoError(t, cards.close()) })
 	f := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{{Role: "builder"}}}}
 	cp := &ControlPlane{cards: cards, team: TeamBinding{Owner: owner, Service: f}}
+	targetID, err := newStudioAttemptID()
+	require.NoError(t, err)
+	const followup = "chg-followup"
 	build := buildFile{
 		ChangeID: "chg-new", RequestRevision: strings.Repeat("a", 64), StartedAt: time.Now().UTC(),
 		Number: 1, Base: strings.Repeat("3", 40), Roles: buildRolesBuilderAndTestWriter,
 		DesignCommit: strings.Repeat("d", 40),
 		MadeFrom:     madeFromSnapshot{Start: madeFromStart{Write: 1}},
 		TestWriter:   testWriterAssignment{State: testsAssigned},
+		TargetSetup:  buildTargetSetup{State: "ready"},
+		Targets: []publishedBuildTarget{{
+			buildTarget: buildTarget{
+				ID: targetID, ProjectCommit: strings.Repeat("3", 40), DesignCommit: strings.Repeat("d", 40),
+				Cause: buildTargetAgreement,
+				Agreements: []buildAgreement{
+					{ChangeID: "chg-new", RequestRevision: strings.Repeat("a", 64)},
+					{ChangeID: followup, RequestRevision: strings.Repeat("b", 64)},
+				},
+			},
+			BaseCommit: strings.Repeat("3", 40),
+		}},
 	}
 	require.NoError(t, cards.saveOpenBuild(build))
 	recorder := sdktrace.NewTracerProvider().Tracer("test")
@@ -148,6 +163,16 @@ func TestWorkerActivityUsesCurrentBuild(t *testing.T) {
 	}, recorder, cp.beginOperationActivity)
 	_, err = check(asCaller(owner, CallerBuilder), nil)
 	assert.NoError(t, err)
+	caller := Principal{ID: owner, Kind: CallerBuilder}
+	begin := cp.beginOperationActivity(caller, "get_builder_assignment",
+		&genhighbay.GetBuilderAssignmentPayload{ChangeID: followup})
+	require.NotNil(t, begin, "an accepted agreement can publish its worker's activity")
+	begin(nil, true)
+	state, err := f.ReadTeam(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, new(followup), state.Roles[0].ActiveChangeID)
+	assert.Nil(t, cp.beginOperationActivity(caller, "get_builder_assignment",
+		&genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg-other"}))
 }
 
 // TestOperationPolicyCoversEveryTool proves every invocation permission, including denial before mutation.

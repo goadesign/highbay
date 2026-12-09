@@ -24,7 +24,7 @@ type (
 		mu sync.RWMutex
 		// terminals holds this project's terminals by address, as the
 		// subscription's snapshot and events describe them.
-		terminals map[string]hc.Terminal
+		terminals map[string]observedTerminal
 		// terminalsKnown is true while the subscription to herdr-core is
 		// established. False means terminals says nothing.
 		terminalsKnown bool
@@ -54,11 +54,19 @@ type (
 		// most recently attached or started guide session.
 		guideClient string
 	}
+	// observedTerminal keeps the current Core record and the receipt time of a
+	// status transition when the live event did not supply its own timestamp.
+	observedTerminal struct {
+		hc.Terminal
+		statusObservedAt time.Time
+	}
 	// roleActivity binds the step to its worker assignment when observed.
 	roleActivity struct {
 		changeID string
 		step     string
-		build    *controlplane.BuildIdentity
+		// since is when Highbay started the operation described by step.
+		since time.Time
+		build *controlplane.BuildIdentity
 		// pending is true until the operation accepts this step.
 		pending bool
 		// previous is the last accepted step in the same build or guide turn.
@@ -118,12 +126,13 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 		terminal, known := o.terminals[update.Terminal]
 		switch change := update.Change.(type) {
 		case hc.Created:
-			terminal, known = change.Terminal, true
+			terminal, known = observedTerminal{Terminal: change.Terminal}, true
 		case hc.Restarted:
-			terminal, known = change.Terminal, true
+			terminal, known = observedTerminal{Terminal: change.Terminal}, true
 		case hc.Lost:
 			terminal.Reason, terminal.ExitCode, terminal.Signal = change.End.Reason, change.End.ExitCode, change.End.Signal
 			terminal.PID, terminal.Foreground = 0, nil
+			terminal.StatusMS, terminal.statusObservedAt = 0, time.Time{}
 		case hc.Finished:
 			terminal.State, terminal.FinishedMS = hc.StateFinished, change.End.FinishedMS
 			terminal.Reason, terminal.ExitCode, terminal.Signal = change.End.Reason, change.End.ExitCode, change.End.Signal
@@ -132,15 +141,18 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 			delete(o.terminals, update.Terminal)
 			return
 		case hc.StatusChanged:
+			if statusWord(terminal.Status) != statusWord(change.Status) {
+				terminal.StatusMS, terminal.statusObservedAt = 0, time.Now()
+			}
 			terminal.Status, terminal.Records, terminal.Reported = change.Status, change.Records, change.Reported
-			o.clearGuideActivityIfWaiting(terminal)
+			o.clearGuideActivityIfWaiting(terminal.Terminal)
 		case hc.TurnEnded:
 			terminal.Turn = change.Turn
 		case hc.TitleChanged:
 			terminal.Title = change.Title
 		case hc.LabelsChanged:
 			if change.Record != nil {
-				terminal, known = *change.Record, true
+				terminal, known = observedTerminal{Terminal: *change.Record}, true
 			}
 			terminal.Labels = change.Labels
 			if change.Labels[labelProject] != project {
@@ -160,9 +172,9 @@ func (o *teamObservation) applyTerminals(update hc.StreamUpdate, project string)
 
 // replaceTerminals installs a whole snapshot. o.mu is held.
 func (o *teamObservation) replaceTerminals(terminals []hc.Terminal) {
-	o.terminals = make(map[string]hc.Terminal, len(terminals))
+	o.terminals = make(map[string]observedTerminal, len(terminals))
 	for _, terminal := range terminals {
-		o.terminals[terminal.Address] = terminal
+		o.terminals[terminal.Address] = observedTerminal{Terminal: terminal}
 		o.clearGuideActivityIfWaiting(terminal)
 	}
 	o.terminalsKnown = true
@@ -250,28 +262,25 @@ func (o *teamObservation) hasUnregisteredManagedWorkers(roles []teamRole) bool {
 	return false
 }
 
-// workerTerminals returns the terminals belonging to role, matching labeled
-// Builder terminals by exact chorus.handle so sibling or stale Builder slots
-// never alias.
-func (o *teamObservation) workerTerminals(role teamRole) ([]hc.Terminal, bool) {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	var terminals []hc.Terminal
+// workerTerminalsLocked finds the role's terminals while the caller holds the
+// observation lock. The worker matcher keeps sibling Builder slots separate.
+func (o *teamObservation) workerTerminalsLocked(role teamRole) []observedTerminal {
+	var terminals []observedTerminal
 	for _, terminal := range o.terminals {
-		if !matchesWorkerTerminal(terminal, role) {
+		if !matchesWorkerTerminal(terminal.Terminal, role) {
 			continue
 		}
 		terminals = append(terminals, terminal)
 	}
-	return terminals, o.terminalsKnown
+	return terminals
 }
 
 // roleState derives one role's public state at now. shell is the user's login
 // shell, which tells a running agent from a terminal back at its prompt.
 func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) *genhighbay.TeamRoleState {
-	terminals, known := o.workerTerminals(role)
 	o.mu.RLock()
 	defer o.mu.RUnlock()
+	terminals := o.workerTerminalsLocked(role)
 	state := &genhighbay.TeamRoleState{
 		Role:       role.Role,
 		Handle:     role.Handle,
@@ -288,7 +297,8 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 			state.ServiceKey = &serviceKey
 		}
 	}
-	var live []hc.Terminal
+	var live []observedTerminal
+	var since time.Time
 	for _, terminal := range terminals {
 		if terminal.State == hc.StateLive {
 			live = append(live, terminal)
@@ -304,12 +314,13 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		if state.TerminalManaged {
 			state.Launched = readManagedLaunch(live[0].Labels)
 		}
-		state.State, state.Attention = terminalState(now, live[0], shell)
+		state.State, state.Attention, since = terminalState(now, live[0], shell)
 		// Waiting on Chorus can keep the terminal's current turn open after
 		// the role has finished its assigned work.
 		if state.State == "working" && (role.Role == "skeptic" || workerRole(role.Role)) &&
 			state.Assignment == "no_work" && o.chorusConnected && o.view != nil && o.watching(role.Handle) {
 			state.State = "waiting"
+			since = time.Time{}
 		}
 	case len(terminals) > 0:
 		// The role's program ended. That outranks Chorus, which shows an
@@ -326,15 +337,24 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 		if o.watching(role.Handle) {
 			state.State = "waiting"
 		}
-	case !known:
+	case !o.terminalsKnown:
 	default:
 		state.State = "not_started"
 	}
+	observedState := state.State
 	if activeTeamState(state.State) && state.State != "waiting" {
 		o.applyRoleActivity(state)
 	}
+	if state.State == observedState && !since.IsZero() {
+		state.StateSince = new(since.UTC().Format(time.RFC3339Nano))
+	}
 	if state.State == "working" {
 		o.applyRoleProgress(state)
+		if len(live) == 1 && live[0].Reason == "" {
+			if activity := terminalActivity(live[0].Terminal, state.Launched, shell); activity != "" {
+				state.ObservedActivity = &activity
+			}
+		}
 	}
 	return state
 }
@@ -361,6 +381,7 @@ func readManagedLaunch(labels map[string]string) *genhighbay.ManagedAgentLaunch 
 // recordRoleActivity publishes the build identity read by the control plane,
 // without waiting for the team supervisor to observe the new build.
 func (o *teamObservation) recordRoleActivity(
+	now func() time.Time,
 	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
 ) func(bool, string, string) {
 	key := activityKey(role, callerID)
@@ -374,7 +395,7 @@ func (o *teamObservation) recordRoleActivity(
 	}
 	step := &roleActivity{
 		changeID: changeID, step: activity, build: build,
-		pending: true, previous: previous,
+		since: now(), pending: true, previous: previous,
 	}
 	if o.activity == nil {
 		o.activity = make(map[string]*roleActivity)
@@ -392,6 +413,7 @@ func (o *teamObservation) recordRoleActivity(
 			next.pending, next.previous = false, nil
 			if completedActivity != "" {
 				next.step = completedActivity
+				next.since = now()
 			}
 			if savedChangeID != "" {
 				next.changeID = savedChangeID
@@ -432,6 +454,7 @@ func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState) {
 		return
 	}
 	state.Activity = &step.step
+	state.ActivitySince = new(step.since.UTC().Format(time.RFC3339Nano))
 	if step.changeID != "" {
 		state.ActiveChangeID = &step.changeID
 	}
@@ -527,9 +550,8 @@ func cloneTeamRoleProgress(in *genhighbay.TeamRoleProgress) *genhighbay.TeamRole
 	return out
 }
 
-// clearGuideActivityIfWaiting prevents an idle managed guide or skeptic's last
-// step carrying into its next turn. Progress clears on any non-working status
-// (idle, done, blocked, error) so a stale checklist never sits beside a blocker.
+// clearGuideActivityIfWaiting drops a non-working terminal's own checklist.
+// An idle or done design role also clears its Highbay step before the next turn.
 // o.mu is held by terminal observation writers.
 func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 	role := terminal.Labels[labelRole]
@@ -539,7 +561,6 @@ func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 	if terminal.Status.State != "working" {
 		key := activityKey(role, terminal.Labels["chorus.handle"])
 		delete(o.progress, key)
-		delete(o.progress, role)
 	}
 	if (role == "guide" || role == "skeptic") &&
 		(terminal.Status.State == "idle" || terminal.Status.State == "done") {
@@ -551,12 +572,9 @@ func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 func (o *teamObservation) clearWorkerActivity(role teamRole) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	if role.Handle != "" {
-		delete(o.activity, role.Handle)
-		delete(o.progress, role.Handle)
-	}
-	delete(o.activity, role.Role)
-	delete(o.progress, role.Role)
+	key := activityKey(role.Role, role.Handle)
+	delete(o.activity, key)
+	delete(o.progress, key)
 }
 
 // workerAssignment is the role or worker slot's assignment state. The guide
@@ -660,32 +678,41 @@ func (o *teamObservation) listening(handle, channel string) bool {
 // terminalState derives a role's state and attention from its one live
 // terminal. herdr-core never infers status: a program that reports none is
 // starting until teamSilentBound passes, after which the user may be needed.
-func terminalState(now time.Time, terminal hc.Terminal, shell string) (state, attention string) {
+func terminalState(
+	now time.Time, terminal observedTerminal, shell string,
+) (state, attention string, since time.Time) {
 	switch {
 	case terminal.Reason == "spawn_pending":
-		return "starting", "none"
-	case !hc.RoleRunning(terminal, shell):
+		return "starting", "none", terminalTime(terminal.CreatedMS)
+	case !hc.RoleRunning(terminal.Terminal, shell):
 		// The agent exited and left its terminal at a shell prompt.
-		return "ended", "none"
+		return "ended", "none", time.Time{}
 	case !terminal.Reported || terminal.Status == nil:
 		if now.Sub(time.UnixMilli(int64(terminal.CreatedMS))) < teamSilentBound {
-			return "starting", "none"
+			if !terminal.Reported {
+				return "starting", "none", terminalTime(terminal.CreatedMS)
+			}
+			return "starting", "none", time.Time{}
 		}
-		return "needs_you", "silent"
+		return "needs_you", "silent", time.Time{}
+	}
+	since = terminal.statusObservedAt
+	if terminal.StatusMS != 0 {
+		since = terminalTime(terminal.StatusMS)
 	}
 	switch terminal.Status.State {
 	case "working":
-		return "working", "none"
+		return "working", "none", since
 	case "idle", "done":
-		return "waiting", "none"
+		return "waiting", "none", since
 	case "error":
-		return "error", "none"
+		return "error", "none", since
 	case "blocked":
 		switch terminal.Status.Kind {
 		case "permission", "question", "auth":
-			return "needs_you", terminal.Status.Kind
+			return "needs_you", terminal.Status.Kind, since
 		}
-		return "needs_you", "unknown"
+		return "needs_you", "unknown", since
 	}
-	return "unknown", "none"
+	return "unknown", "none", time.Time{}
 }

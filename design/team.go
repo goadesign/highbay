@@ -86,6 +86,9 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	Attribute("state", String, "Current role state; unknown means herdr-core and Chorus cannot establish it.", func() {
 		Enum("not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown")
 	})
+	Attribute("state_since", String, "UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.", func() {
+		Format(FormatDateTime)
+	})
 	Attribute("attention", String, "Reported block kind when the role needs the user (for example permission, question, auth, or silent after 60 seconds without progress).", func() {
 		Enum("none", "permission", "question", "auth", "silent", "unknown")
 	})
@@ -99,6 +102,14 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	Attribute("launched", ManagedAgentLaunch, "Options used to start this live managed terminal, when observed. Absent for a user-attached session.")
 	Attribute("active_change_id", String, "Saved change the role is currently working on, when Highbay knows it.")
 	Attribute("activity", String, "Latest observed work step for an active role, when Highbay knows it.")
+	Attribute("activity_since", String, "UTC time when Highbay started the operation described by activity, when known.", func() {
+		Format(FormatDateTime)
+	})
+	Attribute("observed_activity", String, "Short description from the working role's live terminal status or foreground process name. Omitted when the terminal reports no displayable activity.", func() {
+		MinLength(1)
+		MaxLength(120)
+		Pattern(nonBlank)
+	})
 	Attribute("channel_read_seq", Int, "Highest project-channel message sequence number Chorus reports this role has read, when known.", func() {
 		Minimum(0)
 	})

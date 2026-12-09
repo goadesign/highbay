@@ -1,7 +1,11 @@
 // This file gives agent work operations their browser-visible activity labels.
 package controlplane
 
-import genhighbay "github.com/goadesign/highbay/gen/highbay"
+import (
+	"slices"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
 
 // WaitingForBuilderAssignment is the in-flight activity for a Builder waiting
 // for changes to a version of its assignment list.
@@ -43,15 +47,17 @@ func (c *ControlPlane) beginOperationActivity(
 		}
 	} else {
 		saved, found, err := c.cards.loadOpenBuild()
-		if err != nil || !found || changeID != "" && changeID != saved.ChangeID {
+		if err != nil || !found || changeID != "" && !slices.Contains(openBuildChangeIDs(saved), changeID) {
 			return nil
 		}
 		active, err := c.activeBuildFound(saved, found)
 		if err != nil || !active || !c.usableBuild(saved) {
 			return nil
 		}
-		changeID = saved.ChangeID
-		build = &BuildIdentity{ChangeID: changeID, StartedAt: saved.StartedAt}
+		if changeID == "" {
+			changeID = saved.ChangeID
+		}
+		build = &BuildIdentity{ChangeID: saved.ChangeID, StartedAt: saved.StartedAt}
 	}
 	finish := c.team.Service.RecordRoleActivity(string(principal.Kind), principal.CallerID, changeID, step, build)
 	if finish == nil {
