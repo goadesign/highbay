@@ -50,6 +50,11 @@ export interface AnswerDecisionPayload {
   request_revision: string;
 }
 
+export interface AnswerDecisionsRequestBody {
+  answers: DecisionSubmission[];
+  request_revision: string;
+}
+
 export interface ApplyUpdateRequestBody {
   version: string;
 }
@@ -297,6 +302,11 @@ export interface DecisionAnswerState {
   status: "confirmed" | "draft" | "pending_architect" | "options_updated" | "superseded";
   superseded_by?: string;
   verified_at_revision?: string;
+}
+
+export interface DecisionSubmission {
+  answer: ({ "type": "selected_option"; "value": string } | { "type": "custom_answer"; "value": string });
+  decision_key: string;
 }
 
 export interface DeclineRevisionPayload {
@@ -1772,6 +1782,8 @@ export type RestoreDesignRevisionRequest = RestoreDesignRevisionRequestBody & { 
 
 export type AnswerDecisionRequest = AnswerDecisionPayload & { "change_id": string };
 
+export type AnswerDecisionsRequest = AnswerDecisionsRequestBody & { "change_id": string };
+
 export type DeclineRevisionRequest = DeclineRevisionPayload;
 
 export type DeferProposalRequest = ChangeRevision2 & { "change_id": string };
@@ -1872,6 +1884,7 @@ export interface Operations {
   undo_design_update: { request: UndoDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   restore_design_revision: { request: RestoreDesignRevisionRequest; result: DesignUpdate; failure: ServerError };
   answer_decision: { request: AnswerDecisionRequest; result: StudioSnapshot; failure: ServerError };
+  answer_decisions: { request: AnswerDecisionsRequest; result: StudioSnapshot; failure: ServerError };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCard; failure: ServerError };
   defer_proposal: { request: DeferProposalRequest; result: WorkspaceOverview; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
@@ -2197,6 +2210,11 @@ function encodeRestoreDesignRevision(request: RestoreDesignRevisionRequest): Enc
 function encodeAnswerDecision(request: AnswerDecisionRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/decisions/answer", body: JSON.stringify(payload) };
+}
+
+function encodeAnswerDecisions(request: AnswerDecisionsRequest): EncodedRequest {
+  const { change_id: _change_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/decisions/answers", body: JSON.stringify(payload) };
 }
 
 function encodeDeclineRevision(request: DeclineRevisionRequest): EncodedRequest {
@@ -2533,6 +2551,10 @@ function decodeAnswerDecisionFailure(_status: number, value: unknown): value is 
   return isServerError(value);
 }
 
+function decodeAnswerDecisionsFailure(_status: number, value: unknown): value is Operations["answer_decisions"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeDeclineRevisionFailure(_status: number, value: unknown): value is Operations["decline_revision"]["failure"] {
   return isServerError(value);
 }
@@ -2641,6 +2663,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   undo_design_update: { method: "POST", success: 202, encode: encodeUndoDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeUndoDesignUpdateFailure },
   restore_design_revision: { method: "POST", success: 202, encode: encodeRestoreDesignRevision, decode: isDesignUpdate, decodeFailure: decodeRestoreDesignRevisionFailure },
   answer_decision: { method: "POST", success: 200, encode: encodeAnswerDecision, decode: isStudioSnapshot, decodeFailure: decodeAnswerDecisionFailure },
+  answer_decisions: { method: "POST", success: 200, encode: encodeAnswerDecisions, decode: isStudioSnapshot, decodeFailure: decodeAnswerDecisionsFailure },
   decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCard, decodeFailure: decodeDeclineRevisionFailure },
   defer_proposal: { method: "POST", success: 200, encode: encodeDeferProposal, decode: isWorkspaceOverview, decodeFailure: decodeDeferProposalFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
@@ -2909,6 +2932,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "decision_key": {
         "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AnswerDecisionsRequestBody": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "answers"
+    ],
+    "properties": {
+      "answers": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DecisionSubmission"
+        }
       },
       "request_revision": {
         "type": "string"
@@ -4228,6 +4270,62 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "string"
       },
       "verified_at_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "DecisionSubmission": {
+    "type": "object",
+    "required": [
+      "decision_key",
+      "answer"
+    ],
+    "properties": {
+      "answer": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "selected_option"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "custom_answer"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "decision_key": {
         "type": "string"
       }
     },

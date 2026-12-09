@@ -2983,6 +2983,70 @@ func BuildAnswerDecisionPayload(highbayAnswerDecisionBody *string, highbayAnswer
 	return v, nil
 }
 
+// BuildAnswerDecisionsPayload builds the payload for the highbay
+// answer_decisions endpoint from CLI flags.
+func BuildAnswerDecisionsPayload(highbayAnswerDecisionsBody *string, highbayAnswerDecisionsChangeID *string) (*highbay.AnswerDecisionsPayload, error) {
+	var err error
+	var body AnswerDecisionsRequestBody
+	{
+		if highbayAnswerDecisionsBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayAnswerDecisionsBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answers\": [\n         {\n            \"answer\": {\n               \"type\": \"selected_option\",\n               \"value\": \"\U000da5a1\"\n            },\n            \"decision_key\": \"55\"\n         }\n      ],\n      \"request_revision\": \"07488d785e0ae5a23e03119b272b0462dbae65396066458a585fe0404db37743\"\n   }'")
+		}
+		if body.Answers == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if len(body.Answers) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.answers", body.Answers, len(body.Answers), 1, true))
+		}
+		for _, e := range body.Answers {
+			if e != nil {
+				if err2 := validateDecisionSubmissionRequestBody(e, "body.answers[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayAnswerDecisionsChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayAnswerDecisionsChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.AnswerDecisionsPayload{
+		RequestRevision: body.RequestRevision,
+	}
+	if body.Answers != nil {
+		v.Answers = make([]*highbay.DecisionSubmission, len(body.Answers))
+		for i, val := range body.Answers {
+			if val == nil {
+				v.Answers[i] = nil
+				continue
+			}
+			v.Answers[i] = marshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(val)
+		}
+	} else {
+		v.Answers = []*highbay.DecisionSubmission{}
+	}
+	v.ChangeID = changeID
+
+	return v, nil
+}
+
 // BuildExportAgreedDesignViewPayload builds the payload for the highbay
 // export_agreed_design_view endpoint from CLI flags.
 func BuildExportAgreedDesignViewPayload(highbayExportAgreedDesignViewBody *string) (*highbay.ExportAgreedDesignViewPayload, error) {

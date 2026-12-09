@@ -544,6 +544,15 @@ type AnswerDecisionRequestBody struct {
 	Answer DecisionChoiceRequestBody `form:"answer" json:"answer" xml:"answer"`
 }
 
+// AnswerDecisionsRequestBody is the type of the "highbay" service
+// "answer_decisions" endpoint HTTP request body.
+type AnswerDecisionsRequestBody struct {
+	// Exact proposal revision the person saw when answering.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Distinct Decision answers to record atomically on request_revision.
+	Answers []*DecisionSubmissionRequestBody `form:"answers" json:"answers" xml:"answers"`
+}
+
 // ExportAgreedDesignViewRequestBody is the type of the "highbay" service
 // "export_agreed_design_view" endpoint HTTP request body.
 type ExportAgreedDesignViewRequestBody struct {
@@ -3010,6 +3019,94 @@ type GetStudioSourceIndexResponseBody struct {
 // AnswerDecisionResponseBody is the type of the "highbay" service
 // "answer_decision" endpoint HTTP response body.
 type AnswerDecisionResponseBody struct {
+	// Which subject this snapshot describes.
+	SubjectKind *string `form:"subject_kind,omitempty" json:"subject_kind,omitempty" xml:"subject_kind,omitempty"`
+	// Bound Change Card ID when subject_kind is proposal or confirmed.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Bound request_revision when subject_kind is proposal or confirmed.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Earlier design revisions Highbay recorded with this exact design, in design
+	// order. Empty for the project design and standalone changes.
+	BasedOn []*ChangeRevisionResponseBody `form:"based_on,omitempty" json:"based_on,omitempty" xml:"based_on,omitempty"`
+	// The first earlier designs whose current agreements keep the reviewed design
+	// and commitments. Stops before the first predecessor that has no matching
+	// agreement.
+	AgreedPredecessors []*BuildAgreementResponseBody `form:"agreed_predecessors,omitempty" json:"agreed_predecessors,omitempty" xml:"agreed_predecessors,omitempty"`
+	// Repository HEAD commit when subject_kind is repository_head.
+	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+	// True when repository_head has a passed verification report; false shows
+	// Design read from repository · Not yet checked.
+	HeadVerified *bool `form:"head_verified,omitempty" json:"head_verified,omitempty" xml:"head_verified,omitempty"`
+	// Latest system design evaluation state.
+	RefreshState *string `form:"refresh_state,omitempty" json:"refresh_state,omitempty" xml:"refresh_state,omitempty"`
+	// True when the latest draft evaluation failed and the canvas retains the last
+	// valid twin.
+	Stale *bool `form:"stale,omitempty" json:"stale,omitempty" xml:"stale,omitempty"`
+	// Structured system design evaluation diagnostics.
+	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics,omitempty" json:"diagnostics,omitempty" xml:"diagnostics,omitempty"`
+	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
+	// and sequence views returned on this snapshot.
+	ModelJSON *string `form:"model_json,omitempty" json:"model_json,omitempty" xml:"model_json,omitempty"`
+	// Authored System context views in model order. Empty when there is no System
+	// context view.
+	SystemContextViews []*StudioModelViewResponseBody `form:"system_context_views,omitempty" json:"system_context_views,omitempty" xml:"system_context_views,omitempty"`
+	// Authored Services views in model order. Empty when there is no Services view.
+	ServicesViews []*StudioModelViewResponseBody `form:"services_views,omitempty" json:"services_views,omitempty" xml:"services_views,omitempty"`
+	// Exact Model view for elements and connections reached by this proposal, when
+	// any are known.
+	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
+	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
+	LayoutJSON *string `form:"layout_json,omitempty" json:"layout_json,omitempty" xml:"layout_json,omitempty"`
+	// True when viewing repository_head with unsaved drags in baseline_layout.json
+	// ready to write to diagram/layout.json.
+	BaselineLayoutDirty *bool `form:"baseline_layout_dirty,omitempty" json:"baseline_layout_dirty,omitempty" xml:"baseline_layout_dirty,omitempty"`
+	// Declared domain Areas.
+	Areas []*StudioAreaResponseBody `form:"areas,omitempty" json:"areas,omitempty" xml:"areas,omitempty"`
+	// Declared causal Flows.
+	Flows []*StudioFlowResponseBody `form:"flows,omitempty" json:"flows,omitempty" xml:"flows,omitempty"`
+	// Flows still present in the proposal that changed relative to its base, in
+	// Flow order. All Flows on an initial proposal and empty for repository_head.
+	ProposalFlowKeys []string `form:"proposal_flow_keys,omitempty" json:"proposal_flow_keys,omitempty" xml:"proposal_flow_keys,omitempty"`
+	// All declared Decisions across Flows.
+	Decisions []*StudioDecisionResponseBody `form:"decisions,omitempty" json:"decisions,omitempty" xml:"decisions,omitempty"`
+	// Revision-bound Decision answer records.
+	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers,omitempty" json:"decision_answers,omitempty" xml:"decision_answers,omitempty"`
+	// Skeptic review state for this revision.
+	SkepticStatus *string `form:"skeptic_status,omitempty" json:"skeptic_status,omitempty" xml:"skeptic_status,omitempty"`
+	// Server-owned Skeptic findings.
+	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings,omitempty" json:"skeptic_findings,omitempty" xml:"skeptic_findings,omitempty"`
+	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
+	// is owed.
+	DefectsToRecheck []string `form:"defects_to_recheck,omitempty" json:"defects_to_recheck,omitempty" xml:"defects_to_recheck,omitempty"`
+	// Server-evaluated Agreement gate readiness, present if and only if
+	// subject_kind is proposal.
+	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
+	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
+	TraceTicks []*TraceTickResponseBody `form:"trace_ticks,omitempty" json:"trace_ticks,omitempty" xml:"trace_ticks,omitempty"`
+	// Per-service Contract Sheet summaries.
+	ServiceContracts []*StudioServiceContractResponseBody `form:"service_contracts,omitempty" json:"service_contracts,omitempty" xml:"service_contracts,omitempty"`
+	// Declared Pulse event streams.
+	PulseStreams []*StudioPulseStreamResponseBody `form:"pulse_streams,omitempty" json:"pulse_streams,omitempty" xml:"pulse_streams,omitempty"`
+	// Declared Pulse worker pools.
+	PulsePools []*StudioPulsePoolResponseBody `form:"pulse_pools,omitempty" json:"pulse_pools,omitempty" xml:"pulse_pools,omitempty"`
+	// Modular docs/design/ specifications and read-only Go design source tree.
+	DesignDocs *StudioDesignDocsResponseBody `form:"design_docs,omitempty" json:"design_docs,omitempty" xml:"design_docs,omitempty"`
+	// Comparison baseline used to compute changes: none when viewing
+	// repository_head or an initial greenfield Change Card with no prior baseline;
+	// base_commit when comparing against the Change Card's starting repository
+	// commit; confirmed_revision when comparing a waiting mid-build Proposed
+	// Revision against the agreed revision in force.
+	ComparedWith *string `form:"compared_with,omitempty" json:"compared_with,omitempty" xml:"compared_with,omitempty"`
+	// Repository commit SHA compared against when compared_with is base_commit.
+	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
+	// Added, changed, and removed items relative to compared_with (empty when
+	// compared_with is none or nothing changed).
+	Changes []*StudioChangeResponseBody `form:"changes,omitempty" json:"changes,omitempty" xml:"changes,omitempty"`
+}
+
+// AnswerDecisionsResponseBody is the type of the "highbay" service
+// "answer_decisions" endpoint HTTP response body.
+type AnswerDecisionsResponseBody struct {
 	// Which subject this snapshot describes.
 	SubjectKind *string `form:"subject_kind,omitempty" json:"subject_kind,omitempty" xml:"subject_kind,omitempty"`
 	// Bound Change Card ID when subject_kind is proposal or confirmed.
@@ -10241,6 +10338,79 @@ type AnswerDecisionForbiddenResponseBody struct {
 	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
 }
 
+// AnswerDecisionsNotFoundResponseBody is the type of the "highbay" service
+// "answer_decisions" endpoint HTTP response body for the "not_found" error.
+type AnswerDecisionsNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AnswerDecisionsConflictResponseBody is the type of the "highbay" service
+// "answer_decisions" endpoint HTTP response body for the "conflict" error.
+type AnswerDecisionsConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AnswerDecisionsUnprocessableResponseBody is the type of the "highbay"
+// service "answer_decisions" endpoint HTTP response body for the
+// "unprocessable" error.
+type AnswerDecisionsUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// AnswerDecisionsForbiddenResponseBody is the type of the "highbay" service
+// "answer_decisions" endpoint HTTP response body for the "forbidden" error.
+type AnswerDecisionsForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
 // ExportAgreedDesignViewNotFoundResponseBody is the type of the "highbay"
 // service "export_agreed_design_view" endpoint HTTP response body for the
 // "not_found" error.
@@ -14513,6 +14683,15 @@ type StudioSourceRevisionRequestBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Exact saved revision displayed in the workspace.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
+// DecisionSubmissionRequestBody is used to define fields on request body types.
+type DecisionSubmissionRequestBody struct {
+	// Answered Decision key.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// Select an option by its label or give the Architect an answer in the
+	// person's own words.
+	Answer DecisionChoiceRequestBody `form:"answer" json:"answer" xml:"answer"`
 }
 
 // ReportedSkepticFindingRequestBody is used to define fields on request body
@@ -22981,6 +23160,27 @@ func NewAnswerDecisionRequestBody(p *highbay.AnswerDecisionPayload) *AnswerDecis
 			u.SetCustomAnswer((string)(obj))
 			body.Answer = u
 		}
+	}
+	return body
+}
+
+// NewAnswerDecisionsRequestBody builds the HTTP request body from the payload
+// of the "answer_decisions" endpoint of the "highbay" service.
+func NewAnswerDecisionsRequestBody(p *highbay.AnswerDecisionsPayload) *AnswerDecisionsRequestBody {
+	body := &AnswerDecisionsRequestBody{
+		RequestRevision: p.RequestRevision,
+	}
+	if p.Answers != nil {
+		body.Answers = make([]*DecisionSubmissionRequestBody, len(p.Answers))
+		for i, val := range p.Answers {
+			if val == nil {
+				body.Answers[i] = nil
+				continue
+			}
+			body.Answers[i] = marshalHighbayDecisionSubmissionToDecisionSubmissionRequestBody(val)
+		}
+	} else {
+		body.Answers = []*DecisionSubmissionRequestBody{}
 	}
 	return body
 }
@@ -32486,6 +32686,221 @@ func NewAnswerDecisionForbidden(body *AnswerDecisionForbiddenResponseBody) *goa.
 	return v
 }
 
+// NewAnswerDecisionsStudioSnapshotOK builds a "highbay" service
+// "answer_decisions" endpoint result from a HTTP "OK" response.
+func NewAnswerDecisionsStudioSnapshotOK(body *AnswerDecisionsResponseBody) *highbay.StudioSnapshot {
+	v := &highbay.StudioSnapshot{
+		SubjectKind:         *body.SubjectKind,
+		ChangeID:            body.ChangeID,
+		RequestRevision:     body.RequestRevision,
+		HeadCommit:          body.HeadCommit,
+		HeadVerified:        *body.HeadVerified,
+		RefreshState:        *body.RefreshState,
+		Stale:               *body.Stale,
+		ModelJSON:           *body.ModelJSON,
+		ProposalViewKey:     body.ProposalViewKey,
+		LayoutJSON:          *body.LayoutJSON,
+		BaselineLayoutDirty: *body.BaselineLayoutDirty,
+		SkepticStatus:       *body.SkepticStatus,
+		ComparedWith:        *body.ComparedWith,
+		BaseCommit:          body.BaseCommit,
+	}
+	v.BasedOn = make([]*highbay.ChangeRevision, len(body.BasedOn))
+	for i, val := range body.BasedOn {
+		if val == nil {
+			v.BasedOn[i] = nil
+			continue
+		}
+		v.BasedOn[i] = unmarshalChangeRevisionResponseBodyToHighbayChangeRevision(val)
+	}
+	v.AgreedPredecessors = make([]*highbay.BuildAgreement, len(body.AgreedPredecessors))
+	for i, val := range body.AgreedPredecessors {
+		if val == nil {
+			v.AgreedPredecessors[i] = nil
+			continue
+		}
+		v.AgreedPredecessors[i] = unmarshalBuildAgreementResponseBodyToHighbayBuildAgreement(val)
+	}
+	v.Diagnostics = make([]*highbay.StudioDesignDiagnostic, len(body.Diagnostics))
+	for i, val := range body.Diagnostics {
+		if val == nil {
+			v.Diagnostics[i] = nil
+			continue
+		}
+		v.Diagnostics[i] = unmarshalStudioDesignDiagnosticResponseBodyToHighbayStudioDesignDiagnostic(val)
+	}
+	v.SystemContextViews = make([]*highbay.StudioModelView, len(body.SystemContextViews))
+	for i, val := range body.SystemContextViews {
+		if val == nil {
+			v.SystemContextViews[i] = nil
+			continue
+		}
+		v.SystemContextViews[i] = unmarshalStudioModelViewResponseBodyToHighbayStudioModelView(val)
+	}
+	v.ServicesViews = make([]*highbay.StudioModelView, len(body.ServicesViews))
+	for i, val := range body.ServicesViews {
+		if val == nil {
+			v.ServicesViews[i] = nil
+			continue
+		}
+		v.ServicesViews[i] = unmarshalStudioModelViewResponseBodyToHighbayStudioModelView(val)
+	}
+	v.Areas = make([]*highbay.StudioArea, len(body.Areas))
+	for i, val := range body.Areas {
+		if val == nil {
+			v.Areas[i] = nil
+			continue
+		}
+		v.Areas[i] = unmarshalStudioAreaResponseBodyToHighbayStudioArea(val)
+	}
+	v.Flows = make([]*highbay.StudioFlow, len(body.Flows))
+	for i, val := range body.Flows {
+		if val == nil {
+			v.Flows[i] = nil
+			continue
+		}
+		v.Flows[i] = unmarshalStudioFlowResponseBodyToHighbayStudioFlow(val)
+	}
+	v.ProposalFlowKeys = make([]string, len(body.ProposalFlowKeys))
+	for i, val := range body.ProposalFlowKeys {
+		v.ProposalFlowKeys[i] = val
+	}
+	v.Decisions = make([]*highbay.StudioDecision, len(body.Decisions))
+	for i, val := range body.Decisions {
+		if val == nil {
+			v.Decisions[i] = nil
+			continue
+		}
+		v.Decisions[i] = unmarshalStudioDecisionResponseBodyToHighbayStudioDecision(val)
+	}
+	v.DecisionAnswers = make([]*highbay.DecisionAnswerState, len(body.DecisionAnswers))
+	for i, val := range body.DecisionAnswers {
+		if val == nil {
+			v.DecisionAnswers[i] = nil
+			continue
+		}
+		v.DecisionAnswers[i] = unmarshalDecisionAnswerStateResponseBodyToHighbayDecisionAnswerState(val)
+	}
+	v.SkepticFindings = make([]*highbay.SkepticFinding, len(body.SkepticFindings))
+	for i, val := range body.SkepticFindings {
+		if val == nil {
+			v.SkepticFindings[i] = nil
+			continue
+		}
+		v.SkepticFindings[i] = unmarshalSkepticFindingResponseBodyToHighbaySkepticFinding(val)
+	}
+	v.DefectsToRecheck = make([]string, len(body.DefectsToRecheck))
+	for i, val := range body.DefectsToRecheck {
+		v.DefectsToRecheck[i] = val
+	}
+	if body.Agreement != nil {
+		v.Agreement = unmarshalStudioAgreementReadinessResponseBodyToHighbayStudioAgreementReadiness(body.Agreement)
+	}
+	v.TraceTicks = make([]*highbay.TraceTick, len(body.TraceTicks))
+	for i, val := range body.TraceTicks {
+		if val == nil {
+			v.TraceTicks[i] = nil
+			continue
+		}
+		v.TraceTicks[i] = unmarshalTraceTickResponseBodyToHighbayTraceTick(val)
+	}
+	v.ServiceContracts = make([]*highbay.StudioServiceContract, len(body.ServiceContracts))
+	for i, val := range body.ServiceContracts {
+		if val == nil {
+			v.ServiceContracts[i] = nil
+			continue
+		}
+		v.ServiceContracts[i] = unmarshalStudioServiceContractResponseBodyToHighbayStudioServiceContract(val)
+	}
+	v.PulseStreams = make([]*highbay.StudioPulseStream, len(body.PulseStreams))
+	for i, val := range body.PulseStreams {
+		if val == nil {
+			v.PulseStreams[i] = nil
+			continue
+		}
+		v.PulseStreams[i] = unmarshalStudioPulseStreamResponseBodyToHighbayStudioPulseStream(val)
+	}
+	v.PulsePools = make([]*highbay.StudioPulsePool, len(body.PulsePools))
+	for i, val := range body.PulsePools {
+		if val == nil {
+			v.PulsePools[i] = nil
+			continue
+		}
+		v.PulsePools[i] = unmarshalStudioPulsePoolResponseBodyToHighbayStudioPulsePool(val)
+	}
+	v.DesignDocs = unmarshalStudioDesignDocsResponseBodyToHighbayStudioDesignDocs(body.DesignDocs)
+	v.Changes = make([]*highbay.StudioChange, len(body.Changes))
+	for i, val := range body.Changes {
+		if val == nil {
+			v.Changes[i] = nil
+			continue
+		}
+		v.Changes[i] = unmarshalStudioChangeResponseBodyToHighbayStudioChange(val)
+	}
+
+	return v
+}
+
+// NewAnswerDecisionsNotFound builds a highbay service answer_decisions
+// endpoint not_found error.
+func NewAnswerDecisionsNotFound(body *AnswerDecisionsNotFoundResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAnswerDecisionsConflict builds a highbay service answer_decisions
+// endpoint conflict error.
+func NewAnswerDecisionsConflict(body *AnswerDecisionsConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAnswerDecisionsUnprocessable builds a highbay service answer_decisions
+// endpoint unprocessable error.
+func NewAnswerDecisionsUnprocessable(body *AnswerDecisionsUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewAnswerDecisionsForbidden builds a highbay service answer_decisions
+// endpoint forbidden error.
+func NewAnswerDecisionsForbidden(body *AnswerDecisionsForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewExportAgreedDesignViewResultOK builds a "highbay" service
 // "export_agreed_design_view" endpoint result from a HTTP "OK" response.
 func NewExportAgreedDesignViewResultOK(body *ExportAgreedDesignViewResponseBody) *highbay.ExportAgreedDesignViewResult {
@@ -38562,6 +38977,236 @@ func ValidateGetStudioSourceIndexResponseBody(body *GetStudioSourceIndexResponse
 // ValidateAnswerDecisionResponseBody runs the validations defined on
 // AnswerDecisionResponseBody
 func ValidateAnswerDecisionResponseBody(body *AnswerDecisionResponseBody) (err error) {
+	if body.SubjectKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject_kind", "body"))
+	}
+	if body.BasedOn == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("based_on", "body"))
+	}
+	if body.AgreedPredecessors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("agreed_predecessors", "body"))
+	}
+	if body.HeadVerified == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_verified", "body"))
+	}
+	if body.RefreshState == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("refresh_state", "body"))
+	}
+	if body.Stale == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stale", "body"))
+	}
+	if body.Diagnostics == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("diagnostics", "body"))
+	}
+	if body.ModelJSON == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("model_json", "body"))
+	}
+	if body.SystemContextViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("system_context_views", "body"))
+	}
+	if body.ServicesViews == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services_views", "body"))
+	}
+	if body.LayoutJSON == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("layout_json", "body"))
+	}
+	if body.BaselineLayoutDirty == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("baseline_layout_dirty", "body"))
+	}
+	if body.Areas == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("areas", "body"))
+	}
+	if body.Flows == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flows", "body"))
+	}
+	if body.ProposalFlowKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proposal_flow_keys", "body"))
+	}
+	if body.Decisions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decisions", "body"))
+	}
+	if body.DecisionAnswers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_answers", "body"))
+	}
+	if body.SkepticStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_status", "body"))
+	}
+	if body.SkepticFindings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("skeptic_findings", "body"))
+	}
+	if body.DefectsToRecheck == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("defects_to_recheck", "body"))
+	}
+	if body.TraceTicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("trace_ticks", "body"))
+	}
+	if body.ServiceContracts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("service_contracts", "body"))
+	}
+	if body.PulseStreams == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pulse_streams", "body"))
+	}
+	if body.PulsePools == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pulse_pools", "body"))
+	}
+	if body.DesignDocs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("design_docs", "body"))
+	}
+	if body.ComparedWith == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("compared_with", "body"))
+	}
+	if body.Changes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("changes", "body"))
+	}
+	if body.SubjectKind != nil {
+		if !(*body.SubjectKind == "repository_head" || *body.SubjectKind == "proposal" || *body.SubjectKind == "confirmed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.subject_kind", *body.SubjectKind, []any{"repository_head", "proposal", "confirmed"}))
+		}
+	}
+	for _, e := range body.BasedOn {
+		if e != nil {
+			if err2 := validateChangeRevisionResponseBody(e, "body.based_on[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.AgreedPredecessors {
+		if e != nil {
+			if err2 := validateBuildAgreementResponseBody(e, "body.agreed_predecessors[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.RefreshState != nil {
+		if !(*body.RefreshState == "none" || *body.RefreshState == "running" || *body.RefreshState == "succeeded" || *body.RefreshState == "succeeded_with_diagnostics" || *body.RefreshState == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.refresh_state", *body.RefreshState, []any{"none", "running", "succeeded", "succeeded_with_diagnostics", "failed"}))
+		}
+	}
+	for _, e := range body.Diagnostics {
+		if e != nil {
+			if err2 := validateStudioDesignDiagnosticResponseBody(e, "body.diagnostics[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.SystemContextViews {
+		if e != nil {
+			if err2 := validateStudioModelViewResponseBody(e, "body.system_context_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServicesViews {
+		if e != nil {
+			if err2 := validateStudioModelViewResponseBody(e, "body.services_views[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ProposalViewKey != nil {
+		if utf8.RuneCountInString(*body.ProposalViewKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.proposal_view_key", *body.ProposalViewKey, utf8.RuneCountInString(*body.ProposalViewKey), 1, true))
+		}
+	}
+	for _, e := range body.Areas {
+		if e != nil {
+			if err2 := validateStudioAreaResponseBody(e, "body.areas[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Flows {
+		if e != nil {
+			if err2 := validateStudioFlowResponseBody(e, "body.flows[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Decisions {
+		if e != nil {
+			if err2 := validateStudioDecisionResponseBody(e, "body.decisions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.DecisionAnswers {
+		if e != nil {
+			if err2 := validateDecisionAnswerStateResponseBody(e, "body.decision_answers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.SkepticStatus != nil {
+		if !(*body.SkepticStatus == "pending" || *body.SkepticStatus == "running" || *body.SkepticStatus == "reviewed" || *body.SkepticStatus == "same_model_family" || *body.SkepticStatus == "waived_while_running" || *body.SkepticStatus == "did_not_run") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.skeptic_status", *body.SkepticStatus, []any{"pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run"}))
+		}
+	}
+	for _, e := range body.SkepticFindings {
+		if e != nil {
+			if err2 := validateSkepticFindingResponseBody(e, "body.skeptic_findings[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.Agreement != nil {
+		if err2 := validateStudioAgreementReadinessResponseBody(body.Agreement, "body.agreement"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.TraceTicks {
+		if e != nil {
+			if err2 := validateTraceTickResponseBody(e, "body.trace_ticks[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.ServiceContracts {
+		if e != nil {
+			if err2 := validateStudioServiceContractResponseBody(e, "body.service_contracts[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.PulseStreams {
+		if e != nil {
+			if err2 := validateStudioPulseStreamResponseBody(e, "body.pulse_streams[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.PulsePools {
+		if e != nil {
+			if err2 := validateStudioPulsePoolResponseBody(e, "body.pulse_pools[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.DesignDocs != nil {
+		if err2 := validateStudioDesignDocsResponseBody(body.DesignDocs, "body.design_docs"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ComparedWith != nil {
+		if !(*body.ComparedWith == "none" || *body.ComparedWith == "base_commit" || *body.ComparedWith == "confirmed_revision") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.compared_with", *body.ComparedWith, []any{"none", "base_commit", "confirmed_revision"}))
+		}
+	}
+	if body.BaseCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.base_commit", *body.BaseCommit, "^[0-9a-f]{40}$"))
+	}
+	for _, e := range body.Changes {
+		if e != nil {
+			if err2 := validateStudioChangeResponseBody(e, "body.changes[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateAnswerDecisionsResponseBody runs the validations defined on
+// AnswerDecisionsResponseBody
+func ValidateAnswerDecisionsResponseBody(body *AnswerDecisionsResponseBody) (err error) {
 	if body.SubjectKind == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("subject_kind", "body"))
 	}
@@ -48551,6 +49196,102 @@ func ValidateAnswerDecisionUnprocessableResponseBody(body *AnswerDecisionUnproce
 // ValidateAnswerDecisionForbiddenResponseBody runs the validations defined on
 // AnswerDecisionForbiddenResponseBody
 func ValidateAnswerDecisionForbiddenResponseBody(body *AnswerDecisionForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAnswerDecisionsNotFoundResponseBody runs the validations defined on
+// AnswerDecisionsNotFoundResponseBody
+func ValidateAnswerDecisionsNotFoundResponseBody(body *AnswerDecisionsNotFoundResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAnswerDecisionsConflictResponseBody runs the validations defined on
+// AnswerDecisionsConflictResponseBody
+func ValidateAnswerDecisionsConflictResponseBody(body *AnswerDecisionsConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAnswerDecisionsUnprocessableResponseBody runs the validations
+// defined on AnswerDecisionsUnprocessableResponseBody
+func ValidateAnswerDecisionsUnprocessableResponseBody(body *AnswerDecisionsUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateAnswerDecisionsForbiddenResponseBody runs the validations defined on
+// AnswerDecisionsForbiddenResponseBody
+func ValidateAnswerDecisionsForbiddenResponseBody(body *AnswerDecisionsForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -62932,6 +63673,58 @@ func validateStudioSourceRevisionRequestBody(body *StudioSourceRevisionRequestBo
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", body.ChangeID, utf8.RuneCountInString(body.ChangeID), 1, true))
 	}
 	err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+	return
+}
+
+// ValidateDecisionSubmissionRequestBody runs the validations defined on
+// DecisionSubmission
+func ValidateDecisionSubmissionRequestBody(body *DecisionSubmissionRequestBody) (err error) {
+	if body.Answer.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if utf8.RuneCountInString(body.DecisionKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", body.DecisionKey, utf8.RuneCountInString(body.DecisionKey), 1, true))
+	}
+
+	if err2 := body.Answer.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(body.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := body.Answer.AsSelectedOption()
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.answer.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		case "custom_answer":
+			actual, _ := body.Answer.AsCustomAnswer()
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.answer.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		}
+	}
+
+	return
+}
+
+// validateDecisionSubmissionRequestBody checks DecisionSubmission and reports
+// errors using the path supplied by its caller
+func validateDecisionSubmissionRequestBody(body *DecisionSubmissionRequestBody, path string) (err error) {
+	if body.Answer.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", path))
+	}
+	if utf8.RuneCountInString(body.DecisionKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".decision_key", body.DecisionKey, utf8.RuneCountInString(body.DecisionKey), 1, true))
+	}
+
+	if err2 := body.Answer.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(body.Answer.Kind()) {
+		case "selected_option":
+			actual, _ := body.Answer.AsSelectedOption()
+			err = goa.MergeErrors(err, goa.ValidatePattern(path+".answer.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		case "custom_answer":
+			actual, _ := body.Answer.AsCustomAnswer()
+			err = goa.MergeErrors(err, goa.ValidatePattern(path+".answer.value", actual, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		}
+	}
+
 	return
 }
 

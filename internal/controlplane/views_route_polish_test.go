@@ -176,8 +176,8 @@ page.$("#highbay-workspace-view").scrollTop = 180;
 page.$("main").scrollTop = 140;
 
 await control(origin, "act", { key: "propose" });
-const cta = await until(() => page.$$("main button").find((btn) => btn.textContent.trim() === "Answer"),
-  "the first proposal did not expose the primary Answer button");
+await until(() => page.text(".ui-question-card h2") === "Where should receipts be delivered?",
+  "the first proposal did not render its inline decision stepper");
 expect(page.doc.documentElement.scrollTop === 0 &&
   page.$("#highbay-workspace-view").scrollTop === 0 &&
   page.$("main").scrollTop === 0,
@@ -185,10 +185,13 @@ expect(page.doc.documentElement.scrollTop === 0 &&
 
 page.doc.documentElement.scrollTop = 320;
 page.$("main").scrollTop = 280;
-cta.click();
-await until(() => page.text(".ui-question-card h2") === "Where should receipts be delivered?", "primary CTA did not open the first question");
+const archTab = await until(() => page.$$("main nav.overview-tabs a").find((link) => link.textContent.trim() === "Architecture"),
+  "the Design studio header did not expose the Architecture tab");
+archTab.click();
+await until(() => page.$("main nav.overview-tabs a[aria-current='page']")?.textContent.trim() === "Architecture",
+  "clicking Architecture did not open the Architecture tab");
 expect(page.doc.documentElement.scrollTop === 0 && page.$("main").scrollTop === 0,
-  "Proposal -> Question transition with open dock retained stale main.scrollTop");
+  "Proposal -> Architecture transition with open dock retained stale main.scrollTop");
 page.close();
 `)
 }

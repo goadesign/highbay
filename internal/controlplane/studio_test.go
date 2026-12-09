@@ -10,6 +10,7 @@ import (
 	"errors"
 	"maps"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -1356,4 +1357,183 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, cardDNR2.SkepticStatus)
 	assert.Equal(t, skepticStatusDidNotRun, *cardDNR2.SkepticStatus, "copy-only revision on a complete did_not_run card must preserve did_not_run")
+}
+
+// TestStudioAnswerDecisionsBatchAtomicity proves answer_decisions validates the
+// entire batch before mutating the Change Card, rejects duplicates and stale
+// revisions without partial writes, and records immediate + queued choices in
+// one save with a single Architect wake.
+func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
+	t.Parallel()
+
+	team := &teamServiceFixture{}
+	cp := pageControlPlane(t, Options{
+		Team: &TeamBinding{Owner: studioOwner, Service: team},
+	})
+	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+
+	op1 := seedStudioRefreshOp(t, cp, studioOwner, "21111111111111111111111111111111", "batch-v1", baseStudioSystemEval())
+	card, err := proposeWithBriefFixture(t, cp, guideCtx, "Batch decision commit verification", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-batch-decisions",
+		StoryRefreshOpID: &op1,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	wakeCount := func() int {
+		team.mu.Lock()
+		defer team.mu.Unlock()
+		n := 0
+		for _, call := range team.calls {
+			if call == "wake_design_update:"+card.ChangeID {
+				n++
+			}
+		}
+		return n
+	}
+	assert.Equal(t, 0, wakeCount())
+
+	// 1. Duplicate decision_key is rejected without writing anything.
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{
+			{
+				DecisionKey: "keep_sse_timeline",
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+			},
+			{
+				DecisionKey: "keep_sse_timeline",
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+			},
+		},
+	})
+	var svcErr *goa.ServiceError
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+
+	// 2. Unknown second decision leaves the valid first decision unpersisted.
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{
+			{
+				DecisionKey: "keep_sse_timeline",
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+			},
+			{
+				DecisionKey: "missing_decision",
+				Answer:      genhighbay.NewDecisionChoiceCustomAnswer("anything"),
+			},
+		},
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "not_found", svcErr.GoaErrorName())
+
+	unchangedSnap, err := cp.GetStudioSnapshot(userCtx, &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &card.ChangeID, RequestRevision: &card.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.Empty(t, unchangedSnap.DecisionAnswers, "failed batch must not persist the earlier valid submission")
+	assert.Equal(t, 0, wakeCount(), "failed batch must not notify the Architect")
+
+	// 3. Stale revision is rejected with conflict.
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: "rev-stale",
+		Answers: []*genhighbay.DecisionSubmission{
+			{
+				DecisionKey: "keep_sse_timeline",
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+			},
+		},
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "conflict", svcErr.GoaErrorName())
+
+	// 4. Valid batch commits immediate + queued decisions together and wakes once.
+	snap, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{
+			{
+				DecisionKey: "keep_sse_timeline",
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+			},
+			{
+				DecisionKey: "rollback_gate",
+				Answer:      genhighbay.NewDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
+			},
+		},
+	})
+	require.NoError(t, err)
+	ansSSE := findAnswerByKey(snap.DecisionAnswers, "keep_sse_timeline")
+	require.NotNil(t, ansSSE)
+	assert.Equal(t, decisionStatusConfirmed, ansSSE.Status)
+	ansRollback := findAnswerByKey(snap.DecisionAnswers, "rollback_gate")
+	require.NotNil(t, ansRollback)
+	assert.Equal(t, decisionStatusPendingArchitect, ansRollback.Status)
+	require.Eventually(t, func() bool {
+		return wakeCount() == 1
+	}, 2*time.Second, 20*time.Millisecond, "batch must wake the Architect once")
+
+	updatedCard, err := cp.GetChange(userCtx, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, updatedCard.DesignUpdates.Items, 1)
+	assert.Equal(t, "answer", updatedCard.DesignUpdates.Items[0].Source)
+}
+
+// TestStudioProposalAndRevisionRejectAnalysisAmbiguities proves the documented
+// "Studio owns open choices" rule is enforced at both propose_change and
+// revise_change ingress so evaluated Studio proposals never mix card-level
+// ambiguities with Story Decisions.
+func TestStudioProposalAndRevisionRejectAnalysisAmbiguities(t *testing.T) {
+	t.Parallel()
+
+	cp := pageControlPlane(t, Options{})
+	guideCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide-1", Kind: CallerGuide})
+
+	op1 := seedStudioRefreshOp(t, cp, studioOwner, "31111111111111111111111111111111", "studio-ambig-v1", baseStudioSystemEval())
+	badPropose := studioCP1Analysis()
+	badPropose.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{
+		{Question: "Should retries also email ops?", Options: []string{"Yes", "No"}},
+	}
+	_, err := proposeWithBriefFixture(t, cp, guideCtx, "Studio ambiguity exclusion check", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-studio-no-ambig",
+		StoryRefreshOpID: &op1,
+		Analysis:         badPropose,
+	})
+	var svcErr *goa.ServiceError
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	assert.Contains(t, err.Error(), "ambiguities: in a system design")
+
+	// Proposing with [] ambiguities succeeds, then revising with non-empty ambiguities fails.
+	card, err := cp.ProposeChange(guideCtx, &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-studio-no-ambig",
+		StoryRefreshOpID: &op1,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	op2 := seedStudioRefreshOp(t, cp, studioOwner, "32222222222222222222222222222222", "studio-ambig-v2", baseStudioSystemEval())
+	_, err = cp.ReviseChange(guideCtx, &genhighbay.ReviseChangePayload{
+		ChangeID:         card.ChangeID,
+		RequestRevision:  card.RequestRevision,
+		Prompt:           card.Prompt,
+		RevisionNote:     "Attempt to add card ambiguity on Studio design",
+		StoryRefreshOpID: &op2,
+		Analysis: &genhighbay.CP1RevisionAnalysis{
+			Summary: "Revised summary",
+			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{
+				{Question: "Should retries also email ops?", Options: []string{"Yes", "No"}},
+			},
+			Examples:           []*genhighbay.CP1RevisionAnalysisExample{},
+			RemovedExampleIds:  []string{},
+			PreservedBehaviors: []string{},
+		},
+	})
+	require.ErrorAs(t, err, &svcErr)
+	assert.Equal(t, "unprocessable", svcErr.GoaErrorName())
+	assert.Contains(t, err.Error(), "ambiguities: in a system design")
 }

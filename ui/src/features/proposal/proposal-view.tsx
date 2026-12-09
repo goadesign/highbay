@@ -1,15 +1,20 @@
-// The proposal shows the evaluated design and keeps each action tied to the revision the person reads.
-import React, { useState } from "react";
+// The Design studio keeps every proposal tab, inline decision stepper, live
+// option-impact preview, flow lane, and agreement action on one non-morphing surface.
+import React, { useRef, useState } from "react";
 import {
-  Button, DesignDiagram, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, QuestionCard, RowRequest, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, type QuestionDraft,
+  Badge, Button, DesignDiagram, DesignStudioHeader, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
+  PillSwitch, RowRequest, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, type QuestionDraft,
 } from "../../ui";
 import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
   AnswerDecisionPayload, ChangeCard, ProposedRevision, StudioFlow, StudioSnapshot,
 } from "../../types";
-import type { DesignNoteDraft } from "../../workspace-route";
+import { proposalDecisionStorageKey, readProposalAnswer, type DesignNoteDraft } from "../../workspace-route";
+import {
+  DecisionImpactRail, DecisionStepper, selectedOptionForDraft,
+  type ProposalQuestionItem, type StagedDecisionBatch,
+} from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
 
 interface ProposalViewProps {
@@ -38,6 +43,7 @@ interface ProposalViewProps {
   onNavigate: (address: WorkspaceAddress) => void;
   onDecision: (key: string | undefined) => void;
   onAnswer: (key: string, answer: AnswerDecisionPayload["answer"], fromFlow: boolean, nextDecision?: string) => void;
+  onAnswerBatch: (batch: StagedDecisionBatch) => void;
   onDefer?: () => void;
   replacingBuild: boolean;
   onDecline?: () => void;
@@ -47,12 +53,13 @@ interface ProposalViewProps {
   onSendNote: () => void;
 }
 
-// ProposalView presents the owner's evaluated facts and gate without recomputing readiness.
+// ProposalView presents the owner's evaluated facts and gate on one unified
+// tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
   changeID, revision, snapshot, decisionKey, questionsToAnswer, original, activity, updateNotice, boundary, privateSources,
   disabled, error, draft, activeNote, sendingNote, onDraft, onOpenCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate,
-  onDecision, onAnswer, onDefer, replacingBuild, onDecline,
+  onDecision, onAnswer, onAnswerBatch, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
   const [declining, setDeclining] = useState(false);
@@ -62,6 +69,11 @@ export function ProposalView({
   const [assumptionsOpen, setAssumptionsOpen] = useState(false);
   const [flowKey, setFlowKey] = useState<string>();
   const [requestOpen, setRequestOpen] = useState(false);
+  const [inlineDecisionKey, setInlineDecisionKey] = useState<string>();
+  const [inlineDrafts, setInlineDrafts] = useState<Record<string, QuestionDraft>>({});
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
+
   const submittedRequest = (
     <div className="workspace-actions">
       <Button variant="ghost" aria-haspopup="dialog" onClick={() => setRequestOpen(true)}>
@@ -69,9 +81,7 @@ export function ProposalView({
       </Button>
     </div>
   );
-  const decision = snapshot.decisions.find((item) => item.key === decisionKey);
-  const ambiguity = revision.ambiguities?.find((item) => item.id === decisionKey);
-  const flow = snapshot.flows.find((item) => item.key === (decision?.flow_key ?? flowKey));
+  const overviewAddress: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } };
   const canAgree = snapshot.agreement?.state === "ready";
   const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running");
   const firstWalk = snapshot.compared_with === "none";
@@ -87,24 +97,43 @@ export function ProposalView({
   const repairs = findings.filter((item) => repairIDs.has(item.id));
   const fixes = findings.filter((item) => !repairIDs.has(item.id) && item.rechecks.at(-1)?.outcome === "passed").length;
   const confirmedAnswers = "status" in revision ? revision.answers : undefined;
-  const questions = [
+
+  const questions: ProposalQuestionItem[] = [
     ...snapshot.decisions.map((item) => ({
-      key: item.key, text: item.prompt, answer: answers.find((answer) => answer.decision_key === item.key)?.answer,
+      key: item.key,
+      text: item.prompt,
+      fromFlow: true,
+      answer: answers.find((answer) => answer.decision_key === item.key)?.answer,
+      decision: item,
     })),
     ...(revision.ambiguities ?? []).map((item) => ({
-      key: item.id, text: item.question,
+      key: item.id,
+      text: item.question,
+      fromFlow: false,
       answer: revision.pending_answers?.[item.id] ?? revision.draft_answers?.[item.id] ?? confirmedAnswers?.[item.id],
+      ambiguity: item,
     })),
   ];
   const answered = questions.filter((item) => item.answer !== undefined);
   const unanswered = questions.filter((item) => questionsToAnswer.has(item.key));
+  const stagedQuestion = questions.find((item) => {
+    const saved = inlineDrafts[item.key] ?? readProposalAnswer(proposalDecisionStorageKey(changeID, revision.request_revision, item.key));
+    return saved.choice !== "" || saved.words !== "";
+  });
+
+  const activeQuestionKey = decisionKey !== undefined
+    ? decisionKey
+    : unanswered.some((item) => item.key === inlineDecisionKey)
+      ? inlineDecisionKey
+      : unanswered[0]?.key
+        ?? (questions.some((item) => item.key === inlineDecisionKey) ? inlineDecisionKey : stagedQuestion?.key);
+  const showInlineStepper = activeQuestionKey !== undefined &&
+    (unanswered.length > 0 || stagedQuestion !== undefined || questions.some((item) => item.key === inlineDecisionKey));
+  const activeQuestion = questions.find((item) => item.key === activeQuestionKey);
+  const flow = snapshot.flows.find((item) => item.key === (activeQuestion?.decision?.flow_key ?? flowKey));
   const questionIndex = unanswered.findIndex((item) => item.key === decisionKey);
-  const totalQuestionIndex = questions.findIndex((item) => item.key === decisionKey);
-  const currentAnswer = answered.find((item) => item.key === decisionKey)?.answer;
-  const questionProgress = totalQuestionIndex >= 0 && questions.length > 1
-    ? { position: totalQuestionIndex + 1, count: questions.length } : undefined;
   const skipQuestion = questionIndex < 0 ? undefined : () => onDecision(unanswered[questionIndex + 1]?.key);
-  const nextAfterAnswer = nextUnansweredDecisionKey(unanswered, decisionKey);
+
   const assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap((step) =>
     step.assumptions.map((text) => ({ text, flow: entry.title, step: step.summary, key: entry.key + "/" + step.key + "/" + text })),
   ));
@@ -163,6 +192,14 @@ export function ProposalView({
     );
   }
 
+  const closePreview = () => {
+    setPreviewOpen(false);
+    window.requestAnimationFrame(() => {
+      previewTriggerRef.current?.focus({ preventScroll: true });
+      previewTriggerRef.current?.scrollIntoView({ block: "nearest" });
+    });
+  };
+
   const metadataItems: React.ReactNode[] = [];
   if (hasDesignDoc) {
     metadataItems.push(
@@ -218,6 +255,13 @@ export function ProposalView({
               {item.kept_as_designed === undefined ? null : (
                 <p><strong>Kept as designed</strong> · {item.kept_as_designed.reason}</p>
               )}
+              {repairIDs.has(item.id) ? (
+                <p className="overview-status">
+                  {snapshot.defects_to_recheck.includes(item.id)
+                    ? "Waiting for the Skeptic to recheck the repair."
+                    : "The Architect is revising this part of the design."}
+                </p>
+              ) : null}
               {item.addressed_by_decision_key === undefined ? null : (
                 <LinkButton variant="text" onClick={() => {
                   setReviewOpen(false);
@@ -278,54 +322,73 @@ export function ProposalView({
     </ModalDialog>
   </>;
 
+  const statusNotices = <>
+    {updateNotice}
+    {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
+    {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
+    {onOpenCurrent === undefined && onOpenAgreed === undefined ? null : (
+      <div className="workspace-actions">
+        {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current design</Button>}
+        {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
+      </div>
+    )}
+    {changedDocs.length === 0 ? null : <div className="workspace-actions">
+      <span>Changed documents</span>
+      {changedDocs.map((change) => <WorkspaceLink key={change.key}
+        address={designAddress(designChangePosition(change))} onNavigate={onNavigate}>{formatChangedDocTitle(change.title)}</WorkspaceLink>)}
+    </div>}
+  </>;
+
+  // Focused question view (opened from Needs you, a review finding, or editing a recorded answer).
   if (decisionKey !== undefined) {
-    const questionFlow = decision?.flow_key !== undefined
-      ? snapshot.flows.find((item) => item.key === decision.flow_key)
+    const questionFlow = activeQuestion?.decision?.flow_key !== undefined
+      ? snapshot.flows.find((item) => item.key === activeQuestion.decision?.flow_key)
       : snapshot.flows[0];
+    const selectedOption = selectedOptionForDraft(activeQuestion?.decision, draft);
     return (
       <WorkspaceStage layout="split" view="proposal" question>
         <StageLead>
           <h1 className="highbay-visually-hidden">{revision.summary}</h1>
-          {updateNotice}
-          {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
-          {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
-          {onOpenCurrent === undefined && onOpenAgreed === undefined ? null : (
-            <div className="workspace-actions">
-              {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current design</Button>}
-              {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
-            </div>
-          )}
-          {decision !== undefined ? (
-            <QuestionCard key={decision.key} question={decision.prompt} explanation={decision.architect_view}
-              exampleCase={questionFlow?.examples[0]?.input}
-              options={decision.options.map(({ label, summary, commitment, no_structural_change }) => ({
-                label, detail: summary ?? commitment, inDraft: no_structural_change,
-              }))}
-              progress={questionProgress} answer={currentAnswer} draft={draft} onDraft={onDraft} disabled={disabled}
-              onAnswer={(answer) => onAnswer(decision.key, answer, true, nextAfterAnswer)}
-              onSkip={skipQuestion} onBack={skipQuestion === undefined ? () => onDecision(undefined) : undefined} />
-          ) : ambiguity !== undefined ? (
-            <QuestionCard key={ambiguity.id} question={ambiguity.question} explanation={ambiguity.explanation}
-              options={ambiguity.options.map((label) => ({ label, inDraft: ambiguity.draft_option === label }))}
-              progress={questionProgress} answer={currentAnswer} draft={draft} onDraft={onDraft} disabled={disabled}
-              onAnswer={(answer) => onAnswer(ambiguity.id, answer, false, nextAfterAnswer)}
-              onSkip={skipQuestion} onBack={skipQuestion === undefined ? () => onDecision(undefined) : undefined} />
-          ) : (
-            <>
-              <p>This question is no longer in the proposal.</p>
-              <Button variant="secondary" onClick={() => onDecision(undefined)}>Back to design</Button>
-            </>
-          )}
+          {statusNotices}
+          <DecisionStepper
+            changeID={changeID}
+            revision={revision}
+            snapshot={snapshot}
+            questions={questions}
+            unanswered={unanswered}
+            focusedKey={decisionKey}
+            activeKey={decisionKey}
+            draft={draft}
+            disabled={disabled}
+            previewOpen={previewOpen}
+            onSelectKey={(key) => {
+              setPreviewOpen(false);
+              onDecision(key);
+            }}
+            onDraftForKey={(_key, nextDraft) => onDraft(nextDraft)}
+            onSingleAnswer={onAnswer}
+            onBatchAnswer={onAnswerBatch}
+            onSkip={skipQuestion}
+            onBack={skipQuestion === undefined ? () => onDecision(undefined) : undefined}
+            onTogglePreview={() => previewOpen ? closePreview() : setPreviewOpen(true)}
+            previewTriggerRef={previewTriggerRef}
+          />
         </StageLead>
-        <StageRail title={questionFlow !== undefined ? "This is about" : undefined}
-          label={questionFlow !== undefined ? "This is about" : "Submitted request"}>
-          {questionFlow !== undefined ? (
-            <>
-              <FlowTimeline flow={questionFlow} activeStepKey={decision?.step_key} />
-              <WorkspaceLink variant="quiet" address={designAddress({ kind: "overview", flowKey: questionFlow.key })}
-                onNavigate={onNavigate}>Read the whole flow <Icon name="arrow" /></WorkspaceLink>
-            </>
-          ) : submittedRequest}
+        <StageRail
+          title={previewOpen ? undefined : questionFlow !== undefined ? "This is about" : undefined}
+          label={previewOpen ? "Architecture impact" : questionFlow !== undefined ? "This is about" : "Submitted request"}
+        >
+          <DecisionImpactRail
+            snapshot={snapshot}
+            decision={activeQuestion?.decision}
+            option={selectedOption}
+            questionFlow={questionFlow}
+            previewOpen={previewOpen}
+            onClosePreview={closePreview}
+            designAddress={designAddress}
+            onNavigate={onNavigate}
+            fallback={submittedRequest}
+          />
         </StageRail>
         {modals}
       </WorkspaceStage>
@@ -354,35 +417,24 @@ export function ProposalView({
       </>} />
   );
 
-  const statusNotices = <>
-    {updateNotice}
-    {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
-    {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
-    {onOpenCurrent === undefined && onOpenAgreed === undefined ? null : (
-      <div className="workspace-actions">
-        {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current design</Button>}
-        {onOpenAgreed === undefined ? null : <LinkButton variant="text" onClick={onOpenAgreed}>Read agreed design</LinkButton>}
-      </div>
-    )}
-    {changedDocs.length === 0 ? null : <div className="workspace-actions">
-      <span>Changed documents</span>
-      {changedDocs.map((change) => <WorkspaceLink key={change.key}
-        address={designAddress(designChangePosition(change))} onNavigate={onNavigate}>{formatChangedDocTitle(change.title)}</WorkspaceLink>)}
-    </div>}
-  </>;
+  // Unified Design Studio header shared across walk-ready and in-progress states.
+  const studioHeader = (
+    <DesignStudioHeader
+      title={revision.summary}
+      activeTab="overview"
+      comparedWith={snapshot.compared_with}
+      overviewAddress={overviewAddress}
+      designAddress={designAddress}
+      onNavigate={onNavigate}
+      notices={statusNotices}
+      actions={readyToWalk ? agreementBlock : undefined}
+    />
+  );
 
   if (readyToWalk) {
     return (
       <WorkspaceStage layout="overview" view="proposal" readyWalk>
-        <header className="overview-proposal-head">
-          <div className="overview-proposal-lead">
-            <h1>{revision.summary}</h1>
-            {statusNotices}
-          </div>
-          <div className="overview-agree">
-            {agreementBlock}
-          </div>
-        </header>
+        {studioHeader}
         <ProposalPreview
           snapshot={snapshot}
           flows={walkFlows}
@@ -403,120 +455,148 @@ export function ProposalView({
     );
   }
 
+  const questionFlow = activeQuestion?.decision?.flow_key !== undefined
+    ? snapshot.flows.find((item) => item.key === activeQuestion.decision?.flow_key)
+    : snapshot.flows[0];
+  const inlineActiveDraft = activeQuestionKey === undefined
+    ? draft
+    : (inlineDrafts[activeQuestionKey] ?? readProposalAnswer(proposalDecisionStorageKey(changeID, revision.request_revision, activeQuestionKey)));
+  const activeOption = selectedOptionForDraft(activeQuestion?.decision, inlineActiveDraft);
+
   return (
-    <WorkspaceStage layout="split" view="proposal" readyWalk={false}>
-      <StageLead>
-        <h1>{revision.summary}</h1>
-        {statusNotices}
-        {unanswered.length > 0 ? (
-          <div className="proposal-turn">
-            <Button variant="primary" disabled={disabled} onClick={() => onDecision(unanswered[0].key)}>
-              Answer
-            </Button>
-            <p className="overview-status">Agreement waits until you decide.</p>
-          </div>
-        ) : null}
-        {agreementBlock}
-        {unanswered.length > 0 ? (
-          <section className="proposal-section">
-            <h2>Design questions</h2>
-            <Ledger label="Design questions">
-              {unanswered.map((item, index) => (
-                <LedgerRow key={item.key} index={index + 1}>
-                  <div className="proposal-question-row">
-                    <LinkButton variant="quiet" onClick={() => onDecision(item.key)}>{item.text}</LinkButton>
-                    <Button variant="secondary" disabled={disabled} onClick={() => onDecision(item.key)}>Answer</Button>
-                  </div>
-                </LedgerRow>
-              ))}
-            </Ledger>
-          </section>
-        ) : null}
-        {architectPending.length > 0 ? (
-          <section className="proposal-section" role="status">
-            <h2>Waiting on the Architect</h2>
-            <Ledger label="Pending Architect updates">
-              {architectPending.map((item) => (
-                <LedgerRow key={item.key}>
-                  <p>{item.text}</p>
-                </LedgerRow>
-              ))}
-            </Ledger>
-          </section>
-        ) : null}
-        {designChecks.length > 0 ? (
-          <section className="proposal-section surface-card">
-            <p>{snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
-              : snapshot.refresh_state === "running" ? "Evaluating the draft…"
-                : "Agreement opens after the design checks pass."}</p>
-            <LinkButton variant="text" onClick={() => setChecksOpen(true)}>View design checks</LinkButton>
-          </section>
-        ) : null}
-        {repairs.length > 0 ? (
-          <section className="proposal-section">
-            <h2>Issues from independent review</h2>
-            <Ledger label="Open review issues">
-              {repairs.map((item) => (
-                <LedgerRow key={item.id} icon="warn" tone="warn">
-                  <strong>{item.title}</strong>
-                  <p>{item.skeptic_view}</p>
-                  <p>{snapshot.defects_to_recheck.includes(item.id)
-                    ? "Waiting for the Skeptic to recheck the repair."
-                    : "The Architect needs to revise this part of the proposal."}</p>
-                </LedgerRow>
-              ))}
-            </Ledger>
-          </section>
-        ) : null}
-        {metadataItems.length > 0 ? (
-          <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
-        ) : null}
-        {snapshot.flows.length > 0 ? (
-          <section className="proposal-section">
-            <h2>{flow?.title ?? "Flows"}</h2>
-            {flow === undefined ? (
-              <Ledger label="Flows">
-                {snapshot.flows.map((item) => (
-                  <LedgerRow
-                    key={item.key}
-                    correction={{
-                      label: "Correct " + item.title,
-                      expanded: rowNoteFor(item.title) !== null,
-                      disabled,
-                      onClick: () => toggleCorrection(item.title),
-                    }}
-                    request={renderCorrectionBox(item.title)}
-                  >
-                    <LinkButton variant="text" onClick={() => setFlowKey(item.key)}>{item.title}</LinkButton>
-                    {item.description === undefined ? null : <p>{item.description}</p>}
+    <WorkspaceStage layout="overview" view="proposal" readyWalk={false}>
+      {studioHeader}
+      <div className="proposal-split-body">
+        <StageLead>
+          {showInlineStepper && activeQuestionKey !== undefined ? (
+            <DecisionStepper
+              changeID={changeID}
+              revision={revision}
+              snapshot={snapshot}
+              questions={questions}
+              unanswered={unanswered}
+              focusedKey={undefined}
+              activeKey={activeQuestionKey}
+              draft={draft}
+              disabled={disabled}
+              previewOpen={previewOpen}
+              onSelectKey={(key, focusURL) => {
+                setPreviewOpen(false);
+                if (focusURL) onDecision(key);
+                else setInlineDecisionKey(key);
+              }}
+              onDraftForKey={(key, nextDraft) => setInlineDrafts((prev) => ({ ...prev, [key]: nextDraft }))}
+              onSingleAnswer={onAnswer}
+              onBatchAnswer={onAnswerBatch}
+              onTogglePreview={() => previewOpen ? closePreview() : setPreviewOpen(true)}
+              previewTriggerRef={previewTriggerRef}
+            />
+          ) : null}
+          {agreementBlock}
+          {architectPending.length > 0 ? (
+            <section className="proposal-section" role="status">
+              <h2>Waiting on the Architect</h2>
+              <Ledger label="Pending Architect updates">
+                {architectPending.map((item) => (
+                  <LedgerRow key={item.key}>
+                    <p>{item.text}</p>
                   </LedgerRow>
                 ))}
               </Ledger>
-            ) : (
-              <>
-                <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
-                <ProposalFlow
-                  flow={flow}
-                  disabled={disabled}
-                  isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
-                  onToggleCorrection={toggleCorrection}
-                  renderCorrectionBox={renderCorrectionBox}
-                />
-              </>
-            )}
-          </section>
+            </section>
+          ) : null}
+          {designChecks.length > 0 ? (
+            <section className="proposal-section surface-card">
+              <p>{snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
+                : snapshot.refresh_state === "running" ? "Evaluating the draft…"
+                  : "Agreement opens after the design checks pass."}</p>
+              <LinkButton variant="text" onClick={() => setChecksOpen(true)}>View design checks</LinkButton>
+            </section>
+          ) : null}
+          {repairs.length > 0 ? (
+            <section className="review-summary" aria-label="Independent review">
+              <div className="review-summary-head">
+                <div className="review-summary-title">
+                  <h2>Independent review</h2>
+                  <Badge variant="warning">
+                    {repairs.length === 1 ? "1 item being addressed" : `${repairs.length} items being addressed`}
+                  </Badge>
+                </div>
+                <Button variant="ghost" aria-haspopup="dialog" onClick={() => setReviewOpen(true)}>
+                  Open review record
+                </Button>
+              </div>
+              <p className="overview-status">
+                The independent reviewer noted {repairs.length === 1 ? "one area" : `${repairs.length} areas`} the Architect is refining before agreement opens.
+              </p>
+            </section>
+          ) : null}
+          {metadataItems.length > 0 ? (
+            <nav className="walk-foot" aria-label="Design details">{metadataItems}</nav>
+          ) : null}
+          {snapshot.flows.length > 0 ? (
+            <section className="proposal-section">
+              <h2>{flow?.title ?? "Flows"}</h2>
+              {flow === undefined ? (
+                <Ledger label="Flows">
+                  {snapshot.flows.map((item) => (
+                    <LedgerRow
+                      key={item.key}
+                      correction={{
+                        label: "Correct " + item.title,
+                        expanded: rowNoteFor(item.title) !== null,
+                        disabled,
+                        onClick: () => toggleCorrection(item.title),
+                      }}
+                      request={renderCorrectionBox(item.title)}
+                    >
+                      <LinkButton variant="text" onClick={() => setFlowKey(item.key)}>{item.title}</LinkButton>
+                      {item.description === undefined ? null : <p>{item.description}</p>}
+                    </LedgerRow>
+                  ))}
+                </Ledger>
+              ) : (
+                <>
+                  <LinkButton variant="text" onClick={() => setFlowKey(undefined)}>All flows</LinkButton>
+                  <ProposalFlow
+                    flow={flow}
+                    disabled={disabled}
+                    isSubjectOpen={(subject) => rowNoteFor(subject) !== null}
+                    onToggleCorrection={toggleCorrection}
+                    renderCorrectionBox={renderCorrectionBox}
+                  />
+                </>
+              )}
+            </section>
+          ) : null}
+          {activity}
+          {boundary === undefined ? null : (
+            <section className="proposal-section">
+              <h2>System boundary</h2>
+              <div className="surface-card">{boundary}</div>
+            </section>
+          )}
+          {submittedRequest}
+        </StageLead>
+        {showInlineStepper ? (
+          <StageRail
+            title={!previewOpen && questionFlow !== undefined ? "This is about" : undefined}
+            label={previewOpen ? "Architecture impact" : "This is about"}
+          >
+            <DecisionImpactRail
+              snapshot={snapshot}
+              decision={activeQuestion?.decision}
+              option={activeOption}
+              questionFlow={questionFlow}
+              previewOpen={previewOpen}
+              onClosePreview={closePreview}
+              designAddress={designAddress}
+              onNavigate={onNavigate}
+              fallback={submittedRequest}
+            />
+          </StageRail>
         ) : null}
-        {activity}
-        {boundary === undefined ? null : (
-          <section className="proposal-section">
-            <h2>System boundary</h2>
-            <div className="surface-card">{boundary}</div>
-          </section>
-        )}
-      </StageLead>
-      <StageRail label="Submitted request">
-        {submittedRequest}
-      </StageRail>
+      </div>
       {modals}
     </WorkspaceStage>
   );

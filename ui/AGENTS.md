@@ -128,6 +128,7 @@ happening, whether they need to do anything, and what they can do if they want t
 | `WorkspaceStage`, `StageBannerProvider`, `StageLead`, `StageRail`, `StageLayout` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners. |
 | `RoleAvatar`, `AgentMessageCallout`, `StageAttentionBanner`, `AgentWorkCard`, `StageLiveRegion`, `stageWorkRoleHandles`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, observed `needs_you` attention banners, unanswered `@You`/reply callouts with inline reply, live `report_progress` work checklists, single-owner stage-work role lookup, newest-first expandable channel activity, and working heartbeats. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
+| `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Design doc, and Before-and-after views. |
 | `TerminalPane` | Attach to a role's existing terminal with focused `OSC 52` + copy-shortcut clipboard writes and an explicit keyboard exit. |
 | `WorkspaceBar`, `WorkspaceLink` | Show the current project and move to an addressed view. |
 

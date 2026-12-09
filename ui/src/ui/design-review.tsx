@@ -150,6 +150,10 @@ interface QuestionCardProps {
   answer?: string;
   draft: QuestionDraft;
   disabled: boolean;
+  submitLabel?: string;
+  submitEnabled?: boolean;
+  extraActions?: React.ReactNode;
+  impactSummary?: React.ReactNode;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (answer: { type: "selected_option" | "custom_answer"; value: string }) => void;
   onSkip?: () => void;
@@ -164,22 +168,41 @@ export interface QuestionDraft {
 
 // QuestionCard keeps the choices unselected until the person reviews their consequences.
 export function QuestionCard({
-  question, explanation, exampleCase, progress, options, answer, draft, disabled, onDraft, onAnswer, onSkip, onBack,
+  question, explanation, exampleCase, progress, options, answer, draft, disabled,
+  submitLabel, submitEnabled, extraActions, impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
   const option = options.find((item) => "option:" + item.label === draft.choice);
   const custom = draft.choice === "custom";
   const value = custom ? draft.words.trim() : option?.label;
+  const canSubmit = submitEnabled ?? (value !== undefined && value !== "");
   const submitAnswer = () => {
     if (!disabled && value !== undefined && value !== "") {
       onAnswer({ type: custom ? "custom_answer" : "selected_option", value });
+    } else if (!disabled && submitEnabled && value === undefined) {
+      onAnswer({ type: "selected_option", value: "" });
     }
   };
   return (
-    <form className="ui-question-card" onSubmit={(event) => {
-      event.preventDefault();
-      submitAnswer();
-    }}>
+    <form
+      className="ui-question-card"
+      onSubmit={(event) => {
+        event.preventDefault();
+        submitAnswer();
+      }}
+      onKeyDown={(event) => {
+        if (disabled || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
+        const target = event.target;
+        if (target instanceof HTMLElement && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)) return;
+        if (/^[1-9]$/.test(event.key)) {
+          const picked = options[Number(event.key) - 1];
+          if (picked !== undefined) {
+            event.preventDefault();
+            onDraft({ ...draft, choice: "option:" + picked.label });
+          }
+        }
+      }}
+    >
       {progress !== undefined
         ? <p className="ui-question-turn">Question {progress.position} of {progress.count}</p>
         : null}
@@ -230,10 +253,12 @@ export function QuestionCard({
             />
           </div>
         ) : null}
+        {impactSummary}
         <div className="ui-question-foot">
-          <Button type="submit" variant="primary" disabled={disabled || value === undefined || value === ""}>
-            {answer === undefined ? "Answer" : "Update answer"}
+          <Button type="submit" variant="primary" disabled={disabled || !canSubmit}>
+            {submitLabel ?? (answer === undefined ? "Answer" : "Update answer")}
           </Button>
+          {extraActions}
           {onSkip === undefined && onBack === undefined ? null : (
             <div className="ui-question-skip">
               {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}

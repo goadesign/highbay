@@ -8,6 +8,7 @@ export { AgentChoiceFields, LaunchChoicesBox } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
 export { Ledger, LedgerRow, QuestionCard, RowRequest, Stage, type QuestionDraft } from "./design-review";
 export { DesignDiagram, type AgreedDiagramExport } from "./design-diagram";
+export { DesignStudioHeader, type DesignStudioHeaderProps, type DesignStudioTab } from "./design-studio-header";
 export { FlowStepLane } from "./flow-lane";
 export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
