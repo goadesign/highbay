@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/project"
 )
@@ -118,10 +119,10 @@ func modelSettingsLine(sel modelsettings.Selection, result *genhighbay.ModelSett
 // printable text is shown.
 func liveModelSentence(choice genhighbay.ModelEndpoint) string {
 	if direct, ok := choice.AsDirect(); ok {
-		return "Live targets use " + printableTerminalText(direct.Provider+"/"+direct.ModelName) + "."
+		return "Live targets use " + hc.PrintableText(direct.Provider+"/"+direct.ModelName) + "."
 	}
 	if gateway, ok := choice.AsGateway(); ok {
-		return "Live targets use the model gateway at " + printableTerminalText(gateway.GatewayAddr) + "."
+		return "Live targets use the model gateway at " + hc.PrintableText(gateway.GatewayAddr) + "."
 	}
 	return "Live targets need a model. Export a provider key in the shell that starts your coding agent, then restart the agent. You can also run highbay from a shell with the key."
 }

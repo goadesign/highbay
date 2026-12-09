@@ -122,7 +122,7 @@ func (s *Server) SaveParallelBuilderLimit(ctx context.Context, limit int) error 
 func (s *Server) RecordRoleActivity(
 	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
 ) func(bool, string, string) {
-	return s.team.observed.recordRoleActivity(role, callerID, changeID, activity, build)
+	return s.team.observed.recordRoleActivity(s.now, role, callerID, changeID, activity, build)
 }
 
 // RecordRoleProgress publishes the calling agent's live work checklist for the

@@ -1256,6 +1256,7 @@ export interface TeamRoleProgress {
 export interface TeamRoleState {
   active_change_id?: string;
   activity?: string;
+  activity_since?: string;
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
   attached_client?: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   attention: "none" | "permission" | "question" | "auth" | "silent" | "unknown";
@@ -1264,10 +1265,12 @@ export interface TeamRoleState {
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
+  observed_activity?: string;
   progress?: TeamRoleProgress;
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   state: "not_started" | "ended" | "starting" | "needs_you" | "working" | "waiting" | "error" | "unknown";
+  state_since?: string;
   terminal_managed: boolean;
 }
 
@@ -9060,6 +9063,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "activity": {
         "type": "string"
       },
+      "activity_since": {
+        "type": "string",
+        "format": "date-time"
+      },
       "assignment": {
         "type": "string",
         "enum": [
@@ -9106,6 +9113,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"
       },
+      "observed_activity": {
+        "type": "string"
+      },
       "progress": {
         "$ref": "#/$defs/TeamRoleProgress"
       },
@@ -9135,6 +9145,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "error",
           "unknown"
         ]
+      },
+      "state_since": {
+        "type": "string",
+        "format": "date-time"
       },
       "terminal_managed": {
         "type": "boolean"

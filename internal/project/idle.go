@@ -157,7 +157,7 @@ func (o *teamObservation) managedWorkMayBeRunningLocked(shell string) bool {
 		return true
 	}
 	for _, terminal := range o.terminals {
-		if terminal.Labels[labelManaged] == "true" && hc.RoleRunning(terminal, shell) {
+		if terminal.Labels[labelManaged] == "true" && hc.RoleRunning(terminal.Terminal, shell) {
 			return true
 		}
 	}

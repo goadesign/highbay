@@ -97,7 +97,7 @@ func (s *Server) commitUpgradeStop(ctx context.Context) string {
 	}
 	for _, terminal := range o.terminals {
 		if terminal.Labels[labelManaged] == "true" {
-			if blocker := UpgradeAgentBlocker(terminal, s.team.dependencies.Shell); blocker != "" {
+			if blocker := UpgradeAgentBlocker(terminal.Terminal, s.team.dependencies.Shell); blocker != "" {
 				return blocker
 			}
 		}

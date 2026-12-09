@@ -3402,6 +3402,7 @@ paths:
                                     roles:
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
+                                          activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
@@ -3419,6 +3420,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          observed_activity: um1
                                           progress:
                                             change_id: f4w
                                             headline: "625"
@@ -3438,9 +3440,11 @@ paths:
                                           role: test_writer
                                           service_key: cd
                                           state: ended
+                                          state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
+                                          activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
@@ -3458,6 +3462,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          observed_activity: um1
                                           progress:
                                             change_id: f4w
                                             headline: "625"
@@ -3477,6 +3482,7 @@ paths:
                                           role: test_writer
                                           service_key: cd
                                           state: ended
+                                          state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
@@ -4165,6 +4171,7 @@ paths:
                                     roles:
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
+                                          activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
@@ -4182,6 +4189,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          observed_activity: um1
                                           progress:
                                             change_id: f4w
                                             headline: "625"
@@ -4201,9 +4209,11 @@ paths:
                                           role: test_writer
                                           service_key: cd
                                           state: ended
+                                          state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
+                                          activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
@@ -4221,6 +4231,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          observed_activity: um1
                                           progress:
                                             change_id: f4w
                                             headline: "625"
@@ -4240,6 +4251,7 @@ paths:
                                           role: test_writer
                                           service_key: cd
                                           state: ended
+                                          state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
@@ -14102,6 +14114,7 @@ paths:
                                     roles:
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
+                                          activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
@@ -14119,6 +14132,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          observed_activity: um1
                                           progress:
                                             change_id: f4w
                                             headline: "625"
@@ -14138,9 +14152,11 @@ paths:
                                           role: test_writer
                                           service_key: cd
                                           state: ended
+                                          state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
+                                          activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
@@ -14158,6 +14174,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          observed_activity: um1
                                           progress:
                                             change_id: f4w
                                             headline: "625"
@@ -14177,6 +14194,7 @@ paths:
                                           role: test_writer
                                           service_key: cd
                                           state: ended
+                                          state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
@@ -36888,6 +36906,7 @@ paths:
                                 roles:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
+                                      activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
@@ -36905,6 +36924,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      observed_activity: um1
                                       progress:
                                         change_id: f4w
                                         headline: "625"
@@ -36924,9 +36944,11 @@ paths:
                                       role: test_writer
                                       service_key: cd
                                       state: ended
+                                      state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
+                                      activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
@@ -36944,6 +36966,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      observed_activity: um1
                                       progress:
                                         change_id: f4w
                                         headline: "625"
@@ -36963,9 +36986,11 @@ paths:
                                       role: test_writer
                                       service_key: cd
                                       state: ended
+                                      state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
+                                      activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
@@ -36983,6 +37008,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      observed_activity: um1
                                       progress:
                                         change_id: f4w
                                         headline: "625"
@@ -37002,9 +37028,11 @@ paths:
                                       role: test_writer
                                       service_key: cd
                                       state: ended
+                                      state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
+                                      activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
@@ -37022,6 +37050,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      observed_activity: um1
                                       progress:
                                         change_id: f4w
                                         headline: "625"
@@ -37041,6 +37070,7 @@ paths:
                                       role: test_writer
                                       service_key: cd
                                       state: ended
+                                      state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                 stage: merged
                                 team: Modi ad.
@@ -41056,6 +41086,7 @@ paths:
                                 roles:
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
+                                      activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
@@ -41073,6 +41104,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      observed_activity: um1
                                       progress:
                                         change_id: f4w
                                         headline: "625"
@@ -41092,9 +41124,11 @@ paths:
                                       role: test_writer
                                       service_key: cd
                                       state: ended
+                                      state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
+                                      activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
@@ -41112,6 +41146,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      observed_activity: um1
                                       progress:
                                         change_id: f4w
                                         headline: "625"
@@ -41131,9 +41166,11 @@ paths:
                                       role: test_writer
                                       service_key: cd
                                       state: ended
+                                      state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
+                                      activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
@@ -41151,6 +41188,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      observed_activity: um1
                                       progress:
                                         change_id: f4w
                                         headline: "625"
@@ -41170,9 +41208,11 @@ paths:
                                       role: test_writer
                                       service_key: cd
                                       state: ended
+                                      state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                     - active_change_id: Doloribus numquam aliquam.
                                       activity: Error placeat amet atque et.
+                                      activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
@@ -41190,6 +41230,7 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      observed_activity: um1
                                       progress:
                                         change_id: f4w
                                         headline: "625"
@@ -41209,6 +41250,7 @@ paths:
                                       role: test_writer
                                       service_key: cd
                                       state: ended
+                                      state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                 saved_choices:
                                     skeptic:
@@ -45538,6 +45580,7 @@ paths:
                                     roles:
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
+                                          activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
@@ -45555,6 +45598,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          observed_activity: um1
                                           progress:
                                             change_id: f4w
                                             headline: "625"
@@ -45574,9 +45618,11 @@ paths:
                                           role: test_writer
                                           service_key: cd
                                           state: ended
+                                          state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                         - active_change_id: Doloribus numquam aliquam.
                                           activity: Error placeat amet atque et.
+                                          activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
@@ -45594,6 +45640,7 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          observed_activity: um1
                                           progress:
                                             change_id: f4w
                                             headline: "625"
@@ -45613,6 +45660,7 @@ paths:
                                           role: test_writer
                                           service_key: cd
                                           state: ended
+                                          state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                     saved_choices:
                                         guide:
@@ -61696,6 +61744,7 @@ components:
                     example:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -61713,6 +61762,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -61732,9 +61782,11 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -61752,6 +61804,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -61771,9 +61824,11 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -61791,6 +61846,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -61810,9 +61866,11 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -61830,6 +61888,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -61849,6 +61908,7 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                 stage:
                     type: string
@@ -61875,6 +61935,7 @@ components:
                 roles:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
+                      activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -61892,6 +61953,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -61911,9 +61973,11 @@ components:
                       role: test_writer
                       service_key: cd
                       state: ended
+                      state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
+                      activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -61931,6 +61995,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -61950,9 +62015,11 @@ components:
                       role: test_writer
                       service_key: cd
                       state: ended
+                      state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
+                      activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -61970,6 +62037,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -61989,9 +62057,11 @@ components:
                       role: test_writer
                       service_key: cd
                       state: ended
+                      state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
+                      activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -62009,6 +62079,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -62028,6 +62099,7 @@ components:
                       role: test_writer
                       service_key: cd
                       state: ended
+                      state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                 stage: merged
                 team: Modi ad.
@@ -84756,6 +84828,11 @@ components:
                     type: string
                     description: Latest observed work step for an active role, when Highbay knows it.
                     example: Error placeat amet atque et.
+                activity_since:
+                    type: string
+                    description: UTC time when Highbay started the operation described by activity, when known.
+                    example: "2001-05-16T00:18:51Z"
+                    format: date-time
                 assignment:
                     type: string
                     description: unread when this worker owes an assignment read; nothing_owed when it has work and owes no read; no_work when the open build needs nothing from it; unknown when assignments could not be read. The guide has no assignments (no_work).
@@ -84804,6 +84881,13 @@ components:
                     example: false
                 launched:
                     $ref: '#/components/schemas/ManagedAgentLaunch'
+                observed_activity:
+                    type: string
+                    description: Short description from the working role's live terminal status or foreground process name. Omitted when the terminal reports no displayable activity.
+                    example: um1
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 120
                 progress:
                     $ref: '#/components/schemas/TeamRoleProgress'
                 role:
@@ -84835,6 +84919,11 @@ components:
                         - waiting
                         - error
                         - unknown
+                state_since:
+                    type: string
+                    description: UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.
+                    example: "1997-11-01T16:28:56Z"
+                    format: date-time
                 terminal_managed:
                     type: boolean
                     description: True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.
@@ -84843,6 +84932,7 @@ components:
             example:
                 active_change_id: Doloribus numquam aliquam.
                 activity: Error placeat amet atque et.
+                activity_since: "2001-05-16T00:18:51Z"
                 assignment: nothing_owed
                 attached_client: cursor
                 attention: permission
@@ -84860,6 +84950,7 @@ components:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                observed_activity: um1
                 progress:
                     change_id: f4w
                     headline: "625"
@@ -84879,6 +84970,7 @@ components:
                 role: test_writer
                 service_key: cd
                 state: ended
+                state_since: "1997-11-01T16:28:56Z"
                 terminal_managed: false
             required:
                 - role
@@ -85006,6 +85098,7 @@ components:
                     example:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -85023,6 +85116,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -85042,9 +85136,11 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -85062,6 +85158,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -85081,9 +85178,11 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -85101,6 +85200,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -85120,9 +85220,11 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -85140,6 +85242,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -85159,6 +85262,7 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                 saved_choices:
                     type: object
@@ -85261,6 +85365,7 @@ components:
                 roles:
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
+                      activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -85278,6 +85383,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -85297,9 +85403,11 @@ components:
                       role: test_writer
                       service_key: cd
                       state: ended
+                      state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
+                      activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -85317,6 +85425,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -85336,9 +85445,11 @@ components:
                       role: test_writer
                       service_key: cd
                       state: ended
+                      state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
+                      activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -85356,6 +85467,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -85375,9 +85487,11 @@ components:
                       role: test_writer
                       service_key: cd
                       state: ended
+                      state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
                       activity: Error placeat amet atque et.
+                      activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
@@ -85395,6 +85509,7 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -85414,6 +85529,7 @@ components:
                       role: test_writer
                       service_key: cd
                       state: ended
+                      state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                 saved_choices:
                     skeptic:
@@ -98750,6 +98866,7 @@ components:
                     roles:
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -98767,6 +98884,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -98786,9 +98904,11 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
                           activity: Error placeat amet atque et.
+                          activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
@@ -98806,6 +98926,7 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          observed_activity: um1
                           progress:
                             change_id: f4w
                             headline: "625"
@@ -98825,6 +98946,7 @@ components:
                           role: test_writer
                           service_key: cd
                           state: ended
+                          state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                     saved_choices:
                         guide:

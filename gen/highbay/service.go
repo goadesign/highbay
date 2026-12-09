@@ -5202,6 +5202,10 @@ type TeamRoleState struct {
 	TerminalManaged bool
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State string
+	// UTC time for the current role state when known. Uses the terminal's recorded
+	// transition time when available, or when Highbay observed the change in the
+	// live terminal stream.
+	StateSince *string
 	// Reported block kind when the role needs the user (for example permission,
 	// question, auth, or silent after 60 seconds without progress).
 	Attention string
@@ -5221,6 +5225,12 @@ type TeamRoleState struct {
 	ActiveChangeID *string
 	// Latest observed work step for an active role, when Highbay knows it.
 	Activity *string
+	// UTC time when Highbay started the operation described by activity, when
+	// known.
+	ActivitySince *string
+	// Short description from the working role's live terminal status or foreground
+	// process name. Omitted when the terminal reports no displayable activity.
+	ObservedActivity *string
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int
@@ -18087,6 +18097,10 @@ type jsonTeamRoleStateTransport struct {
 	TerminalManaged *bool `json:"terminal_managed"`
 	// Current role state; unknown means herdr-core and Chorus cannot establish it.
 	State *string `json:"state"`
+	// UTC time for the current role state when known. Uses the terminal's recorded
+	// transition time when available, or when Highbay observed the change in the
+	// live terminal stream.
+	StateSince *string `json:"state_since,omitempty"`
 	// Reported block kind when the role needs the user (for example permission,
 	// question, auth, or silent after 60 seconds without progress).
 	Attention *string `json:"attention"`
@@ -18106,6 +18120,12 @@ type jsonTeamRoleStateTransport struct {
 	ActiveChangeID *string `json:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
 	Activity *string `json:"activity,omitempty"`
+	// UTC time when Highbay started the operation described by activity, when
+	// known.
+	ActivitySince *string `json:"activity_since,omitempty"`
+	// Short description from the working role's live terminal status or foreground
+	// process name. Omitted when the terminal reports no displayable activity.
+	ObservedActivity *string `json:"observed_activity,omitempty"`
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *teamRoleStateIntTransport `json:"channel_read_seq,omitempty"`
@@ -18155,6 +18175,9 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
 		}
 	}
+	if value.StateSince != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.state_since", *value.StateSince, goa.FormatDateTime))
+	}
 	if value.Attention != nil {
 		if !(*value.Attention == "none" || *value.Attention == "permission" || *value.Attention == "question" || *value.Attention == "auth" || *value.Attention == "silent" || *value.Attention == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attention", *value.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
@@ -18178,6 +18201,18 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value.Launched != nil {
 		if err2 := validatejsonManagedAgentLaunchTransport(value.Launched); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ActivitySince != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.activity_since", *value.ActivitySince, goa.FormatDateTime))
+	}
+	if value.ObservedActivity != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.observed_activity", *value.ObservedActivity, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.ObservedActivity) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed_activity", *value.ObservedActivity, utf8.RuneCountInString(*value.ObservedActivity), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ObservedActivity) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.observed_activity", *value.ObservedActivity, utf8.RuneCountInString(*value.ObservedActivity), 120, false))
 		}
 	}
 	if value.ChannelReadSeq != nil {
@@ -26419,6 +26454,9 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	if !(value.State == "not_started" || value.State == "ended" || value.State == "starting" || value.State == "needs_you" || value.State == "working" || value.State == "waiting" || value.State == "error" || value.State == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"not_started", "ended", "starting", "needs_you", "working", "waiting", "error", "unknown"}))
 	}
+	if value.StateSince != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("value.state_since", *value.StateSince, goa.FormatDateTime))
+	}
 	if !(value.Attention == "none" || value.Attention == "permission" || value.Attention == "question" || value.Attention == "auth" || value.Attention == "silent" || value.Attention == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.attention", value.Attention, []any{"none", "permission", "question", "auth", "silent", "unknown"}))
 	}
@@ -26438,6 +26476,18 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	if value.Launched != nil {
 		if err2 := validateManagedAgentLaunchOriginal(value.Launched); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ActivitySince != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("value.activity_since", *value.ActivitySince, goa.FormatDateTime))
+	}
+	if value.ObservedActivity != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.observed_activity", *value.ObservedActivity, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.ObservedActivity) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.observed_activity", *value.ObservedActivity, utf8.RuneCountInString(*value.ObservedActivity), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ObservedActivity) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.observed_activity", *value.ObservedActivity, utf8.RuneCountInString(*value.ObservedActivity), 120, false))
 		}
 	}
 	if value.ChannelReadSeq != nil {
@@ -61180,17 +61230,20 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
-			Role:            &in.Role,
-			ServiceKey:      in.ServiceKey,
-			Handle:          &in.Handle,
-			HasTerminal:     &in.HasTerminal,
-			TerminalManaged: &in.TerminalManaged,
-			State:           &in.State,
-			Attention:       &in.Attention,
-			Assignment:      &in.Assignment,
-			AttachedClient:  in.AttachedClient,
-			ActiveChangeID:  in.ActiveChangeID,
-			Activity:        in.Activity,
+			Role:             &in.Role,
+			ServiceKey:       in.ServiceKey,
+			Handle:           &in.Handle,
+			HasTerminal:      &in.HasTerminal,
+			TerminalManaged:  &in.TerminalManaged,
+			State:            &in.State,
+			StateSince:       in.StateSince,
+			Attention:        &in.Attention,
+			Assignment:       &in.Assignment,
+			AttachedClient:   in.AttachedClient,
+			ActiveChangeID:   in.ActiveChangeID,
+			Activity:         in.Activity,
+			ActivitySince:    in.ActivitySince,
+			ObservedActivity: in.ObservedActivity,
 		}
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
@@ -61234,17 +61287,20 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
-			Role:            &in.Role,
-			ServiceKey:      in.ServiceKey,
-			Handle:          &in.Handle,
-			HasTerminal:     &in.HasTerminal,
-			TerminalManaged: &in.TerminalManaged,
-			State:           &in.State,
-			Attention:       &in.Attention,
-			Assignment:      &in.Assignment,
-			AttachedClient:  in.AttachedClient,
-			ActiveChangeID:  in.ActiveChangeID,
-			Activity:        in.Activity,
+			Role:             &in.Role,
+			ServiceKey:       in.ServiceKey,
+			Handle:           &in.Handle,
+			HasTerminal:      &in.HasTerminal,
+			TerminalManaged:  &in.TerminalManaged,
+			State:            &in.State,
+			StateSince:       in.StateSince,
+			Attention:        &in.Attention,
+			Assignment:       &in.Assignment,
+			AttachedClient:   in.AttachedClient,
+			ActiveChangeID:   in.ActiveChangeID,
+			Activity:         in.Activity,
+			ActivitySince:    in.ActivitySince,
+			ObservedActivity: in.ObservedActivity,
 		}
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
@@ -61292,17 +61348,20 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 	}
 	{
 		out = &TeamRoleState{
-			Role:            *body.Role,
-			ServiceKey:      body.ServiceKey,
-			Handle:          *body.Handle,
-			HasTerminal:     *body.HasTerminal,
-			TerminalManaged: *body.TerminalManaged,
-			State:           *body.State,
-			Attention:       *body.Attention,
-			Assignment:      *body.Assignment,
-			AttachedClient:  body.AttachedClient,
-			ActiveChangeID:  body.ActiveChangeID,
-			Activity:        body.Activity,
+			Role:             *body.Role,
+			ServiceKey:       body.ServiceKey,
+			Handle:           *body.Handle,
+			HasTerminal:      *body.HasTerminal,
+			TerminalManaged:  *body.TerminalManaged,
+			State:            *body.State,
+			StateSince:       body.StateSince,
+			Attention:        *body.Attention,
+			Assignment:       *body.Assignment,
+			AttachedClient:   body.AttachedClient,
+			ActiveChangeID:   body.ActiveChangeID,
+			Activity:         body.Activity,
+			ActivitySince:    body.ActivitySince,
+			ObservedActivity: body.ObservedActivity,
 		}
 		if body.ChannelReadSeq != nil {
 			channelReadSeq := int(*body.ChannelReadSeq)
@@ -72348,17 +72407,20 @@ func decodeTeamRoleProgressTransportToTeamRoleProgress(v *jsonTeamRoleProgressTr
 
 func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) *TeamRoleState {
 	res := &TeamRoleState{
-		Role:            *v.Role,
-		ServiceKey:      v.ServiceKey,
-		Handle:          *v.Handle,
-		HasTerminal:     *v.HasTerminal,
-		TerminalManaged: *v.TerminalManaged,
-		State:           *v.State,
-		Attention:       *v.Attention,
-		Assignment:      *v.Assignment,
-		AttachedClient:  v.AttachedClient,
-		ActiveChangeID:  v.ActiveChangeID,
-		Activity:        v.Activity,
+		Role:             *v.Role,
+		ServiceKey:       v.ServiceKey,
+		Handle:           *v.Handle,
+		HasTerminal:      *v.HasTerminal,
+		TerminalManaged:  *v.TerminalManaged,
+		State:            *v.State,
+		StateSince:       v.StateSince,
+		Attention:        *v.Attention,
+		Assignment:       *v.Assignment,
+		AttachedClient:   v.AttachedClient,
+		ActiveChangeID:   v.ActiveChangeID,
+		Activity:         v.Activity,
+		ActivitySince:    v.ActivitySince,
+		ObservedActivity: v.ObservedActivity,
 	}
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := int(*v.ChannelReadSeq)
@@ -77953,17 +78015,20 @@ func encodeTeamRoleProgressToTeamRoleProgressTransport(v *TeamRoleProgress) *jso
 
 func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRoleStateTransport {
 	res := &jsonTeamRoleStateTransport{
-		Role:            &v.Role,
-		ServiceKey:      v.ServiceKey,
-		Handle:          &v.Handle,
-		HasTerminal:     &v.HasTerminal,
-		TerminalManaged: &v.TerminalManaged,
-		State:           &v.State,
-		Attention:       &v.Attention,
-		Assignment:      &v.Assignment,
-		AttachedClient:  v.AttachedClient,
-		ActiveChangeID:  v.ActiveChangeID,
-		Activity:        v.Activity,
+		Role:             &v.Role,
+		ServiceKey:       v.ServiceKey,
+		Handle:           &v.Handle,
+		HasTerminal:      &v.HasTerminal,
+		TerminalManaged:  &v.TerminalManaged,
+		State:            &v.State,
+		StateSince:       v.StateSince,
+		Attention:        &v.Attention,
+		Assignment:       &v.Assignment,
+		AttachedClient:   v.AttachedClient,
+		ActiveChangeID:   v.ActiveChangeID,
+		Activity:         v.Activity,
+		ActivitySince:    v.ActivitySince,
+		ObservedActivity: v.ObservedActivity,
 	}
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := teamRoleStateIntTransport(*v.ChannelReadSeq)
@@ -101490,6 +101555,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "activity_since":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "UTC time when Highbay started the operation described by activity, when known.",
+			); err != nil {
+				return err
+			}
 		case "assignment":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -101546,6 +101618,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "observed_activity":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short description from the working role's live terminal status or foreground process name. Omitted when the terminal reports no displayable activity.",
+			); err != nil {
+				return err
+			}
 		case "progress":
 			if err := validateTeamRoleProgressJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -101574,6 +101653,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "state_since":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.",
+			); err != nil {
+				return err
+			}
 		case "terminal_managed":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -101585,6 +101671,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			return unknownJSONFieldError(path, key, []string{
 				"active_change_id",
 				"activity",
+				"activity_since",
 				"assignment",
 				"attached_client",
 				"attention",
@@ -101593,10 +101680,12 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"handle",
 				"has_terminal",
 				"launched",
+				"observed_activity",
 				"progress",
 				"role",
 				"service_key",
 				"state",
+				"state_since",
 				"terminal_managed",
 			})
 		}
@@ -116893,6 +116982,11 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, field string, activ
 		if !utf8.ValidString(string(in.State)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state", false))
 		}
+		if in.StateSince != nil {
+			if !utf8.ValidString(string(*in.StateSince)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state_since", false))
+			}
+		}
 		if !utf8.ValidString(string(in.Attention)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "attention", false))
 		}
@@ -116918,6 +117012,16 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, field string, activ
 		if in.Activity != nil {
 			if !utf8.ValidString(string(*in.Activity)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "activity", false))
+			}
+		}
+		if in.ActivitySince != nil {
+			if !utf8.ValidString(string(*in.ActivitySince)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "activity_since", false))
+			}
+		}
+		if in.ObservedActivity != nil {
+			if !utf8.ValidString(string(*in.ObservedActivity)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "observed_activity", false))
 			}
 		}
 		if err := checkTeamRoleProgressTeamRoleProgressValue(in.Progress, generatedJSONChildPath(field, "progress", false), active); err != nil {

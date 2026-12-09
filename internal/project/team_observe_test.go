@@ -17,50 +17,66 @@ import (
 func TestRoleActivity(t *testing.T) {
 	t.Parallel()
 	now := time.Unix(1_700_000_000, 0)
+	started := now
+	clock := func() time.Time { return started }
 	var observed teamObservation
 	builder := teamRole{Role: "builder", Handle: "builder-1"}
 	terminal := hc.Terminal{
 		Address: "t1", State: hc.StateLive, Labels: map[string]string{labelRole: builder.Role},
-		Reported: true, Status: &hc.Status{State: "working"},
+		Reported: true, Status: &hc.Status{State: "working", Title: "Running checks"},
+		StatusMS:   uint64(now.UnixMilli()),
 		Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}},
 	}
 	observed.replaceTerminals([]hc.Terminal{terminal})
 	initial := controlplane.BuildIdentity{ChangeID: "chg-a", StartedAt: now}
 	observed.assignmentsRead(controlplane.TeamAssignments{BuildIdentity: &initial, BuilderHasWork: true}, true)
-	discardOld := observed.recordRoleActivity(builder.Role, builder.Handle, "chg-a", "Implementing the change", &initial)
+	discardOld := observed.recordRoleActivity(clock, builder.Role, builder.Handle, "chg-a", "Implementing the change", &initial)
 	replacement := controlplane.BuildIdentity{ChangeID: "chg-b", StartedAt: now.Add(time.Second)}
-	discard := observed.recordRoleActivity(builder.Role, builder.Handle, "chg-b", "Checking the code", &replacement)
+	started = now.Add(time.Second)
+	discard := observed.recordRoleActivity(clock, builder.Role, builder.Handle, "chg-b", "Checking the code", &replacement)
 	discardOld(false, "", "")
 
 	state := observed.roleState(now, builder, "/bin/zsh")
 	assert.Equal(t, new("chg-b"), state.ActiveChangeID, "a stale assignment read cannot hide the current build")
 	assert.Equal(t, new("Checking the code"), state.Activity)
+	assert.Equal(t, new(started.UTC().Format(time.RFC3339Nano)), state.ActivitySince)
 
 	discard(false, "", "")
 	state = observed.roleState(now, builder, "/bin/zsh")
 	assert.Nil(t, state.ActiveChangeID)
 	assert.Nil(t, state.Activity)
+	assert.Nil(t, state.ActivitySince)
 
-	observed.recordRoleActivity(builder.Role, builder.Handle, "chg-a", "Implementing the old build", &initial)(true, "", "")
+	observed.recordRoleActivity(time.Now, builder.Role, builder.Handle, "chg-a", "Implementing the old build", &initial)(true, "", "")
 	observed.assignmentsRead(controlplane.TeamAssignments{BuildIdentity: &replacement, BuilderHasWork: true}, true)
 	state = observed.roleState(now, builder, "/bin/zsh")
 	assert.Nil(t, state.ActiveChangeID, "an older build does not become current again")
 
-	observed.recordRoleActivity(builder.Role, builder.Handle, "chg-b", "Implementing the new build", &replacement)(true, "", "")
-	first := observed.recordRoleActivity(builder.Role, builder.Handle, "chg-b", "Checking the code", &replacement)
-	second := observed.recordRoleActivity(builder.Role, builder.Handle, "chg-b", "Verifying the change", &replacement)
+	acceptedAt := started.Add(time.Second)
+	started = acceptedAt
+	observed.recordRoleActivity(clock, builder.Role, builder.Handle, "chg-b", "Implementing the new build", &replacement)(true, "", "")
+	started = started.Add(time.Second)
+	first := observed.recordRoleActivity(clock, builder.Role, builder.Handle, "chg-b", "Checking the code", &replacement)
+	started = started.Add(time.Second)
+	second := observed.recordRoleActivity(clock, builder.Role, builder.Handle, "chg-b", "Verifying the change", &replacement)
 	first(false, "", "")
 	second(false, "", "")
-	assert.Equal(t, new("Implementing the new build"), observed.roleState(now, builder, "").Activity,
+	restored := observed.roleState(now, builder, "")
+	assert.Equal(t, new("Implementing the new build"), restored.Activity,
 		"a later refusal restores the last accepted step, not a refused overlapping request")
-	endWait := observed.recordRoleActivity(builder.Role, builder.Handle, "chg-b", controlplane.WaitingForBuilderAssignment, &replacement)
+	assert.Equal(t, new(acceptedAt.UTC().Format(time.RFC3339Nano)), restored.ActivitySince)
+	endWait := observed.recordRoleActivity(time.Now, builder.Role, builder.Handle, "chg-b", controlplane.WaitingForBuilderAssignment, &replacement)
 	waiting := observed.roleState(now, builder, "")
 	assert.Equal(t, "waiting", waiting.State, "the Builder has a waiting assignment request open")
 	assert.Nil(t, waiting.Activity)
+	assert.Nil(t, waiting.ObservedActivity)
+	assert.Nil(t, waiting.StateSince)
 	endWait(false, "", "")
 	resumed := observed.roleState(now, builder, "")
 	assert.Equal(t, "working", resumed.State)
 	assert.Equal(t, new("Implementing the new build"), resumed.Activity)
+	assert.Equal(t, new("Running checks"), resumed.ObservedActivity)
+	assert.Equal(t, new(now.UTC().Format(time.RFC3339Nano)), resumed.StateSince)
 	terminal.State = hc.StateFinished
 	observed.replaceTerminals([]hc.Terminal{terminal})
 	state = observed.roleState(now, builder, "/bin/zsh")
@@ -81,7 +97,7 @@ func TestGuideActivityEndsWithItsTurn(t *testing.T) {
 		Foreground: &hc.Foreground{Argv: []string{"/bin/claude"}},
 	}
 	observed.replaceTerminals([]hc.Terminal{terminal})
-	finish := observed.recordRoleActivity(guide.Role, guide.Handle, "", "Defining outcomes", nil)
+	finish := observed.recordRoleActivity(time.Now, guide.Role, guide.Handle, "", "Defining outcomes", nil)
 	pending := observed.roleState(now, guide, "")
 	assert.Nil(t, pending.ActiveChangeID)
 	finish(true, "previous", "Drafting the proposal")
@@ -91,7 +107,7 @@ func TestGuideActivityEndsWithItsTurn(t *testing.T) {
 	assert.Equal(t, new("Defining outcomes"), pending.Activity)
 	assert.Nil(t, pending.ActiveChangeID, "publishing the saved ID leaves earlier snapshots intact")
 
-	late := observed.recordRoleActivity(guide.Role, guide.Handle, "", "Preparing another proposal", nil)
+	late := observed.recordRoleActivity(time.Now, guide.Role, guide.Handle, "", "Preparing another proposal", nil)
 	observed.applyTerminals(hc.Event{Terminal: terminal.Address, Change: hc.StatusChanged{
 		Reported: true, Status: &hc.Status{State: "idle"},
 	}}, "")
@@ -287,7 +303,7 @@ func TestRoleStateWhileWatching(t *testing.T) {
 			}}
 			observed.chorusRead(watch, true, test.role.Handle)
 			assert.Equal(t, "working", state().State, "assignments have not been read")
-			observed.recordRoleActivity(test.role.Role, test.role.Handle, "chg-a", "Last step", nil)(true, "", "")
+			observed.recordRoleActivity(time.Now, test.role.Role, test.role.Handle, "chg-a", "Last step", nil)(true, "", "")
 
 			observed.assignmentsRead(test.assigned, true)
 			working := state()
@@ -502,7 +518,12 @@ func TestApplyTerminals(t *testing.T) {
 			var observed teamObservation
 			observed.applyTerminals(hc.Snapshot{Terminals: []hc.Terminal{start}}, "project")
 			observed.applyTerminals(test.update, "project")
-			assert.Equal(t, test.want, observed.terminals)
+			assert.Len(t, observed.terminals, len(test.want))
+			for address, terminal := range test.want {
+				got, found := observed.terminals[address]
+				assert.True(t, found, "terminal %s is present", address)
+				assert.Equal(t, terminal, got.Terminal)
+			}
 			assert.True(t, observed.terminalsKnown)
 		})
 	}

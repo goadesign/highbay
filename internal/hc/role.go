@@ -33,18 +33,25 @@ func RoleRunning(t Terminal, shell string) bool {
 	if len(argv) == 0 || argv[0] == "" {
 		return true
 	}
-	name := shellName(argv[0])
-	idleShell := shell != "" && name == shellName(shell)
-	for _, candidate := range idleShells {
-		if name == candidate {
-			idleShell = true
-		}
-	}
-	if !idleShell {
+	if !IsShell(argv[0], shell) {
 		return true
 	}
 	for _, arg := range argv[1:min(len(argv), 3)] {
 		if strings.HasPrefix(arg, "-") && !strings.HasPrefix(arg, "--") && strings.Contains(arg[1:], "c") {
+			return true
+		}
+	}
+	return false
+}
+
+// IsShell identifies a known command interpreter or the user's configured shell.
+func IsShell(program, shell string) bool {
+	name := shellName(program)
+	if shell != "" && name == shellName(shell) {
+		return true
+	}
+	for _, candidate := range idleShells {
+		if name == candidate {
 			return true
 		}
 	}

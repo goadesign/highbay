@@ -3610,11 +3610,14 @@ read.
 | `has_terminal` | Whether the browser can open the role's Herdr Core terminal. |
 | `terminal_managed` | Whether Highbay started and manages `has_terminal` interactively (`false` when observed passively or when `has_terminal` is `false`). |
 | `state` | `not_started`, `ended`, `starting`, `needs_you`, `working`, `waiting`, `error`, or `unknown`. |
+| `state_since` | UTC time for the current state when known. Uses the terminal's recorded transition time or when Highbay observed the change in the live terminal stream. |
 | `attention` | `none`, `permission`, `question`, `auth`, `silent`, or `unknown`. |
 | `assignment` | `unread` when the role owes a read, `nothing_owed` when a working role owes none, `no_work` when the build needs nothing from the role, or `unknown`. The Architect reads `no_work`. |
 | `choice` | The role's saved agent choice, when set. |
 | `active_change_id` | The Change Card the active role is currently working on, when Highbay knows it. |
 | `activity` | Plain-English description of the active role's latest observed step while working. |
+| `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
+| `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
 | `progress` | Latest live checklist reported by this role via [`report_progress`](#report_progress) while active; omitted once idle or cleared. |
 

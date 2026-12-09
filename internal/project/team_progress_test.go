@@ -30,31 +30,31 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 
 	obs := &teamObservation{
 		terminalsKnown: true,
-		terminals: map[string]hc.Terminal{
-			"t-guide": {
+		terminals: map[string]observedTerminal{
+			"t-guide": {Terminal: hc.Terminal{
 				Address:    "t-guide",
 				State:      hc.StateLive,
 				Reported:   true,
 				Labels:     map[string]string{labelProject: "p", labelRole: "guide", "chorus.handle": "guide-abc"},
 				Status:     &hc.Status{State: "working"},
 				Foreground: &hc.Foreground{Name: "claude"},
-			},
-			"t-b1": {
+			}},
+			"t-b1": {Terminal: hc.Terminal{
 				Address:    "t-b1",
 				State:      hc.StateLive,
 				Reported:   true,
 				Labels:     map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": "builder-1-abc"},
 				Status:     &hc.Status{State: "working"},
 				Foreground: &hc.Foreground{Name: "claude"},
-			},
-			"t-b2": {
+			}},
+			"t-b2": {Terminal: hc.Terminal{
 				Address:    "t-b2",
 				State:      hc.StateLive,
 				Reported:   true,
 				Labels:     map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": "builder-2-abc"},
 				Status:     &hc.Status{State: "working"},
 				Foreground: &hc.Foreground{Name: "claude"},
-			},
+			}},
 		},
 		assignmentsKnown: true,
 		assignments: controlplane.TeamAssignments{
@@ -173,19 +173,19 @@ func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
 	guideRole := teamRole{Role: "guide", Handle: "guide-abc"}
 	obs := &teamObservation{
 		terminalsKnown: true,
-		terminals: map[string]hc.Terminal{
-			"t-guide": {
+		terminals: map[string]observedTerminal{
+			"t-guide": {Terminal: hc.Terminal{
 				Address:    "t-guide",
 				State:      hc.StateLive,
 				Reported:   true,
 				Labels:     map[string]string{labelProject: "p", labelRole: "guide", "chorus.handle": "guide-abc"},
 				Status:     &hc.Status{State: "working"},
 				Foreground: &hc.Foreground{Name: "claude"},
-			},
+			}},
 		},
 	}
 
-	obs.recordRoleActivity("guide", "guide-abc", "chg-receipts", "Reading receipts brief", nil)
+	obs.recordRoleActivity(time.Now, "guide", "guide-abc", "chg-receipts", "Reading receipts brief", nil)
 	obs.recordRoleProgress("guide", "guide-abc", &genhighbay.TeamRoleProgress{
 		Stage:     "discovering",
 		Headline:  "Mapping receipt delivery paths",
@@ -194,11 +194,41 @@ func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
 	}, nil)
 
 	// Architect later reads a separate invoices brief without sending a new report_progress.
-	obs.recordRoleActivity("guide", "guide-abc", "chg-invoices", "Reading invoices brief", nil)
+	obs.recordRoleActivity(time.Now, "guide", "guide-abc", "chg-invoices", "Reading invoices brief", nil)
 
 	got := obs.roleState(now, guideRole, "/bin/zsh")
 	require.NotNil(t, got.ActiveChangeID)
 	assert.Equal(t, "chg-invoices", *got.ActiveChangeID)
 	require.NotNil(t, got.Progress)
 	assert.Nil(t, got.Progress.ChangeID, "omitted progress change_id must stay Project-only and never re-bind to a later ActiveChangeID")
+}
+
+// TestIdleBuilderKeepsSiblingProgress checks that an idle or restarted
+// managed Builder clears only its own scoped progress.
+func TestIdleBuilderKeepsSiblingProgress(t *testing.T) {
+	var observed teamObservation
+	now := time.Now()
+	sibling := teamRole{Role: "builder", Handle: "builder-first"}
+	idle := teamRole{Role: "builder", Handle: "builder-second"}
+	observed.applyTerminals(hc.Snapshot{Terminals: []hc.Terminal{
+		{Address: "t1", State: hc.StateLive, Reported: true, Status: &hc.Status{State: "working"},
+			Labels: map[string]string{labelRole: sibling.Role, "chorus.handle": sibling.Handle}},
+		{Address: "t2", State: hc.StateLive, Reported: true, Status: &hc.Status{State: "working"},
+			Labels: map[string]string{labelRole: idle.Role, "chorus.handle": idle.Handle}},
+	}}, "project")
+	fallback := &genhighbay.TeamRoleProgress{Stage: "building", Headline: "Implementing orders", UpdatedAt: now.Format(time.RFC3339)}
+	observed.recordRoleProgress("builder", "", fallback, nil)
+	observed.recordRoleProgress(idle.Role, idle.Handle,
+		&genhighbay.TeamRoleProgress{Stage: "building", Headline: "Implementing billing", UpdatedAt: now.Format(time.RFC3339)}, nil)
+	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
+		Status: &hc.Status{State: "idle"}, Reported: true,
+	}}, "project")
+	assert.Nil(t, observed.roleState(now, idle, "").Progress)
+	assert.Equal(t, fallback, observed.roleState(now, sibling, "").Progress)
+	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
+		Status: &hc.Status{State: "working"}, Reported: true,
+	}}, "project")
+	assert.Equal(t, fallback, observed.roleState(now, idle, "").Progress, "the idle worker's old checklist does not return")
+	observed.clearWorkerActivity(idle)
+	assert.Equal(t, fallback, observed.roleState(now, sibling, "").Progress)
 }

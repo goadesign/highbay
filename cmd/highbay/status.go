@@ -14,6 +14,7 @@ import (
 
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/project"
 )
 
@@ -99,6 +100,6 @@ func writeProjectStatus(stdout io.Writer, status *genproject.ProjectStatus) erro
 	for _, role := range status.Roles {
 		fmt.Fprintf(&out, "  %s (%s) %s\n", role.Role, role.Handle, role.State)
 	}
-	_, err := io.WriteString(stdout, printableTerminalText(out.String()))
+	_, err := io.WriteString(stdout, hc.PrintableText(out.String()))
 	return err
 }

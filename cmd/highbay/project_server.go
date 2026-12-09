@@ -22,7 +22,6 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	genhighbayclient "github.com/goadesign/highbay/gen/http/highbay/client"
@@ -30,6 +29,7 @@ import (
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/modelsettings"
 	"github.com/goadesign/highbay/internal/project"
 	"go.opentelemetry.io/otel"
@@ -412,7 +412,7 @@ func endedStartError(attachErr error, source, output string, readErr error) erro
 // startOutputBytes, as printable text indented under the CLI's sentence. Blank rows around
 // the text are dropped; a cut long line starts with an ellipsis. Empty means nothing to show.
 func lastServerLines(output string) string {
-	lines := strings.Split(printableTerminalText(output), "\n")
+	lines := strings.Split(hc.PrintableText(output), "\n")
 	for i, line := range lines {
 		lines[i] = strings.TrimRight(line, " ")
 	}
@@ -442,66 +442,6 @@ func lastServerLines(output string) string {
 		}
 	}
 	return strings.Join(lines, "\n")
-}
-
-// printableTerminalText keeps what a terminal shows as text: escape sequences, control
-// characters and invalid bytes are dropped, newlines are kept and tabs become spaces.
-func printableTerminalText(text string) string {
-	var out strings.Builder
-	for i := 0; i < len(text); {
-		r, size := utf8.DecodeRuneInString(text[i:])
-		i += size
-		switch {
-		case r == '\x1b':
-			i = skipEscapeSequence(text, i)
-		case r == '\n':
-			out.WriteByte('\n')
-		case r == '\t':
-			out.WriteByte(' ')
-		case r == utf8.RuneError && size == 1:
-			// An invalid byte is not text and is dropped.
-		case unicode.IsPrint(r):
-			out.WriteRune(r)
-		}
-	}
-	return out.String()
-}
-
-// skipEscapeSequence returns the index just past the escape sequence whose ESC precedes
-// index i: a control sequence (ESC [), a control string ended by BEL or ESC \ (ESC ] P X ^ _),
-// or ESC with intermediates and a final byte. A newline always ends a sequence and is kept.
-func skipEscapeSequence(text string, i int) int {
-	if i >= len(text) {
-		return i
-	}
-	switch text[i] {
-	case '[':
-		for i++; i < len(text) && text[i] >= 0x20 && text[i] <= 0x3f; i++ {
-		}
-		if i < len(text) && text[i] >= 0x40 && text[i] <= 0x7e {
-			i++
-		}
-		return i
-	case ']', 'P', 'X', '^', '_':
-		for i++; i < len(text); i++ {
-			switch {
-			case text[i] == '\a':
-				return i + 1
-			case text[i] == '\x1b' && i+1 < len(text) && text[i+1] == '\\':
-				return i + 2
-			case text[i] == '\x1b', text[i] == '\n':
-				return i
-			}
-		}
-		return i
-	}
-	for i < len(text) && text[i] >= 0x20 && text[i] <= 0x2f {
-		i++
-	}
-	if i < len(text) && text[i] >= 0x30 && text[i] <= 0x7e {
-		i++
-	}
-	return i
 }
 
 // projectHolder describes a held lock without claiming the listener is ready.
