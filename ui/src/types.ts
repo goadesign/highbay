@@ -359,6 +359,40 @@ export interface ExportAgreedDesignViewResponseBody {
   svg: string;
 }
 
+export interface GoSourceLocation {
+  column: number;
+  file: string;
+  line: number;
+}
+
+export interface GoSourceReference {
+  definition: GoSourceLocation;
+  use: GoSourceLocation;
+}
+
+export interface GoSourceSymbol {
+  definition: GoSourceLocation;
+  kind: "variable" | "constant" | "type" | "function" | "method";
+  name: string;
+}
+
+export interface GoaMethodSource {
+  definition: GoSourceLocation;
+  name: string;
+}
+
+export interface GoaServiceSource {
+  definition: GoSourceLocation;
+  methods: GoaMethodSource[];
+  name: string;
+}
+
+export interface GoaTypeSource {
+  definition: GoSourceLocation;
+  kind: "type" | "result_type";
+  name: string;
+}
+
 export interface InstalledAgentModel {
   default_effort?: string;
   display_name: string;
@@ -1110,6 +1144,23 @@ export interface StudioSnapshot {
   trace_ticks: TraceTick[];
 }
 
+export interface StudioSourceIndex {
+  references: GoSourceReference[];
+  services: GoaServiceSource[];
+  symbols: GoSourceSymbol[];
+  target: ({ "type": "revision"; "value": StudioSourceRevision } | { "type": "head_commit"; "value": string });
+  types: GoaTypeSource[];
+}
+
+export interface StudioSourceRevision {
+  change_id: string;
+  request_revision: string;
+}
+
+export interface StudioSourceSelection {
+  target: ({ "type": "revision"; "value": StudioSourceRevision } | { "type": "head_commit"; "value": string });
+}
+
 export interface StudioWireField {
   attribute: string;
   location: "path" | "query" | "header" | "cookie" | "metadata" | "trailer";
@@ -1696,6 +1747,8 @@ export interface GetStudioSnapshotRequest {
   "request_revision"?: string;
 }
 
+export type GetStudioSourceIndexRequest = StudioSourceSelection;
+
 export type ExportAgreedDesignViewRequest = ExportAgreedDesignViewRequestBody;
 
 export type SaveDiagramLayoutRequest = SaveDiagramLayoutPayload;
@@ -1808,6 +1861,7 @@ export interface Operations {
   get_model_connection: { request: GetModelConnectionRequest; result: ModelConnection; failure: ServerError };
   configure_model: { request: ConfigureModelRequest; result: ModelConfig; failure: ServerError };
   get_studio_snapshot: { request: GetStudioSnapshotRequest; result: StudioSnapshot; failure: ServerError };
+  get_studio_source_index: { request: GetStudioSourceIndexRequest; result: StudioSourceIndex; failure: ServerError };
   export_agreed_design_view: { request: ExportAgreedDesignViewRequest; result: ExportAgreedDesignViewResponseBody; failure: ServerError };
   save_diagram_layout: { request: SaveDiagramLayoutRequest; result: SaveDiagramLayoutResult; failure: ServerError };
   write_baseline_layout: { request: WriteBaselineLayoutRequest; result: WriteBaselineLayoutResult; failure: ServerError };
@@ -2093,6 +2147,10 @@ function encodeGetStudioSnapshot(request: GetStudioSnapshotRequest): EncodedRequ
   }
   const search = query.toString();
   return { path: "/studio/snapshot" + (search === "" ? "" : "?" + search), body: undefined };
+}
+
+function encodeGetStudioSourceIndex(request: GetStudioSourceIndexRequest): EncodedRequest {
+  return { path: "/studio/source-index", body: JSON.stringify(request) };
 }
 
 function encodeExportAgreedDesignView(request: ExportAgreedDesignViewRequest): EncodedRequest {
@@ -2431,6 +2489,10 @@ function decodeGetStudioSnapshotFailure(_status: number, value: unknown): value 
   return isServerError(value);
 }
 
+function decodeGetStudioSourceIndexFailure(_status: number, value: unknown): value is Operations["get_studio_source_index"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeExportAgreedDesignViewFailure(_status: number, value: unknown): value is Operations["export_agreed_design_view"]["failure"] {
   return isServerError(value);
 }
@@ -2568,6 +2630,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   get_model_connection: { method: "GET", success: 200, encode: encodeGetModelConnection, decode: isModelConnection, decodeFailure: decodeGetModelConnectionFailure },
   configure_model: { method: "POST", success: 200, encode: encodeConfigureModel, decode: isModelConfig, decodeFailure: decodeConfigureModelFailure },
   get_studio_snapshot: { method: "GET", success: 200, encode: encodeGetStudioSnapshot, decode: isStudioSnapshot, decodeFailure: decodeGetStudioSnapshotFailure },
+  get_studio_source_index: { method: "POST", success: 200, encode: encodeGetStudioSourceIndex, decode: isStudioSourceIndex, decodeFailure: decodeGetStudioSourceIndexFailure },
   export_agreed_design_view: { method: "POST", success: 200, encode: encodeExportAgreedDesignView, decode: isExportAgreedDesignViewResponseBody, decodeFailure: decodeExportAgreedDesignViewFailure },
   save_diagram_layout: { method: "POST", success: 200, encode: encodeSaveDiagramLayout, decode: isSaveDiagramLayoutResult, decodeFailure: decodeSaveDiagramLayoutFailure },
   write_baseline_layout: { method: "POST", success: 200, encode: encodeWriteBaselineLayout, decode: isWriteBaselineLayoutResult, decodeFailure: decodeWriteBaselineLayoutFailure },
@@ -4707,6 +4770,134 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     ],
     "properties": {
       "svg": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "GoSourceLocation": {
+    "type": "object",
+    "required": [
+      "file",
+      "line",
+      "column"
+    ],
+    "properties": {
+      "column": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "file": {
+        "type": "string"
+      },
+      "line": {
+        "type": "integer",
+        "minimum": 1
+      }
+    },
+    "additionalProperties": false
+  },
+  "GoSourceReference": {
+    "type": "object",
+    "required": [
+      "use",
+      "definition"
+    ],
+    "properties": {
+      "definition": {
+        "$ref": "#/$defs/GoSourceLocation"
+      },
+      "use": {
+        "$ref": "#/$defs/GoSourceLocation"
+      }
+    },
+    "additionalProperties": false
+  },
+  "GoSourceSymbol": {
+    "type": "object",
+    "required": [
+      "name",
+      "kind",
+      "definition"
+    ],
+    "properties": {
+      "definition": {
+        "$ref": "#/$defs/GoSourceLocation"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "variable",
+          "constant",
+          "type",
+          "function",
+          "method"
+        ]
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "GoaMethodSource": {
+    "type": "object",
+    "required": [
+      "name",
+      "definition"
+    ],
+    "properties": {
+      "definition": {
+        "$ref": "#/$defs/GoSourceLocation"
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "GoaServiceSource": {
+    "type": "object",
+    "required": [
+      "name",
+      "definition",
+      "methods"
+    ],
+    "properties": {
+      "definition": {
+        "$ref": "#/$defs/GoSourceLocation"
+      },
+      "methods": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/GoaMethodSource"
+        }
+      },
+      "name": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "GoaTypeSource": {
+    "type": "object",
+    "required": [
+      "name",
+      "kind",
+      "definition"
+    ],
+    "properties": {
+      "definition": {
+        "$ref": "#/$defs/GoSourceLocation"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "type",
+          "result_type"
+        ]
+      },
+      "name": {
         "type": "string"
       }
     },
@@ -8321,6 +8512,154 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "StudioSourceIndex": {
+    "type": "object",
+    "required": [
+      "symbols",
+      "references",
+      "services",
+      "types",
+      "target"
+    ],
+    "properties": {
+      "references": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/GoSourceReference"
+        }
+      },
+      "services": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/GoaServiceSource"
+        }
+      },
+      "symbols": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/GoSourceSymbol"
+        }
+      },
+      "target": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "revision"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/StudioSourceRevision"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "head_commit"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "types": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/GoaTypeSource"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioSourceRevision": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "request_revision"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "StudioSourceSelection": {
+    "type": "object",
+    "required": [
+      "target"
+    ],
+    "properties": {
+      "target": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "revision"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/StudioSourceRevision"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "head_commit"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "StudioWireField": {
     "type": "object",
     "required": [
@@ -11289,6 +11628,11 @@ export function isStopLiveTargetResult(value: unknown): value is StopLiveTargetR
 // isStudioSnapshot validates a parsed answer against the generated StudioSnapshot schema.
 export function isStudioSnapshot(value: unknown): value is StudioSnapshot {
   return matchesSchema(value, { $ref: "#/$defs/StudioSnapshot" });
+}
+
+// isStudioSourceIndex validates a parsed answer against the generated StudioSourceIndex schema.
+export function isStudioSourceIndex(value: unknown): value is StudioSourceIndex {
+  return matchesSchema(value, { $ref: "#/$defs/StudioSourceIndex" });
 }
 
 // isSubmittedBrief validates a parsed answer against the generated SubmittedBrief schema.

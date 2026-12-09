@@ -40,7 +40,7 @@ interface ActiveParagraph {
   finish: () => void;
 }
 
-// DesignDocument opens a section of the saved Markdown or reads its exact Goa source.
+// DesignDocument opens a section of the saved Markdown or reads the Markdown source.
 export function DesignDocument({ snapshot, position, address, onNavigate, flowAddress, editing, onAsk }: {
   snapshot: StudioSnapshot;
   position: DocumentPosition;
@@ -54,28 +54,19 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
   const [editingAgreement, setEditingAgreement] = useState(false);
   const [passage, setPassage] = useState<{ key: string; words: string }>();
   const [outlineFilter, setOutlineFilter] = useState<{ file?: string; query: string }>({ query: "" });
-  const lastMarkdownRef = useRef<{ file?: string; section?: string }>({});
   const article = useRef<HTMLElement | null>(null);
   const openingSection = useRef(false);
   const docs = snapshot.design_docs;
-  const goSource = position.format === "go";
-  const sources = Object.keys(docs.source_files);
   const hasGeneratedFlows = snapshot.flows.length > 0 && !Object.hasOwn(docs.markdown_files, generatedFlowsPath);
   const firstDocument = docs.has_modular_index ? "docs/design/index.md" : docs.files[0] ??
     (hasGeneratedFlows ? generatedFlowsPath : undefined);
 
-  useEffect(() => {
-    if (!goSource && position.file !== undefined) {
-      lastMarkdownRef.current = { file: position.file, section: position.section };
-    }
-  }, [goSource, position.file, position.section]);
-
-  const file = position.file ?? (goSource ? sources[0] : firstDocument);
-  const generatedFlows = !goSource && hasGeneratedFlows && file === generatedFlowsPath;
-  const evaluated = file === undefined ? undefined : goSource ? docs.source_files[file] :
+  const file = position.file ?? firstDocument;
+  const generatedFlows = hasGeneratedFlows && file === generatedFlowsPath;
+  const evaluated = file === undefined ? undefined :
     generatedFlows ? flowDocumentMarkdown(snapshot.flows) : docs.markdown_files[file];
   const agreed = snapshot.subject_kind === "confirmed";
-  const editor = goSource || generatedFlows || agreed && !editingAgreement ? undefined : editing;
+  const editor = generatedFlows || agreed && !editingAgreement ? undefined : editing;
   const editable = file === undefined || evaluated === undefined ? undefined : editor?.read(file, evaluated);
   const text = editable?.markdown ?? evaluated;
   const active = editor !== undefined && position.format === undefined && activeParagraph?.file === file ? activeParagraph : undefined;
@@ -97,13 +88,10 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
   const view = (targetFile?: string, section?: string, format?: DocumentPosition["format"]): WorkspaceAddress =>
     address({ kind: "document", file: targetFile, section, format });
 
-  const returnMarkdownFile = goSource ? (lastMarkdownRef.current.file ?? firstDocument) : file;
-  const returnMarkdownSection = goSource ? lastMarkdownRef.current.section : position.section;
-
   const link = (label: string, destination: string, key: string) => {
     const target = file === undefined ? undefined : documentLink(file, destination, docs.markdown_files, docs.source_files);
     return target === undefined ? undefined : (
-      <WorkspaceLink key={key} address={view(target.file, target.section, target.source ? "go" : undefined)}
+      <WorkspaceLink key={key} address={target.source ? address({ kind: "source", file: target.file }) : view(target.file, target.section)}
         onNavigate={onNavigate}>{label}</WorkspaceLink>
     );
   };
@@ -194,7 +182,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     return React.createElement(`h${Math.min(level, 6)}`, { id: sectionID(id), key, tabIndex: -1 }, content);
   };
 
-  const rendered = display !== undefined && !goSource ? documentParts(display).map((part) => {
+  const rendered = display !== undefined ? documentParts(display).map((part) => {
     const authored = part.kind === "authored";
     const checked = authored ? undefined : checkedGenerated[generatedIndex++];
     const content = authored ? display.slice(part.start, part.end) : checked === undefined || evaluated === undefined ?
@@ -274,7 +262,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     ? image("System context", "diagrams/system-context.svg", "system-context") : null;
 
   useEffect(() => {
-    if (position.section === undefined || goSource) return;
+    if (position.section === undefined) return;
     const heading = document.getElementById(sectionID(position.section));
     if (heading !== null) {
       heading.focus();
@@ -289,7 +277,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
       field.scrollTop = line * Number.parseFloat(getComputedStyle(field).lineHeight);
       field.scrollIntoView({ block: "start" });
     }
-  }, [file, position.section, position.format, evaluated, goSource]);
+  }, [file, position.section, position.format, evaluated]);
 
   // A read-only source points at the same heading as its rendered document.
   function sourceText(content: string, start: number) {
@@ -327,14 +315,14 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
 
   return (
     <div className="doc-stage">
-      <nav className="doc-nav" aria-label={goSource ? "Design documents and Go sources" : "Design documents"}>
+      <nav className="doc-nav" aria-label="Design documents">
         {firstDocument === undefined ? null : (
-          <WorkspaceLink address={view(firstDocument)} current={!goSource && firstDocument === file} onNavigate={onNavigate}>
+          <WorkspaceLink address={view(firstDocument)} current={firstDocument === file} onNavigate={onNavigate}>
             {firstDocument === generatedFlowsPath ? "Flows" : "System"}
           </WorkspaceLink>
         )}
         {generalDocs.map((item) => (
-          <WorkspaceLink key={item} address={view(item)} current={!goSource && item === file} onNavigate={onNavigate}>
+          <WorkspaceLink key={item} address={view(item)} current={item === file} onNavigate={onNavigate}>
             {documentTitle(item)}
           </WorkspaceLink>
         ))}
@@ -343,7 +331,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
             <h2>Services</h2>
             <div className="doc-service-links">
               {serviceEntries.map((entry) => (
-                <WorkspaceLink key={entry.key} address={view(entry.file)} current={!goSource && entry.file === file} onNavigate={onNavigate}>
+                <WorkspaceLink key={entry.key} address={view(entry.file)} current={entry.file === file} onNavigate={onNavigate}>
                   {entry.title}
                 </WorkspaceLink>
               ))}
@@ -355,14 +343,14 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
             <h2>Decision log</h2>
             <div className="doc-service-links">
               {decisionEntries.map((entry) => (
-                <WorkspaceLink key={entry.key} address={view(entry.file)} current={!goSource && entry.file === file} onNavigate={onNavigate}>
+                <WorkspaceLink key={entry.key} address={view(entry.file)} current={entry.file === file} onNavigate={onNavigate}>
                   {entry.title}
                 </WorkspaceLink>
               ))}
             </div>
           </div>
         )}
-        {!goSource && outlineHeadings.length > 0 ? (
+        {outlineHeadings.length > 0 ? (
           <div className="doc-outline">
             <h2>In this document</h2>
             {!filterableOutline ? null : (
@@ -396,44 +384,28 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
             </div>
           </div>
         ) : null}
-        {sources.length === 0 ? null : (
-          <div className="doc-outline">
-            <h2>Goa source (read-only)</h2>
-            <div className="doc-source-links">
-              {sources.map((source) => (
-                <WorkspaceLink key={source} address={view(source, undefined, "go")} current={goSource && source === file} onNavigate={onNavigate}>
-                  <span title={source}>{source.replace(/^design\//, "")}</span>
-                </WorkspaceLink>
-              ))}
-            </div>
-          </div>
-        )}
       </nav>
       <article className="doc-paper" aria-label="Selected design document" ref={article}>
         <div className="doc-filebar">
           <div className="doc-filebar-info">
             {file === undefined ? null : (
               <>
-                <code>{goSource ? file : file.slice(file.lastIndexOf("/") + 1)}</code>
+                <code>{file.slice(file.lastIndexOf("/") + 1)}</code>
                 {editor?.actions(file)}
               </>
             )}
-            {goSource || generatedFlows || !agreed || editing === undefined || active !== undefined ? null : (
+            {generatedFlows || !agreed || editing === undefined || active !== undefined ? null : (
               <Button variant="ghost" disabled={editing.disabled} onClick={() => setEditingAgreement(!editingAgreement)}>
                 {editingAgreement ? "Read agreed design" : "Edit document"}
               </Button>
             )}
           </div>
           <nav className="doc-mode" aria-label="Document format">
-            <WorkspaceLink address={view(returnMarkdownFile, returnMarkdownSection)} current={position.format === undefined}
+            <WorkspaceLink address={view(file, position.section)} current={position.format === undefined}
               onNavigate={onNavigate}>Document</WorkspaceLink>
             {firstDocument === undefined ? null : (
-              <WorkspaceLink address={view(returnMarkdownFile, returnMarkdownSection, "markdown")} current={position.format === "markdown"}
+              <WorkspaceLink address={view(file, position.section, "markdown")} current={position.format === "markdown"}
                 onNavigate={onNavigate}>Markdown</WorkspaceLink>
-            )}
-            {sources.length === 0 ? null : (
-              <WorkspaceLink address={view(goSource ? file : sources[0], undefined, "go")} current={goSource}
-                onNavigate={onNavigate}>Goa source</WorkspaceLink>
             )}
           </nav>
         </div>
@@ -441,10 +413,8 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
         {text === undefined ? (
           <p>{position.file === undefined ? "There is no design document in this evaluation." : "This file is unavailable in the selected design."}</p>
         ) : null}
-        {text === undefined || position.format === undefined ? rendered : goSource ? (
-          <pre className="doc-go-source" tabIndex={0}><code>{text}</code></pre>
-        ) : editor === undefined || editable === undefined ? (
-          <pre className="doc-go-source" tabIndex={0}><code>{sourceText(text, 0)}</code></pre>
+        {text === undefined || position.format === undefined ? rendered : editor === undefined || editable === undefined ? (
+          <pre className="doc-markdown-source" tabIndex={0}><code>{sourceText(text, 0)}</code></pre>
         ) : (
           <div className="document-source">
             {documentParts(text).map((part, index) => {

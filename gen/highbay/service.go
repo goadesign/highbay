@@ -744,6 +744,9 @@ type Service interface {
 	// Return the evaluated design for repository HEAD or an exact saved revision
 	// of a change, including previously applied Design updates.
 	GetStudioSnapshot(context.Context, *GetStudioSnapshotPayload) (res *StudioSnapshot, err error)
+	// Read definitions and references in the authored Go files of the exact design
+	// already open in the browser.
+	GetStudioSourceIndex(context.Context, *StudioSourceSelection) (res *StudioSourceIndex, err error)
 	// Save the person's answer to a Decision on the revision they read. A choice
 	// that needs design work enters Design updates in the same order as document
 	// edits. A choice with no structural change can confirm immediately on a
@@ -815,7 +818,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [110]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "answer_decision", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [111]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decision", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -2547,6 +2550,65 @@ type GetTestWriterAssignmentPayload struct {
 type GetVerificationPayload struct {
 	// Verification run identifier returned by verify_change.
 	RunID string
+}
+
+// A physical position in an authored Go file from the same design.
+type GoSourceLocation struct {
+	// Repository-relative design file containing the position.
+	File string
+	// One-based physical line in the original source.
+	Line int
+	// One-based UTF-8 byte column in the original source line.
+	Column int
+}
+
+// A Go identifier's source occurrence and its resolved declaration in the same
+// design.
+type GoSourceReference struct {
+	// Position of the referenced name.
+	Use *GoSourceLocation
+	// Position of the declaration that name refers to.
+	Definition *GoSourceLocation
+}
+
+// A package-level Go declaration or method that a person can open from the
+// file outline.
+type GoSourceSymbol struct {
+	// Name of the declared Go identifier.
+	Name string
+	// Kind of the declared Go identifier.
+	Kind string
+	// Position of the declared name.
+	Definition *GoSourceLocation
+}
+
+// A method name and the Go call that declares it inside a Goa service.
+type GoaMethodSource struct {
+	// Method name declared by the Goa design.
+	Name string
+	// Position of the Method call.
+	Definition *GoSourceLocation
+}
+
+// A Goa service's declaration and the methods a person can open from its
+// contract.
+type GoaServiceSource struct {
+	// Service name declared by the Goa design.
+	Name string
+	// Position of the Service call.
+	Definition *GoSourceLocation
+	// Method declarations within the service, in source order.
+	Methods []*GoaMethodSource
+}
+
+// A named Goa type or result type and its declaration in the authored design.
+type GoaTypeSource struct {
+	// First argument of the Goa Type or ResultType call.
+	Name string
+	// Goa DSL call that declared the name.
+	Kind string
+	// Position of the Type or ResultType call.
+	Definition *GoSourceLocation
 }
 
 // HandOverModelSettingsPayload is the payload type of the highbay service
@@ -4871,6 +4933,39 @@ type StudioSnapshot struct {
 	Changes []*StudioChange
 }
 
+// StudioSourceIndex is the result type of the highbay service
+// get_studio_source_index method.
+type StudioSourceIndex struct {
+	// Outline of top-level Go declarations and methods in physical source order.
+	Symbols []*GoSourceSymbol
+	// Identifiers whose definitions are in the same design.
+	References []*GoSourceReference
+	// Goa service and method calls recognized in the design.
+	Services []*GoaServiceSource
+	// Goa named type and result declaration calls recognized in the design.
+	Types []*GoaTypeSource
+	// Select one saved request revision or the current committed repository design.
+	Target StudioSourceTarget
+}
+
+// A Change Card and the exact saved revision whose Go files the person opened.
+type StudioSourceRevision struct {
+	// Change Card that owns the saved Go files.
+	ChangeID string
+	// Exact saved revision displayed in the workspace.
+	RequestRevision string
+}
+
+// StudioSourceSelection is the payload type of the highbay service
+// get_studio_source_index method.
+type StudioSourceSelection struct {
+	// Select one saved request revision or the current committed repository design.
+	Target StudioSourceTarget
+}
+
+// Read the repository HEAD already displayed in the workspace.
+type StudioSourceTargetBranchHeadCommit string
+
 // A declared mapping between a service attribute and its transport field.
 type StudioWireField struct {
 	// Part of the message carrying the field.
@@ -6530,6 +6625,26 @@ func (value *copyOffBranchIntTransport) UnmarshalJSON(data []byte) error {
 
 // ValidatecopyOffBranchIntTransport checks decoded JSON before it becomes a service value.
 func ValidatecopyOffBranchIntTransport(value copyOffBranchIntTransport) (err error) {
+
+	return err
+}
+
+// goSourceLocationIntTransport stores JSON fields until they have been validated.
+type goSourceLocationIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *goSourceLocationIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode goSourceLocationIntTransport integer: %w", err)
+	}
+	*value = goSourceLocationIntTransport(number)
+	return nil
+}
+
+// ValidategoSourceLocationIntTransport checks decoded JSON before it becomes a service value.
+func ValidategoSourceLocationIntTransport(value goSourceLocationIntTransport) (err error) {
 
 	return err
 }
@@ -10794,6 +10909,240 @@ func validatejsonGetVerificationPayloadTransport(value *jsonGetVerificationPaylo
 	}
 	if value.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	return err
+}
+
+// jsonGoSourceLocationTransport stores JSON fields until they have been validated.
+type jsonGoSourceLocationTransport struct {
+	// Repository-relative design file containing the position.
+	File *string `json:"file"`
+	// One-based physical line in the original source.
+	Line *goSourceLocationIntTransport `json:"line"`
+	// One-based UTF-8 byte column in the original source line.
+	Column *goSourceLocationIntTransport `json:"column"`
+}
+
+// validatejsonGoSourceLocationTransport checks decoded JSON before it becomes a service value.
+func validatejsonGoSourceLocationTransport(value *jsonGoSourceLocationTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.File == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("file", "body"))
+	}
+	if value.Line == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("line", "body"))
+	}
+	if value.Column == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("column", "body"))
+	}
+	if value.File != nil {
+		if utf8.RuneCountInString(*value.File) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.file", *value.File, utf8.RuneCountInString(*value.File), 1, true))
+		}
+	}
+	if value.Line != nil {
+		if int(*value.Line) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.line", int(*value.Line), 1, true))
+		}
+	}
+	if value.Column != nil {
+		if int(*value.Column) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.column", int(*value.Column), 1, true))
+		}
+	}
+	return err
+}
+
+// jsonGoSourceReferenceTransport stores JSON fields until they have been validated.
+type jsonGoSourceReferenceTransport struct {
+	// Position of the referenced name.
+	Use *jsonGoSourceLocationTransport `json:"use"`
+	// Position of the declaration that name refers to.
+	Definition *jsonGoSourceLocationTransport `json:"definition"`
+}
+
+// validatejsonGoSourceReferenceTransport checks decoded JSON before it becomes a service value.
+func validatejsonGoSourceReferenceTransport(value *jsonGoSourceReferenceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Use == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("use", "body"))
+	}
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "body"))
+	}
+	if value.Use != nil {
+		if err2 := validatejsonGoSourceLocationTransport(value.Use); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Definition != nil {
+		if err2 := validatejsonGoSourceLocationTransport(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonGoSourceSymbolTransport stores JSON fields until they have been validated.
+type jsonGoSourceSymbolTransport struct {
+	// Name of the declared Go identifier.
+	Name *string `json:"name"`
+	// Kind of the declared Go identifier.
+	Kind *string `json:"kind"`
+	// Position of the declared name.
+	Definition *jsonGoSourceLocationTransport `json:"definition"`
+}
+
+// validatejsonGoSourceSymbolTransport checks decoded JSON before it becomes a service value.
+func validatejsonGoSourceSymbolTransport(value *jsonGoSourceSymbolTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "variable" || *value.Kind == "constant" || *value.Kind == "type" || *value.Kind == "function" || *value.Kind == "method") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"variable", "constant", "type", "function", "method"}))
+		}
+	}
+	if value.Definition != nil {
+		if err2 := validatejsonGoSourceLocationTransport(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonGoaMethodSourceTransport stores JSON fields until they have been validated.
+type jsonGoaMethodSourceTransport struct {
+	// Method name declared by the Goa design.
+	Name *string `json:"name"`
+	// Position of the Method call.
+	Definition *jsonGoSourceLocationTransport `json:"definition"`
+}
+
+// validatejsonGoaMethodSourceTransport checks decoded JSON before it becomes a service value.
+func validatejsonGoaMethodSourceTransport(value *jsonGoaMethodSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Definition != nil {
+		if err2 := validatejsonGoSourceLocationTransport(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// jsonGoaServiceSourceTransport stores JSON fields until they have been validated.
+type jsonGoaServiceSourceTransport struct {
+	// Service name declared by the Goa design.
+	Name *string `json:"name"`
+	// Position of the Service call.
+	Definition *jsonGoSourceLocationTransport `json:"definition"`
+	// Method declarations within the service, in source order.
+	Methods []*jsonGoaMethodSourceTransport `json:"methods"`
+}
+
+// validatejsonGoaServiceSourceTransport checks decoded JSON before it becomes a service value.
+func validatejsonGoaServiceSourceTransport(value *jsonGoaServiceSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "body"))
+	}
+	if value.Methods == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("methods", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Definition != nil {
+		if err2 := validatejsonGoSourceLocationTransport(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Methods {
+		if e != nil {
+			if err2 := validatejsonGoaMethodSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// jsonGoaTypeSourceTransport stores JSON fields until they have been validated.
+type jsonGoaTypeSourceTransport struct {
+	// First argument of the Goa Type or ResultType call.
+	Name *string `json:"name"`
+	// Goa DSL call that declared the name.
+	Kind *string `json:"kind"`
+	// Position of the Type or ResultType call.
+	Definition *jsonGoSourceLocationTransport `json:"definition"`
+}
+
+// validatejsonGoaTypeSourceTransport checks decoded JSON before it becomes a service value.
+func validatejsonGoaTypeSourceTransport(value *jsonGoaTypeSourceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "body"))
+	}
+	if value.Name != nil {
+		if utf8.RuneCountInString(*value.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *value.Name, utf8.RuneCountInString(*value.Name), 1, true))
+		}
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "type" || *value.Kind == "result_type") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"type", "result_type"}))
+		}
+	}
+	if value.Definition != nil {
+		if err2 := validatejsonGoSourceLocationTransport(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -16991,6 +17340,167 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 			}
 		}
 	}
+	return err
+}
+
+// jsonStudioSourceIndexTransport stores JSON fields until they have been validated.
+type jsonStudioSourceIndexTransport struct {
+	// Outline of top-level Go declarations and methods in physical source order.
+	Symbols []*jsonGoSourceSymbolTransport `json:"symbols"`
+	// Identifiers whose definitions are in the same design.
+	References []*jsonGoSourceReferenceTransport `json:"references"`
+	// Goa service and method calls recognized in the design.
+	Services []*jsonGoaServiceSourceTransport `json:"services"`
+	// Goa named type and result declaration calls recognized in the design.
+	Types []*jsonGoaTypeSourceTransport `json:"types"`
+	// Select one saved request revision or the current committed repository design.
+	Target *jsonStudioSourceTargetTransport `json:"target"`
+}
+
+// validatejsonStudioSourceIndexTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioSourceIndexTransport(value *jsonStudioSourceIndexTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Symbols == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("symbols", "body"))
+	}
+	if value.References == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("references", "body"))
+	}
+	if value.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", "body"))
+	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "body"))
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	for _, e := range value.Symbols {
+		if e != nil {
+			if err2 := validatejsonGoSourceSymbolTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.References {
+		if e != nil {
+			if err2 := validatejsonGoSourceReferenceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Services {
+		if e != nil {
+			if err2 := validatejsonGoaServiceSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := validatejsonGoaTypeSourceTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "revision":
+				actual, _ := value.Target.AsRevision()
+				if actual != nil {
+					if err2 := validatejsonStudioSourceRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "head_commit":
+				actual, _ := value.Target.AsHeadCommit()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.target.value", string(actual), "^[0-9a-f]{40}([0-9a-f]{24})?$"))
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonStudioSourceRevisionTransport stores JSON fields until they have been validated.
+type jsonStudioSourceRevisionTransport struct {
+	// Change Card that owns the saved Go files.
+	ChangeID *string `json:"change_id"`
+	// Exact saved revision displayed in the workspace.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// validatejsonStudioSourceRevisionTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioSourceRevisionTransport(value *jsonStudioSourceRevisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// jsonStudioSourceSelectionTransport stores JSON fields until they have been validated.
+type jsonStudioSourceSelectionTransport struct {
+	// Select one saved request revision or the current committed repository design.
+	Target *jsonStudioSourceTargetTransport `json:"target"`
+}
+
+// validatejsonStudioSourceSelectionTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioSourceSelectionTransport(value *jsonStudioSourceSelectionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if value.Target != nil {
+
+		if err2 := value.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Target.Kind()) {
+			case "revision":
+				actual, _ := value.Target.AsRevision()
+				if actual != nil {
+					if err2 := validatejsonStudioSourceRevisionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "head_commit":
+				actual, _ := value.Target.AsHeadCommit()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.target.value", string(actual), "^[0-9a-f]{40}([0-9a-f]{24})?$"))
+			}
+		}
+
+	}
+	return err
+}
+
+// jsonStudioSourceTargetBranchHeadCommitTransport stores JSON fields until they have been validated.
+type jsonStudioSourceTargetBranchHeadCommitTransport string
+
+// validatejsonStudioSourceTargetBranchHeadCommitTransport checks decoded JSON before it becomes a service value.
+func validatejsonStudioSourceTargetBranchHeadCommitTransport(value jsonStudioSourceTargetBranchHeadCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{40}([0-9a-f]{24})?$"))
 	return err
 }
 
@@ -23369,6 +23879,121 @@ func validateGenerateCodeResultOriginal(value *GenerateCodeResult) (err error) {
 	return err
 }
 
+// validateGoSourceLocationOriginal checks the original typed value before JSON conversion.
+func validateGoSourceLocationOriginal(value *GoSourceLocation) (err error) {
+	if utf8.RuneCountInString(value.File) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.file", value.File, utf8.RuneCountInString(value.File), 1, true))
+	}
+	if value.Line < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.line", value.Line, 1, true))
+	}
+	if value.Column < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.column", value.Column, 1, true))
+	}
+	return err
+}
+
+// validateGoSourceReferenceOriginal checks the original typed value before JSON conversion.
+func validateGoSourceReferenceOriginal(value *GoSourceReference) (err error) {
+	if value.Use == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("use", "value"))
+	}
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "value"))
+	}
+	if value.Use != nil {
+		if err2 := validateGoSourceLocationOriginal(value.Use); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Definition != nil {
+		if err2 := validateGoSourceLocationOriginal(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateGoSourceSymbolOriginal checks the original typed value before JSON conversion.
+func validateGoSourceSymbolOriginal(value *GoSourceSymbol) (err error) {
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "value"))
+	}
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	if !(value.Kind == "variable" || value.Kind == "constant" || value.Kind == "type" || value.Kind == "function" || value.Kind == "method") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"variable", "constant", "type", "function", "method"}))
+	}
+	if value.Definition != nil {
+		if err2 := validateGoSourceLocationOriginal(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateGoaMethodSourceOriginal checks the original typed value before JSON conversion.
+func validateGoaMethodSourceOriginal(value *GoaMethodSource) (err error) {
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "value"))
+	}
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	if value.Definition != nil {
+		if err2 := validateGoSourceLocationOriginal(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// validateGoaServiceSourceOriginal checks the original typed value before JSON conversion.
+func validateGoaServiceSourceOriginal(value *GoaServiceSource) (err error) {
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "value"))
+	}
+	if value.Methods == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("methods", "value"))
+	}
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	if value.Definition != nil {
+		if err2 := validateGoSourceLocationOriginal(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Methods {
+		if e != nil {
+			if err2 := validateGoaMethodSourceOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateGoaTypeSourceOriginal checks the original typed value before JSON conversion.
+func validateGoaTypeSourceOriginal(value *GoaTypeSource) (err error) {
+	if value.Definition == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("definition", "value"))
+	}
+	if utf8.RuneCountInString(value.Name) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.name", value.Name, utf8.RuneCountInString(value.Name), 1, true))
+	}
+	if !(value.Kind == "type" || value.Kind == "result_type") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"type", "result_type"}))
+	}
+	if value.Definition != nil {
+		if err2 := validateGoSourceLocationOriginal(value.Definition); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // validateHandOverModelSettingsPayloadOriginal checks the original typed value before JSON conversion.
 func validateHandOverModelSettingsPayloadOriginal(value *HandOverModelSettingsPayload) (err error) {
 	for k, v := range value.Anthropic {
@@ -25541,6 +26166,107 @@ func validateTraceStepCueOriginal(value *TraceStepCue) (err error) {
 	if utf8.RuneCountInString(value.StepKey) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.step_key", value.StepKey, utf8.RuneCountInString(value.StepKey), 1, true))
 	}
+	return err
+}
+
+// validateStudioSourceIndexOriginal checks the original typed value before JSON conversion.
+func validateStudioSourceIndexOriginal(value *StudioSourceIndex) (err error) {
+	if value.Symbols == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("symbols", "value"))
+	}
+	if value.References == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("references", "value"))
+	}
+	if value.Services == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("services", "value"))
+	}
+	if value.Types == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("types", "value"))
+	}
+	if value.Target.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "value"))
+	}
+	for _, e := range value.Symbols {
+		if e != nil {
+			if err2 := validateGoSourceSymbolOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.References {
+		if e != nil {
+			if err2 := validateGoSourceReferenceOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Services {
+		if e != nil {
+			if err2 := validateGoaServiceSourceOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Types {
+		if e != nil {
+			if err2 := validateGoaTypeSourceOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+
+	if err2 := value.Target.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Target.Kind()) {
+		case "revision":
+			actual, _ := value.Target.AsRevision()
+			if actual != nil {
+				if err2 := validateStudioSourceRevisionOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "head_commit":
+			actual, _ := value.Target.AsHeadCommit()
+			err = goa.MergeErrors(err, goa.ValidatePattern("value.target.value", string(actual), "^[0-9a-f]{40}([0-9a-f]{24})?$"))
+		}
+	}
+
+	return err
+}
+
+// validateStudioSourceRevisionOriginal checks the original typed value before JSON conversion.
+func validateStudioSourceRevisionOriginal(value *StudioSourceRevision) (err error) {
+	if utf8.RuneCountInString(value.ChangeID) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", value.ChangeID, utf8.RuneCountInString(value.ChangeID), 1, true))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.request_revision", value.RequestRevision, "^[0-9a-f]{64}$"))
+	return err
+}
+
+// validateStudioSourceSelectionOriginal checks the original typed value before JSON conversion.
+func validateStudioSourceSelectionOriginal(value *StudioSourceSelection) (err error) {
+	if value.Target.Kind() == "" {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "value"))
+	}
+
+	if err2 := value.Target.Validate(); err2 != nil {
+		err = goa.MergeErrors(err, err2)
+	} else {
+		switch string(value.Target.Kind()) {
+		case "revision":
+			actual, _ := value.Target.AsRevision()
+			if actual != nil {
+				if err2 := validateStudioSourceRevisionOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		case "head_commit":
+			actual, _ := value.Target.AsHeadCommit()
+			err = goa.MergeErrors(err, goa.ValidatePattern("value.target.value", string(actual), "^[0-9a-f]{40}([0-9a-f]{24})?$"))
+		}
+	}
+
 	return err
 }
 
@@ -30785,6 +31511,152 @@ func (u *jsonRunTestCoverageEvidenceTransport) UnmarshalJSON(data []byte) error 
 		u.NotRecorded = value
 	default:
 		return goa.InvalidEnumValueError("state", raw.Type, []any{string(jsonRunTestCoverageEvidenceTransportKindRecorded), string(jsonRunTestCoverageEvidenceTransportKindNotRecorded)})
+	}
+	return u.Validate()
+}
+
+// jsonStudioSourceTargetTransport stores exactly one selected Goa OneOf branch.
+type jsonStudioSourceTargetTransport struct {
+	kind       jsonStudioSourceTargetTransportKind
+	Revision   *jsonStudioSourceRevisionTransport
+	HeadCommit jsonStudioSourceTargetBranchHeadCommitTransport
+}
+
+// jsonStudioSourceTargetTransportKind identifies the selected branch of jsonStudioSourceTargetTransport.
+type jsonStudioSourceTargetTransportKind string
+
+const (
+	jsonStudioSourceTargetTransportKindRevision   jsonStudioSourceTargetTransportKind = "revision"
+	jsonStudioSourceTargetTransportKindHeadCommit jsonStudioSourceTargetTransportKind = "head_commit"
+)
+
+// Kind returns the selected branch.
+func (u jsonStudioSourceTargetTransport) Kind() jsonStudioSourceTargetTransportKind {
+	return u.kind
+}
+
+// newjsonStudioSourceTargetTransportRevision creates jsonStudioSourceTargetTransport with its revision branch selected.
+func newjsonStudioSourceTargetTransportRevision(value *jsonStudioSourceRevisionTransport) jsonStudioSourceTargetTransport {
+	return jsonStudioSourceTargetTransport{kind: jsonStudioSourceTargetTransportKindRevision, Revision: value}
+}
+
+// AsRevision returns the revision branch when it is selected.
+func (u jsonStudioSourceTargetTransport) AsRevision() (_ *jsonStudioSourceRevisionTransport, ok bool) {
+	if u.kind != jsonStudioSourceTargetTransportKindRevision {
+		return
+	}
+	return u.Revision, true
+}
+
+// SetRevision selects the revision branch.
+func (u *jsonStudioSourceTargetTransport) SetRevision(value *jsonStudioSourceRevisionTransport) {
+	u.kind = jsonStudioSourceTargetTransportKindRevision
+	u.Revision = value
+}
+
+// newjsonStudioSourceTargetTransportHeadCommit creates jsonStudioSourceTargetTransport with its head_commit branch selected.
+func newjsonStudioSourceTargetTransportHeadCommit(value jsonStudioSourceTargetBranchHeadCommitTransport) jsonStudioSourceTargetTransport {
+	return jsonStudioSourceTargetTransport{kind: jsonStudioSourceTargetTransportKindHeadCommit, HeadCommit: value}
+}
+
+// AsHeadCommit returns the head_commit branch when it is selected.
+func (u jsonStudioSourceTargetTransport) AsHeadCommit() (_ jsonStudioSourceTargetBranchHeadCommitTransport, ok bool) {
+	if u.kind != jsonStudioSourceTargetTransportKindHeadCommit {
+		return
+	}
+	return u.HeadCommit, true
+}
+
+// SetHeadCommit selects the head_commit branch.
+func (u *jsonStudioSourceTargetTransport) SetHeadCommit(value jsonStudioSourceTargetBranchHeadCommitTransport) {
+	u.kind = jsonStudioSourceTargetTransportKindHeadCommit
+	u.HeadCommit = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u jsonStudioSourceTargetTransport) Validate() error {
+	switch u.kind {
+	case jsonStudioSourceTargetTransportKindRevision:
+		if u.Revision == nil {
+			return goa.MissingFieldError("value", "jsonStudioSourceTargetTransport")
+		}
+		return nil
+	case jsonStudioSourceTargetTransportKindHeadCommit:
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "jsonStudioSourceTargetTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(jsonStudioSourceTargetTransportKindRevision), string(jsonStudioSourceTargetTransportKindHeadCommit)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u jsonStudioSourceTargetTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case jsonStudioSourceTargetTransportKindRevision:
+		value = u.Revision
+	case jsonStudioSourceTargetTransportKindHeadCommit:
+		value = u.HeadCommit
+	default:
+		return nil, fmt.Errorf("unexpected jsonStudioSourceTargetTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// UnmarshalJSON reads one complete branch name and value.
+func (u *jsonStudioSourceTargetTransport) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&raw); err != nil {
+		return err
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return fmt.Errorf("decode jsonStudioSourceTargetTransport JSON: multiple JSON values")
+		}
+		return err
+	}
+	if raw.Type == "" {
+		return goa.MissingFieldError("type", "jsonStudioSourceTargetTransport")
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "jsonStudioSourceTargetTransport")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(jsonStudioSourceTargetTransportKindRevision):
+		var value *jsonStudioSourceRevisionTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonStudioSourceTargetTransportKindRevision
+		u.Revision = value
+	case string(jsonStudioSourceTargetTransportKindHeadCommit):
+		var value jsonStudioSourceTargetBranchHeadCommitTransport
+		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
+		decoder.DisallowUnknownFields()
+		if err := decoder.Decode(&value); err != nil {
+			return err
+		}
+		u.kind = jsonStudioSourceTargetTransportKindHeadCommit
+		u.HeadCommit = value
+	default:
+		return goa.InvalidEnumValueError("type", raw.Type, []any{string(jsonStudioSourceTargetTransportKindRevision), string(jsonStudioSourceTargetTransportKindHeadCommit)})
 	}
 	return u.Validate()
 }
@@ -42824,6 +43696,556 @@ func DecodeGetVerificationPayload(data []byte) (out *GetVerificationPayload, err
 		out = &GetVerificationPayload{
 			RunID: *body.RunID,
 		}
+	}
+	return out, nil
+}
+
+// EncodeGoSourceLocation turns a service value into JSON using the field names in the Goa design.
+func EncodeGoSourceLocation(in *GoSourceLocation) ([]byte, error) {
+	if err := checkGoSourceLocationValue(in); err != nil {
+		return nil, fmt.Errorf("encode GoSourceLocation JSON: %w", err)
+	}
+	if err := validateGoSourceLocationOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate GoSourceLocation value: %w", err)
+	}
+	var body *jsonGoSourceLocationTransport
+	{
+		body = &jsonGoSourceLocationTransport{
+			File: &in.File,
+		}
+		line := goSourceLocationIntTransport(in.Line)
+		body.Line = &line
+		column := goSourceLocationIntTransport(in.Column)
+		body.Column = &column
+	}
+	if err := validatejsonGoSourceLocationTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GoSourceLocation JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GoSourceLocation JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateGoSourceLocationValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateGoSourceLocationValue(in *GoSourceLocation) error {
+	if err := checkGoSourceLocationValue(in); err != nil {
+		return fmt.Errorf("validate GoSourceLocation value: %w", err)
+	}
+	if err := validateGoSourceLocationOriginal(in); err != nil {
+		return fmt.Errorf("validate GoSourceLocation value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "GoSourceLocation")
+	}
+
+	var body *jsonGoSourceLocationTransport
+	{
+		body = &jsonGoSourceLocationTransport{
+			File: &in.File,
+		}
+		line := goSourceLocationIntTransport(in.Line)
+		body.Line = &line
+		column := goSourceLocationIntTransport(in.Column)
+		body.Column = &column
+	}
+	if err := validatejsonGoSourceLocationTransport(body); err != nil {
+		return fmt.Errorf("validate GoSourceLocation value: %w", err)
+	}
+	return nil
+}
+
+// DecodeGoSourceLocation checks JSON field names from the Goa design and returns a service value.
+func DecodeGoSourceLocation(data []byte) (out *GoSourceLocation, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode GoSourceLocation JSON: %w", err)
+	}
+	if err := validateGoSourceLocationJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode GoSourceLocation JSON: %w", err)
+	}
+	var body *jsonGoSourceLocationTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GoSourceLocation JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GoSourceLocation JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GoSourceLocation JSON after first value: %w", err)
+	}
+	if err := validatejsonGoSourceLocationTransport(body); err != nil {
+		return out, fmt.Errorf("validate GoSourceLocation JSON: %w", err)
+	}
+	{
+		out = &GoSourceLocation{
+			File:   *body.File,
+			Line:   int(*body.Line),
+			Column: int(*body.Column),
+		}
+	}
+	return out, nil
+}
+
+// EncodeGoSourceReference turns a service value into JSON using the field names in the Goa design.
+func EncodeGoSourceReference(in *GoSourceReference) ([]byte, error) {
+	if err := checkGoSourceReferenceValue(in); err != nil {
+		return nil, fmt.Errorf("encode GoSourceReference JSON: %w", err)
+	}
+	if err := validateGoSourceReferenceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate GoSourceReference value: %w", err)
+	}
+	var body *jsonGoSourceReferenceTransport
+	{
+		body = &jsonGoSourceReferenceTransport{}
+		body.Use = encodeGoSourceLocationToGoSourceLocationTransport2(in.Use)
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport(in.Definition)
+	}
+	if err := validatejsonGoSourceReferenceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GoSourceReference JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GoSourceReference JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateGoSourceReferenceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateGoSourceReferenceValue(in *GoSourceReference) error {
+	if err := checkGoSourceReferenceValue(in); err != nil {
+		return fmt.Errorf("validate GoSourceReference value: %w", err)
+	}
+	if err := validateGoSourceReferenceOriginal(in); err != nil {
+		return fmt.Errorf("validate GoSourceReference value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "GoSourceReference")
+	}
+
+	var body *jsonGoSourceReferenceTransport
+	{
+		body = &jsonGoSourceReferenceTransport{}
+		body.Use = encodeGoSourceLocationToGoSourceLocationTransport2(in.Use)
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport(in.Definition)
+	}
+	if err := validatejsonGoSourceReferenceTransport(body); err != nil {
+		return fmt.Errorf("validate GoSourceReference value: %w", err)
+	}
+	return nil
+}
+
+// DecodeGoSourceReference checks JSON field names from the Goa design and returns a service value.
+func DecodeGoSourceReference(data []byte) (out *GoSourceReference, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode GoSourceReference JSON: %w", err)
+	}
+	if err := validateGoSourceReferenceJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode GoSourceReference JSON: %w", err)
+	}
+	var body *jsonGoSourceReferenceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GoSourceReference JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GoSourceReference JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GoSourceReference JSON after first value: %w", err)
+	}
+	if err := validatejsonGoSourceReferenceTransport(body); err != nil {
+		return out, fmt.Errorf("validate GoSourceReference JSON: %w", err)
+	}
+	{
+		out = &GoSourceReference{}
+		out.Use = decodeGoSourceLocationTransportToGoSourceLocation(body.Use)
+		out.Definition = decodeGoSourceLocationTransportToGoSourceLocation(body.Definition)
+	}
+	return out, nil
+}
+
+// EncodeGoSourceSymbol turns a service value into JSON using the field names in the Goa design.
+func EncodeGoSourceSymbol(in *GoSourceSymbol) ([]byte, error) {
+	if err := checkGoSourceSymbolValue(in); err != nil {
+		return nil, fmt.Errorf("encode GoSourceSymbol JSON: %w", err)
+	}
+	if err := validateGoSourceSymbolOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate GoSourceSymbol value: %w", err)
+	}
+	var body *jsonGoSourceSymbolTransport
+	{
+		body = &jsonGoSourceSymbolTransport{
+			Name: &in.Name,
+			Kind: &in.Kind,
+		}
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport3(in.Definition)
+	}
+	if err := validatejsonGoSourceSymbolTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GoSourceSymbol JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GoSourceSymbol JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateGoSourceSymbolValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateGoSourceSymbolValue(in *GoSourceSymbol) error {
+	if err := checkGoSourceSymbolValue(in); err != nil {
+		return fmt.Errorf("validate GoSourceSymbol value: %w", err)
+	}
+	if err := validateGoSourceSymbolOriginal(in); err != nil {
+		return fmt.Errorf("validate GoSourceSymbol value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "GoSourceSymbol")
+	}
+
+	var body *jsonGoSourceSymbolTransport
+	{
+		body = &jsonGoSourceSymbolTransport{
+			Name: &in.Name,
+			Kind: &in.Kind,
+		}
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport3(in.Definition)
+	}
+	if err := validatejsonGoSourceSymbolTransport(body); err != nil {
+		return fmt.Errorf("validate GoSourceSymbol value: %w", err)
+	}
+	return nil
+}
+
+// DecodeGoSourceSymbol checks JSON field names from the Goa design and returns a service value.
+func DecodeGoSourceSymbol(data []byte) (out *GoSourceSymbol, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode GoSourceSymbol JSON: %w", err)
+	}
+	if err := validateGoSourceSymbolJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode GoSourceSymbol JSON: %w", err)
+	}
+	var body *jsonGoSourceSymbolTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GoSourceSymbol JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GoSourceSymbol JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GoSourceSymbol JSON after first value: %w", err)
+	}
+	if err := validatejsonGoSourceSymbolTransport(body); err != nil {
+		return out, fmt.Errorf("validate GoSourceSymbol JSON: %w", err)
+	}
+	{
+		out = &GoSourceSymbol{
+			Name: *body.Name,
+			Kind: *body.Kind,
+		}
+		out.Definition = decodeGoSourceLocationTransportToGoSourceLocation(body.Definition)
+	}
+	return out, nil
+}
+
+// EncodeGoaMethodSource turns a service value into JSON using the field names in the Goa design.
+func EncodeGoaMethodSource(in *GoaMethodSource) ([]byte, error) {
+	if err := checkGoaMethodSourceValue(in); err != nil {
+		return nil, fmt.Errorf("encode GoaMethodSource JSON: %w", err)
+	}
+	if err := validateGoaMethodSourceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate GoaMethodSource value: %w", err)
+	}
+	var body *jsonGoaMethodSourceTransport
+	{
+		body = &jsonGoaMethodSourceTransport{
+			Name: &in.Name,
+		}
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport4(in.Definition)
+	}
+	if err := validatejsonGoaMethodSourceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GoaMethodSource JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GoaMethodSource JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateGoaMethodSourceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateGoaMethodSourceValue(in *GoaMethodSource) error {
+	if err := checkGoaMethodSourceValue(in); err != nil {
+		return fmt.Errorf("validate GoaMethodSource value: %w", err)
+	}
+	if err := validateGoaMethodSourceOriginal(in); err != nil {
+		return fmt.Errorf("validate GoaMethodSource value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "GoaMethodSource")
+	}
+
+	var body *jsonGoaMethodSourceTransport
+	{
+		body = &jsonGoaMethodSourceTransport{
+			Name: &in.Name,
+		}
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport4(in.Definition)
+	}
+	if err := validatejsonGoaMethodSourceTransport(body); err != nil {
+		return fmt.Errorf("validate GoaMethodSource value: %w", err)
+	}
+	return nil
+}
+
+// DecodeGoaMethodSource checks JSON field names from the Goa design and returns a service value.
+func DecodeGoaMethodSource(data []byte) (out *GoaMethodSource, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode GoaMethodSource JSON: %w", err)
+	}
+	if err := validateGoaMethodSourceJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode GoaMethodSource JSON: %w", err)
+	}
+	var body *jsonGoaMethodSourceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GoaMethodSource JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GoaMethodSource JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GoaMethodSource JSON after first value: %w", err)
+	}
+	if err := validatejsonGoaMethodSourceTransport(body); err != nil {
+		return out, fmt.Errorf("validate GoaMethodSource JSON: %w", err)
+	}
+	{
+		out = &GoaMethodSource{
+			Name: *body.Name,
+		}
+		out.Definition = decodeGoSourceLocationTransportToGoSourceLocation(body.Definition)
+	}
+	return out, nil
+}
+
+// EncodeGoaServiceSource turns a service value into JSON using the field names in the Goa design.
+func EncodeGoaServiceSource(in *GoaServiceSource) ([]byte, error) {
+	if err := checkGoaServiceSourceValue(in); err != nil {
+		return nil, fmt.Errorf("encode GoaServiceSource JSON: %w", err)
+	}
+	if err := validateGoaServiceSourceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate GoaServiceSource value: %w", err)
+	}
+	var body *jsonGoaServiceSourceTransport
+	{
+		body = &jsonGoaServiceSourceTransport{
+			Name: &in.Name,
+		}
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport5(in.Definition)
+		body.Methods = make([]*jsonGoaMethodSourceTransport, len(in.Methods))
+		for i, val := range in.Methods {
+			if val == nil {
+				body.Methods[i] = nil
+				continue
+			}
+			body.Methods[i] = encodeGoaMethodSourceToGoaMethodSourceTransport(val)
+		}
+	}
+	if err := validatejsonGoaServiceSourceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GoaServiceSource JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GoaServiceSource JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateGoaServiceSourceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateGoaServiceSourceValue(in *GoaServiceSource) error {
+	if err := checkGoaServiceSourceValue(in); err != nil {
+		return fmt.Errorf("validate GoaServiceSource value: %w", err)
+	}
+	if err := validateGoaServiceSourceOriginal(in); err != nil {
+		return fmt.Errorf("validate GoaServiceSource value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "GoaServiceSource")
+	}
+
+	var body *jsonGoaServiceSourceTransport
+	{
+		body = &jsonGoaServiceSourceTransport{
+			Name: &in.Name,
+		}
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport5(in.Definition)
+		body.Methods = make([]*jsonGoaMethodSourceTransport, len(in.Methods))
+		for i, val := range in.Methods {
+			if val == nil {
+				body.Methods[i] = nil
+				continue
+			}
+			body.Methods[i] = encodeGoaMethodSourceToGoaMethodSourceTransport(val)
+		}
+	}
+	if err := validatejsonGoaServiceSourceTransport(body); err != nil {
+		return fmt.Errorf("validate GoaServiceSource value: %w", err)
+	}
+	return nil
+}
+
+// DecodeGoaServiceSource checks JSON field names from the Goa design and returns a service value.
+func DecodeGoaServiceSource(data []byte) (out *GoaServiceSource, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode GoaServiceSource JSON: %w", err)
+	}
+	if err := validateGoaServiceSourceJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode GoaServiceSource JSON: %w", err)
+	}
+	var body *jsonGoaServiceSourceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GoaServiceSource JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GoaServiceSource JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GoaServiceSource JSON after first value: %w", err)
+	}
+	if err := validatejsonGoaServiceSourceTransport(body); err != nil {
+		return out, fmt.Errorf("validate GoaServiceSource JSON: %w", err)
+	}
+	{
+		out = &GoaServiceSource{
+			Name: *body.Name,
+		}
+		out.Definition = decodeGoSourceLocationTransportToGoSourceLocation(body.Definition)
+		out.Methods = make([]*GoaMethodSource, len(body.Methods))
+		for i, val := range body.Methods {
+			if val == nil {
+				out.Methods[i] = nil
+				continue
+			}
+			out.Methods[i] = decodeGoaMethodSourceTransportToGoaMethodSource(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeGoaTypeSource turns a service value into JSON using the field names in the Goa design.
+func EncodeGoaTypeSource(in *GoaTypeSource) ([]byte, error) {
+	if err := checkGoaTypeSourceValue(in); err != nil {
+		return nil, fmt.Errorf("encode GoaTypeSource JSON: %w", err)
+	}
+	if err := validateGoaTypeSourceOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate GoaTypeSource value: %w", err)
+	}
+	var body *jsonGoaTypeSourceTransport
+	{
+		body = &jsonGoaTypeSourceTransport{
+			Name: &in.Name,
+			Kind: &in.Kind,
+		}
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport6(in.Definition)
+	}
+	if err := validatejsonGoaTypeSourceTransport(body); err != nil {
+		return nil, fmt.Errorf("validate GoaTypeSource JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode GoaTypeSource JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateGoaTypeSourceValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateGoaTypeSourceValue(in *GoaTypeSource) error {
+	if err := checkGoaTypeSourceValue(in); err != nil {
+		return fmt.Errorf("validate GoaTypeSource value: %w", err)
+	}
+	if err := validateGoaTypeSourceOriginal(in); err != nil {
+		return fmt.Errorf("validate GoaTypeSource value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "GoaTypeSource")
+	}
+
+	var body *jsonGoaTypeSourceTransport
+	{
+		body = &jsonGoaTypeSourceTransport{
+			Name: &in.Name,
+			Kind: &in.Kind,
+		}
+		body.Definition = encodeGoSourceLocationToGoSourceLocationTransport6(in.Definition)
+	}
+	if err := validatejsonGoaTypeSourceTransport(body); err != nil {
+		return fmt.Errorf("validate GoaTypeSource value: %w", err)
+	}
+	return nil
+}
+
+// DecodeGoaTypeSource checks JSON field names from the Goa design and returns a service value.
+func DecodeGoaTypeSource(data []byte) (out *GoaTypeSource, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode GoaTypeSource JSON: %w", err)
+	}
+	if err := validateGoaTypeSourceJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode GoaTypeSource JSON: %w", err)
+	}
+	var body *jsonGoaTypeSourceTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode GoaTypeSource JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode GoaTypeSource JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode GoaTypeSource JSON after first value: %w", err)
+	}
+	if err := validatejsonGoaTypeSourceTransport(body); err != nil {
+		return out, fmt.Errorf("validate GoaTypeSource JSON: %w", err)
+	}
+	{
+		out = &GoaTypeSource{
+			Name: *body.Name,
+			Kind: *body.Kind,
+		}
+		out.Definition = decodeGoSourceLocationTransportToGoSourceLocation(body.Definition)
 	}
 	return out, nil
 }
@@ -58125,6 +59547,458 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 	return out, nil
 }
 
+// EncodeStudioSourceIndex turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioSourceIndex(in *StudioSourceIndex) ([]byte, error) {
+	if err := checkStudioSourceIndexValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioSourceIndex JSON: %w", err)
+	}
+	if err := validateStudioSourceIndexOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioSourceIndex value: %w", err)
+	}
+	var body *jsonStudioSourceIndexTransport
+	{
+		body = &jsonStudioSourceIndexTransport{}
+		body.Symbols = make([]*jsonGoSourceSymbolTransport, len(in.Symbols))
+		for i, val := range in.Symbols {
+			if val == nil {
+				body.Symbols[i] = nil
+				continue
+			}
+			body.Symbols[i] = encodeGoSourceSymbolToGoSourceSymbolTransport(val)
+		}
+		body.References = make([]*jsonGoSourceReferenceTransport, len(in.References))
+		for i, val := range in.References {
+			if val == nil {
+				body.References[i] = nil
+				continue
+			}
+			body.References[i] = encodeGoSourceReferenceToGoSourceReferenceTransport(val)
+		}
+		body.Services = make([]*jsonGoaServiceSourceTransport, len(in.Services))
+		for i, val := range in.Services {
+			if val == nil {
+				body.Services[i] = nil
+				continue
+			}
+			body.Services[i] = encodeGoaServiceSourceToGoaServiceSourceTransport(val)
+		}
+		body.Types = make([]*jsonGoaTypeSourceTransport, len(in.Types))
+		for i, val := range in.Types {
+			if val == nil {
+				body.Types[i] = nil
+				continue
+			}
+			body.Types[i] = encodeGoaTypeSourceToGoaTypeSourceTransport(val)
+		}
+		var targetValue jsonStudioSourceTargetTransport
+		switch string(in.Target.Kind()) {
+		case "revision":
+			actual, _ := in.Target.AsRevision()
+			var obj *jsonStudioSourceRevisionTransport
+			if actual != nil {
+				obj = encodeStudioSourceRevisionToStudioSourceRevisionTransport(actual)
+			}
+			u := targetValue
+			u.SetRevision((*jsonStudioSourceRevisionTransport)(obj))
+			targetValue = u
+		case "head_commit":
+			actual, _ := in.Target.AsHeadCommit()
+			obj := jsonStudioSourceTargetBranchHeadCommitTransport(actual)
+
+			u := targetValue
+			u.SetHeadCommit((jsonStudioSourceTargetBranchHeadCommitTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonStudioSourceIndexTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioSourceIndex JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioSourceIndex JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioSourceIndexValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioSourceIndexValue(in *StudioSourceIndex) error {
+	if err := checkStudioSourceIndexValue(in); err != nil {
+		return fmt.Errorf("validate StudioSourceIndex value: %w", err)
+	}
+	if err := validateStudioSourceIndexOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioSourceIndex value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioSourceIndex")
+	}
+
+	var body *jsonStudioSourceIndexTransport
+	{
+		body = &jsonStudioSourceIndexTransport{}
+		body.Symbols = make([]*jsonGoSourceSymbolTransport, len(in.Symbols))
+		for i, val := range in.Symbols {
+			if val == nil {
+				body.Symbols[i] = nil
+				continue
+			}
+			body.Symbols[i] = encodeGoSourceSymbolToGoSourceSymbolTransport(val)
+		}
+		body.References = make([]*jsonGoSourceReferenceTransport, len(in.References))
+		for i, val := range in.References {
+			if val == nil {
+				body.References[i] = nil
+				continue
+			}
+			body.References[i] = encodeGoSourceReferenceToGoSourceReferenceTransport(val)
+		}
+		body.Services = make([]*jsonGoaServiceSourceTransport, len(in.Services))
+		for i, val := range in.Services {
+			if val == nil {
+				body.Services[i] = nil
+				continue
+			}
+			body.Services[i] = encodeGoaServiceSourceToGoaServiceSourceTransport(val)
+		}
+		body.Types = make([]*jsonGoaTypeSourceTransport, len(in.Types))
+		for i, val := range in.Types {
+			if val == nil {
+				body.Types[i] = nil
+				continue
+			}
+			body.Types[i] = encodeGoaTypeSourceToGoaTypeSourceTransport(val)
+		}
+		var targetValue jsonStudioSourceTargetTransport
+		switch string(in.Target.Kind()) {
+		case "revision":
+			actual, _ := in.Target.AsRevision()
+			var obj *jsonStudioSourceRevisionTransport
+			if actual != nil {
+				obj = encodeStudioSourceRevisionToStudioSourceRevisionTransport(actual)
+			}
+			u := targetValue
+			u.SetRevision((*jsonStudioSourceRevisionTransport)(obj))
+			targetValue = u
+		case "head_commit":
+			actual, _ := in.Target.AsHeadCommit()
+			obj := jsonStudioSourceTargetBranchHeadCommitTransport(actual)
+
+			u := targetValue
+			u.SetHeadCommit((jsonStudioSourceTargetBranchHeadCommitTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonStudioSourceIndexTransport(body); err != nil {
+		return fmt.Errorf("validate StudioSourceIndex value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioSourceIndex checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioSourceIndex(data []byte) (out *StudioSourceIndex, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioSourceIndex JSON: %w", err)
+	}
+	if err := validateStudioSourceIndexJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioSourceIndex JSON: %w", err)
+	}
+	var body *jsonStudioSourceIndexTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioSourceIndex JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioSourceIndex JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioSourceIndex JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioSourceIndexTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioSourceIndex JSON: %w", err)
+	}
+	{
+		out = &StudioSourceIndex{}
+		out.Symbols = make([]*GoSourceSymbol, len(body.Symbols))
+		for i, val := range body.Symbols {
+			if val == nil {
+				out.Symbols[i] = nil
+				continue
+			}
+			out.Symbols[i] = decodeGoSourceSymbolTransportToGoSourceSymbol(val)
+		}
+		out.References = make([]*GoSourceReference, len(body.References))
+		for i, val := range body.References {
+			if val == nil {
+				out.References[i] = nil
+				continue
+			}
+			out.References[i] = decodeGoSourceReferenceTransportToGoSourceReference(val)
+		}
+		out.Services = make([]*GoaServiceSource, len(body.Services))
+		for i, val := range body.Services {
+			if val == nil {
+				out.Services[i] = nil
+				continue
+			}
+			out.Services[i] = decodeGoaServiceSourceTransportToGoaServiceSource(val)
+		}
+		out.Types = make([]*GoaTypeSource, len(body.Types))
+		for i, val := range body.Types {
+			if val == nil {
+				out.Types[i] = nil
+				continue
+			}
+			out.Types[i] = decodeGoaTypeSourceTransportToGoaTypeSource(val)
+		}
+		switch string(body.Target.Kind()) {
+		case "revision":
+			actual, _ := body.Target.AsRevision()
+			var obj *StudioSourceRevision
+			if actual != nil {
+				obj = decodeStudioSourceRevisionTransportToStudioSourceRevision(actual)
+			}
+			u := out.Target
+			u.SetRevision((*StudioSourceRevision)(obj))
+			out.Target = u
+		case "head_commit":
+			actual, _ := body.Target.AsHeadCommit()
+			obj := StudioSourceTargetBranchHeadCommit(actual)
+
+			u := out.Target
+			u.SetHeadCommit((StudioSourceTargetBranchHeadCommit)(obj))
+			out.Target = u
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioSourceRevision turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioSourceRevision(in *StudioSourceRevision) ([]byte, error) {
+	if err := checkStudioSourceRevisionValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioSourceRevision JSON: %w", err)
+	}
+	if err := validateStudioSourceRevisionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioSourceRevision value: %w", err)
+	}
+	var body *jsonStudioSourceRevisionTransport
+	{
+		body = &jsonStudioSourceRevisionTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+		}
+	}
+	if err := validatejsonStudioSourceRevisionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioSourceRevision JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioSourceRevision JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioSourceRevisionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioSourceRevisionValue(in *StudioSourceRevision) error {
+	if err := checkStudioSourceRevisionValue(in); err != nil {
+		return fmt.Errorf("validate StudioSourceRevision value: %w", err)
+	}
+	if err := validateStudioSourceRevisionOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioSourceRevision value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioSourceRevision")
+	}
+
+	var body *jsonStudioSourceRevisionTransport
+	{
+		body = &jsonStudioSourceRevisionTransport{
+			ChangeID:        &in.ChangeID,
+			RequestRevision: &in.RequestRevision,
+		}
+	}
+	if err := validatejsonStudioSourceRevisionTransport(body); err != nil {
+		return fmt.Errorf("validate StudioSourceRevision value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioSourceRevision checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioSourceRevision(data []byte) (out *StudioSourceRevision, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioSourceRevision JSON: %w", err)
+	}
+	if err := validateStudioSourceIndexJSONValue6("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioSourceRevision JSON: %w", err)
+	}
+	var body *jsonStudioSourceRevisionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioSourceRevision JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioSourceRevision JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioSourceRevision JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioSourceRevisionTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioSourceRevision JSON: %w", err)
+	}
+	{
+		out = &StudioSourceRevision{
+			ChangeID:        *body.ChangeID,
+			RequestRevision: *body.RequestRevision,
+		}
+	}
+	return out, nil
+}
+
+// EncodeStudioSourceSelection turns a service value into JSON using the field names in the Goa design.
+func EncodeStudioSourceSelection(in *StudioSourceSelection) ([]byte, error) {
+	if err := checkStudioSourceSelectionValue(in); err != nil {
+		return nil, fmt.Errorf("encode StudioSourceSelection JSON: %w", err)
+	}
+	if err := validateStudioSourceSelectionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate StudioSourceSelection value: %w", err)
+	}
+	var body *jsonStudioSourceSelectionTransport
+	{
+		body = &jsonStudioSourceSelectionTransport{}
+		var targetValue jsonStudioSourceTargetTransport
+		switch string(in.Target.Kind()) {
+		case "revision":
+			actual, _ := in.Target.AsRevision()
+			var obj *jsonStudioSourceRevisionTransport
+			if actual != nil {
+				obj = encodeStudioSourceRevisionToStudioSourceRevisionTransport(actual)
+			}
+			u := targetValue
+			u.SetRevision((*jsonStudioSourceRevisionTransport)(obj))
+			targetValue = u
+		case "head_commit":
+			actual, _ := in.Target.AsHeadCommit()
+			obj := jsonStudioSourceTargetBranchHeadCommitTransport(actual)
+
+			u := targetValue
+			u.SetHeadCommit((jsonStudioSourceTargetBranchHeadCommitTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonStudioSourceSelectionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate StudioSourceSelection JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode StudioSourceSelection JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateStudioSourceSelectionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateStudioSourceSelectionValue(in *StudioSourceSelection) error {
+	if err := checkStudioSourceSelectionValue(in); err != nil {
+		return fmt.Errorf("validate StudioSourceSelection value: %w", err)
+	}
+	if err := validateStudioSourceSelectionOriginal(in); err != nil {
+		return fmt.Errorf("validate StudioSourceSelection value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "StudioSourceSelection")
+	}
+
+	var body *jsonStudioSourceSelectionTransport
+	{
+		body = &jsonStudioSourceSelectionTransport{}
+		var targetValue jsonStudioSourceTargetTransport
+		switch string(in.Target.Kind()) {
+		case "revision":
+			actual, _ := in.Target.AsRevision()
+			var obj *jsonStudioSourceRevisionTransport
+			if actual != nil {
+				obj = encodeStudioSourceRevisionToStudioSourceRevisionTransport(actual)
+			}
+			u := targetValue
+			u.SetRevision((*jsonStudioSourceRevisionTransport)(obj))
+			targetValue = u
+		case "head_commit":
+			actual, _ := in.Target.AsHeadCommit()
+			obj := jsonStudioSourceTargetBranchHeadCommitTransport(actual)
+
+			u := targetValue
+			u.SetHeadCommit((jsonStudioSourceTargetBranchHeadCommitTransport)(obj))
+			targetValue = u
+		}
+		body.Target = &targetValue
+	}
+	if err := validatejsonStudioSourceSelectionTransport(body); err != nil {
+		return fmt.Errorf("validate StudioSourceSelection value: %w", err)
+	}
+	return nil
+}
+
+// DecodeStudioSourceSelection checks JSON field names from the Goa design and returns a service value.
+func DecodeStudioSourceSelection(data []byte) (out *StudioSourceSelection, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode StudioSourceSelection JSON: %w", err)
+	}
+	if err := validateStudioSourceSelectionJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode StudioSourceSelection JSON: %w", err)
+	}
+	var body *jsonStudioSourceSelectionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode StudioSourceSelection JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode StudioSourceSelection JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode StudioSourceSelection JSON after first value: %w", err)
+	}
+	if err := validatejsonStudioSourceSelectionTransport(body); err != nil {
+		return out, fmt.Errorf("validate StudioSourceSelection JSON: %w", err)
+	}
+	{
+		out = &StudioSourceSelection{}
+		switch string(body.Target.Kind()) {
+		case "revision":
+			actual, _ := body.Target.AsRevision()
+			var obj *StudioSourceRevision
+			if actual != nil {
+				obj = decodeStudioSourceRevisionTransportToStudioSourceRevision(actual)
+			}
+			u := out.Target
+			u.SetRevision((*StudioSourceRevision)(obj))
+			out.Target = u
+		case "head_commit":
+			actual, _ := body.Target.AsHeadCommit()
+			obj := StudioSourceTargetBranchHeadCommit(actual)
+
+			u := out.Target
+			u.SetHeadCommit((StudioSourceTargetBranchHeadCommit)(obj))
+			out.Target = u
+		}
+	}
+	return out, nil
+}
+
 // EncodeStudioWireField turns a service value into JSON using the field names in the Goa design.
 func EncodeStudioWireField(in *StudioWireField) ([]byte, error) {
 	if err := checkStudioWireFieldValue(in); err != nil {
@@ -68390,6 +70264,70 @@ func decodeExistingServiceTransportToExistingService(v *jsonExistingServiceTrans
 	return res
 }
 
+func decodeGoSourceLocationTransportToGoSourceLocation(v *jsonGoSourceLocationTransport) *GoSourceLocation {
+	res := &GoSourceLocation{
+		File:   *v.File,
+		Line:   int(*v.Line),
+		Column: int(*v.Column),
+	}
+
+	return res
+}
+
+func decodeGoSourceReferenceTransportToGoSourceReference(v *jsonGoSourceReferenceTransport) *GoSourceReference {
+	res := &GoSourceReference{}
+	res.Use = decodeGoSourceLocationTransportToGoSourceLocation(v.Use)
+	res.Definition = decodeGoSourceLocationTransportToGoSourceLocation(v.Definition)
+
+	return res
+}
+
+func decodeGoSourceSymbolTransportToGoSourceSymbol(v *jsonGoSourceSymbolTransport) *GoSourceSymbol {
+	res := &GoSourceSymbol{
+		Name: *v.Name,
+		Kind: *v.Kind,
+	}
+	res.Definition = decodeGoSourceLocationTransportToGoSourceLocation(v.Definition)
+
+	return res
+}
+
+func decodeGoaMethodSourceTransportToGoaMethodSource(v *jsonGoaMethodSourceTransport) *GoaMethodSource {
+	res := &GoaMethodSource{
+		Name: *v.Name,
+	}
+	res.Definition = decodeGoSourceLocationTransportToGoSourceLocation(v.Definition)
+
+	return res
+}
+
+func decodeGoaServiceSourceTransportToGoaServiceSource(v *jsonGoaServiceSourceTransport) *GoaServiceSource {
+	res := &GoaServiceSource{
+		Name: *v.Name,
+	}
+	res.Definition = decodeGoSourceLocationTransportToGoSourceLocation(v.Definition)
+	res.Methods = make([]*GoaMethodSource, len(v.Methods))
+	for i, val := range v.Methods {
+		if val == nil {
+			res.Methods[i] = nil
+			continue
+		}
+		res.Methods[i] = decodeGoaMethodSourceTransportToGoaMethodSource(val)
+	}
+
+	return res
+}
+
+func decodeGoaTypeSourceTransportToGoaTypeSource(v *jsonGoaTypeSourceTransport) *GoaTypeSource {
+	res := &GoaTypeSource{
+		Name: *v.Name,
+		Kind: *v.Kind,
+	}
+	res.Definition = decodeGoSourceLocationTransportToGoSourceLocation(v.Definition)
+
+	return res
+}
+
 func decodeInstalledAgentModelTransportToInstalledAgentModel(v *jsonInstalledAgentModelTransport) *InstalledAgentModel {
 	res := &InstalledAgentModel{
 		ID:            *v.ID,
@@ -70282,6 +72220,15 @@ func decodeStudioServiceContractTransportToStudioServiceContract(v *jsonStudioSe
 			continue
 		}
 		res.Clients[i] = decodeStudioClientPackageTransportToStudioClientPackage(val)
+	}
+
+	return res
+}
+
+func decodeStudioSourceRevisionTransportToStudioSourceRevision(v *jsonStudioSourceRevisionTransport) *StudioSourceRevision {
+	res := &StudioSourceRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
 	}
 
 	return res
@@ -72688,6 +74635,132 @@ func encodeExistingServiceToExistingServiceTransport(v *ExistingService) *jsonEx
 	res := &jsonExistingServiceTransport{
 		PackageDir: &v.PackageDir,
 	}
+
+	return res
+}
+
+func encodeGoSourceLocationToGoSourceLocationTransport(v *GoSourceLocation) *jsonGoSourceLocationTransport {
+	res := &jsonGoSourceLocationTransport{
+		File: &v.File,
+	}
+	line := goSourceLocationIntTransport(v.Line)
+	res.Line = &line
+	column := goSourceLocationIntTransport(v.Column)
+	res.Column = &column
+
+	return res
+}
+
+func encodeGoSourceLocationToGoSourceLocationTransport2(v *GoSourceLocation) *jsonGoSourceLocationTransport {
+	res := &jsonGoSourceLocationTransport{
+		File: &v.File,
+	}
+	line := goSourceLocationIntTransport(v.Line)
+	res.Line = &line
+	column := goSourceLocationIntTransport(v.Column)
+	res.Column = &column
+
+	return res
+}
+
+func encodeGoSourceLocationToGoSourceLocationTransport3(v *GoSourceLocation) *jsonGoSourceLocationTransport {
+	res := &jsonGoSourceLocationTransport{
+		File: &v.File,
+	}
+	line := goSourceLocationIntTransport(v.Line)
+	res.Line = &line
+	column := goSourceLocationIntTransport(v.Column)
+	res.Column = &column
+
+	return res
+}
+
+func encodeGoSourceLocationToGoSourceLocationTransport4(v *GoSourceLocation) *jsonGoSourceLocationTransport {
+	res := &jsonGoSourceLocationTransport{
+		File: &v.File,
+	}
+	line := goSourceLocationIntTransport(v.Line)
+	res.Line = &line
+	column := goSourceLocationIntTransport(v.Column)
+	res.Column = &column
+
+	return res
+}
+
+func encodeGoSourceLocationToGoSourceLocationTransport5(v *GoSourceLocation) *jsonGoSourceLocationTransport {
+	res := &jsonGoSourceLocationTransport{
+		File: &v.File,
+	}
+	line := goSourceLocationIntTransport(v.Line)
+	res.Line = &line
+	column := goSourceLocationIntTransport(v.Column)
+	res.Column = &column
+
+	return res
+}
+
+func encodeGoSourceLocationToGoSourceLocationTransport6(v *GoSourceLocation) *jsonGoSourceLocationTransport {
+	res := &jsonGoSourceLocationTransport{
+		File: &v.File,
+	}
+	line := goSourceLocationIntTransport(v.Line)
+	res.Line = &line
+	column := goSourceLocationIntTransport(v.Column)
+	res.Column = &column
+
+	return res
+}
+
+func encodeGoSourceReferenceToGoSourceReferenceTransport(v *GoSourceReference) *jsonGoSourceReferenceTransport {
+	res := &jsonGoSourceReferenceTransport{}
+	res.Use = encodeGoSourceLocationToGoSourceLocationTransport2(v.Use)
+	res.Definition = encodeGoSourceLocationToGoSourceLocationTransport(v.Definition)
+
+	return res
+}
+
+func encodeGoSourceSymbolToGoSourceSymbolTransport(v *GoSourceSymbol) *jsonGoSourceSymbolTransport {
+	res := &jsonGoSourceSymbolTransport{
+		Name: &v.Name,
+		Kind: &v.Kind,
+	}
+	res.Definition = encodeGoSourceLocationToGoSourceLocationTransport3(v.Definition)
+
+	return res
+}
+
+func encodeGoaMethodSourceToGoaMethodSourceTransport(v *GoaMethodSource) *jsonGoaMethodSourceTransport {
+	res := &jsonGoaMethodSourceTransport{
+		Name: &v.Name,
+	}
+	res.Definition = encodeGoSourceLocationToGoSourceLocationTransport4(v.Definition)
+
+	return res
+}
+
+func encodeGoaServiceSourceToGoaServiceSourceTransport(v *GoaServiceSource) *jsonGoaServiceSourceTransport {
+	res := &jsonGoaServiceSourceTransport{
+		Name: &v.Name,
+	}
+	res.Definition = encodeGoSourceLocationToGoSourceLocationTransport5(v.Definition)
+	res.Methods = make([]*jsonGoaMethodSourceTransport, len(v.Methods))
+	for i, val := range v.Methods {
+		if val == nil {
+			res.Methods[i] = nil
+			continue
+		}
+		res.Methods[i] = encodeGoaMethodSourceToGoaMethodSourceTransport(val)
+	}
+
+	return res
+}
+
+func encodeGoaTypeSourceToGoaTypeSourceTransport(v *GoaTypeSource) *jsonGoaTypeSourceTransport {
+	res := &jsonGoaTypeSourceTransport{
+		Name: &v.Name,
+		Kind: &v.Kind,
+	}
+	res.Definition = encodeGoSourceLocationToGoSourceLocationTransport6(v.Definition)
 
 	return res
 }
@@ -75720,6 +77793,15 @@ func encodeStudioServiceContractToStudioServiceContractTransport(v *StudioServic
 			continue
 		}
 		res.Clients[i] = encodeStudioClientPackageToStudioClientPackageTransport(val)
+	}
+
+	return res
+}
+
+func encodeStudioSourceRevisionToStudioSourceRevisionTransport(v *StudioSourceRevision) *jsonStudioSourceRevisionTransport {
+	res := &jsonStudioSourceRevisionTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
 	}
 
 	return res
@@ -88468,6 +90550,329 @@ func validateGetVerificationPayloadJSONValue(path string, value any, description
 	return nil
 }
 
+// validateGoSourceLocationJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGoSourceLocationJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "column":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "One-based UTF-8 byte column in the original source line.",
+			); err != nil {
+				return err
+			}
+		case "file":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Repository-relative design file containing the position.",
+			); err != nil {
+				return err
+			}
+		case "line":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "One-based physical line in the original source.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"column",
+				"file",
+				"line",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGoSourceReferenceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGoSourceReferenceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "definition":
+			if err := validateGoSourceLocationJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Position of the declaration that name refers to.",
+			); err != nil {
+				return err
+			}
+		case "use":
+			if err := validateGoSourceLocationJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Position of the referenced name.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"definition",
+				"use",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGoSourceSymbolJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGoSourceSymbolJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "definition":
+			if err := validateGoSourceLocationJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Position of the declared name.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Kind of the declared Go identifier.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Name of the declared Go identifier.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"definition",
+				"kind",
+				"name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGoaMethodSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGoaMethodSourceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "definition":
+			if err := validateGoSourceLocationJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Position of the Method call.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Method name declared by the Goa design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"definition",
+				"name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGoaServiceSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGoaServiceSourceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "definition":
+			if err := validateGoSourceLocationJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Position of the Service call.",
+			); err != nil {
+				return err
+			}
+		case "methods":
+			if err := validateGoaServiceSourceJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Method declarations within the service, in source order.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Service name declared by the Goa design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"definition",
+				"methods",
+				"name",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGoaServiceSourceJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGoaServiceSourceJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateGoaMethodSourceJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGoaTypeSourceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGoaTypeSourceJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "definition":
+			if err := validateGoSourceLocationJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Position of the Type or ResultType call.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa DSL call that declared the name.",
+			); err != nil {
+				return err
+			}
+		case "name":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "First argument of the Goa Type or ResultType call.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"definition",
+				"kind",
+				"name",
+			})
+		}
+	}
+	return nil
+}
+
 // validateHandOverModelSettingsPayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateHandOverModelSettingsPayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -98213,6 +100618,298 @@ func validateStudioSnapshotJSONValue15(path string, value any, description strin
 			item, description,
 		); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSourceIndexJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSourceIndexJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "references":
+			if err := validateStudioSourceIndexJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identifiers whose definitions are in the same design.",
+			); err != nil {
+				return err
+			}
+		case "services":
+			if err := validateStudioSourceIndexJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa service and method calls recognized in the design.",
+			); err != nil {
+				return err
+			}
+		case "symbols":
+			if err := validateStudioSourceIndexJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Outline of top-level Go declarations and methods in physical source order.",
+			); err != nil {
+				return err
+			}
+		case "target":
+			if err := validateStudioSourceIndexJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Select one saved request revision or the current committed repository design.",
+			); err != nil {
+				return err
+			}
+		case "types":
+			if err := validateStudioSourceIndexJSONValue7(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Goa named type and result declaration calls recognized in the design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"references",
+				"services",
+				"symbols",
+				"target",
+				"types",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioSourceIndexJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSourceIndexJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateGoSourceReferenceJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSourceIndexJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSourceIndexJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateGoaServiceSourceJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSourceIndexJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSourceIndexJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateGoSourceSymbolJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSourceIndexJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSourceIndexJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	discriminator, ok := typed["type"].(string)
+	if !ok {
+		return fmt.Errorf("%s: missing or invalid union discriminator", field)
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return fmt.Errorf("%s: missing union value", field)
+	}
+	switch discriminator {
+	case "revision":
+		return validateStudioSourceIndexJSONValue6(generatedJSONChildPath(path, "value", false), branch, "Read the exact saved revision of this Change Card.")
+	case "head_commit":
+		return validateAcceptanceExampleJSONValue2(generatedJSONChildPath(path, "value", false), branch, "Read the repository HEAD already displayed in the workspace.")
+	default:
+		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
+	}
+}
+
+// validateStudioSourceIndexJSONValue6 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSourceIndexJSONValue6(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card that owns the saved Go files.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact saved revision displayed in the workspace.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"request_revision",
+			})
+		}
+	}
+	return nil
+}
+
+// validateStudioSourceIndexJSONValue7 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSourceIndexJSONValue7(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateGoaTypeSourceJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSourceSelectionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSourceSelectionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "target":
+			if err := validateStudioSourceIndexJSONValue5(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Select one saved request revision or the current committed repository design.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"target",
+			})
 		}
 	}
 	return nil
@@ -108233,6 +110930,214 @@ func checkGetVerificationPayloadGetVerificationPayloadValue(in *GetVerificationP
 	return nil
 }
 
+// checkGoSourceLocationValue checks text and cycles before conversion.
+func checkGoSourceLocationValue(in *GoSourceLocation) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkGoSourceLocationGoSourceLocationValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkGoSourceLocationGoSourceLocationValue checks one generated value on the active path.
+func checkGoSourceLocationGoSourceLocationValue(in *GoSourceLocation, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.File)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "file", false))
+		}
+	}
+	return nil
+}
+
+// checkGoSourceReferenceValue checks text and cycles before conversion.
+func checkGoSourceReferenceValue(in *GoSourceReference) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkGoSourceReferenceGoSourceReferenceValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkGoSourceReferenceGoSourceReferenceValue checks one generated value on the active path.
+func checkGoSourceReferenceGoSourceReferenceValue(in *GoSourceReference, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if err := checkGoSourceLocationGoSourceLocationValue(in.Use, generatedJSONChildPath(field, "use", false), active); err != nil {
+			return err
+		}
+		if err := checkGoSourceLocationGoSourceLocationValue(in.Definition, generatedJSONChildPath(field, "definition", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkGoSourceSymbolValue checks text and cycles before conversion.
+func checkGoSourceSymbolValue(in *GoSourceSymbol) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkGoSourceSymbolGoSourceSymbolValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkGoSourceSymbolGoSourceSymbolValue checks one generated value on the active path.
+func checkGoSourceSymbolGoSourceSymbolValue(in *GoSourceSymbol, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+		if !utf8.ValidString(string(in.Kind)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "kind", false))
+		}
+		if err := checkGoSourceLocationGoSourceLocationValue(in.Definition, generatedJSONChildPath(field, "definition", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkGoaMethodSourceValue checks text and cycles before conversion.
+func checkGoaMethodSourceValue(in *GoaMethodSource) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkGoaMethodSourceGoaMethodSourceValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkGoaMethodSourceGoaMethodSourceValue checks one generated value on the active path.
+func checkGoaMethodSourceGoaMethodSourceValue(in *GoaMethodSource, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+		if err := checkGoSourceLocationGoSourceLocationValue(in.Definition, generatedJSONChildPath(field, "definition", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkGoaServiceSourceValue checks text and cycles before conversion.
+func checkGoaServiceSourceValue(in *GoaServiceSource) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkGoaServiceSourceGoaServiceSourceValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkGoaServiceSourceGoaServiceSourceValue checks one generated value on the active path.
+func checkGoaServiceSourceGoaServiceSourceValue(in *GoaServiceSource, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+		if err := checkGoSourceLocationGoSourceLocationValue(in.Definition, generatedJSONChildPath(field, "definition", false), active); err != nil {
+			return err
+		}
+		for index1, item1 := range in.Methods {
+			_ = index1
+			_ = item1
+			if err := checkGoaMethodSourceGoaMethodSourceValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "methods", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkGoaTypeSourceValue checks text and cycles before conversion.
+func checkGoaTypeSourceValue(in *GoaTypeSource) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkGoaTypeSourceGoaTypeSourceValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkGoaTypeSourceGoaTypeSourceValue checks one generated value on the active path.
+func checkGoaTypeSourceGoaTypeSourceValue(in *GoaTypeSource, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Name)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "name", false))
+		}
+		if !utf8.ValidString(string(in.Kind)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "kind", false))
+		}
+		if err := checkGoSourceLocationGoSourceLocationValue(in.Definition, generatedJSONChildPath(field, "definition", false), active); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // checkHandOverModelSettingsPayloadValue checks text and cycles before conversion.
 func checkHandOverModelSettingsPayloadValue(in *HandOverModelSettingsPayload) error {
 	if in == nil {
@@ -113514,6 +116419,153 @@ func checkStudioSnapshotTraceStepCueValue(in *TraceStepCue, field string, active
 		if in.ValueSummary != nil {
 			if !utf8.ValidString(string(*in.ValueSummary)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "value_summary", false))
+			}
+		}
+	}
+	return nil
+}
+
+// checkStudioSourceIndexValue checks text and cycles before conversion.
+func checkStudioSourceIndexValue(in *StudioSourceIndex) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioSourceIndexStudioSourceIndexValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioSourceIndexStudioSourceIndexValue checks one generated value on the active path.
+func checkStudioSourceIndexStudioSourceIndexValue(in *StudioSourceIndex, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.Symbols {
+			_ = index1
+			_ = item1
+			if err := checkGoSourceSymbolGoSourceSymbolValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "symbols", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.References {
+			_ = index1
+			_ = item1
+			if err := checkGoSourceReferenceGoSourceReferenceValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "references", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Services {
+			_ = index1
+			_ = item1
+			if err := checkGoaServiceSourceGoaServiceSourceValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "services", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		for index1, item1 := range in.Types {
+			_ = index1
+			_ = item1
+			if err := checkGoaTypeSourceGoaTypeSourceValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "types", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Target.AsRevision(); ok {
+			_ = branch1
+			if err := checkStudioSourceIndexStudioSourceRevisionValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "target", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Target.AsHeadCommit(); ok {
+			_ = branch1
+			if err := checkStudioSourceIndexStudioSourceTargetHeadCommitValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "target", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkStudioSourceIndexStudioSourceRevisionValue checks one generated value on the active path.
+func checkStudioSourceIndexStudioSourceRevisionValue(in *StudioSourceRevision, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.ChangeID)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+		}
+		if !utf8.ValidString(string(in.RequestRevision)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+		}
+	}
+	return nil
+}
+
+// checkStudioSourceIndexStudioSourceTargetHeadCommitValue checks one generated value on the active path.
+func checkStudioSourceIndexStudioSourceTargetHeadCommitValue(in StudioSourceTargetBranchHeadCommit, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
+// checkStudioSourceRevisionValue checks text and cycles before conversion.
+func checkStudioSourceRevisionValue(in *StudioSourceRevision) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioSourceIndexStudioSourceRevisionValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioSourceSelectionValue checks text and cycles before conversion.
+func checkStudioSourceSelectionValue(in *StudioSourceSelection) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkStudioSourceSelectionStudioSourceSelectionValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkStudioSourceSelectionStudioSourceSelectionValue checks one generated value on the active path.
+func checkStudioSourceSelectionStudioSourceSelectionValue(in *StudioSourceSelection, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if branch1, ok := in.Target.AsRevision(); ok {
+			_ = branch1
+			if err := checkStudioSourceIndexStudioSourceRevisionValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "target", false), "value", false), active); err != nil {
+				return err
+			}
+		}
+		if branch1, ok := in.Target.AsHeadCommit(); ok {
+			_ = branch1
+			if err := checkStudioSourceIndexStudioSourceTargetHeadCommitValue(branch1, generatedJSONChildPath(generatedJSONChildPath(field, "target", false), "value", false), active); err != nil {
+				return err
 			}
 		}
 	}

@@ -119,6 +119,7 @@ var operationRoles = map[string][]CallerKind{
 	"report_tests_finished":   {CallerTestWriter},
 	"decline_revision":        {CallerUser},
 	"get_studio_snapshot":     {CallerUser, CallerGuide, CallerSkeptic, CallerBuilder},
+	"get_studio_source_index": {CallerUser},
 	"submit_design_update":    {CallerUser},
 	"open_design_document":    {CallerUser},
 	"cancel_design_update":    {CallerUser},
@@ -274,6 +275,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.ReportTestsFinished = wrap("report_tests_finished", e.ReportTestsFinished)
 	e.DeclineRevision = wrap("decline_revision", e.DeclineRevision)
 	e.GetStudioSnapshot = wrap("get_studio_snapshot", e.GetStudioSnapshot)
+	e.GetStudioSourceIndex = wrap("get_studio_source_index", e.GetStudioSourceIndex)
 	e.SubmitDesignUpdate = wrap("submit_design_update", e.SubmitDesignUpdate)
 	e.OpenDesignDocument = wrap("open_design_document", e.OpenDesignDocument)
 	e.CancelDesignUpdate = wrap("cancel_design_update", e.CancelDesignUpdate)

@@ -20,6 +20,7 @@ interface DesignDiagramProps extends Pick<ModelViewerProps,
   headerControls?: React.ReactNode;
   snapshot: Pick<StudioSnapshot, "model_json" | "service_contracts" | "subject_kind" | "change_id" | "request_revision">;
   exportAgreed?: AgreedDiagramExport;
+  showSource?: boolean;
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   selection?: { key?: string; onChange: (key?: string) => void };
@@ -223,7 +224,7 @@ function FittedDiagram({
             }} />
         </div>
         {!embedded && hasSelection ? (
-          <DiagramSelection floating itemKey={selectedKey} record={record} service={service} contracts={snapshot.service_contracts}
+          <DiagramSelection floating itemKey={selectedKey} record={record} service={service} contracts={snapshot.service_contracts} showSource={props.showSource}
             address={address} onNavigate={onNavigate} onClear={() => select(undefined)} />
         ) : null}
       </div>
@@ -231,7 +232,7 @@ function FittedDiagram({
       {(compact || sequence) && smallNames && !hasSelection ? <p className="model-scale-hint">Zoom or select to read names</p> : null}
       {exportError === null ? null : <p role="alert">{exportError}</p>}
       {embedded && hasSelection ? (
-        <DiagramSelection floating={false} itemKey={selectedKey} record={record} service={service} contracts={snapshot.service_contracts}
+        <DiagramSelection floating={false} itemKey={selectedKey} record={record} service={service} contracts={snapshot.service_contracts} showSource={props.showSource}
           address={address} onNavigate={onNavigate} onClear={() => select(undefined)} />
       ) : null}
     </figure>
@@ -281,12 +282,13 @@ function DiagramLegend({ legend, embedded }: { legend: LegendData; embedded: boo
 }
 
 // DiagramSelection shows the same evaluated facts while keeping the diagram in view.
-function DiagramSelection({ floating, itemKey, record, service, contracts, address, onNavigate, onClear }: {
+function DiagramSelection({ floating, itemKey, record, service, contracts, showSource, address, onNavigate, onClear }: {
   floating: boolean;
   itemKey: string;
   record: ReturnType<typeof selectionRecord>;
   service: StudioSnapshot["service_contracts"][number] | undefined;
   contracts: StudioSnapshot["service_contracts"];
+  showSource?: boolean;
   address: DesignDiagramProps["address"];
   onNavigate: DesignDiagramProps["onNavigate"];
   onClear: () => void;
@@ -303,7 +305,13 @@ function DiagramSelection({ floating, itemKey, record, service, contracts, addre
     {record?.technology === undefined ? null : <p>{record.technology}</p>}
     {description === undefined ? null : <p>{description}</p>}
     {service === undefined ? null : (
-      <WorkspaceLink address={address({ kind: "contracts", serviceKey: service.service_key })} onNavigate={onNavigate}>Open in Contracts</WorkspaceLink>
+      <div className="workspace-actions">
+        <WorkspaceLink address={address({ kind: "contracts", serviceKey: service.service_key })} onNavigate={onNavigate}>Open in Contracts</WorkspaceLink>
+        {!showSource ? null : (
+          <WorkspaceLink address={address({ kind: "source", declaration: { service: service.service_key } })}
+            onNavigate={onNavigate}>Source</WorkspaceLink>
+        )}
+      </div>
     )}
     {callers.map(({ item, method }) => <WorkspaceLink key={`${item.service_key}/${method.exposure_key}`}
       address={address({ kind: "contracts", serviceKey: item.service_key, exposure: method.exposure_key })}

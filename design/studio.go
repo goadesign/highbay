@@ -705,6 +705,20 @@ func studioMethods() {
 		})
 	})
 
+	Method("get_studio_source_index", func() {
+		Description("Read definitions and references in the authored Go files of the exact design already open in the browser.")
+		Payload(StudioSourceSelection)
+		Result(StudioSourceIndex)
+		Error("not_found", ErrorResult, "The addressed Change Card does not exist.")
+		Error("conflict", ErrorResult, "The saved revision is unavailable or the repository HEAD has moved.")
+		HTTP(func() {
+			POST("/studio/source-index")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
+			Response("conflict", StatusConflict)
+		})
+	})
+
 	Method("answer_decision", func() {
 		Description("Save the person's answer to a Decision on the revision they read. A choice that needs design work enters Design updates in the same order as document edits. A choice with no structural change can confirm immediately on a proposal. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes.")
 		Payload(AnswerDecisionPayload)

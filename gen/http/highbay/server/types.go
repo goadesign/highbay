@@ -525,6 +525,13 @@ type RestoreSetAsideChangeRequestBody struct {
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 }
 
+// GetStudioSourceIndexRequestBody is the type of the "highbay" service
+// "get_studio_source_index" endpoint HTTP request body.
+type GetStudioSourceIndexRequestBody struct {
+	// Select one saved request revision or the current committed repository design.
+	Target *StudioSourceTargetRequestBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
 // AnswerDecisionRequestBody is the type of the "highbay" service
 // "answer_decision" endpoint HTTP request body.
 type AnswerDecisionRequestBody struct {
@@ -2983,6 +2990,21 @@ type GetStudioSnapshotResponseBody struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*StudioChangeResponseBody `form:"changes" json:"changes" xml:"changes"`
+}
+
+// GetStudioSourceIndexResponseBody is the type of the "highbay" service
+// "get_studio_source_index" endpoint HTTP response body.
+type GetStudioSourceIndexResponseBody struct {
+	// Outline of top-level Go declarations and methods in physical source order.
+	Symbols []*GoSourceSymbolResponseBody `form:"symbols" json:"symbols" xml:"symbols"`
+	// Identifiers whose definitions are in the same design.
+	References []*GoSourceReferenceResponseBody `form:"references" json:"references" xml:"references"`
+	// Goa service and method calls recognized in the design.
+	Services []*GoaServiceSourceResponseBody `form:"services" json:"services" xml:"services"`
+	// Goa named type and result declaration calls recognized in the design.
+	Types []*GoaTypeSourceResponseBody `form:"types" json:"types" xml:"types"`
+	// Select one saved request revision or the current committed repository design.
+	Target StudioSourceTargetResponseBody `form:"target" json:"target" xml:"target"`
 }
 
 // AnswerDecisionResponseBody is the type of the "highbay" service
@@ -10090,6 +10112,63 @@ type GetStudioSnapshotForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// GetStudioSourceIndexNotFoundResponseBody is the type of the "highbay"
+// service "get_studio_source_index" endpoint HTTP response body for the
+// "not_found" error.
+type GetStudioSourceIndexNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetStudioSourceIndexConflictResponseBody is the type of the "highbay"
+// service "get_studio_source_index" endpoint HTTP response body for the
+// "conflict" error.
+type GetStudioSourceIndexConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// GetStudioSourceIndexForbiddenResponseBody is the type of the "highbay"
+// service "get_studio_source_index" endpoint HTTP response body for the
+// "forbidden" error.
+type GetStudioSourceIndexForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // AnswerDecisionNotFoundResponseBody is the type of the "highbay" service
 // "answer_decision" endpoint HTTP response body for the "not_found" error.
 type AnswerDecisionNotFoundResponseBody struct {
@@ -13984,6 +14063,72 @@ type StudioDesignDocRefResponseBody struct {
 	Target string `form:"target" json:"target" xml:"target"`
 }
 
+// GoSourceSymbolResponseBody is used to define fields on response body types.
+type GoSourceSymbolResponseBody struct {
+	// Name of the declared Go identifier.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Kind of the declared Go identifier.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// Position of the declared name.
+	Definition *GoSourceLocationResponseBody `form:"definition" json:"definition" xml:"definition"`
+}
+
+// GoSourceLocationResponseBody is used to define fields on response body types.
+type GoSourceLocationResponseBody struct {
+	// Repository-relative design file containing the position.
+	File string `form:"file" json:"file" xml:"file"`
+	// One-based physical line in the original source.
+	Line int `form:"line" json:"line" xml:"line"`
+	// One-based UTF-8 byte column in the original source line.
+	Column int `form:"column" json:"column" xml:"column"`
+}
+
+// GoSourceReferenceResponseBody is used to define fields on response body
+// types.
+type GoSourceReferenceResponseBody struct {
+	// Position of the referenced name.
+	Use *GoSourceLocationResponseBody `form:"use" json:"use" xml:"use"`
+	// Position of the declaration that name refers to.
+	Definition *GoSourceLocationResponseBody `form:"definition" json:"definition" xml:"definition"`
+}
+
+// GoaServiceSourceResponseBody is used to define fields on response body types.
+type GoaServiceSourceResponseBody struct {
+	// Service name declared by the Goa design.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Position of the Service call.
+	Definition *GoSourceLocationResponseBody `form:"definition" json:"definition" xml:"definition"`
+	// Method declarations within the service, in source order.
+	Methods []*GoaMethodSourceResponseBody `form:"methods" json:"methods" xml:"methods"`
+}
+
+// GoaMethodSourceResponseBody is used to define fields on response body types.
+type GoaMethodSourceResponseBody struct {
+	// Method name declared by the Goa design.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Position of the Method call.
+	Definition *GoSourceLocationResponseBody `form:"definition" json:"definition" xml:"definition"`
+}
+
+// GoaTypeSourceResponseBody is used to define fields on response body types.
+type GoaTypeSourceResponseBody struct {
+	// First argument of the Goa Type or ResultType call.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Goa DSL call that declared the name.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// Position of the Type or ResultType call.
+	Definition *GoSourceLocationResponseBody `form:"definition" json:"definition" xml:"definition"`
+}
+
+// StudioSourceRevisionResponseBody is used to define fields on response body
+// types.
+type StudioSourceRevisionResponseBody struct {
+	// Change Card that owns the saved Go files.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact saved revision displayed in the workspace.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
 // DesignUpdateAssignmentIdleResponseBody is used to define fields on response
 // body types.
 type DesignUpdateAssignmentIdleResponseBody struct {
@@ -14359,6 +14504,15 @@ type BuildWaitingAgreementRequestBody struct {
 type AgreementPlacementCurrentTargetRequestBody struct {
 	// Newest accepted target whose membership the owner saw.
 	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+}
+
+// StudioSourceRevisionRequestBody is used to define fields on request body
+// types.
+type StudioSourceRevisionRequestBody struct {
+	// Change Card that owns the saved Go files.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact saved revision displayed in the workspace.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 }
 
 // ReportedSkepticFindingRequestBody is used to define fields on request body
@@ -19919,6 +20073,316 @@ func (u *RunTestCoverageEvidenceResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(RunTestCoverageEvidenceResponseBodyKindRecorded),
 			string(RunTestCoverageEvidenceResponseBodyKindNotRecorded),
+		})
+	}
+	return nil
+}
+
+// StudioSourceTargetRequestBody holds exactly one of its branch values.
+type StudioSourceTargetRequestBody struct {
+	kind       StudioSourceTargetRequestBodyKind
+	revision   *StudioSourceRevisionRequestBody
+	headCommit string
+}
+
+// StudioSourceTargetRequestBodyKind records which StudioSourceTargetRequestBody branch is selected.
+type StudioSourceTargetRequestBodyKind string
+
+const (
+	// StudioSourceTargetRequestBodyKindRevision identifies the revision branch.
+	StudioSourceTargetRequestBodyKindRevision StudioSourceTargetRequestBodyKind = "revision"
+	// StudioSourceTargetRequestBodyKindHeadCommit identifies the head_commit branch.
+	StudioSourceTargetRequestBodyKindHeadCommit StudioSourceTargetRequestBodyKind = "head_commit"
+)
+
+// Kind returns the selected branch.
+func (u StudioSourceTargetRequestBody) Kind() StudioSourceTargetRequestBodyKind {
+	return u.kind
+}
+
+// NewStudioSourceTargetRequestBodyRevision constructs StudioSourceTargetRequestBody with the revision branch set.
+func NewStudioSourceTargetRequestBodyRevision(v *StudioSourceRevisionRequestBody) StudioSourceTargetRequestBody {
+	return StudioSourceTargetRequestBody{
+		kind:     StudioSourceTargetRequestBodyKindRevision,
+		revision: v,
+	}
+}
+
+// AsRevision returns the value when the revision branch is selected.
+func (u StudioSourceTargetRequestBody) AsRevision() (_ *StudioSourceRevisionRequestBody, ok bool) {
+	if u.kind != StudioSourceTargetRequestBodyKindRevision {
+		return
+	}
+	return u.revision, true
+}
+
+// SetRevision selects the revision branch and stores v.
+func (u *StudioSourceTargetRequestBody) SetRevision(v *StudioSourceRevisionRequestBody) {
+	*u = StudioSourceTargetRequestBody{
+		kind:     StudioSourceTargetRequestBodyKindRevision,
+		revision: v,
+	}
+}
+
+// NewStudioSourceTargetRequestBodyHeadCommit constructs StudioSourceTargetRequestBody with the head_commit branch set.
+func NewStudioSourceTargetRequestBodyHeadCommit(v string) StudioSourceTargetRequestBody {
+	return StudioSourceTargetRequestBody{
+		kind:       StudioSourceTargetRequestBodyKindHeadCommit,
+		headCommit: v,
+	}
+}
+
+// AsHeadCommit returns the value when the head_commit branch is selected.
+func (u StudioSourceTargetRequestBody) AsHeadCommit() (_ string, ok bool) {
+	if u.kind != StudioSourceTargetRequestBodyKindHeadCommit {
+		return
+	}
+	return u.headCommit, true
+}
+
+// SetHeadCommit selects the head_commit branch and stores v.
+func (u *StudioSourceTargetRequestBody) SetHeadCommit(v string) {
+	*u = StudioSourceTargetRequestBody{
+		kind:       StudioSourceTargetRequestBodyKindHeadCommit,
+		headCommit: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StudioSourceTargetRequestBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StudioSourceTargetRequestBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(StudioSourceTargetRequestBodyKindRevision),
+			string(StudioSourceTargetRequestBodyKindHeadCommit),
+		})
+	case StudioSourceTargetRequestBodyKindRevision:
+		if u.revision == nil {
+			return nil, goa.MissingFieldError("value", "StudioSourceTargetRequestBody")
+		}
+		return u.revision, nil
+	case StudioSourceTargetRequestBodyKindHeadCommit:
+		return u.headCommit, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(StudioSourceTargetRequestBodyKindRevision),
+			string(StudioSourceTargetRequestBodyKindHeadCommit),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StudioSourceTargetRequestBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StudioSourceTargetRequestBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StudioSourceTargetRequestBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StudioSourceTargetRequestBodyKindRevision):
+		var v *StudioSourceRevisionRequestBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevision(v)
+	case string(StudioSourceTargetRequestBodyKindHeadCommit):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetHeadCommit(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "StudioSourceTargetRequestBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(StudioSourceTargetRequestBodyKindRevision),
+			string(StudioSourceTargetRequestBodyKindHeadCommit),
+		})
+	}
+	return nil
+}
+
+// StudioSourceTargetResponseBody holds exactly one of its branch values.
+type StudioSourceTargetResponseBody struct {
+	kind       StudioSourceTargetResponseBodyKind
+	revision   *StudioSourceRevisionResponseBody
+	headCommit string
+}
+
+// StudioSourceTargetResponseBodyKind records which StudioSourceTargetResponseBody branch is selected.
+type StudioSourceTargetResponseBodyKind string
+
+const (
+	// StudioSourceTargetResponseBodyKindRevision identifies the revision branch.
+	StudioSourceTargetResponseBodyKindRevision StudioSourceTargetResponseBodyKind = "revision"
+	// StudioSourceTargetResponseBodyKindHeadCommit identifies the head_commit branch.
+	StudioSourceTargetResponseBodyKindHeadCommit StudioSourceTargetResponseBodyKind = "head_commit"
+)
+
+// Kind returns the selected branch.
+func (u StudioSourceTargetResponseBody) Kind() StudioSourceTargetResponseBodyKind {
+	return u.kind
+}
+
+// NewStudioSourceTargetResponseBodyRevision constructs StudioSourceTargetResponseBody with the revision branch set.
+func NewStudioSourceTargetResponseBodyRevision(v *StudioSourceRevisionResponseBody) StudioSourceTargetResponseBody {
+	return StudioSourceTargetResponseBody{
+		kind:     StudioSourceTargetResponseBodyKindRevision,
+		revision: v,
+	}
+}
+
+// AsRevision returns the value when the revision branch is selected.
+func (u StudioSourceTargetResponseBody) AsRevision() (_ *StudioSourceRevisionResponseBody, ok bool) {
+	if u.kind != StudioSourceTargetResponseBodyKindRevision {
+		return
+	}
+	return u.revision, true
+}
+
+// SetRevision selects the revision branch and stores v.
+func (u *StudioSourceTargetResponseBody) SetRevision(v *StudioSourceRevisionResponseBody) {
+	*u = StudioSourceTargetResponseBody{
+		kind:     StudioSourceTargetResponseBodyKindRevision,
+		revision: v,
+	}
+}
+
+// NewStudioSourceTargetResponseBodyHeadCommit constructs StudioSourceTargetResponseBody with the head_commit branch set.
+func NewStudioSourceTargetResponseBodyHeadCommit(v string) StudioSourceTargetResponseBody {
+	return StudioSourceTargetResponseBody{
+		kind:       StudioSourceTargetResponseBodyKindHeadCommit,
+		headCommit: v,
+	}
+}
+
+// AsHeadCommit returns the value when the head_commit branch is selected.
+func (u StudioSourceTargetResponseBody) AsHeadCommit() (_ string, ok bool) {
+	if u.kind != StudioSourceTargetResponseBodyKindHeadCommit {
+		return
+	}
+	return u.headCommit, true
+}
+
+// SetHeadCommit selects the head_commit branch and stores v.
+func (u *StudioSourceTargetResponseBody) SetHeadCommit(v string) {
+	*u = StudioSourceTargetResponseBody{
+		kind:       StudioSourceTargetResponseBodyKindHeadCommit,
+		headCommit: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StudioSourceTargetResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StudioSourceTargetResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(StudioSourceTargetResponseBodyKindRevision),
+			string(StudioSourceTargetResponseBodyKindHeadCommit),
+		})
+	case StudioSourceTargetResponseBodyKindRevision:
+		if u.revision == nil {
+			return nil, goa.MissingFieldError("value", "StudioSourceTargetResponseBody")
+		}
+		return u.revision, nil
+	case StudioSourceTargetResponseBodyKindHeadCommit:
+		return u.headCommit, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(StudioSourceTargetResponseBodyKindRevision),
+			string(StudioSourceTargetResponseBodyKindHeadCommit),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StudioSourceTargetResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StudioSourceTargetResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StudioSourceTargetResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StudioSourceTargetResponseBodyKindRevision):
+		var v *StudioSourceRevisionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevision(v)
+	case string(StudioSourceTargetResponseBodyKindHeadCommit):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetHeadCommit(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "StudioSourceTargetResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(StudioSourceTargetResponseBodyKindRevision),
+			string(StudioSourceTargetResponseBodyKindHeadCommit),
 		})
 	}
 	return nil
@@ -25750,6 +26214,81 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		}
 	} else {
 		body.Changes = []*StudioChangeResponseBody{}
+	}
+	return body
+}
+
+// NewGetStudioSourceIndexResponseBody builds the HTTP response body from the
+// result of the "get_studio_source_index" endpoint of the "highbay" service.
+func NewGetStudioSourceIndexResponseBody(res *highbay.StudioSourceIndex) *GetStudioSourceIndexResponseBody {
+	body := &GetStudioSourceIndexResponseBody{}
+	if res.Symbols != nil {
+		body.Symbols = make([]*GoSourceSymbolResponseBody, len(res.Symbols))
+		for i, val := range res.Symbols {
+			if val == nil {
+				body.Symbols[i] = nil
+				continue
+			}
+			body.Symbols[i] = marshalHighbayGoSourceSymbolToGoSourceSymbolResponseBody(val)
+		}
+	} else {
+		body.Symbols = []*GoSourceSymbolResponseBody{}
+	}
+	if res.References != nil {
+		body.References = make([]*GoSourceReferenceResponseBody, len(res.References))
+		for i, val := range res.References {
+			if val == nil {
+				body.References[i] = nil
+				continue
+			}
+			body.References[i] = marshalHighbayGoSourceReferenceToGoSourceReferenceResponseBody(val)
+		}
+	} else {
+		body.References = []*GoSourceReferenceResponseBody{}
+	}
+	if res.Services != nil {
+		body.Services = make([]*GoaServiceSourceResponseBody, len(res.Services))
+		for i, val := range res.Services {
+			if val == nil {
+				body.Services[i] = nil
+				continue
+			}
+			body.Services[i] = marshalHighbayGoaServiceSourceToGoaServiceSourceResponseBody(val)
+		}
+	} else {
+		body.Services = []*GoaServiceSourceResponseBody{}
+	}
+	if res.Types != nil {
+		body.Types = make([]*GoaTypeSourceResponseBody, len(res.Types))
+		for i, val := range res.Types {
+			if val == nil {
+				body.Types[i] = nil
+				continue
+			}
+			body.Types[i] = marshalHighbayGoaTypeSourceToGoaTypeSourceResponseBody(val)
+		}
+	} else {
+		body.Types = []*GoaTypeSourceResponseBody{}
+	}
+	if res.Target.Kind() != "" {
+		switch string(res.Target.Kind()) {
+		case "revision":
+			actual, _ := res.Target.AsRevision()
+			var obj *StudioSourceRevisionResponseBody
+			if actual != nil {
+				obj = marshalHighbayStudioSourceRevisionToStudioSourceRevisionResponseBody(actual)
+			}
+			u := body.Target
+			u.SetRevision((*StudioSourceRevisionResponseBody)(obj))
+			body.Target = u
+		case "head_commit":
+			actual, _ := res.Target.AsHeadCommit()
+			obj := string(actual)
+
+			u := body.Target
+			u.SetHeadCommit((string)(obj))
+			body.Target = u
+		}
 	}
 	return body
 }
@@ -32057,6 +32596,51 @@ func NewGetStudioSnapshotForbiddenResponseBody(res *goa.ServiceError) *GetStudio
 	return body
 }
 
+// NewGetStudioSourceIndexNotFoundResponseBody builds the HTTP response body
+// from the result of the "get_studio_source_index" endpoint of the "highbay"
+// service.
+func NewGetStudioSourceIndexNotFoundResponseBody(res *goa.ServiceError) *GetStudioSourceIndexNotFoundResponseBody {
+	body := &GetStudioSourceIndexNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetStudioSourceIndexConflictResponseBody builds the HTTP response body
+// from the result of the "get_studio_source_index" endpoint of the "highbay"
+// service.
+func NewGetStudioSourceIndexConflictResponseBody(res *goa.ServiceError) *GetStudioSourceIndexConflictResponseBody {
+	body := &GetStudioSourceIndexConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewGetStudioSourceIndexForbiddenResponseBody builds the HTTP response body
+// from the result of the "get_studio_source_index" endpoint of the "highbay"
+// service.
+func NewGetStudioSourceIndexForbiddenResponseBody(res *goa.ServiceError) *GetStudioSourceIndexForbiddenResponseBody {
+	body := &GetStudioSourceIndexForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewAnswerDecisionNotFoundResponseBody builds the HTTP response body from the
 // result of the "answer_decision" endpoint of the "highbay" service.
 func NewAnswerDecisionNotFoundResponseBody(res *goa.ServiceError) *AnswerDecisionNotFoundResponseBody {
@@ -33938,6 +34522,32 @@ func NewGetStudioSnapshotPayload(changeID *string, requestRevision *string) *hig
 	return v
 }
 
+// NewGetStudioSourceIndexStudioSourceSelection builds a highbay service
+// get_studio_source_index endpoint payload.
+func NewGetStudioSourceIndexStudioSourceSelection(body *GetStudioSourceIndexRequestBody) *highbay.StudioSourceSelection {
+	v := &highbay.StudioSourceSelection{}
+	switch string(body.Target.Kind()) {
+	case "revision":
+		actual, _ := body.Target.AsRevision()
+		var obj *highbay.StudioSourceRevision
+		if actual != nil {
+			obj = unmarshalStudioSourceRevisionRequestBodyToHighbayStudioSourceRevision(actual)
+		}
+		u := v.Target
+		u.SetRevision((*highbay.StudioSourceRevision)(obj))
+		v.Target = u
+	case "head_commit":
+		actual, _ := body.Target.AsHeadCommit()
+		obj := highbay.StudioSourceTargetBranchHeadCommit(actual)
+
+		u := v.Target
+		u.SetHeadCommit((highbay.StudioSourceTargetBranchHeadCommit)(obj))
+		v.Target = u
+	}
+
+	return v
+}
+
 // NewAnswerDecisionPayload builds a highbay service answer_decision endpoint
 // payload.
 func NewAnswerDecisionPayload(body *AnswerDecisionRequestBody, changeID string) *highbay.AnswerDecisionPayload {
@@ -35197,6 +35807,35 @@ func ValidateRestoreSetAsideChangeRequestBody(body *RestoreSetAsideChangeRequest
 	}
 	if body.RequestRevision != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// ValidateGetStudioSourceIndexRequestBody runs the validations defined on
+// GetStudioSourceIndexRequestBody
+func ValidateGetStudioSourceIndexRequestBody(body *GetStudioSourceIndexRequestBody) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if body.Target != nil {
+
+		if err2 := body.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Target.Kind()) {
+			case "revision":
+				actual, _ := body.Target.AsRevision()
+				if actual != nil {
+					if err2 := validateStudioSourceRevisionRequestBody(actual, "body.target.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "head_commit":
+				actual, _ := body.Target.AsHeadCommit()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.target.value", actual, "^[0-9a-f]{40}([0-9a-f]{24})?$"))
+			}
+		}
+
 	}
 	return
 }
@@ -37061,6 +37700,46 @@ func validateAgreementPlacementCurrentTargetRequestBody(body *AgreementPlacement
 	}
 	if body.TargetID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// ValidateStudioSourceRevisionRequestBody runs the validations defined on
+// StudioSourceRevision
+func ValidateStudioSourceRevisionRequestBody(body *StudioSourceRevisionRequestBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
+// validateStudioSourceRevisionRequestBody checks StudioSourceRevision and
+// reports errors using the path supplied by its caller
+func validateStudioSourceRevisionRequestBody(body *StudioSourceRevisionRequestBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
 	}
 	return
 }

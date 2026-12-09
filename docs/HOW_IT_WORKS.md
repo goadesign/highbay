@@ -154,6 +154,15 @@ Select **Where the Architect looked** to read any source notes the Architect
 saved privately with the change. A source may document a contract for a
 specific version. Deployment requires its own evidence.
 
+### Reading Goa source
+
+Open **Goa source** to inspect the design's saved Go files. Choose a file, jump
+to a declaration from its outline, or follow a name to its definition. **Find
+in source** searches across the design files. Press Command+K or Ctrl+K to open
+it from the source view. **Source** in Contracts or on a selected Architecture
+service opens the matching declaration in the design you were reading. Open a
+saved revision to read the files as they were at that revision.
+
 ### Editing the design document
 
 Open **Design doc** on the current proposal. Use the pencil beside a paragraph

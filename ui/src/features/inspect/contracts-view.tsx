@@ -85,8 +85,13 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
   const activePicker = mobileContracts.some((contract) => contract.value === selectedService);
   const mobileMethods = matchingServices.find((entry) => entry.service === service)?.methods ?? [];
   const selectedMethod = mobileMethods.some((item) => item === method) ? method?.exposure_key ?? "" : "";
-  const actions = service === undefined || (service.doc_file === undefined && onAsk === undefined) ? null : (
+  const hasSource = Object.keys(snapshot.design_docs.source_files).some((file) => file.endsWith(".go"));
+  const actions = service === undefined || (!hasSource && service.doc_file === undefined && onAsk === undefined) ? null : (
     <div className="ct-doc">
+      {!hasSource ? null : (
+        <WorkspaceLink address={address({ kind: "source", declaration: { service: service.service_key, method: method?.name } })}
+          onNavigate={onNavigate}>Source</WorkspaceLink>
+      )}
       {service.doc_file === undefined ? null : (
         <WorkspaceLink address={address({ kind: "document", file: service.doc_file })} onNavigate={onNavigate}>
           Read in Design doc

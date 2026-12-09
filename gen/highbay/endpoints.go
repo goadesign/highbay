@@ -111,6 +111,7 @@ type Endpoints struct {
 	RunChecksAgain              goa.Endpoint
 	ReviewVerification          goa.Endpoint
 	GetStudioSnapshot           goa.Endpoint
+	GetStudioSourceIndex        goa.Endpoint
 	AnswerDecision              goa.Endpoint
 	ExportAgreedDesignView      goa.Endpoint
 	SubmitDesignReview          goa.Endpoint
@@ -236,6 +237,7 @@ func NewEndpoints(s Service) *Endpoints {
 		RunChecksAgain:              NewRunChecksAgainEndpoint(s),
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
+		GetStudioSourceIndex:        NewGetStudioSourceIndexEndpoint(s),
 		AnswerDecision:              NewAnswerDecisionEndpoint(s),
 		ExportAgreedDesignView:      NewExportAgreedDesignViewEndpoint(s),
 		SubmitDesignReview:          NewSubmitDesignReviewEndpoint(s),
@@ -351,6 +353,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.RunChecksAgain = m(e.RunChecksAgain)
 	e.ReviewVerification = m(e.ReviewVerification)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
+	e.GetStudioSourceIndex = m(e.GetStudioSourceIndex)
 	e.AnswerDecision = m(e.AnswerDecision)
 	e.ExportAgreedDesignView = m(e.ExportAgreedDesignView)
 	e.SubmitDesignReview = m(e.SubmitDesignReview)
@@ -1207,6 +1210,15 @@ func NewGetStudioSnapshotEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*GetStudioSnapshotPayload)
 		return s.GetStudioSnapshot(ctx, p)
+	}
+}
+
+// NewGetStudioSourceIndexEndpoint returns an endpoint function that calls the
+// method "get_studio_source_index" of service "highbay".
+func NewGetStudioSourceIndexEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StudioSourceSelection)
+		return s.GetStudioSourceIndex(ctx, p)
 	}
 }
 

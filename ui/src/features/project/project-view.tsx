@@ -90,6 +90,7 @@ const mergedDesign: { label: string; view: DesignPosition }[] = [
   { label: "All flows", view: { kind: "overview" } },
   { label: "Architecture", view: { kind: "architecture" } },
   { label: "Contracts", view: { kind: "contracts" } },
+  { label: "Goa source", view: { kind: "source" } },
   { label: "Design doc", view: { kind: "document" } },
 ];
 

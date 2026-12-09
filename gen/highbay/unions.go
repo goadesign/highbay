@@ -5177,6 +5177,161 @@ func (u *RunTestCoverageEvidence) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// StudioSourceTarget holds exactly one of its branch values.
+type StudioSourceTarget struct {
+	kind       StudioSourceTargetKind
+	revision   *StudioSourceRevision
+	headCommit StudioSourceTargetBranchHeadCommit
+}
+
+// StudioSourceTargetKind records which StudioSourceTarget branch is selected.
+type StudioSourceTargetKind string
+
+const (
+	// StudioSourceTargetKindRevision identifies the revision branch.
+	StudioSourceTargetKindRevision StudioSourceTargetKind = "revision"
+	// StudioSourceTargetKindHeadCommit identifies the head_commit branch.
+	StudioSourceTargetKindHeadCommit StudioSourceTargetKind = "head_commit"
+)
+
+// Kind returns the selected branch.
+func (u StudioSourceTarget) Kind() StudioSourceTargetKind {
+	return u.kind
+}
+
+// NewStudioSourceTargetRevision constructs StudioSourceTarget with the revision branch set.
+func NewStudioSourceTargetRevision(v *StudioSourceRevision) StudioSourceTarget {
+	return StudioSourceTarget{
+		kind:     StudioSourceTargetKindRevision,
+		revision: v,
+	}
+}
+
+// AsRevision returns the value when the revision branch is selected.
+func (u StudioSourceTarget) AsRevision() (_ *StudioSourceRevision, ok bool) {
+	if u.kind != StudioSourceTargetKindRevision {
+		return
+	}
+	return u.revision, true
+}
+
+// SetRevision selects the revision branch and stores v.
+func (u *StudioSourceTarget) SetRevision(v *StudioSourceRevision) {
+	*u = StudioSourceTarget{
+		kind:     StudioSourceTargetKindRevision,
+		revision: v,
+	}
+}
+
+// NewStudioSourceTargetHeadCommit constructs StudioSourceTarget with the head_commit branch set.
+func NewStudioSourceTargetHeadCommit(v StudioSourceTargetBranchHeadCommit) StudioSourceTarget {
+	return StudioSourceTarget{
+		kind:       StudioSourceTargetKindHeadCommit,
+		headCommit: v,
+	}
+}
+
+// AsHeadCommit returns the value when the head_commit branch is selected.
+func (u StudioSourceTarget) AsHeadCommit() (_ StudioSourceTargetBranchHeadCommit, ok bool) {
+	if u.kind != StudioSourceTargetKindHeadCommit {
+		return
+	}
+	return u.headCommit, true
+}
+
+// SetHeadCommit selects the head_commit branch and stores v.
+func (u *StudioSourceTarget) SetHeadCommit(v StudioSourceTargetBranchHeadCommit) {
+	*u = StudioSourceTarget{
+		kind:       StudioSourceTargetKindHeadCommit,
+		headCommit: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u StudioSourceTarget) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u StudioSourceTarget) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(StudioSourceTargetKindRevision),
+			string(StudioSourceTargetKindHeadCommit),
+		})
+	case StudioSourceTargetKindRevision:
+		if u.revision == nil {
+			return nil, goa.MissingFieldError("value", "StudioSourceTarget")
+		}
+		return u.revision, nil
+	case StudioSourceTargetKindHeadCommit:
+		return u.headCommit, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(StudioSourceTargetKindRevision),
+			string(StudioSourceTargetKindHeadCommit),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u StudioSourceTarget) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *StudioSourceTarget) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "StudioSourceTarget")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(StudioSourceTargetKindRevision):
+		var v *StudioSourceRevision
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRevision(v)
+	case string(StudioSourceTargetKindHeadCommit):
+		var v StudioSourceTargetBranchHeadCommit
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetHeadCommit(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "StudioSourceTarget")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(StudioSourceTargetKindRevision),
+			string(StudioSourceTargetKindHeadCommit),
+		})
+	}
+	return nil
+}
+
 // TeamMessageSubject holds exactly one of its branch values.
 type TeamMessageSubject struct {
 	kind                TeamMessageSubjectKind

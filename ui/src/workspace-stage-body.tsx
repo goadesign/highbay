@@ -4,7 +4,7 @@ import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
 import { agreementKey, buildPreparationSteps, buildServices, buildWorkerName } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildChannelActivity, BuildStartRefused, BuildTestFindings, BuildView,
-  ProjectBuildBand, ProjectSetAside, type SetAsideSelection,
+  ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import {
   WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions,
@@ -36,6 +36,7 @@ import type {
   BuildAgreement, ChangeBuild, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
+import type { Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
@@ -44,15 +45,6 @@ import {
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
-
-export interface WorkspaceAgreementItem {
-  id: string;
-  title: string;
-  address: WorkspaceAddress;
-  detail?: string;
-  setAside?: () => void;
-  restore?: () => void;
-}
 
 export interface WorkspaceStageBodyProps {
   projectName: string;
@@ -71,10 +63,10 @@ export interface WorkspaceStageBodyProps {
   building: boolean;
   missingAgreementTitle: boolean;
   agreementRow: (agreement: BuildAgreement) => { id: string; title: string; address: WorkspaceAddress };
-  included: readonly WorkspaceAgreementItem[];
-  waitingAgreements: readonly WorkspaceAgreementItem[];
-  preparingAgreements: readonly WorkspaceAgreementItem[];
-  setAsideAgreements: readonly WorkspaceAgreementItem[];
+  included: readonly BuildAgreementRow[];
+  waitingAgreements: readonly BuildAgreementRow[];
+  preparingAgreements: readonly BuildAgreementRow[];
+  setAsideAgreements: readonly BuildAgreementRow[];
   buildDetails: ChangeBuild["build"] | null;
   buildDesign: { targetID: string; snapshot: StudioSnapshot } | null;
   testFindings: TestFindings | null;
@@ -105,6 +97,7 @@ export interface WorkspaceStageBodyProps {
   onDraftAnswer: (draft: QuestionDraft) => void;
   historyButton: React.ReactNode;
   exportAgreed: AgreedDiagramExport;
+  request: Transport;
   documentDrafts: ReturnType<typeof keepDocumentDrafts>;
   buildLaunchDraft: { revision: string; choices: AgentChoices; skipPermissions: boolean } | null;
   onChangeBuildLaunchChoice: (
@@ -162,7 +155,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
     mergedDesign, verdict, verdictError, verdictActionError, verdictPending, onSelectVerdictSetAside,
     onMergeVerdict, onCheckTargetAgain, selected, subjectError, proposalError, proposalPending,
-    currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed,
+    currentChangeID, questionDraft, unsentAnswer, onDraftAnswer, historyButton, exportAgreed, request,
     documentDrafts, buildLaunchDraft, onChangeBuildLaunchChoice, onChangeBuildLaunchPermissions,
     onAgreeProposal, onUpdateProposal, waking, wakeMessage, startingSavedBrief,
     startSavedBriefMessage, savedServiceChoices, savedStrategyChoices,
@@ -465,6 +458,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   if (address.kind === "project-design") {
     return mergedDesign !== null && subjectError === null ? (
       <InspectView
+        request={request} onRefresh={onRefresh}
         snapshot={mergedDesign}
         position={address.design}
         subject={undefined}
@@ -634,6 +628,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const newerRevision = successor?.request_revision ?? card?.request_revision;
     return (
       <InspectView
+        request={request} onRefresh={onRefresh}
         snapshot={selected.earlierDesign}
         position={position}
         historical
@@ -817,6 +812,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     if (address.proposal?.design !== undefined) {
       return (
         <InspectView
+          request={request} onRefresh={onRefresh}
           snapshot={design.snapshot}
           position={address.proposal.design}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}

@@ -869,6 +869,7 @@ export function bootstrapViewsPage() {
           }}
           historyButton={historyButton}
           exportAgreed={exportAgreed}
+          request={request}
           documentDrafts={documentDrafts}
           buildLaunchDraft={buildLaunchDraft}
           onChangeBuildLaunchChoice={(currentDraft, role, choice) => {

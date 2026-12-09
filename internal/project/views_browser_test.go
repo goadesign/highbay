@@ -48,6 +48,7 @@ type (
 		OpenChangeID     string   `json:"open_change_id,omitempty"`
 		ConfirmBody      string   `json:"confirm_body,omitempty"`
 		BriefGuide       string   `json:"brief_guide,omitempty"`
+		GoaSource        bool     `json:"goa_source,omitempty"`
 		DiagramExport    bool     `json:"diagram_export,omitempty"`
 		AdoptionGuide    string   `json:"adoption_guide,omitempty"`
 		TestRepair       bool     `json:"test_repair,omitempty"`
@@ -69,6 +70,7 @@ type (
 		Reload       reloadFacts             `json:"reload,omitempty"`
 		LinkRecovery linkRecoveryFacts       `json:"link_recovery,omitempty"`
 		Brief        *briefBrowserFacts      `json:"brief,omitempty"`
+		GoaSource    bool                    `json:"goa_source,omitempty"`
 		Diagram      *diagramBrowserFacts    `json:"diagram,omitempty"`
 		Adoption     *adoptionBrowserFacts   `json:"adoption,omitempty"`
 		TestRepair   *testRepairBrowserFacts `json:"test_repair,omitempty"`
@@ -278,9 +280,61 @@ func TestViewsPageInARealBrowser(t *testing.T) {
 	t.Run("session and security", checkViewsSessionInBrowser)
 	t.Run("first brief", checkFirstBriefInBrowser)
 	t.Run("diagram export", checkDiagramExportInBrowser)
+	t.Run("Goa source", checkGoaSourceInBrowser)
 	t.Run("existing repository adoption", checkRepositoryAdoptionInBrowser)
 	t.Run("baseline test repair", checkTestRepairInBrowser)
 	t.Run("migrate first adoption", checkRepositoryMigrationInBrowser)
+}
+
+// checkGoaSourceInBrowser reads a committed project through the normal
+// session, snapshot and source-index routes.
+func checkGoaSourceInBrowser(t *testing.T) {
+	executable := findBrowser(t)
+	node, err := exec.LookPath("node")
+	if err != nil {
+		missingPageTool(t, "node is required to drive the browser through DevTools")
+	}
+	skipWithoutNodeWebSocket(t, node)
+	harness, err := filepath.Abs("../../ui/testing/browser_harness.cjs")
+	require.NoError(t, err)
+
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	files := map[string]string{
+		"go.mod": "module example.com/orders\n\ngo 1.27\n",
+		"design/orders.go": `package design
+
+import . "goa.design/goa/v3/dsl"
+
+var _ = Service("Orders", func() {
+	Method("Lookup", func() {})
+})
+
+func quantity() int { é := defaultQuantity; return é }
+`,
+		"design/quantity.go":   "package design\n\nconst defaultQuantity = 1\n",
+		"docs/design/index.md": "# Orders\n\nRead how [orders are defined](../../design/orders.go).\n",
+	}
+	for name, content := range files {
+		file := filepath.Join(repo, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(file), 0o700))
+		require.NoError(t, os.WriteFile(file, []byte(content), 0o600))
+	}
+	runBrowserGit(t, repo, "init", "--initial-branch=main")
+	runBrowserGit(t, repo, "config", "user.name", "Highbay Test")
+	runBrowserGit(t, repo, "config", "user.email", "test@example.com")
+	runBrowserGit(t, repo, "add", "go.mod", "design/orders.go", "design/quantity.go", "docs/design/index.md")
+	runBrowserGit(t, repo, "commit", "-m", "Add order design")
+	vp := startViewsProject(t, controlplane.Options{WorkspaceDir: repo})
+	link, err := vp.link()
+	require.NoError(t, err)
+	browser := startBrowser(t, executable, t.TempDir())
+	facts := driveBrowser(t, node, harness, browserInput{
+		DevTools: browser.devtools, Origin: vp.state.Origin(), Link: link, GoaSource: true,
+		CaptureDirectory: os.Getenv("HIGHBAY_TEST_LINK_CAPTURE_DIR"),
+	})
+	assert.True(t, facts.GoaSource, "Goa source did not complete keyboard and cross-file navigation")
+	browser.stopAndCheck(t)
 }
 
 // checkRepositoryAdoptionInBrowser verifies existing-Go repository inspection,

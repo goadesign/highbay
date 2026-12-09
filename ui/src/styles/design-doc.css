@@ -85,22 +85,6 @@
   font-size: 13px;
 }
 
-.doc-source-links {
-  display: grid;
-  min-inline-size: 0;
-  gap: 1px;
-  padding-inline-start: 10px;
-}
-
-.doc-source-links .workspace-link {
-  padding-block: 3px;
-  font-family: var(--mono);
-  font-size: 12px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .doc-paper {
   min-inline-size: 0;
   font-size: 15px;
@@ -474,7 +458,7 @@
   font: 13px/1.55 var(--mono);
 }
 
-.doc-go-source {
+.doc-markdown-source {
   margin: 0;
   padding: 14px 16px;
   border: 1px solid var(--border);

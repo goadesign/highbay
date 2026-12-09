@@ -22,6 +22,20 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
+// studioRevisionSelection describes the revision chosen from one loaded Change Card.
+type studioRevisionSelection struct {
+	// revision holds the chosen design and its exact source commit.
+	revision storedRevision
+	// subjectKind says whether the design is proposed or agreed.
+	subjectKind string
+	// isLatest admits live refresh status for this selection.
+	isLatest bool
+	// adopting selects a waiting proposal's comparison.
+	adopting bool
+	// historical selects the saved layout and review for an archived revision.
+	historical bool
+}
+
 // GetStudioSnapshot returns the 4-layer System Studio snapshot for repository
 // HEAD (when p.ChangeID is nil) or for an owned Change Card revision.
 func (c *ControlPlane) GetStudioSnapshot(
@@ -333,99 +347,18 @@ func (c *ControlPlane) studioChangeCardSnapshot(
 ) (*genhighbay.StudioSnapshot, error) {
 	changeID := *p.ChangeID
 	c.mu.RLock()
-	record, exists, err := c.cards.load(changeID)
+	record, err := c.ownedStudioCard(principal.ID, changeID)
 	if err != nil {
 		c.mu.RUnlock()
 		return nil, err
 	}
-	if !exists {
+	selected, err := studioRevisionAt(&record, p.RequestRevision)
+	if err != nil {
 		c.mu.RUnlock()
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", changeID))
+		return nil, err
 	}
-	if record.owner != principal.ID {
-		c.mu.RUnlock()
-		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, changeID))
-	}
-
-	var (
-		targetRev   storedRevision
-		subjectKind string
-		isLatest    bool
-		adopting    bool
-		historical  bool
-	)
-	baseRev := record.revisionInForce()
-
-	if p.RequestRevision != nil {
-		want := *p.RequestRevision
-		archived, hasArchive := record.designHistory[want]
-		switch {
-		case record.proposed != nil && record.proposed.card.RequestRevision == want:
-			targetRev = *record.proposed
-			subjectKind = "proposal"
-			isLatest = true
-			adopting = true
-		case record.card.RequestRevision == want:
-			targetRev = baseRev
-			if record.card.Status == StatusConfirmed {
-				subjectKind = "confirmed"
-			} else {
-				subjectKind = "proposal"
-			}
-			isLatest = record.proposed == nil
-		case want != "" && record.earlyAgreementReview.ProposalRevision == want:
-			// Agreement preserves the evaluated design under a new digest.
-			// The Skeptic still reports on the proposal it was asked to read.
-			targetRev = baseRev
-			card := *baseRev.card
-			card.RequestRevision = want
-			targetRev.card = &card
-			subjectKind = "confirmed"
-		case hasArchive:
-			file := archived.Revision
-			card, stories, err := decodeRevision(
-				changeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps,
-				file.Stories, file.SkepticStatus, file.SkepticFindings,
-			)
-			if err != nil {
-				c.mu.RUnlock()
-				return nil, err
-			}
-			targetRev = storedRevision{
-				card: card, designCommit: file.DesignCommit, designDeps: file.DesignDeps, stories: stories,
-				architecture: file.Architecture, systemEval: file.SystemEval, madeFrom: file.MadeFrom,
-				baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit,
-				baselineEval: file.BaselineEval, skepticStatus: file.SkepticStatus,
-				skepticFindings: file.SkepticFindings, decisionAnswers: file.DecisionAnswers,
-				agreedLayoutJSON: string(archived.AgreedLayout),
-			}
-			record.diagramLayouts = archived.Layouts
-			historical = true
-			subjectKind = "proposal"
-			if card.Status == StatusConfirmed {
-				subjectKind = "confirmed"
-			}
-		default:
-			c.mu.RUnlock()
-			return nil, genhighbay.MakeConflict(fmt.Errorf(
-				"request_revision %q does not name a saved design for %q",
-				want, changeID,
-			))
-		}
-	} else if record.proposed != nil {
-		targetRev = *record.proposed
-		subjectKind = "proposal"
-		isLatest = true
-		adopting = true
-	} else {
-		targetRev = baseRev
-		isLatest = true
-		if record.card.Status == StatusConfirmed {
-			subjectKind = "confirmed"
-		} else {
-			subjectKind = "proposal"
-		}
-	}
+	targetRev, subjectKind := selected.revision, selected.subjectKind
+	isLatest, adopting, historical := selected.isLatest, selected.adopting, selected.historical
 
 	if !historical && subjectKind == "confirmed" && len(record.earlyAgreementReview.Findings) > 0 {
 		targetRev.skepticFindings = slices.Concat(targetRev.skepticFindings, record.earlyAgreementReview.Findings)
@@ -610,4 +543,109 @@ func (c *ControlPlane) storyOpStateAt(owner, wsDir string, wsDev, wsIno uint64) 
 		return "", ""
 	}
 	return op.state, op.diagnostic
+}
+
+// ownedStudioCard reads a Change Card for both the snapshot and source index.
+// The caller holds the control plane's read lock while choosing a revision.
+func (c *ControlPlane) ownedStudioCard(owner, changeID string) (storedChangeCard, error) {
+	record, exists, err := c.cards.load(changeID)
+	if err != nil {
+		return storedChangeCard{}, err
+	}
+	if !exists {
+		return storedChangeCard{}, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", changeID))
+	}
+	if record.owner != owner {
+		return storedChangeCard{}, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", owner, changeID))
+	}
+	return record, nil
+}
+
+// studioRevisionAt resolves the exact saved revision or the latest design.
+// For an archived revision it selects that revision's diagram layouts on the
+// locally loaded card, so readers see the same design and layout.
+func studioRevisionAt(record *storedChangeCard, requestRevision *string) (studioRevisionSelection, error) {
+	changeID := record.card.ChangeID
+	var (
+		targetRev   storedRevision
+		subjectKind string
+		isLatest    bool
+		adopting    bool
+		historical  bool
+	)
+	baseRev := record.revisionInForce()
+
+	if requestRevision != nil {
+		want := *requestRevision
+		archived, hasArchive := record.designHistory[want]
+		switch {
+		case record.proposed != nil && record.proposed.card.RequestRevision == want:
+			targetRev = *record.proposed
+			subjectKind = "proposal"
+			isLatest = true
+			adopting = true
+		case record.card.RequestRevision == want:
+			targetRev = baseRev
+			if record.card.Status == StatusConfirmed {
+				subjectKind = "confirmed"
+			} else {
+				subjectKind = "proposal"
+			}
+			isLatest = record.proposed == nil
+		case want != "" && record.earlyAgreementReview.ProposalRevision == want:
+			// Agreement preserves the evaluated design under a new digest.
+			// The Skeptic still reports on the proposal it was asked to read.
+			targetRev = baseRev
+			card := *baseRev.card
+			card.RequestRevision = want
+			targetRev.card = &card
+			subjectKind = "confirmed"
+		case hasArchive:
+			file := archived.Revision
+			card, stories, err := decodeRevision(
+				changeID, record.owner, file.Card, file.DesignCommit, file.DesignDeps,
+				file.Stories, file.SkepticStatus, file.SkepticFindings,
+			)
+			if err != nil {
+				return studioRevisionSelection{}, err
+			}
+			targetRev = storedRevision{
+				card: card, designCommit: file.DesignCommit, designDeps: file.DesignDeps, stories: stories,
+				architecture: file.Architecture, systemEval: file.SystemEval, madeFrom: file.MadeFrom,
+				baselineCommit: file.BaselineCommit, baselineDesignCommit: file.BaselineDesignCommit,
+				baselineEval: file.BaselineEval, skepticStatus: file.SkepticStatus,
+				skepticFindings: file.SkepticFindings, decisionAnswers: file.DecisionAnswers,
+				agreedLayoutJSON: string(archived.AgreedLayout),
+			}
+			record.diagramLayouts = archived.Layouts
+			historical = true
+			subjectKind = "proposal"
+			if card.Status == StatusConfirmed {
+				subjectKind = "confirmed"
+			}
+		default:
+			return studioRevisionSelection{}, genhighbay.MakeConflict(fmt.Errorf(
+				"request_revision %q does not name a saved design for %q",
+				want, changeID,
+			))
+		}
+	} else if record.proposed != nil {
+		targetRev = *record.proposed
+		subjectKind = "proposal"
+		isLatest = true
+		adopting = true
+	} else {
+		targetRev = baseRev
+		isLatest = true
+		if record.card.Status == StatusConfirmed {
+			subjectKind = "confirmed"
+		} else {
+			subjectKind = "proposal"
+		}
+	}
+
+	return studioRevisionSelection{
+		revision: targetRev, subjectKind: subjectKind, isLatest: isLatest,
+		adopting: adopting, historical: historical,
+	}, nil
 }

@@ -2842,6 +2842,69 @@ func BuildGetStudioSnapshotPayload(highbayGetStudioSnapshotChangeID *string, hig
 	return v, nil
 }
 
+// BuildGetStudioSourceIndexPayload builds the payload for the highbay
+// get_studio_source_index endpoint from CLI flags.
+func BuildGetStudioSourceIndexPayload(highbayGetStudioSourceIndexBody *string) (*highbay.StudioSourceSelection, error) {
+	var err error
+	var body GetStudioSourceIndexRequestBody
+	{
+		if highbayGetStudioSourceIndexBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayGetStudioSourceIndexBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"target\": {\n         \"type\": \"head_commit\",\n         \"value\": \"b3ce9e25d1f76b9abcc03c63b669898400f1bc79e8e3a5d941b43623ee92da5d\"\n      }\n   }'")
+		}
+		if body.Target.Kind() == "" {
+			err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+		}
+
+		if err2 := body.Target.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Target.Kind()) {
+			case "revision":
+				actual, _ := body.Target.AsRevision()
+				if actual != nil {
+					if err2 := validateStudioSourceRevisionRequestBody(actual, "body.target.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "head_commit":
+				actual, _ := body.Target.AsHeadCommit()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.target.value", actual, "^[0-9a-f]{40}([0-9a-f]{24})?$"))
+			}
+		}
+
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.StudioSourceSelection{}
+	if body.Target.Kind() != "" {
+		switch string(body.Target.Kind()) {
+		case "revision":
+			actual, _ := body.Target.AsRevision()
+			var obj *highbay.StudioSourceRevision
+			if actual != nil {
+				obj = marshalStudioSourceRevisionRequestBodyToHighbayStudioSourceRevision(actual)
+			}
+			u := v.Target
+			u.SetRevision((*highbay.StudioSourceRevision)(obj))
+			v.Target = u
+		case "head_commit":
+			actual, _ := body.Target.AsHeadCommit()
+			obj := highbay.StudioSourceTargetBranchHeadCommit(actual)
+
+			u := v.Target
+			u.SetHeadCommit((highbay.StudioSourceTargetBranchHeadCommit)(obj))
+			v.Target = u
+		}
+	}
+
+	return v, nil
+}
+
 // BuildAnswerDecisionPayload builds the payload for the highbay
 // answer_decision endpoint from CLI flags.
 func BuildAnswerDecisionPayload(highbayAnswerDecisionBody *string, highbayAnswerDecisionChangeID *string) (*highbay.AnswerDecisionPayload, error) {

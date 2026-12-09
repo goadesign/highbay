@@ -9816,6 +9816,103 @@ func EncodeGetStudioSnapshotError(encoder func(context.Context, http.ResponseWri
 	}
 }
 
+// EncodeGetStudioSourceIndexResponse returns an encoder for responses returned
+// by the highbay get_studio_source_index endpoint.
+func EncodeGetStudioSourceIndexResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.StudioSourceIndex)
+		enc := encoder(ctx, w)
+		body := NewGetStudioSourceIndexResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetStudioSourceIndexRequest returns a decoder for requests sent to the
+// highbay get_studio_source_index endpoint.
+func DecodeGetStudioSourceIndexRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.StudioSourceSelection, error) {
+	return func(r *http.Request) (*highbay.StudioSourceSelection, error) {
+		var payload *highbay.StudioSourceSelection
+		var (
+			body GetStudioSourceIndexRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateGetStudioSourceIndexRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetStudioSourceIndexStudioSourceSelection(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetStudioSourceIndexError returns an encoder for errors returned by
+// the get_studio_source_index highbay endpoint.
+func EncodeGetStudioSourceIndexError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetStudioSourceIndexNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetStudioSourceIndexConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetStudioSourceIndexForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeAnswerDecisionResponse returns an encoder for responses returned by
 // the highbay answer_decision endpoint.
 func EncodeAnswerDecisionResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -16665,6 +16762,127 @@ func marshalHighbayStudioDesignDocRefToStudioDesignDocRefResponseBody(v *highbay
 		Line:   v.Line,
 		Kind:   v.Kind,
 		Target: v.Target,
+	}
+
+	return res
+}
+
+// unmarshalStudioSourceRevisionRequestBodyToHighbayStudioSourceRevision builds
+// a value of type *highbay.StudioSourceRevision from a value of type
+// *StudioSourceRevisionRequestBody.
+func unmarshalStudioSourceRevisionRequestBodyToHighbayStudioSourceRevision(v *StudioSourceRevisionRequestBody) *highbay.StudioSourceRevision {
+	res := &highbay.StudioSourceRevision{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+	}
+
+	return res
+}
+
+// marshalHighbayGoSourceSymbolToGoSourceSymbolResponseBody builds a value of
+// type *GoSourceSymbolResponseBody from a value of type
+// *highbay.GoSourceSymbol.
+func marshalHighbayGoSourceSymbolToGoSourceSymbolResponseBody(v *highbay.GoSourceSymbol) *GoSourceSymbolResponseBody {
+	res := &GoSourceSymbolResponseBody{
+		Name: v.Name,
+		Kind: v.Kind,
+	}
+	if v.Definition != nil {
+		res.Definition = marshalHighbayGoSourceLocationToGoSourceLocationResponseBody(v.Definition)
+	}
+
+	return res
+}
+
+// marshalHighbayGoSourceLocationToGoSourceLocationResponseBody builds a value
+// of type *GoSourceLocationResponseBody from a value of type
+// *highbay.GoSourceLocation.
+func marshalHighbayGoSourceLocationToGoSourceLocationResponseBody(v *highbay.GoSourceLocation) *GoSourceLocationResponseBody {
+	res := &GoSourceLocationResponseBody{
+		File:   v.File,
+		Line:   v.Line,
+		Column: v.Column,
+	}
+
+	return res
+}
+
+// marshalHighbayGoSourceReferenceToGoSourceReferenceResponseBody builds a
+// value of type *GoSourceReferenceResponseBody from a value of type
+// *highbay.GoSourceReference.
+func marshalHighbayGoSourceReferenceToGoSourceReferenceResponseBody(v *highbay.GoSourceReference) *GoSourceReferenceResponseBody {
+	res := &GoSourceReferenceResponseBody{}
+	if v.Use != nil {
+		res.Use = marshalHighbayGoSourceLocationToGoSourceLocationResponseBody(v.Use)
+	}
+	if v.Definition != nil {
+		res.Definition = marshalHighbayGoSourceLocationToGoSourceLocationResponseBody(v.Definition)
+	}
+
+	return res
+}
+
+// marshalHighbayGoaServiceSourceToGoaServiceSourceResponseBody builds a value
+// of type *GoaServiceSourceResponseBody from a value of type
+// *highbay.GoaServiceSource.
+func marshalHighbayGoaServiceSourceToGoaServiceSourceResponseBody(v *highbay.GoaServiceSource) *GoaServiceSourceResponseBody {
+	res := &GoaServiceSourceResponseBody{
+		Name: v.Name,
+	}
+	if v.Definition != nil {
+		res.Definition = marshalHighbayGoSourceLocationToGoSourceLocationResponseBody(v.Definition)
+	}
+	if v.Methods != nil {
+		res.Methods = make([]*GoaMethodSourceResponseBody, len(v.Methods))
+		for i, val := range v.Methods {
+			if val == nil {
+				res.Methods[i] = nil
+				continue
+			}
+			res.Methods[i] = marshalHighbayGoaMethodSourceToGoaMethodSourceResponseBody(val)
+		}
+	} else {
+		res.Methods = []*GoaMethodSourceResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayGoaMethodSourceToGoaMethodSourceResponseBody builds a value of
+// type *GoaMethodSourceResponseBody from a value of type
+// *highbay.GoaMethodSource.
+func marshalHighbayGoaMethodSourceToGoaMethodSourceResponseBody(v *highbay.GoaMethodSource) *GoaMethodSourceResponseBody {
+	res := &GoaMethodSourceResponseBody{
+		Name: v.Name,
+	}
+	if v.Definition != nil {
+		res.Definition = marshalHighbayGoSourceLocationToGoSourceLocationResponseBody(v.Definition)
+	}
+
+	return res
+}
+
+// marshalHighbayGoaTypeSourceToGoaTypeSourceResponseBody builds a value of
+// type *GoaTypeSourceResponseBody from a value of type *highbay.GoaTypeSource.
+func marshalHighbayGoaTypeSourceToGoaTypeSourceResponseBody(v *highbay.GoaTypeSource) *GoaTypeSourceResponseBody {
+	res := &GoaTypeSourceResponseBody{
+		Name: v.Name,
+		Kind: v.Kind,
+	}
+	if v.Definition != nil {
+		res.Definition = marshalHighbayGoSourceLocationToGoSourceLocationResponseBody(v.Definition)
+	}
+
+	return res
+}
+
+// marshalHighbayStudioSourceRevisionToStudioSourceRevisionResponseBody builds
+// a value of type *StudioSourceRevisionResponseBody from a value of type
+// *highbay.StudioSourceRevision.
+func marshalHighbayStudioSourceRevisionToStudioSourceRevisionResponseBody(v *highbay.StudioSourceRevision) *StudioSourceRevisionResponseBody {
+	res := &StudioSourceRevisionResponseBody{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
 	}
 
 	return res
