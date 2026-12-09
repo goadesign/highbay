@@ -854,10 +854,31 @@ expect(options[1].textContent.includes("Explore webhook export") && !options[1].
 options[1].querySelector('[role="radio"]').click();
 await until(() => !page.$$(".ui-question-card button").find((btn) => btn.textContent === "Answer")?.disabled,
   "selecting an exploratory option did not enable Answer");
+const draftPrefix = "highbay.proposal-answer:";
+const pendingKey = Object.keys(page.win.localStorage).find((key) => key.startsWith(draftPrefix) &&
+  key.endsWith('"receipt_channel"]'));
+expect(pendingKey !== undefined && JSON.parse(page.win.localStorage.getItem(pendingKey)).choice === "option:Explore webhook export",
+  "the selected option was not saved as a draft before submission");
+const previousKey = draftPrefix + JSON.stringify([input.change, "0".repeat(64), "receipt_channel"]);
+const previousDraft = JSON.stringify({ choice: "custom", words: "Earlier notes." });
+page.win.localStorage.setItem(previousKey, previousDraft);
+
 page.$$(".ui-question-card button").find((btn) => btn.textContent === "Answer").click();
 await until(() => page.text("main").includes("Waiting on the Architect") &&
   page.text("main").includes("The Architect is updating the proposal for: Where should receipts be delivered?"),
   "pending Architect decision blocker did not render plain-English waiting copy");
+const submissions = page.requests.filter(({ method, path }) => method === "POST" && path.includes("/decisions/"));
+expect(submissions.length === 1 && submissions[0].path.endsWith("/decisions/answers"),
+  "a single answer must use the same endpoint as multiple answers");
+const submitted = submissions[0].body;
+expect(submitted.answers?.length === 1 && submitted.answers[0].decision_key === "receipt_channel" &&
+  submitted.answers[0].answer.type === "selected_option" && submitted.answers[0].answer.value === "Explore webhook export",
+  "the one-item request did not include the chosen option");
+const acceptedKey = draftPrefix + JSON.stringify([input.change, submitted.request_revision, "receipt_channel"]);
+expect(acceptedKey === pendingKey && page.win.localStorage.getItem(acceptedKey) === null &&
+  page.win.localStorage.getItem(previousKey) === previousDraft,
+  "submitting cleared the wrong revision's draft");
+
 expect(!page.text("main").includes("pending_architect") && !page.text("main").includes("receipt_delivery"),
   "proposal view leaked internal decision status code or key");
 page.close();

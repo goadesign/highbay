@@ -649,17 +649,6 @@ var DecisionSubmission = Type("DecisionSubmission", func() {
 	Required("decision_key", "answer")
 })
 
-// AnswerDecisionPayload binds the person's selection or words to the proposal they saw.
-var AnswerDecisionPayload = Type("AnswerDecisionPayload", func() {
-	Description("Record the person's answer to a Decision on the proposal they are reading.")
-	Extend(DecisionSubmission)
-	Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
-	Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {
-		Pattern("^[0-9a-f]{64}$")
-	})
-	Required("change_id", "request_revision")
-})
-
 // SaveDiagramLayoutPayload saves the C4 view layout object for a Change Card or repository HEAD baseline.
 var SaveDiagramLayoutPayload = Type("SaveDiagramLayoutPayload", func() {
 	Description("Save the C4 view layout JSON object (node positions, relationship bend-point routes, and deleted-route flags) for view_key into the Change Card's layout map (when change_id is set) or baseline_layout.json (when viewing repository HEAD).")
@@ -726,24 +715,8 @@ func studioMethods() {
 		})
 	})
 
-	Method("answer_decision", func() {
-		Description("Save the person's answer to a Decision on the revision they read. A choice that needs design work enters Design updates in the same order as document edits. A choice with no structural change can confirm immediately on a proposal. Selecting an option authorizes its exact declared commitment. The answer carries forward while that commitment stays the same, and Agreement waits for independent checks of any structural changes.")
-		Payload(AnswerDecisionPayload)
-		Result(StudioSnapshot)
-		Error("not_found", ErrorResult, "No Change Card or Decision exists with the given identifiers.")
-		Error("conflict", ErrorResult, "request_revision is not the change's latest revision.")
-		Error("unprocessable", ErrorResult, "The selected option is not on the decision or has no commitment to authorize.")
-		HTTP(func() {
-			POST("/changes/{change_id}/decisions/answer")
-			Response(StatusOK)
-			Response("not_found", StatusNotFound)
-			Response("conflict", StatusConflict)
-			Response("unprocessable", StatusUnprocessableEntity)
-		})
-	})
-
 	Method("answer_decisions", func() {
-		Description("Save a batch of answers to Decisions on the revision the person read in one atomic write and Architect wake. Rejects duplicate decision keys, unknown decisions, invalid options, or a stale request_revision before persisting any answer.")
+		Description("Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. A selected option authorizes its declared commitment. Choices that need design work enter Design updates alongside document edits, and the Architect is notified once.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
 			Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {

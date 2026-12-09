@@ -112,7 +112,6 @@ type Endpoints struct {
 	ReviewVerification          goa.Endpoint
 	GetStudioSnapshot           goa.Endpoint
 	GetStudioSourceIndex        goa.Endpoint
-	AnswerDecision              goa.Endpoint
 	AnswerDecisions             goa.Endpoint
 	ExportAgreedDesignView      goa.Endpoint
 	SubmitDesignReview          goa.Endpoint
@@ -239,7 +238,6 @@ func NewEndpoints(s Service) *Endpoints {
 		ReviewVerification:          NewReviewVerificationEndpoint(s),
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
 		GetStudioSourceIndex:        NewGetStudioSourceIndexEndpoint(s),
-		AnswerDecision:              NewAnswerDecisionEndpoint(s),
 		AnswerDecisions:             NewAnswerDecisionsEndpoint(s),
 		ExportAgreedDesignView:      NewExportAgreedDesignViewEndpoint(s),
 		SubmitDesignReview:          NewSubmitDesignReviewEndpoint(s),
@@ -356,7 +354,6 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ReviewVerification = m(e.ReviewVerification)
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
 	e.GetStudioSourceIndex = m(e.GetStudioSourceIndex)
-	e.AnswerDecision = m(e.AnswerDecision)
 	e.AnswerDecisions = m(e.AnswerDecisions)
 	e.ExportAgreedDesignView = m(e.ExportAgreedDesignView)
 	e.SubmitDesignReview = m(e.SubmitDesignReview)
@@ -1222,15 +1219,6 @@ func NewGetStudioSourceIndexEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*StudioSourceSelection)
 		return s.GetStudioSourceIndex(ctx, p)
-	}
-}
-
-// NewAnswerDecisionEndpoint returns an endpoint function that calls the method
-// "answer_decision" of service "highbay".
-func NewAnswerDecisionEndpoint(s Service) goa.Endpoint {
-	return func(ctx context.Context, req any) (any, error) {
-		p := req.(*AnswerDecisionPayload)
-		return s.AnswerDecision(ctx, p)
 	}
 }
 

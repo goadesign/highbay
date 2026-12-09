@@ -518,7 +518,7 @@ export function bootstrapViewsPage() {
     }
   }
 
-  async function updateProposal<K extends "answer_decision" | "answer_decisions" | "decline_revision" | "defer_proposal" | "send_team_message">(
+  async function updateProposal<K extends "answer_decisions" | "decline_revision" | "defer_proposal" | "send_team_message">(
     operation: K, payload: Operations[K]["request"], next: WorkspaceAddress,
   ) {
     if (proposalPending || !canAct()) return;
@@ -529,7 +529,7 @@ export function bootstrapViewsPage() {
     const result = await request(operation, payload);
     proposalPending = false;
     const answer = proposalAnswerKey(before);
-    if (result.ok && (operation === "answer_decision" || operation === "send_team_message") && answer !== null) {
+    if (result.ok && operation === "send_team_message" && answer !== null) {
       saveStoredValue(answer, null);
       if (answerDraft?.key === answer) answerDraft = null;
     }

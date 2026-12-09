@@ -95,30 +95,6 @@ const (
 	decisionStatusSuperseded = "superseded"
 )
 
-// AnswerDecision saves a choice made on the current revision. Choices that
-// need design work are accepted into the same queue as document edits.
-func (c *ControlPlane) AnswerDecision(
-	ctx context.Context, p *genhighbay.AnswerDecisionPayload,
-) (*genhighbay.StudioSnapshot, error) {
-	if _, err := c.ownedTeam(ctx); err != nil {
-		return nil, err
-	}
-	principal, _ := PrincipalFromContext(ctx)
-	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.answer_decision")
-	defer span.End()
-	span.SetAttributes(
-		attribute.String("highbay.change_id", p.ChangeID),
-		attribute.String("highbay.decision_key", p.DecisionKey),
-	)
-	submissions := []*genhighbay.DecisionSubmission{{DecisionKey: p.DecisionKey, Answer: p.Answer}}
-	if err := c.saveDecisionChoices(ctx, principal, p.ChangeID, p.RequestRevision, submissions); err != nil {
-		return nil, err
-	}
-	return c.GetStudioSnapshot(ctx, &genhighbay.GetStudioSnapshotPayload{
-		ChangeID: &p.ChangeID, RequestRevision: &p.RequestRevision,
-	})
-}
-
 // AnswerDecisions saves a batch of choices made on the current revision
 // atomically: every submission is validated before any answer is recorded or
 // queued, and the Change Card is written and the Architect woken once.

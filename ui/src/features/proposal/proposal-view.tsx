@@ -8,7 +8,7 @@ import {
 import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
-  AnswerDecisionPayload, ChangeCard, ProposedRevision, StudioFlow, StudioSnapshot,
+  ChangeCard, ProposedRevision, StudioFlow, StudioSnapshot,
 } from "../../types";
 import { proposalDecisionStorageKey, readProposalAnswer, type DesignNoteDraft } from "../../workspace-route";
 import {
@@ -42,8 +42,7 @@ interface ProposalViewProps {
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onDecision: (key: string | undefined) => void;
-  onAnswer: (key: string, answer: AnswerDecisionPayload["answer"], fromFlow: boolean, nextDecision?: string) => void;
-  onAnswerBatch: (batch: StagedDecisionBatch) => void;
+  onAnswerBatch: (batch: StagedDecisionBatch, nextDecision?: string) => void;
   onDefer?: () => void;
   replacingBuild: boolean;
   onDecline?: () => void;
@@ -59,7 +58,7 @@ export function ProposalView({
   changeID, revision, snapshot, decisionKey, questionsToAnswer, original, activity, updateNotice, boundary, privateSources,
   disabled, error, draft, activeNote, sendingNote, onDraft, onOpenCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate,
-  onDecision, onAnswer, onAnswerBatch, onDefer, replacingBuild, onDecline,
+  onDecision, onAnswerBatch, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
   const [declining, setDeclining] = useState(false);
@@ -366,7 +365,6 @@ export function ProposalView({
               onDecision(key);
             }}
             onDraftForKey={(_key, nextDraft) => onDraft(nextDraft)}
-            onSingleAnswer={onAnswer}
             onBatchAnswer={onAnswerBatch}
             onSkip={skipQuestion}
             onBack={skipQuestion === undefined ? () => onDecision(undefined) : undefined}
@@ -486,7 +484,6 @@ export function ProposalView({
                 else setInlineDecisionKey(key);
               }}
               onDraftForKey={(key, nextDraft) => setInlineDrafts((prev) => ({ ...prev, [key]: nextDraft }))}
-              onSingleAnswer={onAnswer}
               onBatchAnswer={onAnswerBatch}
               onTogglePreview={() => previewOpen ? closePreview() : setPreviewOpen(true)}
               previewTriggerRef={previewTriggerRef}

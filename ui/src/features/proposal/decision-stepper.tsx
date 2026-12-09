@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
-  AnswerDecisionPayload, DecisionSubmission, ProposedRevision, ChangeCard,
+  DecisionSubmission, ProposedRevision, ChangeCard,
   StudioDecision, StudioDecisionOption, StudioFlow, StudioSnapshot,
 } from "../../types";
 import {
@@ -30,7 +30,7 @@ export type StagedDecisionBatch =
 export function resolveQuestionDraft(
   item: ProposalQuestionItem,
   draft: QuestionDraft,
-): AnswerDecisionPayload["answer"] | undefined {
+): DecisionSubmission["answer"] | undefined {
   if (draft.choice === "custom") {
     const trimmed = draft.words.trim();
     return trimmed === "" ? undefined : { type: "custom_answer", value: trimmed };
@@ -65,8 +65,7 @@ interface DecisionStepperProps {
   previewOpen: boolean;
   onSelectKey: (key: string, focusURL?: boolean) => void;
   onDraftForKey: (key: string, draft: QuestionDraft) => void;
-  onSingleAnswer: (key: string, answer: AnswerDecisionPayload["answer"], fromFlow: boolean, nextKey?: string) => void;
-  onBatchAnswer: (batch: StagedDecisionBatch) => void;
+  onBatchAnswer: (batch: StagedDecisionBatch, nextKey?: string) => void;
   onSkip?: () => void;
   onBack?: () => void;
   onTogglePreview: () => void;
@@ -78,7 +77,7 @@ interface DecisionStepperProps {
 // reloads, and a single "Send answers" commits all staged flow decisions at once.
 export function DecisionStepper({
   changeID, revision, snapshot, questions, unanswered, focusedKey, activeKey,
-  draft, disabled, previewOpen, onSelectKey, onDraftForKey, onSingleAnswer,
+  draft, disabled, previewOpen, onSelectKey, onDraftForKey,
   onBatchAnswer, onSkip, onBack, onTogglePreview, previewTriggerRef,
 }: DecisionStepperProps) {
   const [stagedByKey, setStagedByKey] = useState<Record<string, QuestionDraft>>(() => {
@@ -213,6 +212,21 @@ export function DecisionStepper({
     : undefined;
   const sendNowLabel = batchStagedCount === 1 ? "Send 1 answer now" : `Send ${batchStagedCount} answers now`;
 
+  const submitAnswer = (answer: DecisionSubmission["answer"]) => {
+    if (batchMode && nextUnstaged !== undefined) {
+      onSelectKey(nextUnstaged.key, false);
+      return;
+    }
+    if (batchMode && batchStagedCount > 0) {
+      onBatchAnswer(stagedBatch);
+      return;
+    }
+    const batch: StagedDecisionBatch = activeItem.fromFlow
+      ? { kind: "flow", submissions: [{ decision_key: activeItem.key, answer }] }
+      : { kind: "ambiguity", answers: { [activeItem.key]: answer.value } };
+    onBatchAnswer(batch, nextUnansweredAfter?.key);
+  };
+
   const impactSummary = preview !== undefined && preview.hasStructuralImpact ? (
     <div className="decision-impact-card" role="status">
       <div className="decision-impact-head">
@@ -320,19 +334,7 @@ export function DecisionStepper({
           ) : undefined}
           impactSummary={impactSummary}
           onDraft={(nextDraft) => updateDraft(activeItem.key, nextDraft)}
-          onAnswer={(answer) => {
-            if (batchMode) {
-              if (hasMultipleToSubmit && nextUnstaged !== undefined) {
-                onSelectKey(nextUnstaged.key, false);
-                return;
-              }
-              if (batchStagedCount > 0) {
-                onBatchAnswer(stagedBatch);
-                return;
-              }
-            }
-            onSingleAnswer(activeItem.key, answer, true, nextUnansweredAfter?.key);
-          }}
+          onAnswer={submitAnswer}
           onSkip={onSkip}
           onBack={onBack}
         />
@@ -356,19 +358,7 @@ export function DecisionStepper({
             </Button>
           ) : undefined}
           onDraft={(nextDraft) => updateDraft(activeItem.key, nextDraft)}
-          onAnswer={(answer) => {
-            if (batchMode) {
-              if (hasMultipleToSubmit && nextUnstaged !== undefined) {
-                onSelectKey(nextUnstaged.key, false);
-                return;
-              }
-              if (batchStagedCount > 0) {
-                onBatchAnswer(stagedBatch);
-                return;
-              }
-            }
-            onSingleAnswer(activeItem.key, answer, false, nextUnansweredAfter?.key);
-          }}
+          onAnswer={submitAnswer}
           onSkip={onSkip}
           onBack={onBack}
         />

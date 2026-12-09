@@ -54,11 +54,13 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Equal(t, "running", *card1.SkepticStatus)
 
 	// 1. Answering NoStructuralChange confirms immediately without messaging guide.
-	snap1, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	snap1, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
-		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "keep_sse_timeline",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		}},
 	})
 	require.NoError(t, err)
 	ansSSE := findAnswerByKey(snap1.DecisionAnswers, "keep_sse_timeline")
@@ -67,11 +69,13 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Nil(t, team.sent, "NoStructuralChange must not message guide")
 
 	// 2. An exploratory option stays visible while it waits in the Design queue.
-	snapDraft, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	snapDraft, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
-		DecisionKey:     "rollback_gate",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Two-person hardware key quorum"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "rollback_gate",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Two-person hardware key quorum"),
+		}},
 	})
 	require.NoError(t, err)
 	ansDraft := findAnswerByKey(snapDraft.DecisionAnswers, "rollback_gate")
@@ -93,11 +97,13 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 
 	// 3. Selecting the 2-delta Option ("adds_container audit_sink" + "adds_call commander->audit_sink")
 	// captures the pre-answer expectation and StructuralSnapshot at card1.
-	snapPending, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	snapPending, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
-		DecisionKey:     "rollback_gate",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "rollback_gate",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Record confirmed rollbacks in audit_sink"),
+		}},
 	})
 	require.NoError(t, err)
 	ansPending := findAnswerByKey(snapPending.DecisionAnswers, "rollback_gate")
@@ -171,11 +177,13 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 
 	// The previous proposal is stale even though its question still looks the same.
 	var svcErr *goa.ServiceError
-	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card3.ChangeID,
 		RequestRevision: card1.RequestRevision,
-		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "keep_sse_timeline",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		}},
 	})
 	require.ErrorAs(t, err, &svcErr)
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
@@ -278,11 +286,13 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	open := findAnswerByKey(snapRestored.DecisionAnswers, "keep_sse_timeline")
 	require.NotNil(t, open)
 	assert.Equal(t, decisionStatusOptionsUpdated, open.Status)
-	snapReselected, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	snapReselected, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        changeID,
 		RequestRevision: restored.RequestRevision,
-		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "keep_sse_timeline",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		}},
 	})
 	require.NoError(t, err)
 	reselected := findAnswerByKey(snapReselected.DecisionAnswers, "keep_sse_timeline")
@@ -293,11 +303,13 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Equal(t, ansSSE.Commitment, reselected.Commitment)
 
 	// Own words that happen to match the option label are still own words.
-	snapWords, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	snapWords, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        changeID,
 		RequestRevision: restored.RequestRevision,
-		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewDecisionChoiceCustomAnswer("Stream timeline over HTTP SSE"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "keep_sse_timeline",
+			Answer:      genhighbay.NewDecisionChoiceCustomAnswer("Stream timeline over HTTP SSE"),
+		}},
 	})
 	require.NoError(t, err)
 	words := findAnswerByKey(snapWords.DecisionAnswers, "keep_sse_timeline")
@@ -338,11 +350,13 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        cardA.ChangeID,
 		RequestRevision: cardA.RequestRevision,
-		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "keep_sse_timeline",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		}},
 	})
 	require.NoError(t, err)
 
@@ -429,11 +443,13 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		StoryRefreshOpID: &opLinked, Analysis: studioCP1RevisionAnalysis(cardB.Examples),
 	})
 	require.NoError(t, err)
-	_, err = cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        cardB.ChangeID,
 		RequestRevision: cardB.RequestRevision,
-		DecisionKey:     "alert_retry_window",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("15 minutes"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "alert_retry_window",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("15 minutes"),
+		}},
 	})
 	require.NoError(t, err)
 
@@ -449,11 +465,13 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	assert.Equal(t, "waived_while_running", *agreed.SkepticStatus)
 
 	// Repeating an agreed answer leaves the agreement as it was.
-	answered, err := cp.AnswerDecision(userCtx, &genhighbay.AnswerDecisionPayload{
+	answered, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        agreed.ChangeID,
 		RequestRevision: agreed.RequestRevision,
-		DecisionKey:     "keep_sse_timeline",
-		Answer:          genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "keep_sse_timeline",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		}},
 	})
 	require.NoError(t, err)
 	answer := findAnswerByKey(answered.DecisionAnswers, "keep_sse_timeline")

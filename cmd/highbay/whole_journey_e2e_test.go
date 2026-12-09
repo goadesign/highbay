@@ -338,7 +338,7 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 	j.user = &genhighbay.Client{
 		GetTeamEndpoint:              transport.GetTeam(),
 		GetStudioSnapshotEndpoint:    transport.GetStudioSnapshot(),
-		AnswerDecisionEndpoint:       transport.AnswerDecision(),
+		AnswerDecisionsEndpoint:      transport.AnswerDecisions(),
 		ReviewVerificationEndpoint:   transport.ReviewVerification(),
 		ApproveAndMergeEndpoint:      transport.ApproveAndMerge(),
 		ConfirmIntentEndpoint:        transport.ConfirmIntent(),
