@@ -67,7 +67,7 @@ func (c *ControlPlane) CheckProject(ctx context.Context) (res *genhighbay.CheckP
 	if err := c.admitCheckOperation(); err != nil {
 		return nil, err
 	}
-	defer c.checkOps.Done()
+	defer c.work.finish(checkWork)
 	id, err := c.resolveBuilderCallerSlot(principal)
 	if err != nil {
 		return nil, err
@@ -156,7 +156,7 @@ func (c *ControlPlane) reattachOrConsumeCheck(
 }
 
 // startServerOwnedCheck starts one check operation on the server lifetime
-// (under the caller's already-admitted checkOps lease) and waits until deadline
+// (under the caller's already-admitted checkWork lease) and waits until deadline
 // for its result.
 func (c *ControlPlane) startServerOwnedCheck(
 	ctx, callCtx context.Context, callSpan trace.Span, principal Principal,
@@ -208,11 +208,9 @@ func (c *ControlPlane) startServerOwnedCheck(
 		c.activeChecksMu.Unlock()
 
 		runCtx, cancel := c.checkDeadline(context.WithoutCancel(callCtx))
-		// Caller holds checkOps >= 1 throughout startServerOwnedCheck, so adding the
-		// background helper lease cannot race Close's checkOps.Wait().
-		c.checkOps.Add(1)
-		go func() {
-			defer c.checkOps.Done()
+		// Caller holds checkWork >= 1 throughout startServerOwnedCheck, so admitting
+		// the background helper via work.start cannot race Close or StopWhileIdle.
+		c.work.start(checkWork, func() {
 			defer cancel()
 			defer close(active.done)
 			result, err := c.runCheckHelperWithOpID(runCtx, checkToolProject, opID, func(dir string) {
@@ -227,7 +225,7 @@ func (c *ControlPlane) startServerOwnedCheck(
 			}
 			summary := checkFailureSummary(runCtx, err, c.checkTimeout)
 			active.finish(out, err, summary)
-		}()
+		})
 
 		res, err, _ := c.waitForActiveCheck(ctx, callSpan, active, id, false, deadline)
 		return res, err

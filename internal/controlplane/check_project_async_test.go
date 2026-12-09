@@ -524,6 +524,78 @@ func TestCheckProjectReattachStaleSharesSingleWaitDeadline(t *testing.T) {
 	releaseSecondOnce()
 }
 
+// TestCheckProjectDetachedRefusesStopWhileIdle proves that a detached
+// check_project running in the background after the caller received
+// state="running" still holds checkWork and refuses StopWhileIdle until the
+// server-owned check completes.
+func TestCheckProjectDetachedRefusesStopWhileIdle(t *testing.T) {
+	installFakeDocker(t)
+	daemon := newFakeDockerDaemon(t)
+	t.Setenv("DOCKER_HOST", daemon.hostURI)
+	workspace := newShopModule(t, nil)
+	cp := openCheckCPWithCaches(t, filepath.Join(realTempDir(t), "cards"), workspace, newCheckModuleCache(t), newCheckModuleCache(t))
+	cp.checkWait = 80 * time.Millisecond
+	defer func() { assert.NoError(t, cp.Close()) }()
+	readCheckBuilderFixture(t, cp)
+
+	blocked, release := make(chan struct{}), make(chan struct{})
+	releaseOnce := sync.OnceFunc(func() { close(release) })
+	defer releaseOnce()
+	var held atomic.Bool
+	daemon.setBeforeCall(func(reqCtx context.Context, verb string) {
+		if verb != "create" || !held.CompareAndSwap(false, true) {
+			return
+		}
+		close(blocked)
+		select {
+		case <-release:
+		case <-reqCtx.Done():
+		}
+	})
+
+	alice := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
+	running, err := cp.CheckProject(alice)
+	require.NoError(t, err)
+	requireCheckRunning(t, running)
+	<-blocked
+
+	// Caller returned state="running", but the server-owned check still holds checkWork.
+	stopCalled := false
+	stopped, err := cp.StopWhileIdle(t.Context(), func() bool {
+		stopCalled = true
+		return true
+	})
+	require.NoError(t, err)
+	assert.False(t, stopCalled, "StopWhileIdle must not invoke stop while a detached check runs")
+	assert.False(t, stopped, "StopWhileIdle must refuse while a detached check runs")
+
+	releaseOnce()
+	require.Eventually(t, func() bool {
+		cp.activeChecksMu.Lock()
+		active := cp.activeChecks[0]
+		cp.activeChecksMu.Unlock()
+		if active == nil {
+			return true
+		}
+		select {
+		case <-active.done:
+			return true
+		default:
+			return false
+		}
+	}, 10*time.Second, 10*time.Millisecond)
+
+	// Once the detached check finishes and releases checkWork, StopWhileIdle succeeds.
+	require.Eventually(t, func() bool {
+		called := false
+		ok, stopErr := cp.StopWhileIdle(t.Context(), func() bool {
+			called = true
+			return true
+		})
+		return stopErr == nil && called && ok
+	}, 5*time.Second, 10*time.Millisecond, "StopWhileIdle must succeed once the detached check finishes")
+}
+
 // requireCheckCompleted asserts res is a completed CheckProjectResult and
 // returns its completed verdict.
 func requireCheckCompleted(t *testing.T, res *genhighbay.CheckProjectResult) *genhighbay.ProjectCheckCompleted {
