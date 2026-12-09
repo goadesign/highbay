@@ -280,6 +280,10 @@
   block-size: max(420px, calc(100dvh - var(--topbar-h) - 180px));
 }
 
+.walk-diagram-body .ui-design-diagram-stage[data-diagram-presentation="sequence"] {
+  block-size: clamp(420px, calc(var(--sequence-content-height) + 84px), calc(100dvh - var(--topbar-h) - 140px));
+}
+
 .walk-pane-link {
   display: none;
 }

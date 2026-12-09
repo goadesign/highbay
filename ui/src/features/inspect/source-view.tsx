@@ -28,6 +28,7 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
   const [attempt, setAttempt] = useState(0);
   const [search, setSearch] = useState<{ query: string; page: number }>();
   const [outlineOpen, setOutlineOpen] = useState(false);
+  const [jumpTick, setJumpTick] = useState(0);
   const code = useRef<HTMLPreElement>(null);
   const refresh = useRef(onRefresh);
   refresh.current = onRefresh;
@@ -122,17 +123,18 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
     const frame = requestAnimationFrame(() => {
       lastJump.current = marker;
       focus.focus({ preventScroll: true });
-      const token = focus.querySelector('[data-selected-token="true"]');
-      (token ?? focus).scrollIntoView({ block: "nearest", inline: "nearest" });
+      const token = focus.querySelector<HTMLElement>('[data-selected-token="true"]');
+      scrollSourceLineIntoUpperView(code.current, focus, token);
     });
     return () => cancelAnimationFrame(frame);
-  }, [file, line, column, text, searching, outlineOpen]);
+  }, [file, line, column, text, searching, outlineOpen, jumpTick]);
 
   const jump = ({ file, line, column }: GoSourceLocation): WorkspaceAddress =>
     address({ kind: "source", file, line, column });
 
   function openLocation(next: WorkspaceAddress) {
     lastJump.current = undefined;
+    setJumpTick((value) => value + 1);
     setSearch(undefined);
     setOutlineOpen(false);
     onNavigate(next);
@@ -318,6 +320,50 @@ function sameSourceTarget(left: Target, right: Target): boolean {
   if (left.type === "head_commit") return right.type === "head_commit" && left.value === right.value;
   return right.type === "revision" && left.value.change_id === right.value.change_id &&
     left.value.request_revision === right.value.request_revision;
+}
+
+// scrollSourceLineIntoUpperView positions a searched or jumped source line
+// near the upper quarter of the code viewport so its declaration body stays
+// visible below instead of sticking at the bottom edge.
+export function scrollSourceLineIntoUpperView(
+  container: HTMLElement | null,
+  line: HTMLElement,
+  token?: HTMLElement | null,
+) {
+  if (container !== null) {
+    const containerRect = container.getBoundingClientRect();
+    const lineRect = line.getBoundingClientRect();
+    const hasScrollableBox = container.scrollHeight > container.clientHeight + 1;
+    if (hasScrollableBox && container.clientHeight > 0) {
+      const topInset = Math.round(container.clientHeight * 0.22);
+      const nextTop = Math.max(0, lineRect.top - containerRect.top + container.scrollTop - topInset);
+      const maxTop = Math.max(0, container.scrollHeight - container.clientHeight);
+      container.scrollTop = Math.min(nextTop, maxTop);
+    }
+    const target = token ?? line;
+    if (container.scrollWidth > container.clientWidth + 1 && container.clientWidth > 0) {
+      const targetRect = target.getBoundingClientRect();
+      const leftMargin = 32;
+      if (targetRect.left < containerRect.left + leftMargin) {
+        container.scrollLeft = Math.max(0, targetRect.left - containerRect.left + container.scrollLeft - leftMargin);
+      } else if (targetRect.right > containerRect.right - leftMargin) {
+        container.scrollLeft = Math.max(
+          0,
+          targetRect.left - containerRect.left + container.scrollLeft - Math.round(container.clientWidth * 0.25),
+        );
+      }
+    }
+    if (typeof window !== "undefined") {
+      const updated = line.getBoundingClientRect();
+      const topbarBottom = document.querySelector<HTMLElement>(".workspace-bar")?.getBoundingClientRect().bottom ?? 52;
+      const desiredTop = topbarBottom + Math.round(window.innerHeight * 0.22);
+      if (!hasScrollableBox || updated.top < topbarBottom + 16 || updated.bottom > window.innerHeight - 64) {
+        window.scrollBy(0, updated.top - desiredTop);
+      }
+    }
+    return;
+  }
+  (token ?? line).scrollIntoView({ block: "center", inline: "nearest" });
 }
 
 function findSource(files: Record<string, string>, names: string[], term: string): LocatedName[] {

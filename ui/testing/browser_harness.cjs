@@ -978,6 +978,88 @@ async function runDiagramExportScenario(dt, input, facts) {
   const exported = await until(tab, "Boolean(window.exportedDiagramName === 'highbay-diagram.svg' && window.exportedDiagram?.includes('<svg') && !document.querySelector('figure [role=alert]'))");
   facts.diagram = { width, retained: retained.value === true, exported: exported.value === true };
 
+  // Verify maximized diagram modal focus trap (Tab / Shift+Tab wrap) and Escape return,
+  // plus phone collapsed-shelf two-Escape behavior (1st clears selection, 2nd restores).
+  const maxBtn = "document.querySelector('figure button[aria-label=\"Maximize diagram\"]')";
+  await evaluate(tab, `(${maxBtn}).click(), true`);
+  if ((await until(tab, `document.querySelector('figure[data-maximized="true"][role="dialog"]') !== null &&
+    document.activeElement?.getAttribute("aria-label") === "Restore diagram size"`)).timed_out) {
+    throw new Error("Maximized diagram did not open as a modal dialog focused on Restore");
+  }
+  const focusBounds = await evaluate(tab, `(() => {
+    const fig = document.querySelector('figure[data-maximized="true"]');
+    const list = Array.from(fig.querySelectorAll('a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+      .filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+    if (list.length < 2) return { count: list.length };
+    list[0].focus();
+    return { count: list.length };
+  })()`);
+  if (focusBounds.count < 2) throw new Error("Maximized diagram had fewer than 2 focusable controls");
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9, modifiers: 8,
+  }, tab.sessionId);
+  const wrappedBack = await evaluate(tab, `(() => {
+    const fig = document.querySelector('figure[data-maximized="true"]');
+    const list = Array.from(fig.querySelectorAll('a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+      .filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+    return { inside: fig.contains(document.activeElement), isLast: document.activeElement === list[list.length - 1] };
+  })()`);
+  if (!wrappedBack.inside || !wrappedBack.isLast) {
+    throw new Error("Shift+Tab from first maximized control did not wrap to the last control: " + JSON.stringify(wrappedBack));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Tab", code: "Tab", windowsVirtualKeyCode: 9,
+  }, tab.sessionId);
+  const wrappedForward = await evaluate(tab, `(() => {
+    const fig = document.querySelector('figure[data-maximized="true"]');
+    const list = Array.from(fig.querySelectorAll('a[href], button:not(:disabled), [tabindex]:not([tabindex="-1"])'))
+      .filter((el) => el.offsetParent !== null || el.getClientRects().length > 0);
+    return { inside: fig.contains(document.activeElement), isFirst: document.activeElement === list[0] };
+  })()`);
+  if (!wrappedForward.inside || !wrappedForward.isFirst) {
+    throw new Error("Tab from last maximized control did not wrap back to the first control: " + JSON.stringify(wrappedForward));
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  if ((await until(tab, `document.querySelector('figure[data-maximized="true"]') === null &&
+    document.activeElement?.getAttribute("aria-label") === "Maximize diagram"`)).timed_out) {
+    throw new Error("Escape did not restore maximized diagram and return focus to Maximize");
+  }
+  await setViewport(tab, 390, 844, true);
+  await evaluate(tab, `(${maxBtn}).click(), true`);
+  if ((await until(tab, `document.querySelector('figure[data-maximized="true"]') !== null`)).timed_out) {
+    throw new Error("Phone maximized diagram did not open");
+  }
+  const phoneNode = await until(tab, `(() => {
+    const node = document.querySelector('figure[data-maximized="true"] svg g[data-node], figure[data-maximized="true"] svg g.node');
+    if (!node) return null;
+    const r = node.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (phoneNode.timed_out) throw new Error("Phone maximized diagram had no visible node");
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.dt.send("Input.dispatchMouseEvent", { ...phoneNode.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
+  if ((await until(tab, `document.querySelector('.diagram-card-shelf') !== null`)).timed_out) {
+    throw new Error("Clicking a node at 390px did not show the collapsed selection shelf");
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  if ((await until(tab, `document.querySelector('.diagram-card-shelf') === null &&
+    document.querySelector('figure[data-maximized="true"]') !== null`)).timed_out) {
+    throw new Error("First Escape at 390px did not clear the collapsed selection shelf while keeping Maximize open");
+  }
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  if ((await until(tab, `document.querySelector('figure[data-maximized="true"]') === null &&
+    document.activeElement?.getAttribute("aria-label") === "Maximize diagram"`)).timed_out) {
+    throw new Error("Second Escape at 390px did not restore Maximize and return focus");
+  }
+  await setViewport(tab, 960, 800);
+
   await navigate(tab, input.origin + "/views?view=document");
   const context = await until(tab, `document.querySelectorAll('.doc-diagram').length === 1 &&
     document.querySelector('.doc-diagram figure[aria-label="System context"] .mdl-zoom') !== null &&

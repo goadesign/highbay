@@ -3,9 +3,10 @@
 // driving Start and Retry actions strictly from the server's projected brief.action.
 import React, { useState } from "react";
 import {
-  Button, Ledger, LedgerRow, LinkButton, LiveTeamCard, ModalDialog, RowRequest, Stage, StageLead, StageRail, WorkspaceStage,
-  stageWorkRoleHandles,
+  Button, Icon, Ledger, LedgerRow, LinkButton, LiveTeamCard, ModalDialog, RowRequest, Stage, StageLead, StageRail,
+  WorkspaceLink, WorkspaceStage, stageWorkRoleHandles,
 } from "../../ui";
+import type { WorkspaceAddress } from "../../domain/journey";
 import { formatBytes } from "../../domain/attachments";
 import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../domain/adoption";
 import { migrationHeadingForBrief } from "../../domain/migration";
@@ -20,6 +21,8 @@ import type { DesignNoteDraft } from "../../workspace-route";
 
 interface BriefViewProps {
   brief: SubmittedBrief;
+  designAddress?: WorkspaceAddress;
+  onNavigate?: (address: WorkspaceAddress) => void;
   adoption?: WorkspaceAdoption;
   testRepair?: TestRepair;
   migration?: RepositoryMigration;
@@ -54,6 +57,8 @@ interface BriefViewProps {
 // a saved request, and live Architect startup and design progress once the real wake occurs.
 export function BriefView({
   brief,
+  designAddress,
+  onNavigate,
   adoption,
   testRepair,
   migration,
@@ -124,6 +129,7 @@ export function BriefView({
     stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
   const architectNarrating = architectShownInStage && architect?.progress !== undefined;
   const readingBrief = !heldByMigration && !canStartSaved && direction === undefined && !architectNarrating && read;
+  const hasDesign = designAddress !== undefined;
   const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next === "fix_tests")
     : canStartSaved
@@ -132,37 +138,39 @@ export function BriefView({
         : needsServiceChoice(adoption)
           ? "Choose what Highbay should design"
           : "Ready to start design"
-      : direction !== undefined
-        ? "What the proposal will cover"
-        : architectNarrating
-          ? "Designing your request"
-          : readingBrief
-            ? "Architect is reading your request"
-          : delivery?.state === "sending"
-            ? "Sending your request to the Architect…"
-            : delivery?.state === "sent" && !staleDelivery
-              ? "Request sent to the Architect"
-              : delivery?.state === "retry" && !staleDelivery
-                ? "Could not confirm delivery to the Architect"
-                : waitingOnAdoption && isActiveTestRepair(testRepair)
-                  ? repairHeadingForBrief(testRepair)
-                  : waitingOnAdoption && adoption !== undefined
-                    ? adoption.next === "wait_for_baseline"
-                      ? "Checking baseline tests before starting"
-                      : adoption.next === "fix_tests"
-                        ? "Fix failing baseline tests before starting"
-                        : adoption.next === "run_baseline"
-                          ? "Run baseline tests before starting"
-                          : adoption.next === "resolve_findings"
-                            ? "Resolve repository blockers before starting"
-                            : "Sending your request to the Architect…"
-                    : offline
-                      ? "Project channel is offline"
-                      : !running
-                        ? "Waiting to start the Architect"
-                        : architect?.state === "starting"
-                          ? "Starting the Architect…"
-                          : "Architect is reading your request";
+      : hasDesign
+        ? direction !== undefined ? "What the design covers" : "Your request"
+        : direction !== undefined
+          ? "What the proposal will cover"
+          : architectNarrating
+            ? "Designing your request"
+            : readingBrief
+              ? "Architect is reading your request"
+              : delivery?.state === "sending"
+                ? "Sending your request to the Architect…"
+                : delivery?.state === "sent" && !staleDelivery
+                  ? "Request sent to the Architect"
+                  : delivery?.state === "retry" && !staleDelivery
+                    ? "Could not confirm delivery to the Architect"
+                    : waitingOnAdoption && isActiveTestRepair(testRepair)
+                      ? repairHeadingForBrief(testRepair)
+                      : waitingOnAdoption && adoption !== undefined
+                        ? adoption.next === "wait_for_baseline"
+                          ? "Checking baseline tests before starting"
+                          : adoption.next === "fix_tests"
+                            ? "Fix failing baseline tests before starting"
+                            : adoption.next === "run_baseline"
+                              ? "Run baseline tests before starting"
+                              : adoption.next === "resolve_findings"
+                                ? "Resolve repository blockers before starting"
+                                : "Sending your request to the Architect…"
+                        : offline
+                          ? "Project channel is offline"
+                          : !running
+                            ? "Waiting to start the Architect"
+                            : architect?.state === "starting"
+                              ? "Starting the Architect…"
+                              : "Architect is reading your request";
 
   const visibleActivity = readingBrief
     ? activity.filter((role) => !(role.role === "guide" && role.activity === "Reading the brief"))
@@ -247,7 +255,14 @@ export function BriefView({
           </div>
         ) : null}
         {waitingOnAdoption && canStartSaved ? adoptionPanel : null}
-        {offline || waitingOnAdoption ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
+        {offline || waitingOnAdoption || hasDesign ? null : <Stage current={direction === undefined ? "Outcomes" : "Flows"} />}
+        {hasDesign && onNavigate !== undefined ? (
+          <div className="workspace-actions">
+            <WorkspaceLink variant="accent" address={designAddress} onNavigate={onNavigate}>
+              Open design <Icon name="arrow" />
+            </WorkspaceLink>
+          </div>
+        ) : null}
         {direction !== undefined && !canStartSaved ? (
           <>
             <p className="stage-subtitle">

@@ -79,26 +79,27 @@ export function followProposal(
 ): WorkspaceAddress {
   const current = address.proposal;
   const next = { revision: revision.request_revision };
+  const base = { kind: "change" as const, id: address.id };
   if (current?.decision !== undefined && !snapshot.decisions.some((item) => item.key === current.decision) &&
-    !revision.ambiguities?.some((item) => item.id === current.decision)) return { ...address, proposal: next };
+    !revision.ambiguities?.some((item) => item.id === current.decision)) return { ...base, proposal: next };
   if (current?.walk?.kind === "flow") {
     const walk = current.walk;
     const flow = snapshot.flows.find((item) => item.key === walk.flowKey);
-    if (flow === undefined) return { ...address, proposal: next };
+    if (flow === undefined) return { ...base, proposal: next };
     const path = walk.path;
     if (path !== undefined && (path.kind === "example"
       ? !flow.examples.some((example) => example.key === path.key)
       : !flow.branches.some((branch) => branch.label === path.key))) {
-      return { ...address, proposal: { ...next, walk: { ...walk, path: undefined, tick: undefined } } };
+      return { ...base, proposal: { ...next, walk: { ...walk, path: undefined, tick: undefined } } };
     }
   }
   if (current?.design?.kind === "document") {
     const file = current.design.file;
     if (file !== undefined && !snapshot.design_docs.files.includes(file)) {
-      return { ...address, proposal: { ...next, design: { kind: "document" } } };
+      return { ...base, proposal: { ...next, design: { kind: "document" } } };
     }
   }
-  return { ...address, proposal: { ...current, ...next } };
+  return { ...base, proposal: { ...current, ...next } };
 }
 
 // WorkspaceRequest sends one typed operation using the active browser session.
@@ -339,7 +340,7 @@ export function showsOpenBuild(
   openBuild: WorkspaceOverview["open_build"],
 ): boolean {
   if (address.kind === "build") return true;
-  if (address.kind !== "change" || address.proposal !== undefined) return false;
+  if (address.kind !== "change" || address.discover === true || address.proposal !== undefined) return false;
   const target = openBuild?.target_progress?.target;
   if (target !== undefined) {
     return target.agreements.some((item) => item.change_id === address.id);
@@ -360,6 +361,7 @@ export function workspaceStageFor(
   if (options.showBuild || options.hasRefusedStart) return "Build";
   if (address.kind === "verdict") return "Validate";
   if (address.kind === "change") {
+    if (address.discover === true) return "Discover";
     return address.proposal !== undefined || options.hasSelectedDesign ? "Design" : "Discover";
   }
   if (address.kind === "project" && !options.projectHasChanges) return "Discover";
@@ -386,6 +388,7 @@ export function stageScrollKey(
     case "verdict":
       return `verdict:${address.id}:${address.runID}:${address.evidence?.kind ?? ""}`;
     case "change": {
+      if (address.discover === true) return `discover:${address.id}`;
       const proposal = address.proposal;
       if (proposal?.walk !== undefined) {
         const flowKey = proposal.walk.kind === "flow" ? proposal.walk.flowKey : "";
@@ -403,44 +406,115 @@ export function stageScrollKey(
   }
 }
 
-// inspectAddressFor resolves the top-bar Inspect / Design shortcut for the current view.
-export function inspectAddressFor(
+// selectedDesignRevisionFor returns the single known design revision for a
+// change across its loaded snapshot, card, or workspace proposal summary.
+export function selectedDesignRevisionFor(
+  selected: SelectedChangeContent | null | undefined,
+  readyProposals: WorkspaceOverview["ready_proposals"],
+  changeID: string | null | undefined,
+): string | undefined {
+  return selected?.design?.revision.request_revision ??
+    selected?.card?.proposed_revision?.request_revision ??
+    selected?.card?.request_revision ??
+    (changeID === null || changeID === undefined
+      ? undefined
+      : readyProposals.find((item) => item.change_id === changeID)?.request_revision);
+}
+
+// workspaceStageAddressesFor resolves clickable top-bar Discover, Design, Build,
+// and Validate links for whichever stages are reachable on the current change.
+export function workspaceStageAddressesFor(
   address: WorkspaceAddress,
   options: {
     showBuild: boolean;
     openBuild: WorkspaceOverview["open_build"];
+    waiting: WorkspaceOverview["waiting"];
     selectedDesignRevision?: string;
     verdict: VerdictRead | null;
-    hasMergedChanges: boolean;
+    buildAddress: WorkspaceAddress;
+    buildVerdict?: VerdictAddress;
   },
-): WorkspaceAddress | undefined {
-  if (options.showBuild && options.openBuild !== undefined) {
-    return {
-      kind: "change",
-      id: options.openBuild.change_id,
-      proposal: { revision: options.openBuild.request_revision, saved: true, design: { kind: "overview" } },
-    };
+): Partial<Record<WorkspaceStageName, WorkspaceAddress>> {
+  const { openBuild, waiting, selectedDesignRevision, verdict, buildAddress, buildVerdict } = options;
+  const links: Partial<Record<WorkspaceStageName, WorkspaceAddress>> = {};
+  const changeID = address.kind === "change"
+    ? address.id
+    : address.kind === "verdict"
+      ? address.id
+      : options.showBuild
+        ? openBuild?.change_id
+        : undefined;
+
+  if (changeID !== undefined) {
+    links.Discover = { kind: "change", id: changeID, discover: true };
   }
-  if (address.kind === "change" && options.selectedDesignRevision !== undefined) {
-    return {
+
+  const targetAgreements = openBuild?.target_progress?.target.agreements;
+  const memberAgreement = address.kind === "change"
+    ? targetAgreements?.find((item) => item.change_id === address.id)
+    : undefined;
+
+  // Design target: prefer the explicitly addressed change member (including its
+  // saved agreement revision inside a multi-agreement build), falling back to
+  // the open build's primary agreement only when no member is addressed.
+  if (address.kind === "verdict" && verdict !== null) {
+    const verdictAgreement = verdict.result.agreements.find((item) => item.change_id === address.id);
+    links.Design = {
+      kind: "change",
+      id: verdictAgreement?.change_id ?? verdict.result.change_id,
+      proposal: {
+        revision: verdictAgreement?.request_revision ?? verdict.result.request_revision,
+        saved: true,
+        design: { kind: "overview" },
+      },
+    };
+  } else if (options.showBuild && memberAgreement !== undefined) {
+    links.Design = {
+      kind: "change",
+      id: memberAgreement.change_id,
+      proposal: { revision: memberAgreement.request_revision, saved: true, design: { kind: "overview" } },
+    };
+  } else if (address.kind === "change" && selectedDesignRevision !== undefined) {
+    links.Design = {
       kind: "change",
       id: address.id,
-      proposal: { revision: options.selectedDesignRevision, saved: address.proposal?.saved, design: { kind: "overview" } },
+      proposal: { revision: selectedDesignRevision, saved: address.proposal?.saved },
+    };
+  } else if (options.showBuild && openBuild !== undefined) {
+    links.Design = {
+      kind: "change",
+      id: openBuild.change_id,
+      proposal: { revision: openBuild.request_revision, saved: true, design: { kind: "overview" } },
     };
   }
-  if (address.kind === "verdict" && options.verdict !== null) {
-    return options.verdict.history.merged_branch?.run_id === options.verdict.result.run_id
-      ? { kind: "project-design", design: { kind: "architecture" } }
-      : {
-          kind: "change",
-          id: options.verdict.result.change_id,
-          proposal: { revision: options.verdict.result.request_revision, saved: true, design: { kind: "overview" } },
-        };
+
+  // Build target: reachable whenever the active change belongs to the open build.
+  const inOpenBuild = openBuild !== undefined && (
+    address.kind === "build" ||
+    (changeID !== undefined && (
+      openBuild.change_id === changeID ||
+      targetAgreements?.some((item) => item.change_id === changeID) === true
+    ))
+  );
+  if (inOpenBuild) {
+    links.Build = buildAddress;
   }
-  if (address.kind === "project-design" || (address.kind === "project" && options.hasMergedChanges)) {
-    return { kind: "project-design", design: { kind: "overview" } };
+
+  // Validate target: reachable when viewing a verdict or a finished run exists for this change/build.
+  if (address.kind === "verdict") {
+    links.Validate = { kind: "verdict", id: address.id, runID: address.runID };
+  } else if (inOpenBuild && buildVerdict !== undefined) {
+    links.Validate = buildVerdict;
+  } else if (changeID !== undefined) {
+    const waitingVerdict = waiting.find((item) =>
+      item.request.type === "verdict" && item.request.value.change_id === changeID,
+    );
+    if (waitingVerdict?.request.type === "verdict") {
+      links.Validate = { kind: "verdict", id: changeID, runID: waitingVerdict.request.value.run_id };
+    }
   }
-  return undefined;
+
+  return links;
 }
 
 // readBookmarkedVerdict loads the addressed verification run and its build history.

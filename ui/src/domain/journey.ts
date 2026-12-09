@@ -34,7 +34,8 @@ export interface VerdictAddress {
 export type WorkspaceAddress =
   | { kind: "project" | "needs-you" | "build" }
   | { kind: "project-design"; design: DesignPosition }
-  | { kind: "change"; id: string; proposal?: ProposalAddress }
+  | { kind: "change"; id: string; discover: true; proposal?: never }
+  | { kind: "change"; id: string; discover?: undefined; proposal?: ProposalAddress }
   | VerdictAddress;
 
 // workspaceURL builds a stable address for the subject shown in the browser.
@@ -55,6 +56,10 @@ export function workspaceURL(address: WorkspaceAddress): string {
   }
   if (address.kind === "change") {
     const query = new URLSearchParams({ change: address.id });
+    if (address.discover) {
+      query.set("stage", "discover");
+      return "/views?" + query;
+    }
     if (address.proposal !== undefined) {
       query.set("revision", address.proposal.revision);
       if (address.proposal.saved) query.set("version", "saved");
@@ -95,6 +100,9 @@ export function addressFromURL(search: string): WorkspaceAddress {
       const design = designFromURL(query);
       if (design !== undefined) return { kind: "change", id: change, proposal: { revision, saved, design } };
       return { kind: "change", id: change, proposal: { revision, saved, decision: query.get("decision") || undefined } };
+    }
+    if (query.get("stage") === "discover") {
+      return { kind: "change", id: change, discover: true };
     }
     return { kind: "change", id: change };
   }

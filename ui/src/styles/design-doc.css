@@ -251,7 +251,7 @@
   margin-block: var(--s4);
 }
 
-.doc-diagram .ui-design-diagram {
+.doc-diagram .ui-design-diagram:not([data-maximized="true"]) {
   inline-size: 100%;
   min-inline-size: 0;
 }
@@ -260,6 +260,12 @@
   min-block-size: 180px;
   max-block-size: min(44dvh, 360px);
   box-shadow: none;
+}
+
+.doc-diagram .ui-design-diagram-stage[data-embedded="true"][data-diagram-presentation="sequence"] {
+  aspect-ratio: auto;
+  block-size: clamp(260px, calc(var(--sequence-content-height) + 84px), min(70dvh, 680px));
+  max-block-size: min(70dvh, 680px);
 }
 
 .doc-paper .message-table {
