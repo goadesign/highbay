@@ -813,14 +813,9 @@ export function bootstrapViewsPage() {
         )}
         <StageBannerProvider value={
           <WorkspaceStageBanner
-            address={address}
-            stage={stage}
-            team={team}
-            changeID={current ?? openBuild?.change_id}
-            disconnected={disconnected}
-            agents={agents}
-            serviceTitles={serviceTitles}
-            singleServiceKey={singleServiceKey}
+            address={address} stage={stage} team={team} changeID={current ?? openBuild?.change_id}
+            openBuild={openBuild} showBuild={showBuild} disconnected={disconnected}
+            agents={agents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           />
         }>
           <WorkspaceStageBody

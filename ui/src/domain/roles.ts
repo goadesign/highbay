@@ -160,6 +160,42 @@ export function formatRelativeTime(sentAtMs: number, nowMs = Date.now()): string
   return new Date(sentAtMs).toLocaleDateString([], { month: "short", day: "numeric" });
 }
 
+// formatElapsedDuration renders a compact live elapsed timer ("18s", "2m 04s",
+// "1h 12m") for active agent turns, server checks, and verification runs.
+export function formatElapsedDuration(sinceMs: number, nowMs = Date.now()): string {
+  if (!Number.isFinite(sinceMs) || sinceMs <= 0) return "";
+  const totalSeconds = Math.max(0, Math.floor((nowMs - sinceMs) / 1000));
+  if (totalSeconds < 60) return `${totalSeconds}s`;
+  const totalMinutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  if (totalMinutes < 60) return `${totalMinutes}m ${String(seconds).padStart(2, "0")}s`;
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours}h ${String(minutes).padStart(2, "0")}m`;
+}
+
+const SHORT_CLIENT_NAMES: Readonly<Record<NonNullable<TeamRoleState["attached_client"]>, string>> = {
+  claude: "Claude Code",
+  codex: "Codex",
+  antigravity: "Antigravity",
+  cursor: "Cursor",
+  opencode: "OpenCode",
+};
+
+// formatRoleModelBadge returns a short client/model label for an active managed
+// or user-attached role without exposing raw handles or launch flags.
+export function formatRoleModelBadge(
+  role: Pick<TeamRoleState, "launched" | "attached_client">,
+): string | undefined {
+  if (role.launched !== undefined) {
+    const client = SHORT_CLIENT_NAMES[role.launched.client];
+    return role.launched.model === undefined || role.launched.model === ""
+      ? client
+      : `${client} · ${role.launched.model}`;
+  }
+  return role.attached_client === undefined ? undefined : SHORT_CLIENT_NAMES[role.attached_client];
+}
+
 // humanizeSlug converts a kebab-case or snake_case identifier into sentence case
 // only as a fallback when no plain-English summary is available yet.
 export function humanizeSlug(raw: string): string {
