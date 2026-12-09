@@ -41,7 +41,8 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, saveStoredValue, stageKeyFor, storedValue,
+  confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, saveStoredValue,
+  selectedDesignRevisionFor, stageKeyFor, storedValue,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
@@ -640,7 +641,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     );
   }
 
-  if (address.kind === "change" && selected?.design !== undefined) {
+  if (address.kind === "change" && !address.discover && selected?.design !== undefined) {
     const { brief, design } = selected;
     const savedCard = selected.card;
     const changeID = brief.change_id;
@@ -947,9 +948,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
 
   if (selected?.brief && revisionNotice === undefined && (subjectError === null || disconnected)) {
     const changeID = selected.brief.change_id;
+    const designRevision = selectedDesignRevisionFor(selected, workspace.ready_proposals, changeID);
     return (
       <WorkspaceBriefStage
         brief={selected.brief}
+        designAddress={designRevision === undefined ? undefined : { kind: "change", id: changeID, proposal: { revision: designRevision } }}
         workspaceAdoption={workspaceAdoption}
         testRepair={workspace.test_repair}
         migration={workspaceMigration}
