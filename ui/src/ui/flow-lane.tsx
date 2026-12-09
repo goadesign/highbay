@@ -3,6 +3,7 @@
 import React from "react";
 import { designPath } from "../domain/design-path";
 import type { WorkspaceAddress } from "../domain/journey";
+import { formatBranchLabel } from "../domain/roles";
 import type { StudioFlow, StudioFlowStep, StudioSnapshot } from "../types";
 import { Icon } from "./icon";
 import { Button } from "./primitives";
@@ -43,7 +44,7 @@ export function FlowStepLane({
     })).filter((steps) => steps.length > 0);
 
   // Use actual step links so declared dependencies survive joins and parallel work.
-  function renderStep(step: StudioFlowStep) {
+  function renderStep(step: StudioFlowStep, previousBranch: string | undefined) {
     const area = snapshot.areas.find((item) => item.key === step.area_key);
     const service = area?.container_key === undefined
       ? undefined
@@ -58,6 +59,9 @@ export function FlowStepLane({
         item.target_key === `${flow.key}.${step.key}` ||
         (unique && item.target_key === step.key)),
     );
+    const showStepBranch = step.branch_label !== undefined &&
+      step.branch_label !== path?.branch &&
+      step.branch_label !== previousBranch;
     return (
       <li key={step.key} className="overview-step"
         data-start={step.kind === "trigger" || undefined}
@@ -73,7 +77,9 @@ export function FlowStepLane({
               </WorkspaceLink>
             </span>
           )}
-          {step.branch_label === undefined ? null : <span className="overview-issue">{step.branch_label}</span>}
+          {showStepBranch && step.branch_label !== undefined ? (
+            <span className="overview-tag">{formatBranchLabel(step.branch_label)}</span>
+          ) : null}
           {step.after.length < 2 ? null : (
             <span className="overview-issue">After {new Intl.ListFormat("en").format(
               step.after.map((key) => stepsByKey.get(key)?.summary || key),
@@ -120,10 +126,15 @@ export function FlowStepLane({
         )}
       </div>
       {flow.description === undefined ? null : <p className="overview-lane-desc">{flow.description}</p>}
-      {path?.example === undefined || trace.length === 0 ? null : <p className="flow-lane-case">{path.example.title}</p>}
+      {trace.length === 0 ? null : path?.example !== undefined ? (
+        <p className="flow-lane-case">{path.example.title}</p>
+      ) : path?.branch !== undefined ? (
+        <p className="flow-lane-case">{formatBranchLabel(path.branch)}</p>
+      ) : null}
       <ol className="inspect-flow-steps">
         {groups.map((steps, index) => {
           const previous = groups[index - 1];
+          const previousBranch = previous?.length === 1 ? previous[0].branch_label : undefined;
           const directlyAfter = previous?.length === 1 && steps.length === 1 &&
             steps[0].after.length === 1 && steps[0].after[0] === previous[0].key;
           return <li key={steps[0].key} className="flow-lane-tick">
@@ -131,7 +142,7 @@ export function FlowStepLane({
             <div className="flow-lane-group">
               {steps.length > 1 ? <small>In parallel</small> : null}
               <ul className="inspect-flow-steps" aria-label={steps.length > 1 ? "Steps that run in parallel" : undefined}>
-                {steps.map(renderStep)}
+                {steps.map((step) => renderStep(step, previousBranch))}
               </ul>
             </div>
           </li>;

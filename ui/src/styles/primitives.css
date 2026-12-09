@@ -295,7 +295,7 @@ summary:focus-visible {
 }
 
 .ui-popover {
-  z-index: 4;
+  z-index: 45;
   inline-size: min(440px, calc(100vw - 24px));
   max-block-size: var(--radix-popover-content-available-height);
   overflow: auto;

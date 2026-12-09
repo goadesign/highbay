@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
-  DecisionSubmission, ProposedRevision, ChangeCard,
+  DecisionAnswerState, DecisionSubmission, ProposedRevision, ChangeCard,
   StudioDecision, StudioDecisionOption, StudioFlow, StudioSnapshot,
 } from "../../types";
 import {
@@ -18,8 +18,31 @@ export interface ProposalQuestionItem {
   readonly text: string;
   readonly fromFlow: boolean;
   readonly answer?: string;
+  readonly answerStatus?: DecisionAnswerState["status"];
   readonly decision?: StudioDecision;
   readonly ambiguity?: NonNullable<ChangeCard["ambiguities"]>[number];
+}
+
+// confirmableDraftOption returns the finalized in-draft option matching a
+// reopened prior answer (options_updated or superseded) so the owner can review
+// its newly modeled commitment and confirm it in one click.
+export function confirmableDraftOption(
+  item: ProposalQuestionItem | undefined,
+): StudioDecisionOption | undefined {
+  if (item === undefined || item.decision === undefined || item.answer === undefined) return undefined;
+  if (item.answerStatus !== "options_updated" && item.answerStatus !== "superseded") return undefined;
+  return item.decision.options.find(
+    (opt) => opt.label === item.answer && opt.no_structural_change && !opt.draft && opt.commitment !== undefined,
+  );
+}
+
+// formatOptionDetail shows both the option summary and its concrete commitment
+// when both exist and differ, so modeled behavior is visible before confirmation.
+function formatOptionDetail(summary?: string, commitment?: string): string | undefined {
+  const s = summary?.trim();
+  const c = commitment?.trim();
+  if (s && c && s !== c) return `${s}\n\n${c}`;
+  return s || c || undefined;
 }
 
 export type StagedDecisionBatch =
@@ -152,13 +175,21 @@ export function DecisionStepper({
   const batchStagedCount = stagedBatch.kind === "flow"
     ? stagedBatch.submissions.length
     : Object.keys(stagedBatch.answers).length;
-  const activeResolved = activeItem === undefined ? undefined : resolveQuestionDraft(activeItem, activeDraft);
+  const confirmable = confirmableDraftOption(activeItem);
+  const reopenedChanged = activeItem !== undefined &&
+    (activeItem.answerStatus === "options_updated" || activeItem.answerStatus === "superseded") &&
+    confirmable === undefined;
+  const displayDraft = activeDraft.choice === "" && activeDraft.words === "" && confirmable !== undefined
+    ? { choice: "option:" + confirmable.label, words: "" }
+    : activeDraft;
+  const confirmingPrior = confirmable !== undefined && displayDraft.choice === "option:" + confirmable.label;
+  const activeResolved = activeItem === undefined ? undefined : resolveQuestionDraft(activeItem, displayDraft);
   const nextUnstaged = sameKindUnanswered.find((item) => item.key !== activeKey && !stagedKeys.has(item.key));
   const nextUnansweredAfter = unanswered[unanswered.findIndex((item) => item.key === activeKey) + 1]
     ?? unanswered.find((item) => item.key !== activeKey);
 
   // Selected option impact preview for the active StudioDecision.
-  const selectedOption = selectedOptionForDraft(activeItem?.decision, activeDraft);
+  const selectedOption = selectedOptionForDraft(activeItem?.decision, displayDraft);
   const preview = useMemo(
     () => activeItem?.decision === undefined
       ? undefined
@@ -207,19 +238,42 @@ export function DecisionStepper({
   const hasMultipleToSubmit = batchMode && nextUnstaged !== undefined;
   const submitLabel = batchMode
     ? (hasMultipleToSubmit
-      ? "Next question"
-      : batchStagedCount > 1 ? `Send ${batchStagedCount} answers` : "Send answers")
-    : undefined;
+      ? (confirmingPrior ? "Confirm and next" : "Next question")
+      : batchStagedCount > 1 ? `Send ${batchStagedCount} answers` : confirmingPrior ? "Confirm and send" : "Send answers")
+    : confirmingPrior
+      ? "Confirm implementation"
+      : reopenedChanged
+        ? "Answer"
+        : undefined;
   const sendNowLabel = batchStagedCount === 1 ? "Send 1 answer now" : `Send ${batchStagedCount} answers now`;
+  const answerNotice = confirmable !== undefined && activeItem.answer !== undefined
+    ? <>Your earlier choice (<strong>{activeItem.answer}</strong>) is now modeled in this draft. Review the behavior below and confirm it, or choose a different option.</>
+    : reopenedChanged && activeItem.answer !== undefined
+      ? <>Your earlier choice (<strong>{activeItem.answer}</strong>) changed in this revision. Choose an option below to continue.</>
+      : undefined;
 
   const submitAnswer = (answer: DecisionSubmission["answer"]) => {
     if (batchMode && nextUnstaged !== undefined) {
+      if (activeDraft.choice === "" && activeDraft.words === "" && confirmable !== undefined) {
+        updateDraft(activeItem.key, { choice: "option:" + confirmable.label, words: "" });
+      }
       onSelectKey(nextUnstaged.key, false);
       return;
     }
-    if (batchMode && batchStagedCount > 0) {
-      onBatchAnswer(stagedBatch);
-      return;
+    if (batchMode) {
+      if (stagedBatch.kind === "flow") {
+        const hasActive = stagedBatch.submissions.some((item) => item.decision_key === activeItem.key);
+        const submissions = hasActive
+          ? stagedBatch.submissions
+          : [...stagedBatch.submissions, { decision_key: activeItem.key, answer }];
+        if (submissions.length > 0) {
+          onBatchAnswer({ kind: "flow", submissions });
+          return;
+        }
+      } else if (batchStagedCount > 0) {
+        onBatchAnswer(stagedBatch);
+        return;
+      }
     }
     const batch: StagedDecisionBatch = activeItem.fromFlow
       ? { kind: "flow", submissions: [{ decision_key: activeItem.key, answer }] }
@@ -306,7 +360,7 @@ export function DecisionStepper({
           })}
           {batchMode ? (
             <span className="decision-stepper-status" role="status">
-              <strong>{batchStagedCount} of {sameKindUnanswered.length}</strong> staged
+              <strong>{batchStagedCount} of {sameKindUnanswered.length}</strong> selected
             </span>
           ) : null}
         </div>
@@ -319,14 +373,15 @@ export function DecisionStepper({
           explanation={activeItem.decision.architect_view}
           exampleCase={questionFlow?.examples[0]?.input}
           options={activeItem.decision.options.map(({ label, summary, commitment, no_structural_change }) => ({
-            label, detail: summary ?? commitment, inDraft: no_structural_change,
+            label, detail: formatOptionDetail(summary, commitment), inDraft: no_structural_change,
           }))}
           progress={cardProgress}
           answer={activeItem.answer}
-          draft={activeDraft}
+          answerNotice={answerNotice}
+          draft={displayDraft}
           disabled={disabled}
           submitLabel={submitLabel}
-          submitEnabled={batchMode ? (hasMultipleToSubmit ? activeResolved !== undefined : batchStagedCount > 0) : undefined}
+          submitEnabled={batchMode ? (hasMultipleToSubmit ? activeResolved !== undefined : batchStagedCount > 0 || activeResolved !== undefined) : undefined}
           extraActions={batchMode && hasMultipleToSubmit && batchStagedCount > 0 ? (
             <Button variant="secondary" disabled={disabled} onClick={() => onBatchAnswer(stagedBatch)}>
               {sendNowLabel}

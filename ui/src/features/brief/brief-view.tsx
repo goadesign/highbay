@@ -12,7 +12,7 @@ import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../
 import { migrationHeadingForBrief } from "../../domain/migration";
 import { isActiveTestRepair, repairHeadingForBrief } from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
-import { ROLE_TITLES } from "../../domain/roles";
+import { ROLE_TITLES, formatShortDateTime } from "../../domain/roles";
 import type {
   BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamMessage,
   TeamRoleState, TeamSnapshot, TestRepair, WorkspaceAdoption,
@@ -393,7 +393,9 @@ export function BriefSources({ sources }: { sources: readonly BriefSourceRead[] 
               <strong>{source.label}</strong>
               <p>{source.observed}</p>
               <p><code>{source.locator}</code></p>
-              {source.read_at === undefined ? null : <time dateTime={source.read_at}>{source.read_at}</time>}
+              {source.read_at === undefined ? null : (
+                <time dateTime={source.read_at}>{formatShortDateTime(source.read_at)}</time>
+              )}
             </LedgerRow>
           ))}
         </Ledger>

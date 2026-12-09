@@ -10,7 +10,7 @@ import type { BuildPipelineStep, BuildSetupStepRow, BuildTesterStatus } from "./
 import {
   Alert, Badge, Button, DropdownItem, DropdownMenu, Icon, LinkButton, LiveTeamCard, ModalDialog,
   RoleAvatar, RoleLiveWorkBody, StageLead, StageRail, WorkspaceLink, WorkspaceStage,
-  resolveScopedRoleLiveWork, roleMatchesChangeScope, summarizeWorkingRoles, useLiveNow,
+  renderMessageMarkdown, resolveScopedRoleLiveWork, roleMatchesChangeScope, summarizeWorkingRoles, useLiveNow,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -139,7 +139,7 @@ export function BuildTestFindings({ findings, error, busy, onRetry, onMessageTes
 }) {
   return <section className="build-test-findings" aria-label="Test findings">
     <h2>Test check findings</h2>
-    {error === undefined ? <ul>{findings.map((finding, index) => <li key={index}>{finding}</li>)}</ul> : <>
+    {error === undefined ? <ul>{findings.map((finding, index) => <li key={index}>{renderMessageMarkdown(finding, { softBreak: "space" })}</li>)}</ul> : <>
       <p role="alert">{error}</p>
       <Button variant="secondary" disabled={busy} onClick={onRetry}>Retry reading test findings</Button>
     </>}

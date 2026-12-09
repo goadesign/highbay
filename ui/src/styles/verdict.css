@@ -160,6 +160,7 @@
 }
 .verification-record dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .verification-record dl { display: grid; grid-template-columns: minmax(7rem, auto) minmax(0, 1fr); gap: var(--s2) var(--s4); margin: 0; }
+@media (max-width: 520px) { .verification-record dl { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .verification-record dt { color: var(--muted); font-size: 13.5px; }
 
 .verification-update {

@@ -1,5 +1,6 @@
 // Verification views use the report and Story captured for the selected run.
 import type { WorkspaceAddress } from "../../domain/journey";
+import { formatShortDateTime, formatVerificationEnvironment } from "../../domain/roles";
 import type { AgreedChangeSummary, VerificationReviewResult, VerificationRun, VerificationScenario } from "../../types";
 
 interface VerifiedScenario {
@@ -21,8 +22,6 @@ const outcomeTitles: Record<VerificationScenario["outcome"], string> = {
   not_run: "Did not run",
   harness_error: "Could not run",
 };
-
-const checkTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 // verificationHeading describes the recorded result, including a run that could not finish.
 export function verificationHeading(run: VerificationRun): string {
@@ -73,8 +72,10 @@ export function earlierRunBannerText(
 
 // verificationTime identifies a run by when the server accepted it.
 export function verificationTime(acceptedAt: string): string {
-  return checkTime.format(new Date(acceptedAt));
+  return formatShortDateTime(acceptedAt);
 }
+
+export { formatVerificationEnvironment };
 
 // scenarioOutcome labels the result of a scenario independently of its flow.
 export function scenarioOutcome(scenario: VerificationScenario): string {

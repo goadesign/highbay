@@ -194,8 +194,8 @@ const configured = await until(() => page.sent("POST", "/cp1/model")[0], "the ne
 expect(configured.body.model_name === "next-model" && configured.body.provider === "anthropic",
   "the model form did not send the selected provider and model");
 await until(() => page.text(panel).includes("Model saved for the next start.") &&
-  page.text(panel).includes("In use · anthropic · test-model") &&
-  page.text(panel).includes("Next start · anthropic · next-model"), "saving the next model changed the running model");
+  page.text(panel).includes("In use · Anthropic · test-model") &&
+  page.text(panel).includes("Next start · Anthropic · next-model"), "saving the next model changed the running model");
 const stop = await until(() => button("Stop running result", panel), "the observed candidate could not be stopped");
 stop.click();
 const requestStop = await until(() => page.sent("DELETE", "/live-target")[0], "the browser did not send Stop");
@@ -317,7 +317,7 @@ func TestViewsPageChecksTheCurrentTargetFromHistoricalEvidence(t *testing.T) {
 	}, `
 const page = await openPage(origin, {link: input.link,
   search: "?change=" + input.change + "&verdict=" + input.run + "&view=evidence&run=" + input.earlier});
-const check = await until(() => page.$$("main button").find(button => button.textContent === "Check again" && !button.disabled),
+const check = await until(() => page.$$("main button").find(button => button.textContent === "Check current build" && !button.disabled),
   "earlier evidence could not start a fresh check of the current target");
 expect(page.text("main").includes("1 test failed"), "the check action displaced the earlier evidence");
 check.click();

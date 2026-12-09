@@ -227,6 +227,8 @@
   background: var(--pip-live);
   box-shadow: 0 0 0 3px var(--success-soft);
 }
+.workspace-run[data-attention="true"] { border-color: var(--warning); color: var(--warning); }
+.workspace-run[data-attention="true"] .workspace-run-pip { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); }
 
 .workspace-run-label {
   overflow: hidden;
@@ -642,6 +644,7 @@ button.workspace-link:disabled {
 .reference-example { display: block; margin-block-start: var(--s1); }
 .support-facts, .support-operations { display: grid; gap: var(--s2); }
 .support-facts > div { display: grid; grid-template-columns: minmax(8.5rem, 1fr) minmax(0, 3fr); gap: var(--s2); }
+@media (max-width: 520px) { .support-facts > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 .support-facts dt, .support-operations strong { font-weight: 650; }
 .support-facts dd { margin: 0; overflow-wrap: anywhere; }
 .support-operations { padding: 0; list-style: none; }

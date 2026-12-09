@@ -3,9 +3,10 @@
 // worker rows across the stage banner or channel heartbeat footer.
 import React from "react";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
+import { roleNeedsUserInput } from "./domain/roles";
 import {
   agreementKey, buildPipelineSteps, buildPreparationSteps, buildServices, buildStageWorkers,
-  buildWorkerName, builderRoleForSlice,
+  buildWorkerName, builderRoleForSlice, scopedBlockedRoleDetail,
 } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildChannelActivity, BuildTestFindings, BuildView, type BuildAgreementRow,
@@ -130,13 +131,20 @@ export function WorkspaceBuildStage({
   const services = rawServices.map((row) => {
     const service = evaluatedServices.get(row.id);
     const viewKey = evaluation?.services_views[0]?.view_key;
+    const builder = builderRoleForSlice(team.roles, row, rawServices.length);
+    const blocked = !row.checked && !row.attention && !paused
+      ? scopedBlockedRoleDetail(builder, buildChangeIDs)
+      : undefined;
     return {
       ...row,
+      detail: blocked ?? row.detail,
+      active: blocked === undefined ? row.active : false,
+      attention: blocked !== undefined || row.attention,
       title: service?.title ?? row.title,
       address: service?.container_key === undefined || viewKey === undefined
         ? undefined
         : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
-      builder: builderRoleForSlice(team.roles, row, rawServices.length),
+      builder,
     };
   });
   const {
@@ -164,7 +172,10 @@ export function WorkspaceBuildStage({
   return (
     <BuildView
       heading={heading}
-      pipelineSteps={buildPipelineSteps(openBuild, targetProgress, currentDetails, usesTester)}
+      pipelineSteps={buildPipelineSteps(openBuild, targetProgress, currentDetails, usesTester, {
+        builders: services.map((row) => row.builder),
+        testerRole,
+      })}
       preparationSteps={buildPreparationSteps(targetProgress)}
       services={services}
       testerStatus={testerStatus}
@@ -220,7 +231,9 @@ export function WorkspaceBuildStage({
             if (testerRole !== undefined) agents.focusAgentInChannel(testerRole, undefined, team.recent_messages);
             else agents.openChannel();
           }}
-          onOpenTester={testerRole?.has_terminal ? () => agents.openTerminal(testerRole) : undefined}
+          onOpenTester={testerRole?.has_terminal && (roleNeedsUserInput(testerRole) || testerRole.state === "error")
+            ? () => agents.openTerminal(testerRole)
+            : undefined}
         />
       ) : undefined}
       controls={{

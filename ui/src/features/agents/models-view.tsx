@@ -1,7 +1,7 @@
 // ModelsView renders DDD's two-column role preferences with immediate auto-save,
 // per-pair independence guidance, inline restart notices for running terminals,
 // and segmented Parallel Builders pills.
-import React from "react";
+import React, { useState } from "react";
 import {
   agentIsRunning,
   choicesEqual,
@@ -72,6 +72,7 @@ export function ModelsView({
   onRestart,
   onLimit,
 }: ModelsViewProps) {
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const agents = options?.agents ?? [];
   const groups: { title: string; roles: readonly ConfigurableAgentRole[] }[] = [
     { title: "Design and independent review", roles: ["guide", "skeptic"] },
@@ -162,9 +163,9 @@ export function ModelsView({
                               <Button
                                 variant="secondary"
                                 disabled={working || !available}
-                                onClick={() => onStart("guide", undefined, selected)}
+                                onClick={() => { setActiveKey("guide"); onStart("guide", undefined, selected); }}
                               >
-                                Start Architect
+                                {working && activeKey === "guide" ? "Starting Architect…" : "Start Architect"}
                               </Button>
                             </div>
                           ) : null}
@@ -176,9 +177,9 @@ export function ModelsView({
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => onStart(role, item.service_key, selected)}
+                                  onClick={() => { setActiveKey("start:" + item.handle); onStart(role, item.service_key, selected); }}
                                 >
-                                  Start {label}
+                                  {working && activeKey === "start:" + item.handle ? `Starting ${label}…` : `Start ${label}`}
                                 </Button>
                               </div>
                             );
@@ -194,9 +195,11 @@ export function ModelsView({
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}
-                                  onClick={() => onRestart(item, selected)}
+                                  onClick={() => { setActiveKey("restart:" + item.handle); onRestart(item, selected); }}
                                 >
-                                  Restart {role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}
+                                  {working && activeKey === "restart:" + item.handle
+                                    ? `Restarting ${role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}…`
+                                    : `Restart ${role === "builder" && item.service_key !== undefined ? label.replace(/^Builder · /, "") : ROLE_TITLES[item.role]}`}
                                 </Button>
                               </div>
                             );

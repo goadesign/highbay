@@ -354,7 +354,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   function askArchitect(prefill?: { changeID: string | null; error: string }) {
     let words = state.channelDraft.words;
     if (prefill !== undefined && words.trim() === "") {
-      words = "Please check why Highbay could not read change " + prefill.changeID + ". " + prefill.error;
+      words = "Please check why Highbay could not read this change. " + prefill.error;
     }
     updateChannelDraft({ ...state.channelDraft, words, recipient: { to: "guide" } });
     state.focusComposerSeq++;

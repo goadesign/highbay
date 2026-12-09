@@ -21,7 +21,10 @@ import type { BrowserSession, ChangeCard, StudioSnapshot, TeamSnapshot, UpdateSt
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
-import { stageKeyFor, type AgentsTab, type SelectedChangeContent, type SessionStatus } from "./workspace-route";
+import {
+  shouldShowStageYouCallout, stageKeyFor, stageWorkCardMode,
+  type AgentsTab, type SelectedChangeContent, type SessionStatus,
+} from "./workspace-route";
 
 export interface WorkspaceNoticesProps {
   sessionStatus: SessionStatus;
@@ -108,6 +111,7 @@ export interface WorkspaceOverlaysProps {
   verdictSetAside: SetAsideSelection | undefined;
   onCloseVerdictSetAside: () => void;
   trialChecking: boolean;
+  trialVerified: boolean;
   card: ChangeCard | undefined;
   selected: SelectedChangeContent | null;
   mergedDesign: StudioSnapshot | null;
@@ -127,7 +131,7 @@ export interface WorkspaceOverlaysProps {
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
   address, stage, disconnected = false, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
-  trialChecking, card, selected, mergedDesign, session, workspace, changes, buildStatus,
+  trialChecking, trialVerified, card, selected, mergedDesign, session, workspace, changes, buildStatus,
   serviceTitles, singleServiceKey, adoption, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const { team } = workspace;
@@ -194,15 +198,14 @@ export function WorkspaceOverlays({
         report={adoption.state.storyReport}
         onClose={adoption.closeCleanupStoryReport}
       />
-      {verdictSetAside === undefined ? null : (
-        <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
-      )}
+      <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
       {openTrial === undefined ? null : (
         <LiveTrialDialog
           key={openTrial.subject.candidate_commit}
           selection={openTrial.subject}
           fromBuild={openTrial.fromBuild}
           checking={trialChecking}
+          verified={trialVerified}
           live={companionState.trialLive}
           nextModel={companionState.trialModel}
           builderServices={builderServices}
@@ -523,6 +526,7 @@ export interface WorkspaceStageBannerProps {
   stage?: "Discover" | "Design" | "Build" | "Validate";
   team: TeamSnapshot;
   waiting: WorkspaceOverview["waiting"];
+  readyProposals?: WorkspaceOverview["ready_proposals"];
   changeID?: string;
   openBuild?: WorkspaceOverview["open_build"];
   showBuild?: boolean;
@@ -535,18 +539,21 @@ export interface WorkspaceStageBannerProps {
 // WorkspaceStageBanner composes the per-stage needs_you attention banner,
 // unanswered agent callout, and live report_progress checklist cards.
 export function WorkspaceStageBanner({
-  address, stage, team, waiting, changeID, openBuild, showBuild = false,
+  address, stage, team, waiting, readyProposals, changeID, openBuild, showBuild = false,
   disconnected, agents, serviceTitles, singleServiceKey,
 }: WorkspaceStageBannerProps) {
   if (address.kind === "needs-you") return null;
   const unansweredMatch = agents.unansweredForYouWithContext(team, waiting);
-  const showYouCallout = unansweredMatch !== undefined && (!agents.state.open || agents.state.tab !== "channel");
-  const answeringDecision = address.kind === "change" && address.proposal?.decision !== undefined;
   const targetProgress = openBuild?.target_progress;
   const buildChangeIDs = showBuild && targetProgress !== undefined
     ? new Set(targetProgress.target.agreements.map((item) => item.change_id))
     : undefined;
-  const hideWorkCard = showBuild && targetProgress?.setup.progress.state === "ready";
+  const workMode = stageWorkCardMode({
+    address, stage, openBuild, showBuild, waiting, readyProposals, changeID,
+  });
+  const showYouCallout = shouldShowStageYouCallout({
+    address, workMode, channelOpen: agents.state.open && agents.state.tab === "channel", match: unansweredMatch,
+  });
   return (
     <StageLiveRegion
       stage={stageKeyFor(stage)}
@@ -554,9 +561,10 @@ export function WorkspaceStageBanner({
       changeID={changeID}
       changeIDs={buildChangeIDs}
       offline={disconnected}
-      showWorkCard={!hideWorkCard && address.kind !== "project-design" && !answeringDecision}
-      attentionMessage={showYouCallout ? unansweredMatch.message : undefined}
-      attentionQuotedParent={showYouCallout ? unansweredMatch.quotedParent : undefined}
+      showWorkCard={workMode !== "hidden"}
+      compactWorkCard={workMode === "compact"}
+      attentionMessage={showYouCallout ? unansweredMatch?.message : undefined}
+      attentionQuotedParent={showYouCallout ? unansweredMatch?.quotedParent : undefined}
       sendingReply={agents.state.sendingCalloutReply}
       replyError={agents.state.calloutReplyError}
       serviceTitles={serviceTitles}

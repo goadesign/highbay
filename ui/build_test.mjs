@@ -4474,8 +4474,8 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     onTogglePreview: () => {},
     previewTriggerRef: { current: null },
   }));
-  assert.ok(stepperHtml.includes("<strong>2 of 2</strong> staged") && !stepperHtml.includes("</strong> answered"),
-    "DecisionStepper restores staged answers from storage and labels unsent picks as staged");
+  assert.ok(stepperHtml.includes("<strong>2 of 2</strong> selected") && !stepperHtml.includes("</strong> answered"),
+    "DecisionStepper restores unsent answers from storage and labels picks as selected");
   assert.ok(stepperHtml.includes(">Question 1<") && stepperHtml.includes(">Question 2<") && !stepperHtml.includes("Question 1 of 2"),
     "DecisionStepper renders one compact Question N pill bar without duplicating the h2 prompt or QuestionCard counter");
   assert.ok(stepperHtml.includes("Send 2 answers"),
@@ -6218,4 +6218,980 @@ test("workspace bar hides Needs you at zero, unifies project home link, and Need
   }));
   assert.ok(needsYouHtml.includes("Back to Commerce") && needsYouHtml.includes("Open active build"),
     "NeedsYou exposes clear return links to project home and the active build");
+});
+
+test("ModalDialog resolves focus restoration across staying, disconnected, and intentional focus moves and renders h2 headings", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/ui/dialog.tsx")],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod,
+    exports: mod.exports,
+    require(name) {
+      if (name === "react") return React;
+      if (name === "react/jsx-runtime") return jsxRuntime;
+      return uiRequire(name);
+    },
+  });
+  const { ModalDialog, resolveDialogReturnFocus } = mod.exports;
+
+  const html = renderToStaticMarkup(React.createElement(ModalDialog, {
+    id: "orders-dialog",
+    open: true,
+    title: "Support info",
+    onClose: () => {},
+  }, React.createElement("p", null, "Details")));
+  assert.ok(html.includes('<h2 id="orders-dialog-title"'), "ModalDialog uses h2 so pages keep one primary h1");
+  assert.equal(html.includes('<h1 id="orders-dialog-title"'), false, "ModalDialog must not emit a competing h1");
+
+  const body = { isConnected: true };
+  const docEl = { isConnected: true };
+  const closeBtn = { isConnected: true };
+  const opener = { isConnected: true };
+  const fallback = { isConnected: true };
+  const externalInput = { isConnected: true };
+  const dialog = { contains: (node) => node === closeBtn };
+
+  assert.equal(
+    resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog, opener, fallback: () => fallback }),
+    opener,
+    "returns connected opener when focus drops to body",
+  );
+  assert.equal(
+    resolveDialogReturnFocus({ active: closeBtn, body, documentElement: docEl, dialog, opener, fallback: () => fallback }),
+    opener,
+    "returns connected opener when focus stayed inside the closing dialog",
+  );
+  assert.equal(
+    resolveDialogReturnFocus({ active: body, body, documentElement: docEl, dialog: null, opener: { isConnected: false }, fallback: () => fallback }),
+    fallback,
+    "uses connected fallback when original opener unmounted before close",
+  );
+  assert.equal(
+    resolveDialogReturnFocus({ active: { isConnected: false }, body, documentElement: docEl, dialog: null, opener, fallback: () => fallback }),
+    opener,
+    "restores opener when unmounted dialog leaves a disconnected activeElement",
+  );
+  assert.equal(
+    resolveDialogReturnFocus({ active: externalInput, body, documentElement: docEl, dialog, opener, fallback: () => fallback }),
+    null,
+    "never steals focus when an action deliberately moved focus outside the dialog",
+  );
+});
+
+test("stageWorkCardMode keeps Design decisions, ready proposals, reading sub-views, and Validate verdicts above the fold with compact live status", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+  const { stageWorkCardMode, shouldShowStageYouCallout } = bundleModule("src/workspace-route.ts");
+  const { AgentWorkCard } = bundleModule("src/ui/agent-work-card.tsx");
+
+  const questionWaiting = [{
+    id: "q1",
+    request: {
+      type: "question",
+      value: { change_id: "chg-orders", request_revision: "rev-1", decision_key: "retention", prompt: "Retention window?" },
+    },
+  }];
+  const readyProposal = [{ change_id: "chg-orders", request_revision: "rev-1", summary: "Add checkout" }];
+
+  assert.equal(
+    stageWorkCardMode({ address: { kind: "change", id: "chg-orders" }, stage: "Discover", showBuild: false, waiting: [], readyProposals: [], changeID: "chg-orders" }),
+    "full",
+    "Discover shows full live checklists while Architect reads the brief",
+  );
+  assert.equal(
+    stageWorkCardMode({ address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } }, stage: "Design", showBuild: false, waiting: [], readyProposals: [], changeID: "chg-orders" }),
+    "full",
+    "Design shows full live checklists when no user decision or ready proposal is active",
+  );
+  assert.equal(
+    stageWorkCardMode({ address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } }, stage: "Design", showBuild: false, waiting: questionWaiting, readyProposals: [], changeID: "chg-orders" }),
+    "compact",
+    "Design collapses concurrent checklists to a compact strip while a human decision is open",
+  );
+  assert.equal(
+    stageWorkCardMode({ address: { kind: "change", id: "chg-orders" }, stage: "Design", showBuild: false, waiting: questionWaiting, readyProposals: [], changeID: "chg-orders" }),
+    "compact",
+    "Design collapses checklists even on revision-omitted ?change=<id> URLs",
+  );
+  assert.equal(
+    stageWorkCardMode({ address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } }, stage: "Design", showBuild: false, waiting: [], readyProposals: readyProposal, changeID: "chg-orders" }),
+    "compact",
+    "Design collapses checklists when the proposal is ready to agree",
+  );
+  assert.equal(
+    stageWorkCardMode({ address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", design: { kind: "contracts" } } }, stage: "Design", showBuild: false, waiting: [], readyProposals: [], changeID: "chg-orders" }),
+    "compact",
+    "Design reading sub-views keep concurrent work compact",
+  );
+  assert.equal(
+    stageWorkCardMode({ address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1", decision: "retention" } }, stage: "Design", showBuild: false, waiting: questionWaiting, readyProposals: [], changeID: "chg-orders" }),
+    "hidden",
+    "Focused decision route keeps top-of-stage work card hidden",
+  );
+  assert.equal(
+    stageWorkCardMode({ address: { kind: "verdict", id: "chg-orders", runID: "run-1" }, stage: "Validate", showBuild: false, waiting: [], readyProposals: [], changeID: "chg-orders" }),
+    "compact",
+    "Validate verdict keeps concurrent role status compact",
+  );
+
+  const roles = [
+    {
+      role: "guide",
+      handle: "guide-1",
+      state: "working",
+      terminal_managed: true,
+      has_terminal: true,
+      active_change_id: "chg-orders",
+      progress: {
+        change_id: "chg-orders",
+        stage: "designing",
+        headline: "Rechecking design evaluation",
+        steps: [
+          { title: "Run evaluator", status: "done" },
+          { title: "Update snapshot", status: "in_progress" },
+        ],
+        updated_at: new Date().toISOString(),
+      },
+    },
+    {
+      role: "skeptic",
+      handle: "skeptic-1",
+      state: "working",
+      terminal_managed: true,
+      has_terminal: true,
+      active_change_id: "chg-orders",
+      progress: {
+        change_id: "chg-orders",
+        stage: "reviewing",
+        headline: "Reviewing retention policy",
+        steps: [{ title: "Inspect edge cases", status: "in_progress" }],
+        updated_at: new Date().toISOString(),
+      },
+    },
+  ];
+  const compactHtml = renderToStaticMarkup(React.createElement(AgentWorkCard, {
+    roles,
+    changeID: "chg-orders",
+    compact: true,
+    onFocusAgent: () => {},
+  }));
+  assert.ok(compactHtml.includes('class="agent-work-strip"'), "compact AgentWorkCard renders horizontal strip");
+  assert.ok(compactHtml.includes("Rechecking design evaluation") && compactHtml.includes("1/2"),
+    "compact strip preserves live headline and done/total step counter");
+  assert.ok(compactHtml.includes("Reviewing retention policy") && compactHtml.includes("0/1"),
+    "compact strip shows concurrent Skeptic status inline");
+  assert.equal(compactHtml.includes('class="agent-work-steps"'), false,
+    "compact strip must never stack full multi-step checklists ahead of human decisions");
+
+  // shouldShowStageYouCallout: ordinary replies never preempt active Design decisions or Validate verdicts,
+  // while owner-directed requests (needsAcknowledgement) still surface prominently.
+  assert.equal(
+    shouldShowStageYouCallout({
+      address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
+      workMode: "compact",
+      channelOpen: false,
+      match: { needsAcknowledgement: false },
+    }),
+    false,
+    "ordinary informational reply must not preempt an active Design decision or ready proposal",
+  );
+  assert.equal(
+    shouldShowStageYouCallout({
+      address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
+      workMode: "compact",
+      channelOpen: false,
+      match: { needsAcknowledgement: true },
+    }),
+    true,
+    "owner-directed request requiring acknowledgement still surfaces on active Design views",
+  );
+  assert.equal(
+    shouldShowStageYouCallout({
+      address: { kind: "change", id: "chg-orders" },
+      workMode: "full",
+      channelOpen: false,
+      match: { needsAcknowledgement: false },
+    }),
+    true,
+    "ordinary reply still surfaces when waiting on Discover or Project home",
+  );
+  assert.equal(
+    shouldShowStageYouCallout({
+      address: { kind: "change", id: "chg-orders" },
+      workMode: "full",
+      channelOpen: true,
+      match: { needsAcknowledgement: true },
+    }),
+    false,
+    "open Project channel suppresses duplicate stage callout",
+  );
+});
+
+test("LiveTrialDialog stays truthful about verification state and formats environments, providers, and pending actions", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const built = buildSync({
+    entryPoints: [path.join(dirname, "src/features/verdict/live-trial-dialog.tsx")],
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+  });
+  const mod = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module: mod,
+    exports: mod.exports,
+    require(name) {
+      if (name === "react") return React;
+      if (name === "react/jsx-runtime") return jsxRuntime;
+      if (name === "@goadesign/model-viewer") {
+        return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+      }
+      return uiRequire(name);
+    },
+  });
+  const { LiveTrialDialog } = mod.exports;
+
+  const baseLive = {
+    live_target: {
+      state: "running",
+      candidate_commit: "abc1234",
+      environment: "sim",
+      url: "http://127.0.0.1:8088",
+      services: [],
+      prompts: [],
+      active_model: { connection: { kind: "direct", provider: "anthropic", model_name: "claude-sonnet-4-5" } },
+    },
+  };
+  const commonProps = {
+    selection: { target_id: "tgt-1", candidate_commit: "abc1234" },
+    live: baseLive,
+    nextModel: { connection: { kind: "direct", provider: "openai", model_name: "gpt-5" } },
+    fromBuild: true,
+    checking: false,
+    pending: false,
+    onClose: () => {},
+    onAsk: async () => true,
+    onStop: () => {},
+    onConfigure: () => {},
+  };
+
+  const unverifiedHtml = renderToStaticMarkup(React.createElement(LiveTrialDialog, { ...commonProps, verified: false }));
+  assert.ok(unverifiedHtml.includes("The assembled build is running locally (simulated dependencies)."),
+    "unverified trial never claims verified and translates sim environment");
+  assert.equal(unverifiedHtml.includes("The verified result is running locally"), false,
+    "unverified trial must not display verified wording");
+  assert.ok(unverifiedHtml.includes("Anthropic · claude-sonnet-4-5") && unverifiedHtml.includes("OpenAI · gpt-5"),
+    "provider names render with proper casing");
+
+  const verifiedHtml = renderToStaticMarkup(React.createElement(LiveTrialDialog, { ...commonProps, fromBuild: false, verified: true }));
+  assert.ok(verifiedHtml.includes("The verified result is running locally (simulated dependencies)."),
+    "verified trial displays verified wording");
+
+  const pendingHtml = renderToStaticMarkup(React.createElement(LiveTrialDialog, { ...commonProps, verified: false, pending: true }));
+  assert.ok(pendingHtml.includes("Sending…") && pendingHtml.includes("Stopping…") && pendingHtml.includes("Saving…"),
+    "pending state surfaces explicit busy copy on Ask, Stop, and Save buttons");
+});
+
+test("Whole-surface polish deduplicates branch labels and Pulse calls, hides empty Walk panes and silent banners, and keeps QuickMessage honest", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+
+  const rolesMod = bundleModule("src/domain/roles.ts");
+  assert.equal(rolesMod.formatVerificationEnvironment("sim"), "simulated dependencies");
+  assert.equal(rolesMod.formatVerificationEnvironment("scripted-model"), "simulated model responses");
+  assert.equal(rolesMod.formatBranchLabel("payment_declined_retry"), "Payment declined retry");
+  assert.equal(rolesMod.formatBranchLabel("Stock changed"), "Stock changed");
+
+  // FlowStepLane: branch label shown once at lane level (not repeated per step) and humanized.
+  const { FlowStepLane } = bundleModule("src/ui/flow-lane.tsx");
+  const branchFlow = {
+    key: "checkout",
+    title: "Checkout order",
+    complete: true,
+    decisions: [],
+    steps: [
+      { key: "s1", branch_label: "payment_declined", kind: "trigger", summary: "Retry payment", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
+      { key: "s2", branch_label: "payment_declined", kind: "happens", summary: "Notify buyer", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], dispatches: [], processes: [], publishes: [] },
+    ],
+    branches: [{ label: "payment_declined", step_keys: ["s1", "s2"] }],
+    examples: [{ key: "ex1", title: "Card fails once", input: "Declined card", expect: "Buyer notified", branch_label: "payment_declined", verification_kind: "deterministic", step_values: {} }],
+  };
+  const laneHtml = renderToStaticMarkup(React.createElement(FlowStepLane, {
+    flow: branchFlow,
+    snapshot: {
+      areas: [],
+      service_contracts: [],
+      flows: [branchFlow],
+      decisions: [],
+      decision_answers: [],
+      skeptic_findings: [],
+      trace_ticks: [
+        { flow_key: "checkout", branch_label: "payment_declined", example_key: "ex1", tick_index: 0, steps: [{ step_key: "s1", c4_edge_keys: [] }] },
+        { flow_key: "checkout", branch_label: "payment_declined", example_key: "ex1", tick_index: 1, steps: [{ step_key: "s2", c4_edge_keys: [] }] },
+      ],
+    },
+    heading: "Checkout order",
+    contractAddress: (k) => ({ kind: "project-design", design: { kind: "contracts", serviceKey: k } }),
+    onNavigate: () => {},
+  }));
+  assert.equal(laneHtml.includes("payment_declined"), false, "FlowStepLane never repeats raw snake_case branch_label across every step card");
+  assert.ok(laneHtml.includes("Card fails once"), "FlowStepLane keeps the example title once above the lane");
+
+  // DiagramCard: Pulse stream/pool clients already in Events/Jobs are not duplicated under Calls.
+  const { DiagramSelectionCard } = bundleModule("src/ui/diagram-card.tsx");
+  const ordersService = {
+    service_key: "orders",
+    container_key: "svc-orders",
+    title: "Orders",
+    transports: ["http"],
+    owned_state: [],
+    methods: [],
+    types: [],
+    agents: [],
+    agent_tools: [],
+    publishes: [{ stream_key: "order-events", topic: "order.placed" }],
+    subscribes: [],
+    dispatches: [],
+    processes: [],
+    clients: [
+      { caller_service: "orders", target_key: "order-events", package_name: "order_events", kind: "pulse_stream", doc_symbol: "orders->order-events", operations: [] },
+      { caller_service: "orders", target_key: "billing", package_name: "billing", kind: "http", doc_symbol: "orders->billing", operations: ["Charge"] },
+    ],
+  };
+  const cardHtml = renderToStaticMarkup(React.createElement(DiagramSelectionCard, {
+    floating: false,
+    itemKey: "svc-orders",
+    record: { kind: "Container", name: "Orders", incoming: [], outgoing: [] },
+    service: ordersService,
+    stream: undefined,
+    pool: undefined,
+    diffMark: undefined,
+    stageRef: { current: null },
+    snapshot: {
+      subject_kind: "agreed",
+      service_contracts: [ordersService],
+      pulse_streams: [{ key: "order-events", title: "Order events", unbounded: true, max_len: 0, topics: ["order.placed"] }],
+      pulse_pools: [],
+      flows: [],
+      areas: [],
+      changes: [],
+    },
+    address: (position) => ({ kind: "project-design", design: position }),
+    onNavigate: () => {},
+    onClear: () => {},
+  }));
+  assert.ok(cardHtml.includes("billing") && cardHtml.includes("Charge"), "non-Pulse HTTP client remains in Calls");
+  assert.ok(cardHtml.includes("order-events/order.placed"), "Pulse stream event appears in Events");
+  assert.equal(cardHtml.includes("order_events"), false, "Pulse stream client is not duplicated under Calls");
+
+  // WalkView: omits SplitPane when no diagram view exists.
+  const { WalkView } = bundleModule("src/features/walk/walk-view.tsx");
+  const simpleFlow = { ...branchFlow, branches: [], examples: [], steps: [{ ...branchFlow.steps[0], branch_label: undefined }] };
+  const walkHtml = renderToStaticMarkup(React.createElement(WalkView, {
+    changeID: "chg-orders",
+    revision: "rev-1",
+    position: { kind: "flow", flowKey: "checkout" },
+    flows: [simpleFlow],
+    snapshot: {
+      flows: [simpleFlow],
+      areas: [],
+      services_views: [],
+      system_context_views: [],
+      trace_ticks: [],
+      design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
+      changes: [],
+    },
+    agreement: () => null,
+    disabled: false,
+    exportAgreed: { available: false, busy: false, onExport: () => {} },
+    onNavigate: () => {},
+  }));
+  assert.equal(walkHtml.includes("ui-split"), false, "WalkView does not mount an empty SplitPane when no diagram exists");
+
+  // VerificationEvidenceView: re-check button clearly says "Check current build" on older runs and "Check again" on current.
+  const { VerificationEvidenceView } = bundleModule("src/features/verdict/verification-evidence.tsx");
+  const makeVerdictRun = (runID, passed, inputsCurrent) => ({
+    run_id: runID,
+    target_id: "tgt-1",
+    agreements: [{ change_id: "chg-orders", request_revision: "rev-1", summary: "Checkout order" }],
+    accepted_at: "2026-12-09T19:00:00Z",
+    candidate_commit: "aaa1111",
+    suite_commit: "bbb2222",
+    inputs_current: inputsCurrent,
+    test_source: { source: "evaluator" },
+    state: {
+      type: "completed",
+      value: {
+        suite_id: "orders-suite",
+        environment: "sim",
+        report: {
+          report_digest: "e".repeat(64),
+          passed,
+          counts: { required: 1, passed: passed ? 1 : 0, failed: passed ? 0 : 1 },
+          scenarios: [{ id: "checkout_flow", outcome: passed ? "passed" : "failed" }],
+        },
+      },
+    },
+    review: {
+      story_context: { state: "not_recorded" },
+      test_coverage: { state: "not_recorded" },
+      binary_digests: [],
+      approval: { state: "blocked", reason: "Earlier run." },
+    },
+  });
+  const oldRun = makeVerdictRun("run-old", false, false);
+  const newRun = makeVerdictRun("run-new", true, true);
+  const olderEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidenceView, {
+    result: oldRun,
+    history: { current_target_id: "tgt-1", runs: [newRun, oldRun] },
+    address: { kind: "verdict", id: "chg-orders", runID: "run-old", evidence: { kind: "runs", runID: "run-old" } },
+    currentResult: { kind: "verdict", id: "chg-orders", runID: "run-new" },
+    pending: false,
+    onNavigate: () => {},
+    onCheckAgain: () => {},
+  }));
+  assert.ok(olderEvidenceHtml.includes("Check current build"), "older run labels re-check action as Check current build");
+  assert.ok(olderEvidenceHtml.includes("simulated dependencies"), "evidence header translates sim environment");
+  const currentEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidenceView, {
+    result: newRun,
+    history: { current_target_id: "tgt-1", runs: [newRun, oldRun] },
+    address: { kind: "verdict", id: "chg-orders", runID: "run-new", evidence: { kind: "runs", runID: "run-new" } },
+    currentResult: { kind: "verdict", id: "chg-orders", runID: "run-new" },
+    pending: false,
+    onNavigate: () => {},
+    onCheckAgain: () => {},
+  }));
+  assert.ok(currentEvidenceHtml.includes("Check again") && !currentEvidenceHtml.includes("Check current build"),
+    "current run keeps Check again label");
+
+  // QuickMessagePopover: honest copy when no message has been sent yet.
+  const { QuickMessagePopover } = bundleModule("src/features/agents/quick-message.tsx");
+  const idlePopHtml = renderToStaticMarkup(React.createElement(QuickMessagePopover, {
+    open: true,
+    stage: "design",
+    roles: [{ role: "guide", handle: "guide-1", state: "working", terminal_managed: true, has_terminal: true }],
+    words: "",
+    recipient: { to: "guide" },
+    busy: false,
+    disabled: false,
+    error: null,
+    tracker: undefined,
+    onClose: () => {},
+    onWords: () => {},
+    onRecipient: () => {},
+    onSend: () => {},
+    onOpenChannel: () => {},
+  }));
+  assert.ok(idlePopHtml.includes("Busy right now · you can still leave a message"),
+    "QuickMessagePopover avoids saying a message is waiting before any message is sent");
+  assert.equal(idlePopHtml.includes("your message is waiting"), false);
+
+  // WorkspaceAdoptionCards: never surfaces an Open terminal alert for silent workers.
+  const { WorkspaceAdoptionCards } = bundleModule("src/workspace-adoption-cards.tsx");
+  const adoptionStub = {
+    state: { checkingBaseline: false, baselineError: null, repairBusy: false, repairError: null, cleanupBusy: false, cleanupError: null, startingMigration: false, migrationError: null, overrideBusy: false, overrideError: null },
+    runBaseline: async () => {},
+    startTestRepair: async () => {},
+    stopTestRepair: async () => {},
+    approveTestRepair: async () => {},
+    openRepairDiff: async () => {},
+    openBaselineOutput: () => {},
+    startLegacyCleanup: async () => {},
+    openCleanupReport: () => {},
+    setClassificationOverride: async () => {},
+    clearClassificationOverride: async () => {},
+  };
+  const baseRepair = {
+    repair_id: "rep-1",
+    state: "working",
+    base_commit: "abc1234",
+    target_branch: "main",
+    worker_action: "none",
+    started_at: "2026-12-09T20:00:00Z",
+  };
+  const silentRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+    testRepair: baseRepair,
+    roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "silent", terminal_managed: true, has_terminal: true }],
+    adoption: adoptionStub,
+    disabled: false,
+    primaryBaselineAction: false,
+    onRetryArchitect: () => {},
+    onOpenTerminal: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.equal(silentRepairHtml.includes("Open Test repair terminal"), false,
+    "silent test_repair worker must not show an Open Test repair terminal blocker");
+  const blockedRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
+    testRepair: baseRepair,
+    roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, has_terminal: true }],
+    adoption: adoptionStub,
+    disabled: false,
+    primaryBaselineAction: false,
+    onRetryArchitect: () => {},
+    onOpenTerminal: () => {},
+    onNavigate: () => {},
+    onRefresh: () => {},
+  }));
+  assert.ok(blockedRepairHtml.includes("Open Test repair terminal"),
+    "verified permission prompt on test_repair worker still offers Open Test repair terminal");
+
+  // team.css constrains .channel-body grid track so long quoted parents ellipsize instead of overflowing.
+  const teamCss = fs.readFileSync(path.join(dirname, "src/styles/team.css"), "utf8");
+  assert.ok(/\.channel-body\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\);/s.test(teamCss),
+    ".channel-body must set grid-template-columns: minmax(0, 1fr) so nowrap quotes never widen prose");
+
+  // ProposalView: review_note blocker alongside open user decisions uses accurate heading and copy.
+  const { ProposalView } = bundleModule("src/features/proposal/proposal-view.tsx");
+  const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    changeID: "chg-orders",
+    revision: {
+      change_id: "chg-orders",
+      request_revision: "rev-1",
+      summary: "Checkout order",
+      status: "proposed",
+    },
+    snapshot: {
+      subject_kind: "proposal",
+      compared_with: "none",
+      stale: false,
+      refresh_state: "ready",
+      proposal_flow_keys: [],
+      areas: [],
+      flows: [],
+      service_contracts: [],
+      pulse_streams: [],
+      pulse_pools: [],
+      services_views: [],
+      system_context_views: [],
+      trace_ticks: [],
+      changes: [],
+      based_on: [],
+      agreed_predecessors: [],
+      defects_to_recheck: [],
+      design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
+      decisions: [{
+        key: "decline-price",
+        prompt: "What happens when a buyer declines a revised quote?",
+        architect_view: "Cancel or hold the order.",
+        options: [{ label: "Cancel order", summary: "Cancels immediately.", no_structural_change: false }],
+      }],
+      decision_answers: [],
+      skeptic_findings: [{
+        id: "f-decline",
+        kind: "decision",
+        title: "Unclear buyer refusal path",
+        skeptic_view: "Needs an explicit refusal outcome.",
+        stale_target: false,
+        rechecks: [],
+      }],
+      agreement: {
+        state: "blocked",
+        blockers: [{ kind: "review_note", target_key: "f-decline", message: "Needs linked decision" }],
+      },
+    },
+    decisionKey: undefined,
+    questionsToAnswer: new Set(["decline-price"]),
+    original: React.createElement("p", null, "Original request"),
+    disabled: false,
+    error: null,
+    draft: { choice: "", words: "" },
+    activeNote: null,
+    sendingNote: false,
+    onDraft: () => {},
+    agreement: {
+      state: "blocked",
+      prominent: false,
+      disabled: true,
+      pending: false,
+      launchUnavailable: false,
+      updating: false,
+      includes: [],
+      waitingForProposals: false,
+      onNavigate: () => {},
+      onAgree: () => {},
+    },
+    walkFlows: [],
+    onWalk: () => {},
+    designAddress: (design) => ({ kind: "project-design", design }),
+    onNavigate: () => {},
+    onDecision: () => {},
+    onAnswerBatch: () => {},
+    replacingBuild: false,
+    onCorrect: () => {},
+    onDraftNote: () => {},
+    onCancelNote: () => {},
+    onSendNote: () => {},
+  }));
+  assert.ok(proposalHtml.includes("Also pending before agreement") && !proposalHtml.includes("Waiting on the Architect"),
+    "ProposalView avoids contradictory Waiting on the Architect heading while user decisions are open");
+  assert.ok(proposalHtml.includes("Design review item still needs to be linked to a decision: Unclear buyer refusal path"),
+    "ProposalView describes review_note blocker accurately even when a decision is already visible");
+  assert.equal(proposalHtml.includes("The Architect needs to add a question for:"), false);
+
+  // DecisionStepper (#5011): reopened decision whose prior choice is now modeled
+  // with a concrete commitment pre-selects it, shows the commitment, and offers "Confirm implementation".
+  const { DecisionStepper, confirmableDraftOption } = bundleModule("src/features/proposal/decision-stepper.tsx");
+  const reopenedItem = {
+    key: "decline-price",
+    text: "What happens when a buyer declines a revised quote?",
+    fromFlow: true,
+    answer: "Cancel the order",
+    answerStatus: "options_updated",
+    decision: {
+      key: "decline-price",
+      prompt: "What happens when a buyer declines a revised quote?",
+      architect_view: "Choose how declined revisions conclude.",
+      options: [
+        {
+          label: "Cancel the order",
+          summary: "Ends the order immediately.",
+          commitment: "Declining a revised quote marks the order canceled and releases reserved stock.",
+          draft: false,
+          no_structural_change: true,
+          deltas: [],
+        },
+        {
+          label: "Hold for review",
+          summary: "Keeps the order open.",
+          commitment: "Declining a revised quote pauses fulfillment until support follows up.",
+          draft: false,
+          no_structural_change: false,
+          deltas: [],
+        },
+      ],
+    },
+  };
+  assert.equal(confirmableDraftOption(reopenedItem)?.label, "Cancel the order",
+    "confirmableDraftOption matches finalized in-draft option for reopened prior choice");
+  const confirmHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
+    changeID: "chg-orders",
+    revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed" },
+    snapshot: {
+      subject_kind: "proposal",
+      compared_with: "none",
+      stale: false,
+      refresh_state: "ready",
+      proposal_flow_keys: [],
+      areas: [],
+      flows: [],
+      service_contracts: [],
+      pulse_streams: [],
+      pulse_pools: [],
+      services_views: [],
+      system_context_views: [],
+      trace_ticks: [],
+      changes: [],
+      based_on: [],
+      agreed_predecessors: [],
+      defects_to_recheck: [],
+      design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
+      decisions: [reopenedItem.decision],
+      decision_answers: [{ decision_key: "decline-price", answer: "Cancel the order", status: "options_updated" }],
+      skeptic_findings: [],
+    },
+    questions: [reopenedItem],
+    unanswered: [reopenedItem],
+    focusedKey: undefined,
+    activeKey: "decline-price",
+    draft: { choice: "", words: "" },
+    disabled: false,
+    previewOpen: false,
+    onSelectKey: () => {},
+    onDraftForKey: () => {},
+    onBatchAnswer: () => {},
+    onTogglePreview: () => {},
+    previewTriggerRef: { current: null },
+  }));
+  assert.ok(confirmHtml.includes("Your earlier choice (<strong>Cancel the order</strong>) is now modeled in this draft"),
+    "reopened confirmation explains that the prior choice is modeled rather than lost");
+  assert.ok(confirmHtml.includes("Declining a revised quote marks the order canceled and releases reserved stock."),
+    "concrete commitment text is shown alongside summary before confirmation");
+  assert.ok(confirmHtml.includes("Confirm implementation") && !confirmHtml.includes("Update answer"),
+    "reopened confirmation uses Confirm implementation instead of Update answer");
+  assert.ok(confirmHtml.includes('aria-checked="true"'),
+    "reopened confirmation pre-selects the matching modeled option for 1-click confirmation");
+
+  // When options genuinely changed and the prior choice is no longer offered, do not pre-select.
+  const changedItem = {
+    ...reopenedItem,
+    answer: "Removed choice",
+  };
+  assert.equal(confirmableDraftOption(changedItem), undefined,
+    "confirmableDraftOption returns undefined when prior choice is no longer offered");
+  const changedHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
+    changeID: "chg-orders",
+    revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed" },
+    snapshot: {
+      subject_kind: "proposal",
+      compared_with: "none",
+      stale: false,
+      refresh_state: "ready",
+      proposal_flow_keys: [],
+      areas: [],
+      flows: [],
+      service_contracts: [],
+      pulse_streams: [],
+      pulse_pools: [],
+      services_views: [],
+      system_context_views: [],
+      trace_ticks: [],
+      changes: [],
+      based_on: [],
+      agreed_predecessors: [],
+      defects_to_recheck: [],
+      design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
+      decisions: [reopenedItem.decision],
+      decision_answers: [{ decision_key: "decline-price", answer: "Removed choice", status: "options_updated" }],
+      skeptic_findings: [],
+    },
+    questions: [changedItem],
+    unanswered: [changedItem],
+    focusedKey: undefined,
+    activeKey: "decline-price",
+    draft: { choice: "", words: "" },
+    disabled: false,
+    previewOpen: false,
+    onSelectKey: () => {},
+    onDraftForKey: () => {},
+    onBatchAnswer: () => {},
+    onTogglePreview: () => {},
+    previewTriggerRef: { current: null },
+  }));
+  assert.ok(changedHtml.includes("changed in this revision"), "changed options prompt explains revision change");
+  assert.equal(changedHtml.includes("Confirm implementation"), false, "changed options do not offer Confirm implementation");
+
+  // buildPipelineSteps + buildStageWorkers + buildBarStatus (#5015/#5029/#5030):
+  // one scoped blocked-worker predicate governs top-bar pill, phases, service rows, and Tester card.
+  const { buildBarStatus, buildPipelineSteps, buildStageWorkers } = bundleModule("src/features/build/build-model.ts");
+  const { WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
+  const openBuildFixture = { change_id: "chg-orders", request_revision: "rev-1", total_slices: 1, checked_slices: 0 };
+  const targetFixture = {
+    target: { id: "tgt-1", agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] },
+    paused: false,
+    setup: { progress: { state: "ready" } },
+    unavailable_workers: [],
+    running_attached_workers: [],
+  };
+  const savedBuildFixture = {
+    state: "started",
+    target_progress: { target: { id: "tgt-1", agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] } },
+    slices: [{ id: "orders", service_key: "orders", state: "active", conflict_paths: [] }],
+    test_writer: { tests: { state: "assigned" } },
+  };
+  const blockedBuilderRole = {
+    role: "builder", handle: "builder-1", service_key: "orders", active_change_id: "chg-orders",
+    state: "error", attention: "none", assignment: "work_owed", has_terminal: true, terminal_managed: true,
+  };
+  const blockedTesterRole = {
+    role: "test_writer", handle: "tester-1", active_change_id: "chg-orders",
+    state: "needs_you", attention: "permission", assignment: "work_owed", has_terminal: true, terminal_managed: true,
+  };
+  const unrelatedArchitect = {
+    role: "guide", handle: "guide-1", active_change_id: "chg-other",
+    state: "needs_you", attention: "permission", assignment: "work_owed", has_terminal: true, terminal_managed: true,
+  };
+  const unrelatedTester = {
+    role: "test_writer", handle: "tester-old", active_change_id: "chg-other",
+    state: "needs_you", attention: "permission", assignment: "work_owed", has_terminal: true, terminal_managed: true,
+  };
+
+  const blockedSteps = buildPipelineSteps(openBuildFixture, targetFixture, savedBuildFixture, true, {
+    builders: [blockedBuilderRole],
+    testerRole: blockedTesterRole,
+  });
+  const serviceStep = blockedSteps.find((step) => step.key === "services");
+  const testsStep = blockedSteps.find((step) => step.key === "tests");
+  assert.equal(serviceStep?.status, "attention", "errored scoped Builder marks Services phase as attention");
+  assert.equal(serviceStep?.detail, "Stopped with error");
+  assert.equal(testsStep?.status, "attention", "permission-blocked scoped Tester marks Tests phase as attention");
+  assert.equal(testsStep?.detail, "Needs permission");
+
+  // Unrelated worker from another change must never flip active phases or Tester detail card.
+  const unrelatedSteps = buildPipelineSteps(openBuildFixture, targetFixture, savedBuildFixture, true, {
+    builders: [],
+    testerRole: unrelatedTester,
+  });
+  assert.equal(unrelatedSteps.find((step) => step.key === "tests")?.status, "active",
+    "unrelated Tester on another change must not preempt current Tests phase");
+
+  const blockedStageWorkers = buildStageWorkers(targetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole], []);
+  assert.equal(blockedStageWorkers.testerStatus?.label, "Needs permission",
+    "blocked scoped Tester updates Acceptance tests card label from Writing tests");
+  assert.equal(blockedStageWorkers.testerStatus?.attention, true);
+  assert.equal(blockedStageWorkers.testerStatus?.active, false);
+
+  const acceptedSaved = { ...savedBuildFixture, test_writer: { tests: { state: "accepted" } } };
+  const acceptedWorkers = buildStageWorkers(targetFixture, acceptedSaved, [blockedTesterRole], []);
+  assert.equal(acceptedWorkers.testerStatus?.label, "Tests accepted",
+    "accepted test result is never overwritten by worker state");
+  assert.equal(acceptedWorkers.testerStatus?.ready, true);
+
+  // Top-bar pill: blocked scoped workers with no progressing build worker -> attention; Verify/progressing/unrelated keep precedence.
+  const plain = (value) => JSON.parse(JSON.stringify(value));
+  assert.deepEqual(
+    plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole])),
+    { label: "Build needs attention", attention: true },
+    "top-bar build pill reflects blocked build workers instead of claiming green Building",
+  );
+  assert.deepEqual(
+    plain(buildBarStatus(openBuildFixture, { ...targetFixture, latest_run: { run_id: "r1", state: "running", inputs_current: true } }, savedBuildFixture, [blockedTesterRole])),
+    { label: "Verifying", attention: false },
+    "active verification takes precedence over blocked worker in top-bar pill",
+  );
+  assert.deepEqual(
+    plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [unrelatedArchitect, unrelatedTester])),
+    { label: "Building", attention: false },
+    "unrelated Architect or prior-change Tester never flips top-bar build pill",
+  );
+  assert.deepEqual(
+    plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [
+      { ...blockedBuilderRole, state: "working", attention: "none" },
+      blockedTesterRole,
+    ])),
+    { label: "Building", attention: false },
+    "another actively progressing scoped build worker keeps Building status",
+  );
+
+  const attentionBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
+    project: "Commerce",
+    subject: "Checkout order",
+    reviewCount: 1,
+    statusUnknown: false,
+    disconnected: false,
+    address: { kind: "change", id: "chg-orders" },
+    stage: "Build",
+    buildStatus: "Build needs attention",
+    buildStatusAttention: true,
+    showAgents: true,
+    agentsOpen: false,
+    onAgents: () => {},
+    onNavigate: () => {},
+    onNewChange: () => {},
+    onSupport: () => {},
+    onReference: () => {},
+  }));
+  assert.ok(attentionBarHtml.includes('class="workspace-run" data-attention="true"') && attentionBarHtml.includes("Build needs attention"),
+    "WorkspaceBar renders amber attention state on the top-bar build pill");
+
+  // WorkspaceBuildStage renders blocked service and Tester detail cards with attention (not Being built / Writing tests).
+  const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
+  const blockedBuildHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+    heading: "Building the service",
+    buildTitle: "Checkout order",
+    buildAddress: { kind: "change", id: "chg-orders" },
+    buildVerdict: undefined,
+    missingAgreementTitle: false,
+    agreementRow: () => ({ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }),
+    included: [{ id: "k1", title: "Checkout order", address: { kind: "change", id: "chg-orders" } }],
+    waitingAgreements: [],
+    buildDetails: savedBuildFixture,
+    buildDesign: null,
+    testFindings: null,
+    testFindingsError: undefined,
+    buildError: undefined,
+    subjectError: null,
+    buildBusy: false,
+    disconnected: false,
+    workspace: {
+      version: "v1",
+      open_build: { ...openBuildFixture, target_progress: targetFixture },
+      team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [blockedBuilderRole, blockedTesterRole] },
+      designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
+    },
+    serviceTitles: new Map(),
+    singleServiceKey: "orders",
+    agents: {
+      state: { open: false, tab: "channel", visibleTerminalHandle: undefined },
+      openChannel: () => {},
+      focusAgentInChannel: () => {},
+      toggleTerminal: () => {},
+      openTerminal: () => {},
+      replyToMessage: () => {},
+    },
+    companion: { openLiveTrial: () => {} },
+    onNavigate: () => {},
+    onRefresh: () => {},
+    onUpdateBuild: () => {},
+  }));
+  assert.ok(
+    blockedBuildHtml.includes('data-attention="true"') &&
+    blockedBuildHtml.includes("Stopped with error") &&
+    blockedBuildHtml.includes("Needs permission") &&
+    !blockedBuildHtml.includes("Being built") &&
+    !blockedBuildHtml.includes("Writing tests"),
+    "blocked service and Tester cards replace active Being built / Writing tests labels with attention status",
+  );
 });

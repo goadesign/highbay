@@ -25,6 +25,31 @@ export function roleNeedsUserInput(role: Pick<TeamRoleState, "state" | "attentio
     (role.attention === "permission" || role.attention === "auth" || role.attention === "question");
 }
 
+// roleMatchesChangeScope is the single scope predicate shared by AgentWorkCard,
+// stageWorkRoleHandles, BuildWorkerInline, buildStageWorkers, buildPipelineSteps,
+// and buildBarStatus so work lines, pulses, timers, and attention blockers stay
+// bounded to the active change or build.
+export function roleMatchesChangeScope(
+  role: TeamRoleState,
+  changeID?: string,
+  changeIDs?: ReadonlySet<string>,
+): boolean {
+  if (role.role === "test_repair" || role.role === "legacy_cleanup") {
+    return true;
+  }
+  const hasProgress = role.progress !== undefined;
+  const workChangeID = hasProgress ? role.progress?.change_id : role.active_change_id;
+  if (changeIDs !== undefined && changeIDs.size > 0) {
+    if (workChangeID !== undefined) return changeIDs.has(workChangeID);
+    if (hasProgress) return false;
+    return (role.role === "builder" || role.role === "test_writer") && role.assignment !== "no_work";
+  }
+  if (changeID !== undefined) {
+    return workChangeID === changeID;
+  }
+  return true;
+}
+
 // ChangeTitle names a saved change for the role's activity text.
 export type ChangeTitle = Pick<WorkspaceChange, "change_id" | "summary">;
 
@@ -196,6 +221,29 @@ export function formatRoleModelBadge(
   return role.attached_client === undefined ? undefined : SHORT_CLIENT_NAMES[role.attached_client];
 }
 
+// formatShortDateTime formats an RFC3339 timestamp into a compact locale date/time string.
+const shortDateTime = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+export function formatShortDateTime(raw: string): string {
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? shortDateTime.format(new Date(parsed)) : raw;
+}
+
+// formatVerificationEnvironment translates internal suite tokens into plain
+// user-facing descriptions shared by Validate, Evidence, Live trial, and Cleanup.
+export function formatVerificationEnvironment(environment: string): string {
+  const trimmed = environment.trim();
+  switch (trimmed) {
+    case "sim":
+    case "simulation":
+    case "test":
+      return "simulated dependencies";
+    case "scripted-model":
+      return "simulated model responses";
+    default:
+      return trimmed;
+  }
+}
+
 // humanizeSlug converts a kebab-case or snake_case identifier into sentence case
 // only as a fallback when no plain-English summary is available yet.
 export function humanizeSlug(raw: string): string {
@@ -204,6 +252,17 @@ export function humanizeSlug(raw: string): string {
     return "Untitled change";
   }
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+// formatBranchLabel keeps human-authored branch labels intact while turning
+// raw snake_case or kebab-case keys (like "payment_declined_retry") into readable labels.
+export function formatBranchLabel(label: string): string {
+  const trimmed = label.trim();
+  if (trimmed === "") return "";
+  if (!/\s/.test(trimmed) && /[_-]/.test(trimmed)) {
+    return humanizeSlug(trimmed);
+  }
+  return trimmed;
 }
 
 // changeShortTitle derives a scannable title from the first sentence or clause

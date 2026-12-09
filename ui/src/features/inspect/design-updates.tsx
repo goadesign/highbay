@@ -35,7 +35,7 @@ export function DesignUpdates(props: DesignUpdatesProps) {
     if (!props.open || props.selected === undefined) return;
     const row = document.getElementById("design-update-" + props.selected);
     row?.focus();
-    row?.scrollIntoView({ block: "nearest" });
+    row?.scrollIntoView({ block: "center" });
   }, [props.open, props.selected]);
 
   const current = props.updates.items.filter(({ status }) => status.state === "pending" ||
@@ -69,13 +69,20 @@ export function DesignUpdates(props: DesignUpdatesProps) {
   );
 }
 
+function formatUpdatePath(filePath: string): string {
+  const base = filePath.split("/").pop()?.replace(/\.md$/i, "") ?? filePath;
+  if (base === "README" || base === "DESIGN") return "Design overview";
+  const words = base.replace(/[-_]+/g, " ").trim();
+  return words === "" ? filePath : words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** UpdateRow keeps the original input with the disposition the server recorded. */
 function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpdatesProps }) {
   const [readText, setReadText] = useState(false);
   const { input, source, status, update_id: id } = item;
   const canCancel = status.state === "pending" || (status.state === "needs_attention" && status.attention.kind !== "conflict");
   const path = input.kind === "document_edit" ? input.path : undefined;
-  const title = path ?? (input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design" : "Undo an update");
+  const title = path !== undefined ? formatUpdatePath(path) : (input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design" : "Undo an update");
   const address = (revision: string): WorkspaceAddress => ({
     kind: "change", id: controls.changeID, proposal: { revision, saved: true, design: { kind: "document", file: path } },
   });
@@ -83,7 +90,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
     <div className="request-card">
       {status.state === "needs_attention" ? <span className="conflict-label">Needs you</span> : null}
       <div className="request-card-head" id={"design-update-" + id} tabIndex={id === controls.selected ? -1 : undefined}>
-        <strong>{title}</strong>
+        <strong title={path}>{title}</strong>
         {status.state === "needs_attention" ? null : <Badge variant="outline">{STATUS[status.state]}</Badge>}
       </div>
       <div className="document-update-meta">
@@ -95,7 +102,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           </LinkButton>
         )}
       </div>
-      {input.kind === "answer" ? <blockquote className="request-answer-quote">{input.answer}</blockquote> : null}
+      {input.kind === "answer" ? <blockquote className="request-answer-quote">{renderMessageMarkdown(input.answer, { softBreak: "space" })}</blockquote> : null}
       {input.kind !== "document_edit" || !readText ? null : <pre tabIndex={0}><code>{input.markdown}</code></pre>}
       {status.state === "needs_attention" ? <UpdateAttention attention={status.attention} id={id} controls={controls} /> : null}
       {canCancel ? (
@@ -167,9 +174,9 @@ function UpdateAttention({ attention, id, controls }: {
       return (
         <section className="request-comparison">
           <p>Conflicting edits on the same lines.</p>
-          <p><strong>Original</strong> · {attention.base_text}</p>
-          <p><strong>Your edit</strong> · {attention.user_text}</p>
-          <p><strong>Architect</strong> · {attention.architect_text}</p>
+          <div><strong>Original</strong>{renderMessageMarkdown(attention.base_text, { softBreak: "space" })}</div>
+          <div><strong>Your edit</strong>{renderMessageMarkdown(attention.user_text, { softBreak: "space" })}</div>
+          <div><strong>Architect</strong>{renderMessageMarkdown(attention.architect_text, { softBreak: "space" })}</div>
           <div className="request-actions">
             <Button variant="secondary" disabled={controls.disabled} onClick={() => controls.onResolve(id, "use_user_edit")}>Use your edit</Button>
             <Button variant="ghost" disabled={controls.disabled}

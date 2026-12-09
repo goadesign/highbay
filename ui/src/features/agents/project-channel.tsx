@@ -265,6 +265,7 @@ export function ProjectChannel({
     }
   }
 
+  const pendingMenuAction = useRef<(() => void) | undefined>(undefined);
   function showReplyTarget(target: TeamMessage) {
     const index = allMessages.findIndex((item) => item.id === target.id);
     setFollowing(false);
@@ -273,7 +274,7 @@ export function ProjectChannel({
     window.requestAnimationFrame(() => {
       const el = document.getElementById("channel-message-" + target.id);
       if (el !== null) {
-        el.scrollIntoView({ block: "nearest" });
+        el.scrollIntoView({ block: "center" });
         el.focus({ preventScroll: true });
       }
     });
@@ -304,9 +305,17 @@ export function ProjectChannel({
             </div>
           )}
           {terminals.length === 0 ? null : (
-            <DropdownMenu label="Agent terminals" trigger={<>Agent terminals <Icon name="caret" /></>}>
+            <DropdownMenu
+              label="Agent terminals"
+              trigger={<>Agent terminals <Icon name="caret" /></>}
+              onClosed={() => {
+                const selected = pendingMenuAction.current;
+                pendingMenuAction.current = undefined;
+                selected?.();
+              }}
+            >
               {terminals.map((role) => (
-                <DropdownItem key={role.handle} onSelect={() => onTerminal(role)}>
+                <DropdownItem key={role.handle} onSelect={() => { pendingMenuAction.current = () => onTerminal(role); }}>
                   <RoleAvatar role={role.role} />
                   {formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey)}
                 </DropdownItem>
@@ -353,14 +362,19 @@ export function ProjectChannel({
                         <DropdownMenu
                           label={`${sender} actions`}
                           trigger={<span className="channel-sender-trigger">{sender}</span>}
+                          onClosed={() => {
+                            const selected = pendingMenuAction.current;
+                            pendingMenuAction.current = undefined;
+                            selected?.();
+                          }}
                         >
                           {onMentionRole === undefined ? null : (
-                            <DropdownItem onSelect={() => onMentionRole(agent)}>
+                            <DropdownItem onSelect={() => { pendingMenuAction.current = () => onMentionRole(agent); }}>
                               Mention {sender} in channel
                             </DropdownItem>
                           )}
                           {agent.has_terminal ? (
-                            <DropdownItem onSelect={() => onTerminal(agent)}>
+                            <DropdownItem onSelect={() => { pendingMenuAction.current = () => onTerminal(agent); }}>
                               Open {sender} terminal
                             </DropdownItem>
                           ) : null}

@@ -580,6 +580,13 @@ export function hasMissingAgreementTitle(
 // and contextual quick-message prompt suggestions.
 export type StageKey = "project" | "discover" | "design" | "build" | "validate";
 
+// StageWorkCardMode governs how top-of-stage live agent progress appears:
+// "hidden" when the view owns its own inline progress or focused form,
+// "compact" when a human decision, ready proposal, verdict, or reading surface
+// must stay above the fold while agents work concurrently, and "full" when the
+// user is actively waiting on agent progress.
+export type StageWorkCardMode = "hidden" | "compact" | "full";
+
 // stageKeyFor maps the workspace bar's stage label to its lowercase StageKey.
 export function stageKeyFor(stage: "Discover" | "Design" | "Build" | "Validate" | undefined): StageKey {
   switch (stage) {
@@ -589,6 +596,96 @@ export function stageKeyFor(stage: "Discover" | "Design" | "Build" | "Validate" 
     case "Validate": return "validate";
     default: return "project";
   }
+}
+
+// stageWorkCardMode is the single predicate shared by WorkspaceStageBanner and
+// WorkspaceStageBody so concurrent healthy agent updates stay compact and
+// contextual whenever the user owns the active decision, proposal, or verdict.
+export function stageWorkCardMode(input: {
+  address: WorkspaceAddress;
+  stage?: WorkspaceStageName;
+  openBuild?: WorkspaceOverview["open_build"];
+  showBuild: boolean;
+  waiting?: WorkspaceOverview["waiting"];
+  readyProposals?: WorkspaceOverview["ready_proposals"];
+  changeID?: string;
+}): StageWorkCardMode {
+  const { address, stage, openBuild, showBuild, waiting = [], readyProposals = [], changeID } = input;
+  if (address.kind === "needs-you" || address.kind === "project-design") return "hidden";
+  if (address.kind === "change" && address.proposal?.decision !== undefined) return "hidden";
+  if (showBuild && openBuild?.target_progress?.setup.progress.state === "ready") return "hidden";
+  if (address.kind === "verdict") return "compact";
+  if (stage === "Design" && address.kind === "change") {
+    if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) {
+      return "compact";
+    }
+    const targetChangeID = changeID ?? address.id;
+    const viewedRevision = address.proposal?.revision;
+    const hasPendingHumanAction = waiting.some(({ request }) => {
+      switch (request.type) {
+        case "question":
+        case "proposal":
+          return request.value.change_id === targetChangeID &&
+            (viewedRevision === undefined || request.value.request_revision === viewedRevision);
+        case "design_update":
+          return request.value.change_id === targetChangeID;
+        default:
+          return false;
+      }
+    });
+    const hasReadyProposal = readyProposals.some((proposal) =>
+      proposal.change_id === targetChangeID &&
+      (viewedRevision === undefined || proposal.request_revision === viewedRevision),
+    );
+    if (hasPendingHumanAction || hasReadyProposal) {
+      return "compact";
+    }
+  }
+  return "full";
+}
+
+// shouldShowStageYouCallout decides whether an unanswered @You message should
+// preempt the top of the stage as a callout banner. Ordinary informational
+// replies stay in Project channel instead of displacing active Design decisions,
+// ready proposals, reading sub-views, or Validate verdicts; owner-directed
+// requests requiring acknowledgement (needsAcknowledgement) still surface.
+export function shouldShowStageYouCallout(input: {
+  address: WorkspaceAddress;
+  workMode: StageWorkCardMode;
+  channelOpen: boolean;
+  match: { needsAcknowledgement?: boolean } | undefined;
+}): boolean {
+  const { address, workMode, channelOpen, match } = input;
+  if (address.kind === "needs-you" || channelOpen || match === undefined) {
+    return false;
+  }
+  const humanOwnsStage = workMode === "compact" ||
+    (address.kind === "change" && address.proposal?.decision !== undefined);
+  if (humanOwnsStage && !match.needsAcknowledgement) {
+    return false;
+  }
+  return true;
+}
+
+// isTrialVerified reports whether the live trial candidate has an observed
+// passing verification run for the exact candidate being tried.
+export function isTrialVerified(input: {
+  openTrial?: { fromBuild: boolean; subject: { target_id?: string; candidate_commit: string } };
+  activeServerTargetID?: string;
+  latestRun?: { inputs_current: boolean; state: string };
+  verdict: VerdictRead | null;
+}): boolean {
+  const { openTrial, activeServerTargetID, latestRun, verdict } = input;
+  if (openTrial === undefined) return false;
+  if (openTrial.fromBuild) {
+    return openTrial.subject.target_id !== undefined &&
+      activeServerTargetID === openTrial.subject.target_id &&
+      latestRun?.inputs_current === true &&
+      latestRun.state === "passed";
+  }
+  return verdict?.result.state.type === "completed" &&
+    verdict.result.state.value.report.passed &&
+    verdict.result.candidate_commit === openTrial.subject.candidate_commit;
 }
 
 // resetWorkspaceScroll returns the document and stage container to the top on a stage change.
