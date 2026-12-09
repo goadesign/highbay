@@ -136,7 +136,6 @@ export function DiagramSelectionCard({
   dismissRef.current = dismiss;
 
   useEffect(() => {
-    if (!showPanel) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== "Escape") return;
       event.preventDefault();
@@ -144,7 +143,7 @@ export function DiagramSelectionCard({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [showPanel]);
+  }, []);
 
   const isRelationship = record?.kind === "Relationship" || record?.kind === "Proposed relationship";
   const isPerson = record?.kind === "Person";
@@ -320,14 +319,7 @@ export function DiagramSelectionCard({
       data-diagram-card-floating={floating ? "true" : undefined}
     >
       {showShelf ? (
-        <div
-          className="diagram-card-shelf"
-          onKeyDown={(event) => {
-            if (event.defaultPrevented || event.key !== "Escape") return;
-            event.preventDefault();
-            dismiss();
-          }}
-        >
+        <div className="diagram-card-shelf">
           <span className="diagram-card-selection">Selected {displayLabel}</span>
           <Button
             ref={showButtonRef}

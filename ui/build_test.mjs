@@ -5399,4 +5399,40 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   const embeddedSeqHtml = renderFor("orders", { embedded: true, presentation: "sequence" });
   assert.ok(embeddedSeqHtml.includes('class="ui-diagram-expand"') && embeddedSeqHtml.includes('aria-label="Maximize diagram"'));
   assert.ok(embeddedSeqHtml.includes('data-diagram-presentation="sequence"'));
+
+  // 9. computeCenteredZoom pins oversized sequences to the top edge before manual pan while centering short sequences.
+  const tallSeq = mod.exports.computeCenteredZoom({
+    box: { x: 20, y: 10, width: 700, height: 1800 },
+    width: 1000,
+    height: 600,
+    curScale: 0.72,
+    curTx: 136,
+    curTy: 28.8,
+    factor: 1.25,
+    hasPanned: false,
+    sequence: true,
+  });
+  assert.ok(tallSeq !== undefined, "tall sequence zoom returns a transform");
+  assert.equal(Math.round(tallSeq.scale * 100), 90);
+  const expectedTallTop = 36 - 10 * tallSeq.scale;
+  assert.ok(Math.abs(tallSeq.ty - expectedTallTop) < 0.01,
+    `oversized sequence must keep first row pinned at top padding (${expectedTallTop}), got ${tallSeq.ty}`);
+  const expectedTallCenterX = 1000 / 2 - (20 + 700 / 2) * tallSeq.scale;
+  assert.ok(Math.abs(tallSeq.tx - expectedTallCenterX) < 0.01, "oversized sequence remains horizontally centered");
+
+  const shortSeq = mod.exports.computeCenteredZoom({
+    box: { x: 20, y: 10, width: 500, height: 240 },
+    width: 1000,
+    height: 600,
+    curScale: 1,
+    curTx: 230,
+    curTy: 170,
+    factor: 1.25,
+    hasPanned: false,
+    sequence: true,
+  });
+  assert.ok(shortSeq !== undefined, "short sequence zoom returns a transform");
+  const expectedShortCenterY = 600 / 2 - (10 + 240 / 2) * shortSeq.scale;
+  assert.ok(Math.abs(shortSeq.ty - expectedShortCenterY) < 0.01,
+    `short sequence must stay vertically centered (${expectedShortCenterY}), got ${shortSeq.ty}`);
 });
