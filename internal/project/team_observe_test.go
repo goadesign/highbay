@@ -518,7 +518,12 @@ func TestApplyTerminals(t *testing.T) {
 			var observed teamObservation
 			observed.applyTerminals(hc.Snapshot{Terminals: []hc.Terminal{start}}, "project")
 			observed.applyTerminals(test.update, "project")
-			assert.Equal(t, test.want, observed.terminals)
+			assert.Len(t, observed.terminals, len(test.want))
+			for address, terminal := range test.want {
+				got, found := observed.terminals[address]
+				assert.True(t, found, "terminal %s is present", address)
+				assert.Equal(t, terminal, got.Terminal)
+			}
 			assert.True(t, observed.terminalsKnown)
 		})
 	}

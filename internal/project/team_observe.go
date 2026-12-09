@@ -683,15 +683,12 @@ func terminalState(
 ) (state, attention string, since time.Time) {
 	switch {
 	case terminal.Reason == "spawn_pending":
-		return "starting", "none", terminalTime(terminal.CreatedMS)
+		return "starting", "none", time.Time{}
 	case !hc.RoleRunning(terminal.Terminal, shell):
 		// The agent exited and left its terminal at a shell prompt.
 		return "ended", "none", time.Time{}
 	case !terminal.Reported || terminal.Status == nil:
 		if now.Sub(time.UnixMilli(int64(terminal.CreatedMS))) < teamSilentBound {
-			if !terminal.Reported {
-				return "starting", "none", terminalTime(terminal.CreatedMS)
-			}
 			return "starting", "none", time.Time{}
 		}
 		return "needs_you", "silent", time.Time{}
