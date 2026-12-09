@@ -30,8 +30,12 @@ export const ROLE_TITLES: Readonly<Record<AgentRole, string>> = {
   legacy_cleanup: "Legacy cleanup",
 };
 
-// SENDER_TITLES maps conversation message sender roles to plain-English names.
-export const SENDER_TITLES: Readonly<Record<TeamMessage["sender_role"], string>> = {
+// KnownSenderRole identifies a server-attributed Highbay role, the owner, or
+// Highbay itself (excluding unbound external Chorus participants).
+export type KnownSenderRole = Exclude<TeamMessage["sender_role"], "peer">;
+
+// SENDER_TITLES maps known conversation sender roles to plain-English names.
+export const SENDER_TITLES: Readonly<Record<KnownSenderRole, string>> = {
   you: "You",
   guide: "Architect",
   skeptic: "Skeptic",
@@ -40,11 +44,10 @@ export const SENDER_TITLES: Readonly<Record<TeamMessage["sender_role"], string>>
   test_repair: "Test repair",
   legacy_cleanup: "Legacy cleanup",
   service: "Highbay",
-  peer: "Teammate",
 };
 
-// SENDER_INITIALS maps conversation sender roles to one-letter avatar marks.
-export const SENDER_INITIALS: Readonly<Record<TeamMessage["sender_role"], string>> = {
+// SENDER_INITIALS maps known conversation sender roles to one-letter avatar marks.
+export const SENDER_INITIALS: Readonly<Record<KnownSenderRole, string>> = {
   you: "Y",
   guide: "A",
   skeptic: "S",
@@ -53,7 +56,6 @@ export const SENDER_INITIALS: Readonly<Record<TeamMessage["sender_role"], string
   test_repair: "R",
   legacy_cleanup: "L",
   service: "H",
-  peer: "T",
 };
 
 // CrewFace represents an active role badge in the top workspace Agents pill.
@@ -94,10 +96,10 @@ export function activeCrewFaces(roles: readonly TeamRoleState[]): CrewFace[] {
   return faces;
 }
 
-// formatSenderName formats a message sender or role with its human service title
-// when the project has multiple services, omitting raw single-package slugs.
+// formatSenderName formats a live team role or mention with its human service
+// title when the project has multiple services, omitting raw single-package slugs.
 export function formatSenderName(
-  senderRole: TeamMessage["sender_role"],
+  senderRole: KnownSenderRole,
   serviceKey: string | undefined,
   serviceTitles?: ReadonlyMap<string, string>,
   singleServiceKey?: string,
@@ -111,6 +113,30 @@ export function formatSenderName(
   }
   const title = serviceTitles?.get(serviceKey) ?? humanizeSlug(serviceKey);
   return `${base} · ${title}`;
+}
+
+// formatMessageSender formats the sender label for a conversation message using
+// only the server's attributed role and handle (never overlaying mutable live
+// Builder slot assignments onto historical posts). Unbound Chorus participants
+// display their @handle rather than an ambiguous role label.
+export function formatMessageSender(
+  message: Pick<TeamMessage, "sender" | "sender_role">,
+): string {
+  if (message.sender_role === "peer") {
+    return `@${message.sender}`;
+  }
+  return SENDER_TITLES[message.sender_role];
+}
+
+// messageSenderInitial returns the single-character avatar badge for one
+// conversation message, deriving an unbound participant's mark from its handle.
+export function messageSenderInitial(
+  message: Pick<TeamMessage, "sender" | "sender_role">,
+): string {
+  if (message.sender_role === "peer") {
+    return message.sender[0].toUpperCase();
+  }
+  return SENDER_INITIALS[message.sender_role];
 }
 
 // formatRelativeTime renders compact relative timestamps ("just now", "3 min ago")

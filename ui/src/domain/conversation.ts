@@ -2,7 +2,7 @@
 // formats server-resolved role mentions into plain product role labels, and
 // identifies unanswered @You messages from agents.
 
-import type { TeamMessage, TeamMessageMention } from "../types";
+import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
 import { formatSenderName } from "./roles";
 
 interface ChannelAttachment {
@@ -136,4 +136,36 @@ export function latestUnansweredMessageForYou(
     }
   }
   return undefined;
+}
+
+// replyRecipientForMessage returns the composer recipient that routes a reply
+// back to message's sender, or undefined when no live target can receive it.
+// Project channel posts thread via { to: "team" } + reply_to; inbox DMs require
+// an exact addressable sender.
+export function replyRecipientForMessage(
+  message: Pick<TeamMessage, "target" | "sender_role" | "sender">,
+  roles: readonly TeamRoleState[],
+): ChannelRecipientTarget | undefined {
+  if (!message.target.startsWith("@")) return { to: "team" };
+  switch (message.sender_role) {
+    case "guide":
+      return { to: "guide" };
+    case "skeptic":
+      return { to: "skeptic" };
+    case "test_writer":
+      return roles.some((item) => item.role === "test_writer" && item.handle === message.sender)
+        ? { to: "test_writer" }
+        : undefined;
+    case "builder": {
+      const builders = roles.filter((item) => item.role === "builder");
+      const sender = builders.find((item) => item.handle === message.sender);
+      if (sender === undefined) return undefined;
+      if (builders.length > 1 && (sender.service_key === undefined || sender.service_key === "")) {
+        return undefined;
+      }
+      return { to: "builder", serviceKey: sender.service_key };
+    }
+    default:
+      return undefined;
+  }
 }

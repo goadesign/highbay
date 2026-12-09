@@ -794,6 +794,7 @@ export function bootstrapViewsPage() {
             serviceTitles={serviceTitles}
             singleServiceKey={singleServiceKey}
             onReply={(message) => agents.replyToMessage(message, team.roles)}
+            onOpenChannel={() => agents.openChannel()}
             onDismiss={agents.dismissYouMessage}
             onOpenTerminal={agents.openTerminal}
           />
