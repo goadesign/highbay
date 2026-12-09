@@ -94,11 +94,8 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID: changeID, StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
-			Summary: "The helper keeps answering price questions through the price API.",
-			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{{
-				Question: "Should the helper quote prices for items that are out of stock?",
-				Options:  []string{"Quote the price", "Say the item is unavailable"},
-			}},
+			Summary:     "The helper quotes catalog prices even when an item is out of stock.",
+			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 			Examples: []*genhighbay.CP1AnalysisExample{{
 				Scenario: "Price question", InputSummary: "Ask for an item's price.",
 				ExpectedOutcome: "Return its price.", VerificationKind: "deterministic",
@@ -110,12 +107,12 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	proposed, err := genhighbay.DecodeChangeCard(trustedSuiteCall(t, setupCtx, client, "propose_change", args))
 	require.NoError(t, err)
 	require.Equal(t, controlplane.StatusNeedsConfirmation, proposed.Status)
-	require.Len(t, proposed.Ambiguities, 1)
+	require.Empty(t, proposed.Ambiguities)
 	require.Len(t, proposed.Examples, 1)
 	assert.Equal(t, "check_01", proposed.Examples[0].ID, "Highbay assigns the example ID")
 	args, err = genhighbay.EncodeConfirmIntentPayload(&genhighbay.ConfirmIntentPayload{
 		ChangeID: changeID, RequestRevision: proposed.RequestRevision,
-		Answers:  map[string]string{proposed.Ambiguities[0].ID: "Quote the price"},
+		Answers:  map[string]string{},
 		Examples: proposed.Examples, WaiveSkeptic: true,
 	})
 	require.NoError(t, err)
