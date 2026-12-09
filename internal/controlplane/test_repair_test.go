@@ -114,7 +114,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	}
 	feature, err := cp.StartRepositoryBrief(user, submission)
 	require.NoError(t, err)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	cp.mu.RLock()
 	baseline, loadErr := cp.cards.loadAdoption()
 	cp.mu.RUnlock()
@@ -138,7 +138,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	cancel()
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("preparing"), started.State)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	worker := WithPrincipal(t.Context(), Principal{
 		ID: team.Owner, CallerID: "repair-" + string(started.RepairID[:24]), Kind: CallerTestRepair,
 	})
@@ -183,7 +183,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, started.RepairID, resumed.RepairID)
 	assert.Equal(t, genhighbay.TestRepairState("preparing"), resumed.State)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	noteBeforeCheck, err := os.ReadFile(resumeNote)
 	require.NoError(t, err)
 	assert.Equal(t, "keep this draft", string(noteBeforeCheck))
@@ -214,7 +214,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		originalProof.Store(failed.fault)
 		_, err = cp.CheckTestRepair(worker)
 		require.NoError(t, err)
-		cp.checkOps.Wait()
+		cp.work.wait(checkWork)
 		view, err := cp.GetWorkspace(user)
 		require.NoError(t, err)
 		require.NotNil(t, view.TestRepair)
@@ -231,7 +231,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	initialCheck, err := cp.CheckTestRepair(worker)
 	require.NoError(t, err)
 	assert.Equal(t, genhighbay.TestRepairState("checking"), initialCheck.State)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, view.TestRepair)
@@ -305,7 +305,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.ErrorContains(t, err, "repair branch has a newer commit")
 	_, err = cp.CheckTestRepair(worker)
 	require.NoError(t, err)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	_, err = cp.GetTestRepairDiff(user, &genhighbay.GetTestRepairDiffPayload{
 		RepairID: started.RepairID, Cursor: diff.NextCursor,
 	})
@@ -349,7 +349,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, baselineErr)
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, options)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	reopened, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, reopened.TestRepair)
@@ -378,14 +378,14 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	assert.Equal(t, feature.Attachments, restarted.Attachments)
 	assert.Equal(t, approval.CandidateCommit, restarted.Delivery.Commit)
 	assert.Equal(t, submission.Strategy, restarted.Delivery.Strategy)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	replayed, err := cp.StartRepositoryBrief(user, submission)
 	require.NoError(t, err)
 	assert.Equal(t, restarted.ChangeID, replayed.ChangeID)
 	assert.Equal(t, restarted.Delivery.Commit, replayed.Delivery.Commit)
 	_, err = cp.StartSavedRepositoryBrief(user, restart)
 	require.NoError(t, err)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	migrationWakes := 0
 	for _, call := range fixture.calls {
 		if call == "wake-migration" {

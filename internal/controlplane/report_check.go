@@ -258,6 +258,14 @@ func (r *reportChecker) reported(ctx context.Context) []string {
 // judgment's span and the checker judges again after r.retry, at most
 // maxRetriesAfterFailure times in a row (retryLater).
 func (r *reportChecker) judge(ctx context.Context, changeID string) {
+	r.cp.work.begin(reportWork)
+	defer r.cp.work.finish(reportWork)
+	// Idle shutdown can commit while a pending report waits to begin.
+	select {
+	case <-r.cp.stopping:
+		return
+	default:
+	}
 	trigger, shouldVerify := r.judgeReport(ctx, changeID)
 	if shouldVerify {
 		// Run TestWriterOnly verification after releasing both reportMu and

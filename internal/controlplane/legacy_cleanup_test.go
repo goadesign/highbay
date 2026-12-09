@@ -130,7 +130,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 
 	started, err := cp.StartLegacyCleanup(user, start)
 	require.NoError(t, err)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	handle := "cleanup-" + string(started.CleanupID[:24])
 	fixture.mu.Lock()
 	fixture.stoppedRepositoryWorker = handle
@@ -143,7 +143,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	resumed, err := cp.StartLegacyCleanup(user, start)
 	require.NoError(t, err)
 	assert.Equal(t, started.CleanupID, resumed.CleanupID)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	workspace, err = cp.GetWorkspace(user)
 	require.NoError(t, err)
 	require.NotNil(t, workspace.Migration)
@@ -161,7 +161,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	adoptionTestGit(t, assignment.Folder, "commit", "-m", "Remove the retired command")
 	_, err = cp.CheckLegacyCleanup(worker)
 	require.NoError(t, err)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	checked, err := cp.GetLegacyCleanupAssignment(worker)
 	require.NoError(t, err)
 	require.NotNil(t, checked.Candidate.StoryRunID)
@@ -272,7 +272,7 @@ func TestLegacyCleanupRequiresTheMigrationStory(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, feature.ChangeID, released.ChangeID)
 	assert.Equal(t, feature.Brief, released.Brief)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	assert.Contains(t, fixture.calls, "wake:"+feature.ChangeID)
 
 	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, Kind: CallerGuide, CallerID: "architect"})

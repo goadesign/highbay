@@ -164,7 +164,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.False(t, claimed, "an observer of a queued request cannot post after another sender claims it")
 	require.NoError(t, client.SendBriefToArchitect(user, &genhighbay.SendBriefToArchitectPayload{ChangeID: inFlight}))
 	unblockWake()
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 
 	for _, accepted := range []*genhighbay.SubmittedBrief{first, second} {
 		id := accepted.ChangeID
@@ -215,7 +215,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, pending.ChangeID, scoped.ChangeID)
 	assert.Equal(t, pending.Brief, scoped.Brief)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 
 	// A check that passes after the branch advances cannot release a queued
 	// request against either the tested commit or the newly observed one.
@@ -251,7 +251,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	}
 	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Advance while checking")
 	unblockLaterCheck()
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	replay, err = client.StartRepositoryBrief(user, staleRequest)
 	require.NoError(t, err)
 	assert.Equal(t, stale.ChangeID, replay.ChangeID)
@@ -267,7 +267,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		Brief: "Show recently resolved incidents.", Attachments: []*genhighbay.TeamMessageAttachment{},
 	})
 	require.NoError(t, err)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	fixture.mu.Lock()
 	assert.Zero(t, slicesCount(fixture.calls, "wake:"+stale.ChangeID))
 	assert.Equal(t, 1, slicesCount(fixture.calls, "wake:"+next.ChangeID))
@@ -281,7 +281,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 		ChangeID: stale.ChangeID, Commit: current, Service: newService,
 	})
 	require.NoError(t, err)
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	replay, err = client.StartRepositoryBrief(user, staleRequest)
 	require.NoError(t, err)
 	assert.Equal(t, stale.ChangeID, replay.ChangeID)
@@ -304,7 +304,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, first.Attachments, restarted.Attachments)
 	assert.Nil(t, restarted.ArchitectReadAt, "the Architect has not read the request at the newly authorized scope")
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 
 	// Recover the durable state left if the process stops after claiming a post.
 	cp.mu.Lock()
@@ -320,7 +320,7 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	require.True(t, found)
 	require.NoError(t, cp.Close())
 	reopened := newControlPlane(t, opts)
-	reopened.checkOps.Wait()
+	reopened.work.wait(checkWork)
 	saved, err := reopened.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: unsent.ChangeID})
 	require.NoError(t, err)
 	require.Equal(t, "retry", saved.Delivery.State)

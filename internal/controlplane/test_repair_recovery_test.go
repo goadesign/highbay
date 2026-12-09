@@ -76,7 +76,7 @@ func TestRepairRecoversAcceptedWork(t *testing.T) {
 			if tc.restart {
 				require.NoError(t, cp.Close())
 				cp = newControlPlane(t, options)
-				cp.checkOps.Wait()
+				cp.work.wait(checkWork)
 			} else {
 				_, err = cp.DiscardTestRepair(user, &genhighbay.DiscardTestRepairPayload{RepairID: repair.ID})
 				require.NoError(t, err)

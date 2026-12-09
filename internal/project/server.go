@@ -36,8 +36,10 @@ type (
 		state *State
 		// stop requests the composition root's ordered shutdown.
 		stop func()
-		// mu serializes management revocation, link consumption, and session issuance.
+		// mu serializes management revocation, link consumption, session issuance and idle admission.
 		mu sync.Mutex
+		// idle tracks use of this server's HTTP routes and the idle stop decision.
+		idle idleActivity
 		// management is created once and cleared irreversibly before the listener closes.
 		management string
 		// links maps single-use credentials to their expiration, only for this server lifetime.
@@ -163,6 +165,20 @@ func (s *Server) RevokeManagement() error {
 // that asked for it and signs nothing but the upgrade of its own role's
 // terminal route.
 func (s *Server) Authenticate(r *http.Request) (controlplane.Principal, error) {
+	principal, err := s.authenticate(r)
+	if err != nil {
+		return controlplane.Principal{}, err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.admitRequestLocked(r.Context()) {
+		return controlplane.Principal{}, errors.New("the project server is stopping")
+	}
+	return principal, nil
+}
+
+// authenticate checks the browser origin and credentials without recording a request.
+func (s *Server) authenticate(r *http.Request) (controlplane.Principal, error) {
 	owner := s.state.Record.Owner
 	if websocket.IsWebSocketUpgrade(r) {
 		// A ticket signs one request only: the upgrade that opens its own
@@ -242,6 +258,9 @@ func (s *Server) Handler(application http.Handler) http.Handler {
 			writeAccessError(w, r, http.StatusForbidden, "forbidden", "request must come from the project's own page; run highbay in the project folder, or ask your coding agent to open Highbay views")
 			return
 		}
+		activity := &requestActivity{}
+		r = r.WithContext(context.WithValue(r.Context(), requestActivityKey{}, activity))
+		defer s.finishRequest(activity)
 		if strings.HasPrefix(r.URL.Path, "/project/") {
 			if r.URL.Path == "/project/browser-session" && r.Method == http.MethodPost {
 				if site != "same-origin" {
@@ -333,7 +352,7 @@ func (s *Server) OpenViews(ctx context.Context) error {
 // ExchangeBrowserLink atomically consumes one valid link and creates a random
 // session that exists only in this server's memory. The page stores the
 // returned credential and sends it as a bearer header.
-func (s *Server) ExchangeBrowserLink(_ context.Context, p *genproject.ExchangeBrowserLinkPayload) (*genproject.BrowserSession, error) {
+func (s *Server) ExchangeBrowserLink(ctx context.Context, p *genproject.ExchangeBrowserLinkPayload) (*genproject.BrowserSession, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var expires time.Time
@@ -347,6 +366,9 @@ func (s *Server) ExchangeBrowserLink(_ context.Context, p *genproject.ExchangeBr
 	if !exists || !s.now().Before(expires) {
 		delete(s.links, link)
 		return nil, genproject.MakeUnprocessable(errors.New("browser link is used or expired; open the project's views with highbay"))
+	}
+	if !s.admitRequestLocked(ctx) {
+		return nil, genproject.MakeUnprocessable(errors.New("the project server is stopping; open a fresh link with highbay"))
 	}
 	token, err := randomCredential()
 	if err != nil {

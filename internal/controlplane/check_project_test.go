@@ -427,7 +427,7 @@ func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 	closed := make(chan error, 1)
 	go func() { closed <- cp.Close() }()
 	<-cp.serverCtx.Done()
-	cp.checkOps.Add(1)
+	cp.work.begin(checkWork)
 	cp.workspaceMu.RUnlock()
 	// The admitted operation now owns scratch without owner.json. Close
 	// must wait for it before recovery may remove anything.
@@ -438,7 +438,7 @@ func TestCheckAdmissionIsOrderedWithClose(t *testing.T) {
 		t.Fatalf("Close returned while an admitted operation was running: %v", err)
 	default:
 	}
-	cp.checkOps.Done()
+	cp.work.finish(checkWork)
 	require.NoError(t, <-closed)
 	assert.NoDirExists(t, filepath.Join(cp.checkWorkDir, id, "src"), "recovery ran after the operation ended")
 

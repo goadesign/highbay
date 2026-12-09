@@ -223,6 +223,9 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			}
 			report("Statement from report one")
 			require.Equal(t, 1, receive(t, checking))
+			stopped, err := cp.StopWhileIdle(t.Context(), func() bool { return true })
+			require.NoError(t, err)
+			assert.False(t, stopped, "an accepted report keeps the project server running while its checks execute")
 			report("Statement from report two")
 			release <- struct{}{}
 			require.Equal(t, 2, receive(t, checking), "the second report is checked after the first")

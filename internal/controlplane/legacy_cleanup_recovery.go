@@ -37,7 +37,7 @@ func (c *ControlPlane) resumeLegacyCleanup() {
 	case "checking":
 		c.suspendInterruptedCleanupCheck(feature)
 	case "merging", "discarding":
-		c.checkOps.Go(func() { c.reconcileLegacyCleanupWrite(feature) })
+		c.work.start(checkWork, func() { c.reconcileLegacyCleanupWrite(feature) })
 	}
 }
 

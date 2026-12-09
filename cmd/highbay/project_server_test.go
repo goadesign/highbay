@@ -639,6 +639,55 @@ func TestServeReadsOnlyItsStateFolder(t *testing.T) {
 	}
 }
 
+// TestServeStopsIdleAndReopensTheProject runs the real serve command twice
+// against the same project state. Idle shutdown withdraws the old credentials
+// and releases both the listener and the stored project's writer lock.
+func TestServeStopsIdleAndReopensTheProject(t *testing.T) {
+	isolateServeWorkspace(t)
+	isolateProviderFamilies(t)
+	state, err := fixtureProjectState("")
+	require.NoError(t, err)
+	runtime := testProjectRuntime()
+	runtime.idleWindow = time.Second
+	runtime.teamDependencies = func(ctx context.Context, _ []string) (project.TeamDependencies, error) {
+		return fixtureTeam(ctx), nil
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+
+	start := func() (<-chan error, project.Running) {
+		done := make(chan error, 1)
+		go func() { done <- runWithRuntime([]string{"serve", "-state", state.Dir}, io.Discard, runtime) }()
+		running, err := waitForRunning(ctx, state)
+		require.NoError(t, err)
+		_, err = confirmProject(ctx, state, projectClient(state))
+		require.NoError(t, err)
+		return done, running
+	}
+	done, before := start()
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("idle serve did not return")
+	}
+	_, err = state.ReadRunning()
+	require.ErrorIs(t, err, os.ErrNotExist)
+
+	done, after := start()
+	assert.NotEqual(t, before.ManagementCredential, after.ManagementCredential)
+	link, err := projectClient(state).BrowserLink(ctx)
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(link.URL, state.Origin()+"/views#link="))
+	require.NoError(t, projectClient(state).Stop(ctx))
+	select {
+	case err := <-done:
+		require.NoError(t, err)
+	case <-ctx.Done():
+		t.Fatal("reopened server did not stop")
+	}
+}
+
 // TestMissingBrowserOpenerFailsBeforeProjectCreation checks the production preflight
 // with an empty owned executable search path, without invoking any program.
 func TestMissingBrowserOpenerFailsBeforeProjectCreation(t *testing.T) {

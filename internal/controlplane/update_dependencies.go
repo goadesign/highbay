@@ -73,7 +73,7 @@ func (c *ControlPlane) UpdateDependencies(ctx context.Context) (res *genhighbay.
 	defer func() {
 		summarizeCheckFailure(request, span, "update_dependencies", ctx, retErr, c.checkTimeout)
 		endCheckRequestSpan(span, retErr)
-		c.checkOps.Done()
+		c.work.finish(checkWork)
 	}()
 	result, err := c.runCheckHelper(ctx, checkToolDependencies)
 	if err != nil {

@@ -78,7 +78,7 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	_, err = cp.BeginMigrationChange(guide, begin)
 	require.ErrorContains(t, err, "needs a passing baseline")
 	unblock()
-	cp.checkOps.Wait()
+	cp.work.wait(checkWork)
 	assert.Contains(t, fixture.calls, "wake-migration")
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "retry")
