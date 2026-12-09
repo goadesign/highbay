@@ -615,7 +615,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       kind: "change", id: address.id, proposal: { revision: newerProposal },
     })} />;
 
-  if (address.kind === "change" && address.proposal !== undefined && selected?.earlierDesign !== undefined) {
+  if (revisionNotice === undefined && address.kind === "change" &&
+    address.proposal !== undefined && selected?.earlierDesign !== undefined) {
     const position = address.proposal.design ?? { kind: "overview" };
     if (address.proposal.walk !== undefined) {
       return <WalkView changeID={address.id} revision={address.proposal.revision} saved earlier
@@ -978,6 +979,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
 
   return (
     <ProposalReadFallback error={subjectError} answer={unsentAnswer} notice={revisionNotice}
+      earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
       onRetry={subjectError === null || disabled ? undefined : onRefresh}
       onOpenCurrent={address.kind === "change" && address.proposal !== undefined ? () => onNavigate({ kind: "change", id: address.id }) : undefined}
       onAsk={subjectError === null ? undefined : () => agents.askArchitect({ changeID: currentChangeID, error: subjectError })} />

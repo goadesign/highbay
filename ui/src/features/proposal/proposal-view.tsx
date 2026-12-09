@@ -534,33 +534,44 @@ export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
 
 // ProposalReadFallback keeps a saved answer accessible when its original form is unavailable.
 export function ProposalReadFallback({
-  error, answer, notice, onRetry, onOpenCurrent, onAsk,
+  error, answer, notice, earlierDesign, decisionKey, onRetry, onOpenCurrent, onAsk,
 }: {
   error: string | null;
   answer: string;
   notice?: React.ReactNode;
+  earlierDesign?: StudioSnapshot;
+  decisionKey?: string;
   onRetry?: () => void;
   onOpenCurrent?: () => void;
   onAsk?: () => void;
 }) {
+  const question = earlierDesign?.decisions.find((item) => item.key === decisionKey);
+  const flow = question === undefined ? undefined : earlierDesign?.flows.find((item) => item.key === question.flow_key);
   return (
-    <WorkspaceStage>
-      {notice !== undefined ? (
-        <h1>{answer === "" ? "Review the new proposal" : "Your unsent answer"}</h1>
-      ) : error === null ? <p>Opening change…</p> : (
-        <>
-          <h1>This change’s design could not be read.</h1>
-          <p role="alert">{error}</p>
-        </>
-      )}
-      {answer === "" ? null : <Textarea aria-label="Unsent answer" value={answer} readOnly rows={3} />}
-      {notice}
-      {onRetry === undefined ? null : (
-        <div className="workspace-actions">
-          <Button variant="primary" onClick={onRetry}>Retry</Button>
-          {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current proposal</Button>}
-          {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask Architect to repair</Button>}
-        </div>
+    <WorkspaceStage layout={flow === undefined ? "solo" : "split"}>
+      <StageLead>
+        {notice !== undefined ? (
+          <h1>{question?.prompt ?? (answer === "" ? "Review the new proposal" : "Your unsent answer")}</h1>
+        ) : error === null ? <p>Opening change…</p> : (
+          <>
+            <h1>This change’s design could not be read.</h1>
+            <p role="alert">{error}</p>
+          </>
+        )}
+        {answer === "" ? null : <Textarea aria-label="Unsent answer" value={answer} readOnly rows={3} />}
+        {notice}
+        {onRetry === undefined ? null : (
+          <div className="workspace-actions">
+            <Button variant="primary" onClick={onRetry}>Retry</Button>
+            {onOpenCurrent === undefined ? null : <Button variant="secondary" onClick={onOpenCurrent}>Open current proposal</Button>}
+            {onAsk === undefined ? null : <Button variant="ghost" onClick={onAsk}>Ask Architect to repair</Button>}
+          </div>
+        )}
+      </StageLead>
+      {flow === undefined ? null : (
+        <StageRail title="This is about">
+          <FlowTimeline flow={flow} activeStepKey={question?.step_key} />
+        </StageRail>
       )}
     </WorkspaceStage>
   );

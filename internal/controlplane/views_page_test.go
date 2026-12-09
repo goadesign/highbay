@@ -198,6 +198,56 @@ reopened.close();
 `)
 }
 
+// TestViewsPageRestoresArchivedQuestionContext keeps the original question
+// with its unsent answer when a published revision removes the question.
+func TestViewsPageRestoresArchivedQuestionContext(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{})
+	guide := asCaller(pageOwner, CallerGuide)
+	const question = "How should undeliverable receipts be handled?"
+	initial := baseStudioSystemEval()
+	initial.Decisions = []*genhighbay.StudioDecision{{
+		Key: "undeliverable_receipts", FlowKey: initial.Flows[0].Key, Prompt: question,
+		Options: []*genhighbay.StudioDecisionOption{{
+			Label: "Keep them available", NoStructuralChange: true, Commitment: new("Keep undeliverable receipts available for follow-up."),
+		}},
+	}}
+	initialOp := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("a", 32), "receipt-question", initial)
+	card, err := proposeWithBriefFixture(t, cp, guide, "Handle undeliverable receipts.", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-receipts", StoryRefreshOpID: &initialOp, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	ps := startPageServer(t, cp)
+	ps.act("remove-question", func() {
+		updated := baseStudioSystemEval()
+		updated.Decisions = nil
+		op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("b", 32), "receipt-revision", updated)
+		revision := studioCP1RevisionAnalysis(card.Examples)
+		revision.Summary = "Retain undeliverable receipts"
+		_, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+			RevisionNote: revision.Summary, Analysis: revision, StoryRefreshOpID: &op,
+		})
+		assert.NoError(t, err)
+	})
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision, "question": question}, `
+const search = "?change=" + input.change + "&revision=" + input.revision + "&decision=undeliverable_receipts";
+const page = await openPage(origin, { link: input.link, search });
+await until(() => page.text(".ui-question-card h2") === input.question, "the question did not open");
+page.$$('.ui-question-card [role="radio"]').at(-1).click();
+const answer = await until(() => page.$(".ui-question-card textarea"), "the answer field did not open");
+page.type(answer, "Keep them available for five days.");
+await control(origin, "act", { key: "remove-question" });
+const reopened = await openPage(origin, { search, storage: page.win.localStorage });
+await until(() => reopened.text("main").includes("New proposal available"), "reload did not offer the new proposal");
+expect(reopened.text("main h1") === input.question && reopened.$('textarea[aria-label="Unsent answer"]')?.value === answer.value,
+  "reload did not preserve the saved question and its unsent answer");
+expect(reopened.win.location.search === search, "reload moved the draft to the new proposal");
+reopened.close();
+page.close();
+`)
+}
+
 // TestViewsPageAgreesEarlyWithBuildChoices checks that early agreement saves the
 // proposal and the following build request carries the selected worker preferences.
 func TestViewsPageAgreesEarlyWithBuildChoices(t *testing.T) {

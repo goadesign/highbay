@@ -335,17 +335,19 @@ export function bootstrapViewsPage() {
             }, controller.signal);
             if (controller.signal.aborted) return false;
             if (!snapshot.ok && snapshot.kind === "session") return false;
+            const resolved = snapshot.ok && snapshot.result.request_revision === requested ? snapshot.result : undefined;
             if (keepDraft()) {
-              selected = { ...(retain ?? { brief: briefRead.result, card }), newerProposal: published.request_revision };
+              const earlierDesign = requested === opened?.revision ? resolved : undefined;
+              selected = { ...(retain ?? { brief: briefRead.result, card, earlierDesign }), newerProposal: published.request_revision };
               subjectError = null;
-            } else if (snapshot.ok && snapshot.result.request_revision === requested) {
+            } else if (resolved !== undefined) {
               const revision = requested === published.request_revision ? published :
                 requested === card.request_revision ? card : undefined;
-              selected = revision === undefined ? { brief: briefRead.result, card, earlierDesign: snapshot.result } :
-                { brief: briefRead.result, card, design: { revision, snapshot: snapshot.result } };
+              selected = revision === undefined ? { brief: briefRead.result, card, earlierDesign: resolved } :
+                { brief: briefRead.result, card, design: { revision, snapshot: resolved } };
               subjectError = null;
               if (changed && !opened.saved) {
-                address = followProposal(current, published, snapshot.result);
+                address = followProposal(current, published, resolved);
                 if (refreshRequest?.controller === controller) refreshRequest.address = address;
                 window.history.replaceState(null, "", workspaceURL(address));
               }
