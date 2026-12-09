@@ -1,0 +1,165 @@
+// These tests own the live role progress checklist and Chorus channel read
+// sequence projection on ReadTeam: active working roles expose their reported
+// checklist, non-working states (waiting, needs_you, ended) clear/hide it so
+// stale progress never contradicts a blocker, parallel Builder slots stay
+// isolated by handle, and ChannelReadSeq mirrors Chorus Channel.Positions.
+package project
+
+import (
+	"testing"
+	"time"
+
+	genchorus "github.com/goadesign/chorus/gen/view"
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/hc"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// TestTeamObservationProgressLifetime verifies that agent-reported progress
+// appears only while the role is working, hides/clears on needs_you, waiting,
+// ended, or build completion, and isolates parallel Builder handles.
+func TestTeamObservationProgressLifetime(t *testing.T) {
+	t.Parallel()
+	now := time.Now().UTC()
+	guideRole := teamRole{Role: "guide", Handle: "guide-abc"}
+	builder1 := teamRole{Role: "builder", Handle: "builder-1-abc", ServiceKey: "orders"}
+	builder2 := teamRole{Role: "builder", Handle: "builder-2-abc", ServiceKey: "billing"}
+	build1 := controlplane.BuildIdentity{ChangeID: "chg-1", StartedAt: now.Add(-time.Minute)}
+
+	obs := &teamObservation{
+		terminalsKnown: true,
+		terminals: map[string]hc.Terminal{
+			"t-guide": {
+				Address:  "t-guide",
+				State:    hc.StateLive,
+				Reported: true,
+				Labels:   map[string]string{labelProject: "p", labelRole: "guide", "chorus.handle": "guide-abc"},
+				Status:   &hc.Status{State: "working"},
+				Foreground: &hc.Foreground{Name: "claude"},
+			},
+			"t-b1": {
+				Address:  "t-b1",
+				State:    hc.StateLive,
+				Reported: true,
+				Labels:   map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": "builder-1-abc"},
+				Status:   &hc.Status{State: "working"},
+				Foreground: &hc.Foreground{Name: "claude"},
+			},
+			"t-b2": {
+				Address:  "t-b2",
+				State:    hc.StateLive,
+				Reported: true,
+				Labels:   map[string]string{labelProject: "p", labelRole: "builder", "chorus.handle": "builder-2-abc"},
+				Status:   &hc.Status{State: "working"},
+				Foreground: &hc.Foreground{Name: "claude"},
+			},
+		},
+		assignmentsKnown: true,
+		assignments: controlplane.TeamAssignments{
+			BuildIdentity: &build1,
+			WorkerHasWork: map[string]bool{"builder-1-abc": true, "builder-2-abc": true},
+			WorkerSlices:  map[string]string{"builder-1-abc": "orders", "builder-2-abc": "billing"},
+		},
+	}
+
+	nextStep := "Run refresh_story once draft compiles"
+	obs.recordRoleProgress("guide", "guide-abc", &genhighbay.TeamRoleProgress{
+		Stage:     "designing",
+		Headline:  "Drafting refund flow and service boundaries",
+		NextStep:  &nextStep,
+		UpdatedAt: now.Format(time.RFC3339),
+		Steps: []*genhighbay.ProgressStep{
+			{Title: "Read brief and outcomes", Status: "done"},
+			{Title: "Write Story flows", Status: "in_progress"},
+		},
+	}, nil)
+	obs.recordRoleProgress("builder", "builder-1-abc", &genhighbay.TeamRoleProgress{
+		Stage:     "building",
+		Headline:  "Implementing orders service handlers",
+		UpdatedAt: now.Format(time.RFC3339),
+		Steps:     []*genhighbay.ProgressStep{{Title: "Write handlers", Status: "in_progress"}},
+	}, &build1)
+
+	gotGuide := obs.roleState(now, guideRole, "/bin/zsh")
+	require.NotNil(t, gotGuide.Progress)
+	assert.Equal(t, "Drafting refund flow and service boundaries", gotGuide.Progress.Headline)
+	require.Len(t, gotGuide.Progress.Steps, 2)
+
+	// Parallel Builder slots never cross-contaminate, and omitted change_id
+	// derives from the active build identity at projection time.
+	gotB1 := obs.roleState(now, builder1, "/bin/zsh")
+	require.NotNil(t, gotB1.Progress)
+	assert.Equal(t, "Implementing orders service handlers", gotB1.Progress.Headline)
+	require.NotNil(t, gotB1.Progress.ChangeID)
+	assert.Equal(t, "chg-1", *gotB1.Progress.ChangeID)
+	gotB2 := obs.roleState(now, builder2, "/bin/zsh")
+	assert.Nil(t, gotB2.Progress)
+
+	// Transitioning guide to blocked (needs_you) clears/hides stale progress immediately.
+	obs.applyTerminals(hc.Event{
+		Terminal: "t-guide",
+		Change: hc.StatusChanged{
+			Reported: true,
+			Status:   &hc.Status{State: "blocked", Kind: "question"},
+		},
+	}, "p")
+	gotBlocked := obs.roleState(now, guideRole, "/bin/zsh")
+	assert.Equal(t, "needs_you", gotBlocked.State)
+	assert.Equal(t, "question", gotBlocked.Attention)
+	assert.Nil(t, gotBlocked.Progress, "stale working checklist must never sit beside a needs_you blocker")
+
+	// Returning to working does not resurrect the cleared progress.
+	obs.applyTerminals(hc.Event{
+		Terminal: "t-guide",
+		Change: hc.StatusChanged{
+			Reported: true,
+			Status:   &hc.Status{State: "working"},
+		},
+	}, "p")
+	assert.Nil(t, obs.roleState(now, guideRole, "/bin/zsh").Progress)
+
+	// Merging the open build hides the finished build's worker progress.
+	obs.assignmentsRead(controlplane.TeamAssignments{
+		BuildIdentity: &build1,
+		Merged:        true,
+	}, true)
+	assert.Nil(t, obs.roleState(now, builder1, "/bin/zsh").Progress)
+}
+
+// TestReadTeamProjectsChorusChannelReadSeq verifies that ReadTeam populates
+// ChannelReadSeq from Chorus Channel.Positions for the project's primary
+// channel without altering roles absent from Positions.
+func TestReadTeamProjectsChorusChannelReadSeq(t *testing.T) {
+	t.Parallel()
+	server, _ := teamServer(t)
+	record, _ := server.currentTeam()
+	_, err := registerTestAgent(server, "guide-123", "guide", t.TempDir())
+	require.NoError(t, err)
+	_, err = registerTestAgent(server, "builder-123", "builder", t.TempDir())
+	require.NoError(t, err)
+	server.team.observed.chorusRead(&genchorus.SwarmView{
+		Swarm: record.Team,
+		Etag:  "v7",
+		Channels: []*genchorus.Channel{{
+			Name:    "#" + record.Team,
+			HeadSeq: 12,
+			Positions: []*genchorus.Position{
+				{Handle: "guide-123", ReadSeq: 12, Behind: 0},
+				{Handle: "builder-123", ReadSeq: 9, Behind: 3, Mentioned: true},
+			},
+		}},
+	}, true, "guide-123")
+
+	snap, err := server.ReadTeam(t.Context())
+	require.NoError(t, err)
+	byHandle := make(map[string]*genhighbay.TeamRoleState, len(snap.Roles))
+	for _, role := range snap.Roles {
+		byHandle[role.Handle] = role
+	}
+	require.NotNil(t, byHandle["guide-123"].ChannelReadSeq)
+	assert.Equal(t, 12, *byHandle["guide-123"].ChannelReadSeq)
+	require.NotNil(t, byHandle["builder-123"].ChannelReadSeq)
+	assert.Equal(t, 9, *byHandle["builder-123"].ChannelReadSeq)
+}

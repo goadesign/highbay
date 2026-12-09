@@ -680,6 +680,12 @@ type TeamRoleStateResponseBody struct {
 	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
 	Activity *string `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
+	// Highest project-channel message sequence number Chorus reports this role has
+	// read, when known.
+	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
+	// Latest live checklist reported by this role via report_progress while
+	// active; omitted once idle or cleared.
+	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
 // RoleAgentChoiceResponseBody is used to define fields on response body types.
@@ -707,6 +713,34 @@ type ManagedAgentLaunchResponseBody struct {
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 	// Whether this launch enabled the client's unattended permission setting.
 	SkipPermissions bool `form:"skip_permissions" json:"skip_permissions" xml:"skip_permissions"`
+}
+
+// TeamRoleProgressResponseBody is used to define fields on response body types.
+type TeamRoleProgressResponseBody struct {
+	// Optional saved change identifier this work belongs to.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Current high-level work phase.
+	Stage string `form:"stage" json:"stage" xml:"stage"`
+	// One plain-English sentence describing what the agent is doing right now.
+	Headline string `form:"headline" json:"headline" xml:"headline"`
+	// Optional short note describing what the agent plans to do next or what it is
+	// waiting on.
+	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
+	// Ordered live checklist of up to eight steps for the current turn.
+	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+	// UTC timestamp recorded by Highbay when this progress update was accepted.
+	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
+}
+
+// ProgressStepResponseBody is used to define fields on response body types.
+type ProgressStepResponseBody struct {
+	// Short plain-English description of this step.
+	Title string `form:"title" json:"title" xml:"title"`
+	// Current step status.
+	Status string `form:"status" json:"status" xml:"status"`
+	// Optional short note describing the current observation or blocker for this
+	// step.
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
 // NewIdentityResponseBody builds the HTTP response body from the result of the

@@ -217,6 +217,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       singleServiceKey={singleServiceKey}
       agentsChannelOpen={agentsChannelOpen}
       onOpenChannel={agents.openChannel}
+      onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
       visibleTerminalHandle={agentsState.visibleTerminalHandle}
       onToggleTerminal={agents.toggleTerminal}
       onReplyMessage={(message) => agents.replyToMessage(message, team.roles)}
@@ -969,6 +970,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}
         visibleTerminalHandle={agentsState.visibleTerminalHandle}
+        onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
         onOpenTerminal={agents.openTerminal}
         onToggleChannel={agents.toggleChannel}
         onToggleTerminal={agents.toggleTerminal}

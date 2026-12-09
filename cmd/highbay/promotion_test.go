@@ -351,6 +351,12 @@ func (f *workflowTeamFixture) RecordRoleActivity(
 	return nil
 }
 
+// RecordRoleProgress ignores progress updates in the promotion fixture.
+func (f *workflowTeamFixture) RecordRoleProgress(
+	string, string, *genhighbay.TeamRoleProgress, *controlplane.BuildIdentity,
+) {
+}
+
 // Supervise ends with its owning control plane and starts no background worker.
 func (f *workflowTeamFixture) Supervise(ctx context.Context, _ controlplane.AssignmentReader) error {
 	<-ctx.Done()

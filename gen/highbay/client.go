@@ -56,6 +56,7 @@ type Client struct {
 	AttachRoleTerminalEndpoint          goa.Endpoint
 	ListTeamAgentOptionsEndpoint        goa.Endpoint
 	DismissTeamNoticeEndpoint           goa.Endpoint
+	ReportProgressEndpoint              goa.Endpoint
 	OpenViewsEndpoint                   goa.Endpoint
 	MergeChangeEndpoint                 goa.Endpoint
 	ApproveAndMergeEndpoint             goa.Endpoint
@@ -127,7 +128,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, answerDecision, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -170,6 +171,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		AttachRoleTerminalEndpoint:          attachRoleTerminal,
 		ListTeamAgentOptionsEndpoint:        listTeamAgentOptions,
 		DismissTeamNoticeEndpoint:           dismissTeamNotice,
+		ReportProgressEndpoint:              reportProgress,
 		OpenViewsEndpoint:                   openViews,
 		MergeChangeEndpoint:                 mergeChange,
 		ApproveAndMergeEndpoint:             approveAndMerge,
@@ -887,6 +889,20 @@ func (c *Client) ListTeamAgentOptions(ctx context.Context) (res *ListTeamAgentOp
 func (c *Client) DismissTeamNotice(ctx context.Context, p *DismissTeamNoticePayload) (err error) {
 	_, err = c.DismissTeamNoticeEndpoint(ctx, p)
 	return
+}
+
+// ReportProgress calls the "report_progress" endpoint of the "highbay" service.
+// ReportProgress may return the following errors:
+//   - "team_unavailable" (type *goa.ServiceError): The project team is not configured to accept agent progress updates.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) ReportProgress(ctx context.Context, p *ReportProgressPayload) (res *TeamRoleProgress, err error) {
+	var ires any
+	ires, err = c.ReportProgressEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*TeamRoleProgress), nil
 }
 
 // OpenViews calls the "open_views" endpoint of the "highbay" service.

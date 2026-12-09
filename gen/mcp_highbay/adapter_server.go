@@ -597,9 +597,27 @@ func (a *MCPAdapter) invokeMCPMethod24(ctx context.Context) (*highbay.DraftUpdat
 	return result, nil
 }
 
-// invokeMCPMethod25 sends validated input to the configured OpenViews endpoint
+// invokeMCPMethod25 sends validated input to the configured ReportProgress endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod25(ctx context.Context) (*highbay.OpenViewsResult, error) {
+func (a *MCPAdapter) invokeMCPMethod25(ctx context.Context, payload *highbay.ReportProgressPayload) (*highbay.TeamRoleProgress, error) {
+	// The original endpoint middleware observes its authored service and method.
+	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+	ctx = context.WithValue(ctx, goa.MethodKey, "report_progress")
+	raw, err := a.endpoints.ReportProgress(ctx, payload)
+	var zero *highbay.TeamRoleProgress
+	if err != nil {
+		return zero, err
+	}
+	result, ok := raw.(*highbay.TeamRoleProgress)
+	if !ok {
+		return zero, &endpointResultError{method: "ReportProgress"}
+	}
+	return result, nil
+}
+
+// invokeMCPMethod26 sends validated input to the configured OpenViews endpoint
+// and returns its declared result. An unexpected Go type is an internal error.
+func (a *MCPAdapter) invokeMCPMethod26(ctx context.Context) (*highbay.OpenViewsResult, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "open_views")
@@ -615,9 +633,9 @@ func (a *MCPAdapter) invokeMCPMethod25(ctx context.Context) (*highbay.OpenViewsR
 	return result, nil
 }
 
-// invokeMCPMethod26 sends validated input to the configured ListChanges endpoint
+// invokeMCPMethod27 sends validated input to the configured ListChanges endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod26(ctx context.Context) (*highbay.ChangeList, error) {
+func (a *MCPAdapter) invokeMCPMethod27(ctx context.Context) (*highbay.ChangeList, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "list_changes")
@@ -633,9 +651,9 @@ func (a *MCPAdapter) invokeMCPMethod26(ctx context.Context) (*highbay.ChangeList
 	return result, nil
 }
 
-// invokeMCPMethod27 sends validated input to the configured BeginChange endpoint
+// invokeMCPMethod28 sends validated input to the configured BeginChange endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod27(ctx context.Context, payload *highbay.BeginChangePayload) (*highbay.BegunChange, error) {
+func (a *MCPAdapter) invokeMCPMethod28(ctx context.Context, payload *highbay.BeginChangePayload) (*highbay.BegunChange, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "begin_change")
@@ -651,9 +669,9 @@ func (a *MCPAdapter) invokeMCPMethod27(ctx context.Context, payload *highbay.Beg
 	return result, nil
 }
 
-// invokeMCPMethod28 sends validated input to the configured GetBrief endpoint
+// invokeMCPMethod29 sends validated input to the configured GetBrief endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod28(ctx context.Context, payload *highbay.GetBriefPayload) (*highbay.ArchitectBrief, error) {
+func (a *MCPAdapter) invokeMCPMethod29(ctx context.Context, payload *highbay.GetBriefPayload) (*highbay.ArchitectBrief, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_brief")
@@ -669,9 +687,9 @@ func (a *MCPAdapter) invokeMCPMethod28(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod29 sends validated input to the configured RecordBriefOutcomes endpoint
+// invokeMCPMethod30 sends validated input to the configured RecordBriefOutcomes endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod29(ctx context.Context, payload *highbay.RecordBriefOutcomesPayload) (*highbay.BriefOutcomes, error) {
+func (a *MCPAdapter) invokeMCPMethod30(ctx context.Context, payload *highbay.RecordBriefOutcomesPayload) (*highbay.BriefOutcomes, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "record_brief_outcomes")
@@ -687,9 +705,9 @@ func (a *MCPAdapter) invokeMCPMethod29(ctx context.Context, payload *highbay.Rec
 	return result, nil
 }
 
-// invokeMCPMethod30 sends validated input to the configured BeginMigrationChange endpoint
+// invokeMCPMethod31 sends validated input to the configured BeginMigrationChange endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod30(ctx context.Context, payload *highbay.BeginMigrationChangePayload) (*highbay.BegunChange, error) {
+func (a *MCPAdapter) invokeMCPMethod31(ctx context.Context, payload *highbay.BeginMigrationChangePayload) (*highbay.BegunChange, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "begin_migration_change")
@@ -705,9 +723,9 @@ func (a *MCPAdapter) invokeMCPMethod30(ctx context.Context, payload *highbay.Beg
 	return result, nil
 }
 
-// invokeMCPMethod31 sends validated input to the configured GetLegacyCleanupAssignment endpoint
+// invokeMCPMethod32 sends validated input to the configured GetLegacyCleanupAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod31(ctx context.Context) (*highbay.LegacyCleanupAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod32(ctx context.Context) (*highbay.LegacyCleanupAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_legacy_cleanup_assignment")
@@ -723,9 +741,9 @@ func (a *MCPAdapter) invokeMCPMethod31(ctx context.Context) (*highbay.LegacyClea
 	return result, nil
 }
 
-// invokeMCPMethod32 sends validated input to the configured CheckLegacyCleanup endpoint
+// invokeMCPMethod33 sends validated input to the configured CheckLegacyCleanup endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod32(ctx context.Context) (*highbay.LegacyCleanupAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod33(ctx context.Context) (*highbay.LegacyCleanupAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "check_legacy_cleanup")
@@ -741,9 +759,9 @@ func (a *MCPAdapter) invokeMCPMethod32(ctx context.Context) (*highbay.LegacyClea
 	return result, nil
 }
 
-// invokeMCPMethod33 sends validated input to the configured GetTestRepairAssignment endpoint
+// invokeMCPMethod34 sends validated input to the configured GetTestRepairAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod33(ctx context.Context) (*highbay.TestRepairAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod34(ctx context.Context) (*highbay.TestRepairAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_test_repair_assignment")
@@ -759,9 +777,9 @@ func (a *MCPAdapter) invokeMCPMethod33(ctx context.Context) (*highbay.TestRepair
 	return result, nil
 }
 
-// invokeMCPMethod34 sends validated input to the configured CheckTestRepair endpoint
+// invokeMCPMethod35 sends validated input to the configured CheckTestRepair endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod34(ctx context.Context) (*highbay.TestRepairProgress, error) {
+func (a *MCPAdapter) invokeMCPMethod35(ctx context.Context) (*highbay.TestRepairProgress, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "check_test_repair")
@@ -777,9 +795,9 @@ func (a *MCPAdapter) invokeMCPMethod34(ctx context.Context) (*highbay.TestRepair
 	return result, nil
 }
 
-// invokeMCPMethod35 sends validated input to the configured GetBuild endpoint
+// invokeMCPMethod36 sends validated input to the configured GetBuild endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod35(ctx context.Context, payload *highbay.GetBuildPayload) (*highbay.ChangeBuild, error) {
+func (a *MCPAdapter) invokeMCPMethod36(ctx context.Context, payload *highbay.GetBuildPayload) (*highbay.ChangeBuild, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_build")
@@ -795,9 +813,9 @@ func (a *MCPAdapter) invokeMCPMethod35(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod36 sends validated input to the configured ListBuilderAssignments endpoint
+// invokeMCPMethod37 sends validated input to the configured ListBuilderAssignments endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod36(ctx context.Context) (*highbay.BuilderAssignmentList, error) {
+func (a *MCPAdapter) invokeMCPMethod37(ctx context.Context) (*highbay.BuilderAssignmentList, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "list_builder_assignments")
@@ -813,9 +831,9 @@ func (a *MCPAdapter) invokeMCPMethod36(ctx context.Context) (*highbay.BuilderAss
 	return result, nil
 }
 
-// invokeMCPMethod37 sends validated input to the configured WaitForBuilderAssignment endpoint
+// invokeMCPMethod38 sends validated input to the configured WaitForBuilderAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod37(ctx context.Context, payload *highbay.WaitForBuilderAssignmentPayload) (*highbay.BuilderAssignmentWait, error) {
+func (a *MCPAdapter) invokeMCPMethod38(ctx context.Context, payload *highbay.WaitForBuilderAssignmentPayload) (*highbay.BuilderAssignmentWait, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "wait_for_builder_assignment")
@@ -831,9 +849,9 @@ func (a *MCPAdapter) invokeMCPMethod37(ctx context.Context, payload *highbay.Wai
 	return result, nil
 }
 
-// invokeMCPMethod38 sends validated input to the configured GetBuilderAssignment endpoint
+// invokeMCPMethod39 sends validated input to the configured GetBuilderAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod38(ctx context.Context, payload *highbay.GetBuilderAssignmentPayload) (*highbay.BuilderAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod39(ctx context.Context, payload *highbay.GetBuilderAssignmentPayload) (*highbay.BuilderAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_builder_assignment")
@@ -849,9 +867,9 @@ func (a *MCPAdapter) invokeMCPMethod38(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod39 sends validated input to the configured ListTestWriterAssignments endpoint
+// invokeMCPMethod40 sends validated input to the configured ListTestWriterAssignments endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod39(ctx context.Context) (*highbay.TestWriterAssignmentList, error) {
+func (a *MCPAdapter) invokeMCPMethod40(ctx context.Context) (*highbay.TestWriterAssignmentList, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "list_test_writer_assignments")
@@ -867,9 +885,9 @@ func (a *MCPAdapter) invokeMCPMethod39(ctx context.Context) (*highbay.TestWriter
 	return result, nil
 }
 
-// invokeMCPMethod40 sends validated input to the configured WaitForTestWriterAssignment endpoint
+// invokeMCPMethod41 sends validated input to the configured WaitForTestWriterAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod40(ctx context.Context, payload *highbay.WaitForTestWriterAssignmentPayload) (*highbay.TestWriterAssignmentWait, error) {
+func (a *MCPAdapter) invokeMCPMethod41(ctx context.Context, payload *highbay.WaitForTestWriterAssignmentPayload) (*highbay.TestWriterAssignmentWait, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "wait_for_test_writer_assignment")
@@ -885,9 +903,9 @@ func (a *MCPAdapter) invokeMCPMethod40(ctx context.Context, payload *highbay.Wai
 	return result, nil
 }
 
-// invokeMCPMethod41 sends validated input to the configured GetTestWriterAssignment endpoint
+// invokeMCPMethod42 sends validated input to the configured GetTestWriterAssignment endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod41(ctx context.Context, payload *highbay.GetTestWriterAssignmentPayload) (*highbay.TestWriterAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod42(ctx context.Context, payload *highbay.GetTestWriterAssignmentPayload) (*highbay.TestWriterAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_test_writer_assignment")
@@ -903,9 +921,9 @@ func (a *MCPAdapter) invokeMCPMethod41(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod42 sends validated input to the configured ReportTestsFinished endpoint
+// invokeMCPMethod43 sends validated input to the configured ReportTestsFinished endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod42(ctx context.Context, payload *highbay.ReportTestsFinishedPayload) (*highbay.TestWriterAssignmentSummary, error) {
+func (a *MCPAdapter) invokeMCPMethod43(ctx context.Context, payload *highbay.ReportTestsFinishedPayload) (*highbay.TestWriterAssignmentSummary, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "report_tests_finished")
@@ -921,9 +939,9 @@ func (a *MCPAdapter) invokeMCPMethod42(ctx context.Context, payload *highbay.Rep
 	return result, nil
 }
 
-// invokeMCPMethod43 sends validated input to the configured ReviewVerification endpoint
+// invokeMCPMethod44 sends validated input to the configured ReviewVerification endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod43(ctx context.Context, payload *highbay.ReviewVerificationPayload) (*highbay.VerificationReviewResult, error) {
+func (a *MCPAdapter) invokeMCPMethod44(ctx context.Context, payload *highbay.ReviewVerificationPayload) (*highbay.VerificationReviewResult, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "review_verification")
@@ -939,9 +957,9 @@ func (a *MCPAdapter) invokeMCPMethod43(ctx context.Context, payload *highbay.Rev
 	return result, nil
 }
 
-// invokeMCPMethod44 sends validated input to the configured GetStudioSnapshot endpoint
+// invokeMCPMethod45 sends validated input to the configured GetStudioSnapshot endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod44(ctx context.Context, payload *highbay.GetStudioSnapshotPayload) (*highbay.StudioSnapshot, error) {
+func (a *MCPAdapter) invokeMCPMethod45(ctx context.Context, payload *highbay.GetStudioSnapshotPayload) (*highbay.StudioSnapshot, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "get_studio_snapshot")
@@ -957,9 +975,9 @@ func (a *MCPAdapter) invokeMCPMethod44(ctx context.Context, payload *highbay.Get
 	return result, nil
 }
 
-// invokeMCPMethod45 sends validated input to the configured SubmitDesignReview endpoint
+// invokeMCPMethod46 sends validated input to the configured SubmitDesignReview endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod45(ctx context.Context, payload *highbay.SubmitDesignReviewPayload) (*highbay.SubmitDesignReviewResult, error) {
+func (a *MCPAdapter) invokeMCPMethod46(ctx context.Context, payload *highbay.SubmitDesignReviewPayload) (*highbay.SubmitDesignReviewResult, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "submit_design_review")
@@ -975,9 +993,9 @@ func (a *MCPAdapter) invokeMCPMethod45(ctx context.Context, payload *highbay.Sub
 	return result, nil
 }
 
-// invokeMCPMethod46 sends validated input to the configured RecordDissentResponse endpoint
+// invokeMCPMethod47 sends validated input to the configured RecordDissentResponse endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod46(ctx context.Context, payload *highbay.RecordDissentResponsePayload) (*highbay.SkepticFinding, error) {
+func (a *MCPAdapter) invokeMCPMethod47(ctx context.Context, payload *highbay.RecordDissentResponsePayload) (*highbay.SkepticFinding, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "record_dissent_response")
@@ -993,9 +1011,9 @@ func (a *MCPAdapter) invokeMCPMethod46(ctx context.Context, payload *highbay.Rec
 	return result, nil
 }
 
-// invokeMCPMethod47 sends validated input to the configured TakeDesignUpdate endpoint
+// invokeMCPMethod48 sends validated input to the configured TakeDesignUpdate endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod47(ctx context.Context, payload *highbay.TakeDesignUpdatePayload) (*highbay.DesignUpdateAssignment, error) {
+func (a *MCPAdapter) invokeMCPMethod48(ctx context.Context, payload *highbay.TakeDesignUpdatePayload) (*highbay.DesignUpdateAssignment, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "take_design_update")
@@ -1011,9 +1029,9 @@ func (a *MCPAdapter) invokeMCPMethod47(ctx context.Context, payload *highbay.Tak
 	return result, nil
 }
 
-// invokeMCPMethod48 sends validated input to the configured ReportDesignUpdateAttention endpoint
+// invokeMCPMethod49 sends validated input to the configured ReportDesignUpdateAttention endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod48(ctx context.Context, payload *highbay.ReportDesignUpdateAttentionPayload) (*highbay.DesignUpdateAcknowledged, error) {
+func (a *MCPAdapter) invokeMCPMethod49(ctx context.Context, payload *highbay.ReportDesignUpdateAttentionPayload) (*highbay.DesignUpdateAcknowledged, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "report_design_update_attention")
@@ -1029,9 +1047,9 @@ func (a *MCPAdapter) invokeMCPMethod48(ctx context.Context, payload *highbay.Rep
 	return result, nil
 }
 
-// invokeMCPMethod49 sends validated input to the configured GoldenPath endpoint
+// invokeMCPMethod50 sends validated input to the configured GoldenPath endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod49(ctx context.Context) (string, error) {
+func (a *MCPAdapter) invokeMCPMethod50(ctx context.Context) (string, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "golden_path")
@@ -1047,9 +1065,9 @@ func (a *MCPAdapter) invokeMCPMethod49(ctx context.Context) (string, error) {
 	return result, nil
 }
 
-// invokeMCPMethod50 sends validated input to the configured ModelDiagramWriting endpoint
+// invokeMCPMethod51 sends validated input to the configured ModelDiagramWriting endpoint
 // and returns its declared result. An unexpected Go type is an internal error.
-func (a *MCPAdapter) invokeMCPMethod50(ctx context.Context) (string, error) {
+func (a *MCPAdapter) invokeMCPMethod51(ctx context.Context) (string, error) {
 	// The original endpoint middleware observes its authored service and method.
 	ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 	ctx = context.WithValue(ctx, goa.MethodKey, "model_diagram_writing")
@@ -1311,6 +1329,12 @@ func (a *MCPAdapter) ToolsList(ctx context.Context, p *ToolsListPayload) (*Tools
 			OutputSchema: json.RawMessage("{\"$defs\":{\"DesignUpdateAcknowledged\":{\"description\":\"The update whose next step requires the person's input.\",\"properties\":{\"update_id\":{\"description\":\"Identifier of the saved Design update.\",\"type\":\"string\"}},\"required\":[\"update_id\"],\"title\":\"DesignUpdateAcknowledged\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"The update whose next step requires the person's input.\",\"properties\":{\"update_id\":{\"description\":\"Identifier of the saved Design update.\",\"type\":\"string\"}},\"required\":[\"update_id\"],\"title\":\"DesignUpdateAcknowledged\",\"type\":\"object\"}"),
 		},
 		{
+			Name:         "report_progress",
+			Description:  stringPtr("Publish your current work headline and ordered checklist (up to 8 steps) so the user sees live progress on the Highbay page without opening your terminal. Send the full updated checklist each time a step starts, finishes, or hits a blocker. Highbay derives your role from authentication and clears the checklist automatically when your turn finishes."),
+			InputSchema:  json.RawMessage("{\"$defs\":{\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or blocker for this step.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\",\"blocked\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"},\"ReportProgressPayload\":{\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to.\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing what you are doing right now.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what happens next or what you are waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Full ordered checklist of up to eight steps for this turn.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"}},\"required\":[\"stage\",\"headline\"],\"title\":\"ReportProgressPayload\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to.\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing what you are doing right now.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what happens next or what you are waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Full ordered checklist of up to eight steps for this turn.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"}},\"required\":[\"stage\",\"headline\"],\"title\":\"ReportProgressPayload\",\"type\":\"object\"}"),
+			OutputSchema: json.RawMessage("{\"$defs\":{\"ProgressStep\":{\"additionalProperties\":false,\"description\":\"One plain-English step in an agent's live work checklist shown in the browser workspace.\",\"properties\":{\"detail\":{\"description\":\"Optional short note describing the current observation or blocker for this step.\",\"maxLength\":160,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"status\":{\"description\":\"Current step status.\",\"enum\":[\"pending\",\"in_progress\",\"done\",\"blocked\"],\"type\":\"string\"},\"title\":{\"description\":\"Short plain-English description of this step.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"}},\"required\":[\"title\",\"status\"],\"title\":\"ProgressStep\",\"type\":\"object\"},\"TeamRoleProgress\":{\"description\":\"Latest live work checklist reported by an active project agent for display in the browser workspace. Cleared automatically once the role goes idle or its build ends.\",\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to.\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing what the agent is doing right now.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what the agent plans to do next or what it is waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Ordered live checklist of up to eight steps for the current turn.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"},\"updated_at\":{\"description\":\"UTC timestamp recorded by Highbay when this progress update was accepted.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"stage\",\"headline\",\"updated_at\"],\"title\":\"TeamRoleProgress\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"description\":\"Latest live work checklist reported by an active project agent for display in the browser workspace. Cleared automatically once the role goes idle or its build ends.\",\"properties\":{\"change_id\":{\"description\":\"Optional saved change identifier this work belongs to.\",\"minLength\":1,\"type\":\"string\"},\"headline\":{\"description\":\"One plain-English sentence describing what the agent is doing right now.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"next_step\":{\"description\":\"Optional short note describing what the agent plans to do next or what it is waiting on.\",\"maxLength\":120,\"minLength\":1,\"pattern\":\"[^\\\\t\\\\n\\\\v\\\\f\\\\r \u0085\u00a0\u1680\u2000-\u200a\\u2028\\u2029\u202f\u205f\u3000]\",\"type\":\"string\"},\"stage\":{\"description\":\"Current high-level work phase.\",\"enum\":[\"discovering\",\"designing\",\"reviewing\",\"building\",\"testing\",\"verifying\",\"fixing\"],\"type\":\"string\"},\"steps\":{\"description\":\"Ordered live checklist of up to eight steps for the current turn.\",\"items\":{\"$ref\":\"#/$defs/ProgressStep\"},\"maxItems\":8,\"type\":\"array\"},\"updated_at\":{\"description\":\"UTC timestamp recorded by Highbay when this progress update was accepted.\",\"format\":\"date-time\",\"type\":\"string\"}},\"required\":[\"stage\",\"headline\",\"updated_at\"],\"title\":\"TeamRoleProgress\",\"type\":\"object\"}"),
+		},
+		{
 			Name:         "report_tests_finished",
 			Description:  stringPtr("Report that your tests for the assignment's change_id and request_revision are finished. It returns at once with state reported and the new report number. Highbay then checks your tests; read its verdict, with any findings to fix, in get_test_writer_assignment. When you call report_tests_finished, include coverage_statements. For each scenario whose coverage you state, give its exact scenario ID, question_ids from this assignment's answers[].id, example_ids from examples[].id or that scenario's required_tests[].example_ids, and an explanation of the interaction or assertion that exercises them. Use an empty array when you state none; Highbay will show Not stated. These are your statements, not Highbay's judgment of what your tests assert. The tests must still hold the service to every confirmed answer, example and preserved behavior. Highbay validates supplied references while checking your report. Read get_test_writer_assignment for the verdict and the statements you submitted; correct any stated-reference findings and report again. Do not commit: Highbay records the tests it accepts."),
 			InputSchema:  json.RawMessage("{\"$defs\":{\"ReportTestsFinishedPayload\":{\"properties\":{\"change_id\":{\"description\":\"Change Card identifier from your test assignment.\",\"minLength\":1,\"type\":\"string\"},\"coverage_statements\":{\"description\":\"Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning.\",\"items\":{\"$ref\":\"#/$defs/TestCoverageStatement\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"request_revision of your test assignment.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"coverage_statements\"],\"title\":\"ReportTestsFinishedPayload\",\"type\":\"object\"},\"TestCoverageStatement\":{\"additionalProperties\":false,\"description\":\"The test writer's statement that one declared scenario exercises particular agreed answers or examples. Highbay validates references, not whether the tests assert the stated behavior.\",\"properties\":{\"example_ids\":{\"description\":\"Example IDs from the assignment's examples[].id or from the matching scenario's required_tests[].example_ids; empty when this statement names only answers.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"explanation\":{\"description\":\"Plain-language interaction or outcome the writer says exercises these requirements. The person reads it in Validate and the merged design.\",\"minLength\":1,\"type\":\"string\"},\"question_ids\":{\"description\":\"Question IDs from the assignment's answers[].id; empty when this statement names only examples.\",\"items\":{\"minLength\":1,\"type\":\"string\"},\"type\":\"array\"},\"scenario\":{\"description\":\"Exact declared scenario identifier.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"scenario\",\"question_ids\",\"example_ids\",\"explanation\"],\"title\":\"TestCoverageStatement\",\"type\":\"object\"}},\"$schema\":\"https://json-schema.org/draft/2020-12/schema\",\"additionalProperties\":false,\"properties\":{\"change_id\":{\"description\":\"Change Card identifier from your test assignment.\",\"minLength\":1,\"type\":\"string\"},\"coverage_statements\":{\"description\":\"Your stated scenario coverage of this assignment's answers and examples; use [] when none is stated. Highbay validates references but does not judge assertion meaning.\",\"items\":{\"$ref\":\"#/$defs/TestCoverageStatement\"},\"type\":\"array\"},\"request_revision\":{\"description\":\"request_revision of your test assignment.\",\"minLength\":1,\"type\":\"string\"}},\"required\":[\"change_id\",\"request_revision\",\"coverage_statements\"],\"title\":\"ReportTestsFinishedPayload\",\"type\":\"object\"}"),
@@ -1445,7 +1469,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod27(ctx, payload)
+		result, err := a.invokeMCPMethod28(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1475,7 +1499,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod30(ctx, payload)
+		result, err := a.invokeMCPMethod31(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1500,7 +1524,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod32(ctx)
+		result, err := a.invokeMCPMethod33(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1550,7 +1574,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod34(ctx)
+		result, err := a.invokeMCPMethod35(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1760,7 +1784,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod28(ctx, payload)
+		result, err := a.invokeMCPMethod29(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1790,7 +1814,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod35(ctx, payload)
+		result, err := a.invokeMCPMethod36(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1820,7 +1844,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod38(ctx, payload)
+		result, err := a.invokeMCPMethod39(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1875,7 +1899,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod31(ctx)
+		result, err := a.invokeMCPMethod32(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1955,7 +1979,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod44(ctx, payload)
+		result, err := a.invokeMCPMethod45(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -1980,7 +2004,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod33(ctx)
+		result, err := a.invokeMCPMethod34(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2010,7 +2034,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod41(ctx, payload)
+		result, err := a.invokeMCPMethod42(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2095,7 +2119,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod36(ctx)
+		result, err := a.invokeMCPMethod37(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2120,7 +2144,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod26(ctx)
+		result, err := a.invokeMCPMethod27(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2145,7 +2169,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod39(ctx)
+		result, err := a.invokeMCPMethod40(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2230,7 +2254,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err := validateNoArguments(p.Arguments); err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod25(ctx)
+		result, err := a.invokeMCPMethod26(ctx)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2350,7 +2374,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod29(ctx, payload)
+		result, err := a.invokeMCPMethod30(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2380,7 +2404,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod46(ctx, payload)
+		result, err := a.invokeMCPMethod47(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2435,7 +2459,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod48(ctx, payload)
+		result, err := a.invokeMCPMethod49(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2456,6 +2480,36 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 			Content:           []*ContentItem{},
 			StructuredContent: json.RawMessage(encoded),
 		})}, nil
+	case "report_progress":
+		arguments := p.Arguments
+		if len(arguments) == 0 {
+			arguments = json.RawMessage("{}")
+		}
+		payload, err := mcpcodec.DecodeReportProgressPayload(arguments)
+		if err != nil {
+			return toolCallError("invalid arguments: " + err.Error()), nil
+		}
+		result, err := a.invokeMCPMethod25(ctx, payload)
+		if err != nil {
+			failure := a.mapError(err, isEndpointFault(err))
+			span.RecordError(failure.err)
+			span.SetStatus(codes.Error, failure.err.Error())
+			if failure.internal {
+				return nil, failure.err
+			}
+			return toolCallError(failure.err.Error()), nil
+		}
+		encoded, err := mcpcodec.EncodeReportProgressResult(result)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
+			return nil, goa.PermanentError("internal_error", "%s", err.Error())
+		}
+		return &ToolsCallResult{Outcome: NewToolsCallOutcomeComplete(&ToolsCallCompleteResult{
+			Meta:              resultMeta(),
+			Content:           []*ContentItem{},
+			StructuredContent: json.RawMessage(encoded),
+		})}, nil
 	case "report_tests_finished":
 		arguments := p.Arguments
 		if len(arguments) == 0 {
@@ -2465,7 +2519,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod42(ctx, payload)
+		result, err := a.invokeMCPMethod43(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2495,7 +2549,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod43(ctx, payload)
+		result, err := a.invokeMCPMethod44(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2615,7 +2669,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod45(ctx, payload)
+		result, err := a.invokeMCPMethod46(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2645,7 +2699,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod47(ctx, payload)
+		result, err := a.invokeMCPMethod48(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2755,7 +2809,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod37(ctx, payload)
+		result, err := a.invokeMCPMethod38(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2785,7 +2839,7 @@ func (a *MCPAdapter) ToolsCall(ctx context.Context, p *ToolsCallPayload) (*Tools
 		if err != nil {
 			return toolCallError("invalid arguments: " + err.Error()), nil
 		}
-		result, err := a.invokeMCPMethod40(ctx, payload)
+		result, err := a.invokeMCPMethod41(ctx, payload)
 		if err != nil {
 			failure := a.mapError(err, isEndpointFault(err))
 			span.RecordError(failure.err)
@@ -2838,7 +2892,7 @@ func (a *MCPAdapter) ResourcesRead(ctx context.Context, p *ResourcesReadPayload)
 
 	switch p.URI {
 	case "highbay://golden-path":
-		result, err := a.invokeMCPMethod49(ctx)
+		result, err := a.invokeMCPMethod50(ctx)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())
@@ -2854,7 +2908,7 @@ func (a *MCPAdapter) ResourcesRead(ctx context.Context, p *ResourcesReadPayload)
 
 		return &ResourcesReadResult{Outcome: NewResourcesReadOutcomeComplete(res)}, nil
 	case "highbay://model-diagram-writing":
-		result, err := a.invokeMCPMethod50(ctx)
+		result, err := a.invokeMCPMethod51(ctx)
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, err.Error())

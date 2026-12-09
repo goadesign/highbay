@@ -49,6 +49,7 @@ var operationRoles = map[string][]CallerKind{
 	"get_update_status": {CallerUser}, "apply_update": {CallerUser, CallerManagement},
 	"open_views": {CallerUser, CallerGuide}, "merge_change": {CallerUser}, "approve_and_merge": {CallerUser},
 	"list_team_agent_options": {CallerUser}, "dismiss_team_notice": {CallerUser},
+	"report_progress": {CallerGuide, CallerSkeptic, CallerBuilder, CallerTestWriter, CallerTestRepair, CallerLegacyCleanup},
 	"hand_over_model_settings": {CallerManagement}, "confirm_intent": {CallerUser}, "approve_merge": {CallerUser}, "configure_model": {CallerUser},
 	"update_draft": {CallerGuide}, "drop_build": {CallerUser},
 	"submit_brief": {CallerUser}, "recover_brief_submission": {CallerUser},
@@ -249,6 +250,7 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.ApproveAndMerge = wrap("approve_and_merge", e.ApproveAndMerge)
 	e.ListTeamAgentOptions = wrap("list_team_agent_options", e.ListTeamAgentOptions)
 	e.DismissTeamNotice = wrap("dismiss_team_notice", e.DismissTeamNotice)
+	e.ReportProgress = wrap("report_progress", e.ReportProgress)
 	e.DropBuild = wrap("drop_build", e.DropBuild)
 	e.UpdateDraft = wrap("update_draft", e.UpdateDraft)
 	e.AddToBuild = wrap("add_to_build", e.AddToBuild)

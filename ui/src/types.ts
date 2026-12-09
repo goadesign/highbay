@@ -480,6 +480,12 @@ export interface OpenDesignDocumentRequestBody {
   request_revision: string;
 }
 
+export interface ProgressStep {
+  detail?: string;
+  status: "pending" | "in_progress" | "done" | "blocked";
+  title: string;
+}
+
 export interface PromotionApproval {
   agreements: AgreedChangeSummary[];
   approved_by: string;
@@ -1183,16 +1189,27 @@ export interface TeamMessageMention {
   service_key?: string;
 }
 
+export interface TeamRoleProgress {
+  change_id?: string;
+  headline: string;
+  next_step?: string;
+  stage: "discovering" | "designing" | "reviewing" | "building" | "testing" | "verifying" | "fixing";
+  steps?: ProgressStep[];
+  updated_at: string;
+}
+
 export interface TeamRoleState {
   active_change_id?: string;
   activity?: string;
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
   attached_client?: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   attention: "none" | "permission" | "question" | "auth" | "silent" | "unknown";
+  channel_read_seq?: number;
   choice?: RoleAgentChoice;
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
+  progress?: TeamRoleProgress;
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   state: "not_started" | "ended" | "starting" | "needs_you" | "working" | "waiting" | "error" | "unknown";
@@ -5418,6 +5435,31 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ProgressStep": {
+    "type": "object",
+    "required": [
+      "title",
+      "status"
+    ],
+    "properties": {
+      "detail": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "in_progress",
+          "done",
+          "blocked"
+        ]
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "PromotionApproval": {
     "type": "object",
     "required": [
@@ -8591,6 +8633,48 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "TeamRoleProgress": {
+    "type": "object",
+    "required": [
+      "stage",
+      "headline",
+      "updated_at"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "headline": {
+        "type": "string"
+      },
+      "next_step": {
+        "type": "string"
+      },
+      "stage": {
+        "type": "string",
+        "enum": [
+          "discovering",
+          "designing",
+          "reviewing",
+          "building",
+          "testing",
+          "verifying",
+          "fixing"
+        ]
+      },
+      "steps": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProgressStep"
+        }
+      },
+      "updated_at": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "additionalProperties": false
+  },
   "TeamRoleState": {
     "type": "object",
     "required": [
@@ -8639,6 +8723,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "unknown"
         ]
       },
+      "channel_read_seq": {
+        "type": "integer",
+        "minimum": 0
+      },
       "choice": {
         "$ref": "#/$defs/RoleAgentChoice"
       },
@@ -8650,6 +8738,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"
+      },
+      "progress": {
+        "$ref": "#/$defs/TeamRoleProgress"
       },
       "role": {
         "type": "string",

@@ -1346,6 +1346,35 @@ type (
 		// Identifier of the saved Design update.
 		UpdateID string
 	}
+	// ReportProgressPayload defines the JSON payload for the highbay.report_progress tool.
+	ReportProgressPayload = struct {
+		// Optional saved change identifier this work belongs to.
+		ChangeID *string
+		// Current high-level work phase.
+		Stage string
+		// One plain-English sentence describing what you are doing right now.
+		Headline string
+		// Optional short note describing what happens next or what you are waiting on.
+		NextStep *string
+		// Full ordered checklist of up to eight steps for this turn.
+		Steps []*ProgressStep
+	}
+	// ReportProgressResult defines the JSON result for the highbay.report_progress tool.
+	ReportProgressResult = struct {
+		// Optional saved change identifier this work belongs to.
+		ChangeID *string
+		// Current high-level work phase.
+		Stage string
+		// One plain-English sentence describing what the agent is doing right now.
+		Headline string
+		// Optional short note describing what the agent plans to do next or what it is
+		// waiting on.
+		NextStep *string
+		// Ordered live checklist of up to eight steps for the current turn.
+		Steps []*ProgressStep
+		// UTC timestamp recorded by Highbay when this progress update was accepted.
+		UpdatedAt string
+	}
 	// ReportTestsFinishedPayload defines the JSON payload for the highbay.report_tests_finished tool.
 	ReportTestsFinishedPayload = struct {
 		// Change Card identifier from your test assignment.
@@ -2544,6 +2573,16 @@ type (
 	}
 	// OperatorEvaluatorTests is a nested type used by the generated JSON contract.
 	OperatorEvaluatorTests = struct {
+	}
+	// ProgressStep is a nested type used by the generated JSON contract.
+	ProgressStep = struct {
+		// Short plain-English description of this step.
+		Title string
+		// Current step status.
+		Status string
+		// Optional short note describing the current observation or blocker for this
+		// step.
+		Detail *string
 	}
 	// PromotionApproval is a nested type used by the generated JSON contract.
 	PromotionApproval = struct {

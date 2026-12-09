@@ -306,6 +306,21 @@ type DismissTeamNoticeRequestBody struct {
 	Notice *string `form:"notice,omitempty" json:"notice,omitempty" xml:"notice,omitempty"`
 }
 
+// ReportProgressRequestBody is the type of the "highbay" service
+// "report_progress" endpoint HTTP request body.
+type ReportProgressRequestBody struct {
+	// Optional saved change identifier this work belongs to.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Current high-level work phase.
+	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
+	// One plain-English sentence describing what you are doing right now.
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// Optional short note describing what happens next or what you are waiting on.
+	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
+	// Full ordered checklist of up to eight steps for this turn.
+	Steps []*ProgressStepRequestBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+}
+
 // MergeChangeRequestBody is the type of the "highbay" service "merge_change"
 // endpoint HTTP request body.
 type MergeChangeRequestBody struct {
@@ -1663,6 +1678,24 @@ type ListTeamAgentOptionsResponseBody struct {
 	// Choices Highbay would use for newly started roles with this installed
 	// inventory. Empty when no suitable client is installed.
 	SuggestedChoices map[string]*RoleAgentChoiceResponseBody `form:"suggested_choices" json:"suggested_choices" xml:"suggested_choices"`
+}
+
+// ReportProgressResponseBody is the type of the "highbay" service
+// "report_progress" endpoint HTTP response body.
+type ReportProgressResponseBody struct {
+	// Optional saved change identifier this work belongs to.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Current high-level work phase.
+	Stage string `form:"stage" json:"stage" xml:"stage"`
+	// One plain-English sentence describing what the agent is doing right now.
+	Headline string `form:"headline" json:"headline" xml:"headline"`
+	// Optional short note describing what the agent plans to do next or what it is
+	// waiting on.
+	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
+	// Ordered live checklist of up to eight steps for the current turn.
+	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+	// UTC timestamp recorded by Highbay when this progress update was accepted.
+	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
 }
 
 // OpenViewsResponseBody is the type of the "highbay" service "open_views"
@@ -6063,6 +6096,43 @@ type DismissTeamNoticeTeamUnavailableResponseBody struct {
 // DismissTeamNoticeForbiddenResponseBody is the type of the "highbay" service
 // "dismiss_team_notice" endpoint HTTP response body for the "forbidden" error.
 type DismissTeamNoticeForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReportProgressTeamUnavailableResponseBody is the type of the "highbay"
+// service "report_progress" endpoint HTTP response body for the
+// "team_unavailable" error.
+type ReportProgressTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ReportProgressForbiddenResponseBody is the type of the "highbay" service
+// "report_progress" endpoint HTTP response body for the "forbidden" error.
+type ReportProgressForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -11908,6 +11978,12 @@ type TeamRoleStateResponseBody struct {
 	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
 	Activity *string `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
+	// Highest project-channel message sequence number Chorus reports this role has
+	// read, when known.
+	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
+	// Latest live checklist reported by this role via report_progress while
+	// active; omitted once idle or cleared.
+	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
 // RoleAgentChoiceResponseBody is used to define fields on response body types.
@@ -11935,6 +12011,34 @@ type ManagedAgentLaunchResponseBody struct {
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 	// Whether this launch enabled the client's unattended permission setting.
 	SkipPermissions bool `form:"skip_permissions" json:"skip_permissions" xml:"skip_permissions"`
+}
+
+// TeamRoleProgressResponseBody is used to define fields on response body types.
+type TeamRoleProgressResponseBody struct {
+	// Optional saved change identifier this work belongs to.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Current high-level work phase.
+	Stage string `form:"stage" json:"stage" xml:"stage"`
+	// One plain-English sentence describing what the agent is doing right now.
+	Headline string `form:"headline" json:"headline" xml:"headline"`
+	// Optional short note describing what the agent plans to do next or what it is
+	// waiting on.
+	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
+	// Ordered live checklist of up to eight steps for the current turn.
+	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+	// UTC timestamp recorded by Highbay when this progress update was accepted.
+	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
+}
+
+// ProgressStepResponseBody is used to define fields on response body types.
+type ProgressStepResponseBody struct {
+	// Short plain-English description of this step.
+	Title string `form:"title" json:"title" xml:"title"`
+	// Current step status.
+	Status string `form:"status" json:"status" xml:"status"`
+	// Optional short note describing the current observation or blocker for this
+	// step.
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
 // TeamMessageResponseBody is used to define fields on response body types.
@@ -14104,6 +14208,17 @@ type TerminalFocusFrameStreamingBody struct {
 type TerminalCreditFrameStreamingBody struct {
 	// Number of output bytes consumed by xterm.js.
 	Bytes *int `form:"bytes,omitempty" json:"bytes,omitempty" xml:"bytes,omitempty"`
+}
+
+// ProgressStepRequestBody is used to define fields on request body types.
+type ProgressStepRequestBody struct {
+	// Short plain-English description of this step.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// Current step status.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Optional short note describing the current observation or blocker for this
+	// step.
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
 // ExistingServiceRequestBody is used to define fields on request body types.
@@ -22959,6 +23074,29 @@ func NewListTeamAgentOptionsResponseBody(res *highbay.ListTeamAgentOptionsResult
 	return body
 }
 
+// NewReportProgressResponseBody builds the HTTP response body from the result
+// of the "report_progress" endpoint of the "highbay" service.
+func NewReportProgressResponseBody(res *highbay.TeamRoleProgress) *ReportProgressResponseBody {
+	body := &ReportProgressResponseBody{
+		ChangeID:  res.ChangeID,
+		Stage:     res.Stage,
+		Headline:  res.Headline,
+		NextStep:  res.NextStep,
+		UpdatedAt: res.UpdatedAt,
+	}
+	if res.Steps != nil {
+		body.Steps = make([]*ProgressStepResponseBody, len(res.Steps))
+		for i, val := range res.Steps {
+			if val == nil {
+				body.Steps[i] = nil
+				continue
+			}
+			body.Steps[i] = marshalHighbayProgressStepToProgressStepResponseBody(val)
+		}
+	}
+	return body
+}
+
 // NewOpenViewsResponseBody builds the HTTP response body from the result of
 // the "open_views" endpoint of the "highbay" service.
 func NewOpenViewsResponseBody(res *highbay.OpenViewsResult) *OpenViewsResponseBody {
@@ -28512,6 +28650,34 @@ func NewDismissTeamNoticeForbiddenResponseBody(res *goa.ServiceError) *DismissTe
 	return body
 }
 
+// NewReportProgressTeamUnavailableResponseBody builds the HTTP response body
+// from the result of the "report_progress" endpoint of the "highbay" service.
+func NewReportProgressTeamUnavailableResponseBody(res *goa.ServiceError) *ReportProgressTeamUnavailableResponseBody {
+	body := &ReportProgressTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewReportProgressForbiddenResponseBody builds the HTTP response body from
+// the result of the "report_progress" endpoint of the "highbay" service.
+func NewReportProgressForbiddenResponseBody(res *goa.ServiceError) *ReportProgressForbiddenResponseBody {
+	body := &ReportProgressForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewOpenViewsForbiddenResponseBody builds the HTTP response body from the
 // result of the "open_views" endpoint of the "highbay" service.
 func NewOpenViewsForbiddenResponseBody(res *goa.ServiceError) *OpenViewsForbiddenResponseBody {
@@ -32888,6 +33054,29 @@ func NewDismissTeamNoticePayload(body *DismissTeamNoticeRequestBody) *highbay.Di
 	return v
 }
 
+// NewReportProgressPayload builds a highbay service report_progress endpoint
+// payload.
+func NewReportProgressPayload(body *ReportProgressRequestBody) *highbay.ReportProgressPayload {
+	v := &highbay.ReportProgressPayload{
+		ChangeID: body.ChangeID,
+		Stage:    *body.Stage,
+		Headline: *body.Headline,
+		NextStep: body.NextStep,
+	}
+	if body.Steps != nil {
+		v.Steps = make([]*highbay.ProgressStep, len(body.Steps))
+		for i, val := range body.Steps {
+			if val == nil {
+				v.Steps[i] = nil
+				continue
+			}
+			v.Steps[i] = unmarshalProgressStepRequestBodyToHighbayProgressStep(val)
+		}
+	}
+
+	return v
+}
+
 // NewMergeChangePayload builds a highbay service merge_change endpoint payload.
 func NewMergeChangePayload(body *MergeChangeRequestBody, changeID string) *highbay.MergeChangePayload {
 	v := &highbay.MergeChangePayload{
@@ -34168,6 +34357,56 @@ func ValidateDismissTeamNoticeRequestBody(body *DismissTeamNoticeRequestBody) (e
 	if body.Notice != nil {
 		if !(*body.Notice == "single_agent_family") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.notice", *body.Notice, []any{"single_agent_family"}))
+		}
+	}
+	return
+}
+
+// ValidateReportProgressRequestBody runs the validations defined on
+// ReportProgressRequestBody
+func ValidateReportProgressRequestBody(body *ReportProgressRequestBody) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "discovering" || *body.Stage == "designing" || *body.Stage == "reviewing" || *body.Stage == "building" || *body.Stage == "testing" || *body.Stage == "verifying" || *body.Stage == "fixing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing"}))
+		}
+	}
+	if body.Headline != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.headline", *body.Headline, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Headline) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 120, false))
+		}
+	}
+	if body.NextStep != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.next_step", *body.NextStep, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.NextStep) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *body.NextStep, utf8.RuneCountInString(*body.NextStep), 1, true))
+		}
+		if utf8.RuneCountInString(*body.NextStep) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *body.NextStep, utf8.RuneCountInString(*body.NextStep), 120, false))
+		}
+	}
+	if len(body.Steps) > 8 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.steps", body.Steps, len(body.Steps), 8, false))
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepRequestBody(e, "body.steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -36068,6 +36307,75 @@ func validateTerminalCreditFrameStreamingBody(body *TerminalCreditFrameStreaming
 		}
 		if *body.Bytes > 1.6777216e+07 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".bytes", *body.Bytes, 1.6777216e+07, false))
+		}
+	}
+	return
+}
+
+// ValidateProgressStepRequestBody runs the validations defined on ProgressStep
+func ValidateProgressStepRequestBody(body *ProgressStepRequestBody) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done" || *body.Status == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		}
+	}
+	if body.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
+		}
+	}
+	return
+}
+
+// validateProgressStepRequestBody checks ProgressStep and reports errors using
+// the path supplied by its caller
+func validateProgressStepRequestBody(body *ProgressStepRequestBody, path string) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done" || *body.Status == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		}
+	}
+	if body.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
 		}
 	}
 	return

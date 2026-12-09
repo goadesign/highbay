@@ -2,11 +2,12 @@
 // role terminals, and immediate-save model choices.
 import { encodeAttachments } from "./domain/attachments";
 import {
-  decodeRecipient, encodeRecipient, latestUnansweredMessageForYou, replyRecipientForMessage,
-  type ChannelRecipientTarget,
+  decodeRecipient, encodeRecipient, latestUnansweredMessageForYou, latestUnansweredMessageForYouWithContext,
+  messageDeliveryStatus, replyRecipientForMessage,
+  type ChannelRecipientTarget, type MessageDeliveryTracker, type UnansweredMessageContext,
 } from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
-import { isConfigurableAgentRole, type ConfigurableAgentRole } from "./domain/roles";
+import { formatSenderName, isConfigurableAgentRole, type ConfigurableAgentRole } from "./domain/roles";
 import type {
   ListTeamAgentOptionsResponseBody, Operations, RoleAgentChoice,
   TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot,
@@ -65,7 +66,12 @@ export function createAgentsController(host: AgentsControllerHost) {
     channelFiles: [] as File[],
     dismissedYouID: storedValue(dismissedYouMessageKey),
     focusComposerSeq: 0,
+    focusMessageID: null as string | null,
+    focusMessageSeq: 0,
+    quickMessageOpen: false,
     sendingMessage: false,
+    sendingCalloutReply: false,
+    calloutReplyError: null as string | null,
     channelError: null as string | null,
     channelReadError: null as string | null,
     terminal: null as TeamRoleState | null,
@@ -98,22 +104,151 @@ export function createAgentsController(host: AgentsControllerHost) {
     return state.channelDraft.words.length > 0 || state.channelFiles.length > 0;
   }
 
+  function freshMessages(team: TeamSnapshot): readonly TeamMessage[] {
+    const cached = state.conversation;
+    if (cached === null || cached.team !== team.team) return team.recent_messages;
+    if (team.conversation_version !== undefined) {
+      return state.readConversationVersion === team.conversation_version ? cached.messages : team.recent_messages;
+    }
+    const cachedLatest = cached.messages.at(-1)?.seq ?? 0;
+    const recentLatest = team.recent_messages.at(-1)?.seq ?? 0;
+    return recentLatest > cachedLatest ? team.recent_messages : cached.messages;
+  }
+
   function unansweredForYou(team: TeamSnapshot | undefined): TeamMessage | undefined {
+    return unansweredForYouWithContext(team)?.message;
+  }
+
+  function unansweredForYouWithContext(team: TeamSnapshot | undefined): UnansweredMessageContext | undefined {
     if (team === undefined) return undefined;
-    const source = state.conversation?.messages ?? team.recent_messages;
-    return latestUnansweredMessageForYou(source, state.dismissedYouID);
+    return latestUnansweredMessageForYouWithContext(freshMessages(team), state.dismissedYouID);
+  }
+
+  function deliveryTracker(team: TeamSnapshot | undefined): MessageDeliveryTracker | undefined {
+    if (team === undefined) return undefined;
+    const source = freshMessages(team);
+    return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel);
   }
 
   function dismissYouMessage(messageID: string) {
     state.dismissedYouID = messageID;
+    state.calloutReplyError = null;
     saveStoredValue(dismissedYouMessageKey, messageID);
     host.render();
+  }
+
+  function clearCalloutReplyError() {
+    if (state.calloutReplyError === null) return;
+    state.calloutReplyError = null;
+    host.render();
+  }
+
+  function openQuickMessage(recipient?: ChannelRecipientTarget) {
+    if (recipient !== undefined) {
+      updateChannelDraft({ ...state.channelDraft, recipient });
+    }
+    if (state.open && state.tab === "channel") {
+      state.quickMessageOpen = false;
+      state.focusComposerSeq++;
+      host.render();
+      return;
+    }
+    state.quickMessageOpen = true;
+    host.render();
+  }
+
+  function closeQuickMessage() {
+    if (!state.quickMessageOpen) return;
+    state.quickMessageOpen = false;
+    host.render();
+  }
+
+  function toggleQuickMessage() {
+    if (state.open && state.tab === "channel") {
+      state.quickMessageOpen = false;
+      state.focusComposerSeq++;
+      host.render();
+      return;
+    }
+    state.quickMessageOpen = !state.quickMessageOpen;
+    host.render();
+  }
+
+  function focusAgentInChannel(role: TeamRoleState, messageID?: string, recent?: readonly TeamMessage[]) {
+    const messages = state.conversation?.messages ?? recent ?? [];
+    let targetID = messageID ?? null;
+    if (targetID === null) {
+      for (let i = messages.length - 1; i >= 0; i--) {
+        if (messages[i].sender === role.handle && messages[i].sender_role !== "service") {
+          targetID = messages[i].id;
+          break;
+        }
+      }
+    }
+    state.focusMessageID = targetID;
+    state.focusMessageSeq++;
+    state.quickMessageOpen = false;
+    reveal("channel");
+  }
+
+  function mentionAgentInChannel(
+    role: TeamRoleState,
+    serviceTitles?: ReadonlyMap<string, string>,
+    singleServiceKey?: string,
+  ) {
+    const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
+    const token = `@${name}`;
+    const existing = state.channelDraft.words;
+    const prefix = existing.trim() === "" ? "" : existing.endsWith(" ") ? existing : `${existing} `;
+    const nextRecipient: ChannelRecipientTarget = role.role === "builder"
+      ? { to: "builder", serviceKey: role.service_key }
+      : role.role === "skeptic" || role.role === "test_writer" || role.role === "guide"
+        ? { to: role.role }
+        : { to: "team" };
+    updateChannelDraft({
+      ...state.channelDraft,
+      words: `${prefix}${token} `,
+      recipient: existing.trim() === "" ? nextRecipient : state.channelDraft.recipient,
+    });
+    state.focusComposerSeq++;
+    reveal("channel");
+  }
+
+  async function sendQuickReply(message: TeamMessage, text: string, roles: readonly TeamRoleState[]): Promise<boolean> {
+    const trimmed = text.trim();
+    if (state.sendingCalloutReply || !host.canAct() || trimmed === "") return false;
+    const recipient = replyRecipientForMessage(message, roles);
+    if (recipient === undefined) return false;
+    state.sendingCalloutReply = true;
+    state.calloutReplyError = null;
+    host.render();
+    try {
+      const channelMessage = !message.target.startsWith("@");
+      const result = await host.request("send_team_message", {
+        to: recipient.to,
+        service_key: recipient.to === "builder" ? recipient.serviceKey : undefined,
+        text: trimmed,
+        reply_to: channelMessage ? message.seq : undefined,
+      });
+      if (result.ok) {
+        state.dismissedYouID = message.id;
+        saveStoredValue(dismissedYouMessageKey, message.id);
+        void host.refresh();
+        return true;
+      }
+      state.calloutReplyError = result.message;
+      return false;
+    } finally {
+      state.sendingCalloutReply = false;
+      host.render();
+    }
   }
 
   function reveal(tab: AgentsTab, opener?: HTMLElement) {
     if (!state.open) {
       state.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     }
+    if (tab === "channel") state.quickMessageOpen = false;
     state.open = true;
     state.tab = tab;
     host.render();
@@ -384,7 +519,16 @@ export function createAgentsController(host: AgentsControllerHost) {
     discardDrafts,
     hasUnsavedDraft,
     unansweredForYou,
+    unansweredForYouWithContext,
+    deliveryTracker,
     dismissYouMessage,
+    clearCalloutReplyError,
+    openQuickMessage,
+    closeQuickMessage,
+    toggleQuickMessage,
+    focusAgentInChannel,
+    mentionAgentInChannel,
+    sendQuickReply,
     openChannel,
     openModels,
     toggleChannel,

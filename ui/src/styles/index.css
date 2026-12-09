@@ -14,5 +14,6 @@
 @import "./delivery.css" layer(layouts);
 @import "./verdict.css" layer(layouts);
 @import "./team.css" layer(layouts);
+@import "./live-work.css" layer(layouts);
 @import "./models.css" layer(layouts);
 @import "./adoption.css" layer(layouts);

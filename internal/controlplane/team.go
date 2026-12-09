@@ -47,6 +47,12 @@ type (
 		RecordRoleActivity(
 			role, callerID, changeID, activity string, build *BuildIdentity,
 		) (finish func(accepted bool, savedChangeID, completedActivity string))
+		// RecordRoleProgress publishes an authenticated agent's current plain-English
+		// work headline and live checklist. Progress is ephemeral in memory and cleared
+		// automatically once the role goes idle or its build ends.
+		RecordRoleProgress(
+			role, callerID string, progress *genhighbay.TeamRoleProgress, build *BuildIdentity,
+		)
 		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(
 			ctx context.Context, p *genhighbay.SendTeamMessagePayload, answers []RequestedAnswer,

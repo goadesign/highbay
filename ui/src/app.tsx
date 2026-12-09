@@ -7,8 +7,8 @@ import { agreementKey, buildHeading } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
-import { AgentMessageCallout, Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
-import { activeCrewFaces } from "./domain/roles";
+import { Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
+import { activeCrewFaces, roleNeedsUserInput } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -20,11 +20,11 @@ import { createAdoptionController } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
-import { WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
+import { WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./workspace-overlays";
 import {
-  addressForBuildTarget, browserLink, browserPause, confirmationFor, followProposal, inspectAddressFor,
-  proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer, saveStoredValue,
-  showsOpenBuild, stageScrollKey, verdictAt, workspaceStageFor,
+  addressForBuildTarget, agreementRowFor, browserLink, browserPause, confirmationFor, followProposal,
+  hasMissingAgreementTitle, inspectAddressFor, proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer,
+  resetWorkspaceScroll, saveStoredValue, showsOpenBuild, stageScrollKey, verdictAt, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
@@ -680,12 +680,7 @@ export function bootstrapViewsPage() {
     view.dataset.stage = showBuild ? "build" : address.kind;
     const nextScrollKey = stageScrollKey(address, stage, showBuild);
     if (!preserveScroll && lastScrollKey !== null && lastScrollKey !== nextScrollKey) {
-      const scroller = document.scrollingElement ?? document.documentElement;
-      if (scroller !== null) scroller.scrollTop = 0;
-      if (document.body !== null) document.body.scrollTop = 0;
-      view.scrollTop = 0;
-      const mainStage = view.querySelector("main");
-      if (mainStage !== null) mainStage.scrollTop = 0;
+      resetWorkspaceScroll(view);
     }
     lastScrollKey = nextScrollKey;
 
@@ -706,19 +701,8 @@ export function bootstrapViewsPage() {
     const verdict = address.kind === "verdict" && verdictRead?.address === workspaceURL(address) ? verdictRead : null;
     const composer = brief.renderComposer(!projectHasChanges, disabled);
 
-    const missingAgreementTitle = [
-      ...(target?.agreements ?? []), ...workspace.waiting_agreements, ...workspace.preparing_agreements,
-      ...workspace.set_aside_agreements, ...readyAgreements, ...workspace.checkable_merges.flatMap((merge) => merge.agreements),
-    ].some((agreement) => !agreementTitles.has(agreementKey(agreement)));
-    function agreementRow(agreement: BuildAgreement) {
-      const id = agreementKey(agreement);
-      const rowAddress: WorkspaceAddress = {
-        kind: "change",
-        id: agreement.change_id,
-        proposal: { revision: agreement.request_revision, saved: true, design: { kind: "overview" } },
-      };
-      return { id, title: agreementTitles.get(id) ?? "Agreement title unavailable", address: rowAddress };
-    }
+    const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
+    const agreementRow = (agreement: BuildAgreement) => agreementRowFor(agreement, agreementTitles);
     const activeServerTarget = targetProgress?.target;
     const included = activeServerTarget === undefined ? [] : activeServerTarget.agreements.map((agreement) => ({
       ...agreementRow(agreement),
@@ -761,8 +745,13 @@ export function bootstrapViewsPage() {
       ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}` : "Building";
     const disconnected = sessionStatus === "ended" || reconnecting;
     const unansweredYouMessage = agents.unansweredForYou(team);
+    const hasBlockedRole = !disconnected && team.roles.some(roleNeedsUserInput);
     const showYouCallout = address.kind !== "needs-you" && unansweredYouMessage !== undefined &&
       (!agents.state.open || agents.state.tab !== "channel");
+    const baseTitle = subject !== undefined ? `${subject} · ${session.project_name} · Highbay` : `${session.project_name} · Highbay`;
+    document.title = document.hidden && (unansweredYouMessage !== undefined || hasBlockedRole)
+      ? `(1) ${baseTitle}`
+      : baseTitle;
 
     viewRoot.render(
       <>
@@ -773,8 +762,8 @@ export function bootstrapViewsPage() {
           agreed={agreedSubject}
           address={address}
           stage={stage}
-          showAgents={projectHasChanges || hasActiveAgent || agents.state.open || unansweredYouMessage !== undefined}
-          agentsAttention={unansweredYouMessage !== undefined}
+          showAgents={projectHasChanges || hasActiveAgent || agents.state.open || unansweredYouMessage !== undefined || hasBlockedRole}
+          agentsAttention={unansweredYouMessage !== undefined || hasBlockedRole}
           activeFaces={activeCrewFaces(team.roles)}
           inspectAddress={inspectAddressFor(address, {
             showBuild,
@@ -816,18 +805,18 @@ export function bootstrapViewsPage() {
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
           <p className="recovery-banner" role="alert">{proposalError}</p>
         )}
-        <StageBannerProvider value={showYouCallout && unansweredYouMessage !== undefined ? (
-          <AgentMessageCallout
-            message={unansweredYouMessage}
-            roles={team.roles}
+        <StageBannerProvider value={
+          <WorkspaceStageBanner
+            address={address}
+            stage={stage}
+            team={team}
+            changeID={current ?? openBuild?.change_id}
+            disconnected={disconnected}
+            agents={agents}
             serviceTitles={serviceTitles}
             singleServiceKey={singleServiceKey}
-            onReply={(message) => agents.replyToMessage(message, team.roles)}
-            onOpenChannel={() => agents.openChannel()}
-            onDismiss={agents.dismissYouMessage}
-            onOpenTerminal={agents.openTerminal}
           />
-        ) : null}>
+        }>
           <WorkspaceStageBody
           projectName={session.project_name}
           address={address}
@@ -915,6 +904,8 @@ export function bootstrapViewsPage() {
         </StageBannerProvider>
         <WorkspaceOverlays
           address={address}
+          stage={stage}
+          disconnected={disconnected}
           disabled={disabled}
           buildBusy={buildBusy}
           buildToPause={buildToPause}
@@ -949,9 +940,18 @@ export function bootstrapViewsPage() {
     event.preventDefault();
     view.focus();
   });
+  document.addEventListener("keydown", (event) => {
+    if (event.defaultPrevented || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return;
+    if (event.key.toLowerCase() !== "j") return;
+    const target = event.target;
+    if (target instanceof HTMLElement && target.closest(".xterm") !== null) return;
+    event.preventDefault();
+    agents.toggleQuickMessage();
+  });
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) followRequest?.abort();
     else {
+      render();
       void sessionCtrl.probe();
       void follow();
     }

@@ -39,6 +39,8 @@ type (
 		assignmentsKnown bool
 		// activity keeps the most recent Highbay work step for each registered role.
 		activity map[string]*roleActivity
+		// progress keeps the most recent agent-reported live checklist per registered role.
+		progress map[string]*roleProgress
 		// notified records each [owedNoticeKey, Generation] pair still present in
 		// assignments.Unread that Highbay has already announced in Chorus during
 		// this server run.
@@ -62,6 +64,11 @@ type (
 		// previous is the last accepted step in the same build or guide turn.
 		// Accepted steps have no previous pointer.
 		previous *roleActivity
+	}
+	// roleProgress binds an agent-reported checklist to its build when observed.
+	roleProgress struct {
+		progress *genhighbay.TeamRoleProgress
+		build    *controlplane.BuildIdentity
 	}
 )
 
@@ -183,6 +190,7 @@ func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool, 
 			}
 			if !liveGuide {
 				delete(o.activity, "guide")
+				delete(o.progress, "guide")
 			}
 		}
 	}
@@ -325,6 +333,9 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 	if activeTeamState(state.State) && state.State != "waiting" {
 		o.applyRoleActivity(state)
 	}
+	if state.State == "working" {
+		o.applyRoleProgress(state)
+	}
 	return state
 }
 
@@ -426,11 +437,117 @@ func (o *teamObservation) applyRoleActivity(state *genhighbay.TeamRoleState) {
 	}
 }
 
+// recordRoleProgress stores the calling agent's live work checklist so the
+// browser workspace can render structured steps while the role stays active.
+func (o *teamObservation) recordRoleProgress(
+	role, callerID string, progress *genhighbay.TeamRoleProgress, build *controlplane.BuildIdentity,
+) {
+	key := activityKey(role, callerID)
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	if progress == nil {
+		delete(o.progress, key)
+		return
+	}
+	if o.progress == nil {
+		o.progress = make(map[string]*roleProgress)
+	}
+	var buildCopy *controlplane.BuildIdentity
+	if build != nil {
+		b := *build
+		buildCopy = &b
+	}
+	o.progress[key] = &roleProgress{
+		progress: cloneTeamRoleProgress(progress),
+		build:    buildCopy,
+	}
+}
+
+// applyRoleProgress attaches an agent-reported checklist unless a newer or
+// ended build assignment supersedes it. The caller holds the observation read lock.
+func (o *teamObservation) applyRoleProgress(state *genhighbay.TeamRoleState) {
+	var entry *roleProgress
+	if state.Role == "builder" && state.Handle != "" {
+		entry = o.progress[state.Handle]
+	}
+	if entry == nil {
+		entry = o.progress[state.Role]
+	}
+	if entry == nil || entry.progress == nil {
+		return
+	}
+	if build := o.assignments.BuildIdentity; entry.build != nil && o.assignmentsKnown && build != nil {
+		if !sameBuild(*entry.build, *build) && !build.StartedAt.Before(entry.build.StartedAt) {
+			return
+		}
+		if sameBuild(*entry.build, *build) && (o.assignments.Merged || o.assignments.Dropped || !o.assignments.HasWorkForWorker(state.Role, state.Handle)) {
+			return
+		}
+	}
+	progress := cloneTeamRoleProgress(entry.progress)
+	if progress.ChangeID == nil {
+		switch {
+		case state.ActiveChangeID != nil && *state.ActiveChangeID != "":
+			id := *state.ActiveChangeID
+			progress.ChangeID = &id
+		case entry.build != nil && entry.build.ChangeID != "":
+			id := entry.build.ChangeID
+			progress.ChangeID = &id
+		}
+	}
+	state.Progress = progress
+}
+
+// cloneTeamRoleProgress copies a progress checklist so reads never share mutable slices.
+func cloneTeamRoleProgress(in *genhighbay.TeamRoleProgress) *genhighbay.TeamRoleProgress {
+	if in == nil {
+		return nil
+	}
+	out := &genhighbay.TeamRoleProgress{
+		Stage:     in.Stage,
+		Headline:  in.Headline,
+		UpdatedAt: in.UpdatedAt,
+	}
+	if in.ChangeID != nil {
+		v := *in.ChangeID
+		out.ChangeID = &v
+	}
+	if in.NextStep != nil {
+		v := *in.NextStep
+		out.NextStep = &v
+	}
+	if len(in.Steps) > 0 {
+		out.Steps = make([]*genhighbay.ProgressStep, len(in.Steps))
+		for i, step := range in.Steps {
+			item := &genhighbay.ProgressStep{
+				Title:  step.Title,
+				Status: step.Status,
+			}
+			if step.Detail != nil {
+				v := *step.Detail
+				item.Detail = &v
+			}
+			out.Steps[i] = item
+		}
+	}
+	return out
+}
+
 // clearGuideActivityIfWaiting prevents an idle managed guide or skeptic's last
-// step carrying into its next turn. o.mu is held by terminal observation writers.
+// step carrying into its next turn. Progress clears on any non-working status
+// (idle, done, blocked, error) so a stale checklist never sits beside a blocker.
+// o.mu is held by terminal observation writers.
 func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 	role := terminal.Labels[labelRole]
-	if (role == "guide" || role == "skeptic") && terminal.Status != nil &&
+	if terminal.Status == nil {
+		return
+	}
+	if terminal.Status.State != "working" {
+		key := activityKey(role, terminal.Labels["chorus.handle"])
+		delete(o.progress, key)
+		delete(o.progress, role)
+	}
+	if (role == "guide" || role == "skeptic") &&
 		(terminal.Status.State == "idle" || terminal.Status.State == "done") {
 		delete(o.activity, role)
 	}
@@ -442,8 +559,10 @@ func (o *teamObservation) clearWorkerActivity(role teamRole) {
 	defer o.mu.Unlock()
 	if role.Handle != "" {
 		delete(o.activity, role.Handle)
+		delete(o.progress, role.Handle)
 	}
 	delete(o.activity, role.Role)
+	delete(o.progress, role.Role)
 }
 
 // workerAssignment is the role or worker slot's assignment state. The guide

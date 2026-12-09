@@ -680,6 +680,12 @@ type TeamRoleStateResponseBody struct {
 	ActiveChangeID *string `form:"active_change_id,omitempty" json:"active_change_id,omitempty" xml:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
 	Activity *string `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
+	// Highest project-channel message sequence number Chorus reports this role has
+	// read, when known.
+	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
+	// Latest live checklist reported by this role via report_progress while
+	// active; omitted once idle or cleared.
+	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
 // RoleAgentChoiceResponseBody is used to define fields on response body types.
@@ -707,6 +713,34 @@ type ManagedAgentLaunchResponseBody struct {
 	Thinking *string `form:"thinking,omitempty" json:"thinking,omitempty" xml:"thinking,omitempty"`
 	// Whether this launch enabled the client's unattended permission setting.
 	SkipPermissions *bool `form:"skip_permissions,omitempty" json:"skip_permissions,omitempty" xml:"skip_permissions,omitempty"`
+}
+
+// TeamRoleProgressResponseBody is used to define fields on response body types.
+type TeamRoleProgressResponseBody struct {
+	// Optional saved change identifier this work belongs to.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Current high-level work phase.
+	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
+	// One plain-English sentence describing what the agent is doing right now.
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// Optional short note describing what the agent plans to do next or what it is
+	// waiting on.
+	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
+	// Ordered live checklist of up to eight steps for the current turn.
+	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+	// UTC timestamp recorded by Highbay when this progress update was accepted.
+	UpdatedAt *string `form:"updated_at,omitempty" json:"updated_at,omitempty" xml:"updated_at,omitempty"`
+}
+
+// ProgressStepResponseBody is used to define fields on response body types.
+type ProgressStepResponseBody struct {
+	// Short plain-English description of this step.
+	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// Current step status.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Optional short note describing the current observation or blocker for this
+	// step.
+	Detail *string `form:"detail,omitempty" json:"detail,omitempty" xml:"detail,omitempty"`
 }
 
 // NewAttachGuideRequestBody builds the HTTP request body from the payload of
@@ -2213,6 +2247,16 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.ChannelReadSeq != nil {
+		if *body.ChannelReadSeq < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.channel_read_seq", *body.ChannelReadSeq, 0, true))
+		}
+	}
+	if body.Progress != nil {
+		if err2 := validateTeamRoleProgressResponseBody(body.Progress, "body.progress"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -2277,6 +2321,16 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	}
 	if body.Launched != nil {
 		if err2 := validateManagedAgentLaunchResponseBody(body.Launched, path+".launched"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.ChannelReadSeq != nil {
+		if *body.ChannelReadSeq < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".channel_read_seq", *body.ChannelReadSeq, 0, true))
+		}
+	}
+	if body.Progress != nil {
+		if err2 := validateTeamRoleProgressResponseBody(body.Progress, path+".progress"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -2382,6 +2436,187 @@ func validateManagedAgentLaunchResponseBody(body *ManagedAgentLaunchResponseBody
 	if body.Thinking != nil {
 		if utf8.RuneCountInString(*body.Thinking) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".thinking", *body.Thinking, utf8.RuneCountInString(*body.Thinking), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateTeamRoleProgressResponseBody runs the validations defined on
+// TeamRoleProgress
+func ValidateTeamRoleProgressResponseBody(body *TeamRoleProgressResponseBody) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if body.UpdatedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("updated_at", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "discovering" || *body.Stage == "designing" || *body.Stage == "reviewing" || *body.Stage == "building" || *body.Stage == "testing" || *body.Stage == "verifying" || *body.Stage == "fixing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing"}))
+		}
+	}
+	if body.Headline != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.headline", *body.Headline, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Headline) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 120, false))
+		}
+	}
+	if body.NextStep != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.next_step", *body.NextStep, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.NextStep) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *body.NextStep, utf8.RuneCountInString(*body.NextStep), 1, true))
+		}
+		if utf8.RuneCountInString(*body.NextStep) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *body.NextStep, utf8.RuneCountInString(*body.NextStep), 120, false))
+		}
+	}
+	if len(body.Steps) > 8 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.steps", body.Steps, len(body.Steps), 8, false))
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepResponseBody(e, "body.steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.UpdatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *body.UpdatedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateTeamRoleProgressResponseBody checks TeamRoleProgress and reports
+// errors using the path supplied by its caller
+func validateTeamRoleProgressResponseBody(body *TeamRoleProgressResponseBody, path string) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", path))
+	}
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", path))
+	}
+	if body.UpdatedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("updated_at", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "discovering" || *body.Stage == "designing" || *body.Stage == "reviewing" || *body.Stage == "building" || *body.Stage == "testing" || *body.Stage == "verifying" || *body.Stage == "fixing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing"}))
+		}
+	}
+	if body.Headline != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".headline", *body.Headline, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Headline) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 120, false))
+		}
+	}
+	if body.NextStep != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".next_step", *body.NextStep, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.NextStep) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".next_step", *body.NextStep, utf8.RuneCountInString(*body.NextStep), 1, true))
+		}
+		if utf8.RuneCountInString(*body.NextStep) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".next_step", *body.NextStep, utf8.RuneCountInString(*body.NextStep), 120, false))
+		}
+	}
+	if len(body.Steps) > 8 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".steps", body.Steps, len(body.Steps), 8, false))
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepResponseBody(e, path+".steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.UpdatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".updated_at", *body.UpdatedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateProgressStepResponseBody runs the validations defined on ProgressStep
+func ValidateProgressStepResponseBody(body *ProgressStepResponseBody) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done" || *body.Status == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		}
+	}
+	if body.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
+		}
+	}
+	return
+}
+
+// validateProgressStepResponseBody checks ProgressStep and reports errors
+// using the path supplied by its caller
+func validateProgressStepResponseBody(body *ProgressStepResponseBody, path string) (err error) {
+	if body.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
+		}
+	}
+	if body.Status != nil {
+		if !(*body.Status == "pending" || *body.Status == "in_progress" || *body.Status == "done" || *body.Status == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".status", *body.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		}
+	}
+	if body.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*body.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
 		}
 	}
 	return

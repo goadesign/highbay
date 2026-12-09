@@ -10,12 +10,13 @@ import {
   splitProseMentions,
 } from "../domain/conversation";
 import {
-  ROLE_TITLES, SENDER_INITIALS, formatMessageSender, formatRelativeTime, messageSenderInitial,
+  ROLE_TITLES, SENDER_INITIALS, formatMessageSender, formatRelativeTime, formatSenderName, messageSenderInitial,
+  roleNeedsUserInput,
 } from "../domain/roles";
 import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
 import { Icon } from "./icon";
 import { renderMessageMarkdown } from "./message-markdown";
-import { Button, LinkButton } from "./primitives";
+import { Button, LinkButton, Textarea } from "./primitives";
 
 // RoleAvatar renders the circular colored initial badge for one team role or sender.
 export function RoleAvatar({ role, initial }: {
@@ -75,29 +76,104 @@ export function renderProseWithMentions(
       : <React.Fragment key={index}>{renderInlineFormattedText(segment.text, String(index))}</React.Fragment>);
 }
 
+export interface StageAttentionBannerProps {
+  roles: readonly TeamRoleState[];
+  offline?: boolean;
+  serviceTitles?: ReadonlyMap<string, string>;
+  singleServiceKey?: string;
+  onOpenTerminal: (role: TeamRoleState) => void;
+  onFocusAgent?: (role: TeamRoleState) => void;
+}
+
+// StageAttentionBanner surfaces roles with a verified owed terminal prompt
+// (permission, auth, or question — matching GetWorkspace's exact owed-action
+// rule) at the top of the current stage while the server connection is live.
+export function StageAttentionBanner({
+  roles,
+  offline = false,
+  serviceTitles,
+  singleServiceKey,
+  onOpenTerminal,
+  onFocusAgent,
+}: StageAttentionBannerProps) {
+  if (offline) return null;
+  const blocked = roles.filter(roleNeedsUserInput);
+  if (blocked.length === 0) return null;
+
+  return (
+    <aside className="stage-attention-stack" role="region" aria-label="Agents waiting for you">
+      {blocked.map((role) => {
+        const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
+        const fallbackDetail = role.attention === "permission"
+          ? `${name} is waiting for permission in its terminal.`
+          : role.attention === "auth"
+            ? `${name} needs sign-in in its terminal.`
+            : role.attention === "question"
+              ? `${name} asked a clarifying question in its terminal.`
+              : `${name} is paused waiting for your input in its terminal.`;
+        const detail = role.activity !== undefined && role.activity !== "" ? role.activity : fallbackDetail;
+        return (
+          <div key={role.handle} className="stage-attention-banner" role="status">
+            <RoleAvatar role={role.role} />
+            <div className="stage-attention-copy">
+              <strong>{name} needs your input</strong>
+              <p>{detail}</p>
+            </div>
+            <div className="stage-attention-actions">
+              {role.has_terminal ? (
+                <Button variant="primary" onClick={() => onOpenTerminal(role)}>
+                  {`Open ${name} terminal`}
+                </Button>
+              ) : onFocusAgent !== undefined ? (
+                <Button variant="primary" onClick={() => onFocusAgent(role)}>
+                  View in channel
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+    </aside>
+  );
+}
+
 export interface AgentMessageCalloutProps {
   message: TeamMessage;
+  quotedParent?: TeamMessage;
   roles: readonly TeamRoleState[];
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
+  sendingReply?: boolean;
+  replyError?: string | null;
+  onQuickReply?: (message: TeamMessage, text: string) => Promise<boolean>;
+  onClearReplyError?: () => void;
   onReply: (message: TeamMessage) => void;
   onOpenChannel?: () => void;
   onDismiss: (messageID: string) => void;
+  onFocusAgent?: (role: TeamRoleState, messageID?: string) => void;
   onOpenTerminal?: (role: TeamRoleState) => void;
 }
 
-// AgentMessageCallout surfaces an unanswered @You agent message at the top of
-// the stage so the user never misses a question or status note from an agent.
+// AgentMessageCallout surfaces an unanswered @You or direct-reply agent
+// message at the top of the stage with the quoted user message and an inline
+// quick-reply field so the person can answer without leaving their screen.
 export function AgentMessageCallout({
   message,
+  quotedParent,
   roles,
   serviceTitles,
   singleServiceKey,
+  sendingReply = false,
+  replyError = null,
+  onQuickReply,
+  onClearReplyError,
   onReply,
   onOpenChannel,
   onDismiss,
+  onFocusAgent,
   onOpenTerminal,
 }: AgentMessageCalloutProps) {
+  const [replyDraft, setReplyDraft] = useState("");
   const sender = message.sender_role === "peer"
     ? undefined
     : roles.find((role) => role.handle === message.sender);
@@ -105,42 +181,111 @@ export function AgentMessageCallout({
   const canReply = replyRecipientForMessage(message, roles) !== undefined;
   const content = channelMessageContent(message.text);
   const prose = rewriteTeamMentions(content.prose, message.mentions, serviceTitles, singleServiceKey);
+  const parentProse = quotedParent === undefined
+    ? ""
+    : rewriteTeamMentions(
+        channelMessageContent(quotedParent.text).prose,
+        quotedParent.mentions,
+        serviceTitles,
+        singleServiceKey,
+      ).replace(/\s*\n+\s*/g, " ").trim();
   const when = formatRelativeTime(message.sent_at_ms);
   const asksQuestion = prose.includes("?");
+  const isDirectReply = quotedParent !== undefined;
+  const canSendInline = canReply && onQuickReply !== undefined && !sendingReply && replyDraft.trim() !== "";
+
+  async function submitInlineReply() {
+    if (!canSendInline || onQuickReply === undefined) return;
+    const ok = await onQuickReply(message, replyDraft.trim());
+    if (ok) setReplyDraft("");
+  }
 
   return (
     <aside className="agent-you-callout" role="region" aria-label={`Message from ${name}`}>
       <div className="agent-you-head">
         <RoleAvatar role={message.sender_role} initial={messageSenderInitial(message)} />
         <div className="agent-you-title">
-          {sender?.has_terminal && onOpenTerminal !== undefined ? (
+          {sender !== undefined && onFocusAgent !== undefined ? (
+            <LinkButton variant="quiet" onClick={() => onFocusAgent(sender, message.id)}>
+              {name}
+            </LinkButton>
+          ) : sender?.has_terminal && onOpenTerminal !== undefined ? (
             <LinkButton variant="quiet" onClick={() => onOpenTerminal(sender)}>
               {name}
             </LinkButton>
           ) : (
             <strong>{name}</strong>
           )}
-          <span>{asksQuestion ? "asked you a question" : "messaged you"}</span>
+          <span>{isDirectReply ? "replied to your message" : asksQuestion ? "asked you a question" : "messaged you"}</span>
           {when === "" ? null : <time className="agent-you-when">{when}</time>}
         </div>
         <div className="agent-you-actions">
-          {canReply ? (
-            <Button variant="primary" onClick={() => onReply(message)}>
-              Reply
+          {!canReply ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (sender !== undefined && onFocusAgent !== undefined) onFocusAgent(sender, message.id);
+                else if (onOpenChannel !== undefined) onOpenChannel();
+                else onReply(message);
+              }}
+            >
+              Open Project channel
             </Button>
           ) : (
-            <Button variant="secondary" onClick={() => onOpenChannel !== undefined ? onOpenChannel() : onReply(message)}>
-              Open Project channel
+            <Button
+              variant={onQuickReply === undefined ? "primary" : "secondary"}
+              onClick={() => onReply(message)}
+            >
+              Reply
             </Button>
           )}
           <Button variant="ghost" onClick={() => onDismiss(message.id)} aria-label="Dismiss message notice">
-            Dismiss
+            Got it
           </Button>
         </div>
       </div>
+      {parentProse === "" ? null : (
+        <p className="agent-you-quote">
+          <span>Your message:</span> {parentProse}
+        </p>
+      )}
       <div className="agent-you-body">
         {prose === "" ? <p>Attached a file in Project channel.</p> : renderMessageMarkdown(prose)}
       </div>
+      {canReply && onQuickReply !== undefined ? (
+        <form
+          className="agent-you-reply"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitInlineReply();
+          }}
+        >
+          <Textarea
+            aria-label={`Reply to ${name}`}
+            rows={1}
+            value={replyDraft}
+            readOnly={sendingReply}
+            placeholder={`Reply to ${name}…`}
+            onChange={(event) => {
+              setReplyDraft(event.currentTarget.value);
+              if (replyError !== null && replyError !== undefined) onClearReplyError?.();
+            }}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing) return;
+              if (event.key === "Enter" && !event.shiftKey && canSendInline) {
+                event.preventDefault();
+                void submitInlineReply();
+              }
+            }}
+          />
+          <Button variant="primary" type="submit" disabled={!canSendInline}>
+            {sendingReply ? "Sending…" : "Send"}
+          </Button>
+        </form>
+      ) : null}
+      {replyError === null || replyError === undefined ? null : (
+        <p className="workspace-error" role="alert">{replyError}</p>
+      )}
     </aside>
   );
 }
@@ -158,6 +303,7 @@ interface LiveTeamCardProps {
   visibleTerminalHandle?: string;
   channelOpen?: boolean;
   onOpenChannel?: React.MouseEventHandler<HTMLButtonElement>;
+  onFocusAgent?: (role: TeamRoleState, messageID?: string) => void;
   onToggleTerminal?: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
   onReplyMessage?: (message: TeamMessage) => void;
 }
@@ -177,6 +323,7 @@ export function LiveTeamCard({
   visibleTerminalHandle,
   channelOpen,
   onOpenChannel,
+  onFocusAgent,
   onToggleTerminal,
   onReplyMessage,
 }: LiveTeamCardProps) {
@@ -226,7 +373,10 @@ export function LiveTeamCard({
                   {isExpanded ? (
                     <div className="live-team-expanded">
                       <div className="live-team-expanded-head">
-                        {sender?.has_terminal && onToggleTerminal !== undefined ? (
+                        {sender !== undefined && onFocusAgent !== undefined ? (
+                          <LinkButton variant="quiet" aria-label={`View ${name} in Project channel`}
+                            onClick={() => onFocusAgent(sender, message.id)}>{name}</LinkButton>
+                        ) : sender?.has_terminal && onToggleTerminal !== undefined ? (
                           <LinkButton variant="quiet" aria-label={`${name} terminal`}
                             aria-expanded={visibleTerminalHandle === sender.handle} aria-controls="highbay-agents"
                             onClick={(event) => onToggleTerminal(sender, event.currentTarget)}>{name}</LinkButton>
@@ -251,7 +401,18 @@ export function LiveTeamCard({
                       onClick={expandable ? () => toggleExpanded(message.id) : undefined}
                       data-expandable={expandable || undefined}
                     >
-                      {sender?.has_terminal && onToggleTerminal !== undefined ? (
+                      {sender !== undefined && onFocusAgent !== undefined ? (
+                        <LinkButton
+                          variant="quiet"
+                          aria-label={`View ${name} in Project channel`}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            onFocusAgent(sender, message.id);
+                          }}
+                        >
+                          {name}
+                        </LinkButton>
+                      ) : sender?.has_terminal && onToggleTerminal !== undefined ? (
                         <LinkButton
                           variant="quiet"
                           aria-label={`${name} terminal`}

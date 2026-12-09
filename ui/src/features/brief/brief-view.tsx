@@ -43,6 +43,7 @@ interface BriefViewProps {
   onCancelNote: () => void;
   onSendNote: () => void;
   visibleTerminalHandle?: string;
+  onFocusAgent?: (role: TeamRoleState, messageID?: string) => void;
   onToggleChannel: (trigger: HTMLButtonElement) => void;
   onToggleTerminal?: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
   onReplyMessage?: (message: TeamMessage) => void;
@@ -76,6 +77,7 @@ export function BriefView({
   onCancelNote,
   onSendNote,
   visibleTerminalHandle,
+  onFocusAgent,
   onToggleChannel,
   onToggleTerminal,
   onReplyMessage,
@@ -289,6 +291,7 @@ export function BriefView({
               channelOpen={agentsChannelOpen}
               visibleTerminalHandle={visibleTerminalHandle}
               onOpenChannel={(event) => onToggleChannel(event.currentTarget)}
+              onFocusAgent={onFocusAgent}
               onToggleTerminal={onToggleTerminal}
               onReplyMessage={onReplyMessage}
             />

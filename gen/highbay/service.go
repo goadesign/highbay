@@ -437,6 +437,11 @@ type Service interface {
 	// Save the user's dismissal of one project notice without changing agent
 	// capability or startup behavior.
 	DismissTeamNotice(context.Context, *DismissTeamNoticePayload) (err error)
+	// Publish the calling agent's current plain-English work headline and ordered
+	// checklist for the browser workspace. Highbay derives the calling role and
+	// handle from authentication, stores the update ephemerally in memory, and
+	// clears it automatically once the role goes idle or its build ends.
+	ReportProgress(context.Context, *ReportProgressPayload) (res *TeamRoleProgress, err error)
 	// Open Highbay's browser workspace at the user's request and return the
 	// project's Chorus team, #channel, and guide handle. The project owner mints
 	// and opens the private browser link locally; no browser credential is
@@ -809,7 +814,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [109]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "answer_decision", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [110]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "answer_decision", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -3034,6 +3039,18 @@ type PreviewArchitecturePayload struct {
 	RequestRevision string
 }
 
+// One plain-English step in an agent's live work checklist shown in the
+// browser workspace.
+type ProgressStep struct {
+	// Short plain-English description of this step.
+	Title string
+	// Current step status.
+	Status string
+	// Optional short note describing the current observation or blocker for this
+	// step.
+	Detail *string
+}
+
 // ProjectTeam is the result type of the highbay service start_team_agents
 // method.
 type ProjectTeam struct {
@@ -3366,6 +3383,21 @@ type ReportDesignUpdateAttentionPayload struct {
 	RequestRevision string
 	// Why the assigned update is waiting for the person.
 	Attention ReportedDesignUpdateObstacle
+}
+
+// ReportProgressPayload is the payload type of the highbay service
+// report_progress method.
+type ReportProgressPayload struct {
+	// Optional saved change identifier this work belongs to.
+	ChangeID *string
+	// Current high-level work phase.
+	Stage string
+	// One plain-English sentence describing what you are doing right now.
+	Headline string
+	// Optional short note describing what happens next or what you are waiting on.
+	NextStep *string
+	// Full ordered checklist of up to eight steps for this turn.
+	Steps []*ProgressStep
 }
 
 // ReportTestsFinishedPayload is the payload type of the highbay service
@@ -5013,6 +5045,24 @@ type TeamMessageMention struct {
 	ServiceKey *string
 }
 
+// TeamRoleProgress is the result type of the highbay service report_progress
+// method.
+type TeamRoleProgress struct {
+	// Optional saved change identifier this work belongs to.
+	ChangeID *string
+	// Current high-level work phase.
+	Stage string
+	// One plain-English sentence describing what the agent is doing right now.
+	Headline string
+	// Optional short note describing what the agent plans to do next or what it is
+	// waiting on.
+	NextStep *string
+	// Ordered live checklist of up to eight steps for the current turn.
+	Steps []*ProgressStep
+	// UTC timestamp recorded by Highbay when this progress update was accepted.
+	UpdatedAt string
+}
+
 // Observed terminal, Chorus liveness, attention, and assignment state of one
 // registered project role.
 type TeamRoleState struct {
@@ -5051,6 +5101,12 @@ type TeamRoleState struct {
 	ActiveChangeID *string
 	// Latest observed work step for an active role, when Highbay knows it.
 	Activity *string
+	// Highest project-channel message sequence number Chorus reports this role has
+	// read, when known.
+	ChannelReadSeq *int
+	// Latest live checklist reported by this role via report_progress while
+	// active; omitted once idle or cleared.
+	Progress *TeamRoleProgress
 }
 
 // TeamSnapshot is the result type of the highbay service get_team method.
@@ -12107,6 +12163,54 @@ func validatejsonPreviewArchitecturePayloadTransport(value *jsonPreviewArchitect
 	return err
 }
 
+// jsonProgressStepTransport stores JSON fields until they have been validated.
+type jsonProgressStepTransport struct {
+	// Short plain-English description of this step.
+	Title *string `json:"title"`
+	// Current step status.
+	Status *string `json:"status"`
+	// Optional short note describing the current observation or blocker for this
+	// step.
+	Detail *string `json:"detail,omitempty"`
+}
+
+// validatejsonProgressStepTransport checks decoded JSON before it becomes a service value.
+func validatejsonProgressStepTransport(value *jsonProgressStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *value.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 120, false))
+		}
+	}
+	if value.Status != nil {
+		if !(*value.Status == "pending" || *value.Status == "in_progress" || *value.Status == "done" || *value.Status == "blocked") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"pending", "in_progress", "done", "blocked"}))
+		}
+	}
+	if value.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *value.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
+		}
+	}
+	return err
+}
+
 // jsonProjectTeamRoleTransport stores JSON fields until they have been validated.
 type jsonProjectTeamRoleTransport struct {
 	// Trusted role.
@@ -17297,6 +17401,81 @@ func validatejsonTeamMessageTransport(value *jsonTeamMessageTransport) (err erro
 	return err
 }
 
+// jsonTeamRoleProgressTransport stores JSON fields until they have been validated.
+type jsonTeamRoleProgressTransport struct {
+	// Optional saved change identifier this work belongs to.
+	ChangeID *string `json:"change_id,omitempty"`
+	// Current high-level work phase.
+	Stage *string `json:"stage"`
+	// One plain-English sentence describing what the agent is doing right now.
+	Headline *string `json:"headline"`
+	// Optional short note describing what the agent plans to do next or what it is
+	// waiting on.
+	NextStep *string `json:"next_step,omitempty"`
+	// Ordered live checklist of up to eight steps for the current turn.
+	Steps []*jsonProgressStepTransport `json:"steps,omitempty"`
+	// UTC timestamp recorded by Highbay when this progress update was accepted.
+	UpdatedAt *string `json:"updated_at"`
+}
+
+// validatejsonTeamRoleProgressTransport checks decoded JSON before it becomes a service value.
+func validatejsonTeamRoleProgressTransport(value *jsonTeamRoleProgressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if value.UpdatedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("updated_at", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.Stage != nil {
+		if !(*value.Stage == "discovering" || *value.Stage == "designing" || *value.Stage == "reviewing" || *value.Stage == "building" || *value.Stage == "testing" || *value.Stage == "verifying" || *value.Stage == "fixing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *value.Stage, []any{"discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing"}))
+		}
+	}
+	if value.Headline != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.headline", *value.Headline, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *value.Headline, utf8.RuneCountInString(*value.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Headline) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *value.Headline, utf8.RuneCountInString(*value.Headline), 120, false))
+		}
+	}
+	if value.NextStep != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.next_step", *value.NextStep, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.NextStep) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *value.NextStep, utf8.RuneCountInString(*value.NextStep), 1, true))
+		}
+		if utf8.RuneCountInString(*value.NextStep) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *value.NextStep, utf8.RuneCountInString(*value.NextStep), 120, false))
+		}
+	}
+	if len(value.Steps) > 8 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.steps", value.Steps, len(value.Steps), 8, false))
+	}
+	for _, e := range value.Steps {
+		if e != nil {
+			if err2 := validatejsonProgressStepTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.UpdatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *value.UpdatedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // jsonTeamRoleStateTransport stores JSON fields until they have been validated.
 type jsonTeamRoleStateTransport struct {
 	// Registered role.
@@ -17334,6 +17513,12 @@ type jsonTeamRoleStateTransport struct {
 	ActiveChangeID *string `json:"active_change_id,omitempty"`
 	// Latest observed work step for an active role, when Highbay knows it.
 	Activity *string `json:"activity,omitempty"`
+	// Highest project-channel message sequence number Chorus reports this role has
+	// read, when known.
+	ChannelReadSeq *teamRoleStateIntTransport `json:"channel_read_seq,omitempty"`
+	// Latest live checklist reported by this role via report_progress while
+	// active; omitted once idle or cleared.
+	Progress *jsonTeamRoleProgressTransport `json:"progress,omitempty"`
 }
 
 // validatejsonTeamRoleStateTransport checks decoded JSON before it becomes a service value.
@@ -17399,6 +17584,16 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	}
 	if value.Launched != nil {
 		if err2 := validatejsonManagedAgentLaunchTransport(value.Launched); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ChannelReadSeq != nil {
+		if int(*value.ChannelReadSeq) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.channel_read_seq", int(*value.ChannelReadSeq), 0, true))
+		}
+	}
+	if value.Progress != nil {
+		if err2 := validatejsonTeamRoleProgressTransport(value.Progress); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -20630,6 +20825,26 @@ func ValidateteamConversationIntTransport(value teamConversationIntTransport) (e
 	return err
 }
 
+// teamRoleStateIntTransport stores JSON fields until they have been validated.
+type teamRoleStateIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *teamRoleStateIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode teamRoleStateIntTransport integer: %w", err)
+	}
+	*value = teamRoleStateIntTransport(number)
+	return nil
+}
+
+// ValidateteamRoleStateIntTransport checks decoded JSON before it becomes a service value.
+func ValidateteamRoleStateIntTransport(value teamRoleStateIntTransport) (err error) {
+
+	return err
+}
+
 // teamSnapshotIntTransport stores JSON fields until they have been validated.
 type teamSnapshotIntTransport int
 
@@ -23568,6 +23783,30 @@ func validateOpenBuildRefusalOriginal(value *OpenBuildRefusal) (err error) {
 	return err
 }
 
+// validateProgressStepOriginal checks the original typed value before JSON conversion.
+func validateProgressStepOriginal(value *ProgressStep) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.title", value.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(value.Title) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.title", value.Title, utf8.RuneCountInString(value.Title), 1, true))
+	}
+	if utf8.RuneCountInString(value.Title) > 120 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.title", value.Title, utf8.RuneCountInString(value.Title), 120, false))
+	}
+	if !(value.Status == "pending" || value.Status == "in_progress" || value.Status == "done" || value.Status == "blocked") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.status", value.Status, []any{"pending", "in_progress", "done", "blocked"}))
+	}
+	if value.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.detail", *value.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
+		}
+	}
+	return err
+}
+
 // validateProjectTeamOriginal checks the original typed value before JSON conversion.
 func validateProjectTeamOriginal(value *ProjectTeam) (err error) {
 	if value.Roles == nil {
@@ -25294,6 +25533,46 @@ func validateTeamMessageMentionOriginal(value *TeamMessageMention) (err error) {
 	return err
 }
 
+// validateTeamRoleProgressOriginal checks the original typed value before JSON conversion.
+func validateTeamRoleProgressOriginal(value *TeamRoleProgress) (err error) {
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if !(value.Stage == "discovering" || value.Stage == "designing" || value.Stage == "reviewing" || value.Stage == "building" || value.Stage == "testing" || value.Stage == "verifying" || value.Stage == "fixing") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.stage", value.Stage, []any{"discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing"}))
+	}
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.headline", value.Headline, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	if utf8.RuneCountInString(value.Headline) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.headline", value.Headline, utf8.RuneCountInString(value.Headline), 1, true))
+	}
+	if utf8.RuneCountInString(value.Headline) > 120 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.headline", value.Headline, utf8.RuneCountInString(value.Headline), 120, false))
+	}
+	if value.NextStep != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.next_step", *value.NextStep, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.NextStep) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.next_step", *value.NextStep, utf8.RuneCountInString(*value.NextStep), 1, true))
+		}
+		if utf8.RuneCountInString(*value.NextStep) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.next_step", *value.NextStep, utf8.RuneCountInString(*value.NextStep), 120, false))
+		}
+	}
+	if len(value.Steps) > 8 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.steps", value.Steps, len(value.Steps), 8, false))
+	}
+	for _, e := range value.Steps {
+		if e != nil {
+			if err2 := validateProgressStepOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.updated_at", value.UpdatedAt, goa.FormatDateTime))
+	return err
+}
+
 // validateTeamRoleStateOriginal checks the original typed value before JSON conversion.
 func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
@@ -25325,6 +25604,16 @@ func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	}
 	if value.Launched != nil {
 		if err2 := validateManagedAgentLaunchOriginal(value.Launched); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.ChannelReadSeq != nil {
+		if *value.ChannelReadSeq < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("value.channel_read_seq", *value.ChannelReadSeq, 0, true))
+		}
+	}
+	if value.Progress != nil {
+		if err2 := validateTeamRoleProgressOriginal(value.Progress); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -45997,6 +46286,95 @@ func DecodePreviewArchitecturePayload(data []byte) (out *PreviewArchitecturePayl
 	return out, nil
 }
 
+// EncodeProgressStep turns a service value into JSON using the field names in the Goa design.
+func EncodeProgressStep(in *ProgressStep) ([]byte, error) {
+	if err := checkProgressStepValue(in); err != nil {
+		return nil, fmt.Errorf("encode ProgressStep JSON: %w", err)
+	}
+	if err := validateProgressStepOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ProgressStep value: %w", err)
+	}
+	var body *jsonProgressStepTransport
+	{
+		body = &jsonProgressStepTransport{
+			Title:  &in.Title,
+			Status: &in.Status,
+			Detail: in.Detail,
+		}
+	}
+	if err := validatejsonProgressStepTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ProgressStep JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ProgressStep JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateProgressStepValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateProgressStepValue(in *ProgressStep) error {
+	if err := checkProgressStepValue(in); err != nil {
+		return fmt.Errorf("validate ProgressStep value: %w", err)
+	}
+	if err := validateProgressStepOriginal(in); err != nil {
+		return fmt.Errorf("validate ProgressStep value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ProgressStep")
+	}
+
+	var body *jsonProgressStepTransport
+	{
+		body = &jsonProgressStepTransport{
+			Title:  &in.Title,
+			Status: &in.Status,
+			Detail: in.Detail,
+		}
+	}
+	if err := validatejsonProgressStepTransport(body); err != nil {
+		return fmt.Errorf("validate ProgressStep value: %w", err)
+	}
+	return nil
+}
+
+// DecodeProgressStep checks JSON field names from the Goa design and returns a service value.
+func DecodeProgressStep(data []byte) (out *ProgressStep, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ProgressStep JSON: %w", err)
+	}
+	if err := validateProgressStepJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ProgressStep JSON: %w", err)
+	}
+	var body *jsonProgressStepTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ProgressStep JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ProgressStep JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ProgressStep JSON after first value: %w", err)
+	}
+	if err := validatejsonProgressStepTransport(body); err != nil {
+		return out, fmt.Errorf("validate ProgressStep JSON: %w", err)
+	}
+	{
+		out = &ProgressStep{
+			Title:  *body.Title,
+			Status: *body.Status,
+			Detail: body.Detail,
+		}
+	}
+	return out, nil
+}
+
 // EncodeProjectTeam turns a service value into JSON using the field names in the Goa design.
 func EncodeProjectTeam(in *ProjectTeam) ([]byte, error) {
 	if err := checkProjectTeamValue(in); err != nil {
@@ -58293,6 +58671,131 @@ func DecodeTeamMessageMention(data []byte) (out *TeamMessageMention, err error) 
 	return out, nil
 }
 
+// EncodeTeamRoleProgress turns a service value into JSON using the field names in the Goa design.
+func EncodeTeamRoleProgress(in *TeamRoleProgress) ([]byte, error) {
+	if err := checkTeamRoleProgressValue(in); err != nil {
+		return nil, fmt.Errorf("encode TeamRoleProgress JSON: %w", err)
+	}
+	if err := validateTeamRoleProgressOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TeamRoleProgress value: %w", err)
+	}
+	var body *jsonTeamRoleProgressTransport
+	{
+		body = &jsonTeamRoleProgressTransport{
+			ChangeID:  in.ChangeID,
+			Stage:     &in.Stage,
+			Headline:  &in.Headline,
+			NextStep:  in.NextStep,
+			UpdatedAt: &in.UpdatedAt,
+		}
+		if in.Steps != nil {
+			body.Steps = make([]*jsonProgressStepTransport, len(in.Steps))
+			for i, val := range in.Steps {
+				if val == nil {
+					body.Steps[i] = nil
+					continue
+				}
+				body.Steps[i] = encodeProgressStepToProgressStepTransport(val)
+			}
+		}
+	}
+	if err := validatejsonTeamRoleProgressTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TeamRoleProgress JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TeamRoleProgress JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTeamRoleProgressValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTeamRoleProgressValue(in *TeamRoleProgress) error {
+	if err := checkTeamRoleProgressValue(in); err != nil {
+		return fmt.Errorf("validate TeamRoleProgress value: %w", err)
+	}
+	if err := validateTeamRoleProgressOriginal(in); err != nil {
+		return fmt.Errorf("validate TeamRoleProgress value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TeamRoleProgress")
+	}
+
+	var body *jsonTeamRoleProgressTransport
+	{
+		body = &jsonTeamRoleProgressTransport{
+			ChangeID:  in.ChangeID,
+			Stage:     &in.Stage,
+			Headline:  &in.Headline,
+			NextStep:  in.NextStep,
+			UpdatedAt: &in.UpdatedAt,
+		}
+		if in.Steps != nil {
+			body.Steps = make([]*jsonProgressStepTransport, len(in.Steps))
+			for i, val := range in.Steps {
+				if val == nil {
+					body.Steps[i] = nil
+					continue
+				}
+				body.Steps[i] = encodeProgressStepToProgressStepTransport(val)
+			}
+		}
+	}
+	if err := validatejsonTeamRoleProgressTransport(body); err != nil {
+		return fmt.Errorf("validate TeamRoleProgress value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTeamRoleProgress checks JSON field names from the Goa design and returns a service value.
+func DecodeTeamRoleProgress(data []byte) (out *TeamRoleProgress, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TeamRoleProgress JSON: %w", err)
+	}
+	if err := validateTeamRoleProgressJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TeamRoleProgress JSON: %w", err)
+	}
+	var body *jsonTeamRoleProgressTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TeamRoleProgress JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TeamRoleProgress JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TeamRoleProgress JSON after first value: %w", err)
+	}
+	if err := validatejsonTeamRoleProgressTransport(body); err != nil {
+		return out, fmt.Errorf("validate TeamRoleProgress JSON: %w", err)
+	}
+	{
+		out = &TeamRoleProgress{
+			ChangeID:  body.ChangeID,
+			Stage:     *body.Stage,
+			Headline:  *body.Headline,
+			NextStep:  body.NextStep,
+			UpdatedAt: *body.UpdatedAt,
+		}
+		if body.Steps != nil {
+			out.Steps = make([]*ProgressStep, len(body.Steps))
+			for i, val := range body.Steps {
+				if val == nil {
+					out.Steps[i] = nil
+					continue
+				}
+				out.Steps[i] = decodeProgressStepTransportToProgressStep(val)
+			}
+		}
+	}
+	return out, nil
+}
+
 // EncodeTeamRoleState turns a service value into JSON using the field names in the Goa design.
 func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 	if err := checkTeamRoleStateValue(in); err != nil {
@@ -58316,11 +58819,18 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			ActiveChangeID:  in.ActiveChangeID,
 			Activity:        in.Activity,
 		}
+		if in.ChannelReadSeq != nil {
+			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
+			body.ChannelReadSeq = &channelReadSeq
+		}
 		if in.Choice != nil {
 			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.Choice)
 		}
 		if in.Launched != nil {
 			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
+		}
+		if in.Progress != nil {
+			body.Progress = encodeTeamRoleProgressToTeamRoleProgressTransport(in.Progress)
 		}
 	}
 	if err := validatejsonTeamRoleStateTransport(body); err != nil {
@@ -58363,11 +58873,18 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 			ActiveChangeID:  in.ActiveChangeID,
 			Activity:        in.Activity,
 		}
+		if in.ChannelReadSeq != nil {
+			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
+			body.ChannelReadSeq = &channelReadSeq
+		}
 		if in.Choice != nil {
 			body.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(in.Choice)
 		}
 		if in.Launched != nil {
 			body.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(in.Launched)
+		}
+		if in.Progress != nil {
+			body.Progress = encodeTeamRoleProgressToTeamRoleProgressTransport(in.Progress)
 		}
 	}
 	if err := validatejsonTeamRoleStateTransport(body); err != nil {
@@ -58414,11 +58931,18 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 			ActiveChangeID:  body.ActiveChangeID,
 			Activity:        body.Activity,
 		}
+		if body.ChannelReadSeq != nil {
+			channelReadSeq := int(*body.ChannelReadSeq)
+			out.ChannelReadSeq = &channelReadSeq
+		}
 		if body.Choice != nil {
 			out.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(body.Choice)
 		}
 		if body.Launched != nil {
 			out.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(body.Launched)
+		}
+		if body.Progress != nil {
+			out.Progress = decodeTeamRoleProgressTransportToTeamRoleProgress(body.Progress)
 		}
 	}
 	return out, nil
@@ -67604,6 +68128,16 @@ func decodeOperatorEvaluatorTestsTransportToOperatorEvaluatorTests(v *jsonOperat
 	return res
 }
 
+func decodeProgressStepTransportToProgressStep(v *jsonProgressStepTransport) *ProgressStep {
+	res := &ProgressStep{
+		Title:  *v.Title,
+		Status: *v.Status,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+
 func decodeProjectTeamRoleTransportToProjectTeamRole(v *jsonProjectTeamRoleTransport) *ProjectTeamRole {
 	res := &ProjectTeamRole{
 		Role:        *v.Role,
@@ -69325,6 +69859,28 @@ func decodeTeamMessageTransportToTeamMessage(v *jsonTeamMessageTransport) *TeamM
 	return res
 }
 
+func decodeTeamRoleProgressTransportToTeamRoleProgress(v *jsonTeamRoleProgressTransport) *TeamRoleProgress {
+	res := &TeamRoleProgress{
+		ChangeID:  v.ChangeID,
+		Stage:     *v.Stage,
+		Headline:  *v.Headline,
+		NextStep:  v.NextStep,
+		UpdatedAt: *v.UpdatedAt,
+	}
+	if v.Steps != nil {
+		res.Steps = make([]*ProgressStep, len(v.Steps))
+		for i, val := range v.Steps {
+			if val == nil {
+				res.Steps[i] = nil
+				continue
+			}
+			res.Steps[i] = decodeProgressStepTransportToProgressStep(val)
+		}
+	}
+
+	return res
+}
+
 func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) *TeamRoleState {
 	res := &TeamRoleState{
 		Role:            *v.Role,
@@ -69339,11 +69895,18 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
 	}
+	if v.ChannelReadSeq != nil {
+		channelReadSeq := int(*v.ChannelReadSeq)
+		res.ChannelReadSeq = &channelReadSeq
+	}
 	if v.Choice != nil {
 		res.Choice = decodeRoleAgentChoiceTransportToRoleAgentChoice(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = decodeManagedAgentLaunchTransportToManagedAgentLaunch(v.Launched)
+	}
+	if v.Progress != nil {
+		res.Progress = decodeTeamRoleProgressTransportToTeamRoleProgress(v.Progress)
 	}
 
 	return res
@@ -71871,6 +72434,16 @@ func encodeOpenBuildSummaryToOpenBuildSummaryTransport(v *OpenBuildSummary) *jso
 
 func encodeOperatorEvaluatorTestsToOperatorEvaluatorTestsTransport(v *OperatorEvaluatorTests) *jsonOperatorEvaluatorTestsTransport {
 	res := &jsonOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeProgressStepToProgressStepTransport(v *ProgressStep) *jsonProgressStepTransport {
+	res := &jsonProgressStepTransport{
+		Title:  &v.Title,
+		Status: &v.Status,
+		Detail: v.Detail,
+	}
 
 	return res
 }
@@ -74737,6 +75310,28 @@ func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTr
 	return res
 }
 
+func encodeTeamRoleProgressToTeamRoleProgressTransport(v *TeamRoleProgress) *jsonTeamRoleProgressTransport {
+	res := &jsonTeamRoleProgressTransport{
+		ChangeID:  v.ChangeID,
+		Stage:     &v.Stage,
+		Headline:  &v.Headline,
+		NextStep:  v.NextStep,
+		UpdatedAt: &v.UpdatedAt,
+	}
+	if v.Steps != nil {
+		res.Steps = make([]*jsonProgressStepTransport, len(v.Steps))
+		for i, val := range v.Steps {
+			if val == nil {
+				res.Steps[i] = nil
+				continue
+			}
+			res.Steps[i] = encodeProgressStepToProgressStepTransport(val)
+		}
+	}
+
+	return res
+}
+
 func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRoleStateTransport {
 	res := &jsonTeamRoleStateTransport{
 		Role:            &v.Role,
@@ -74751,11 +75346,18 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
 	}
+	if v.ChannelReadSeq != nil {
+		channelReadSeq := teamRoleStateIntTransport(*v.ChannelReadSeq)
+		res.ChannelReadSeq = &channelReadSeq
+	}
 	if v.Choice != nil {
 		res.Choice = encodeRoleAgentChoiceToRoleAgentChoiceTransport2(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = encodeManagedAgentLaunchToManagedAgentLaunchTransport(v.Launched)
+	}
+	if v.Progress != nil {
+		res.Progress = encodeTeamRoleProgressToTeamRoleProgressTransport(v.Progress)
 	}
 
 	return res
@@ -89657,6 +90259,58 @@ func validatePreviewArchitecturePayloadJSONValue(path string, value any, descrip
 	return nil
 }
 
+// validateProgressStepJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProgressStepJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "detail":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional short note describing the current observation or blocker for this step.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current step status.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short plain-English description of this step.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"detail",
+				"status",
+				"title",
+			})
+		}
+	}
+	return nil
+}
+
 // validateProjectTeamJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateProjectTeamJSONValue(path string, value any, description string) error {
 	field := path
@@ -97367,6 +98021,109 @@ func validateTeamConversationJSONValue5(path string, value any, description stri
 	return nil
 }
 
+// validateTeamRoleProgressJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamRoleProgressJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional saved change identifier this work belongs to.",
+			); err != nil {
+				return err
+			}
+		case "headline":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "One plain-English sentence describing what the agent is doing right now.",
+			); err != nil {
+				return err
+			}
+		case "next_step":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional short note describing what the agent plans to do next or what it is waiting on.",
+			); err != nil {
+				return err
+			}
+		case "stage":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current high-level work phase.",
+			); err != nil {
+				return err
+			}
+		case "steps":
+			if err := validateTeamRoleProgressJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Ordered live checklist of up to eight steps for the current turn.",
+			); err != nil {
+				return err
+			}
+		case "updated_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "UTC timestamp recorded by Highbay when this progress update was accepted.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"headline",
+				"next_step",
+				"stage",
+				"steps",
+				"updated_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTeamRoleProgressJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamRoleProgressJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateProgressStepJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateTeamRoleStateJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateTeamRoleStateJSONValue(path string, value any, description string) error {
 	field := path
@@ -97422,6 +98179,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "channel_read_seq":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Highest project-channel message sequence number Chorus reports this role has read, when known.",
+			); err != nil {
+				return err
+			}
 		case "choice":
 			if err := validateRoleAgentChoiceJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -97447,6 +98211,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			if err := validateManagedAgentLaunchJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Options used to start this live managed terminal, when observed. Absent for a user-attached session.",
+			); err != nil {
+				return err
+			}
+		case "progress":
+			if err := validateTeamRoleProgressJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Latest live checklist reported by this role via report_progress while active; omitted once idle or cleared.",
 			); err != nil {
 				return err
 			}
@@ -97485,10 +98256,12 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"assignment",
 				"attached_client",
 				"attention",
+				"channel_read_seq",
 				"choice",
 				"handle",
 				"has_terminal",
 				"launched",
+				"progress",
 				"role",
 				"service_key",
 				"state",
@@ -108274,6 +109047,44 @@ func checkPreviewArchitecturePayloadPreviewArchitecturePayloadValue(in *PreviewA
 	return nil
 }
 
+// checkProgressStepValue checks text and cycles before conversion.
+func checkProgressStepValue(in *ProgressStep) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkProgressStepProgressStepValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkProgressStepProgressStepValue checks one generated value on the active path.
+func checkProgressStepProgressStepValue(in *ProgressStep, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Title)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
+		}
+		if !utf8.ValidString(string(in.Status)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "status", false))
+		}
+		if in.Detail != nil {
+			if !utf8.ValidString(string(*in.Detail)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "detail", false))
+			}
+		}
+	}
+	return nil
+}
+
 // checkProjectTeamValue checks text and cycles before conversion.
 func checkProjectTeamValue(in *ProjectTeam) error {
 	if in == nil {
@@ -112235,6 +113046,59 @@ func checkTeamMessageMentionValue(in *TeamMessageMention) error {
 	return nil
 }
 
+// checkTeamRoleProgressValue checks text and cycles before conversion.
+func checkTeamRoleProgressValue(in *TeamRoleProgress) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTeamRoleProgressTeamRoleProgressValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTeamRoleProgressTeamRoleProgressValue checks one generated value on the active path.
+func checkTeamRoleProgressTeamRoleProgressValue(in *TeamRoleProgress, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if in.ChangeID != nil {
+			if !utf8.ValidString(string(*in.ChangeID)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "change_id", false))
+			}
+		}
+		if !utf8.ValidString(string(in.Stage)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "stage", false))
+		}
+		if !utf8.ValidString(string(in.Headline)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "headline", false))
+		}
+		if in.NextStep != nil {
+			if !utf8.ValidString(string(*in.NextStep)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "next_step", false))
+			}
+		}
+		for index1, item1 := range in.Steps {
+			_ = index1
+			_ = item1
+			if err := checkProgressStepProgressStepValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "steps", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+		if !utf8.ValidString(string(in.UpdatedAt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "updated_at", false))
+		}
+	}
+	return nil
+}
+
 // checkTeamRoleStateValue checks text and cycles before conversion.
 func checkTeamRoleStateValue(in *TeamRoleState) error {
 	if in == nil {
@@ -112298,6 +113162,9 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, field string, activ
 			if !utf8.ValidString(string(*in.Activity)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "activity", false))
 			}
+		}
+		if err := checkTeamRoleProgressTeamRoleProgressValue(in.Progress, generatedJSONChildPath(field, "progress", false), active); err != nil {
+			return err
 		}
 	}
 	return nil
