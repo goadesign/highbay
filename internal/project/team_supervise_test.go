@@ -244,10 +244,10 @@ func TestSuperviseNotifiesArchitectOfSkepticNotes(t *testing.T) {
 func TestSuperviseDeduplicatesOverlappingSkepticGenerations(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		server, fakes := teamServer(t)
-		server.team.dependencies.InstalledAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-			return []*genhighbay.InstalledAgentOption{
-				{Client: "codex", Program: "/bin/codex", ModelSupported: true},
-			}, nil
+		server.team.dependencies.InstalledAgents = func(context.Context) ([]InstalledAgent, error) {
+			return []InstalledAgent{{
+				Option: &genhighbay.InstalledAgentOption{Client: "codex", Program: "/bin/codex", ModelSupported: true},
+			}}, nil
 		}
 		skepticSet := func(gens ...string) controlplane.TeamAssignments {
 			unread := make([]controlplane.AssignmentGeneration, 0, len(gens))

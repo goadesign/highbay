@@ -53,12 +53,10 @@ func fixtureTeamDependencies(*project.State) project.TeamDependencies {
 // and a command line that only names it.
 func fixtureTeam(lifetime context.Context) project.TeamDependencies {
 	terminals := &fixtureTerminals{terminals: map[string]hc.Terminal{}, done: make(chan struct{})}
-	agents := func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-		return []*genhighbay.InstalledAgentOption{{
-			Client: "codex", Program: "/fixture/codex", Title: "Codex", Models: []*genhighbay.InstalledAgentModel{},
-			DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown",
-		}}, nil
-	}
+	options := []*genhighbay.InstalledAgentOption{{
+		Client: "codex", Program: "/fixture/codex", Title: "Codex", Models: []*genhighbay.InstalledAgentModel{},
+		DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown",
+	}}
 	return project.TeamDependencies{
 		Lifetime: lifetime,
 		Shell:    "/bin/zsh",
@@ -68,10 +66,15 @@ func fixtureTeam(lifetime context.Context) project.TeamDependencies {
 		ConnectChorus: func(context.Context) (project.TeamChorus, error) {
 			return fixtureChorus{}, nil
 		},
-		InstalledAgents: agents,
-		DiscoverAgents:  agents,
-		AgentCommand: func(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error) {
-			return []string{choice.Program, "--", prompt}, nil
+		InstalledAgents: func(context.Context) ([]project.InstalledAgent, error) {
+			return []project.InstalledAgent{{Option: options[0]}}, nil
+		},
+		DiscoverAgents: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+			return options, nil
+		},
+		AgentCommand: func(choice *genhighbay.RoleAgentChoice, launchArgs []string, prompt string) ([]string, error) {
+			argv := append([]string{choice.Program}, launchArgs...)
+			return append(argv, "--", prompt), nil
 		},
 	}
 }
@@ -187,14 +190,15 @@ func (fixtureChorus) PostMessage(_ context.Context, p *genchorus.PostMessagePayl
 }
 
 // TestAgentCommand checks the command line built for each supported coding
-// agent: where its model, reasoning effort and unattended-permission switches
-// go, and how its first message is passed.
+// agent: where its discovered launch switches, model, reasoning effort, and
+// unattended-permission switches go, and how its first message is passed.
 func TestAgentCommand(t *testing.T) {
 	model, effort := "big-model", "high"
 	for _, test := range []struct {
-		name   string
-		choice genhighbay.RoleAgentChoice
-		want   []string
+		name       string
+		choice     genhighbay.RoleAgentChoice
+		launchArgs []string
+		want       []string
 	}{
 		{name: "claude, plain", choice: genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}, want: []string{"/bin/claude", "--", "first message"}},
 		{
@@ -203,10 +207,19 @@ func TestAgentCommand(t *testing.T) {
 			want:   []string{"/bin/claude", "--model", "big-model", "--effort", "high", "--dangerously-skip-permissions", "--", "first message"},
 		},
 		{
-			name:   "codex, every option",
+			name:   "codex, every option without extra launch switches",
 			choice: genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex", Model: &model, Thinking: &effort, Yolo: true},
 			want: []string{
 				"/bin/codex", "--model", "big-model", "-c", `model_reasoning_effort="high"`,
+				"--dangerously-bypass-approvals-and-sandbox", "--", "first message",
+			},
+		},
+		{
+			name:       "codex, every option with --no-daemon",
+			choice:     genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex", Model: &model, Thinking: &effort, Yolo: true},
+			launchArgs: []string{"--no-daemon"},
+			want: []string{
+				"/bin/codex", "--no-daemon", "--model", "big-model", "-c", `model_reasoning_effort="high"`,
 				"--dangerously-bypass-approvals-and-sandbox", "--", "first message",
 			},
 		},
@@ -232,27 +245,28 @@ func TestAgentCommand(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := agentCommand(&test.choice, "first message")
+			got, err := buildAgentCommand(&test.choice, test.launchArgs, "first message")
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
 	}
 
 	t.Run("a first message that looks like a switch stays a message", func(t *testing.T) {
-		got, err := agentCommand(&genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}, "--dangerously-skip-permissions")
+		got, err := buildAgentCommand(&genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}, nil, "--dangerously-skip-permissions")
 		require.NoError(t, err)
 		assert.Equal(t, []string{"/bin/claude", "--", "--dangerously-skip-permissions"}, got)
 	})
 
 	for _, test := range []struct {
 		name   string
-		choice genhighbay.RoleAgentChoice
+		choice *genhighbay.RoleAgentChoice
 	}{
-		{name: "a client this version does not know", choice: genhighbay.RoleAgentChoice{Client: "other", Program: "/bin/other"}},
-		{name: "unattended mode for a client without one", choice: genhighbay.RoleAgentChoice{Client: "opencode", Program: "/bin/opencode", Yolo: true}},
+		{name: "nil choice", choice: nil},
+		{name: "a client this version does not know", choice: &genhighbay.RoleAgentChoice{Client: "other", Program: "/bin/other"}},
+		{name: "unattended mode for a client without one", choice: &genhighbay.RoleAgentChoice{Client: "opencode", Program: "/bin/opencode", Yolo: true}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := agentCommand(&test.choice, "first message")
+			_, err := buildAgentCommand(test.choice, nil, "first message")
 			assert.Error(t, err)
 		})
 	}

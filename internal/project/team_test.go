@@ -130,14 +130,12 @@ func newFakeCore() *fakeCore {
 func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 	fakes := &teamFakes{core: newFakeCore(), chorus: &fakeChorus{view: &genchorus.SwarmView{Etag: "0"}}}
 	claudePermissions := "Bypasses Claude Code tool permission checks in this project folder."
-	agents := func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-		return []*genhighbay.InstalledAgentOption{
-			{Client: "claude", Program: "/bin/claude", Title: "Claude Code", ModelSupported: true,
-				ThinkingSupported: true, YoloSupported: true, YoloEffect: &claudePermissions, Models: []*genhighbay.InstalledAgentModel{},
-				DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
-			{Client: "codex", Program: "/bin/codex", Title: "Codex", ModelSupported: true,
-				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
-		}, nil
+	options := []*genhighbay.InstalledAgentOption{
+		{Client: "claude", Program: "/bin/claude", Title: "Claude Code", ModelSupported: true,
+			ThinkingSupported: true, YoloSupported: true, YoloEffect: &claudePermissions, Models: []*genhighbay.InstalledAgentModel{},
+			DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
+		{Client: "codex", Program: "/bin/codex", Title: "Codex", ModelSupported: true,
+			Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
 	}
 	return fakes, TeamDependencies{
 		Lifetime: lifetime,
@@ -148,14 +146,19 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 		ConnectChorus: func(context.Context) (TeamChorus, error) {
 			return fakes.chorus.connect()
 		},
-		InstalledAgents: agents,
-		DiscoverAgents:  agents,
+		InstalledAgents: func(context.Context) ([]InstalledAgent, error) {
+			return []InstalledAgent{{Option: options[0]}, {Option: options[1]}}, nil
+		},
+		DiscoverAgents: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+			return options, nil
+		},
 		PrepareWorkerTrust: func(_ context.Context, targets []WorkerTrustTarget) error {
 			fakes.trust = append(fakes.trust, targets...)
 			return fakes.trustErr
 		},
-		AgentCommand: func(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error) {
-			return []string{choice.Program, "--", prompt}, nil
+		AgentCommand: func(choice *genhighbay.RoleAgentChoice, launchArgs []string, prompt string) ([]string, error) {
+			argv := append([]string{choice.Program}, launchArgs...)
+			return append(argv, "--", prompt), nil
 		},
 		AgentEnv: map[string]string{"LOGIN": "yes"},
 	}

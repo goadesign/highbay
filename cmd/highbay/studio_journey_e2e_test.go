@@ -31,15 +31,18 @@ func TestStudioThreeServiceJourney(t *testing.T) {
 	runtime := testProjectRuntime()
 	runtime.teamDependencies = func(ctx context.Context, _ []string) (project.TeamDependencies, error) {
 		deps := fixtureTeam(ctx)
-		agents := func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-			return []*genhighbay.InstalledAgentOption{
-				{Client: "codex", Program: "/fixture/codex", Title: "Codex",
-					Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
-				{Client: "claude", Program: "/fixture/claude", Title: "Claude Code",
-					Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
-			}, nil
+		options := []*genhighbay.InstalledAgentOption{
+			{Client: "codex", Program: "/fixture/codex", Title: "Codex",
+				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
+			{Client: "claude", Program: "/fixture/claude", Title: "Claude Code",
+				Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown"},
 		}
-		deps.InstalledAgents, deps.DiscoverAgents = agents, agents
+		deps.InstalledAgents = func(context.Context) ([]project.InstalledAgent, error) {
+			return []project.InstalledAgent{{Option: options[0]}, {Option: options[1]}}, nil
+		}
+		deps.DiscoverAgents = func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+			return options, nil
+		}
 		return deps, nil
 	}
 	j.serveProjectWithRuntime(t, runtime)
