@@ -75,7 +75,9 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(src, "candidate_test.go")); err != nil {
 				return "missing candidate test", "", 1
 			}
-			return begin + "{\"Action\":\"pass\",\"Package\":\"example.com/service\"}\n", "", 0
+			output := fmt.Sprintf("{\"Action\":\"output\",\"Package\":\"example.com/service\",\"Output\":%q}\n",
+				strings.Repeat("Candidate test log. ", maxCheckMessageBytes/16))
+			return begin + output + "{\"Action\":\"pass\",\"Package\":\"example.com/service\"}\n", "", 0
 		default:
 			return "unexpected Go operation", "", 1
 		}
@@ -139,8 +141,6 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.Equal(t, "tests_failed", assignment.Baseline.State)
 	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(strings.Repeat("4", 32))})
 	require.ErrorContains(t, err, "no check with the requested operation ID")
-	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{Cursor: new(encodeCursor(strings.Repeat("4", 32), 0))})
-	require.ErrorContains(t, err, "no check with the requested operation ID")
 	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{OpID: new(assignment.Baseline.OpID)})
 	require.NoError(t, err)
 	_, err = cp.CheckTestRepair(worker)
@@ -194,6 +194,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		[]byte(long+"// End of the large reviewed diff.\n"), 0o600))
 	adoptionTestGit(t, worktree, "add", "backend/candidate_test.go", "backend/service.go", "backend/zz_service.go")
 	adoptionTestGit(t, worktree, "commit", "--amend", "-m", "Repair module")
+	var priorCheckID string
 	for _, failed := range []struct {
 		fault   int32
 		message string
@@ -210,6 +211,7 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 		require.NotNil(t, view.TestRepair)
 		require.Equal(t, genhighbay.TestRepairState("working"), view.TestRepair.State)
 		require.NotNil(t, view.TestRepair.Candidate.OriginalTestProof)
+		priorCheckID = view.TestRepair.Candidate.CandidateCheck.OpID
 		assert.Equal(t, "setup_failed", view.TestRepair.Candidate.OriginalTestProof.State)
 		require.NotNil(t, view.TestRepair.Candidate.OriginalTestProof.Message)
 		assert.Contains(t, *view.TestRepair.Candidate.OriginalTestProof.Message, failed.message)
@@ -225,6 +227,25 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, err)
 	require.NotNil(t, view.TestRepair)
 	require.Equal(t, genhighbay.TestRepairState("ready_for_approval"), view.TestRepair.State)
+
+	// A cursor for retained output does not grant the repair worker access
+	// after a newer check replaces that operation in its assignment.
+	priorPage, err := cp.ReadCheckOutput(user, &genhighbay.ReadCheckOutputPayload{OpID: &priorCheckID})
+	require.NoError(t, err)
+	require.NotNil(t, priorPage.NextCursor)
+	priorContinuation := &genhighbay.ReadCheckOutputPayload{Cursor: priorPage.NextCursor}
+	_, err = cp.ReadCheckOutput(user, priorContinuation)
+	require.NoError(t, err, "the previous operation's output is still readable by the owner")
+	_, err = cp.ReadCheckOutput(worker, priorContinuation)
+	assertServiceError(t, err, "not_found")
+	currentPage, err := cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{
+		OpID: new(view.TestRepair.Candidate.CandidateCheck.OpID),
+	})
+	require.NoError(t, err)
+	require.NotNil(t, currentPage.NextCursor)
+	_, err = cp.ReadCheckOutput(worker, &genhighbay.ReadCheckOutputPayload{Cursor: currentPage.NextCursor})
+	require.NoError(t, err)
+
 	_, approved := view.TestRepair.Approval.AsAvailable()
 	assert.True(t, approved)
 	proof := view.TestRepair.Candidate.OriginalTestProof
