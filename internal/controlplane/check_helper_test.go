@@ -194,13 +194,13 @@ func TestNewSkipsAnOperationWhoseHelperStillHoldsItsLock(t *testing.T) {
 	assert.Empty(t, readOwnerRecord(t, opDir).Containers)
 }
 
-// TestCanceledCreateIsAnsweredAndItsContainerRemoved cancels a request while
-// its create is in flight. The create is not abandoned: once the engine
-// answers, the container is removed and no name is left recorded, so no
-// container can appear unrecorded later. The test proves that outcome and
-// that the create's sender was never killed; it cannot prove that the helper
-// saw the cancellation before the engine answered, because nothing outside
-// the helper shows that moment. That order is proven by
+// TestCanceledCreateIsAnsweredAndItsContainerRemoved shuts down the server
+// while an in-flight container create is pending. The create is not abandoned:
+// once the engine answers, the container is removed and no name is left
+// recorded, so no container can appear unrecorded later. The test proves that
+// outcome and that the create's sender was never killed; it cannot prove that
+// the helper saw the cancellation before the engine answered, because nothing
+// outside the helper shows that moment. That order is proven by
 // TestEngineCreateIsNotAbandonedWhenItsContextEnds in verify/candidate.
 func TestCanceledCreateIsAnsweredAndItsContainerRemoved(t *testing.T) {
 	installFakeDocker(t)
@@ -210,7 +210,12 @@ func TestCanceledCreateIsAnsweredAndItsContainerRemoved(t *testing.T) {
 	moduleCache := newCheckModuleCache(t)
 	assert.NoError(t, os.WriteFile(filepath.Join(moduleCache, "retained"), []byte("input"), 0o600))
 	cp := openCheckCP(t, cards, newShopModule(t, nil), moduleCache)
-	defer func() { assert.NoError(t, cp.Close()) }()
+	var closed bool
+	defer func() {
+		if !closed {
+			assert.NoError(t, cp.Close())
+		}
+	}()
 	readCheckBuilderFixture(t, cp)
 	wait, cancelWait := context.WithTimeout(t.Context(), lifecycleWaitTimeout)
 	defer cancelWait()
@@ -229,8 +234,7 @@ func TestCanceledCreateIsAnsweredAndItsContainerRemoved(t *testing.T) {
 			close(senderGone)
 		}
 	})
-	ctx, cancel := context.WithCancel(WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser}))
-	defer cancel()
+	ctx := WithPrincipal(t.Context(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	done := make(chan error, 1)
 	go func() {
 		_, err := cp.CheckProject(ctx)
@@ -241,7 +245,12 @@ func TestCanceledCreateIsAnsweredAndItsContainerRemoved(t *testing.T) {
 	case <-wait.Done():
 		require.FailNow(t, "the operation never sent create")
 	}
-	cancel()
+	closeDone := make(chan error, 1)
+	go func() {
+		closeDone <- cp.Close()
+	}()
+	// Wait briefly for serverCtx cancellation to reach the helper before answering create.
+	require.Eventually(t, func() bool { return cp.serverCtx.Err() != nil }, 5*time.Second, 5*time.Millisecond)
 	releaseOnce()
 	var err error
 	select {
@@ -251,6 +260,13 @@ func TestCanceledCreateIsAnsweredAndItsContainerRemoved(t *testing.T) {
 	}
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "or was canceled")
+	select {
+	case closeErr := <-closeDone:
+		require.NoError(t, closeErr)
+		closed = true
+	case <-wait.Done():
+		require.FailNow(t, "Close did not finish after canceled create")
+	}
 	select {
 	case <-senderGone:
 		assert.Fail(t, "the in-flight create was abandoned")

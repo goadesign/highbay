@@ -1,7 +1,7 @@
 // WorkspaceStageBody selects and renders the primary stage view for the current WorkspaceAddress.
 import React from "react";
 import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
-import { agreementKey, buildServices, buildWorkerName } from "./features/build/build-model";
+import { agreementKey, buildPreparationSteps, buildServices, buildWorkerName } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildChannelActivity, BuildStartRefused, BuildTestFindings, BuildView,
   ProjectBuildBand, ProjectSetAside, type SetAsideSelection,
@@ -404,6 +404,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <BuildView
         heading={heading}
+        preparationSteps={buildPreparationSteps(targetProgress)}
         services={services}
         proposals={proposals}
         included={included}

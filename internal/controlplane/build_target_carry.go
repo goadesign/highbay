@@ -33,10 +33,18 @@ func (c *ControlPlane) prepareAcceptedTargets(ctx context.Context, finish func()
 		found, err = c.activeBuildFound(saved, found)
 	}
 	c.mu.RUnlock()
-	if err == nil && found && !saved.Paused && saved.TargetSetup.State == "ready" {
+	if err == nil && found && !saved.Paused &&
+		(saved.TargetSetup.State == "ready" || (saved.TargetSetup.State == "preparing" && saved.TargetSetup.Step == "start_workers")) {
 		target := saved.newestAcceptedTarget()
 		if target != nil {
 			err = team.StartBuildWorkers(ctx, genhighbay.BuildTargetID(target.ID))
+			if saved.TargetSetup.State == "preparing" {
+				err = errors.Join(err, c.saveBuildTargetSetup(target.ID, buildTargetSetup{State: "ready"}))
+			}
+		}
+	} else if err == nil && found && saved.Paused && saved.TargetSetup.State == "preparing" && saved.TargetSetup.Step == "start_workers" {
+		if target := saved.newestAcceptedTarget(); target != nil {
+			err = c.saveBuildTargetSetup(target.ID, buildTargetSetup{State: "ready"})
 		}
 	}
 	if err != nil {
@@ -121,13 +129,20 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	if err != nil {
 		return err
 	}
+	isInitial := len(saved.Targets) == 0
 	number, generation := saved.Number, saved.BaseGeneration+1
+	prevBuild := saved
+	if isInitial {
+		generation = 0
+		prevBuild = buildFile{}
+	}
+	c.saveBuildTargetPreparingStep(next.ID, "prepare_base")
 	if next.BaseCommit == "" {
 		if err := checkDesignBase(ctx, workspace, next.ProjectCommit, revision.madeFrom); err != nil {
 			return err
 		}
 		next.BaseCommit, next.Services, err = c.synthesizeBuildTargetBase(
-			ctx, revision, source, repo, prefix, next.ProjectCommit, number, generation, saved,
+			ctx, revision, source, repo, prefix, next.ProjectCommit, number, generation, prevBuild,
 		)
 		if err != nil {
 			return err
@@ -152,6 +167,18 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 
 	step = "carry_work"
 	carry := make(map[string]transplantedSliceOutcome)
+	if !isInitial {
+		hasChecked := false
+		for _, slice := range saved.Slices {
+			if slice.State == "checked" && slices.Contains(next.Services, slice.ServiceKey) {
+				hasChecked = true
+				break
+			}
+		}
+		if hasChecked {
+			c.saveBuildTargetPreparingStep(next.ID, "carry_work")
+		}
+	}
 	for _, slice := range saved.Slices {
 		if slice.State != "checked" || !slices.Contains(next.Services, slice.ServiceKey) {
 			continue
@@ -214,8 +241,25 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	}
 
 	step = "prepare_workers"
+	c.saveBuildTargetPreparingStep(next.ID, "prepare_workers")
 	updated := transitionBuild(saved, next, revision, generation, carry)
 	updated.Roles = roles
+	if isInitial {
+		for _, slice := range updated.Slices {
+			if slice.WorkerSlot < 0 {
+				continue
+			}
+			branch := testwriter.SliceBranch(number, slice.ServiceKey)
+			if err := publishBuildBranch(ctx, repo, branch, next.BaseCommit); err != nil {
+				return fmt.Errorf("publish the first branch for %s: %w", slice.ServiceKey, err)
+			}
+		}
+		if updated.TestWriterOnly {
+			if err := publishBuildBranch(ctx, repo, testwriter.BuilderRole.Branch(number), next.BaseCommit); err != nil {
+				return fmt.Errorf("publish the checks-only branch: %w", err)
+			}
+		}
+	}
 	if next.CandidateCommit != "" && !updated.TestWriterOnly && !allSlicesCheckedAt(updated) {
 		next.CandidateCommit = ""
 		if err := c.saveGeneratedTarget(next); err != nil {
@@ -244,7 +288,13 @@ func (c *ControlPlane) prepareNextTarget(ctx context.Context, team Team) (result
 	target := publishedBuildTarget{
 		buildTarget: next.buildTarget, BaseCommit: next.BaseCommit, UsesExistingSuite: existingSuite,
 	}
-	return c.publishTargetRecord(ctx, repo, next, target, updated)
+	if err := c.publishTargetRecord(ctx, repo, next, target, updated); err != nil {
+		return err
+	}
+	if isInitial {
+		return c.syncStudioWorkerHandles(ctx, team, updated.AttemptID)
+	}
+	return nil
 }
 
 // holdTargetCopies reserves the worker copies in the same order as build
@@ -467,9 +517,13 @@ func (c *ControlPlane) publishTargetRecord(
 	updated.Paused = saved.Paused
 	updated.PendingTargets = saved.PendingTargets[1:]
 	updated.Targets = append(saved.Targets, published)
-	updated.TargetSetup = buildTargetSetup{State: "preparing"}
+	updated.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 	if len(updated.PendingTargets) == 0 {
-		updated.TargetSetup.State = "ready"
+		if updated.Paused {
+			updated.TargetSetup = buildTargetSetup{State: "ready"}
+		} else {
+			updated.TargetSetup = buildTargetSetup{State: "preparing", Step: "start_workers"}
+		}
 	}
 	return c.cards.saveOpenBuild(updated)
 }

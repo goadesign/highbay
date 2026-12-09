@@ -1416,10 +1416,13 @@ type GenerateCodeResponseBody struct {
 type CheckProjectResponseBody struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
-	// True only when go test ./... exited 0 in every module.
+	// Whether the server-owned check completed or is still running in the
+	// background.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// True only when state is completed and go test ./... exited 0 in every module.
 	Passed *bool `form:"passed,omitempty" json:"passed,omitempty" xml:"passed,omitempty"`
 	// At most 16 KiB: the modules tested, the first failure and the end of its
-	// output, and how to read the rest.
+	// output, and how to read the rest (or how to wait when state is running).
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
@@ -12316,6 +12319,8 @@ type BuildTargetSetupResponseBody struct {
 // BuildSetupPreparingResponseBody is used to define fields on response body
 // types.
 type BuildSetupPreparingResponseBody struct {
+	// Preparation stage currently running, when recorded.
+	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
 }
 
 // BuildSetupReadyResponseBody is used to define fields on response body types.
@@ -24697,6 +24702,7 @@ func NewGenerateCodeForbidden(body *GenerateCodeForbiddenResponseBody) *goa.Serv
 func NewCheckProjectResultOK(body *CheckProjectResponseBody) *highbay.CheckProjectResult {
 	v := &highbay.CheckProjectResult{
 		OpID:    *body.OpID,
+		State:   *body.State,
 		Passed:  *body.Passed,
 		Message: *body.Message,
 	}
@@ -33994,11 +34000,19 @@ func ValidateCheckProjectResponseBody(body *CheckProjectResponseBody) (err error
 	if body.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if body.Passed == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "completed" || *body.State == "running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"completed", "running"}))
+		}
 	}
 	return
 }
@@ -53571,6 +53585,13 @@ func ValidateBuildTargetSetupResponseBody(body *BuildTargetSetupResponseBody) (e
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateBuildSetupPreparingResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "stopped":
 				actual, _ := body.Progress.AsStopped()
 				if actual != nil {
@@ -53597,6 +53618,13 @@ func validateBuildTargetSetupResponseBody(body *BuildTargetSetupResponseBody, pa
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateBuildSetupPreparingResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "stopped":
 				actual, _ := body.Progress.AsStopped()
 				if actual != nil {
@@ -53607,6 +53635,28 @@ func validateBuildTargetSetupResponseBody(body *BuildTargetSetupResponseBody, pa
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateBuildSetupPreparingResponseBody runs the validations defined on
+// BuildSetupPreparing
+func ValidateBuildSetupPreparingResponseBody(body *BuildSetupPreparingResponseBody) (err error) {
+	if body.Step != nil {
+		if !(*body.Step == "prepare_base" || *body.Step == "carry_work" || *body.Step == "prepare_workers" || *body.Step == "start_workers") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
+		}
+	}
+	return
+}
+
+// validateBuildSetupPreparingResponseBody checks BuildSetupPreparing and
+// reports errors using the path supplied by its caller
+func validateBuildSetupPreparingResponseBody(body *BuildSetupPreparingResponseBody, path string) (err error) {
+	if body.Step != nil {
+		if !(*body.Step == "prepare_base" || *body.Step == "carry_work" || *body.Step == "prepare_workers" || *body.Step == "start_workers") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".step", *body.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
+		}
 	}
 	return
 }

@@ -249,13 +249,24 @@ func journeyCall(
 	return complete.StructuredContent
 }
 
-// journeyCheck calls check_project.
+// journeyCheck calls check_project, reattaching while the server-owned check
+// reports state="running".
 func journeyCheck(t *testing.T, client *genmcphighbay.Client) *genhighbay.CheckProjectResult {
 	t.Helper()
 	started := time.Now()
-	res, err := genhighbay.DecodeCheckProjectResult(journeyCall(t, client, "check_project", []byte("{}"), journeyCheckTimeout))
-	require.NoError(t, err)
-	t.Logf("check_project op_id=%s passed=%t elapsed=%s", res.OpID, res.Passed, time.Since(started))
+	var res *genhighbay.CheckProjectResult
+	for {
+		next, err := genhighbay.DecodeCheckProjectResult(journeyCall(t, client, "check_project", []byte("{}"), journeyCheckTimeout))
+		require.NoError(t, err)
+		if res != nil {
+			require.Equal(t, res.OpID, next.OpID, "reattaching check_project must preserve op_id")
+		}
+		res = next
+		if res.State != "running" {
+			break
+		}
+	}
+	t.Logf("check_project op_id=%s state=%s passed=%t elapsed=%s", res.OpID, res.State, res.Passed, time.Since(started))
 	return res
 }
 

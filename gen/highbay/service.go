@@ -1295,8 +1295,11 @@ type BuildPassedTests struct {
 	Branch string
 }
 
-// Highbay is generating the target base, carrying work, or preparing roles.
+// Highbay is generating the target base, carrying work, preparing working
+// copies, or starting workers.
 type BuildSetupPreparing struct {
+	// Preparation stage currently running, when recorded.
+	Step *string
 }
 
 // The generated base and the roles' working copies are ready.
@@ -1927,10 +1930,13 @@ type CheckOutputPage struct {
 type CheckProjectResult struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID string
-	// True only when go test ./... exited 0 in every module.
+	// Whether the server-owned check completed or is still running in the
+	// background.
+	State string
+	// True only when state is completed and go test ./... exited 0 in every module.
 	Passed bool
 	// At most 16 KiB: the modules tested, the first failure and the end of its
-	// output, and how to read the rest.
+	// output, and how to read the rest (or how to wait when state is running).
 	Message string
 }
 
@@ -7617,6 +7623,8 @@ func validatejsonBuildPassedTransport(value *jsonBuildPassedTransport) (err erro
 
 // jsonBuildSetupPreparingTransport stores JSON fields until they have been validated.
 type jsonBuildSetupPreparingTransport struct {
+	// Preparation stage currently running, when recorded.
+	Step *string `json:"step,omitempty"`
 }
 
 // validatejsonBuildSetupPreparingTransport checks decoded JSON before it becomes a service value.
@@ -7624,7 +7632,11 @@ func validatejsonBuildSetupPreparingTransport(value *jsonBuildSetupPreparingTran
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-
+	if value.Step != nil {
+		if !(*value.Step == "prepare_base" || *value.Step == "carry_work" || *value.Step == "prepare_workers" || *value.Step == "start_workers") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *value.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
+		}
+	}
 	return err
 }
 
@@ -7818,6 +7830,13 @@ func validatejsonBuildTargetSetupTransport(value *jsonBuildTargetSetupTransport)
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validatejsonBuildSetupPreparingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "stopped":
 				actual, _ := value.Progress.AsStopped()
 				if actual != nil {
@@ -9240,10 +9259,13 @@ func validatejsonCheckOutputPageTransport(value *jsonCheckOutputPageTransport) (
 type jsonCheckProjectResultTransport struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID *string `json:"op_id"`
-	// True only when go test ./... exited 0 in every module.
+	// Whether the server-owned check completed or is still running in the
+	// background.
+	State *string `json:"state"`
+	// True only when state is completed and go test ./... exited 0 in every module.
 	Passed *bool `json:"passed"`
 	// At most 16 KiB: the modules tested, the first failure and the end of its
-	// output, and how to read the rest.
+	// output, and how to read the rest (or how to wait when state is running).
 	Message *string `json:"message"`
 }
 
@@ -9255,11 +9277,19 @@ func validatejsonCheckProjectResultTransport(value *jsonCheckProjectResultTransp
 	if value.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if value.Passed == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "completed" || *value.State == "running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"completed", "running"}))
+		}
 	}
 	return err
 }
@@ -21274,6 +21304,16 @@ func validateBuildPassedTestsOriginal(value *BuildPassedTests) (err error) {
 	return err
 }
 
+// validateBuildSetupPreparingOriginal checks the original typed value before JSON conversion.
+func validateBuildSetupPreparingOriginal(value *BuildSetupPreparing) (err error) {
+	if value.Step != nil {
+		if !(*value.Step == "prepare_base" || *value.Step == "carry_work" || *value.Step == "prepare_workers" || *value.Step == "start_workers") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.step", *value.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
+		}
+	}
+	return err
+}
+
 // validateBuildTargetOriginal checks the original typed value before JSON conversion.
 func validateBuildTargetOriginal(value *BuildTarget) (err error) {
 	if value.Agreements == nil {
@@ -21379,6 +21419,13 @@ func validateBuildTargetSetupOriginal(value *BuildTargetSetup) (err error) {
 		err = goa.MergeErrors(err, err2)
 	} else {
 		switch string(value.Progress.Kind()) {
+		case "preparing":
+			actual, _ := value.Progress.AsPreparing()
+			if actual != nil {
+				if err2 := validateBuildSetupPreparingOriginal(actual); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
 		case "stopped":
 			actual, _ := value.Progress.AsStopped()
 			if actual != nil {
@@ -22806,6 +22853,14 @@ func validateChangeRevisionRefOriginal(value *ChangeRevisionRef) (err error) {
 	}
 	if utf8.RuneCountInString(value.RequestRevision) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.request_revision", value.RequestRevision, utf8.RuneCountInString(value.RequestRevision), 1, true))
+	}
+	return err
+}
+
+// validateCheckProjectResultOriginal checks the original typed value before JSON conversion.
+func validateCheckProjectResultOriginal(value *CheckProjectResult) (err error) {
+	if !(value.State == "completed" || value.State == "running") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"completed", "running"}))
 	}
 	return err
 }
@@ -34855,9 +34910,14 @@ func EncodeBuildSetupPreparing(in *BuildSetupPreparing) ([]byte, error) {
 	if err := checkBuildSetupPreparingValue(in); err != nil {
 		return nil, fmt.Errorf("encode BuildSetupPreparing JSON: %w", err)
 	}
+	if err := validateBuildSetupPreparingOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate BuildSetupPreparing value: %w", err)
+	}
 	var body *jsonBuildSetupPreparingTransport
 	{
-		body = &jsonBuildSetupPreparingTransport{}
+		body = &jsonBuildSetupPreparingTransport{
+			Step: in.Step,
+		}
 	}
 	if err := validatejsonBuildSetupPreparingTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BuildSetupPreparing JSON: %w", err)
@@ -34876,6 +34936,9 @@ func ValidateBuildSetupPreparingValue(in *BuildSetupPreparing) error {
 	if err := checkBuildSetupPreparingValue(in); err != nil {
 		return fmt.Errorf("validate BuildSetupPreparing value: %w", err)
 	}
+	if err := validateBuildSetupPreparingOriginal(in); err != nil {
+		return fmt.Errorf("validate BuildSetupPreparing value: %w", err)
+	}
 
 	if in == nil {
 		return goa.MissingFieldError("result", "BuildSetupPreparing")
@@ -34883,7 +34946,9 @@ func ValidateBuildSetupPreparingValue(in *BuildSetupPreparing) error {
 
 	var body *jsonBuildSetupPreparingTransport
 	{
-		body = &jsonBuildSetupPreparingTransport{}
+		body = &jsonBuildSetupPreparingTransport{
+			Step: in.Step,
+		}
 	}
 	if err := validatejsonBuildSetupPreparingTransport(body); err != nil {
 		return fmt.Errorf("validate BuildSetupPreparing value: %w", err)
@@ -34916,7 +34981,9 @@ func DecodeBuildSetupPreparing(data []byte) (out *BuildSetupPreparing, err error
 		return out, fmt.Errorf("validate BuildSetupPreparing JSON: %w", err)
 	}
 	{
-		out = &BuildSetupPreparing{}
+		out = &BuildSetupPreparing{
+			Step: body.Step,
+		}
 	}
 	return out, nil
 }
@@ -38575,10 +38642,14 @@ func EncodeCheckProjectResult(in *CheckProjectResult) ([]byte, error) {
 	if err := checkCheckProjectResultValue(in); err != nil {
 		return nil, fmt.Errorf("encode CheckProjectResult JSON: %w", err)
 	}
+	if err := validateCheckProjectResultOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate CheckProjectResult value: %w", err)
+	}
 	var body *jsonCheckProjectResultTransport
 	{
 		body = &jsonCheckProjectResultTransport{
 			OpID:    &in.OpID,
+			State:   &in.State,
 			Passed:  &in.Passed,
 			Message: &in.Message,
 		}
@@ -38600,6 +38671,9 @@ func ValidateCheckProjectResultValue(in *CheckProjectResult) error {
 	if err := checkCheckProjectResultValue(in); err != nil {
 		return fmt.Errorf("validate CheckProjectResult value: %w", err)
 	}
+	if err := validateCheckProjectResultOriginal(in); err != nil {
+		return fmt.Errorf("validate CheckProjectResult value: %w", err)
+	}
 
 	if in == nil {
 		return goa.MissingFieldError("result", "CheckProjectResult")
@@ -38609,6 +38683,7 @@ func ValidateCheckProjectResultValue(in *CheckProjectResult) error {
 	{
 		body = &jsonCheckProjectResultTransport{
 			OpID:    &in.OpID,
+			State:   &in.State,
 			Passed:  &in.Passed,
 			Message: &in.Message,
 		}
@@ -38646,6 +38721,7 @@ func DecodeCheckProjectResult(data []byte) (out *CheckProjectResult, err error) 
 	{
 		out = &CheckProjectResult{
 			OpID:    *body.OpID,
+			State:   *body.State,
 			Passed:  *body.Passed,
 			Message: *body.Message,
 		}
@@ -66535,7 +66611,9 @@ func decodeBuildPassedTransportToBuildPassed(v *jsonBuildPassedTransport) *Build
 }
 
 func decodeBuildSetupPreparingTransportToBuildSetupPreparing(v *jsonBuildSetupPreparingTransport) *BuildSetupPreparing {
-	res := &BuildSetupPreparing{}
+	res := &BuildSetupPreparing{
+		Step: v.Step,
+	}
 
 	return res
 }
@@ -70572,7 +70650,9 @@ func encodeBuildPassedToBuildPassedTransport(v *BuildPassed) *jsonBuildPassedTra
 }
 
 func encodeBuildSetupPreparingToBuildSetupPreparingTransport(v *BuildSetupPreparing) *jsonBuildSetupPreparingTransport {
-	res := &jsonBuildSetupPreparingTransport{}
+	res := &jsonBuildSetupPreparingTransport{
+		Step: v.Step,
+	}
 
 	return res
 }
@@ -78691,8 +78771,17 @@ func validateBuildSetupPreparingJSONValue(path string, value any, description st
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "step":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Preparation stage currently running, when recorded.",
+			); err != nil {
+				return err
+			}
 		default:
-			return unknownJSONFieldError(path, key, []string{})
+			return unknownJSONFieldError(path, key, []string{
+				"step",
+			})
 		}
 	}
 	return nil
@@ -85677,7 +85766,7 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 		case "message":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.",
+				typed[key], "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest (or how to wait when state is running).",
 			); err != nil {
 				return err
 			}
@@ -85691,7 +85780,14 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 		case "passed":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True only when go test ./... exited 0 in every module.",
+				typed[key], "True only when state is completed and go test ./... exited 0 in every module.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the server-owned check completed or is still running in the background.",
 			); err != nil {
 				return err
 			}
@@ -85700,6 +85796,7 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 				"message",
 				"op_id",
 				"passed",
+				"state",
 			})
 		}
 	}
@@ -102566,6 +102663,11 @@ func checkBuildSetupPreparingBuildSetupPreparingValue(in *BuildSetupPreparing, f
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if in.Step != nil {
+			if !utf8.ValidString(string(*in.Step)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "step", false))
+			}
+		}
 	}
 	return nil
 }
@@ -105728,6 +105830,9 @@ func checkCheckProjectResultCheckProjectResultValue(in *CheckProjectResult, fiel
 	if in != nil {
 		if !utf8.ValidString(string(in.OpID)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "op_id", false))
+		}
+		if !utf8.ValidString(string(in.State)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state", false))
 		}
 		if !utf8.ValidString(string(in.Message)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message", false))

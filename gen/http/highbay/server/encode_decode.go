@@ -13693,7 +13693,9 @@ func marshalHighbayBuildTargetSetupToBuildTargetSetupResponseBody(v *highbay.Bui
 // value of type *BuildSetupPreparingResponseBody from a value of type
 // *highbay.BuildSetupPreparing.
 func marshalHighbayBuildSetupPreparingToBuildSetupPreparingResponseBody(v *highbay.BuildSetupPreparing) *BuildSetupPreparingResponseBody {
-	res := &BuildSetupPreparingResponseBody{}
+	res := &BuildSetupPreparingResponseBody{
+		Step: v.Step,
+	}
 
 	return res
 }

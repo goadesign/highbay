@@ -766,7 +766,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			target := saved.newestAcceptedTarget()
 			if target != nil {
 				result.Target = buildTargetResult(target)
-				result.TargetReady = saved.TargetSetup.State == "ready"
+				result.TargetReady = saved.TargetSetup.State == "ready" ||
+					(saved.TargetSetup.State == "preparing" && saved.TargetSetup.Step == "start_workers")
 			}
 			setupReady := target == nil || result.TargetReady
 			if !result.Dropped && !result.Paused && setupReady && c.usableBuild(saved) {

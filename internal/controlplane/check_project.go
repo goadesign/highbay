@@ -80,6 +80,8 @@ type (
 		// goProxyEnv is the operator's module proxy settings for download
 		// containers.
 		goProxyEnv []string
+		// buildCacheDir is the optional server-owned retained Linux GOCACHE.
+		buildCacheDir string
 		// storedEvaluator is true when the project verifies with stored
 		// verification settings, so check_project and update_dependencies
 		// include eval/.
@@ -131,6 +133,8 @@ const (
 	outputMetaFile = "output.json"
 	// containerModCache is the module cache path inside containers.
 	containerModCache = "/gomodcache"
+	// containerBuildCache is the retained Linux Go build cache path inside containers.
+	containerBuildCache = "/gocache"
 	// containerWork is the scratch directory inside containers.
 	containerWork = "/work"
 )
@@ -168,38 +172,7 @@ func CheckOperationsInUse(cardsDir string) (bool, error) {
 	return false, nil
 }
 
-// CheckProject copies the open build's builder working files into a protected
-// per-operation copy and runs go test ./... for every Go module in it in
-// Linux containers (except the starter test module eval when the project has no
-// stored verification settings, because those tests belong to the test writer),
-// never changing the workspace. The work runs in a check helper process that
-// finishes and cleans up the operation even if this server dies. It requires an
-// authenticated principal and a read assignment for the open build. The builder
-// turn remains reserved until the helper finishes its operation and cleanup.
-func (c *ControlPlane) CheckProject(ctx context.Context) (res *genhighbay.CheckProjectResult, retErr error) {
-	if _, ok := PrincipalFromContext(ctx); !ok {
-		return nil, errors.New("authenticated principal is required")
-	}
-	request := trace.SpanFromContext(ctx)
-	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.check_project")
-	if err := c.admitCheckOperation(); err != nil {
-		endCheckRequestSpan(span, err)
-		return nil, err
-	}
-	ctx, cancel := c.checkDeadline(ctx)
-	defer cancel()
-	defer func() {
-		summarizeCheckFailure(request, span, "check_project", ctx, retErr, c.checkTimeout)
-		endCheckRequestSpan(span, retErr)
-		c.work.finish(checkWork)
-	}()
-	result, err := c.runCheckHelper(ctx, checkToolProject)
-	if err != nil {
-		return nil, err
-	}
-	span.SetAttributes(attribute.Bool("highbay.check.passed", result.Check.Passed))
-	return result.Check, nil
-}
+// CheckProject implementation lives in check_project_async.go.
 
 // recordBuilderCheck saves a completed check's verdict and time on the open
 // build started at build, the build whose builder copy the check ran in, for
@@ -457,6 +430,7 @@ func (op *checkOperation) checkProject(ctx context.Context) (*genhighbay.CheckPr
 	trace.SpanFromContext(ctx).SetAttributes(attribute.Bool("highbay.check.passed", len(failures) == 0))
 	return &genhighbay.CheckProjectResult{
 		OpID:    op.id,
+		State:   "completed",
 		Passed:  len(failures) == 0,
 		Message: op.message(failures, leftOutTestModule),
 	}, nil
@@ -534,6 +508,9 @@ func (op *checkOperation) runGo(ctx context.Context, mod, step, network string, 
 		{Source: op.path("src"), Target: op.grantRoot, ReadOnly: srcReadOnly},
 		{Source: op.moduleCacheDir, Target: containerModCache, ReadOnly: step == "test" || step == "inventory"},
 		{Source: work, Target: containerWork},
+	}
+	if op.buildCacheDir != "" {
+		mounts = append(mounts, candidate.Mount{Source: op.buildCacheDir, Target: containerBuildCache, ReadOnly: false})
 	}
 	workDir := filepath.Join(op.grantRoot, filepath.FromSlash(op.moduleGrantRel(mod)))
 	return op.runGoContainer(ctx, name, mod, step, network, workDir, mounts, extraEnv, args...)

@@ -626,6 +626,7 @@ func (c *ControlPlane) verifyExportedSliceTest(
 		WorkspaceIno:          op.workspaceID.ino,
 		GoProxyEnv:            c.goProxyEnv,
 		ModuleCacheDir:        c.checkModuleCacheDir,
+		BuildCacheDir:         c.checkBuildCacheDir,
 		CheckTimeout:          c.checkTimeout,
 		StoredEvaluator:       c.storedEvaluator(),
 		SliceServiceKey:       serviceKey,

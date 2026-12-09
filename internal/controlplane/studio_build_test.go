@@ -428,7 +428,7 @@ func TestStudioBuildTwoServicesSequentialAndOwnership(t *testing.T) {
 
 	require.NoError(t, cp.saveFailedSliceCheck(preDrop2.AttemptID, 0, "beta", 2, "late failure after drop"))
 	require.NoError(t, cp.recordUnsealedPassingSliceCheck(preDrop2.AttemptID, 0, "beta"))
-	lateRes := &genhighbay.CheckProjectResult{OpID: "op-late-drop", Passed: true, Message: "ok"}
+	lateRes := &genhighbay.CheckProjectResult{OpID: "op-late-drop", State: "completed", Passed: true, Message: "ok"}
 	require.NoError(t, cp.recordStudioSliceCheck(t.Context(), ready2Beta, snap2Beta, lateRes))
 	require.NoError(t, cp.commitStudioCandidateAssembly(
 		t.Context(), ready2Beta, stagedForRace, "beta", preDrop2.Slices[1].WorkerHandle,

@@ -167,10 +167,13 @@ type (
 	CheckProjectResult = struct {
 		// Operation identifier; pass it to read_check_output to read the full output.
 		OpID string
-		// True only when go test ./... exited 0 in every module.
+		// Whether the server-owned check completed or is still running in the
+		// background.
+		State string
+		// True only when state is completed and go test ./... exited 0 in every module.
 		Passed bool
 		// At most 16 KiB: the modules tested, the first failure and the end of its
-		// output, and how to read the rest.
+		// output, and how to read the rest (or how to wait when state is running).
 		Message string
 	}
 	// CheckTestRepairPayload defines the JSON payload for the highbay.check_test_repair tool.
@@ -1897,6 +1900,8 @@ type (
 	}
 	// BuildSetupPreparing is a nested type used by the generated JSON contract.
 	BuildSetupPreparing = struct {
+		// Preparation stage currently running, when recorded.
+		Step *string
 	}
 	// BuildSetupReady is a nested type used by the generated JSON contract.
 	BuildSetupReady = struct {

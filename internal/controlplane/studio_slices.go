@@ -397,25 +397,36 @@ func (c *ControlPlane) acquireAllBuilderSlotTurns() (func(), bool) {
 	return release, true
 }
 
-// acquireBuilderCallerTurn resolves the calling Builder's slot (0 on pre-Studio
-// and 1-worker Studio builds, 1..4 on parallel Studio builds) and takes only
-// that slot's non-blocking copy turn.
-func (c *ControlPlane) acquireBuilderCallerTurn(principal Principal, busyMsg string) (int, func(), error) {
+// resolveBuilderCallerSlot resolves the calling Builder's slot (0 on pre-Studio
+// and 1-worker Studio builds, 1..4 on parallel Studio builds) and open build
+// timestamp without taking a copy turn.
+func (c *ControlPlane) resolveBuilderCallerSlot(principal Principal) (int, time.Time, error) {
 	slot := 0
 	c.mu.RLock()
 	saved, found, err := c.cards.loadOpenBuild()
 	c.mu.RUnlock()
 	if err != nil {
-		return 0, nil, err
+		return 0, time.Time{}, err
 	}
 	if found && saved.StudioBuild && !saved.TestWriterOnly {
 		resolved, ok := resolveBuilderSlot(saved, principal.CallerID)
 		if !ok {
-			return 0, nil, genhighbay.MakeForbidden(errors.New(
+			return 0, time.Time{}, genhighbay.MakeForbidden(errors.New(
 				"caller is not a registered Builder worker for the open Studio build",
 			))
 		}
 		slot = resolved
+	}
+	return slot, saved.StartedAt, nil
+}
+
+// acquireBuilderCallerTurn resolves the calling Builder's slot (0 on pre-Studio
+// and 1-worker Studio builds, 1..4 on parallel Studio builds) and takes only
+// that slot's non-blocking copy turn.
+func (c *ControlPlane) acquireBuilderCallerTurn(principal Principal, busyMsg string) (int, func(), error) {
+	slot, _, err := c.resolveBuilderCallerSlot(principal)
+	if err != nil {
+		return 0, nil, err
 	}
 	turnCh := c.builderSlotTurns[slot]
 	if turnCh == nil {

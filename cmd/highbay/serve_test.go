@@ -72,7 +72,7 @@ func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 		{name: "workspace starter"},
 	}
 	isolateServeWorkspace(t)
-	var previousCache, sharedBuildCache string
+	var previousCache, previousBuildCache, sharedBuildCache string
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Chdir(t.TempDir())
@@ -95,12 +95,21 @@ func TestServeOptionsBindsTheCheckHelperOnEveryServePath(t *testing.T) {
 			assert.NoError(t, validateOperatorPrivateDir(cache))
 			assert.NotEqual(t, previousCache, cache, "projects keep separate dependency inputs")
 			previousCache = cache
+			checkBuildCache := opts.CheckBuildCacheDir
+			assert.Equal(t, filepath.Join(filepath.Dir(opts.CardsDir), "check-gocache"), checkBuildCache)
+			assert.NoError(t, validateOperatorPrivateDir(checkBuildCache))
+			assert.NotEqual(t, previousBuildCache, checkBuildCache, "projects keep separate Linux Docker build caches")
+			previousBuildCache = checkBuildCache
 			marker := filepath.Join(cache, "retained")
 			require.NoError(t, os.WriteFile(marker, []byte("input"), 0o600))
+			buildMarker := filepath.Join(checkBuildCache, "retained")
+			require.NoError(t, os.WriteFile(buildMarker, []byte("compiled"), 0o600))
 			again, err := serveOptions(nil)
 			require.NoError(t, err)
 			assert.Equal(t, cache, again.CheckModuleCacheDir)
+			assert.Equal(t, checkBuildCache, again.CheckBuildCacheDir)
 			assert.FileExists(t, marker, "recomposing the server preserves dependency inputs")
+			assert.FileExists(t, buildMarker, "recomposing the server preserves Linux Docker build cache")
 			cmd := opts.CheckHelper()
 			assert.Equal(t, self[0], cmd.Path)
 			assert.Equal(t, []string{self[0], "check-run"}, cmd.Args)

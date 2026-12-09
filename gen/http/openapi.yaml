@@ -7348,6 +7348,7 @@ paths:
                         $ref: '#/definitions/CheckProjectResult'
                         required:
                             - op_id
+                            - state
                             - passed
                             - message
                 "403":
@@ -9345,6 +9346,7 @@ definitions:
             setup:
                 progress:
                     state: preparing
+                    step: carry_work
             target:
                 agreements:
                     - change_id: "0"
@@ -9378,6 +9380,7 @@ definitions:
                 description: The target's current setup outcome.
                 example:
                     state: preparing
+                    step: carry_work
                 anyOf:
                     - type: object
                       properties:
@@ -9385,6 +9388,15 @@ definitions:
                             type: string
                             enum:
                                 - preparing
+                        step:
+                            type: string
+                            description: Preparation stage currently running, when recorded.
+                            example: carry_work
+                            enum:
+                                - prepare_base
+                                - carry_work
+                                - prepare_workers
+                                - start_workers
                       required:
                         - state
                     - type: object
@@ -9423,6 +9435,7 @@ definitions:
         example:
             progress:
                 state: preparing
+                step: carry_work
         required:
             - progress
     BuildVerificationList:
@@ -16402,7 +16415,7 @@ definitions:
         properties:
             message:
                 type: string
-                description: 'At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.'
+                description: 'At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest (or how to wait when state is running).'
                 example: Corrupti sed enim.
             op_id:
                 type: string
@@ -16410,15 +16423,24 @@ definitions:
                 example: Necessitatibus vel ducimus aliquam ipsa.
             passed:
                 type: boolean
-                description: True only when go test ./... exited 0 in every module.
+                description: True only when state is completed and go test ./... exited 0 in every module.
                 example: true
+            state:
+                type: string
+                description: Whether the server-owned check completed or is still running in the background.
+                example: completed
+                enum:
+                    - completed
+                    - running
         description: Outcome of running every Go module's tests in a protected copy of the working folder inside Linux containers.
         example:
             message: Corrupti sed enim.
             op_id: Necessitatibus vel ducimus aliquam ipsa.
             passed: true
+            state: completed
         required:
             - op_id
+            - state
             - passed
             - message
     ConfigureModelPayload:
@@ -37844,6 +37866,7 @@ definitions:
                     setup:
                         progress:
                             state: preparing
+                            step: carry_work
                     target:
                         agreements:
                             - change_id: "0"
@@ -44728,6 +44751,7 @@ definitions:
                 setup:
                     progress:
                         state: preparing
+                        step: carry_work
                 target:
                     agreements:
                         - change_id: "0"
@@ -71603,6 +71627,7 @@ definitions:
                 setup:
                     progress:
                         state: preparing
+                        step: carry_work
                 target:
                     agreements:
                         - change_id: "0"
@@ -72252,6 +72277,7 @@ definitions:
                     setup:
                         progress:
                             state: preparing
+                            step: carry_work
                     target:
                         agreements:
                             - change_id: "0"

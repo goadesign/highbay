@@ -3505,3 +3505,84 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[0].afterAddress)), { kind: "change", id: "chg-1", proposal: { revision: "rev-1", decision: "q2" } });
   assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[1].afterAddress)), { kind: "change", id: "chg-1", proposal: { revision: "rev-1" } });
 });
+
+test("build preparation steps stream live progress across initial and successor targets", () => {
+  const entry = `
+    export { buildPreparationSteps, buildHeading } from "./src/features/build/build-model.ts";
+    export { BuildView } from "./src/features/build/build-view.tsx";
+    export { default as React } from "react";
+    export { renderToStaticMarkup } from "react-dom/server";
+  `;
+  const built = buildSync({
+    stdin: { contents: entry, resolveDir: dirname, loader: "tsx", sourcefile: "build-prep-test.tsx" },
+    bundle: true,
+    format: "cjs",
+    platform: "node",
+    write: false,
+    external: ["react", "react-dom", "react-dom/server", "@goadesign/model-viewer", "@xterm/xterm", "@xterm/addon-fit"],
+  });
+  const localRequire = createRequire(path.join(dirname, "package.json"));
+  const testRequire = (id) => {
+    if (id === "react-dom") return { ...localRequire("react-dom"), createPortal: (node) => node };
+    if (id === "@goadesign/model-viewer") return { ModelViewer: () => null };
+    if (id === "@xterm/xterm") return { Terminal: class {} };
+    if (id === "@xterm/addon-fit") return { FitAddon: class {} };
+    return localRequire(id);
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(built.outputFiles[0].text, {
+    module,
+    exports: module.exports,
+    require: testRequire,
+    console,
+    document: { activeElement: null },
+    URL,
+    URLSearchParams,
+    Intl,
+  });
+  const { buildPreparationSteps, buildHeading, BuildView, React, renderToStaticMarkup } = module.exports;
+
+  const baseTarget = {
+    target: { id: "t-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
+    paused: false,
+    setup: { progress: { state: "preparing", step: "prepare_workers" } },
+    running_attached_workers: [],
+    unavailable_workers: [],
+  };
+  const initialSteps = buildPreparationSteps(baseTarget);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(initialSteps.map((row) => [row.key, row.status]))),
+    [["prepare_base", "done"], ["prepare_workers", "active"], ["start_workers", "pending"]],
+    "initial build omits carry_work and advances steps from server state",
+  );
+  assert.equal(buildHeading({ change_id: "chg-1" }, baseTarget), "Preparing working copies");
+
+  const successorSteps = buildPreparationSteps({
+    ...baseTarget,
+    previous_target: { id: "t-0", agreements: [] },
+    setup: { progress: { state: "preparing", step: "start_workers" } },
+  });
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(successorSteps.map((row) => [row.key, row.status]))),
+    [["prepare_base", "done"], ["carry_work", "done"], ["prepare_workers", "done"], ["start_workers", "active"]],
+    "successor build includes carry_work and marks prior phases done",
+  );
+  assert.equal(
+    buildHeading({ change_id: "chg-1" }, { ...baseTarget, setup: { progress: { state: "preparing", step: "start_workers" } } }),
+    "Starting build agents",
+  );
+
+  const html = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Generating service contracts and code",
+    preparationSteps: buildPreparationSteps({ ...baseTarget, setup: { progress: { state: "preparing", step: "prepare_base" } } }),
+    services: [],
+    included: [],
+    waiting: [],
+    proposals: [],
+    busy: false,
+    onNavigate: () => {},
+  }));
+  assert.ok(html.includes('class="build-prep-card"'), "preparing build renders animated setup checklist card");
+  assert.ok(html.includes('data-status="active"'), "active setup phase is marked active");
+  assert.ok(html.includes("Generate service contracts and code"));
+});

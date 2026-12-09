@@ -1416,10 +1416,13 @@ type GenerateCodeResponseBody struct {
 type CheckProjectResponseBody struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
-	// True only when go test ./... exited 0 in every module.
+	// Whether the server-owned check completed or is still running in the
+	// background.
+	State string `form:"state" json:"state" xml:"state"`
+	// True only when state is completed and go test ./... exited 0 in every module.
 	Passed bool `form:"passed" json:"passed" xml:"passed"`
 	// At most 16 KiB: the modules tested, the first failure and the end of its
-	// output, and how to read the rest.
+	// output, and how to read the rest (or how to wait when state is running).
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
@@ -12316,6 +12319,8 @@ type BuildTargetSetupResponseBody struct {
 // BuildSetupPreparingResponseBody is used to define fields on response body
 // types.
 type BuildSetupPreparingResponseBody struct {
+	// Preparation stage currently running, when recorded.
+	Step *string `form:"step,omitempty" json:"step,omitempty" xml:"step,omitempty"`
 }
 
 // BuildSetupReadyResponseBody is used to define fields on response body types.
@@ -22567,6 +22572,7 @@ func NewGenerateCodeResponseBody(res *highbay.GenerateCodeResult) *GenerateCodeR
 func NewCheckProjectResponseBody(res *highbay.CheckProjectResult) *CheckProjectResponseBody {
 	body := &CheckProjectResponseBody{
 		OpID:    res.OpID,
+		State:   res.State,
 		Passed:  res.Passed,
 		Message: res.Message,
 	}

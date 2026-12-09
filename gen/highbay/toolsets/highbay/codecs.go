@@ -4435,14 +4435,19 @@ var checkProjectResultFields = []tools.FieldMetadata{
 		Description: "Operation identifier; pass it to read_check_output to read the full output.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "Whether the server-owned check completed or is still running in the background.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("passed")},
 		JSONType:    "boolean",
-		Description: "True only when go test ./... exited 0 in every module.",
+		Description: "True only when state is completed and go test ./... exited 0 in every module.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.",
+		Description: "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest (or how to wait when state is running).",
 	},
 }
 var checkTestRepairPayloadFields = []tools.FieldMetadata{
@@ -9191,7 +9196,22 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "Highbay is generating the target base, carrying work, or preparing roles.",
+		Description: "Highbay is generating the target base, carrying work, preparing working copies, or starting workers.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("state")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("setup"), tools.FixedField("progress"), tools.FixedField("step")},
+		JSONType:    "string",
+		Description: "Preparation stage currently running, when recorded.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -34594,6 +34614,7 @@ func MarshalCheckProjectResult(v *CheckProjectResult) ([]byte, error) {
 	var out *toolhttp.CheckProjectResultTransport
 	out = &toolhttp.CheckProjectResultTransport{
 		OpID:    &in.OpID,
+		State:   &in.State,
 		Passed:  &in.Passed,
 		Message: &in.Message,
 	}
@@ -34622,6 +34643,7 @@ func UnmarshalCheckProjectResult(data []byte) (*CheckProjectResult, error) {
 	var out *CheckProjectResult
 	out = &CheckProjectResult{
 		OpID:    *in.OpID,
+		State:   *in.State,
 		Passed:  *in.Passed,
 		Message: *in.Message,
 	}
@@ -47928,7 +47950,7 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.",
+				typed[key], "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest (or how to wait when state is running).",
 			); err != nil {
 				return err
 			}
@@ -47942,7 +47964,14 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 		case "passed":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "True only when go test ./... exited 0 in every module.",
+				typed[key], "True only when state is completed and go test ./... exited 0 in every module.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether the server-owned check completed or is still running in the background.",
 			); err != nil {
 				return err
 			}
@@ -47951,6 +47980,7 @@ func validateCheckProjectResultJSONValue(path string, value any, description str
 				"message",
 				"op_id",
 				"passed",
+				"state",
 			})
 		}
 	}
@@ -51901,7 +51931,7 @@ func validateGetBuildResultBuildTargetSetupTransportProgressJSONValue(path strin
 	}
 	switch discriminator {
 	case "preparing":
-		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+		return validateGetBuildResultBuildSetupPreparingTransportJSONValue(path, branch, "")
 	case "ready":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "stopped":
@@ -51909,6 +51939,42 @@ func validateGetBuildResultBuildTargetSetupTransportProgressJSONValue(path strin
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"preparing", "ready", "stopped"})
 	}
+}
+
+// validateGetBuildResultBuildSetupPreparingTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildSetupPreparingTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "step":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Preparation stage currently running, when recorded.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"step",
+			})
+		}
+	}
+	return nil
 }
 
 // validateGetBuildResultBuildSetupStateStoppedTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
@@ -60368,7 +60434,9 @@ func decodeBuildTargetSetupTransportToBuildTargetSetup(v *toolhttp.BuildTargetSe
 	return res
 }
 func decodeBuildSetupPreparingTransportToBuildSetupPreparing(v *toolhttp.BuildSetupPreparingTransport) *BuildSetupPreparing {
-	res := &BuildSetupPreparing{}
+	res := &BuildSetupPreparing{
+		Step: v.Step,
+	}
 
 	return res
 }
@@ -60854,7 +60922,9 @@ func encodeBuildTargetSetupToBuildTargetSetupTransport(v *BuildTargetSetup) *too
 	return res
 }
 func encodeBuildSetupPreparingToBuildSetupPreparingTransport(v *BuildSetupPreparing) *toolhttp.BuildSetupPreparingTransport {
-	res := &toolhttp.BuildSetupPreparingTransport{}
+	res := &toolhttp.BuildSetupPreparingTransport{
+		Step: v.Step,
+	}
 
 	return res
 }

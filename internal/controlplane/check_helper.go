@@ -30,6 +30,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"syscall"
@@ -79,6 +80,9 @@ type (
 		// ModuleCacheDir is the optional server-owned retained dependency cache.
 		// It is transient helper input, never part of the operation record.
 		ModuleCacheDir string `json:"module_cache_dir,omitempty"`
+		// BuildCacheDir is the optional server-owned retained Linux GOCACHE.
+		// It is transient helper input, never part of the operation record.
+		BuildCacheDir string `json:"build_cache_dir,omitempty"`
 		// CheckTimeout is the configured check timeout, named in messages.
 		CheckTimeout time.Duration `json:"check_timeout"`
 		// StoredEvaluator is true when the project verifies with stored
@@ -317,6 +321,7 @@ func openCheckHelperOperation(spec checkHelperSpec, runner *candidate.ContainerR
 		checkTimeout:          spec.CheckTimeout,
 		goProxyEnv:            spec.GoProxyEnv,
 		moduleCacheDir:        spec.ModuleCacheDir,
+		buildCacheDir:         spec.BuildCacheDir,
 		storedEvaluator:       spec.StoredEvaluator,
 		sliceServiceKey:       spec.SliceServiceKey,
 		studioImportInventory: spec.StudioImportInventory,
@@ -430,6 +435,15 @@ func (e *engineUnavailableError) Unwrap() error { return e.ServiceError }
 // service error unchanged. Source copying and manifest publication stay in the
 // builder's copy rather than the user's project.
 func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res checkHelperResult, retErr error) {
+	return c.runCheckHelperWithOpID(ctx, tool, newOperationID(), nil)
+}
+
+// runCheckHelperWithOpID runs tool for the open build's builder copy using a
+// caller-supplied operation ID so server-owned check_project callers can report
+// op_id immediately while the check continues in the background.
+func (c *ControlPlane) runCheckHelperWithOpID(
+	ctx context.Context, tool, opID string, onCopyReady func(folder string),
+) (res checkHelperResult, retErr error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return checkHelperResult{}, errors.New("authenticated principal is required")
@@ -448,6 +462,9 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		return checkHelperResult{}, turnErr
 	}
 	defer releaseTurn()
+	if tool != checkToolProject {
+		c.clearUnconsumedCheck(slot)
+	}
 	if tool == checkToolDependencies {
 		c.mu.RLock()
 		open, openFound, openErr := c.cards.loadOpenBuild()
@@ -470,6 +487,9 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 	if err != nil {
 		return checkHelperResult{}, err
 	}
+	if onCopyReady != nil {
+		onCopyReady(ready.folder)
+	}
 	var sliceSnap *studioSliceCheckSnapshot
 	if tool == checkToolProject && ready.build.file.StudioBuild && ready.sliceServiceKey != "" {
 		sliceSnap, err = c.prepareStudioSliceCheckSnapshot(ctx, ready)
@@ -488,7 +508,7 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 	if err != nil {
 		return checkHelperResult{}, err
 	}
-	op := &checkOperation{id: newOperationID(), grantFD: -1, workspaceFD: -1}
+	op := &checkOperation{id: opID, grantFD: -1, workspaceFD: -1}
 	var openErr error
 	if sliceSnap != nil && sliceSnap.clean && sliceSnap.treeDir != "" {
 		openErr = errors.Join(op.openExportedSliceTree(sliceSnap.treeDir, sliceSnap.prefix), project.Close())
@@ -516,6 +536,7 @@ func (c *ControlPlane) runCheckHelper(ctx context.Context, tool string) (res che
 		WorkspaceIno:    op.workspaceID.ino,
 		GoProxyEnv:      c.goProxyEnv,
 		ModuleCacheDir:  c.checkModuleCacheDir,
+		BuildCacheDir:   c.checkBuildCacheDir,
 		CheckTimeout:    c.checkTimeout,
 		StoredEvaluator: c.storedEvaluator(),
 		SliceServiceKey: ready.sliceServiceKey,
@@ -680,7 +701,12 @@ func (s checkHelperSpec) validate() error {
 		return errors.New("Studio slice check helper requires base import inventory and base go.mod")
 	}
 	if s.ModuleCacheDir != "" {
-		return validateCheckModuleCacheDir(s.ModuleCacheDir, s.GrantRoot, filepath.Dir(s.Dir))
+		if err := validateCheckModuleCacheDir(s.ModuleCacheDir, s.GrantRoot, filepath.Dir(s.Dir), s.BuildCacheDir); err != nil {
+			return err
+		}
+	}
+	if s.BuildCacheDir != "" {
+		return validateCheckBuildCacheDir(s.BuildCacheDir, s.GrantRoot, filepath.Dir(s.Dir), s.ModuleCacheDir)
 	}
 	return nil
 }
@@ -758,10 +784,14 @@ func (op *checkOperation) runGoContainer(
 		endCheckSpan(span, err)
 		return moduleOutcome{}, false, err
 	}
+	goCache := containerWork + "/gocache"
+	if slices.ContainsFunc(mounts, func(m candidate.Mount) bool { return m.Target == containerBuildCache }) {
+		goCache = containerBuildCache
+	}
 	env := append([]string{
 		"HOME=" + containerWork,
 		"TMPDIR=" + containerWork + "/tmp",
-		"GOCACHE=" + containerWork + "/gocache",
+		"GOCACHE=" + goCache,
 		"GOPATH=" + containerWork + "/gopath",
 		"GOMODCACHE=" + containerModCache,
 		"GOTOOLCHAIN=auto",

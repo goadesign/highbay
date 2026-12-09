@@ -166,7 +166,7 @@ export interface BuildTargetProgress {
 }
 
 export interface BuildTargetSetup {
-  progress: ({ "state": "preparing" } | { "state": "ready" } | { "reason": string; "state": "stopped"; "step": "prepare_base" | "carry_work" | "prepare_workers" });
+  progress: ({ "state": "preparing"; "step"?: "prepare_base" | "carry_work" | "prepare_workers" | "start_workers" } | { "state": "ready" } | { "reason": string; "state": "stopped"; "step": "prepare_base" | "carry_work" | "prepare_workers" });
 }
 
 export interface BuildVerificationList {
@@ -3345,6 +3345,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "type": "string",
                 "enum": [
                   "preparing"
+                ]
+              },
+              "step": {
+                "type": "string",
+                "enum": [
+                  "prepare_base",
+                  "carry_work",
+                  "prepare_workers",
+                  "start_workers"
                 ]
               }
             },

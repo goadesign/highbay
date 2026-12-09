@@ -610,6 +610,7 @@ func projectServeOptions(state *project.State, environ []string) (controlplane.O
 		RunsDir:                ws.runsDir,
 		BuildCacheDir:          ws.buildCacheDir,
 		CheckModuleCacheDir:    ws.checkModuleCacheDir,
+		CheckBuildCacheDir:     ws.checkBuildCacheDir,
 		WrittenTestRuns:        ws.writtenTestRuns,
 		PromotionTarget:        ws.promotionTarget,
 		ResolvePromotionTarget: ws.resolvePromotionTarget,

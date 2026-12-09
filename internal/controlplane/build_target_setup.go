@@ -89,7 +89,26 @@ func (c *ControlPlane) startPreparedBuildWorkers(
 	if prepareErr != nil && progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindStopped {
 		return nil, genhighbay.MakeUnavailable(prepareErr)
 	}
-	if progress.Paused || progress.Setup.Progress.Kind() != genhighbay.BuildSetupStateKindReady {
+	if progress.Paused {
+		if progress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindPreparing {
+			if prep, ok := progress.Setup.Progress.AsPreparing(); ok && prep.Step != nil && *prep.Step == "start_workers" {
+				if err := c.saveBuildTargetSetup(targetID, buildTargetSetup{State: "ready"}); err != nil {
+					return nil, err
+				}
+				return c.readBuildTarget(ctx, team, targetID)
+			}
+		}
+		return progress, nil
+	}
+	readyToStart := progress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindReady
+	startingWorkers := false
+	if !readyToStart && progress.Setup.Progress.Kind() == genhighbay.BuildSetupStateKindPreparing {
+		if prep, ok := progress.Setup.Progress.AsPreparing(); ok && prep.Step != nil && *prep.Step == "start_workers" {
+			readyToStart = true
+			startingWorkers = true
+		}
+	}
+	if !readyToStart {
 		return progress, nil
 	}
 	ctx, span := c.tracer("highbay/controlplane").Start(ctx, "highbay.controlplane.start_prepared_build_workers")
@@ -97,6 +116,11 @@ func (c *ControlPlane) startPreparedBuildWorkers(
 	if err := team.StartBuildWorkers(ctx, genhighbay.BuildTargetID(targetID)); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "start prepared build workers")
+	}
+	if startingWorkers {
+		if err := c.saveBuildTargetSetup(targetID, buildTargetSetup{State: "ready"}); err != nil {
+			return nil, err
+		}
 	}
 	return c.readBuildTarget(ctx, team, targetID)
 }
@@ -146,7 +170,7 @@ func (c *ControlPlane) restartBuildSetup(ctx context.Context, targetID string) (
 	if saved.TargetSetup.State == "ready" {
 		return buildFile{}, genhighbay.MakeConflict(errors.New("Setup is already complete for this target."))
 	}
-	saved.TargetSetup = buildTargetSetup{State: "preparing"}
+	saved.TargetSetup = buildTargetSetup{State: "preparing", Step: "prepare_base"}
 	if err := c.cards.saveOpenBuild(saved); err != nil {
 		return buildFile{}, genhighbay.MakeUnavailable(fmt.Errorf("save setup retry: %w", err))
 	}

@@ -17898,7 +17898,9 @@ func unmarshalBuildTargetSetupResponseBodyToHighbayBuildTargetSetup(v *BuildTarg
 // a value of type *highbay.BuildSetupPreparing from a value of type
 // *BuildSetupPreparingResponseBody.
 func unmarshalBuildSetupPreparingResponseBodyToHighbayBuildSetupPreparing(v *BuildSetupPreparingResponseBody) *highbay.BuildSetupPreparing {
-	res := &highbay.BuildSetupPreparing{}
+	res := &highbay.BuildSetupPreparing{
+		Step: v.Step,
+	}
 
 	return res
 }

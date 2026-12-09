@@ -2517,10 +2517,13 @@ func ValidateCheckLegacyCleanupResultTransport(value *CheckLegacyCleanupResultTr
 type CheckProjectResultTransport struct {
 	// Operation identifier; pass it to read_check_output to read the full output.
 	OpID *string `json:"op_id"`
-	// True only when go test ./... exited 0 in every module.
+	// Whether the server-owned check completed or is still running in the
+	// background.
+	State *string `json:"state"`
+	// True only when state is completed and go test ./... exited 0 in every module.
 	Passed *bool `json:"passed"`
 	// At most 16 KiB: the modules tested, the first failure and the end of its
-	// output, and how to read the rest.
+	// output, and how to read the rest (or how to wait when state is running).
 	Message *string `json:"message"`
 }
 
@@ -2532,11 +2535,19 @@ func ValidateCheckProjectResultTransport(value *CheckProjectResultTransport) (er
 	if value.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
+	if value.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if value.Passed == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
 	}
 	if value.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if value.State != nil {
+		if !(*value.State == "completed" || *value.State == "running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"completed", "running"}))
+		}
 	}
 	return err
 }
@@ -7292,6 +7303,8 @@ func ValidateGetBuildResultBuildPassedTransport(value *GetBuildResultBuildPassed
 
 // GetBuildResultBuildSetupPreparingTransport stores JSON fields until they have been validated.
 type GetBuildResultBuildSetupPreparingTransport struct {
+	// Preparation stage currently running, when recorded.
+	Step *string `json:"step,omitempty"`
 }
 
 // ValidateGetBuildResultBuildSetupPreparingTransport checks decoded JSON before it becomes a service value.
@@ -7299,7 +7312,11 @@ func ValidateGetBuildResultBuildSetupPreparingTransport(value *GetBuildResultBui
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-
+	if value.Step != nil {
+		if !(*value.Step == "prepare_base" || *value.Step == "carry_work" || *value.Step == "prepare_workers" || *value.Step == "start_workers") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *value.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
+		}
+	}
 	return err
 }
 
@@ -7463,6 +7480,13 @@ func ValidateGetBuildResultBuildTargetSetupTransport(value *GetBuildResultBuildT
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Progress.Kind()) {
+			case "preparing":
+				actual, _ := value.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultBuildSetupPreparingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "stopped":
 				actual, _ := value.Progress.AsStopped()
 				if actual != nil {
@@ -35898,6 +35922,7 @@ func EncodeCheckProjectResult(in *highbay.CheckProjectResult) ([]byte, error) {
 	{
 		body = &CheckProjectResultTransport{
 			OpID:    &in.OpID,
+			State:   &in.State,
 			Passed:  &in.Passed,
 			Message: &in.Message,
 		}
@@ -40198,7 +40223,9 @@ func encodeBuildPassedToGetBuildResultBuildPassedTransport(v *highbay.BuildPasse
 }
 
 func encodeBuildSetupPreparingToGetBuildResultBuildSetupPreparingTransport(v *highbay.BuildSetupPreparing) *GetBuildResultBuildSetupPreparingTransport {
-	res := &GetBuildResultBuildSetupPreparingTransport{}
+	res := &GetBuildResultBuildSetupPreparingTransport{
+		Step: v.Step,
+	}
 
 	return res
 }

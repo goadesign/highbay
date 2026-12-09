@@ -238,11 +238,19 @@ func ValidateCheckProjectResultTransport(body *CheckProjectResultTransport) (err
 	if body.OpID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
 	if body.Passed == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("passed", "body"))
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "completed" || *body.State == "running") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"completed", "running"}))
+		}
 	}
 	return
 }
@@ -3239,6 +3247,16 @@ func ValidateBuildPassedTransport(body *BuildPassedTransport) (err error) {
 	return
 }
 
+// ValidateBuildSetupPreparingTransport runs the validations defined on BuildSetupPreparingTransport.
+func ValidateBuildSetupPreparingTransport(body *BuildSetupPreparingTransport) (err error) {
+	if body.Step != nil {
+		if !(*body.Step == "prepare_base" || *body.Step == "carry_work" || *body.Step == "prepare_workers" || *body.Step == "start_workers") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.step", *body.Step, []any{"prepare_base", "carry_work", "prepare_workers", "start_workers"}))
+		}
+	}
+	return
+}
+
 // ValidateBuildSetupStateStoppedTransport runs the validations defined on BuildSetupStateStoppedTransport.
 func ValidateBuildSetupStateStoppedTransport(body *BuildSetupStateStoppedTransport) (err error) {
 	if body.Step == nil {
@@ -3337,6 +3355,13 @@ func ValidateBuildTargetSetupTransport(body *BuildTargetSetupTransport) (err err
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateBuildSetupPreparingTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "stopped":
 				actual, _ := body.Progress.AsStopped()
 				if actual != nil {

@@ -3,6 +3,7 @@ import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { TeamMessage, TeamRoleState } from "../../types";
+import type { BuildSetupStepRow } from "./build-model";
 import {
   Alert, Button, DropdownItem, DropdownMenu, Icon, LiveTeamCard, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage, summarizeWorkingRoles,
@@ -65,6 +66,7 @@ export interface PausableBuild {
 
 interface BuildViewProps {
   heading: string;
+  preparationSteps?: readonly BuildSetupStepRow[];
   services: readonly BuildServiceRow[];
   included: readonly BuildAgreementRow[];
   waiting: readonly BuildAgreementRow[];
@@ -266,7 +268,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 
 // BuildView shows waiting agreements separately from the ones being built.
 export function BuildView({
-  heading, services, included, waiting, proposals, onNavigate, usesTester = true, verdict, onAddWaiting, activity, onTry, agreedDesign, testFeedback, notice, recovery, controls, busy,
+  heading, preparationSteps = [], services, included, waiting, proposals, onNavigate, usesTester = true, verdict, onAddWaiting, activity, onTry, agreedDesign, testFeedback, notice, recovery, controls, busy,
 }: BuildViewProps) {
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
   const [buildToRebuild, setBuildToRebuild] = useState<BuildRebuild & { title: string }>();
@@ -282,6 +284,23 @@ export function BuildView({
             <BuildActionMenu label="Build options" action="Rebuild from scratch" onSelect={() => setBuildToRebuild(rebuild)} />
           </div>}
         </header>
+        {preparationSteps.length === 0 ? null : (
+          <section className="build-prep-card" aria-label="Build setup progress">
+            <p className="stage-subtitle">
+              Your agreement is saved. Highbay is preparing the build in the background; work starts automatically once ready.
+            </p>
+            <ol className="build-prep-steps">
+              {preparationSteps.map((step) => (
+                <li key={step.key} data-status={step.status} aria-current={step.status === "active" ? "step" : undefined}>
+                  <span className="build-prep-mark" aria-hidden="true">
+                    {step.status === "done" ? <Icon name="check" /> : null}
+                  </span>
+                  <span>{step.label}</span>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
         {services.length > 0 && verdict === undefined && controls?.resume === undefined ? (
           <p className="stage-subtitle">
             {allChecked

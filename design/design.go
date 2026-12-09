@@ -130,9 +130,12 @@ var GenerateCodeResult = Type("GenerateCodeResult", func() {
 var CheckProjectResult = Type("CheckProjectResult", func() {
 	Description("Outcome of running every Go module's tests in a protected copy of the working folder inside Linux containers.")
 	Attribute("op_id", String, "Operation identifier; pass it to read_check_output to read the full output.")
-	Attribute("passed", Boolean, "True only when go test ./... exited 0 in every module.")
-	Attribute("message", String, "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest.")
-	Required("op_id", "passed", "message")
+	Attribute("state", String, "Whether the server-owned check completed or is still running in the background.", func() {
+		Enum("completed", "running")
+	})
+	Attribute("passed", Boolean, "True only when state is completed and go test ./... exited 0 in every module.")
+	Attribute("message", String, "At most 16 KiB: the modules tested, the first failure and the end of its output, and how to read the rest (or how to wait when state is running).")
+	Required("op_id", "state", "passed", "message")
 })
 
 // ReadCheckOutputPayload selects one page of a check operation's output.
@@ -1167,7 +1170,7 @@ var _ = Service("highbay", func() {
 		Error("unprocessable", ErrorResult, "The working folder contains no Go module.")
 		Error("not_implemented", ErrorResult, "This control plane has no check runner configured.")
 		Error("unavailable", ErrorResult, "No local Docker engine is usable: docker is missing, the engine does not answer or is not local, or the Go image cannot be pulled.")
-		Tool("check_project", "Run Go tests in a Linux container. Commit your changes under services/<service_key>/ on the branch in your assignment before checking a Studio slice for assembly. A passing check of that commit records the slice. Read more output with read_check_output(op_id). If the check reports missing Go requirements or checksums, call update_dependencies before checking again.")
+		Tool("check_project", "Run Go tests in a Linux container. Highbay owns the check and keeps running it even if a short wait returns state running; when state is running, call check_project again to wait for the same check's result. Commit your changes under services/<service_key>/ on the branch in your assignment before checking a Studio slice for assembly. A passing check of that commit records the slice. Read more output with read_check_output(op_id). If the check reports missing Go requirements or checksums, call update_dependencies before checking again.")
 		HTTP(func() {
 			POST("/workspace/check")
 			Response(StatusOK)

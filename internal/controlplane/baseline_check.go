@@ -172,7 +172,7 @@ func (c *ControlPlane) runExportedModuleCheck(
 		Tool: tool, OpID: op.id, Dir: op.dir,
 		GrantRoot: op.grantRoot, WorkspaceRel: op.workspaceRel,
 		WorkspaceDev: op.workspaceID.dev, WorkspaceIno: op.workspaceID.ino,
-		GoProxyEnv: c.goProxyEnv, ModuleCacheDir: c.checkModuleCacheDir,
+		GoProxyEnv: c.goProxyEnv, ModuleCacheDir: c.checkModuleCacheDir, BuildCacheDir: c.checkBuildCacheDir,
 		CheckTimeout: c.checkTimeout, TraceContext: map[string]string{},
 	}
 	propagation.TraceContext{}.Inject(ctx, propagation.MapCarrier(spec.TraceContext))
