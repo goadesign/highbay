@@ -979,6 +979,8 @@ async function runFirstBriefScenario(dt, input, facts) {
     const terminalItem = (name) => `Array.from(document.querySelectorAll('[role="menuitem"]')).find((item) =>
       item.textContent.trim() === ${JSON.stringify(name)})`;
     async function openTerminalChoices() {
+      const bothTerminals = `!!(${terminalItem("Architect")}) && !!(${terminalItem("Skeptic")})`;
+      if (await evaluate(tab, bothTerminals)) return;
       const trigger = await until(tab, `(() => {
         const menu = document.querySelector('button[aria-label="Agent terminals"]');
         if (!menu) return null;
@@ -992,7 +994,7 @@ async function runFirstBriefScenario(dt, input, facts) {
           ...trigger.value, type, button: "left", clickCount: 1,
         }, tab.sessionId);
       }
-      if ((await until(tab, `!!(${terminalItem("Architect")}) && !!(${terminalItem("Skeptic")})`)).timed_out) {
+      if ((await until(tab, bothTerminals)).timed_out) {
         const state = await evaluate(tab, `({
           items: Array.from(document.querySelectorAll('[role="menuitem"]'), (item) => item.textContent.trim()),
           expanded: document.querySelector('button[aria-label="Agent terminals"]')?.getAttribute("aria-expanded"),
@@ -1002,8 +1004,9 @@ async function runFirstBriefScenario(dt, input, facts) {
         throw new Error("The terminal menu did not list both agents: " + JSON.stringify(state));
       }
     }
+    // Viewport changes can dismiss the menu. Open it for each capture and selection.
+    await captureBriefScreens(tab, input.capture_directory, "project-channel-terminals", openTerminalChoices);
     await openTerminalChoices();
-    await captureBriefScreens(tab, input.capture_directory, "project-channel-terminals");
     await evaluate(tab, `(${terminalItem("Skeptic")}).click(), true`);
     if ((await until(tab, `document.querySelector('.workspace-terminal[aria-label="Skeptic terminal"]') !== null`)).timed_out) {
       throw new Error("The Skeptic menu item did not open the Skeptic's terminal");
@@ -1527,13 +1530,14 @@ const BRIEF_VIEWPORTS = [
   [390, 844, "phone"],
 ];
 
-async function captureBriefScreens(tab, directory, name) {
+async function captureBriefScreens(tab, directory, name, prepare) {
   if (!directory) return;
   fs.mkdirSync(directory, { recursive: true });
   for (const [width, height, viewport] of BRIEF_VIEWPORTS) {
     await setViewport(tab, width, height, width <= 390);
     for (const theme of ["light", "dark"]) {
       await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: theme }] }, tab.sessionId);
+      await prepare?.();
       await captureScreenshot(tab, directory + "/" + name + "-" + viewport + "-" + theme + ".png");
     }
   }
