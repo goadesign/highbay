@@ -91,7 +91,9 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
   useEffect(() => {
     if (!hasSource) return;
     const searchShortcut = (event: KeyboardEvent) => {
-      if ((!event.metaKey && !event.ctrlKey) || event.altKey || event.shiftKey || event.key.toLowerCase() !== "k") return;
+      if (event.defaultPrevented || (!event.metaKey && !event.ctrlKey) || event.altKey || event.shiftKey) return;
+      if (event.key.toLowerCase() !== "k") return;
+      if (event.target instanceof HTMLElement && event.target.closest(".xterm, input, textarea, [contenteditable]") !== null) return;
       if (document.querySelector("dialog[open]") !== null) return;
       event.preventDefault();
       openSearch();
@@ -115,9 +117,15 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
     const marker = `${file}:${line}:${column ?? ""}`;
     const focus = code.current?.querySelector<HTMLElement>(`[data-line="${line}"]`);
     if (focus === undefined || focus === null || lastJump.current === marker) return;
-    lastJump.current = marker;
-    focus.focus({ preventScroll: true });
-    focus.scrollIntoView({ block: "nearest", inline: "nearest" });
+    // The native dialog restores its previous focus as it closes. Focus
+    // the source after that restoration so search and outline jumps win.
+    const frame = requestAnimationFrame(() => {
+      lastJump.current = marker;
+      focus.focus({ preventScroll: true });
+      const token = focus.querySelector('[data-selected-token="true"]');
+      (token ?? focus).scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
   }, [file, line, column, text, searching, outlineOpen]);
 
   const jump = ({ file, line, column }: GoSourceLocation): WorkspaceAddress =>

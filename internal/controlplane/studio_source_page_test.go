@@ -86,12 +86,14 @@ const reopened = await openPage(origin, { search: savedAddress, storage: page.wi
 await until(() => reopened.$('.goa-source-line[data-selected="true"]')?.textContent.includes('Method("Lookup"'),
   "the exact saved source did not open again");
 
-const wrong = { target: { type: "revision", value: { change_id: input.change, request_revision: input.wrongRevision } } };
 const linkedRequest = page.requests.find(({ path }) => path === "/studio/source-index");
-const missing = await page.win.fetch(origin + "/studio/source-index", {
+const readSource = async (change_id, request_revision) => page.win.fetch(origin + "/studio/source-index", {
   method: "POST", headers: { Authorization: linkedRequest.headers.Authorization, "Content-Type": "application/json" },
-  body: JSON.stringify(wrong),
+  body: JSON.stringify({ target: { type: "revision", value: { change_id, request_revision } } }),
 });
+const missing = await readSource(input.change, input.wrongRevision);
 expect(missing.status === 409, "an unknown saved revision silently opened current source");
+const unknown = await readSource("unknown-orders-change", input.revision);
+expect(unknown.status === 404, "an unknown change did not return not found");
 `)
 }

@@ -1,6 +1,11 @@
 package controlplane
 
 import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -94,4 +99,38 @@ func shadowAlias(dsl struct { Service func(string, func()) }) {
 		referenceAt("design/root.go", 17, "Number"))
 	assert.Equal(t, &genhighbay.GoSourceLocation{File: "design/data.go", Line: 4, Column: 19},
 		referenceAt("design/data.go", 4, "é"))
+}
+
+// TestStudioSourceRejectsMovedHead reads a page snapshot, advances its
+// repository, and verifies the browser cannot use links for the new bytes.
+func TestStudioSourceRejectsMovedHead(t *testing.T) {
+	t.Parallel()
+
+	repo, err := filepath.EvalSymlinks(t.TempDir())
+	require.NoError(t, err)
+	productionBuildGit(t, repo, "init", "--initial-branch=main")
+	designDir := filepath.Join(repo, "design")
+	require.NoError(t, os.Mkdir(designDir, 0o700))
+	file := filepath.Join(designDir, "shop.go")
+	require.NoError(t, os.WriteFile(file, []byte("package design\n\nconst First = 1\n"), 0o600))
+	productionBuildGit(t, repo, "add", "design/shop.go")
+	productionBuildGit(t, repo, "commit", "-m", "Save the first design")
+	cp := pageControlPlane(t, Options{WorkspaceDir: repo})
+	user := Principal{ID: pageOwner, CallerID: pageUserID, Kind: CallerUser}
+	snapshot, err := cp.GetStudioSnapshot(WithPrincipal(t.Context(), user), &genhighbay.GetStudioSnapshotPayload{})
+	require.NoError(t, err)
+	require.NotNil(t, snapshot.HeadCommit)
+	require.Contains(t, snapshot.DesignDocs.SourceFiles["design/shop.go"], "const First")
+
+	require.NoError(t, os.WriteFile(file, []byte("package design\n\nconst Second = 2\n"), 0o600))
+	productionBuildGit(t, repo, "add", "design/shop.go")
+	productionBuildGit(t, repo, "commit", "-m", "Save the second design")
+
+	handler := NewHTTPHandler(cp, func(*http.Request) (Principal, error) { return user, nil })
+	payload := fmt.Sprintf(`{"target":{"type":"head_commit","value":%q}}`, *snapshot.HeadCommit)
+	request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/studio/source-index", strings.NewReader(payload))
+	request.Header.Set("Content-Type", "application/json")
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, request)
+	assert.Equal(t, http.StatusConflict, response.Code, response.Body.String())
 }

@@ -875,6 +875,11 @@ async function runGoaSourceScenario(dt, input, facts) {
   const openSearch = () => tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "k", code: "KeyK", modifiers: 2, windowsVirtualKeyCode: 75,
   }, tab.sessionId);
+  await evaluate(tab, `document.activeElement.addEventListener("keydown", event => event.preventDefault(), { once: true }), true`);
+  await openSearch();
+  if (await evaluate(tab, `Boolean(document.querySelector("#goa-source-search[open]"))`)) {
+    throw new Error("Goa source intercepted a keyboard shortcut already handled by the focused control");
+  }
   await openSearch();
   const field = `document.querySelector('#goa-source-search input[type="search"]')`;
   if ((await until(tab, `document.activeElement === (${field})`)).timed_out) throw new Error("Control+K did not focus search");
