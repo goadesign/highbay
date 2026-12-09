@@ -13215,6 +13215,7 @@ func EncodeGetStudioSnapshotRequest(encoder func(*http.Request) goahttp.Encoder)
 // DecodeGetStudioSnapshotResponse may return the following errors:
 //   - "not_found" (type *goa.ServiceError): http.StatusNotFound
 //   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - error: internal error
 func DecodeGetStudioSnapshotResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
@@ -13281,6 +13282,20 @@ func DecodeGetStudioSnapshotResponse(decoder func(*http.Response) goahttp.Decode
 				return nil, goahttp.ErrValidationError("highbay", "get_studio_snapshot", err)
 			}
 			return nil, NewGetStudioSnapshotConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body GetStudioSnapshotUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_studio_snapshot", err)
+			}
+			err = ValidateGetStudioSnapshotUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_studio_snapshot", err)
+			}
+			return nil, NewGetStudioSnapshotUnprocessable(&body)
 		case http.StatusForbidden:
 			var (
 				body GetStudioSnapshotForbiddenResponseBody

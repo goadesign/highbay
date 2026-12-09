@@ -600,32 +600,30 @@ func ValidateDiffResultTransport(body *DiffResultTransport) (err error) {
 
 // ValidateDraftOverridePayloadTransport runs the validations defined on DraftOverridePayloadTransport.
 func ValidateDraftOverridePayloadTransport(body *DraftOverridePayloadTransport) (err error) {
-	if body.TargetKind == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_kind", "body"))
+	if body.PromptID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_id", "body"))
 	}
 	if body.NewContent == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("new_content", "body"))
-	}
-	if body.TargetKind != nil {
-		if !(*body.TargetKind == "prompt_template" || *body.TargetKind == "compiled_rule") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.target_kind", *body.TargetKind, []any{"prompt_template", "compiled_rule"}))
-		}
 	}
 	if body.ServiceKey != nil {
 		if utf8.RuneCountInString(*body.ServiceKey) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 1, true))
 		}
 	}
+	if body.PromptID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.prompt_id", *body.PromptID, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if body.NewContent != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.new_content", *body.NewContent, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
 	return
 }
 
 // ValidateDraftOverrideResultTransport runs the validations defined on DraftOverrideResultTransport.
 func ValidateDraftOverrideResultTransport(body *DraftOverrideResultTransport) (err error) {
-	if body.AppliedInStore == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("applied_in_store", "body"))
-	}
-	if body.RequiresRebuild == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("requires_rebuild", "body"))
+	if body.PromptVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_version", "body"))
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
@@ -1776,9 +1774,6 @@ func ValidateProposeChangePayloadTransport(body *ProposeChangePayloadTransport) 
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
-	if body.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
 	if body.Analysis == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("analysis", "body"))
 	}
@@ -1885,14 +1880,6 @@ func ValidateProposeChangeResultTransport(body *ProposeChangeResultTransport) (e
 		if err2 := ValidateDesignUpdatesTransport(body.DesignUpdates); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
-	}
-	return
-}
-
-// ValidateReadCheckOutputPayloadTransport runs the validations defined on ReadCheckOutputPayloadTransport.
-func ValidateReadCheckOutputPayloadTransport(body *ReadCheckOutputPayloadTransport) (err error) {
-	if body.OpID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("op_id", "body"))
 	}
 	return
 }

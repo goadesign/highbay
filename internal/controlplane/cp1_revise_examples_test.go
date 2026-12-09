@@ -20,7 +20,7 @@ import (
 // which applies the same structural validation as the MCP and HTTP transports.
 func withProposalAnalysis(t *testing.T, p *genhighbay.ProposeChangePayload, analysisJSON string) *genhighbay.ProposeChangePayload {
 	t.Helper()
-	raw, err := json.Marshal(map[string]any{"change_id": p.ChangeID, "prompt": p.Prompt, "analysis": json.RawMessage(analysisJSON)})
+	raw, err := json.Marshal(map[string]any{"change_id": p.ChangeID, "analysis": json.RawMessage(analysisJSON)})
 	require.NoError(t, err)
 	decoded, err := genhighbay.DecodeProposeChangePayload(raw)
 	require.NoError(t, err)
@@ -61,9 +61,8 @@ func TestProposeChangeAssignsDefaultExampleIDs_Decision2A(t *testing.T) {
 	}`
 	cp := newControlPlane(t, Options{})
 
-	card, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, aliceCtx, "Instant refunds under $50.", withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 		ChangeID: "feat-refunds-1",
-		Prompt:   "Instant refunds under $50.",
 	}, proposalJSON))
 	require.NoError(t, err)
 	require.Len(t, card.Examples, 3)
@@ -102,9 +101,8 @@ func TestReviseChangePreservesSurvivingPriorExamples_Decision1A(t *testing.T) {
 	}`
 	cp := newControlPlane(t, Options{})
 
-	card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+	card1, err := proposeWithBriefFixture(t, cp, aliceCtx, "Search products.", withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 		ChangeID: "search-feature",
-		Prompt:   "Search products.",
 	}, proposalJSON))
 	require.NoError(t, err)
 	require.Len(t, card1.Examples, 1)
@@ -173,9 +171,8 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 		}`
 		cp := newControlPlane(t, Options{})
 
-		card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+		card1, err := proposeWithBriefFixture(t, cp, aliceCtx, "Feature.", withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 			ChangeID: "chg-gap",
-			Prompt:   "Feature.",
 		}, proposalJSON))
 		require.NoError(t, err)
 
@@ -234,9 +231,8 @@ func TestReviseChangeAllocatesLowestUnusedIDAbsentFromBothTables(t *testing.T) {
 		}`
 		cp := newControlPlane(t, Options{})
 
-		card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+		card1, err := proposeWithBriefFixture(t, cp, aliceCtx, "Feature.", withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 			ChangeID: "chg-retired",
-			Prompt:   "Feature.",
 		}, proposalJSON))
 		require.NoError(t, err)
 		require.Len(t, card1.Examples, 2)
@@ -283,9 +279,8 @@ func TestReviseChangeRejectsOmittedPriorExampleID_Decision1A(t *testing.T) {
 	}`
 	cp := newControlPlane(t, Options{})
 
-	card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+	card1, err := proposeWithBriefFixture(t, cp, aliceCtx, "Feature.", withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-omission",
-		Prompt:   "Feature.",
 	}, proposalJSON))
 	require.NoError(t, err)
 
@@ -410,9 +405,8 @@ func TestReviseChangeRejectsInvalidPriorAccounting_Decision1A(t *testing.T) {
 			}`
 			cp := newControlPlane(t, Options{})
 
-			card1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+			card1, err := proposeWithBriefFixture(t, cp, aliceCtx, "Feature.", withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 				ChangeID: "chg-test",
-				Prompt:   "Feature.",
 			}, proposalJSON))
 			require.NoError(t, err)
 
@@ -488,9 +482,8 @@ func TestReviseChangeWhitespaceManualIDRemovalAndCollision(t *testing.T) {
 
 	cp := newControlPlane(t, Options{})
 
-	r1, err := proposeWithBriefFixture(t, cp, aliceCtx, withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
+	r1, err := proposeWithBriefFixture(t, cp, aliceCtx, "Initial feature.", withProposalAnalysis(t, &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-ws-ids",
-		Prompt:   "Initial feature.",
 	}, proposeR1JSON))
 	require.NoError(t, err)
 

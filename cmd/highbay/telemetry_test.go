@@ -113,7 +113,7 @@ func TestStandaloneTelemetryKeepsFullOTLPAndSafeDiagnostics(t *testing.T) {
 	guide := controlplane.WithPrincipal(t.Context(), controlplane.Principal{ID: "alice@example.com", CallerID: "guide", Kind: controlplane.CallerGuide})
 	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "private-feature-request"})
 	require.NoError(t, err)
-	_, err = cp.ProposeChange(auth, &genhighbay.ProposeChangePayload{ChangeID: brief.ChangeID, Prompt: "private-feature-request", Analysis: confirmedAnalysis()})
+	_, err = cp.ProposeChange(auth, &genhighbay.ProposeChangePayload{ChangeID: brief.ChangeID, Analysis: confirmedAnalysis()})
 	require.NoError(t, err)
 	flushCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()

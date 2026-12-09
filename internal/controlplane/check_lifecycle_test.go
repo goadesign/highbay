@@ -121,7 +121,7 @@ func TestCheckFailuresReturnReadableOutput(t *testing.T) {
 					require.Len(t, match, 2, message)
 					opID := match[1]
 					var saved strings.Builder
-					payload := &genhighbay.ReadCheckOutputPayload{OpID: opID}
+					payload := &genhighbay.ReadCheckOutputPayload{OpID: new(opID)}
 					for pages := 0; ; pages++ {
 						require.Less(t, pages, 3, "saved output must finish within three pages")
 						var page *genhighbay.CheckOutputPage
@@ -138,7 +138,7 @@ func TestCheckFailuresReturnReadableOutput(t *testing.T) {
 						if page.NextCursor == nil {
 							break
 						}
-						payload.Cursor = page.NextCursor
+						payload = &genhighbay.ReadCheckOutputPayload{Cursor: page.NextCursor}
 					}
 					assert.Contains(t, saved.String(), "==> modules:")
 					opDir := filepath.Join(clients.cp.checkWorkDir, opID)
@@ -319,8 +319,9 @@ func TestCheckProjectLifecycle(t *testing.T) {
 
 	var combined strings.Builder
 	pages := 0
-	for cursor := (*string)(nil); ; {
-		args, err := genhighbay.EncodeReadCheckOutputPayload(&genhighbay.ReadCheckOutputPayload{OpID: resTestFail.OpID, Cursor: cursor})
+	payload := &genhighbay.ReadCheckOutputPayload{OpID: new(resTestFail.OpID)}
+	for {
+		args, err := genhighbay.EncodeReadCheckOutputPayload(payload)
 		require.NoError(t, err)
 		page := callMCPTool(t, clients.mcpClient, "read_check_output", string(args), genhighbay.DecodeCheckOutputPage)
 		assert.LessOrEqual(t, len(page.Text), maxCheckMessageBytes)
@@ -332,15 +333,15 @@ func TestCheckProjectLifecycle(t *testing.T) {
 			assert.Equal(t, int64(combined.Len()-2*6000), page.CapturedBytes)
 			break
 		}
-		require.NotEqual(t, cursor, page.NextCursor)
-		cursor = page.NextCursor
+		require.NotEqual(t, payload.Cursor, page.NextCursor)
+		payload = &genhighbay.ReadCheckOutputPayload{Cursor: page.NextCursor}
 	}
 	assert.GreaterOrEqual(t, pages, 3)
 	assert.Contains(t, combined.String(), "==> modules: ., eval")
 	assert.Contains(t, combined.String(), strings.Repeat("log-✓-", 3200))
 	assert.Contains(t, combined.String(), "--- FAIL: TestEvalScenario (0.01s)")
 
-	httpPage, err := clients.httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: resTestFail.OpID})
+	httpPage, err := clients.httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(resTestFail.OpID)})
 	require.NoError(t, err)
 	assert.LessOrEqual(t, len(httpPage.Text), maxCheckMessageBytes)
 	assert.NotEmpty(t, httpPage.Text)
@@ -404,7 +405,7 @@ func TestCheckProjectLifecycle(t *testing.T) {
 	created = daemon.createdContainers()
 	require.Len(t, created, 2, "only the root module runs list and test")
 	assert.Equal(t, []string{workspace, workspace}, []string{created[0].WorkDir, created[1].WorkDir})
-	writtenOut, err := writtenClients.httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: writtenPass.OpID})
+	writtenOut, err := writtenClients.httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(writtenPass.OpID)})
 	require.NoError(t, err)
 	assert.Contains(t, writtenOut.Text, "note: Left test module eval out (tests belong to the test writer)\n")
 }
@@ -687,7 +688,7 @@ func TestCheckOperationsRecoveryAndRetainedOwner(t *testing.T) {
 		assert.Empty(t, readOwnerRecord(t, pA.opDir).Containers)
 		assertFileContent(t, filepath.Join(moduleCache, "retained"), "input")
 
-		page, err := cpA2.ReadCheckOutput(authCtx, &genhighbay.ReadCheckOutputPayload{OpID: opID})
+		page, err := cpA2.ReadCheckOutput(authCtx, &genhighbay.ReadCheckOutputPayload{OpID: new(opID)})
 		require.NoError(t, err)
 		assert.Contains(t, page.Text, "pinned check output")
 	})
@@ -724,7 +725,7 @@ func TestCheckOperationsRecoveryAndRetainedOwner(t *testing.T) {
 		assert.Zero(t, daemon.removes.Load())
 		assert.ElementsMatch(t, []string{outputFile, outputMetaFile}, dirEntryNames(t, opDir))
 
-		page, err := cp.ReadCheckOutput(authCtx, &genhighbay.ReadCheckOutputPayload{OpID: opID})
+		page, err := cp.ReadCheckOutput(authCtx, &genhighbay.ReadCheckOutputPayload{OpID: new(opID)})
 		require.NoError(t, err)
 		assert.Equal(t, savedText, page.Text)
 	})
@@ -805,14 +806,14 @@ func testConcurrentCheckAndUpdate(t *testing.T, daemon *fakeDockerDaemon) {
 	for _, target := range []string{workspace, containerModCache, containerWork} {
 		assert.NotEqual(t, findMount(t, &created[0], target).Source, findMount(t, &created[2], target).Source)
 	}
-	checkPage, err := httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: checkRes.OpID})
+	checkPage, err := httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(checkRes.OpID)})
 	require.NoError(t, err)
 	assert.Contains(t, checkPage.Text, "check step test ./...")
-	updatePage, err := httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: updateRes.OpID})
+	updatePage, err := httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(updateRes.OpID)})
 	require.NoError(t, err)
 	assert.Contains(t, updatePage.Text, "tidy output")
 	require.NotNil(t, updatePage.NextCursor)
-	_, err = httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: checkRes.OpID, Cursor: updatePage.NextCursor})
+	_, err = httpClient.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(checkRes.OpID), Cursor: updatePage.NextCursor})
 	assertServiceError(t, err, "unprocessable")
 }
 

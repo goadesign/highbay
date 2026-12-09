@@ -149,7 +149,7 @@ func TestConfigureServeWorkspaceKeepsHistoryAcrossSpellingsOfTheWorkspace(t *tes
 					brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Refunds up to $50 are instant."})
 					require.NoError(t, err)
 					changeID = brief.ChangeID
-					_, err = cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: "Refunds up to $50 are instant.", Analysis: confirmedAnalysis()})
+					_, err = cp.ProposeChange(alice, &genhighbay.ProposeChangePayload{ChangeID: changeID, Analysis: confirmedAnalysis()})
 					require.NoError(t, err)
 				} else {
 					assert.Equal(t, first.workspaceDir, ws.workspaceDir, st)

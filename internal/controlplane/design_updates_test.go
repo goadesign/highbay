@@ -390,9 +390,8 @@ var _ = Story("starter", func() {
 	}, time.Minute, 25*time.Millisecond)
 	require.Equal(t, storyRefreshStateSucceeded, refresh.State)
 
-	proposed, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+	proposed, err := proposeWithBriefFixture(t, cp, guide, "Route receipts for orders.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "receipt-routing",
-		Prompt:           "Route receipts for orders.",
 		StoryRefreshOpID: op.OpID,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -603,9 +602,8 @@ var _ = Story("starter", func() {
 	}, time.Minute, 25*time.Millisecond)
 	require.Equal(t, storyRefreshStateSucceeded, refresh.State)
 
-	heldCard, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+	heldCard, err := proposeWithBriefFixture(t, cp, guide, "Add held follow-up note.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "held-postmerge-followup",
-		Prompt:           "Add held follow-up note.",
 		StoryRefreshOpID: opHeld.OpID,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -857,9 +855,8 @@ var _ = Story("starter", func() {
 	}, time.Minute, 25*time.Millisecond)
 	require.Equal(t, storyRefreshStateSucceeded, refresh.State)
 
-	followCard, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+	followCard, err := proposeWithBriefFixture(t, cp, guide, "Show last mode change time.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "followup-timestamp",
-		Prompt:           "Show last mode change time.",
 		StoryRefreshOpID: op3.OpID,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -962,8 +959,8 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 			}},
 		}}
 		op1 := seedGuardOp(t, cp, strings.Repeat("1", 32), "draft-only-1", initial)
-		card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-			ChangeID: "guard-draft-only", Prompt: "Send alerts.", StoryRefreshOpID: &op1, Analysis: studioCP1Analysis(),
+		card, err := proposeWithBriefFixture(t, cp, guide, "Send alerts.", &genhighbay.ProposeChangePayload{
+			ChangeID: "guard-draft-only", StoryRefreshOpID: &op1, Analysis: studioCP1Analysis(),
 		})
 		require.NoError(t, err)
 
@@ -1026,8 +1023,8 @@ func TestOwnWordsDecisionTransitionGuards(t *testing.T) {
 			return ev
 		}
 		op1 := seedGuardOp(t, cp, strings.Repeat("3", 32), "unchanged-opts-1", makeEval())
-		card, err := proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
-			ChangeID: "guard-unchanged-opts", Prompt: "Send alerts.", StoryRefreshOpID: &op1, Analysis: studioCP1Analysis(),
+		card, err := proposeWithBriefFixture(t, cp, guide, "Send alerts.", &genhighbay.ProposeChangePayload{
+			ChangeID: "guard-unchanged-opts", StoryRefreshOpID: &op1, Analysis: studioCP1Analysis(),
 		})
 		require.NoError(t, err)
 

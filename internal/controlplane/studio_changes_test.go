@@ -629,9 +629,8 @@ func TestStudioSnapshotChangesAcrossLifecycle(t *testing.T) {
 	// madeFrom.Start.ProjectCommit advances to a newer commit C2.
 	emptyOpID := strings.Repeat("e", 32)
 	seedEmptyStoryRefreshOp(t, cp1, emptyOpID)
-	unconfirmed, err := proposeWithBriefFixture(t, cp1, guideCtx, &genhighbay.ProposeChangePayload{
+	unconfirmed, err := proposeWithBriefFixture(t, cp1, guideCtx, "Draft Day-2 change", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-rev-day2",
-		Prompt:           "Draft Day-2 change",
 		StoryRefreshOpID: &emptyOpID,
 		Analysis:         studioCP1Analysis(),
 	})

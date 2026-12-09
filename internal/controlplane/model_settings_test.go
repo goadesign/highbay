@@ -743,7 +743,7 @@ exec "$0" "$1" "$2" "$3" "$4"`
 	assert.Equal(t, started.URL, running.URL)
 	drafted, err := draft(builder, cp, fakePromptID, "Answer in French.")
 	require.NoError(t, err)
-	assert.True(t, drafted.AppliedInStore, "the running target still answers")
+	assert.NotEmpty(t, drafted.PromptVersion, "the running target still answers")
 	entries, err := os.ReadDir(reports)
 	require.NoError(t, err)
 	require.Len(t, entries, 1, "the hand-over launched nothing")

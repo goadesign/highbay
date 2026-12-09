@@ -145,10 +145,10 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 				promptID := name + ".helper.system"
 				assertPromptKeyRequired(t, started.URL, promptID, text)
 				drafted, err := cp.DraftOverride(builder, &genhighbay.DraftOverridePayload{
-					TargetKind: controlplane.TargetKindPromptTemplate, PromptID: &promptID, NewContent: text,
+					PromptID: promptID, NewContent: text,
 				})
 				require.NoError(t, err)
-				assert.True(t, drafted.AppliedInStore)
+				assert.NotEmpty(t, drafted.PromptVersion)
 				assert.Equal(t, "SYSTEM="+text, askLive(t, started.URL), "the next model request carries the drafted text")
 				afterDraft, err := cp.GetChange(builder, &genhighbay.GetChangePayload{ChangeID: card.ChangeID})
 				require.NoError(t, err)
@@ -243,7 +243,6 @@ func confirmCard(
 	require.NoError(t, err)
 	card, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
 		ChangeID: brief.ChangeID, StoryRefreshOpID: &opID,
-		Prompt: "Answer price questions in a friendlier tone.",
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:     "Answer price questions in a friendlier tone.",
 			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},

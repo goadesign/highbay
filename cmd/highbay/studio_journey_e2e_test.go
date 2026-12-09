@@ -70,7 +70,6 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	j.changeID = beginJourneyChange(t, stepContext(t, journeyQuickWait), j.guide, words)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
 		ChangeID:         j.changeID,
-		Prompt:           words,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Submit a support ticket, assign its queue, and record the routing outcome.",

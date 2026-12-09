@@ -81,18 +81,16 @@ func TestCP1AmbiguityResolutionStrictValidationOwnershipAndRevisionLock(t *testi
 	require.NoError(t, os.WriteFile(filepath.Join(workspace, "design", "design.go"), []byte("package design // orders service"), 0o644))
 	cp := newControlPlane(t, Options{WorkspaceDir: workspace})
 	designSrc := "" // Intent before initialization does not inspect project design files.
-	if _, err := proposeWithBriefFixture(t, cp, context.Background(), &genhighbay.ProposeChangePayload{
+	if _, err := proposeWithBriefFixture(t, cp, context.Background(), "Refunds under $50 should be automatic, otherwise ask a manager.", &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-refund-50",
-		Prompt:   "Refunds under $50 should be automatic, otherwise ask a manager.",
 
 		Analysis: ambiguousAnalysis,
 	}); err == nil {
 		t.Fatal("expected unauthenticated ProposeChange to fail")
 	}
 
-	proposed, err := proposeWithBriefFixture(t, cp, aliceCtx, &genhighbay.ProposeChangePayload{
+	proposed, err := proposeWithBriefFixture(t, cp, aliceCtx, "Refunds under $50 should be automatic, otherwise ask a manager.", &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-refund-50",
-		Prompt:   "Refunds under $50 should be automatic, otherwise ask a manager.",
 
 		Analysis: ambiguousAnalysis,
 	})
@@ -117,9 +115,8 @@ func TestCP1AmbiguityResolutionStrictValidationOwnershipAndRevisionLock(t *testi
 	assert.Equal(t, designSrc, stored.designCommit)
 
 	// A different owner cannot use the saved brief to replace or discover the change.
-	_, err = proposeWithBriefFixture(t, cp, bobCtx, &genhighbay.ProposeChangePayload{
+	_, err = proposeWithBriefFixture(t, cp, bobCtx, "Attempt to clobber Alice's change_id", &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-refund-50",
-		Prompt:   "Attempt to clobber Alice's change_id",
 		Analysis: refundAnalysis("Clobber"),
 	})
 	assertServiceError(t, err, "not_found")
@@ -163,9 +160,8 @@ func TestProposeChangeWaitsForUserWithoutQuestions(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(ws, "design", "design.go"), []byte("package design // refunds\n"), 0o644))
 	cp := newControlPlane(t, Options{CardsDir: t.TempDir(), WorkspaceDir: ws})
 
-	card, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, alice, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
 		ChangeID: "chg-instant",
-		Prompt:   "Refunds up to $50 are instant.",
 		Analysis: refundAnalysis("Refunds up to $50 are instant."),
 	})
 	require.NoError(t, err)
@@ -199,8 +195,8 @@ func TestProposeChangeRecordsTheDesignSourceItWasMadeAgainst(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cp := newControlPlane(t, Options{CardsDir: t.TempDir(), WorkspaceDir: tc.workspace})
-			card, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{
-				ChangeID: "chg", Prompt: "Refunds up to $50 are instant.",
+			card, err := proposeWithBriefFixture(t, cp, alice, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
+				ChangeID: "chg",
 				Analysis: refundAnalysis("Refunds up to $50 are instant."),
 			})
 			require.NoError(t, err)
@@ -409,7 +405,7 @@ func TestGoCallersGetTheDesignRules(t *testing.T) {
 		{"change_id not valid UTF-8", "chg\xff", refundAnalysis("Refunds up to $50 are instant."), "invalid UTF-8"},
 	} {
 		t.Run("propose "+tc.name, func(t *testing.T) {
-			_, err := proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{ChangeID: tc.changeID, Prompt: "Refunds up to $50 are instant.", Analysis: tc.analysis})
+			_, err := proposeWithBriefFixture(t, cp, alice, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{ChangeID: tc.changeID, Analysis: tc.analysis})
 			assertServiceError(t, err, "unprocessable")
 			assert.ErrorContains(t, err, tc.want)
 			_, ok, err := cp.cards.load(tc.changeID)
@@ -610,8 +606,7 @@ var _ = Service("orders", func() {
 	// error. live_test.go covers drafts on a running live target.
 	promptID := "orders.refund.system"
 	_, err = cp.DraftOverride(ctx, &genhighbay.DraftOverridePayload{
-		TargetKind: TargetKindPromptTemplate,
-		PromptID:   &promptID,
+		PromptID:   promptID,
 		NewContent: "You are a concise, empathetic refund specialist.",
 	})
 	assert.Equal(t, "no_live_target", goaErrorName(err))
@@ -995,7 +990,7 @@ func mustPropose(
 	analysis *genhighbay.CP1Analysis,
 ) *genhighbay.ChangeCard {
 	t.Helper()
-	card, err := proposeWithBriefFixture(t, cp, ctx, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: prompt, Analysis: analysis})
+	card, err := proposeWithBriefFixture(t, cp, ctx, prompt, &genhighbay.ProposeChangePayload{ChangeID: changeID, Analysis: analysis})
 	require.NoError(t, err)
 	return card
 }

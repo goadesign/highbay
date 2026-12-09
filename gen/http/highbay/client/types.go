@@ -22,14 +22,11 @@ import (
 type ProposeChangeRequestBody struct {
 	// Server-issued identifier of the submitted brief this proposal addresses.
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// The user's feature request in their terms, without adding capabilities,
-	// devices, or environment assumptions the user did not state.
-	Prompt string `form:"prompt" json:"prompt" xml:"prompt"`
 	// op_id of a succeeded refresh_story operation whose evaluated draft this card
 	// adopts: its design, Stories, architecture, go.mod and made-from list.
 	// Required when the project folder holds a go.mod; Highbay reads no file.
 	StoryRefreshOpID *string `form:"story_refresh_op_id,omitempty" json:"story_refresh_op_id,omitempty" xml:"story_refresh_op_id,omitempty"`
-	// Your analysis of prompt against the target's current design.
+	// Your analysis of the saved brief against the target's current design.
 	Analysis *CP1AnalysisRequestBody `form:"analysis" json:"analysis" xml:"analysis"`
 }
 
@@ -116,14 +113,12 @@ type PreviewArchitectureRequestBody struct {
 // DraftOverrideRequestBody is the type of the "highbay" service
 // "draft_override" endpoint HTTP request body.
 type DraftOverrideRequestBody struct {
-	// Override target kind (prompt_template or compiled_rule).
-	TargetKind string `form:"target_kind" json:"target_kind" xml:"target_kind"`
-	// Target service key when multiple services in a multi-binary live target
-	// expose prompt endpoints.
+	// Service that owns the prompt, required when more than one live service
+	// registers the same prompt ID.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
-	// Registered prompt identifier when target_kind is prompt_template.
-	PromptID *string `form:"prompt_id,omitempty" json:"prompt_id,omitempty" xml:"prompt_id,omitempty"`
-	// Updated prompt template text or rule expression.
+	// Identifier of the registered prompt to update.
+	PromptID string `form:"prompt_id" json:"prompt_id" xml:"prompt_id"`
+	// Replacement text for the prompt template.
 	NewContent string `form:"new_content" json:"new_content" xml:"new_content"`
 }
 
@@ -230,9 +225,9 @@ type GenerateCodeRequestBody struct {
 // ReadCheckOutputRequestBody is the type of the "highbay" service
 // "read_check_output" endpoint HTTP request body.
 type ReadCheckOutputRequestBody struct {
-	// Operation identifier returned by check_project or update_dependencies.
-	OpID string `form:"op_id" json:"op_id" xml:"op_id"`
-	// Opaque next_cursor from the previous page; omit for the first page.
+	// Operation identifier from the check result, for the first page.
+	OpID *string `form:"op_id,omitempty" json:"op_id,omitempty" xml:"op_id,omitempty"`
+	// The previous page's next_cursor, for any later page.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty" xml:"cursor,omitempty"`
 }
 
@@ -1125,11 +1120,6 @@ type PreviewArchitectureResponseBody struct {
 // DraftOverrideResponseBody is the type of the "highbay" service
 // "draft_override" endpoint HTTP response body.
 type DraftOverrideResponseBody struct {
-	// True when the live target saved the prompt text in its prompt store for 0s
-	// reload.
-	AppliedInStore *bool `form:"applied_in_store,omitempty" json:"applied_in_store,omitempty" xml:"applied_in_store,omitempty"`
-	// True when the change modifies a compiled Go business rule.
-	RequiresRebuild *bool `form:"requires_rebuild,omitempty" json:"requires_rebuild,omitempty" xml:"requires_rebuild,omitempty"`
 	// Version of the accepted prompt text, as the live target returned it.
 	PromptVersion *string `form:"prompt_version,omitempty" json:"prompt_version,omitempty" xml:"prompt_version,omitempty"`
 	// Operator-facing status explanation.
@@ -9943,6 +9933,25 @@ type GetStudioSnapshotNotFoundResponseBody struct {
 // GetStudioSnapshotConflictResponseBody is the type of the "highbay" service
 // "get_studio_snapshot" endpoint HTTP response body for the "conflict" error.
 type GetStudioSnapshotConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// GetStudioSnapshotUnprocessableResponseBody is the type of the "highbay"
+// service "get_studio_snapshot" endpoint HTTP response body for the
+// "unprocessable" error.
+type GetStudioSnapshotUnprocessableResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -21344,7 +21353,6 @@ func (u *WrittenTestProgressResponseBody) UnmarshalJSON(data []byte) error {
 func NewProposeChangeRequestBody(p *highbay.ProposeChangePayload) *ProposeChangeRequestBody {
 	body := &ProposeChangeRequestBody{
 		ChangeID:         p.ChangeID,
-		Prompt:           p.Prompt,
 		StoryRefreshOpID: p.StoryRefreshOpID,
 	}
 	if p.Analysis != nil {
@@ -21431,7 +21439,6 @@ func NewPreviewArchitectureRequestBody(p *highbay.PreviewArchitecturePayload) *P
 // the "draft_override" endpoint of the "highbay" service.
 func NewDraftOverrideRequestBody(p *highbay.DraftOverridePayload) *DraftOverrideRequestBody {
 	body := &DraftOverrideRequestBody{
-		TargetKind: p.TargetKind,
 		ServiceKey: p.ServiceKey,
 		PromptID:   p.PromptID,
 		NewContent: p.NewContent,
@@ -23219,10 +23226,8 @@ func NewPreviewArchitectureForbidden(body *PreviewArchitectureForbiddenResponseB
 // endpoint result from a HTTP "OK" response.
 func NewDraftOverrideResultOK(body *DraftOverrideResponseBody) *highbay.DraftOverrideResult {
 	v := &highbay.DraftOverrideResult{
-		AppliedInStore:  *body.AppliedInStore,
-		RequiresRebuild: *body.RequiresRebuild,
-		PromptVersion:   body.PromptVersion,
-		Message:         *body.Message,
+		PromptVersion: *body.PromptVersion,
+		Message:       *body.Message,
 	}
 
 	return v
@@ -31166,6 +31171,21 @@ func NewGetStudioSnapshotConflict(body *GetStudioSnapshotConflictResponseBody) *
 	return v
 }
 
+// NewGetStudioSnapshotUnprocessable builds a highbay service
+// get_studio_snapshot endpoint unprocessable error.
+func NewGetStudioSnapshotUnprocessable(body *GetStudioSnapshotUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewGetStudioSnapshotForbidden builds a highbay service get_studio_snapshot
 // endpoint forbidden error.
 func NewGetStudioSnapshotForbidden(body *GetStudioSnapshotForbiddenResponseBody) *goa.ServiceError {
@@ -33399,11 +33419,8 @@ func ValidatePreviewArchitectureResponseBody(body *PreviewArchitectureResponseBo
 // ValidateDraftOverrideResponseBody runs the validations defined on
 // DraftOverrideResponseBody
 func ValidateDraftOverrideResponseBody(body *DraftOverrideResponseBody) (err error) {
-	if body.AppliedInStore == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("applied_in_store", "body"))
-	}
-	if body.RequiresRebuild == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("requires_rebuild", "body"))
+	if body.PromptVersion == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt_version", "body"))
 	}
 	if body.Message == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
@@ -47006,6 +47023,30 @@ func ValidateGetStudioSnapshotNotFoundResponseBody(body *GetStudioSnapshotNotFou
 // ValidateGetStudioSnapshotConflictResponseBody runs the validations defined
 // on GetStudioSnapshotConflictResponseBody
 func ValidateGetStudioSnapshotConflictResponseBody(body *GetStudioSnapshotConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateGetStudioSnapshotUnprocessableResponseBody runs the validations
+// defined on GetStudioSnapshotUnprocessableResponseBody
+func ValidateGetStudioSnapshotUnprocessableResponseBody(body *GetStudioSnapshotUnprocessableResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}

@@ -99,8 +99,8 @@ func (c *ControlPlane) readRepositoryDiff(
 ) (*genhighbay.RepairDiffPage, error) {
 	var offset int64
 	if cursor != nil {
-		decoded, err := decodeCursor(key, *cursor)
-		if err != nil {
+		selectedKey, decoded, err := decodeCursor(*cursor)
+		if err != nil || selectedKey != key {
 			return nil, genhighbay.MakeUnprocessable(errors.New("open the current candidate's diff again; this cursor is invalid or names an earlier candidate"))
 		}
 		offset = decoded

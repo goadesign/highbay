@@ -545,10 +545,8 @@ func (c *ControlPlane) draftLive(ctx context.Context, lt *liveTarget, serviceKey
 			promptID, resolvedService, lt.commit, res.Version)
 	}
 	return &genhighbay.DraftOverrideResult{
-		AppliedInStore:  true,
-		RequiresRebuild: false,
-		PromptVersion:   &res.Version,
-		Message:         msg,
+		PromptVersion: res.Version,
+		Message:       msg,
 	}, nil
 }
 

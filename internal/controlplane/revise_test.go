@@ -325,9 +325,8 @@ func TestSavedStoriesStayPairedWithTheirSourceAcrossConfirmAndRevise(t *testing.
 	cardsDir := t.TempDir()
 	seedCP := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: wsDir})
 	opID := seedStoryRefreshForTest(t, seedCP, "alice@example.com", storyRefreshStateSucceeded, sampleAdoptedStories(), "")
-	proposed, err := proposeWithBriefFixture(t, seedCP, alice, &genhighbay.ProposeChangePayload{
+	proposed, err := proposeWithBriefFixture(t, seedCP, alice, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-story-saved",
-		Prompt:           "Refunds up to $50 are instant.",
 		StoryRefreshOpID: &opID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary: "Refunds up to $50 are instant; larger refunds wait for a manager.",
@@ -430,8 +429,8 @@ func TestStoryWithActorsAndNoFlowsSurvivesReloadAndIdenticalRevision(t *testing.
 	})
 	first := newControlPlane(t, Options{CardsDir: cardsDir, WorkspaceDir: workspace})
 	opID := seedStoryRefreshForTest(t, first, "alice@example.com", storyRefreshStateSucceeded, stories, "")
-	card, err := proposeWithBriefFixture(t, first, alice, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-actor-draft", Prompt: "Define the refund participants.",
+	card, err := proposeWithBriefFixture(t, first, alice, "Define the refund participants.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-actor-draft",
 		StoryRefreshOpID: &opID, Analysis: analysis,
 	})
 	require.NoError(t, err)
@@ -509,7 +508,6 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 	saveBriefFixture(t, cp, "alice@example.com", "chg-http", "Refunds up to $50 are instant.")
 	proposeBody := proposeArgs(t, &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-http",
-		Prompt:           "Refunds up to $50 are instant.",
 		StoryRefreshOpID: &opV1,
 		Analysis:         refundAnalysis("Refunds up to $50 are instant."),
 	})
@@ -538,7 +536,6 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 		Name: "propose_change",
 		Arguments: proposeArgs(t, &genhighbay.ProposeChangePayload{
 			ChangeID:         "chg-http",
-			Prompt:           "Refunds up to $50 are instant.",
 			StoryRefreshOpID: &opMCPV1,
 			Analysis:         refundAnalysis("Refunds up to $50 are instant."),
 		}),
@@ -617,17 +614,16 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 	// Adopting a succeeded refresh with zero Stories equals adopting none on
 	// both propose_change and revise_change for the same change_id.
 	opZero := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	proposedZero, err := proposeWithBriefFixture(t, cp, aliceCtx, &genhighbay.ProposeChangePayload{
+	proposedZero, err := proposeWithBriefFixture(t, cp, aliceCtx, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-zero",
-		Prompt:           "Refunds up to $50 are instant.",
 		StoryRefreshOpID: &opZero,
 		Analysis:         refundAnalysis("Refunds up to $50 are instant."),
 	})
 	require.NoError(t, err)
 	assert.Nil(t, proposedZero.Stories)
 	opPlainZero := seedStoryRefreshForTest(t, cpMCP, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	proposedPlain, err := proposeWithBriefFixture(t, cpMCP, aliceCtx, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-zero", Prompt: "Refunds up to $50 are instant.",
+	proposedPlain, err := proposeWithBriefFixture(t, cpMCP, aliceCtx, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-zero",
 		StoryRefreshOpID: &opPlainZero, Analysis: refundAnalysis("Refunds up to $50 are instant."),
 	})
 	require.NoError(t, err)
@@ -650,8 +646,8 @@ func TestAdoptStoryRefreshOnProposeAndRevise(t *testing.T) {
 	writeWorkspaceFiles(t, plainWorkspace, snapshot)
 	cpPlain := newControlPlane(t, Options{WorkspaceDir: plainWorkspace})
 	plainOp := seedStoryRefreshForTest(t, cpPlain, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	plainHTTP, err := proposeWithBriefFixture(t, cpPlain, aliceCtx, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg-http", Prompt: "Refunds up to $50 are instant.", StoryRefreshOpID: &plainOp,
+	plainHTTP, err := proposeWithBriefFixture(t, cpPlain, aliceCtx, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
+		ChangeID: "chg-http", StoryRefreshOpID: &plainOp,
 		Analysis: refundAnalysis("Refunds up to $50 are instant."),
 	})
 	require.NoError(t, err)
@@ -798,8 +794,8 @@ func TestAdoptStoryRefreshRejectionsLeaveCardStorageUnchanged(t *testing.T) {
 	for _, tc := range cases {
 		t.Run("propose_change/"+tc.name, func(t *testing.T) {
 			cp, opID, _, _ := tc.setup(t)
-			_, err := proposeWithBriefFixture(t, cp, aliceCtx, &genhighbay.ProposeChangePayload{
-				ChangeID: "chg-new", Prompt: "Refunds up to $50 are instant.",
+			_, err := proposeWithBriefFixture(t, cp, aliceCtx, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
+				ChangeID:         "chg-new",
 				StoryRefreshOpID: &opID,
 				Analysis:         refundAnalysis("Refunds up to $50 are instant."),
 			})

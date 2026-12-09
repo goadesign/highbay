@@ -197,7 +197,7 @@ func journeyBuild(
 	const words = "Keep the shop working while checking new Go dependencies."
 	changeID := beginJourneyChange(t, stepContext(t, journeyQuickWait), client, words)
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
-		ChangeID: changeID, Prompt: words,
+		ChangeID:         changeID,
 		StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:     "Preserve the shop's behavior while building and testing with new Go dependencies.",
@@ -271,7 +271,7 @@ func journeyUpdate(t *testing.T, client *genmcphighbay.Client) *genhighbay.Updat
 func journeyOutput(t *testing.T, client *genmcphighbay.Client, opID string) string {
 	t.Helper()
 	var out strings.Builder
-	payload := &genhighbay.ReadCheckOutputPayload{OpID: opID}
+	payload := &genhighbay.ReadCheckOutputPayload{OpID: new(opID)}
 	for {
 		args, err := genhighbay.EncodeReadCheckOutputPayload(payload)
 		require.NoError(t, err)
@@ -281,7 +281,7 @@ func journeyOutput(t *testing.T, client *genmcphighbay.Client, opID string) stri
 		if page.NextCursor == nil {
 			return out.String()
 		}
-		payload.Cursor = page.NextCursor
+		payload = &genhighbay.ReadCheckOutputPayload{Cursor: page.NextCursor}
 	}
 }
 

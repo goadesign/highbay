@@ -272,7 +272,7 @@ func (c *Client) ModelDiagramWriting(ctx context.Context) (res string, err error
 // ProposeChange may return the following errors:
 //   - "not_found" (type *goa.ServiceError): There is no submitted brief for change_id. For a new request in the coding session, call begin_change first.
 //   - "conflict" (type *goa.ServiceError): A Change Card with this change_id already exists; use revise_change.
-//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id or prompt is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.
+//   - "unprocessable" (type *goa.ServiceError): The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner's current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.
 //   - "drafted_before_drop" (type *goa.ServiceError): A build was dropped after this refresh. Call refresh_story to remake and evaluate the draft.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
@@ -650,8 +650,8 @@ func (c *Client) UpdateDependencies(ctx context.Context) (res *UpdateDependencie
 // ReadCheckOutput calls the "read_check_output" endpoint of the "highbay"
 // service.
 // ReadCheckOutput may return the following errors:
-//   - "not_found" (type *goa.ServiceError): No output exists for this op_id.
-//   - "unprocessable" (type *goa.ServiceError): The cursor is malformed or belongs to another operation.
+//   - "not_found" (type *goa.ServiceError): No accessible output exists for the selected operation.
+//   - "unprocessable" (type *goa.ServiceError): The request does not specify exactly one of op_id or cursor, or the cursor is invalid.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) ReadCheckOutput(ctx context.Context, p *ReadCheckOutputPayload) (res *CheckOutputPage, err error) {
@@ -1775,6 +1775,7 @@ func (c *Client) ReviewVerification(ctx context.Context, p *ReviewVerificationPa
 // GetStudioSnapshot may return the following errors:
 //   - "not_found" (type *goa.ServiceError): No Change Card exists with this change_id.
 //   - "conflict" (type *goa.ServiceError): request_revision does not name the agreed revision, waiting proposal, or waived review's proposal.
+//   - "unprocessable" (type *goa.ServiceError): Reading a request_revision requires a change_id.
 //   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
 //   - error: internal error
 func (c *Client) GetStudioSnapshot(ctx context.Context, p *GetStudioSnapshotPayload) (res *StudioSnapshot, err error) {

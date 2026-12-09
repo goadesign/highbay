@@ -247,11 +247,11 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 	// Both preview refusals use one server so its evaluator reuses its own
 	// compiler workspace while the handler preserves each distinct error.
 	cp := newControlPlane(t, Options{})
-	pending, err := proposeWithBriefFixture(t, cp, aliceCtx, &genhighbay.ProposeChangePayload{ChangeID: "chg", Prompt: "Refunds.", Analysis: ambiguous})
+	pending, err := proposeWithBriefFixture(t, cp, aliceCtx, "Refunds.", &genhighbay.ProposeChangePayload{ChangeID: "chg", Analysis: ambiguous})
 	require.NoError(t, err)
 	confirmed, err := cp.ConfirmIntent(aliceCtx, &genhighbay.ConfirmIntentPayload{
 		ChangeID: "chg-ok", RequestRevision: func() string {
-			c, err := proposeWithBriefFixture(t, cp, aliceCtx, &genhighbay.ProposeChangePayload{ChangeID: "chg-ok", Prompt: "Refunds.", Analysis: ambiguous})
+			c, err := proposeWithBriefFixture(t, cp, aliceCtx, "Refunds.", &genhighbay.ProposeChangePayload{ChangeID: "chg-ok", Analysis: ambiguous})
 			require.NoError(t, err)
 			return c.RequestRevision
 		}(),
@@ -296,8 +296,9 @@ func TestChangeCardHTTPErrorsAndMCPToolPreservation(t *testing.T) {
 	}{
 		{"configure_model provider without held settings on fixed host", fixedHostHandler, http.MethodPost, "/cp1/model", "alice-token", map[string]any{"provider": "anthropic", "model_name": "claude-sonnet-4-6"}, http.StatusUnprocessableEntity, false, "provider anthropic needs ANTHROPIC_API_KEY: export it"},
 		{"configure_model provider without held settings on configured host", handler, http.MethodPost, "/cp1/model", "alice-token", map[string]any{"provider": "openai", "model_name": "gpt-5.4-mini"}, http.StatusUnprocessableEntity, false, "provider openai needs OPENAI_API_KEY: export it"},
-		{"propose duplicate change_id", handler, http.MethodPost, "/changes/propose", "alice-token", map[string]any{"change_id": "chg", "prompt": "p", "analysis": proposalAnalysis}, http.StatusConflict, false, `change_id "chg" already exists`},
-		{"propose blank prompt", handler, http.MethodPost, "/changes/propose", "alice-token", map[string]any{"change_id": "blank", "prompt": "  ", "analysis": proposalAnalysis}, http.StatusUnprocessableEntity, false, "change_id and prompt are required"},
+		{"propose duplicate change_id", handler, http.MethodPost, "/changes/propose", "alice-token", map[string]any{"change_id": "chg", "analysis": proposalAnalysis}, http.StatusConflict, false, `change_id "chg" already exists`},
+		{"propose blank change_id", handler, http.MethodPost, "/changes/propose", "alice-token", map[string]any{"change_id": "  ", "analysis": proposalAnalysis}, http.StatusUnprocessableEntity, false, "change_id is required"},
+		{"read a Studio revision without a change_id", handler, http.MethodGet, "/studio/snapshot?request_revision=revision", "alice-token", nil, http.StatusUnprocessableEntity, false, "reading request_revision requires change_id"},
 		{"revise unknown change_id", handler, http.MethodPost, "/changes/revise", "alice-token", map[string]any{"change_id": "missing", "request_revision": strings.Repeat("0", 64), "prompt": "p", "revision_note": "n", "analysis": revisionAnalysis("check_01")}, http.StatusNotFound, false, `unknown change_id "missing"`},
 		{"revise another owner's card", handler, http.MethodPost, "/changes/revise", "bob-token", map[string]any{"change_id": "chg", "request_revision": pending.RequestRevision, "prompt": "p", "revision_note": "n", "analysis": revisionAnalysis("check_01")}, http.StatusForbidden, false, `principal "bob@example.com" is not the owner of change_id "chg"`},
 		{"revise with an unknown prior example", handler, http.MethodPost, "/changes/revise", "alice-token", map[string]any{"change_id": "chg", "request_revision": pending.RequestRevision, "prompt": "p", "revision_note": "n", "analysis": revisionAnalysis("check_09")}, http.StatusUnprocessableEntity, false, `invalid analysis: examples[0].prior_id references unknown prior example ID "check_09"`},
@@ -443,7 +444,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 		case *genhighbay.ProposeChangePayload:
 			tool, route = "propose_change", "/changes/propose"
 			if entry == "go" {
-				_, goErr = proposeWithBriefFixture(t, cp, alice, p)
+				_, goErr = proposeWithBriefFixture(t, cp, alice, "Refunds up to $50 are instant.", p)
 			}
 		case *genhighbay.ReviseChangePayload:
 			tool, route = "revise_change", "/changes/revise"
@@ -520,7 +521,7 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 		proposed := proposal(asSent)
 		field.propose(proposed, placeholder)
 		propose := &genhighbay.ProposeChangePayload{
-			ChangeID: "chg-blank", Prompt: "Refunds up to $50 are instant.", Analysis: proposed,
+			ChangeID: "chg-blank", Analysis: proposed,
 		}
 		args := withText(t, proposeArgs(t, propose), blank.value)
 		field.propose(proposed, blank.value)
@@ -594,9 +595,9 @@ func TestAnalysisTextsMustHoldMoreThanWhitespace(t *testing.T) {
 			t.Run("saves "+tc.name+" as sent via "+entry, func(t *testing.T) {
 				changeID := fmt.Sprintf("chg-padded-%d-%s", i, entry)
 				propose := &genhighbay.ProposeChangePayload{
-					ChangeID: changeID, Prompt: "Refunds up to $50 are instant.", Analysis: proposal(tc.text),
+					ChangeID: changeID, Analysis: proposal(tc.text),
 				}
-				saveBriefFixture(t, cp, "alice@example.com", changeID, propose.Prompt)
+				saveBriefFixture(t, cp, "alice@example.com", changeID, "Refunds up to $50 are instant.")
 				ok, msg := send(t, entry, propose, proposeArgs(t, propose))
 				require.True(t, ok, msg)
 				proposed, err := cp.GetChange(alice, &genhighbay.GetChangePayload{ChangeID: changeID})

@@ -298,9 +298,8 @@ func TestWaitForChangesReturnsWhenTheStoryEvaluationChanges(t *testing.T) {
 	assert.Equal(t, version(), unchanged.Version, "a waiting read with nothing changed returns the same version")
 
 	opID := seedStoryRefreshForTest(t, cp, "alice@example.com", storyRefreshStateSucceeded, nil, "")
-	_, err = proposeWithBriefFixture(t, cp, guide, &genhighbay.ProposeChangePayload{
+	_, err = proposeWithBriefFixture(t, cp, guide, "Refunds up to $50 are instant.", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-after-draft",
-		Prompt:           "Refunds up to $50 are instant.",
 		StoryRefreshOpID: &opID,
 		Analysis:         refundAnalysis("Refunds up to $50 are instant."),
 	})

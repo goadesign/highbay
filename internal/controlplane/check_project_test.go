@@ -382,7 +382,7 @@ func TestOutputKeepsMultiByteCharactersWhole(t *testing.T) {
 	c := &ControlPlane{checkWorkDir: workDir}
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 	var pages []string
-	p := &genhighbay.ReadCheckOutputPayload{OpID: id}
+	p := &genhighbay.ReadCheckOutputPayload{OpID: new(id)}
 	for {
 		page, err := c.ReadCheckOutput(ctx, p)
 		require.NoError(t, err)
@@ -391,7 +391,7 @@ func TestOutputKeepsMultiByteCharactersWhole(t *testing.T) {
 		if page.NextCursor == nil {
 			break
 		}
-		p.Cursor = page.NextCursor
+		p = &genhighbay.ReadCheckOutputPayload{Cursor: page.NextCursor}
 	}
 	require.Len(t, pages, 2)
 	assert.Equal(t, text, strings.Join(pages, ""), "paging loses nothing")
@@ -583,7 +583,7 @@ func TestReadCheckOutputBudgetsTheTextTheCallerReceives(t *testing.T) {
 	client := &genhighbay.Client{ReadCheckOutputEndpoint: transport.ReadCheckOutput()}
 
 	var got strings.Builder
-	p := &genhighbay.ReadCheckOutputPayload{OpID: id}
+	p := &genhighbay.ReadCheckOutputPayload{OpID: new(id)}
 	pages := 0
 	for {
 		page, err := client.ReadCheckOutput(context.Background(), p)
@@ -599,7 +599,7 @@ func TestReadCheckOutputBudgetsTheTextTheCallerReceives(t *testing.T) {
 		if p.Cursor != nil {
 			assert.NotEqual(t, *p.Cursor, *page.NextCursor, "the cursor advances")
 		}
-		p.Cursor = page.NextCursor
+		p = &genhighbay.ReadCheckOutputPayload{Cursor: page.NextCursor}
 	}
 	assert.Equal(t, validText(raw), got.String(), "the pages hold every captured byte, invalid ones as U+FFFD")
 	// A page holds 5461 replacement characters (16383 bytes), so the 16384
@@ -630,7 +630,7 @@ func TestReadCheckOutputRefusesDamagedOutput(t *testing.T) {
 			id := strings.Repeat("ab", 16)
 			writeTree(t, filepath.Join(workDir, id), map[string]string{outputFile: tc.output, outputMetaFile: tc.meta})
 			c := &ControlPlane{checkWorkDir: workDir}
-			page, err := c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: id})
+			page, err := c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(id)})
 			require.Error(t, err)
 			assert.Contains(t, err.Error(), tc.wantErr)
 			assert.Nil(t, page)
@@ -960,7 +960,7 @@ func TestCheckToolsRequireAnAuthenticatedPrincipal(t *testing.T) {
 	require.EqualError(t, err, "authenticated principal is required")
 	id := strings.Repeat("ab", 16)
 	writeTree(t, filepath.Join(workDir, id), map[string]string{outputFile: "secret test output", outputMetaFile: `{"captured":18,"dropped":0}`})
-	page, err := c.ReadCheckOutput(context.Background(), &genhighbay.ReadCheckOutputPayload{OpID: id})
+	page, err := c.ReadCheckOutput(context.Background(), &genhighbay.ReadCheckOutputPayload{OpID: new(id)})
 	require.EqualError(t, err, "authenticated principal is required")
 	assert.Nil(t, page)
 	entries, err := os.ReadDir(workDir)
@@ -1001,30 +1001,32 @@ func TestReadCheckOutputPages(t *testing.T) {
 	c := &ControlPlane{checkWorkDir: workDir}
 	ctx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 
-	first, err := c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: id})
+	first, err := c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(id)})
 	require.NoError(t, err)
 	assert.Len(t, first.Text, maxCheckMessageBytes)
 	assert.Equal(t, int64(3), first.DroppedBytes)
 	require.NotNil(t, first.NextCursor)
 
-	second, err := c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: id, Cursor: first.NextCursor})
+	second, err := c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{Cursor: first.NextCursor})
 	require.NoError(t, err)
 	assert.Equal(t, "tail", second.Text)
 	assert.Nil(t, second.NextCursor)
 
-	otherID := strings.Repeat("cd", 16)
-	foreign := encodeCursor(otherID, 0)
-	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: id, Cursor: &foreign})
+	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(id), Cursor: first.NextCursor})
+	assertServiceError(t, err, "unprocessable")
+
+	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{})
 	assertServiceError(t, err, "unprocessable")
 
 	bad := "not-base64!"
-	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: id, Cursor: &bad})
+	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{Cursor: &bad})
 	assertServiceError(t, err, "unprocessable")
 
-	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: otherID})
+	otherID := strings.Repeat("cd", 16)
+	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new(otherID)})
 	assertServiceError(t, err, "not_found")
 
-	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: "../../etc"})
+	_, err = c.ReadCheckOutput(ctx, &genhighbay.ReadCheckOutputPayload{OpID: new("../../etc")})
 	assertServiceError(t, err, "not_found")
 }
 

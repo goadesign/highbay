@@ -41,8 +41,8 @@ func TestViewsPageOpensAndPreviewsAvailableTrace(t *testing.T) {
 		{FlowKey: flow.Key, TickIndex: 1, BranchLabel: refused.BranchLabel, Steps: []*genhighbay.TraceStepCue{cue(&refused)}},
 	}
 	op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("d", 32), "flow-preview", evaluation)
-	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), &genhighbay.ProposeChangePayload{
-		ChangeID: "check-order", Prompt: "Check the count and budget before placing the order.",
+	card, err := proposeWithBriefFixture(t, cp, asCaller(pageOwner, CallerGuide), "Check the count and budget before placing the order.", &genhighbay.ProposeChangePayload{
+		ChangeID:         "check-order",
 		StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)

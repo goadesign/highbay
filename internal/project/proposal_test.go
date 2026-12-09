@@ -35,7 +35,7 @@ func TestAgentsCannotDeclineAProposalOverMCP(t *testing.T) {
 	brief, err := cp.BeginChange(guide, &genhighbay.BeginChangePayload{Brief: "Refunds up to $50 are instant."})
 	require.NoError(t, err)
 	proposed, err := cp.ProposeChange(guide, &genhighbay.ProposeChangePayload{
-		ChangeID: brief.ChangeID, Prompt: "Refunds up to $50 are instant.",
+		ChangeID: brief.ChangeID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary: "Refunds up to $50 are instant.", Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
 			Examples: []*genhighbay.CP1AnalysisExample{example}, PreservedBehaviors: []string{},

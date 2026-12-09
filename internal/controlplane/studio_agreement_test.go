@@ -137,9 +137,8 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	}
 	cp.storyRefreshMu.Unlock()
 
-	day1Card, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	day1Card, err := proposeWithBriefFixture(t, cp, guideCtx, "Initial incidents triage and rollback system", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-day2",
-		Prompt:           "Initial incidents triage and rollback system",
 		StoryRefreshOpID: &opIDBase,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -344,18 +343,16 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	evalClean := baseStudioSystemEval()
 	evalClean.Decisions = nil
 	opCardA := seedStudioRefreshOp(t, cp, studioOwner, "66666666666666666666666666666667", "card-a", evalClean)
-	cardA, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardA, err := proposeWithBriefFixture(t, cp, guideCtx, "Independent proposal A", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-draft-seq-a",
-		Prompt:           "Independent proposal A",
 		StoryRefreshOpID: &opCardA,
 		Analysis:         studioCP1Analysis(),
 	})
 	require.NoError(t, err)
 
 	opCardB := seedStudioRefreshOp(t, cp, studioOwner, "77777777777777777777777777777778", "card-b", evalClean)
-	cardB, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	cardB, err := proposeWithBriefFixture(t, cp, guideCtx, "Newer active proposal B", &genhighbay.ProposeChangePayload{
 		ChangeID:         "chg-draft-seq-b",
-		Prompt:           "Newer active proposal B",
 		StoryRefreshOpID: &opCardB,
 		Analysis:         studioCP1Analysis(),
 	})

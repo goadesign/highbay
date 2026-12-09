@@ -89,7 +89,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 	t.Logf("refresh: %s", time.Since(phaseStart))
 	changeID := beginJourneyChange(t, setupCtx, client, "Keep answering price questions.")
 	args, err := genhighbay.EncodeProposeChangePayload(&genhighbay.ProposeChangePayload{
-		ChangeID: changeID, Prompt: "Keep answering price questions.", StoryRefreshOpID: refresh.OpID,
+		ChangeID: changeID, StoryRefreshOpID: refresh.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary: "The helper keeps answering price questions through the price API.",
 			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{{

@@ -92,7 +92,7 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 		}
 	}
 	propose := func(changeID string, analysis *genhighbay.CP1Analysis) (*genhighbay.ChangeCard, error) {
-		return proposeWithBriefFixture(t, cp, alice, &genhighbay.ProposeChangePayload{ChangeID: changeID, Prompt: "private-prompt-secret", Analysis: analysis})
+		return proposeWithBriefFixture(t, cp, alice, "private-prompt-secret", &genhighbay.ProposeChangePayload{ChangeID: changeID, Analysis: analysis})
 	}
 	revise := func(changeID, rev string, analysis *genhighbay.CP1RevisionAnalysis) (*genhighbay.ChangeCard, error) {
 		return cp.ReviseChange(alice, &genhighbay.ReviseChangePayload{ChangeID: changeID, RequestRevision: rev, Prompt: "private-prompt-secret", RevisionNote: "Revise the change.", Analysis: analysis})
@@ -103,7 +103,7 @@ func TestCP1SpanSummariesAreCodeAuthoredAndExcludeRequestContent(t *testing.T) {
 	srv := httptest.NewServer(NewHTTPHandler(cp, workflowAuthenticator(map[string]Principal{"private-bearer-token-secret": {ID: "alice@example.com"}})))
 	t.Cleanup(srv.Close)
 	status, body := postJSON(t, srv.URL+"/changes/propose", "private-bearer-token-secret", string(proposeArgs(t, &genhighbay.ProposeChangePayload{
-		ChangeID: "chg", Prompt: "private-prompt-secret", Analysis: secretAnalysis(),
+		ChangeID: "chg", Analysis: secretAnalysis(),
 	})))
 	require.Equal(t, http.StatusOK, status, body)
 	assertSummary(t, exp, "highbay.controlplane.propose_change", "Proposed Change Card (needs_confirmation).", codes.Unset)
@@ -261,7 +261,7 @@ func TestCP1ConcurrentChangesKeepTheWinningCard(t *testing.T) {
 	t.Run("concurrent proposal of the same change_id", func(t *testing.T) {
 		s := newSetup(t, "highbay.controlplane.propose_change")
 		done := s.hold.run(t, func() error {
-			_, err := proposeWithBriefFixture(t, s.cp, alice, &genhighbay.ProposeChangePayload{ChangeID: "chg-race", Prompt: "Request A", Analysis: refundAnalysis("Request A")})
+			_, err := proposeWithBriefFixture(t, s.cp, alice, "Request A", &genhighbay.ProposeChangePayload{ChangeID: "chg-race", Analysis: refundAnalysis("Request A")})
 			return err
 		})
 		winner := mustPropose(t, s.cp, alice, "chg-race", "Request B", refundAnalysis("Request B"))

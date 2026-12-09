@@ -269,9 +269,8 @@ func TestStudioRevisionRetiresPriorCardExamples(t *testing.T) {
 	sysEval.Decisions = []*genhighbay.StudioDecision{}
 	opID := seedStudioRefreshOp(t, cp, "alice@example.com", "op-d1b-empty", "empty-examples", sysEval)
 
-	proposed, err := proposeWithBriefFixture(t, cp, userCtx, &genhighbay.ProposeChangePayload{
+	proposed, err := proposeWithBriefFixture(t, cp, userCtx, "Retire card-level examples into flow examples", &genhighbay.ProposeChangePayload{
 		ChangeID:         "studio-retire",
-		Prompt:           "Retire card-level examples into flow examples",
 		StoryRefreshOpID: &opID,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -320,9 +319,8 @@ func TestLegacyCardStillRequiresAtLeastOneExample(t *testing.T) {
 	cp := newControlPlane(t, Options{})
 	userCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "alice@example.com", Kind: CallerUser})
 
-	_, err := proposeWithBriefFixture(t, cp, userCtx, &genhighbay.ProposeChangePayload{
+	_, err := proposeWithBriefFixture(t, cp, userCtx, "Legacy change without examples", &genhighbay.ProposeChangePayload{
 		ChangeID: "legacy-empty",
-		Prompt:   "Legacy change without examples",
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Legacy summary.",
 			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
@@ -332,9 +330,8 @@ func TestLegacyCardStillRequiresAtLeastOneExample(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "at least one example is required")
 
-	proposed, err := proposeWithBriefFixture(t, cp, userCtx, &genhighbay.ProposeChangePayload{
+	proposed, err := proposeWithBriefFixture(t, cp, userCtx, "Legacy change with one example", &genhighbay.ProposeChangePayload{
 		ChangeID: "legacy-nonempty",
-		Prompt:   "Legacy change with one example",
 		Analysis: studioCP1Analysis(),
 	})
 	require.NoError(t, err)
@@ -435,9 +432,8 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 		return opID
 	}
 	legacyOp := seedLegacyOp("op-trans-legacy-1", "1")
-	legacy, err := proposeWithBriefFixture(t, cp, userCtx, &genhighbay.ProposeChangePayload{
+	legacy, err := proposeWithBriefFixture(t, cp, userCtx, "Transition from legacy to Studio and back", &genhighbay.ProposeChangePayload{
 		ChangeID:         "transition-card",
-		Prompt:           "Transition from legacy to Studio and back",
 		StoryRefreshOpID: &legacyOp,
 		Analysis:         studioCP1Analysis(),
 	})
@@ -586,9 +582,8 @@ func TestStudioExamplesTransitionsAndValidation(t *testing.T) {
 	zeroSvcEval.Decisions = []*genhighbay.StudioDecision{}
 	zeroSvcEval.ServiceContracts = nil
 	zeroSvcOp := seedStudioRefreshOp(t, cp, "alice@example.com", "op-zero-svc", "zero-svc", zeroSvcEval)
-	zeroCard, err := proposeWithBriefFixture(t, cp, userCtx, &genhighbay.ProposeChangePayload{
+	zeroCard, err := proposeWithBriefFixture(t, cp, userCtx, "Story-only draft before declaring Goa services", &genhighbay.ProposeChangePayload{
 		ChangeID:         "zero-svc-studio",
-		Prompt:           "Story-only draft before declaring Goa services",
 		StoryRefreshOpID: &zeroSvcOp,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Frame 1 Story-only draft.",

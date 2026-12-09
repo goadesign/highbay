@@ -1339,9 +1339,8 @@ func confirmStudioChange(
 	guideCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide-1", Kind: CallerGuide})
 	userCtx := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: cp.team.Owner, Kind: CallerUser})
 
-	card, err := proposeWithBriefFixture(t, cp, guideCtx, &genhighbay.ProposeChangePayload{
+	card, err := proposeWithBriefFixture(t, cp, guideCtx, "Build "+changeID, &genhighbay.ProposeChangePayload{
 		ChangeID:         changeID,
-		Prompt:           "Build " + changeID,
 		StoryRefreshOpID: &opID,
 		Analysis:         studioCP1Analysis(),
 	})

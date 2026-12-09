@@ -31,13 +31,13 @@ func saveBriefFixture(t *testing.T, cp *ControlPlane, owner, changeID, words str
 // proposeWithBriefFixture supplies the existing brief assumed by proposal tests,
 // then passes the input unchanged to the real proposal operation.
 func proposeWithBriefFixture(
-	t *testing.T, cp *ControlPlane, ctx context.Context, payload *genhighbay.ProposeChangePayload,
+	t *testing.T, cp *ControlPlane, ctx context.Context, words string, payload *genhighbay.ProposeChangePayload,
 ) (*genhighbay.ChangeCard, error) {
 	t.Helper()
 	principal, signedIn := PrincipalFromContext(ctx)
 	if signedIn && genhighbay.ValidateProposeChangePayloadValue(payload) == nil &&
-		strings.TrimSpace(payload.ChangeID) != "" && strings.TrimSpace(payload.Prompt) != "" {
-		saveBriefFixture(t, cp, principal.ID, payload.ChangeID, payload.Prompt)
+		strings.TrimSpace(payload.ChangeID) != "" {
+		saveBriefFixture(t, cp, principal.ID, payload.ChangeID, words)
 	}
 	return cp.ProposeChange(ctx, payload)
 }

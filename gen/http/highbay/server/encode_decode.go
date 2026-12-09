@@ -2632,10 +2632,6 @@ func DecodeReadCheckOutputRequest(mux goahttp.Muxer, decoder func(*http.Request)
 			}
 			return payload, goa.DecodePayloadError(err.Error())
 		}
-		err = ValidateReadCheckOutputRequestBody(&body)
-		if err != nil {
-			return payload, err
-		}
 		payload = NewReadCheckOutputPayload(&body)
 
 		return payload, nil
@@ -9677,6 +9673,19 @@ func EncodeGetStudioSnapshotError(encoder func(context.Context, http.ResponseWri
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetStudioSnapshotUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
 			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError

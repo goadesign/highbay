@@ -3706,7 +3706,7 @@ paths:
             tags:
                 - highbay
             summary: propose_change highbay
-            description: 'Save the first Checkpoint 1 Change Card for a previously submitted brief, using the caller''s analysis of the request. Highbay checks the analysis''s structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft''s design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.'
+            description: 'Save the first Checkpoint 1 Change Card using the person''s words from the submitted brief and the caller''s analysis. Highbay checks the analysis''s structure and cross-field rules, gives ambiguities the IDs <change_id>-ambiguity-NN and examples the IDs check_01, check_02, ... in list order, binds the card to the authenticated owner, and computes request_revision. With story_refresh_op_id, Highbay saves what that succeeded refresh_story operation evaluated: the draft''s design, Stories, architecture, go.mod and made-from list; it reads no file. A project with a go.mod requires story_refresh_op_id for a new card; with neither a go.mod nor an op_id, the card records no design. An op_id whose refresh read the draft before the user dropped a build is refused with drafted_before_drop. Every card waits for user confirmation, including a card without ambiguities. Highbay runs no model for this step and cannot judge whether the analysis is complete or correct.'
             operationId: highbay#propose_change
             parameters:
                 - name: propose_change_request_body
@@ -3716,7 +3716,6 @@ paths:
                     $ref: '#/definitions/ProposeChangePayload'
                     required:
                         - change_id
-                        - prompt
                         - analysis
             responses:
                 "200":
@@ -3772,7 +3771,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The request could not be accepted: change_id or prompt is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner''s current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.'
+                    description: 'unprocessable: The request could not be accepted: change_id is blank, an ambiguity repeats an option, story_refresh_op_id does not name the owner''s current succeeded refresh_story operation, or the project folder holds a go.mod and story_refresh_op_id is missing. The message says which; nothing was saved.'
                     schema:
                         $ref: '#/definitions/HighbayProposeChangeUnprocessableResponseBody'
                     examples:
@@ -4764,7 +4763,7 @@ paths:
             tags:
                 - highbay
             summary: draft_override highbay
-            description: Apply a Fast Draft Mode prompt override on the live target start_live_target runs, or reject a compiled-rule prompt hack. Highbay changes prompts only in a live target it built and started itself, so a prompt_template override with no live target running is refused with no_live_target. A rejected update leaves the target's text unchanged; update_not_confirmed means the target may or may not have applied it.
+            description: Replace a prompt template on the live target started by start_live_target and return the version that target accepted. A rejected update leaves the target's text unchanged. An update_not_confirmed error means the target may or may not have applied the draft.
             operationId: highbay#draft_override
             parameters:
                 - name: draft_override_request_body
@@ -4773,7 +4772,7 @@ paths:
                   schema:
                     $ref: '#/definitions/DraftOverridePayload'
                     required:
-                        - target_kind
+                        - prompt_id
                         - new_content
             responses:
                 "200":
@@ -4781,8 +4780,7 @@ paths:
                     schema:
                         $ref: '#/definitions/DraftOverrideResult'
                         required:
-                            - applied_in_store
-                            - requires_rebuild
+                            - prompt_version
                             - message
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
@@ -5139,6 +5137,18 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: Reading a request_revision requires a change_id.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetStudioSnapshotUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
                             temporary: false
                             timeout: false
             schemes:
@@ -7426,8 +7436,6 @@ paths:
                   required: true
                   schema:
                     $ref: '#/definitions/ReadCheckOutputPayload'
-                    required:
-                        - op_id
             responses:
                 "200":
                     description: OK response.
@@ -7450,7 +7458,7 @@ paths:
                             temporary: false
                             timeout: false
                 "404":
-                    description: 'not_found: No output exists for this op_id.'
+                    description: 'not_found: No accessible output exists for the selected operation.'
                     schema:
                         $ref: '#/definitions/HighbayReadCheckOutputNotFoundResponseBody'
                     examples:
@@ -7462,7 +7470,7 @@ paths:
                             temporary: false
                             timeout: false
                 "422":
-                    description: 'unprocessable: The cursor is malformed or belongs to another operation.'
+                    description: 'unprocessable: The request does not specify exactly one of op_id or cursor, or the cursor is invalid.'
                     schema:
                         $ref: '#/definitions/HighbayReadCheckOutputUnprocessableResponseBody'
                     examples:
@@ -17419,40 +17427,30 @@ definitions:
         properties:
             new_content:
                 type: string
-                description: Updated prompt template text or rule expression.
-                example: Debitis dolorum.
+                description: Replacement text for the prompt template.
+                example: "\U000E3901"
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
             prompt_id:
                 type: string
-                description: Registered prompt identifier when target_kind is prompt_template.
-                example: Occaecati praesentium fuga nulla explicabo cupiditate.
+                description: Identifier of the registered prompt to update.
+                example: "\U0002606A"
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
             service_key:
                 type: string
-                description: Target service key when multiple services in a multi-binary live target expose prompt endpoints.
+                description: Service that owns the prompt, required when more than one live service registers the same prompt ID.
                 example: b
                 minLength: 1
-            target_kind:
-                type: string
-                description: Override target kind (prompt_template or compiled_rule).
-                example: compiled_rule
-                enum:
-                    - prompt_template
-                    - compiled_rule
         example:
-            new_content: Debitis dolorum.
-            prompt_id: Occaecati praesentium fuga nulla explicabo cupiditate.
+            new_content: "\U000E3901"
+            prompt_id: "\U0002606A"
             service_key: b
-            target_kind: compiled_rule
         required:
-            - target_kind
+            - prompt_id
             - new_content
     DraftOverrideResult:
         title: DraftOverrideResult
         type: object
         properties:
-            applied_in_store:
-                type: boolean
-                description: True when the live target saved the prompt text in its prompt store for 0s reload.
-                example: true
             message:
                 type: string
                 description: Operator-facing status explanation.
@@ -17461,19 +17459,12 @@ definitions:
                 type: string
                 description: Version of the accepted prompt text, as the live target returned it.
                 example: Quasi libero et optio aut iure.
-            requires_rebuild:
-                type: boolean
-                description: True when the change modifies a compiled Go business rule.
-                example: true
-        description: Result of a Checkpoint 3 Fast Draft Mode override request.
+        description: The live target's confirmation that it saved the prompt draft.
         example:
-            applied_in_store: true
             message: Repellat saepe fugit voluptatem harum.
             prompt_version: Quasi libero et optio aut iure.
-            requires_rebuild: true
         required:
-            - applied_in_store
-            - requires_rebuild
+            - prompt_version
             - message
     DraftUpdateResult:
         title: DraftUpdateResult
@@ -24464,6 +24455,49 @@ definitions:
             name: bad_request
             temporary: true
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetStudioSnapshotUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
         required:
             - name
             - id
@@ -39606,10 +39640,6 @@ definitions:
                 type: string
                 description: Server-issued identifier of the submitted brief this proposal addresses.
                 example: Omnis nesciunt vero aut.
-            prompt:
-                type: string
-                description: The user's feature request in their terms, without adding capabilities, devices, or environment assumptions the user did not state.
-                example: Deserunt pariatur distinctio occaecati aliquam.
             story_refresh_op_id:
                 type: string
                 description: 'op_id of a succeeded refresh_story operation whose evaluated draft this card adopts: its design, Stories, architecture, go.mod and made-from list. Required when the project folder holds a go.mod; Highbay reads no file.'
@@ -39669,11 +39699,9 @@ definitions:
                     - "\U000A1062"
                 summary: 9qn
             change_id: Omnis nesciunt vero aut.
-            prompt: Deserunt pariatur distinctio occaecati aliquam.
             story_refresh_op_id: Est debitis enim reiciendis quisquam eos.
         required:
             - change_id
-            - prompt
             - analysis
     ProposedRevision:
         title: ProposedRevision
@@ -42894,17 +42922,15 @@ definitions:
         properties:
             cursor:
                 type: string
-                description: Opaque next_cursor from the previous page; omit for the first page.
+                description: The previous page's next_cursor, for any later page.
                 example: Quo laudantium omnis non quasi iste.
             op_id:
                 type: string
-                description: Operation identifier returned by check_project or update_dependencies.
+                description: Operation identifier from the check result, for the first page.
                 example: Neque rem quaerat asperiores sequi.
         example:
             cursor: Quo laudantium omnis non quasi iste.
             op_id: Neque rem quaerat asperiores sequi.
-        required:
-            - op_id
     RecordDissentResponsePayload:
         title: RecordDissentResponsePayload
         type: object

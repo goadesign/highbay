@@ -223,10 +223,10 @@ func writeCheckpointStatus(w io.Writer, opts controlplane.Options) {
 	fmt.Fprintln(w, "highbay: CP2 (preview_architecture): on")
 	if (opts.Verification != nil || opts.WrittenTestRuns != nil) && opts.Live != nil {
 		root := controlplane.LiveRoot(opts.CardsDir)
-		fmt.Fprintf(w, "highbay: CP3 (draft_override, start_live_target): compiled_rule is on; prompt_template is on once start_live_target runs a candidate commit for a confirmed change_id (live targets in %s)\n", root)
+		fmt.Fprintf(w, "highbay: CP3 (draft_override, start_live_target): prompt drafts are available once start_live_target runs a candidate commit for a confirmed change_id (live targets in %s)\n", root)
 		writeLeftoverLiveDirs(w, root)
 	} else {
-		fmt.Fprintln(w, "highbay: CP3 (draft_override, start_live_target): compiled_rule is on; prompt_template is off"+
+		fmt.Fprintln(w, "highbay: CP3 (draft_override, start_live_target): prompt drafts are unavailable"+
 			" (use highbay verification set, then call start_live_target with the confirmed change_id and a commit; or edit the prompt's source text, commit, and verify the commit)")
 	}
 	switch {
