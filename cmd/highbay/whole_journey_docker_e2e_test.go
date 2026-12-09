@@ -22,6 +22,7 @@ func TestWholeJourneyThroughTheProjectServer(t *testing.T) {
 	}{
 		{"the starter project is committed", j.commitStarter},
 		{"the project server runs its team and opens the user's session", j.serveProject},
+		{"the user passes Discover's baseline check on the committed starter", j.completeBaselineCheck},
 		{"the guide adds a flow, proposes the change and the user confirms it", j.proposeAndConfirm},
 		{"agreeing starts the build and each worker reads its assignment", j.startBuild},
 		{"a report for an earlier revision is refused", j.refuseEarlierReport},

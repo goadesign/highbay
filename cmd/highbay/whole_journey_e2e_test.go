@@ -344,6 +344,8 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 		ConfirmIntentEndpoint:      transport.ConfirmIntent(),
 		AddToBuildEndpoint:         transport.AddToBuild(),
 		GetWorkspaceEndpoint:       transport.GetWorkspace(),
+		WaitForChangesEndpoint:     transport.WaitForChanges(),
+		RunBaselineCheckEndpoint:   transport.RunBaselineCheck(),
 		GetBuildEndpoint:           transport.GetBuild(),
 		DropBuildEndpoint:          transport.DropBuild(),
 		GetTestFindingsEndpoint:    transport.GetTestFindings(),
@@ -359,6 +361,42 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 	var folder string
 	j.guide, folder = j.scriptedAgent(t, "guide")
 	assert.Equal(t, j.dir, folder, "the guide works in the project")
+}
+
+// completeBaselineCheck runs Discover's baseline test check on the committed
+// repository through the user's browser session and waits until it passes so
+// the Architect can open its draft.
+func (j *wholeJourney) completeBaselineCheck(t *testing.T) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), defaultCheckTimeout+3*time.Minute)
+	defer cancel()
+	ws, err := j.user.GetWorkspace(ctx)
+	require.NoError(t, err)
+	require.NotNil(t, ws.Adoption, "an unestablished committed Go repo opens in Discover adoption")
+	require.Equal(t, "run_baseline", ws.Adoption.Next)
+	require.NotNil(t, ws.Adoption.Repository.Commit)
+	require.Equal(t, genhighbay.RepositoryCommit(j.projectCommit), *ws.Adoption.Repository.Commit)
+	started, err := j.user.RunBaselineCheck(ctx, &genhighbay.RunBaselineCheckPayload{
+		Commit: *ws.Adoption.Repository.Commit,
+	})
+	require.NoError(t, err)
+	for {
+		ws, err = j.user.GetWorkspace(ctx)
+		require.NoError(t, err)
+		require.NotNil(t, ws.Adoption)
+		if ws.Adoption.Baseline != nil && ws.Adoption.Baseline.OpID == started.OpID && ws.Adoption.Baseline.State != "running" {
+			msg := ""
+			if ws.Adoption.Baseline.Message != nil {
+				msg = *ws.Adoption.Baseline.Message
+			}
+			require.Equal(t, "passed", ws.Adoption.Baseline.State,
+				"baseline check %s ended in %s: %s", started.OpID, ws.Adoption.Baseline.State, msg)
+			require.Equal(t, "send_request", ws.Adoption.Next)
+			return
+		}
+		_, err = j.user.WaitForChanges(ctx, &genhighbay.WaitForChangesPayload{Since: ws.Version})
+		require.NoError(t, err)
+	}
 }
 
 // proposeAndConfirm has the guide make its draft with a first Story refresh,
