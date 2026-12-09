@@ -455,8 +455,12 @@ export function LiveTeamCard({
       )}
       {heartbeat === undefined && (onOpenChannel === undefined || actionLabel === undefined) ? null : (
         <div className="live-team-foot" data-foot-only={visible.length === 0 || undefined}>
-          {heartbeatActive ? <span className="live-team-pip" aria-hidden="true" /> : null}
-          {heartbeat === undefined ? null : <div className="live-team-status">{heartbeat}</div>}
+          {heartbeat === undefined && !heartbeatActive ? null : (
+            <div className="live-team-status">
+              {heartbeatActive ? <span className="live-team-pip" aria-hidden="true" /> : null}
+              {heartbeat}
+            </div>
+          )}
           {onOpenChannel === undefined || actionLabel === undefined ? null : (
             <div className="workspace-channel-note">
               <LinkButton variant="text" aria-expanded={channelOpen}

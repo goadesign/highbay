@@ -41792,7 +41792,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "404":
-                    description: 'not_found: The supplied change_id does not match any saved Change Card in this project.'
+                    description: 'not_found: The supplied change_id does not match a saved Change Card or brief owned by this caller.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -65844,7 +65844,7 @@ components:
             properties:
                 change_id:
                     type: string
-                    description: Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).
+                    description: Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).
                     example: a
                     minLength: 1
                 headline:

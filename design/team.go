@@ -541,7 +541,7 @@ func teamMethods() {
 		Description("Publish the calling agent's current plain-English work headline and ordered checklist for the browser workspace. Highbay derives the calling role and handle from authentication, validates or derives change_id from the caller's real work, stores the update ephemerally in memory, and clears it automatically once the role goes idle or its build ends.")
 		Tool("report_progress", "Publish your current work headline and ordered checklist (up to 8 steps) so the user sees live progress on the Highbay page without opening your terminal. Send the full updated checklist each time a step starts or finishes. Use detail or next_step when waiting on another check or dependency. Highbay derives your role from authentication and clears the checklist automatically when your turn finishes.")
 		Payload(func() {
-			Attribute("change_id", String, "Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).", func() { MinLength(1) })
+			Attribute("change_id", String, "Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).", func() { MinLength(1) })
 			Attribute("stage", String, "Current high-level work phase.", func() {
 				Enum("discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing")
 			})
@@ -561,7 +561,7 @@ func teamMethods() {
 			Required("stage", "headline")
 		})
 		Result(TeamRoleProgress)
-		Error("not_found", ErrorResult, "The supplied change_id does not match any saved Change Card in this project.")
+		Error("not_found", ErrorResult, "The supplied change_id does not match a saved Change Card or brief owned by this caller.")
 		Error("unprocessable", ErrorResult, "The supplied change_id is not part of this worker's active build.")
 		Error("team_unavailable", ErrorResult, "The project team is not configured to accept agent progress updates.")
 		HTTP(func() {

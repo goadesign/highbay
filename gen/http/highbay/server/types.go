@@ -309,8 +309,9 @@ type DismissTeamNoticeRequestBody struct {
 // ReportProgressRequestBody is the type of the "highbay" service
 // "report_progress" endpoint HTTP request body.
 type ReportProgressRequestBody struct {
-	// Optional saved change identifier this work belongs to. Must identify a real
-	// Change Card (and for build workers, a change included in the active build).
+	// Optional saved change identifier this work belongs to. Must identify a saved
+	// Change Card or brief owned by this caller (and for build workers, a change
+	// included in the active build).
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`

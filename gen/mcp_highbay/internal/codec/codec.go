@@ -21136,8 +21136,9 @@ func ValidateReportProgressPayloadProgressStepTransport(value *ReportProgressPay
 
 // ReportProgressPayloadTransport stores JSON fields until they have been validated.
 type ReportProgressPayloadTransport struct {
-	// Optional saved change identifier this work belongs to. Must identify a real
-	// Change Card (and for build workers, a change included in the active build).
+	// Optional saved change identifier this work belongs to. Must identify a saved
+	// Change Card or brief owned by this caller (and for build workers, a change
+	// included in the active build).
 	ChangeID *string `json:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage *string `json:"stage"`

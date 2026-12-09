@@ -3785,7 +3785,7 @@ automatically once the role goes idle or its build ends.
 
 | Refusal | When |
 | --- | --- |
-| `not_found` (`404`) | The supplied `change_id` does not match any saved Change Card in this project. |
+| `not_found` (`404`) | The supplied `change_id` does not match a saved Change Card or brief owned by this caller. |
 | `unprocessable` (`422`) | The supplied `change_id` is not part of this worker's active build. |
 | `team_unavailable` (`503`) | The project team is not configured to accept agent progress updates. |
 

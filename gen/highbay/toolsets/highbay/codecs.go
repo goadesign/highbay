@@ -23819,7 +23819,7 @@ var reportProgressPayloadFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
 		JSONType:    "string",
-		Description: "Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).",
+		Description: "Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("stage")},
@@ -49350,7 +49350,7 @@ func validateReportProgressPayloadJSONValue(path string, value any, description 
 		case "change_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).",
+				typed[key], "Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).",
 			); err != nil {
 				return err
 			}

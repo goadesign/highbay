@@ -123,6 +123,7 @@ export function BriefView({
   const architectShownInStage = architect !== undefined &&
     stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
   const architectNarrating = architectShownInStage && architect?.progress !== undefined;
+  const readingBrief = !heldByMigration && !canStartSaved && direction === undefined && !architectNarrating && read;
   const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next === "fix_tests")
     : canStartSaved
@@ -135,7 +136,7 @@ export function BriefView({
         ? "What the proposal will cover"
         : architectNarrating
           ? "Designing your request"
-          : read
+          : readingBrief
             ? "Architect is reading your request"
           : delivery?.state === "sending"
             ? "Sending your request to the Architect…"
@@ -163,7 +164,7 @@ export function BriefView({
                           ? "Starting the Architect…"
                           : "Architect is reading your request";
 
-  const visibleActivity = heading === "Architect is reading your request"
+  const visibleActivity = readingBrief
     ? activity.filter((role) => !(role.role === "guide" && role.activity === "Reading the brief"))
     : activity;
   const statusText = visibleActivity.length > 0
@@ -179,7 +180,7 @@ export function BriefView({
           : !read
             ? "Architect is opening your request and inspecting the workspace…"
             : direction === undefined
-              ? "Architect is mapping the outcomes from your request…"
+              ? "Mapping outcomes…"
               : "Architect is drafting the proposal";
 
   function rowNoteFor(subject: string): DesignNoteDraft | null {

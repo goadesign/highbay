@@ -4740,8 +4740,8 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   assert.ok(readingHtml.includes("<h1>Architect is reading your request</h1>"));
   assert.equal(readingHtml.includes("Reading the brief"), false,
     "Discover channel footer must not repeat 'Reading the brief' under 'Architect is reading your request'");
-  assert.ok(readingHtml.includes("Architect is mapping the outcomes from your request"),
-    "Discover channel footer shows the next step instead of repeating reading state");
+  assert.ok(readingHtml.includes('<div class="live-team-status"><span class="live-team-pip" aria-hidden="true"></span><span>Mapping outcomes…</span></div>'),
+    "Discover channel footer keeps the activity dot attached inside .live-team-status with compact 'Mapping outcomes…' copy");
 
   const definingHtml = renderToStaticMarkup(React.createElement(briefMod.BriefView, {
     brief: briefRecord,
