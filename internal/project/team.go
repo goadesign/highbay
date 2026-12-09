@@ -78,7 +78,7 @@ type (
 		PrepareWorkerTrust func(context.Context, []WorkerTrustTarget) error
 		// AgentCommand builds the command line that starts the chosen coding
 		// agent interactively with prompt as its first message.
-		AgentCommand func(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error)
+		AgentCommand func(ctx context.Context, choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error)
 		// AgentEnv is the login environment each agent starts with, so its
 		// client finds the user's sign-in and model provider settings.
 		AgentEnv map[string]string

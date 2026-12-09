@@ -90,7 +90,7 @@ for output do
 	printf '\033]7501;state=working\033\\'
 	printf '%s\n' "$line" > "$output"
 done`
-	server.team.dependencies.AgentCommand = func(*genhighbay.RoleAgentChoice, string) ([]string, error) {
+	server.team.dependencies.AgentCommand = func(context.Context, *genhighbay.RoleAgentChoice, string) ([]string, error) {
 		return []string{"/bin/sh", "-c", receive, "wake-fixture", first, second}, nil
 	}
 	labels := map[string]string{"chorus.swarm": record.Team, "chorus.handle": role.Handle}

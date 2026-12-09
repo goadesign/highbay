@@ -232,12 +232,24 @@ func TestStartAgentsRefusals(t *testing.T) {
 		{
 			name: "the command line cannot be built",
 			arrange: func(_ *testing.T, server *Server, _ *teamFakes) map[string]*genhighbay.RoleAgentChoice {
-				server.team.dependencies.AgentCommand = func(*genhighbay.RoleAgentChoice, string) ([]string, error) {
+				server.team.dependencies.AgentCommand = func(context.Context, *genhighbay.RoleAgentChoice, string) ([]string, error) {
 					return nil, errors.New("unknown client")
 				}
 				return nil
 			},
 			want: "unprocessable",
+		},
+		{
+			name: "the command line probe stops when the server stops",
+			arrange: func(_ *testing.T, server *Server, _ *teamFakes) map[string]*genhighbay.RoleAgentChoice {
+				server.team.dependencies.AgentCommand = func(context.Context, *genhighbay.RoleAgentChoice, string) ([]string, error) {
+					server.team.closed = true
+					return nil, context.Canceled
+				}
+				return nil
+			},
+			want:  "team_unavailable",
+			cause: "stopping",
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {

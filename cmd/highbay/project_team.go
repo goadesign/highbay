@@ -125,7 +125,7 @@ func projectTeamDependencies(ctx context.Context, loginEnv []string) (project.Te
 		InstalledAgents:    commands.installedAgents,
 		DiscoverAgents:     commands.discoverAgents,
 		PrepareWorkerTrust: bindPrepareWorkerTrust(loginEnv),
-		AgentCommand:       agentCommand,
+		AgentCommand:       commands.agentCommand,
 		AgentEnv:           agentEnvironment(loginEnv),
 		Shell:              os.Getenv("SHELL"),
 	}, nil
@@ -148,12 +148,18 @@ func dialTerminals(env []string) func(context.Context) (project.TeamTerminals, e
 	}
 }
 
-// agentCommand builds the command line that starts choice's coding agent
+// buildAgentCommand builds the command line that starts choice's coding agent
 // interactively with prompt as its first message. Each client spells its
 // model, reasoning effort, unattended-permission and first-prompt switches
 // differently; the clients that take the prompt as a plain argument get "--"
-// before it, so a prompt can never be read as a switch.
-func agentCommand(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error) {
+// before it, so a prompt can never be read as a switch. When codexNoDaemon is
+// true, Codex receives --no-daemon so the managed terminal keeps its own
+// HC_TERMINAL_ID and Chorus binding instead of routing MCP calls through a
+// shared user-wide daemon started in another terminal.
+func buildAgentCommand(choice *genhighbay.RoleAgentChoice, prompt string, codexNoDaemon bool) ([]string, error) {
+	if choice == nil {
+		return nil, errors.New("coding agent choice is required")
+	}
 	argv := []string{choice.Program}
 	if choice.Model != nil {
 		argv = append(argv, "--model", *choice.Model)
@@ -167,6 +173,9 @@ func agentCommand(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, 
 			argv = append(argv, "--effort", *choice.Thinking)
 		}
 	case "codex":
+		if codexNoDaemon {
+			argv = append(argv, "--no-daemon")
+		}
 		unattended = "--dangerously-bypass-approvals-and-sandbox"
 		if choice.Thinking != nil {
 			argv = append(argv, "-c", "model_reasoning_effort="+strconv.Quote(*choice.Thinking))
@@ -241,4 +250,25 @@ func takeProviderFamilies() ([]string, error) {
 		}
 	}
 	return original, nil
+}
+
+// agentCommand probes the installed Codex executable for --no-daemon before
+// building the launch command line, keeping each managed terminal isolated
+// from any shared Codex background daemon while supporting older Codex builds
+// that predate the flag. Non-Codex clients run no extra probe.
+func (c teamCommands) agentCommand(
+	ctx context.Context, choice *genhighbay.RoleAgentChoice, prompt string,
+) ([]string, error) {
+	if choice == nil {
+		return nil, errors.New("coding agent choice is required")
+	}
+	codexNoDaemon := false
+	if choice.Client == "codex" {
+		help, err := c.readAgentHelp(ctx, "codex", choice.Program, "--help")
+		if err != nil {
+			return nil, err
+		}
+		codexNoDaemon = helpContains(help, "--no-daemon")
+	}
+	return buildAgentCommand(choice, prompt, codexNoDaemon)
 }

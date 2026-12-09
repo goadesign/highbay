@@ -70,7 +70,7 @@ func fixtureTeam(lifetime context.Context) project.TeamDependencies {
 		},
 		InstalledAgents: agents,
 		DiscoverAgents:  agents,
-		AgentCommand: func(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error) {
+		AgentCommand: func(_ context.Context, choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error) {
 			return []string{choice.Program, "--", prompt}, nil
 		},
 	}
@@ -187,26 +187,37 @@ func (fixtureChorus) PostMessage(_ context.Context, p *genchorus.PostMessagePayl
 }
 
 // TestAgentCommand checks the command line built for each supported coding
-// agent: where its model, reasoning effort and unattended-permission switches
-// go, and how its first message is passed.
+// agent: where its model, reasoning effort, daemon-isolation and
+// unattended-permission switches go, and how its first message is passed.
 func TestAgentCommand(t *testing.T) {
 	model, effort := "big-model", "high"
 	for _, test := range []struct {
-		name   string
-		choice genhighbay.RoleAgentChoice
-		want   []string
+		name          string
+		choice        genhighbay.RoleAgentChoice
+		codexNoDaemon bool
+		want          []string
 	}{
 		{name: "claude, plain", choice: genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}, want: []string{"/bin/claude", "--", "first message"}},
 		{
-			name:   "claude, every option",
-			choice: genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude", Model: &model, Thinking: &effort, Yolo: true},
-			want:   []string{"/bin/claude", "--model", "big-model", "--effort", "high", "--dangerously-skip-permissions", "--", "first message"},
+			name:          "claude, every option ignores codexNoDaemon",
+			choice:        genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude", Model: &model, Thinking: &effort, Yolo: true},
+			codexNoDaemon: true,
+			want:          []string{"/bin/claude", "--model", "big-model", "--effort", "high", "--dangerously-skip-permissions", "--", "first message"},
 		},
 		{
-			name:   "codex, every option",
+			name:   "codex, every option without --no-daemon",
 			choice: genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex", Model: &model, Thinking: &effort, Yolo: true},
 			want: []string{
 				"/bin/codex", "--model", "big-model", "-c", `model_reasoning_effort="high"`,
+				"--dangerously-bypass-approvals-and-sandbox", "--", "first message",
+			},
+		},
+		{
+			name:          "codex, every option with --no-daemon",
+			choice:        genhighbay.RoleAgentChoice{Client: "codex", Program: "/bin/codex", Model: &model, Thinking: &effort, Yolo: true},
+			codexNoDaemon: true,
+			want: []string{
+				"/bin/codex", "--model", "big-model", "--no-daemon", "-c", `model_reasoning_effort="high"`,
 				"--dangerously-bypass-approvals-and-sandbox", "--", "first message",
 			},
 		},
@@ -232,30 +243,94 @@ func TestAgentCommand(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := agentCommand(&test.choice, "first message")
+			got, err := buildAgentCommand(&test.choice, "first message", test.codexNoDaemon)
 			require.NoError(t, err)
 			assert.Equal(t, test.want, got)
 		})
 	}
 
 	t.Run("a first message that looks like a switch stays a message", func(t *testing.T) {
-		got, err := agentCommand(&genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}, "--dangerously-skip-permissions")
+		got, err := buildAgentCommand(&genhighbay.RoleAgentChoice{Client: "claude", Program: "/bin/claude"}, "--dangerously-skip-permissions", false)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"/bin/claude", "--", "--dangerously-skip-permissions"}, got)
 	})
 
 	for _, test := range []struct {
 		name   string
-		choice genhighbay.RoleAgentChoice
+		choice *genhighbay.RoleAgentChoice
 	}{
-		{name: "a client this version does not know", choice: genhighbay.RoleAgentChoice{Client: "other", Program: "/bin/other"}},
-		{name: "unattended mode for a client without one", choice: genhighbay.RoleAgentChoice{Client: "opencode", Program: "/bin/opencode", Yolo: true}},
+		{name: "nil choice", choice: nil},
+		{name: "a client this version does not know", choice: &genhighbay.RoleAgentChoice{Client: "other", Program: "/bin/other"}},
+		{name: "unattended mode for a client without one", choice: &genhighbay.RoleAgentChoice{Client: "opencode", Program: "/bin/opencode", Yolo: true}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			_, err := agentCommand(&test.choice, "first message")
+			_, err := buildAgentCommand(test.choice, "first message", false)
 			assert.Error(t, err)
 		})
 	}
+}
+
+// TestTeamCommandsAgentCommand checks that managed Codex launches pass
+// --no-daemon when the installed Codex executable advertises it, omit the flag
+// for older Codex builds, never probe non-Codex clients, and refuse a broken
+// Codex help probe instead of silently falling back into a shared daemon.
+func TestTeamCommandsAgentCommand(t *testing.T) {
+	t.Run("codex with --no-daemon passes it", func(t *testing.T) {
+		var probed []string
+		commands := teamCommands{
+			run: func(_ context.Context, _ []string, _, program string, args ...string) ([]byte, error) {
+				probed = append([]string{program}, args...)
+				return []byte("Usage: codex [OPTIONS]\n  --no-daemon  Run without the shared background server\n"), nil
+			},
+		}
+		got, err := commands.agentCommand(t.Context(), &genhighbay.RoleAgentChoice{
+			Client: "codex", Program: "/opt/bin/codex", Yolo: true,
+		}, "hello")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"/opt/bin/codex", "--help"}, probed)
+		assert.Equal(t, []string{"/opt/bin/codex", "--no-daemon", "--dangerously-bypass-approvals-and-sandbox", "--", "hello"}, got)
+	})
+
+	t.Run("older codex without --no-daemon omits it", func(t *testing.T) {
+		commands := teamCommands{
+			run: func(_ context.Context, _ []string, _, _ string, _ ...string) ([]byte, error) {
+				return []byte("Usage: codex [OPTIONS]\n  --model <MODEL>\n"), nil
+			},
+		}
+		got, err := commands.agentCommand(t.Context(), &genhighbay.RoleAgentChoice{
+			Client: "codex", Program: "/opt/bin/codex",
+		}, "hello")
+		require.NoError(t, err)
+		assert.Equal(t, []string{"/opt/bin/codex", "--", "hello"}, got)
+	})
+
+	t.Run("codex help failure refuses instead of sharing daemon", func(t *testing.T) {
+		commands := teamCommands{
+			run: func(_ context.Context, _ []string, _, _ string, _ ...string) ([]byte, error) {
+				return nil, errors.New("codex exited 2")
+			},
+		}
+		_, err := commands.agentCommand(t.Context(), &genhighbay.RoleAgentChoice{
+			Client: "codex", Program: "/opt/bin/codex",
+		}, "hello")
+		require.Error(t, err)
+	})
+
+	t.Run("non-codex client skips help probe", func(t *testing.T) {
+		probed := false
+		commands := teamCommands{
+			run: func(_ context.Context, _ []string, _, _ string, _ ...string) ([]byte, error) {
+				probed = true
+				return nil, errors.New("unexpected probe")
+			},
+		}
+		got, err := commands.agentCommand(t.Context(), &genhighbay.RoleAgentChoice{
+			Client: "claude", Program: "/opt/bin/claude", Yolo: true,
+		}, "hello")
+		require.NoError(t, err)
+		assert.False(t, probed)
+		assert.Equal(t, []string{"/opt/bin/claude", "--dangerously-skip-permissions", "--", "hello"}, got)
+	})
 }
 
 // TestAgentEnvironment checks which of the server's login variables an agent

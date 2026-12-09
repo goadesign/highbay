@@ -154,7 +154,7 @@ func fixtureTeam(lifetime context.Context) (*teamFakes, TeamDependencies) {
 			fakes.trust = append(fakes.trust, targets...)
 			return fakes.trustErr
 		},
-		AgentCommand: func(choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error) {
+		AgentCommand: func(_ context.Context, choice *genhighbay.RoleAgentChoice, prompt string) ([]string, error) {
 			return []string{choice.Program, "--", prompt}, nil
 		},
 		AgentEnv: map[string]string{"LOGIN": "yes"},

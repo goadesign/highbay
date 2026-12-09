@@ -557,8 +557,11 @@ func (s *Server) startRole(
 	if err := s.replaceWorkerTerminals(ctx, client, role, ""); err != nil {
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
-	argv, err := s.team.dependencies.AgentCommand(choice, roleFirstMessage(role, record.Team))
+	argv, err := s.team.dependencies.AgentCommand(ctx, choice, roleFirstMessage(role, record.Team))
 	if err != nil {
+		if ctx.Err() != nil || s.team.closed {
+			return userTeamError(teamUnavailable(ctx, "agent_command", "stopping"))
+		}
 		return invalidWorkerChoice()
 	}
 	labels := roleLabels(record, role)
