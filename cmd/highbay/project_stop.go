@@ -62,7 +62,7 @@ func (runtime projectRuntime) stopProject(ctx context.Context, state *project.St
 			return err
 		}
 	}
-	ended, err := runtime.stopProjectAgents(ctx, state)
+	ended, err := stopProjectAgents(ctx, state, runtime.stopHerdr, removeHighbayTerminal)
 	if err != nil {
 		return fmt.Errorf("finish stopping the project's managed agents: %w", err)
 	}
@@ -73,12 +73,12 @@ func (runtime projectRuntime) stopProject(ctx context.Context, state *project.St
 	} else {
 		report.WriteString("Highbay stopped.")
 	}
-	switch ended {
+	switch len(ended) {
 	case 0:
 	case 1:
 		report.WriteString(" Ended 1 agent.")
 	default:
-		fmt.Fprintf(&report, " Ended %d agents.", ended)
+		fmt.Fprintf(&report, " Ended %d agents.", len(ended))
 	}
 	if changeTitle != "" {
 		fmt.Fprintf(&report, "\nCurrent change %q.", changeTitle)
@@ -123,6 +123,12 @@ func stopProjectServer(ctx context.Context, state *project.State, client *genpro
 	if err := client.Stop(ctx); err != nil {
 		return err
 	}
+	return waitForProjectStop(ctx, state)
+}
+
+// waitForProjectStop waits for ordered shutdown to release the writer lock.
+// The caller holds the start lock so a normal launch cannot replace the owner.
+func waitForProjectStop(ctx context.Context, state *project.State) error {
 	for {
 		held, err := controlplane.CardStoreInUse(state.CardsDir())
 		if err != nil {
@@ -155,11 +161,15 @@ func dialHerdrForProjectStop(ctx context.Context) (herdrDownClient, error) {
 	return client, nil
 }
 
-// stopProjectAgents ends only the project's Highbay-launched local agents.
-// The caller holds the project's start lock until the command returns.
-func (runtime projectRuntime) stopProjectAgents(ctx context.Context, state *project.State) (ended int, err error) {
+// stopProjectAgents applies its removal rule only to the project's
+// Highbay-launched local terminals. The caller holds the project's start lock.
+func stopProjectAgents(
+	ctx context.Context, state *project.State,
+	dial func(context.Context) (herdrDownClient, error),
+	remove func(context.Context, herdrDownClient, hc.Terminal) (bool, error),
+) (ended []hc.Terminal, err error) {
 	idle, err := controlplane.WithIdleCardStore(state.CardsDir(), func() (err error) {
-		client, err := runtime.stopHerdr(ctx)
+		client, err := dial(ctx)
 		if err != nil || client == nil {
 			return err
 		}
@@ -174,9 +184,9 @@ func (runtime projectRuntime) stopProjectAgents(ctx context.Context, state *proj
 			if !isLocalHerdrTerminal(term.Address) || managedAgentProject(term) != state.Record.ID {
 				continue
 			}
-			stopped, err := removeHighbayTerminal(ctx, client, term)
+			stopped, err := remove(ctx, client, term)
 			if stopped {
-				ended++
+				ended = append(ended, term)
 			}
 			if err != nil {
 				return err

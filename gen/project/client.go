@@ -20,6 +20,7 @@ type Client struct {
 	AttachGuideEndpoint         goa.Endpoint
 	StatusEndpoint              goa.Endpoint
 	StopEndpoint                goa.Endpoint
+	StopForUpgradeEndpoint      goa.Endpoint
 	BrowserLinkEndpoint         goa.Endpoint
 	ExchangeBrowserLinkEndpoint goa.Endpoint
 	GetBrowserSessionEndpoint   goa.Endpoint
@@ -28,13 +29,14 @@ type Client struct {
 }
 
 // NewClient initializes a "project" service client given the endpoints.
-func NewClient(identity, ensureTeam, attachGuide, status, stop, browserLink, exchangeBrowserLink, getBrowserSession, getUpdateStatus, applyUpdate goa.Endpoint) *Client {
+func NewClient(identity, ensureTeam, attachGuide, status, stop, stopForUpgrade, browserLink, exchangeBrowserLink, getBrowserSession, getUpdateStatus, applyUpdate goa.Endpoint) *Client {
 	return &Client{
 		IdentityEndpoint:            identity,
 		EnsureTeamEndpoint:          ensureTeam,
 		AttachGuideEndpoint:         attachGuide,
 		StatusEndpoint:              status,
 		StopEndpoint:                stop,
+		StopForUpgradeEndpoint:      stopForUpgrade,
 		BrowserLinkEndpoint:         browserLink,
 		ExchangeBrowserLinkEndpoint: exchangeBrowserLink,
 		GetBrowserSessionEndpoint:   getBrowserSession,
@@ -107,6 +109,18 @@ func (c *Client) Status(ctx context.Context) (res *ProjectStatus, err error) {
 //   - error: internal error
 func (c *Client) Stop(ctx context.Context) (err error) {
 	_, err = c.StopEndpoint(ctx, nil)
+	return
+}
+
+// StopForUpgrade calls the "stop_for_upgrade" endpoint of the "project"
+// service.
+// StopForUpgrade may return the following errors:
+//   - "upgrade_blocked" (type *UpgradeStopRefusal): The server cannot accept a conditional stop and continues serving.
+//   - "forbidden" (type *goa.ServiceError): The trusted credential or browser session cannot perform this operation.
+//   - "unprocessable" (type *goa.ServiceError): The requested credential exchange does not exist or is invalid.
+//   - error: internal error
+func (c *Client) StopForUpgrade(ctx context.Context, p *StopForUpgradePayload) (err error) {
+	_, err = c.StopForUpgradeEndpoint(ctx, p)
 	return
 }
 

@@ -271,7 +271,7 @@ func bindStdioGuide(
 	if err != nil {
 		return nil, err
 	}
-	management, created, err := runtime.attachProject(ctx, state)
+	management, created, err := runtime.attachProject(ctx, state, nil)
 	if created {
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
 	}

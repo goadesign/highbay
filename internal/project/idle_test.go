@@ -6,12 +6,15 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
 
+	genhighbayserver "github.com/goadesign/highbay/gen/http/highbay/server"
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/hc"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -44,7 +47,7 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 		}))
 		probing, releaseProbe := make(chan struct{}), make(chan struct{})
 		const window = time.Minute
-		go server.StopWhenIdle(ctx, window, func(ctx context.Context, decide func() bool) (bool, error) {
+		server.BindShutdownWork(func(ctx context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
 			select {
 			case <-probing:
 			default:
@@ -52,11 +55,12 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 				select {
 				case <-releaseProbe:
 				case <-ctx.Done():
-					return false, ctx.Err()
+					return false, controlplane.NoProjectWork, ctx.Err()
 				}
 			}
-			return decide(), nil
+			return decide(), controlplane.NoProjectWork, nil
 		})
+		go server.StopWhenIdle(ctx, window)
 
 		// Admit the request while the first idle check is reading its work owners.
 		time.Sleep(window)
@@ -91,6 +95,63 @@ func TestIdleStopWaitsForAuthenticatedRequests(t *testing.T) {
 	})
 }
 
+// TestVisibleWorkspaceWaitDefersIdleStop keeps a real authenticated workspace
+// wait open across the quiet window. The same wait can end during an upgrade.
+func TestVisibleWorkspaceWaitDefersIdleStop(t *testing.T) {
+	state := testState(t)
+	synctest.Test(t, func(t *testing.T) {
+		ctx, stop := context.WithCancel(t.Context())
+		defer stop()
+		server, err := NewServer(state, stop, fixtureTeamDependencies(state))
+		require.NoError(t, err)
+		server.team.observed.applyTerminals(hc.Snapshot{}, state.Record.ID)
+		server.sessions["workspace-session"] = "user-test"
+		server.BindShutdownWork(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
+			return decide(), controlplane.NoProjectWork, nil
+		})
+		const window = time.Minute
+		go server.StopWhenIdle(ctx, window)
+
+		following, finished := make(chan struct{}), make(chan struct{})
+		waitResponse := httptest.NewRecorder()
+		handler := server.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, err := server.Authenticate(r); err != nil {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			close(following)
+			<-ctx.Done()
+			w.WriteHeader(http.StatusOK)
+		}))
+		waitRequest := httptest.NewRequest(http.MethodGet, state.Origin()+genhighbayserver.WaitForChangesHighbayPath()+"?since=current", nil)
+		waitRequest.Header.Set("Authorization", "Bearer workspace-session")
+		waitRequest.Header.Set("Sec-Fetch-Site", "same-origin")
+		go func() {
+			defer close(finished)
+			handler.ServeHTTP(waitResponse, waitRequest)
+		}()
+		select {
+		case <-following:
+		case <-finished:
+			t.Fatalf("workspace wait did not reach the authenticated handler (HTTP %d)", waitResponse.Code)
+		}
+		time.Sleep(window + idleWorkRecheck)
+		synctest.Wait()
+		require.NoError(t, ctx.Err(), "the visible workspace keeps Highbay open")
+
+		upgrade := httptest.NewRequest(http.MethodPost, state.Origin()+genprojectserver.StopForUpgradeProjectPath(),
+			strings.NewReader(`{"build":"`+server.build+`"}`))
+		upgrade.Header.Set("Authorization", "Bearer "+server.management)
+		upgrade.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, upgrade)
+		require.Equal(t, http.StatusAccepted, response.Code, "%s", response.Body.String())
+		<-finished
+		assert.Equal(t, http.StatusOK, waitResponse.Code)
+		assert.ErrorIs(t, ctx.Err(), context.Canceled)
+	})
+}
+
 // TestIdleStopWaitsForManagedTerminals protects unknown observations and
 // running managed agents while allowing idle shells and attached sessions.
 func TestIdleStopWaitsForManagedTerminals(t *testing.T) {
@@ -101,9 +162,10 @@ func TestIdleStopWaitsForManagedTerminals(t *testing.T) {
 		server, err := NewServer(state, stop, fixtureTeamDependencies(state))
 		require.NoError(t, err)
 		const window = time.Minute
-		go server.StopWhenIdle(ctx, window, func(_ context.Context, decide func() bool) (bool, error) {
-			return decide(), nil
+		server.BindShutdownWork(func(_ context.Context, decide func() bool) (bool, controlplane.ProjectWork, error) {
+			return decide(), controlplane.NoProjectWork, nil
 		})
+		go server.StopWhenIdle(ctx, window)
 		time.Sleep(window + idleWorkRecheck)
 		synctest.Wait()
 		require.NoError(t, ctx.Err(), "a disconnected terminal subscription keeps the server alive")

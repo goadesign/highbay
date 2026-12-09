@@ -149,6 +149,15 @@ wakes the Architect after the control plane accepts a brief. A coding
 session can also start the server and attach as the Architect on its
 first Highbay call.
 
+When the interactive command meets a different running build, it asks that
+server to accept a conditional stop for its reported build digest. The project
+server checks request and agent activity while the control plane holds its
+owned-work gate, which also guards automatic idle shutdown. A browser's wait
+for workspace changes can end when an upgrade stops the server. After the
+writer lock is free, the launcher rechecks managed terminal activity before closing
+idle terminals and starts the requested build with the project's saved state.
+See [starting and stopping a project](REFERENCE.md#highbay-and-highbay-stop).
+
 The project's team has four roles. Each name below is followed by the role's
 name on the wire, which tool policies and records use:
 

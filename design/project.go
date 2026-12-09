@@ -113,6 +113,20 @@ var TeamUnavailable = Type("TeamUnavailable", func() {
 	Required("name", "cause")
 })
 
+// UpgradeStopRefusal explains why the running server cannot accept an upgrade stop.
+var UpgradeStopRefusal = Type("UpgradeStopRefusal", func() {
+	Description("The running project server's reason for declining an automatic upgrade stop.")
+	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
+	Attribute("cause", String, "The operation or observation that prevents the server from stopping.", func() {
+		Enum(
+			"build_changed", "requests_active", "team_active", "agent_active", "agent_state_unknown",
+			"check", "build_preparation", "story_refresh", "test_report", "initialization",
+			"live_target", "verification", "work_state_unknown",
+		)
+	})
+	Required("name", "cause")
+})
+
 var _ = Service("project", func() {
 	Description("Owns one local project's server identity, agent credentials, self-update lifecycle, and origin-scoped browser session. Management credentials last for one listening server and never authorize application decisions; besides this service, they may only hand over the model provider request settings of the shell running highbay (the highbay service's hand_over_model_settings). This service is not exposed as agent tools.")
 	Error("forbidden", ErrorResult, "The trusted credential or browser session cannot perform this operation.")
@@ -163,6 +177,21 @@ var _ = Service("project", func() {
 	Method("stop", func() {
 		Description("The CLI requests ordered server shutdown. Before its listener closes, the server revokes management access and withdraws its running record; an authorized stop response can finish.")
 		HTTP(func() { POST("/stop"); Response(StatusAccepted) })
+	})
+	Method("stop_for_upgrade", func() {
+		Description("An interactive launcher asks the answering project server to stop before starting a different Highbay build. The server accepts only for the observed build and while no owned operation, request that must finish, or managed agent needs to keep running.")
+		Payload(func() {
+			Attribute("build", String, "Executable digest reported by the running server's identity.", func() {
+				Pattern("^[0-9a-f]{64}$")
+			})
+			Required("build")
+		})
+		Error("upgrade_blocked", UpgradeStopRefusal, "The server cannot accept a conditional stop and continues serving.")
+		HTTP(func() {
+			POST("/stop-for-upgrade")
+			Response(StatusAccepted)
+			Response("upgrade_blocked", StatusConflict)
+		})
 	})
 	Method("browser_link", func() {
 		Description("The CLI mints a short-lived single-use browser link. The URL is the only credential allowed in a browser-launch command line.")

@@ -149,7 +149,7 @@ exit 37
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	_, _, err = runtime.attachProject(ctx, state)
+	_, _, err = runtime.attachProject(ctx, state, nil)
 	require.ErrorContains(t, err, "the project server stopped while starting")
 	assert.ErrorContains(t, err, "stdin reached EOF")
 	assert.ErrorContains(t, err, "configuration could not load")

@@ -24,7 +24,7 @@ import (
 //	command (subcommand1|subcommand2|...)
 func UsageCommands() []string {
 	return []string{
-		"project (identity|ensure-team|attach-guide|status|stop|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
+		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
 		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
@@ -79,6 +79,9 @@ func ParseEndpoint(
 		projectStatusFlags = flag.NewFlagSet("status", flag.ExitOnError)
 
 		projectStopFlags = flag.NewFlagSet("stop", flag.ExitOnError)
+
+		projectStopForUpgradeFlags    = flag.NewFlagSet("stop-for-upgrade", flag.ExitOnError)
+		projectStopForUpgradeBodyFlag = new(cliStringFlag)
 
 		projectBrowserLinkFlags = flag.NewFlagSet("browser-link", flag.ExitOnError)
 
@@ -447,6 +450,7 @@ func ParseEndpoint(
 		highbayReportDesignUpdateAttentionUpdateIDFlag = new(cliStringFlag)
 	)
 	projectAttachGuideFlags.Var(projectAttachGuideBodyFlag, "body", "")
+	projectStopForUpgradeFlags.Var(projectStopForUpgradeBodyFlag, "body", "")
 	projectExchangeBrowserLinkFlags.Var(projectExchangeBrowserLinkBodyFlag, "body", "")
 	projectApplyUpdateFlags.Var(projectApplyUpdateBodyFlag, "body", "")
 	highbayProposeChangeFlags.Var(highbayProposeChangeBodyFlag, "body", "")
@@ -581,6 +585,7 @@ func ParseEndpoint(
 	projectAttachGuideFlags.Usage = projectAttachGuideUsage
 	projectStatusFlags.Usage = projectStatusUsage
 	projectStopFlags.Usage = projectStopUsage
+	projectStopForUpgradeFlags.Usage = projectStopForUpgradeUsage
 	projectBrowserLinkFlags.Usage = projectBrowserLinkUsage
 	projectExchangeBrowserLinkFlags.Usage = projectExchangeBrowserLinkUsage
 	projectGetBrowserSessionFlags.Usage = projectGetBrowserSessionUsage
@@ -750,6 +755,9 @@ func ParseEndpoint(
 
 			case "stop":
 				epf = projectStopFlags
+
+			case "stop-for-upgrade":
+				epf = projectStopForUpgradeFlags
 
 			case "browser-link":
 				epf = projectBrowserLinkFlags
@@ -1139,6 +1147,9 @@ func ParseEndpoint(
 				endpoint = c.Status()
 			case "stop":
 				endpoint = c.Stop()
+			case "stop-for-upgrade":
+				endpoint = c.StopForUpgrade()
+				data, err = projectc.BuildStopForUpgradePayload(projectStopForUpgradeBodyFlag.value)
 			case "browser-link":
 				endpoint = c.BrowserLink()
 			case "exchange-browser-link":
@@ -1486,6 +1497,7 @@ func projectUsage() {
 	fmt.Fprintln(os.Stderr, `    attach-guide: Attach the invoking coding agent session as this project's guide. When the invoking session runs inside a live herdr-core (hc) terminal in the project folder, Highbay labels that terminal for team supervision and Chorus turn-boundary wakes; external IDE sessions register without a managed terminal.`)
 	fmt.Fprintln(os.Stderr, `    status: Read existing project, saved change stage, and observed role state. Creates nothing and starts no agent. Merge status uses the build owner's read-only Git checks, including a manual merge into the project branch.`)
 	fmt.Fprintln(os.Stderr, `    stop: The CLI requests ordered server shutdown. Before its listener closes, the server revokes management access and withdraws its running record; an authorized stop response can finish.`)
+	fmt.Fprintln(os.Stderr, `    stop-for-upgrade: An interactive launcher asks the answering project server to stop before starting a different Highbay build. The server accepts only for the observed build and while no owned operation, request that must finish, or managed agent needs to keep running.`)
 	fmt.Fprintln(os.Stderr, `    browser-link: The CLI mints a short-lived single-use browser link. The URL is the only credential allowed in a browser-launch command line.`)
 	fmt.Fprintln(os.Stderr, `    exchange-browser-link: The browser exchanges a single-use launch link once for an origin-scoped Bearer session credential and project folder name.`)
 	fmt.Fprintln(os.Stderr, `    get-browser-session: Validate an existing origin-scoped Bearer browser session credential across page reloads and sibling tabs and return its project folder name, server version, and UI bundle digest.`)
@@ -1575,6 +1587,24 @@ func projectStopUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project stop")
+}
+
+func projectStopForUpgradeUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] project stop-for-upgrade", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `An interactive launcher asks the answering project server to stop before starting a different Highbay build. The server accepts only for the observed build and while no owned operation, request that must finish, or managed agent needs to keep running.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "project stop-for-upgrade --body '{\n      \"build\": \"f6f1cee8fbacd2408e0b4812b0f3bb0803b0451ae104890a868e885e139a4a18\"\n   }'")
 }
 
 func projectBrowserLinkUsage() {

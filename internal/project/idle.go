@@ -15,8 +15,10 @@ type (
 	idleActivity struct {
 		// lastRequest is when the most recent authenticated request started or finished.
 		lastRequest time.Time
-		// active counts authenticated handlers that have not yet returned.
+		// active counts authenticated handlers other than workspace waits.
 		active int
+		// following counts the browser's cancellable waits for workspace changes.
+		following int
 		// stopping refuses new requests after the idle decision commits.
 		stopping bool
 	}
@@ -24,7 +26,8 @@ type (
 	// requestActivity is shared by authentication and the enclosing HTTP handler.
 	// Only that handler and the authentication it calls use this request's flag.
 	requestActivity struct {
-		admitted bool
+		admitted  bool
+		following bool
 	}
 
 	// requestActivityKey carries the HTTP request's lifetime to its authenticator.
@@ -37,11 +40,7 @@ const idleWorkRecheck = 15 * time.Second
 // StopWhenIdle watches the server until ctx ends or it can ask the owner to
 // stop. A request admitted while the work owners are checked invalidates the
 // decision. An unknown or busy owner leaves the server running.
-func (s *Server) StopWhenIdle(
-	ctx context.Context,
-	window time.Duration,
-	stopWhileIdle func(context.Context, func() bool) (bool, error),
-) {
+func (s *Server) StopWhenIdle(ctx context.Context, window time.Duration) {
 	s.mu.Lock()
 	s.idle.lastRequest = s.now()
 	s.mu.Unlock()
@@ -55,7 +54,7 @@ func (s *Server) StopWhenIdle(
 		}
 		wait := s.idleDelay(window)
 		if wait <= 0 {
-			if s.checkIdle(ctx, window, stopWhileIdle) {
+			if s.checkIdle(ctx, window) {
 				return
 			}
 			wait = min(window, idleWorkRecheck)
@@ -66,18 +65,14 @@ func (s *Server) StopWhenIdle(
 
 // checkIdle reads the busy owners first, then commits the stop under the same
 // lock that admits an authenticated request.
-func (s *Server) checkIdle(
-	ctx context.Context,
-	window time.Duration,
-	stopWhileIdle func(context.Context, func() bool) (bool, error),
-) bool {
+func (s *Server) checkIdle(ctx context.Context, window time.Duration) bool {
 	if !s.team.TryLock() {
 		return false
 	}
 	defer s.team.Unlock()
 	ctx, span := otel.Tracer("highbay/project").Start(ctx, "highbay.project.check_idle")
 	defer span.End()
-	stopped, err := stopWhileIdle(ctx, func() bool { return s.commitIdleStop(ctx, window) })
+	stopped, _, err := s.stopWhileIdle(ctx, func() bool { return s.commitIdleStop(ctx, window) })
 	if err != nil {
 		if ctx.Err() == nil {
 			span.RecordError(err)
@@ -102,7 +97,7 @@ func (s *Server) commitIdleStop(ctx context.Context, window time.Duration) bool 
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.idle.active > 0 || s.now().Sub(s.idle.lastRequest) < window || ctx.Err() != nil {
+	if s.idle.active+s.idle.following > 0 || s.now().Sub(s.idle.lastRequest) < window || ctx.Err() != nil {
 		return false
 	}
 	s.idle.stopping = true
@@ -114,7 +109,7 @@ func (s *Server) commitIdleStop(ctx context.Context, window time.Duration) bool 
 func (s *Server) idleDelay(window time.Duration) time.Duration {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.idle.active > 0 {
+	if s.idle.active+s.idle.following > 0 {
 		return min(window, idleWorkRecheck)
 	}
 	return window - s.now().Sub(s.idle.lastRequest)
@@ -129,7 +124,11 @@ func (s *Server) admitRequestLocked(ctx context.Context) bool {
 	activity, ok := ctx.Value(requestActivityKey{}).(*requestActivity)
 	if ok && !activity.admitted {
 		activity.admitted = true
-		s.idle.active++
+		if activity.following {
+			s.idle.following++
+		} else {
+			s.idle.active++
+		}
 		s.idle.lastRequest = s.now()
 	}
 	return true
@@ -142,7 +141,11 @@ func (s *Server) finishRequest(activity *requestActivity) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.idle.active--
+	if activity.following {
+		s.idle.following--
+	} else {
+		s.idle.active--
+	}
 	s.idle.lastRequest = s.now()
 }
 

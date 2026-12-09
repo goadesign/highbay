@@ -20,6 +20,7 @@ type Endpoints struct {
 	AttachGuide         goa.Endpoint
 	Status              goa.Endpoint
 	Stop                goa.Endpoint
+	StopForUpgrade      goa.Endpoint
 	BrowserLink         goa.Endpoint
 	ExchangeBrowserLink goa.Endpoint
 	GetBrowserSession   goa.Endpoint
@@ -35,6 +36,7 @@ func NewEndpoints(s Service) *Endpoints {
 		AttachGuide:         NewAttachGuideEndpoint(s),
 		Status:              NewStatusEndpoint(s),
 		Stop:                NewStopEndpoint(s),
+		StopForUpgrade:      NewStopForUpgradeEndpoint(s),
 		BrowserLink:         NewBrowserLinkEndpoint(s),
 		ExchangeBrowserLink: NewExchangeBrowserLinkEndpoint(s),
 		GetBrowserSession:   NewGetBrowserSessionEndpoint(s),
@@ -50,6 +52,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.AttachGuide = m(e.AttachGuide)
 	e.Status = m(e.Status)
 	e.Stop = m(e.Stop)
+	e.StopForUpgrade = m(e.StopForUpgrade)
 	e.BrowserLink = m(e.BrowserLink)
 	e.ExchangeBrowserLink = m(e.ExchangeBrowserLink)
 	e.GetBrowserSession = m(e.GetBrowserSession)
@@ -95,6 +98,15 @@ func NewStatusEndpoint(s Service) goa.Endpoint {
 func NewStopEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		return nil, s.Stop(ctx)
+	}
+}
+
+// NewStopForUpgradeEndpoint returns an endpoint function that calls the method
+// "stop_for_upgrade" of service "project".
+func NewStopForUpgradeEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*StopForUpgradePayload)
+		return nil, s.StopForUpgrade(ctx, p)
 	}
 }
 

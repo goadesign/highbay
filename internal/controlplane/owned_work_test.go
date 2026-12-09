@@ -17,29 +17,34 @@ func TestStopWhileIdle(t *testing.T) {
 	t.Parallel()
 	cases := []struct {
 		name   string
+		work   ProjectWork
 		occupy func(*testing.T, *ControlPlane)
 	}{
 		{name: "idle"},
-		{name: "check", occupy: func(t *testing.T, cp *ControlPlane) {
+		{name: "check", work: "check", occupy: func(t *testing.T, cp *ControlPlane) {
 			cp.work.begin(checkWork)
 			t.Cleanup(func() { cp.work.finish(checkWork) })
 		}},
-		{name: "build preparation", occupy: func(t *testing.T, cp *ControlPlane) {
+		{name: "build preparation", work: "build_preparation", occupy: func(t *testing.T, cp *ControlPlane) {
 			cp.work.begin(buildStartWork)
 			t.Cleanup(func() { cp.work.finish(buildStartWork) })
 		}},
-		{name: "Story refresh", occupy: func(t *testing.T, cp *ControlPlane) {
+		{name: "Story refresh", work: "story_refresh", occupy: func(t *testing.T, cp *ControlPlane) {
 			cp.work.begin(storyRefreshWork)
 			t.Cleanup(func() { cp.work.finish(storyRefreshWork) })
 		}},
-		{name: "initializing project", occupy: func(_ *testing.T, cp *ControlPlane) {
+		{name: "test report", work: "test_report", occupy: func(t *testing.T, cp *ControlPlane) {
+			cp.work.begin(reportWork)
+			t.Cleanup(func() { cp.work.finish(reportWork) })
+		}},
+		{name: "initializing project", work: "initialization", occupy: func(_ *testing.T, cp *ControlPlane) {
 			phase := "Checking the project"
 			cp.initPhase.Store(&phase)
 		}},
-		{name: "live prompt target", occupy: func(_ *testing.T, cp *ControlPlane) {
+		{name: "live prompt target", work: "live_target", occupy: func(_ *testing.T, cp *ControlPlane) {
 			cp.owned = &liveTarget{}
 		}},
-		{name: "verification supervisor", occupy: holdIdleTestRunLock},
+		{name: "verification supervisor", work: "verification", occupy: holdIdleTestRunLock},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -49,13 +54,14 @@ func TestStopWhileIdle(t *testing.T) {
 				tc.occupy(t, cp)
 			}
 			called := false
-			stopped, err := cp.StopWhileIdle(t.Context(), func() bool {
+			stopped, work, err := cp.StopWhileIdle(t.Context(), func() bool {
 				called = true
 				return true
 			})
 			require.NoError(t, err)
 			assert.Equal(t, idle, called, "the host may attempt to stop only after every owner is idle")
 			assert.Equal(t, idle, stopped, "report whether the host stopped the server")
+			assert.Equal(t, tc.work, work)
 		})
 	}
 }

@@ -32,6 +32,11 @@ func StopProjectPath() string {
 	return "/project/stop"
 }
 
+// StopForUpgradeProjectPath returns the URL path to the project service stop_for_upgrade HTTP endpoint.
+func StopForUpgradeProjectPath() string {
+	return "/project/stop-for-upgrade"
+}
+
 // BrowserLinkProjectPath returns the URL path to the project service browser_link HTTP endpoint.
 func BrowserLinkProjectPath() string {
 	return "/project/browser-link"
