@@ -21086,6 +21086,244 @@ func ValidateReportDesignUpdateAttentionResultTransport(value *ReportDesignUpdat
 	return err
 }
 
+// ReportProgressPayloadProgressStepTransport stores JSON fields until they have been validated.
+type ReportProgressPayloadProgressStepTransport struct {
+	// Short plain-English description of this step.
+	Title *string `json:"title"`
+	// Current step status.
+	Status *string `json:"status"`
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
+	Detail *string `json:"detail,omitempty"`
+}
+
+// ValidateReportProgressPayloadProgressStepTransport checks decoded JSON before it becomes a service value.
+func ValidateReportProgressPayloadProgressStepTransport(value *ReportProgressPayloadProgressStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *value.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 120, false))
+		}
+	}
+	if value.Status != nil {
+		if !(*value.Status == "pending" || *value.Status == "in_progress" || *value.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"pending", "in_progress", "done"}))
+		}
+	}
+	if value.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *value.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
+		}
+	}
+	return err
+}
+
+// ReportProgressPayloadTransport stores JSON fields until they have been validated.
+type ReportProgressPayloadTransport struct {
+	// Optional saved change identifier this work belongs to. Must identify a real
+	// Change Card (and for build workers, a change included in the active build).
+	ChangeID *string `json:"change_id,omitempty"`
+	// Current high-level work phase.
+	Stage *string `json:"stage"`
+	// One plain-English sentence describing what you are doing right now.
+	Headline *string `json:"headline"`
+	// Optional short note describing what happens next or what you are waiting on.
+	NextStep *string `json:"next_step,omitempty"`
+	// Full ordered checklist of up to eight steps for this turn.
+	Steps []*ReportProgressPayloadProgressStepTransport `json:"steps,omitempty"`
+}
+
+// ValidateReportProgressPayloadTransport checks decoded JSON before it becomes a service value.
+func ValidateReportProgressPayloadTransport(value *ReportProgressPayloadTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.Stage != nil {
+		if !(*value.Stage == "discovering" || *value.Stage == "designing" || *value.Stage == "reviewing" || *value.Stage == "building" || *value.Stage == "testing" || *value.Stage == "verifying" || *value.Stage == "fixing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *value.Stage, []any{"discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing"}))
+		}
+	}
+	if value.Headline != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.headline", *value.Headline, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *value.Headline, utf8.RuneCountInString(*value.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Headline) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *value.Headline, utf8.RuneCountInString(*value.Headline), 120, false))
+		}
+	}
+	if value.NextStep != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.next_step", *value.NextStep, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.NextStep) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *value.NextStep, utf8.RuneCountInString(*value.NextStep), 1, true))
+		}
+		if utf8.RuneCountInString(*value.NextStep) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *value.NextStep, utf8.RuneCountInString(*value.NextStep), 120, false))
+		}
+	}
+	if len(value.Steps) > 8 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.steps", value.Steps, len(value.Steps), 8, false))
+	}
+	for _, e := range value.Steps {
+		if e != nil {
+			if err2 := ValidateReportProgressPayloadProgressStepTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ReportProgressResultProgressStepTransport stores JSON fields until they have been validated.
+type ReportProgressResultProgressStepTransport struct {
+	// Short plain-English description of this step.
+	Title *string `json:"title"`
+	// Current step status.
+	Status *string `json:"status"`
+	// Optional short note describing the current observation or what this step is
+	// waiting on.
+	Detail *string `json:"detail,omitempty"`
+}
+
+// ValidateReportProgressResultProgressStepTransport checks decoded JSON before it becomes a service value.
+func ValidateReportProgressResultProgressStepTransport(value *ReportProgressResultProgressStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *value.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 120, false))
+		}
+	}
+	if value.Status != nil {
+		if !(*value.Status == "pending" || *value.Status == "in_progress" || *value.Status == "done") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"pending", "in_progress", "done"}))
+		}
+	}
+	if value.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *value.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
+		}
+	}
+	return err
+}
+
+// ReportProgressResultTransport stores JSON fields until they have been validated.
+type ReportProgressResultTransport struct {
+	// Optional saved change identifier this work belongs to.
+	ChangeID *string `json:"change_id,omitempty"`
+	// Current high-level work phase.
+	Stage *string `json:"stage"`
+	// One plain-English sentence describing what the agent is doing right now.
+	Headline *string `json:"headline"`
+	// Optional short note describing what the agent plans to do next or what it is
+	// waiting on.
+	NextStep *string `json:"next_step,omitempty"`
+	// Ordered live checklist of up to eight steps for the current turn.
+	Steps []*ReportProgressResultProgressStepTransport `json:"steps,omitempty"`
+	// UTC timestamp recorded by Highbay when this progress update was accepted.
+	UpdatedAt *string `json:"updated_at"`
+}
+
+// ValidateReportProgressResultTransport checks decoded JSON before it becomes a service value.
+func ValidateReportProgressResultTransport(value *ReportProgressResultTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if value.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if value.UpdatedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("updated_at", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.Stage != nil {
+		if !(*value.Stage == "discovering" || *value.Stage == "designing" || *value.Stage == "reviewing" || *value.Stage == "building" || *value.Stage == "testing" || *value.Stage == "verifying" || *value.Stage == "fixing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *value.Stage, []any{"discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing"}))
+		}
+	}
+	if value.Headline != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.headline", *value.Headline, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *value.Headline, utf8.RuneCountInString(*value.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Headline) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *value.Headline, utf8.RuneCountInString(*value.Headline), 120, false))
+		}
+	}
+	if value.NextStep != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.next_step", *value.NextStep, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.NextStep) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *value.NextStep, utf8.RuneCountInString(*value.NextStep), 1, true))
+		}
+		if utf8.RuneCountInString(*value.NextStep) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *value.NextStep, utf8.RuneCountInString(*value.NextStep), 120, false))
+		}
+	}
+	if len(value.Steps) > 8 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.steps", value.Steps, len(value.Steps), 8, false))
+	}
+	for _, e := range value.Steps {
+		if e != nil {
+			if err2 := ValidateReportProgressResultProgressStepTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if value.UpdatedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *value.UpdatedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // ReportTestsFinishedPayloadTestCoverageReferenceTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedPayloadTestCoverageReferenceTransport string
 
@@ -38319,6 +38557,76 @@ func EncodeReportDesignUpdateAttentionResult(in *highbay.DesignUpdateAcknowledge
 	return data, nil
 }
 
+// DecodeReportProgressPayload checks JSON field names from the Goa design and returns a service value.
+func DecodeReportProgressPayload(data []byte) (out *highbay.ReportProgressPayload, err error) {
+	var body *ReportProgressPayloadTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ReportProgressPayload JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ReportProgressPayload JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ReportProgressPayload JSON after first value: %w", err)
+	}
+	if err := ValidateReportProgressPayloadTransport(body); err != nil {
+		return out, fmt.Errorf("validate ReportProgressPayload JSON: %w", err)
+	}
+	{
+		out = &highbay.ReportProgressPayload{
+			ChangeID: body.ChangeID,
+			Stage:    *body.Stage,
+			Headline: *body.Headline,
+			NextStep: body.NextStep,
+		}
+		if body.Steps != nil {
+			out.Steps = make([]*highbay.ProgressStep, len(body.Steps))
+			for i, val := range body.Steps {
+				if val == nil {
+					out.Steps[i] = nil
+					continue
+				}
+				out.Steps[i] = decodeReportProgressPayloadProgressStepTransportToProgressStep(val)
+			}
+		}
+	}
+	return out, nil
+}
+
+// EncodeReportProgressResult turns a service value into JSON using the field names in the Goa design.
+func EncodeReportProgressResult(in *highbay.TeamRoleProgress) ([]byte, error) {
+	var body *ReportProgressResultTransport
+	{
+		body = &ReportProgressResultTransport{
+			ChangeID:  in.ChangeID,
+			Stage:     &in.Stage,
+			Headline:  &in.Headline,
+			NextStep:  in.NextStep,
+			UpdatedAt: &in.UpdatedAt,
+		}
+		if in.Steps != nil {
+			body.Steps = make([]*ReportProgressResultProgressStepTransport, len(in.Steps))
+			for i, val := range in.Steps {
+				if val == nil {
+					body.Steps[i] = nil
+					continue
+				}
+				body.Steps[i] = encodeProgressStepToReportProgressResultProgressStepTransport(val)
+			}
+		}
+	}
+	if err := ValidateReportProgressResultTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ReportProgressResult JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ReportProgressResult JSON: %w", err)
+	}
+	return data, nil
+}
+
 // DecodeReportTestsFinishedPayload checks JSON field names from the Goa design and returns a service value.
 func DecodeReportTestsFinishedPayload(data []byte) (out *highbay.ReportTestsFinishedPayload, err error) {
 	var body *ReportTestsFinishedPayloadTransport
@@ -39272,6 +39580,16 @@ func decodeReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleCannotA
 func decodeReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleOpenedQuestionTransportToReportedDesignUpdateObstacleOpenedQuestion(v *ReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleOpenedQuestionTransport) *highbay.ReportedDesignUpdateObstacleBranchOpenedQuestion {
 	res := &highbay.ReportedDesignUpdateObstacleBranchOpenedQuestion{
 		QuestionID: *v.QuestionID,
+	}
+
+	return res
+}
+
+func decodeReportProgressPayloadProgressStepTransportToProgressStep(v *ReportProgressPayloadProgressStepTransport) *highbay.ProgressStep {
+	res := &highbay.ProgressStep{
+		Title:  *v.Title,
+		Status: *v.Status,
+		Detail: v.Detail,
 	}
 
 	return res
@@ -43314,6 +43632,16 @@ func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTrans
 
 func encodeOperatorEvaluatorTestsToVerifyChangeResultOperatorEvaluatorTestsTransport(v *highbay.OperatorEvaluatorTests) *VerifyChangeResultOperatorEvaluatorTestsTransport {
 	res := &VerifyChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeProgressStepToReportProgressResultProgressStepTransport(v *highbay.ProgressStep) *ReportProgressResultProgressStepTransport {
+	res := &ReportProgressResultProgressStepTransport{
+		Title:  &v.Title,
+		Status: &v.Status,
+		Detail: v.Detail,
+	}
 
 	return res
 }

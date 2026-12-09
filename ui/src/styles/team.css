@@ -490,3 +490,13 @@
     display: none;
   }
 }
+
+.channel-sender-trigger {
+  font-weight: 600;
+}
+
+.channel-line[data-highlighted="true"] {
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  outline: 1px solid var(--accent-border);
+}

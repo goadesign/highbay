@@ -126,7 +126,7 @@ happening, whether they need to do anything, and what they can do if they want t
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
 | `FlowTimeline`, `FlowStepLane`, `PillSwitch` | Present a causal flow timeline, a horizontal event-storming flow lane, or an accessible pill toggle group. |
 | `WorkspaceStage`, `StageBannerProvider`, `StageLead`, `StageRail`, `StageLayout` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners. |
-| `RoleAvatar`, `AgentMessageCallout`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, unanswered `@You` stage callouts, newest-first expandable channel activity, and working heartbeats. |
+| `RoleAvatar`, `AgentMessageCallout`, `StageAttentionBanner`, `AgentWorkCard`, `StageLiveRegion`, `stageWorkRoleHandles`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, observed `needs_you` attention banners, unanswered `@You`/reply callouts with inline reply, live `report_progress` work checklists, single-owner stage-work role lookup, newest-first expandable channel activity, and working heartbeats. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `TerminalPane` | Attach to a role's existing terminal with focused `OSC 52` + copy-shortcut clipboard writes and an explicit keyboard exit. |
 | `WorkspaceBar`, `WorkspaceLink` | Show the current project and move to an addressed view. |

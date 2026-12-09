@@ -7,13 +7,15 @@ import {
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import {
-  channelMessageContent, decodeRecipient, encodeRecipient, rewriteTeamMentions, type ChannelRecipientTarget,
+  channelMessageContent, decodeRecipient, encodeRecipient, rewriteTeamMentions,
+  type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
 import {
   formatMessageSender, formatRelativeTime, formatSenderName, messageSenderInitial,
 } from "../../domain/roles";
 import type { TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot } from "../../types";
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
+import { DeliveryStatusLine } from "./quick-message";
 
 interface MentionCandidate {
   key: string;
@@ -34,6 +36,10 @@ interface ProjectChannelProps {
   files: File[];
   recipient: ChannelRecipientTarget;
   focusSeq: number;
+  focusMessageID?: string | null;
+  focusMessageSeq?: number;
+  deliveryTracker?: MessageDeliveryTracker;
+  offline?: boolean;
   readingPosition: ChannelReadingPosition;
   onRememberReading: (position: ChannelReadingPosition) => void;
   busy: boolean;
@@ -45,6 +51,8 @@ interface ProjectChannelProps {
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onRefresh: () => void;
   onTerminal: (role: TeamRoleState) => void;
+  onMentionRole?: (role: TeamRoleState) => void;
+  onStartRole?: (role: TeamRoleState) => void;
   onWords: (words: string, recipient?: ChannelRecipientTarget) => void;
   onFiles: (files: File[]) => void;
   onSend: () => void;
@@ -53,8 +61,11 @@ interface ProjectChannelProps {
 // ProjectChannel keeps channel context attached to messages, supports @mention
 // autocomplete and Cmd/Ctrl+Enter sending, and opens terminals from their agents.
 export function ProjectChannel({
-  active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq, readingPosition, onRememberReading, busy, disabled,
-  message, readError, replyTo, onReply, onRecipient, onRefresh, onTerminal, onWords, onFiles, onSend,
+  active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
+  focusMessageID, focusMessageSeq = 0, deliveryTracker, offline = false,
+  readingPosition, onRememberReading, busy, disabled,
+  message, readError, replyTo, onReply, onRecipient, onRefresh, onTerminal, onMentionRole, onStartRole,
+  onWords, onFiles, onSend,
 }: ProjectChannelProps) {
   const mentionListID = useId();
   const roles = team?.roles ?? [];
@@ -68,9 +79,11 @@ export function ProjectChannel({
   const [caret, setCaret] = useState(words.length);
   const [activeMention, setActiveMention] = useState(0);
   const [dismissedMentionAt, setDismissedMentionAt] = useState<number>();
+  const [highlightedID, setHighlightedID] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
   const composer = useRef<HTMLTextAreaElement>(null);
   const focusedSeq = useRef(0);
+  const focusedMsgSeq = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const remembered = useRef(readingPosition);
   const earlierHeight = useRef<number | null>(null);
@@ -95,6 +108,53 @@ export function ProjectChannel({
   }, [focusSeq, active]);
 
   useLayoutEffect(() => {
+    if (!active || conversation === null || focusMessageSeq <= focusedMsgSeq.current) return;
+    if (focusMessageID === undefined || focusMessageID === null) {
+      focusedMsgSeq.current = focusMessageSeq;
+      return;
+    }
+    const loaded = conversation.messages.filter((item) => item.sender_role !== "service");
+    const index = loaded.findIndex((item) => item.id === focusMessageID);
+    if (index < 0) return;
+    setFollowing(false);
+    remembered.current.following = false;
+    const currentStart = firstVisibleID === null
+      ? Math.max(0, loaded.length - 20)
+      : Math.max(0, loaded.findIndex((item) => item.id === firstVisibleID));
+    if (index < currentStart) {
+      setFirstVisibleID(focusMessageID);
+      return;
+    }
+    const targetEl = document.getElementById("channel-message-" + focusMessageID);
+    const pane = scroller.current;
+    if (targetEl === null || pane === null) return;
+    focusedMsgSeq.current = focusMessageSeq;
+    setHighlightedID(focusMessageID);
+    const scrollToTarget = () => {
+      const el = document.getElementById("channel-message-" + focusMessageID);
+      const container = scroller.current;
+      if (el !== null && container !== null) {
+        const paneRect = container.getBoundingClientRect();
+        const itemRect = el.getBoundingClientRect();
+        const delta = itemRect.top - paneRect.top - Math.max(0, (container.clientHeight - itemRect.height) / 2);
+        container.scrollTop = Math.max(0, container.scrollTop + delta);
+        remembered.current.following = false;
+        remembered.current.scrollTop = container.scrollTop;
+        el.focus({ preventScroll: true });
+      }
+    };
+    scrollToTarget();
+    window.requestAnimationFrame(scrollToTarget);
+  }, [active, conversation, firstVisibleID, focusMessageID, focusMessageSeq]);
+
+  useEffect(() => {
+    if (highlightedID === null) return;
+    const targetID = highlightedID;
+    const timer = window.setTimeout(() => setHighlightedID((cur) => cur === targetID ? null : cur), 2600);
+    return () => window.clearTimeout(timer);
+  }, [highlightedID]);
+
+  useLayoutEffect(() => {
     return () => onRememberReading(remembered.current);
   }, [onRememberReading]);
 
@@ -109,7 +169,7 @@ export function ProjectChannel({
     if (earlierHeight.current !== null) {
       pane.scrollTop += pane.scrollHeight - earlierHeight.current;
       earlierHeight.current = null;
-    } else if (following) {
+    } else if (following && remembered.current.following) {
       pane.scrollTop = pane.scrollHeight;
       setSeenID(latest);
     }
@@ -195,16 +255,29 @@ export function ProjectChannel({
   function showEarlier() {
     setFollowing(false);
     earlierHeight.current = scroller.current?.scrollHeight ?? null;
-    setFirstVisibleID(allMessages[Math.max(0, start - 20)].id);
+    const nextStart = Math.max(0, start - 20);
+    const target = allMessages[nextStart];
+    setFirstVisibleID(target.id);
+    if (nextStart === 0) {
+      window.requestAnimationFrame(() => {
+        document.getElementById("channel-message-" + target.id)?.focus({ preventScroll: true });
+      });
+    }
   }
 
   function showReplyTarget(target: TeamMessage) {
     const index = allMessages.findIndex((item) => item.id === target.id);
     setFollowing(false);
     if (index < start) setFirstVisibleID(target.id);
+    setHighlightedID(target.id);
     window.requestAnimationFrame(() => {
-      document.getElementById("channel-message-" + target.id)?.scrollIntoView({ block: "nearest" });
+      const el = document.getElementById("channel-message-" + target.id);
+      if (el !== null) {
+        el.scrollIntoView({ block: "nearest" });
+        el.focus({ preventScroll: true });
+      }
     });
+    window.setTimeout(() => setHighlightedID((cur) => cur === target.id ? null : cur), 2200);
   }
 
   return (
@@ -220,6 +293,11 @@ export function ProjectChannel({
                 setFollowing(true);
                 setSeenID(latest);
                 setFirstVisibleID(null);
+                if (latest !== undefined) {
+                  window.requestAnimationFrame(() => {
+                    document.getElementById("channel-message-" + latest)?.focus({ preventScroll: true });
+                  });
+                }
               }}>
                 Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
               </Button>
@@ -260,13 +338,34 @@ export function ProjectChannel({
             const content = channelMessageContent(entry.text);
             const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
             return (
-              <li key={entry.id} id={"channel-message-" + entry.id} className="channel-line">
+              <li
+                key={entry.id}
+                id={"channel-message-" + entry.id}
+                className="channel-line"
+                tabIndex={-1}
+                data-highlighted={highlightedID === entry.id || undefined}
+              >
                 <RoleAvatar role={entry.sender_role} initial={messageSenderInitial(entry)} />
                 <div className="channel-message">
                   <div className="channel-message-head">
                     <div className="channel-from">
-                      {agent?.has_terminal ? <LinkButton variant="quiet" title={`Open ${sender} terminal`}
-                        onClick={() => onTerminal(agent)}>{sender}</LinkButton> : <strong>{sender}</strong>}
+                      {agent !== undefined && (onMentionRole !== undefined || agent.has_terminal) ? (
+                        <DropdownMenu
+                          label={`${sender} actions`}
+                          trigger={<span className="channel-sender-trigger">{sender}</span>}
+                        >
+                          {onMentionRole === undefined ? null : (
+                            <DropdownItem onSelect={() => onMentionRole(agent)}>
+                              Mention {sender} in channel
+                            </DropdownItem>
+                          )}
+                          {agent.has_terminal ? (
+                            <DropdownItem onSelect={() => onTerminal(agent)}>
+                              Open {sender} terminal
+                            </DropdownItem>
+                          ) : null}
+                        </DropdownMenu>
+                      ) : <strong>{sender}</strong>}
                     </div>
                     {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
                       {formatRelativeTime(entry.sent_at_ms)}
@@ -303,6 +402,16 @@ export function ProjectChannel({
           })}
         </ol>
       </div>
+      {deliveryTracker === undefined ? null : (
+        <DeliveryStatusLine
+          tracker={deliveryTracker}
+          offline={offline}
+          serviceTitles={serviceTitles}
+          singleServiceKey={singleServiceKey}
+          onStartRole={onStartRole}
+          inChannel
+        />
+      )}
       <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); if (canSend) onSend(); }}>
         {replyTo === undefined ? null : (
           <div className="channel-reply-draft">

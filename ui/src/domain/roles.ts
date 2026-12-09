@@ -17,6 +17,14 @@ export function isConfigurableAgentRole(role: AgentRole): role is ConfigurableAg
   return role !== "test_repair" && role !== "legacy_cleanup";
 }
 
+// roleNeedsUserInput matches GetWorkspace's exact owed-action rule: only
+// verified permission, sign-in, or clarifying-question prompts surface as
+// prominent user blockers. Silent or unknown observation stays quiet.
+export function roleNeedsUserInput(role: Pick<TeamRoleState, "state" | "attention">): boolean {
+  return role.state === "needs_you" &&
+    (role.attention === "permission" || role.attention === "auth" || role.attention === "question");
+}
+
 // ChangeTitle names a saved change for the role's activity text.
 export type ChangeTitle = Pick<WorkspaceChange, "change_id" | "summary">;
 

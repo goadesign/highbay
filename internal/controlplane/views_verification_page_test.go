@@ -266,7 +266,7 @@ setWords.call(words, "Check correlation bundle latency.");
 words.dispatchEvent(new page.win.Event("input", {bubbles: true}));
 (await until(() => button("Ask Builder", panel), "Ask Builder did not enable for correlator")).click();
 const sent = await until(() => page.sent("POST", "/team/messages")[0], "correlator Builder request did not send");
-expect(sent.body.to === "builder" && sent.body.service_key === "correlator" &&
+expect(sent.body.to === "builder" && sent.body.service_key === undefined &&
   sent.body.context.value.service_key === "correlator",
   "Live Trial did not target the exact assigned Builder service");
 page.close();

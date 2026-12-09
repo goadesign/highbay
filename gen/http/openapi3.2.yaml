@@ -3406,6 +3406,7 @@ paths:
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
+                                          channel_read_seq: 8812636947172678316
                                           choice:
                                             client: antigravity
                                             model: Et voluptates occaecati consequatur eos.
@@ -3419,6 +3420,22 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          progress:
+                                            change_id: f4w
+                                            headline: "625"
+                                            next_step: ab3
+                                            stage: designing
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -3428,6 +3445,7 @@ paths:
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
+                                          channel_read_seq: 8812636947172678316
                                           choice:
                                             client: antigravity
                                             model: Et voluptates occaecati consequatur eos.
@@ -3441,6 +3459,22 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          progress:
+                                            change_id: f4w
+                                            headline: "625"
+                                            next_step: ab3
+                                            stage: designing
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -4135,6 +4169,7 @@ paths:
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
+                                          channel_read_seq: 8812636947172678316
                                           choice:
                                             client: antigravity
                                             model: Et voluptates occaecati consequatur eos.
@@ -4148,6 +4183,22 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          progress:
+                                            change_id: f4w
+                                            headline: "625"
+                                            next_step: ab3
+                                            stage: designing
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -4157,6 +4208,7 @@ paths:
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
+                                          channel_read_seq: 8812636947172678316
                                           choice:
                                             client: antigravity
                                             model: Et voluptates occaecati consequatur eos.
@@ -4170,6 +4222,22 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          progress:
+                                            change_id: f4w
+                                            headline: "625"
+                                            next_step: ab3
+                                            stage: designing
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -14068,6 +14136,7 @@ paths:
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
+                                          channel_read_seq: 8812636947172678316
                                           choice:
                                             client: antigravity
                                             model: Et voluptates occaecati consequatur eos.
@@ -14081,6 +14150,22 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          progress:
+                                            change_id: f4w
+                                            headline: "625"
+                                            next_step: ab3
+                                            stage: designing
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -14090,6 +14175,7 @@ paths:
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
+                                          channel_read_seq: 8812636947172678316
                                           choice:
                                             client: antigravity
                                             model: Et voluptates occaecati consequatur eos.
@@ -14103,6 +14189,22 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          progress:
+                                            change_id: f4w
+                                            headline: "625"
+                                            next_step: ab3
+                                            stage: designing
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -36820,6 +36922,7 @@ paths:
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
+                                      channel_read_seq: 8812636947172678316
                                       choice:
                                         client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
@@ -36833,6 +36936,22 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -36842,6 +36961,7 @@ paths:
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
+                                      channel_read_seq: 8812636947172678316
                                       choice:
                                         client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
@@ -36855,6 +36975,22 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -36864,6 +37000,7 @@ paths:
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
+                                      channel_read_seq: 8812636947172678316
                                       choice:
                                         client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
@@ -36877,6 +37014,22 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -36886,6 +37039,7 @@ paths:
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
+                                      channel_read_seq: 8812636947172678316
                                       choice:
                                         client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
@@ -36899,6 +37053,22 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -40680,6 +40850,7 @@ paths:
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
+                                      channel_read_seq: 8812636947172678316
                                       choice:
                                         client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
@@ -40693,6 +40864,22 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -40702,6 +40889,7 @@ paths:
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
+                                      channel_read_seq: 8812636947172678316
                                       choice:
                                         client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
@@ -40715,6 +40903,22 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -40724,6 +40928,7 @@ paths:
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
+                                      channel_read_seq: 8812636947172678316
                                       choice:
                                         client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
@@ -40737,6 +40942,22 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -40746,6 +40967,7 @@ paths:
                                       assignment: nothing_owed
                                       attached_client: cursor
                                       attention: permission
+                                      channel_read_seq: 8812636947172678316
                                       choice:
                                         client: antigravity
                                         model: Et voluptates occaecati consequatur eos.
@@ -40759,6 +40981,22 @@ paths:
                                         model: "9"
                                         skip_permissions: true
                                         thinking: 7yt
+                                      progress:
+                                        change_id: f4w
+                                        headline: "625"
+                                        next_step: ab3
+                                        stage: designing
+                                        steps:
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                            - detail: "12"
+                                              status: pending
+                                              title: m8
+                                        updated_at: "2014-03-11T06:07:44Z"
                                       role: test_writer
                                       service_key: cd
                                       state: ended
@@ -41321,6 +41559,110 @@ paths:
                                 timeout: false
                 "503":
                     description: 'team_unavailable: The project could not save the new Builder limit.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
+    /team/progress:
+        post:
+            tags:
+                - highbay
+            summary: report_progress highbay
+            description: Publish the calling agent's current plain-English work headline and ordered checklist for the browser workspace. Highbay derives the calling role and handle from authentication, validates or derives change_id from the caller's real work, stores the update ephemerally in memory, and clears it automatically once the role goes idle or its build ends.
+            operationId: highbay#report_progress
+            requestBody:
+                description: Request body for report_progress.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ReportProgressRequestBody'
+                        example:
+                            change_id: a
+                            headline: i8t
+                            next_step: pw
+                            stage: reviewing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/TeamRoleProgress'
+                            example:
+                                change_id: p
+                                headline: t
+                                next_step: o
+                                stage: fixing
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                updated_at: "1999-10-13T11:05:42Z"
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "404":
+                    description: 'not_found: The supplied change_id does not match any saved Change Card in this project.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: not_found
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The supplied change_id is not part of this worker''s active build.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: The project team is not configured to accept agent progress updates.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -44990,6 +45332,7 @@ paths:
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
+                                          channel_read_seq: 8812636947172678316
                                           choice:
                                             client: antigravity
                                             model: Et voluptates occaecati consequatur eos.
@@ -45003,6 +45346,22 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          progress:
+                                            change_id: f4w
+                                            headline: "625"
+                                            next_step: ab3
+                                            stage: designing
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -45012,6 +45371,7 @@ paths:
                                           assignment: nothing_owed
                                           attached_client: cursor
                                           attention: permission
+                                          channel_read_seq: 8812636947172678316
                                           choice:
                                             client: antigravity
                                             model: Et voluptates occaecati consequatur eos.
@@ -45025,6 +45385,22 @@ paths:
                                             model: "9"
                                             skip_permissions: true
                                             thinking: 7yt
+                                          progress:
+                                            change_id: f4w
+                                            headline: "625"
+                                            next_step: ab3
+                                            stage: designing
+                                            steps:
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                                - detail: "12"
+                                                  status: pending
+                                                  title: m8
+                                            updated_at: "2014-03-11T06:07:44Z"
                                           role: test_writer
                                           service_key: cd
                                           state: ended
@@ -60744,6 +61120,39 @@ components:
             required:
                 - change_id
                 - request_revision
+        ProgressStep:
+            type: object
+            properties:
+                detail:
+                    type: string
+                    description: Optional short note describing the current observation or what this step is waiting on.
+                    example: "12"
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 160
+                status:
+                    type: string
+                    description: Current step status.
+                    example: pending
+                    enum:
+                        - pending
+                        - in_progress
+                        - done
+                title:
+                    type: string
+                    description: Short plain-English description of this step.
+                    example: m8
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 120
+            description: One plain-English step in an agent's live work checklist shown in the browser workspace.
+            example:
+                detail: "12"
+                status: pending
+                title: m8
+            required:
+                - title
+                - status
         ProjectIdentity:
             type: object
             properties:
@@ -60814,6 +61223,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -60827,6 +61237,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -60836,6 +61262,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -60849,6 +61276,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -60858,6 +61301,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -60871,6 +61315,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -60880,6 +61340,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -60893,6 +61354,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -60925,6 +61402,7 @@ components:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
@@ -60938,6 +61416,22 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -60947,6 +61441,7 @@ components:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
@@ -60960,6 +61455,22 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -60969,6 +61480,7 @@ components:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
@@ -60982,6 +61494,22 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -60991,6 +61519,7 @@ components:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
@@ -61004,6 +61533,22 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -64937,6 +65482,75 @@ components:
             required:
                 - request_revision
                 - attention
+        ReportProgressRequestBody:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Optional saved change identifier this work belongs to. Must identify a real Change Card (and for build workers, a change included in the active build).
+                    example: a
+                    minLength: 1
+                headline:
+                    type: string
+                    description: One plain-English sentence describing what you are doing right now.
+                    example: i8t
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 120
+                next_step:
+                    type: string
+                    description: Optional short note describing what happens next or what you are waiting on.
+                    example: pw
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 120
+                stage:
+                    type: string
+                    description: Current high-level work phase.
+                    example: reviewing
+                    enum:
+                        - discovering
+                        - designing
+                        - reviewing
+                        - building
+                        - testing
+                        - verifying
+                        - fixing
+                steps:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ProgressStep'
+                    description: Full ordered checklist of up to eight steps for this turn.
+                    example:
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                    maxItems: 8
+            description: Request body for report_progress.
+            example:
+                change_id: a
+                headline: i8t
+                next_step: pw
+                stage: reviewing
+                steps:
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+            required:
+                - stage
+                - headline
         ReportTestsFinishedRequestBody:
             type: object
             properties:
@@ -83154,6 +83768,82 @@ components:
             required:
                 - handle
                 - role
+        TeamRoleProgress:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Optional saved change identifier this work belongs to.
+                    example: f4w
+                    minLength: 1
+                headline:
+                    type: string
+                    description: One plain-English sentence describing what the agent is doing right now.
+                    example: "625"
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 120
+                next_step:
+                    type: string
+                    description: Optional short note describing what the agent plans to do next or what it is waiting on.
+                    example: ab3
+                    pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                    minLength: 1
+                    maxLength: 120
+                stage:
+                    type: string
+                    description: Current high-level work phase.
+                    example: designing
+                    enum:
+                        - discovering
+                        - designing
+                        - reviewing
+                        - building
+                        - testing
+                        - verifying
+                        - fixing
+                steps:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ProgressStep'
+                    description: Ordered live checklist of up to eight steps for the current turn.
+                    example:
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                    maxItems: 8
+                updated_at:
+                    type: string
+                    description: UTC timestamp recorded by Highbay when this progress update was accepted.
+                    example: "2014-03-11T06:07:44Z"
+                    format: date-time
+            description: Latest live work checklist reported by an active project agent for display in the browser workspace. Cleared automatically once the role goes idle or its build ends.
+            example:
+                change_id: f4w
+                headline: "625"
+                next_step: ab3
+                stage: designing
+                steps:
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                updated_at: "2014-03-11T06:07:44Z"
+            required:
+                - stage
+                - headline
+                - updated_at
         TeamRoleState:
             type: object
             properties:
@@ -83195,6 +83885,12 @@ components:
                         - auth
                         - silent
                         - unknown
+                channel_read_seq:
+                    type: integer
+                    description: Highest project-channel message sequence number Chorus reports this role has read, when known.
+                    example: 8812636947172678316
+                    format: int64
+                    minimum: 0
                 choice:
                     $ref: '#/components/schemas/RoleAgentChoice'
                 handle:
@@ -83207,6 +83903,8 @@ components:
                     example: false
                 launched:
                     $ref: '#/components/schemas/ManagedAgentLaunch'
+                progress:
+                    $ref: '#/components/schemas/TeamRoleProgress'
                 role:
                     type: string
                     description: Registered role.
@@ -83247,6 +83945,7 @@ components:
                 assignment: nothing_owed
                 attached_client: cursor
                 attention: permission
+                channel_read_seq: 8812636947172678316
                 choice:
                     client: antigravity
                     model: Et voluptates occaecati consequatur eos.
@@ -83260,6 +83959,22 @@ components:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                progress:
+                    change_id: f4w
+                    headline: "625"
+                    next_step: ab3
+                    stage: designing
+                    steps:
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                    updated_at: "2014-03-11T06:07:44Z"
                 role: test_writer
                 service_key: cd
                 state: ended
@@ -83393,6 +84108,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -83406,6 +84122,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -83415,6 +84147,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -83428,6 +84161,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -83437,6 +84186,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -83450,6 +84200,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -83459,6 +84225,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -83472,6 +84239,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -83580,6 +84363,7 @@ components:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
@@ -83593,6 +84377,22 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -83602,6 +84402,7 @@ components:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
@@ -83615,6 +84416,22 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -83624,6 +84441,7 @@ components:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
@@ -83637,6 +84455,22 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -83646,6 +84480,7 @@ components:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
@@ -83659,6 +84494,22 @@ components:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      progress:
+                        change_id: f4w
+                        headline: "625"
+                        next_step: ab3
+                        stage: designing
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                        updated_at: "2014-03-11T06:07:44Z"
                       role: test_writer
                       service_key: cd
                       state: ended
@@ -96930,6 +97781,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -96943,6 +97795,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended
@@ -96952,6 +97820,7 @@ components:
                           assignment: nothing_owed
                           attached_client: cursor
                           attention: permission
+                          channel_read_seq: 8812636947172678316
                           choice:
                             client: antigravity
                             model: Et voluptates occaecati consequatur eos.
@@ -96965,6 +97834,22 @@ components:
                             model: "9"
                             skip_permissions: true
                             thinking: 7yt
+                          progress:
+                            change_id: f4w
+                            headline: "625"
+                            next_step: ab3
+                            stage: designing
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                            updated_at: "2014-03-11T06:07:44Z"
                           role: test_writer
                           service_key: cd
                           state: ended

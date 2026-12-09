@@ -60,6 +60,7 @@ type Server struct {
 	AttachRoleTerminal          http.Handler
 	ListTeamAgentOptions        http.Handler
 	DismissTeamNotice           http.Handler
+	ReportProgress              http.Handler
 	OpenViews                   http.Handler
 	MergeChange                 http.Handler
 	ApproveAndMerge             http.Handler
@@ -203,6 +204,7 @@ func New(
 			{"AttachRoleTerminal", "GET", "/team/roles/{role}/terminal"},
 			{"ListTeamAgentOptions", "GET", "/team/agent-options"},
 			{"DismissTeamNotice", "POST", "/team/notices/dismiss"},
+			{"ReportProgress", "POST", "/team/progress"},
 			{"OpenViews", "POST", "/views/open"},
 			{"MergeChange", "POST", "/changes/{change_id}/merge"},
 			{"ApproveAndMerge", "POST", "/changes/{change_id}/approve-and-merge"},
@@ -313,6 +315,7 @@ func New(
 		AttachRoleTerminal:          NewAttachRoleTerminalHandler(e.AttachRoleTerminal, mux, decoder, encoder, errhandler, formatter, upgrader, configurer.AttachRoleTerminalFn),
 		ListTeamAgentOptions:        NewListTeamAgentOptionsHandler(e.ListTeamAgentOptions, mux, decoder, encoder, errhandler, formatter),
 		DismissTeamNotice:           NewDismissTeamNoticeHandler(e.DismissTeamNotice, mux, decoder, encoder, errhandler, formatter),
+		ReportProgress:              NewReportProgressHandler(e.ReportProgress, mux, decoder, encoder, errhandler, formatter),
 		OpenViews:                   NewOpenViewsHandler(e.OpenViews, mux, decoder, encoder, errhandler, formatter),
 		MergeChange:                 NewMergeChangeHandler(e.MergeChange, mux, decoder, encoder, errhandler, formatter),
 		ApproveAndMerge:             NewApproveAndMergeHandler(e.ApproveAndMerge, mux, decoder, encoder, errhandler, formatter),
@@ -430,6 +433,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.AttachRoleTerminal = m(s.AttachRoleTerminal)
 	s.ListTeamAgentOptions = m(s.ListTeamAgentOptions)
 	s.DismissTeamNotice = m(s.DismissTeamNotice)
+	s.ReportProgress = m(s.ReportProgress)
 	s.OpenViews = m(s.OpenViews)
 	s.MergeChange = m(s.MergeChange)
 	s.ApproveAndMerge = m(s.ApproveAndMerge)
@@ -546,6 +550,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountAttachRoleTerminalHandler(mux, h.AttachRoleTerminal)
 	MountListTeamAgentOptionsHandler(mux, h.ListTeamAgentOptions)
 	MountDismissTeamNoticeHandler(mux, h.DismissTeamNotice)
+	MountReportProgressHandler(mux, h.ReportProgress)
 	MountOpenViewsHandler(mux, h.OpenViews)
 	MountMergeChangeHandler(mux, h.MergeChange)
 	MountApproveAndMergeHandler(mux, h.ApproveAndMerge)
@@ -2709,6 +2714,59 @@ func NewDismissTeamNoticeHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "dismiss_team_notice")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountReportProgressHandler configures the mux to serve the "highbay" service
+// "report_progress" endpoint.
+func MountReportProgressHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/team/progress", f)
+}
+
+// NewReportProgressHandler creates a HTTP handler which loads the HTTP request
+// and calls the "highbay" service "report_progress" endpoint.
+func NewReportProgressHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeReportProgressRequest(mux, decoder)
+		encodeResponse = EncodeReportProgressResponse(encoder)
+		encodeError    = EncodeReportProgressError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "report_progress")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

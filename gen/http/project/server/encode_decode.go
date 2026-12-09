@@ -740,12 +740,16 @@ func marshalProjectTeamRoleStateToTeamRoleStateResponseBody(v *project.TeamRoleS
 		AttachedClient:  v.AttachedClient,
 		ActiveChangeID:  v.ActiveChangeID,
 		Activity:        v.Activity,
+		ChannelReadSeq:  v.ChannelReadSeq,
 	}
 	if v.Choice != nil {
 		res.Choice = marshalProjectRoleAgentChoiceToRoleAgentChoiceResponseBody(v.Choice)
 	}
 	if v.Launched != nil {
 		res.Launched = marshalProjectManagedAgentLaunchToManagedAgentLaunchResponseBody(v.Launched)
+	}
+	if v.Progress != nil {
+		res.Progress = marshalProjectTeamRoleProgressToTeamRoleProgressResponseBody(v.Progress)
 	}
 
 	return res
@@ -775,6 +779,43 @@ func marshalProjectManagedAgentLaunchToManagedAgentLaunchResponseBody(v *project
 		Model:           v.Model,
 		Thinking:        v.Thinking,
 		SkipPermissions: v.SkipPermissions,
+	}
+
+	return res
+}
+
+// marshalProjectTeamRoleProgressToTeamRoleProgressResponseBody builds a value
+// of type *TeamRoleProgressResponseBody from a value of type
+// *project.TeamRoleProgress.
+func marshalProjectTeamRoleProgressToTeamRoleProgressResponseBody(v *project.TeamRoleProgress) *TeamRoleProgressResponseBody {
+	res := &TeamRoleProgressResponseBody{
+		ChangeID:  v.ChangeID,
+		Stage:     v.Stage,
+		Headline:  v.Headline,
+		NextStep:  v.NextStep,
+		UpdatedAt: v.UpdatedAt,
+	}
+	if v.Steps != nil {
+		res.Steps = make([]*ProgressStepResponseBody, len(v.Steps))
+		for i, val := range v.Steps {
+			if val == nil {
+				res.Steps[i] = nil
+				continue
+			}
+			res.Steps[i] = marshalProjectProgressStepToProgressStepResponseBody(val)
+		}
+	}
+
+	return res
+}
+
+// marshalProjectProgressStepToProgressStepResponseBody builds a value of type
+// *ProgressStepResponseBody from a value of type *project.ProgressStep.
+func marshalProjectProgressStepToProgressStepResponseBody(v *project.ProgressStep) *ProgressStepResponseBody {
+	res := &ProgressStepResponseBody{
+		Title:  v.Title,
+		Status: v.Status,
+		Detail: v.Detail,
 	}
 
 	return res

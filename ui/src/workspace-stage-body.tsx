@@ -20,7 +20,7 @@ import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
   Button, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
-  renderMessageMarkdown, type AgreedDiagramExport, type QuestionDraft,
+  renderMessageMarkdown, stageWorkRoleHandles, type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
   canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
@@ -40,7 +40,7 @@ import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
-  confirmationFor, lastDocumentEdit, pendingDocumentEdit, saveStoredValue, storedValue,
+  confirmationFor, lastDocumentEdit, pendingDocumentEdit, saveStoredValue, stageKeyFor, storedValue,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
@@ -57,6 +57,7 @@ export interface WorkspaceAgreementItem {
 export interface WorkspaceStageBodyProps {
   projectName: string;
   address: WorkspaceAddress;
+  stage?: "Discover" | "Design" | "Build" | "Validate";
   workspace: WorkspaceOverview;
   bannerMessageID?: string;
   disconnected: boolean;
@@ -155,7 +156,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    projectName, address, workspace, bannerMessageID, disconnected, disabled, buildBusy, showBuild,
+    projectName, address, stage, workspace, bannerMessageID, disconnected, disabled, buildBusy, showBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildDetails, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
@@ -209,14 +210,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const agreementNames = new Intl.ListFormat("en");
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
   const activityMessages = team.recent_messages.filter((item) => item.id !== bannerMessageID);
+  const answeringDecision = address.kind === "change" && address.proposal?.decision !== undefined;
+  const shownWorkHandles = address.kind !== "project-design" && !answeringDecision
+    ? stageWorkRoleHandles(stageKeyFor(stage), team.roles, currentChangeID ?? undefined)
+    : undefined;
   const channelActivity = (
     <BuildChannelActivity
       messages={activityMessages}
       roles={team.roles}
+      omitHeartbeatHandles={shownWorkHandles}
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
       agentsChannelOpen={agentsChannelOpen}
       onOpenChannel={agents.openChannel}
+      onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
       visibleTerminalHandle={agentsState.visibleTerminalHandle}
       onToggleTerminal={agents.toggleTerminal}
       onReplyMessage={(message) => agents.replyToMessage(message, team.roles)}
@@ -970,6 +977,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}
         visibleTerminalHandle={agentsState.visibleTerminalHandle}
+        onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
         onOpenTerminal={agents.openTerminal}
         onToggleChannel={agents.toggleChannel}
         onToggleTerminal={agents.toggleTerminal}

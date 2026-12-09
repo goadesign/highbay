@@ -307,6 +307,7 @@ func requiredHighbayTools(role string) []string {
 			"get_story_refresh",
 			"propose_change",
 			"revise_change",
+			"report_progress",
 		}
 	case "skeptic":
 		return []string{
@@ -314,12 +315,14 @@ func requiredHighbayTools(role string) []string {
 			"get_change",
 			"get_studio_snapshot",
 			"submit_design_review",
+			"report_progress",
 		}
 	case "test_writer":
 		return []string{
 			"list_test_writer_assignments",
 			"get_test_writer_assignment",
 			"report_tests_finished",
+			"report_progress",
 		}
 	default:
 		return []string{
@@ -328,6 +331,7 @@ func requiredHighbayTools(role string) []string {
 			"generate_code",
 			"check_project",
 			"verify_change",
+			"report_progress",
 		}
 	}
 }

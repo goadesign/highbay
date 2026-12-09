@@ -38,12 +38,21 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		DismissedNotices: append([]string{}, record.DismissedNotices...),
 		ChorusStatus:     s.team.observed.chorusStatus(),
 	}
+	var readSeqByHandle map[string]int
 	if view := s.team.observed.chorusView(); view != nil {
 		if view.Etag != "" {
 			result.ConversationVersion = &view.Etag
 		}
 		for _, channel := range view.Channels {
 			if channel.Name == result.Channel {
+				if len(channel.Positions) > 0 {
+					readSeqByHandle = make(map[string]int, len(channel.Positions))
+					for _, pos := range channel.Positions {
+						if pos != nil && pos.Handle != "" {
+							readSeqByHandle[pos.Handle] = pos.ReadSeq
+						}
+					}
+				}
 				for i := len(channel.Messages) - 1; i >= 0 && len(result.RecentMessages) < 5; i-- {
 					item := teamMessage(result.Channel, channel.Messages[i], record, effectiveRoles)
 					if item.SenderRole == "service" {
@@ -75,6 +84,10 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 		state.Choice = result.SavedChoices[role.Role]
 		if role.Role == "guide" && guideClient != "" {
 			state.AttachedClient = &guideClient
+		}
+		if seq, ok := readSeqByHandle[role.Handle]; ok {
+			seqCopy := seq
+			state.ChannelReadSeq = &seqCopy
 		}
 		result.Roles = append(result.Roles, state)
 	}
@@ -110,6 +123,15 @@ func (s *Server) RecordRoleActivity(
 	role, callerID, changeID, activity string, build *controlplane.BuildIdentity,
 ) func(bool, string, string) {
 	return s.team.observed.recordRoleActivity(role, callerID, changeID, activity, build)
+}
+
+// RecordRoleProgress publishes the calling agent's live work checklist for the
+// browser workspace. Highbay clears it automatically once the role goes idle or
+// its build ends.
+func (s *Server) RecordRoleProgress(
+	role, callerID string, progress *genhighbay.TeamRoleProgress, build *controlplane.BuildIdentity,
+) {
+	s.team.observed.recordRoleProgress(role, callerID, progress, build)
 }
 
 // EnsureTeam is the existing management view of saved team metadata. It

@@ -180,6 +180,10 @@ type Client struct {
 	// dismiss_team_notice endpoint.
 	DismissTeamNoticeDoer goahttp.Doer
 
+	// ReportProgress Doer is the HTTP client used to make requests to the
+	// report_progress endpoint.
+	ReportProgressDoer goahttp.Doer
+
 	// OpenViews Doer is the HTTP client used to make requests to the open_views
 	// endpoint.
 	OpenViewsDoer goahttp.Doer
@@ -520,6 +524,7 @@ func NewClient(
 		AttachRoleTerminalDoer:          doer,
 		ListTeamAgentOptionsDoer:        doer,
 		DismissTeamNoticeDoer:           doer,
+		ReportProgressDoer:              doer,
 		OpenViewsDoer:                   doer,
 		MergeChangeDoer:                 doer,
 		ApproveAndMergeDoer:             doer,
@@ -1509,6 +1514,30 @@ func (c *Client) DismissTeamNotice() goa.Endpoint {
 		resp, err := c.DismissTeamNoticeDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "dismiss_team_notice", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ReportProgress returns an endpoint that makes HTTP requests to the highbay
+// service report_progress server.
+func (c *Client) ReportProgress() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeReportProgressRequest(c.encoder)
+		decodeResponse = DecodeReportProgressResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildReportProgressRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ReportProgressDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "report_progress", err)
 		}
 		return decodeResponse(resp)
 	}

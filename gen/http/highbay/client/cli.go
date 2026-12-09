@@ -1194,6 +1194,77 @@ func BuildDismissTeamNoticePayload(highbayDismissTeamNoticeBody *string) (*highb
 	return v, nil
 }
 
+// BuildReportProgressPayload builds the payload for the highbay
+// report_progress endpoint from CLI flags.
+func BuildReportProgressPayload(highbayReportProgressBody *string) (*highbay.ReportProgressPayload, error) {
+	var err error
+	var body ReportProgressRequestBody
+	{
+		if highbayReportProgressBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayReportProgressBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"change_id\": \"a\",\n      \"headline\": \"i8t\",\n      \"next_step\": \"pw\",\n      \"stage\": \"reviewing\",\n      \"steps\": [\n         {\n            \"detail\": \"12\",\n            \"status\": \"pending\",\n            \"title\": \"m8\"\n         },\n         {\n            \"detail\": \"12\",\n            \"status\": \"pending\",\n            \"title\": \"m8\"\n         },\n         {\n            \"detail\": \"12\",\n            \"status\": \"pending\",\n            \"title\": \"m8\"\n         }\n      ]\n   }'")
+		}
+		if body.ChangeID != nil {
+			if utf8.RuneCountInString(*body.ChangeID) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+			}
+		}
+		if !(body.Stage == "discovering" || body.Stage == "designing" || body.Stage == "reviewing" || body.Stage == "building" || body.Stage == "testing" || body.Stage == "verifying" || body.Stage == "fixing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", body.Stage, []any{"discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing"}))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.headline", body.Headline, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(body.Headline) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 120, false))
+		}
+		if body.NextStep != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.next_step", *body.NextStep, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+			if utf8.RuneCountInString(*body.NextStep) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *body.NextStep, utf8.RuneCountInString(*body.NextStep), 1, true))
+			}
+			if utf8.RuneCountInString(*body.NextStep) > 120 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.next_step", *body.NextStep, utf8.RuneCountInString(*body.NextStep), 120, false))
+			}
+		}
+		if len(body.Steps) > 8 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.steps", body.Steps, len(body.Steps), 8, false))
+		}
+		for _, e := range body.Steps {
+			if e != nil {
+				if err2 := validateProgressStepRequestBody(e, "body.steps[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ReportProgressPayload{
+		ChangeID: body.ChangeID,
+		Stage:    body.Stage,
+		Headline: body.Headline,
+		NextStep: body.NextStep,
+	}
+	if body.Steps != nil {
+		v.Steps = make([]*highbay.ProgressStep, len(body.Steps))
+		for i, val := range body.Steps {
+			if val == nil {
+				v.Steps[i] = nil
+				continue
+			}
+			v.Steps[i] = marshalProgressStepRequestBodyToHighbayProgressStep(val)
+		}
+	}
+
+	return v, nil
+}
+
 // BuildMergeChangePayload builds the payload for the highbay merge_change
 // endpoint from CLI flags.
 func BuildMergeChangePayload(highbayMergeChangeBody *string, highbayMergeChangeChangeID *string) (*highbay.MergeChangePayload, error) {

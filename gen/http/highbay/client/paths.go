@@ -214,6 +214,11 @@ func DismissTeamNoticeHighbayPath() string {
 	return "/team/notices/dismiss"
 }
 
+// ReportProgressHighbayPath returns the URL path to the highbay service report_progress HTTP endpoint.
+func ReportProgressHighbayPath() string {
+	return "/team/progress"
+}
+
 // OpenViewsHighbayPath returns the URL path to the highbay service open_views HTTP endpoint.
 func OpenViewsHighbayPath() string {
 	return "/views/open"
