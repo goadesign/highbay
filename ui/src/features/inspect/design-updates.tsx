@@ -77,7 +77,7 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   const path = input.kind === "document_edit" ? input.path : undefined;
   const title = path ?? (input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design" : "Undo an update");
   const address = (revision: string): WorkspaceAddress => ({
-    kind: "change", id: controls.changeID, proposal: { revision, design: { kind: "document", file: path } },
+    kind: "change", id: controls.changeID, proposal: { revision, saved: true, design: { kind: "document", file: path } },
   });
   return (
     <div className="request-card">

@@ -77,17 +77,19 @@ func TestViewsPageRefreshesTheSelectedProposalBeforeSending(t *testing.T) {
 		_, err := cp.ReviseChange(guide, revisionPayload(first.ChangeID, first.RequestRevision, "Confirm large refunds", first.Examples[0].ID))
 		assert.NoError(t, err)
 	})
-	runPageScript(t, ps, map[string]any{"change": first.ChangeID}, `
-const page = await openPage(origin, { link: input.link });
-const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the proposal was not listed");
-row.click();
+	runPageScript(t, ps, map[string]any{"change": first.ChangeID, "revision": first.RequestRevision}, `
+const page = await openPage(origin, { link: input.link, search: "?change=" + input.change + "&revision=" + input.revision });
 await until(() => page.text("main h1") === "Cap refunds", "the selected proposal did not open");
+const historyLength = page.win.history.length;
 const previousRead = "GET /studio/snapshot";
 await control(origin, "answer-later", { key: previousRead });
 page.$$(".workspace-nav button").find((button) => button.textContent === "Agents").click();
 await control(origin, "wait-held", { key: previousRead });
 const note = await until(() => page.$(".workspace-channel textarea"), "the channel composer did not open");
 page.type(note, "Show how the refund limit applies.");
+note.focus();
+const view = page.$("#highbay-workspace-view");
+view.scrollTop = 36;
 const send = () => page.$(".workspace-channel button[type=submit]");
 await until(() => !send().disabled, "the draft could not be sent before disconnecting");
 const retry = page.holdTimeout(4000);
@@ -113,6 +115,10 @@ await control(origin, "release", { key });
 await until(() => page.text(".workspace-subject") === "Confirm large refunds" && !send().disabled,
   "the fresh proposal did not restore the channel action");
 expect(note.value === "Show how the refund limit applies.", "reconnection changed the draft");
+expect(page.doc.activeElement === note && page.win.history.length === historyLength && view.scrollTop === 36,
+  "following a live proposal moved focus, reset scroll or added a browser history entry");
+expect(new URLSearchParams(page.win.location.search).get("revision") !== input.revision &&
+  !page.$("main [role=alert]"), "the older proposal remained as an error");
 send().click();
 await until(() => note.value === "", "the send did not clear the draft");
 page.close();
@@ -173,16 +179,20 @@ const search = page.win.location.search;
 const reopened = await openPage(origin, { search, storage: page.win.localStorage });
 const reopenedField = await until(() => reopened.$(".ui-question-card textarea"), "reopening the exact question did not restore its answer");
 expect(reopenedField.value === "Ask the manager who approved the order.", "reopening the exact question lost the answer draft");
+reopenedField.focus();
+reopenedField.setSelectionRange(3, 8);
 page.close();
 await control(origin, "act", { key: "revise" });
-await until(() => reopened.text('[role="alert"]').includes("This proposal has changed."), "the older proposal was not marked stale");
-expect(reopenedField.value === "Ask the manager who approved the order.", "the portal lost the answer draft");
+await until(() => reopened.text("main").includes("New proposal available"), "the editor did not offer the new proposal");
+expect(reopenedField.value === "Ask the manager who approved the order." && reopened.doc.activeElement === reopenedField &&
+  reopenedField.selectionStart === 3 && reopenedField.selectionEnd === 8, "the portal changed the focused answer");
+expect(!reopened.$("main [role=alert]"), "the publication appeared as a design error");
 expect(reopened.$('.ui-question-card button[type=submit]').disabled, "the stale question still accepted an answer");
 const stale = await openPage(origin, { search, storage: reopened.win.localStorage });
 const recovered = await until(() => stale.$('textarea[readonly]'), "the obsolete question lost its unsent answer on reload");
 expect(recovered.value === "Ask the manager who approved the order.", "the preserved answer changed");
 stale.close();
-reopened.$$("main button").find((button) => button.textContent === "Open current design").click();
+reopened.$$("main button").find((button) => button.textContent === "Review updated proposal").click();
 await until(() => reopened.text("main h1") === "Review large refunds", "the current proposal did not open");
 reopened.close();
 `)
@@ -535,6 +545,7 @@ const second = await openPage(origin, { storage: {
   getItem: (key) => savedStorage[key],
 } });
 await until(() => second.text("main h1") === "Waiting to start the Architect", "the browser did not reopen the accepted brief");
+expect(second.text("#highbay-workspace-status") === "Request saved.", "recovering the saved request claimed Architect delivery");
 expect(second.sent("POST", "/changes/briefs").length === 0, "reloading submitted another brief");
 expect(second.sent("GET", "/changes/brief-submissions/" + writes[0].body.submission_key).length === 1, "recovery did not use the original key");
 expect(second.text(".brief-original").includes("notes.txt"), "recovery lost the submitted file");

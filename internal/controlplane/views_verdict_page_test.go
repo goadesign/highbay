@@ -190,7 +190,7 @@ if (input.nextRevision) {
   page.win.history.back();
   await until(() => review()?.textContent.includes(input.want), "back did not recover the same verdict");
 }
-const original = page.$('main a[href="/views?change=' + input.change + '&revision=' + input.agreedRevision + '"]');
+const original = page.$('main a[href="/views?change=' + input.change + '&revision=' + input.agreedRevision + '&version=saved"]');
 expect(original?.textContent.trim() === input.agreedSummary, "the verified result lost the link to the agreement");
 original.click();
 await until(() => page.text("main h1") === input.agreedSummary && page.$(".brief-original"), "the old agreement did not reopen");

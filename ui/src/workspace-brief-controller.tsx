@@ -86,7 +86,7 @@ export function createBriefController(host: BriefControllerHost) {
           ? adoption?.next === "fix_tests"
             ? "Request saved — fix the failing baseline tests and commit before starting design."
             : "Request saved — running baseline checks before notifying the Architect."
-          : "Sent to the Architect — now in Designing.",
+          : "Request saved.",
     );
     host.onBriefAccepted(brief);
   }

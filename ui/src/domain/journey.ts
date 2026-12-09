@@ -15,7 +15,7 @@ export type DesignPosition =
   | { kind: "document"; file?: string; section?: string; format?: "markdown" | "go"; update?: string }
   | { kind: "changes" };
 
-type ProposalAddress = { revision: string } & (
+type ProposalAddress = { revision: string; saved?: true } & (
   { decision?: string; walk?: never; design?: never } |
   { walk: WalkPosition; decision?: never; design?: never } |
   { design: DesignPosition; decision?: never; walk?: never }
@@ -56,6 +56,7 @@ export function workspaceURL(address: WorkspaceAddress): string {
     const query = new URLSearchParams({ change: address.id });
     if (address.proposal !== undefined) {
       query.set("revision", address.proposal.revision);
+      if (address.proposal.saved) query.set("version", "saved");
       if (address.proposal.decision !== undefined) query.set("decision", address.proposal.decision);
       const walk = address.proposal.walk;
       if (walk?.kind === "scope") query.set("walk", "scope");
@@ -87,11 +88,12 @@ export function addressFromURL(search: string): WorkspaceAddress {
     }
     const revision = query.get("revision");
     if (revision !== null && revision !== "") {
+      const saved = query.get("version") === "saved" ? true : undefined;
       const walk = walkFromURL(query);
-      if (walk !== undefined) return { kind: "change", id: change, proposal: { revision, walk } };
+      if (walk !== undefined) return { kind: "change", id: change, proposal: { revision, saved, walk } };
       const design = designFromURL(query);
-      if (design !== undefined) return { kind: "change", id: change, proposal: { revision, design } };
-      return { kind: "change", id: change, proposal: { revision, decision: query.get("decision") || undefined } };
+      if (design !== undefined) return { kind: "change", id: change, proposal: { revision, saved, design } };
+      return { kind: "change", id: change, proposal: { revision, saved, decision: query.get("decision") || undefined } };
     }
     return { kind: "change", id: change };
   }

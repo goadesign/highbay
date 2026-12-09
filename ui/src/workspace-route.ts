@@ -67,6 +67,37 @@ export interface SelectedChangeContent {
   card?: ChangeCard;
   design?: { revision: ChangeCard | ProposedRevision; snapshot: StudioSnapshot };
   earlierDesign?: StudioSnapshot;
+  newerProposal?: string;
+}
+
+// followProposal keeps the current location when its subject exists in the newer design.
+export function followProposal(
+  address: Extract<WorkspaceAddress, { kind: "change" }>,
+  revision: ChangeCard | ProposedRevision,
+  snapshot: StudioSnapshot,
+): WorkspaceAddress {
+  const current = address.proposal;
+  const next = { revision: revision.request_revision };
+  if (current?.decision !== undefined && !snapshot.decisions.some((item) => item.key === current.decision) &&
+    !revision.ambiguities?.some((item) => item.id === current.decision)) return { ...address, proposal: next };
+  if (current?.walk?.kind === "flow") {
+    const walk = current.walk;
+    const flow = snapshot.flows.find((item) => item.key === walk.flowKey);
+    if (flow === undefined) return { ...address, proposal: next };
+    const path = walk.path;
+    if (path !== undefined && (path.kind === "example"
+      ? !flow.examples.some((example) => example.key === path.key)
+      : !flow.branches.some((branch) => branch.label === path.key))) {
+      return { ...address, proposal: { ...next, walk: { ...walk, path: undefined, tick: undefined } } };
+    }
+  }
+  if (current?.design?.kind === "document") {
+    const file = current.design.file;
+    if (file !== undefined && !snapshot.design_docs.files.includes(file)) {
+      return { ...address, proposal: { ...next, design: { kind: "document" } } };
+    }
+  }
+  return { ...address, proposal: { ...current, ...next } };
 }
 
 // WorkspaceRequest sends one typed operation using the active browser session.
@@ -272,14 +303,14 @@ export function inspectAddressFor(
     return {
       kind: "change",
       id: options.openBuild.change_id,
-      proposal: { revision: options.openBuild.request_revision, design: { kind: "overview" } },
+      proposal: { revision: options.openBuild.request_revision, saved: true, design: { kind: "overview" } },
     };
   }
   if (address.kind === "change" && options.selectedDesignRevision !== undefined) {
     return {
       kind: "change",
       id: address.id,
-      proposal: { revision: options.selectedDesignRevision, design: { kind: "overview" } },
+      proposal: { revision: options.selectedDesignRevision, saved: address.proposal?.saved, design: { kind: "overview" } },
     };
   }
   if (address.kind === "verdict" && options.verdict !== null) {
@@ -288,7 +319,7 @@ export function inspectAddressFor(
       : {
           kind: "change",
           id: options.verdict.result.change_id,
-          proposal: { revision: options.verdict.result.request_revision, design: { kind: "overview" } },
+          proposal: { revision: options.verdict.result.request_revision, saved: true, design: { kind: "overview" } },
         };
   }
   if (address.kind === "project-design" || (address.kind === "project" && options.hasMergedChanges)) {

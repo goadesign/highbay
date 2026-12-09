@@ -47,7 +47,7 @@ export function scenarioOutcome(scenario: VerificationScenario): string {
 
 // agreementAddress reads exactly the design named in the recorded agreement.
 export function agreementAddress(agreement: AgreedChangeSummary): WorkspaceAddress {
-  return { kind: "change", id: agreement.change_id, proposal: { revision: agreement.request_revision } };
+  return { kind: "change", id: agreement.change_id, proposal: { revision: agreement.request_revision, saved: true } };
 }
 
 // verificationFlows groups only scenarios the report returned. Unmapped tests

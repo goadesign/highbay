@@ -13,12 +13,13 @@ import { DesignDocument, type DocumentEditing } from "./design-document";
 interface InspectViewProps {
   snapshot: StudioSnapshot;
   position: DesignPosition;
-  subject: { title: string; changeID: string; revision: string } | undefined;
+  subject: { title: string; changeID: string; revision: string; saved?: true; latestRevision?: string } | undefined;
   layout?: LayoutEditor;
   onNavigate: (address: WorkspaceAddress) => void;
   onDocumentQuestion?: (file: string, passage: string) => void;
   documentEditing?: DocumentEditing;
   documentHistory?: React.ReactNode;
+  notice?: React.ReactNode;
   historical?: boolean;
   exportAgreed?: AgreedDiagramExport;
 }
@@ -39,13 +40,15 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
 export function InspectView({ snapshot, position, subject, layout, onNavigate, onDocumentQuestion,
-  documentEditing, documentHistory, historical, exportAgreed }: InspectViewProps) {
+  documentEditing, documentHistory, notice, historical, exportAgreed }: InspectViewProps) {
+  const saved = historical ? true : subject?.saved;
   const address = (design: DesignPosition): WorkspaceAddress => subject === undefined
     ? { kind: "project-design", design }
-    : { kind: "change", id: subject.changeID, proposal: { revision: subject.revision, design } };
-  const back: WorkspaceAddress = subject === undefined ? { kind: "project" } : {
-    kind: "change", id: subject.changeID, proposal: historical ? undefined : { revision: subject.revision },
-  };
+    : { kind: "change", id: subject.changeID, proposal: { revision: subject.revision, saved, design } };
+  const back: WorkspaceAddress = subject === undefined ? { kind: "project" } :
+    historical && subject.latestRevision !== undefined ? {
+      kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: position },
+    } : { kind: "change", id: subject.changeID, proposal: saved ? undefined : { revision: subject.revision } };
   const navigation: { label: string; view: DesignPosition }[] = [
     { label: subject === undefined ? "All flows" : "Overview", view: { kind: "overview" } },
     { label: "Architecture", view: { kind: "architecture" } },
@@ -60,8 +63,8 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
     <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
       <header className="inspect-header">
         <WorkspaceLink variant="quiet" address={back} title={subject?.title} onNavigate={onNavigate}>
-          {subject === undefined ? "‹ Project"
-            : `${historical ? "‹ Current design" : "‹ Design"} · ${subject.title}`}
+          {subject === undefined ? "‹ Project" : historical ? "Earlier version · Go to latest"
+            : `${saved ? "‹ Go to latest" : "‹ Design"} · ${subject.title}`}
         </WorkspaceLink>
         <div className="inspect-heading">
           <h1>{subject === undefined ? "The system as merged" : "Inspect the design"}</h1>
@@ -77,6 +80,7 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
           ))}
         </nav>
       </header>
+      {notice}
       {snapshot.stale ? <p className="inspect-status" role="status">The latest draft could not be evaluated. Showing the last evaluated design.</p> : null}
       {snapshot.refresh_state === "running" && !snapshot.stale ? <p className="inspect-status" role="status">Evaluating the design…</p> : null}
       {snapshot.refresh_state === "failed" && !snapshot.stale ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
@@ -116,7 +120,7 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
                       </WorkspaceLink>
                     }
                     contractAddress={(serviceKey) => address({ kind: "contracts", serviceKey })}
-                    questionAddress={subject === undefined ? undefined : (decisionKey) => ({
+                    questionAddress={subject === undefined || saved ? undefined : (decisionKey) => ({
                       kind: "change",
                       id: subject.changeID,
                       proposal: { revision: subject.revision, decision: decisionKey },
@@ -132,6 +136,7 @@ export function InspectView({ snapshot, position, subject, layout, onNavigate, o
                 <WorkspaceLink variant="accent" address={{
                   kind: "change", id: subject.changeID, proposal: {
                     revision: subject.revision,
+                    saved,
                     walk: { kind: "flow", flowKey: selectedFlow.key },
                   },
                 }} onNavigate={onNavigate}>Open numbered trace <Icon name="arrow" /></WorkspaceLink>

@@ -10,6 +10,68 @@ that works before Highbay knows the system's name. Let the next action
 identify whose turn it is. Report a quiet result only where the person
 opened a view expecting that result.
 
+## Experience rules
+
+**Overall test:** Within five seconds on any screen, the person can tell what is
+happening, whether they need to do anything, and what they can do if they want to.
+
+1. **Work in progress vs. settled silence.** While work is underway, name it
+   quietly where its result will appear. When the view is settled, its content
+   and its action speak, with no extra "nothing needed" line. Delete any notice
+   with no action and no explanation.
+2. **Red only when the person must fix something,** and always with the fix next
+   to it. An agent's revision, a refresh, a reconnect, or a race the system
+   resolves is never styled as an error.
+3. **Follow the work.** When an agent saves a newer version of what the person
+   is viewing:
+   - **Live reader:** follow the newest published version in place without adding
+     a browser history entry or moving scroll/focus, replacing the quiet
+     work-underway line in place.
+   - **Deliberately opened history:** stay on that saved version (tracked
+     explicitly, not inferred from a revision parameter alone) and offer
+     "Earlier version · Go to latest".
+   - **Active answer or correction:** keep the exact version being edited and
+     all unsent text. Show "New proposal available" with a real review action
+     beside the edit, and never silently attach a draft to a different version.
+4. **The system resolves what it can.** Handle stale reads, conflicts, retries,
+   and reconnects without the person, truthfully. Only a decision requiring
+   human judgment reaches the screen.
+5. **Live state is true.** Working, needs you, done, and can't tell come strictly
+   from state Highbay observes. Anything that can go stale shows its age. Nothing
+   spins without fresh evidence, and non-working states (`needs_you`,
+   `waiting`, `ended`, `error`) clear stale working labels immediately.
+6. **Show the work.** Progress is the result growing: Flows appearing, checks
+   passing, plus plain-English work updates where the result will appear. Never
+   show fake percentages or time estimates.
+7. **Interrupt only for what blocks.** Keep three distinct levels.
+   - **Needs you:** one prominent action, always in the same place.
+   - **For your information:** quiet, next to the content, gone once no longer true.
+   - **History:** available when asked for.
+   Never style informational state as an alert.
+8. **One primary action per view,** placed next to the content that justifies it.
+9. **Same kind, same place, same look** across Discover, Design, Build, and
+   Validate for status, decisions, and agent activity.
+10. **The person's words.** Keep revision hashes, IDs, raw handles, and
+    internal state names out of the UI. Every displayed string comes from
+    Highbay's fixed wording, a value Highbay holds, or text a named agent
+    writes into a named field.
+11. **Never lose what the person wrote.** Unsaved text and attached files
+    survive a refresh, a new revision, a reconnect, an expired or rejected
+    link, and navigation. A draft tied to an older version says so and never
+    overwrites or discards user input before an operation succeeds.
+12. **Steering is always one step away.** From anywhere, the person can message
+    the team, open an agent terminal when needed, or pause active work.
+    Engineering depth is available on demand and never in the way.
+13. **Silence at rest.** Omit zero counts and "nothing found" lines unless the
+    user opened that record expecting a result. Show existing content directly
+    or open it in its own place with a labeled action. Keep inline actions
+    that start an edit or answer a question under their subject.
+14. **Each rule has a check.** Browser and UI tests assert that active work
+    names what is underway while settled views stay quiet, nothing styled as
+    an error lacks an actionable recovery, and a newer server revision
+    updates live readers in place while preserving focused editors and unsent
+    drafts. Review blocks on any violation.
+
 ## Source ownership
 
 - `src/types.ts` is generated from the Goa HTTP contract. Use `src/transport.ts`

@@ -151,6 +151,23 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   expect(reused.win.localStorage.getItem("highbay.session") !== null, "a refused link erased an active stored session");
   reused.close();
 
+  // A refused replacement keeps this tab's session, text, and selected file.
+  const attachment = page.$("[data-brief-form] input[type=file]");
+  const file = new page.win.File(["Open decisions"], "decisions.txt", { type: "text/plain" });
+  Object.defineProperty(attachment, "files", { value: [file] });
+  attachment.dispatchEvent(new page.win.Event("change", { bubbles: true }));
+  await until(() => page.text(".brief-files").includes(file.name), "the draft attachment did not appear");
+  page.win.location.hash = "link=" + input.first;
+  await until(() => page.$("#highbay-open-pending-link"), "the replacement link did not ask before opening");
+  page.$("#highbay-open-pending-link").click();
+  await until(() => page.sent("POST", "/project/browser-session").some((r, index) => index === 1 && r.status === 422),
+    "the used replacement link did not reach the server");
+  await until(() => !page.$("#highbay-pending-link"), "the refused replacement did not finish");
+  expect(page.$("textarea[name=brief]") === field && field.value === "Typed before the restart" &&
+    page.text(".brief-files").includes(file.name), "the refused link removed the open draft or attachment");
+  expect(page.win.localStorage.getItem("highbay.session") === session.replace("Bearer ", "") && !page.$("#highbay-signed-out"),
+    "the refused link displaced the active browser session");
+
   // A non-422 link exchange failure renders #highbay-link-failed with the server's message, never #highbay-link-used.
   await fetch(origin + "/__test/fail-next-exchange", { method: "POST" });
   const failedLinkTab = await openPage(origin, { link: "transient-link", storage: page.win.localStorage });
@@ -193,12 +210,12 @@ func TestViewsPageSessionLifecycle(t *testing.T) {
   expect(page.beforeUnload(), "unsaved input did not guard unload");
   expect(page.$("textarea[name=brief]") === field && field.value === "Typed before the restart" &&
     page.doc.activeElement === field && field.selectionStart === 2 && field.selectionEnd === 8, "opening a link changed the draft, focus or selection");
-  expect(page.sent("POST", "/project/browser-session").length === 1, "a new link was exchanged before the user opened it");
+  expect(page.sent("POST", "/project/browser-session").length === 2, "a new link was exchanged before the user opened it");
   await until(() => page.$("#highbay-session-ended"), "the old session did not end after the restart");
   expectRecovery(page, "#highbay-session-ended");
   expect(page.text("#highbay-session-ended-edits").includes("Typed before the restart"), "the unsaved draft was not available to copy");
   page.$("#highbay-open-pending-link").click();
-  await until(() => !page.$("#highbay-session-ended") && page.sent("POST", "/project/browser-session").length === 2, "the new session did not open");
+  await until(() => !page.$("#highbay-session-ended") && page.sent("POST", "/project/browser-session").length === 3, "the new session did not open");
   await until(() => page.$("textarea[name=brief]")?.value === "", "explicit discard kept the old draft");
   const afterRestart = await fetch(origin + "/changes", { headers: { Authorization: session, "Sec-Fetch-Site": "same-origin" } });
   expect(afterRestart.status === 401, "a session from before the restart answered " + afterRestart.status);

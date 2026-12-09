@@ -142,7 +142,12 @@ export function keepDocumentDrafts({
     }
   }
 
-  return { read, observe, status, resume, discard, unsent: () => [...drafts.values()].filter(({ accepted }) => accepted === undefined).map(({ markdown }) => markdown) };
+  function hasUnsent(changeID: string, file?: string) {
+    return [...drafts.values()].some((draft) =>
+      draft.changeID === changeID && (file === undefined || draft.path === file) && draft.accepted === undefined);
+  }
+
+  return { read, observe, status, resume, discard, hasUnsent, unsent: () => [...drafts.values()].filter(({ accepted }) => accepted === undefined).map(({ markdown }) => markdown) };
 }
 
 /** draftKey distinguishes the same document in two changes. */

@@ -22,7 +22,7 @@ import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
 import { WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import {
-  addressForBuildTarget, browserLink, browserPause, confirmationFor, inspectAddressFor,
+  addressForBuildTarget, browserLink, browserPause, confirmationFor, followProposal, inspectAddressFor,
   proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer, saveStoredValue,
   showsOpenBuild, stageScrollKey, verdictAt, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
@@ -68,7 +68,6 @@ export function bootstrapViewsPage() {
   let subjectError: string | null = null;
   let proposalError: string | null = null;
   let proposalPending = false;
-  let agreeingChangeID: string | undefined;
   let answerDraft: { key: string; value: QuestionDraft } | null = null;
   let reconnecting = false;
   // Keep the active read and its cancellation together so callers can wait
@@ -198,7 +197,20 @@ export function bootstrapViewsPage() {
       read = refreshRequest;
       updated = await read.result;
     }
-    return updated && sessionCtrl.state.session === session && sessionCtrl.isActive() && address === current;
+    return updated && sessionCtrl.state.session === session && sessionCtrl.isActive() && address === read.address;
+  }
+
+  function editingProposal(current: WorkspaceAddress): boolean {
+    if (current.kind !== "change" || current.proposal === undefined) return false;
+    const key = proposalAnswerKey(current);
+    const answer = answerDraft?.key === key ? answerDraft.value : readProposalAnswer(key);
+    return proposalPending || (selected?.brief.change_id === current.id && selected.newerProposal !== undefined) ||
+      answer.choice !== "" || answer.words !== "" ||
+      (companion.state.designNote?.changeID === current.id) ||
+      (current.proposal.decision !== undefined && Boolean(document.activeElement?.closest(".ui-question-card"))) ||
+      (current.proposal.design?.kind === "document" &&
+        (document.activeElement?.matches("textarea[data-document-offset]") ||
+          documentDrafts.hasUnsent(current.id, current.proposal.design.file)));
   }
 
   // Refresh one address from the workspace and the reads its view requires.
@@ -307,24 +319,37 @@ export function bootstrapViewsPage() {
             navigate({ kind: "verdict", id: pendingVerdict.change_id, runID: pendingVerdict.run_id });
             return false;
           }
-          const revision = current.proposal === undefined
-            ? card.proposed_revision ?? card
-            : card.proposed_revision?.request_revision === current.proposal.revision ? card.proposed_revision : card;
-          const earlier = current.proposal !== undefined && revision.request_revision !== current.proposal.revision;
-          if (earlier && current.proposal?.design === undefined && agreeingChangeID !== current.id) {
-            subjectError = "This proposal has changed.";
+          const published = card.proposed_revision ?? card;
+          const opened = current.proposal;
+          const changed = opened !== undefined && opened.revision !== published.request_revision;
+          const keepDraft = () => changed && !opened.saved && editingProposal(current);
+          const retain = selected?.brief.change_id === current.id &&
+            selected.design?.revision.request_revision === opened?.revision ? selected : null;
+          if (keepDraft() && retain !== null) {
+            selected = { ...retain, newerProposal: published.request_revision };
+            subjectError = null;
           } else {
-            const requested = current.proposal?.revision ?? revision.request_revision;
+            const requested = changed && (opened.saved || keepDraft()) ? opened.revision : published.request_revision;
             const snapshot = await request("get_studio_snapshot", {
               change_id: current.id, request_revision: requested,
             }, controller.signal);
             if (controller.signal.aborted) return false;
-            if (snapshot.ok && snapshot.result.request_revision === requested) {
-              selected = earlier ? { brief: briefRead.result, card, earlierDesign: snapshot.result } :
+            if (!snapshot.ok && snapshot.kind === "session") return false;
+            if (keepDraft()) {
+              selected = { ...(retain ?? { brief: briefRead.result, card }), newerProposal: published.request_revision };
+              subjectError = null;
+            } else if (snapshot.ok && snapshot.result.request_revision === requested) {
+              const revision = requested === published.request_revision ? published :
+                requested === card.request_revision ? card : undefined;
+              selected = revision === undefined ? { brief: briefRead.result, card, earlierDesign: snapshot.result } :
                 { brief: briefRead.result, card, design: { revision, snapshot: snapshot.result } };
               subjectError = null;
-            } else if (!snapshot.ok && snapshot.kind === "session") return false;
-            else {
+              if (changed && !opened.saved) {
+                address = followProposal(current, published, snapshot.result);
+                if (refreshRequest?.controller === controller) refreshRequest.address = address;
+                window.history.replaceState(null, "", workspaceURL(address));
+              }
+            } else {
               subjectError = !snapshot.ok ? snapshot.message : "The design changed while you were opening it.";
             }
           }
@@ -336,7 +361,7 @@ export function bootstrapViewsPage() {
     reconnecting = false;
     readError = null;
     documentDrafts.resume();
-    render();
+    render(address !== current);
     const agreement = selected?.design?.snapshot.agreement?.state;
     if (!agents.state.optionsChecked && (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running")) {
       void agents.refreshOptions();
@@ -440,7 +465,6 @@ export function bootstrapViewsPage() {
     const before = address;
     const owner = sessionCtrl.state.session;
     proposalPending = true;
-    agreeingChangeID = payload.change_id;
     proposalError = null;
     render();
     try {
@@ -490,7 +514,6 @@ export function bootstrapViewsPage() {
         }
       }
     } finally {
-      agreeingChangeID = undefined;
       proposalPending = false;
       render();
     }
@@ -517,9 +540,9 @@ export function bootstrapViewsPage() {
     }
     if (result.ok) navigate(next);
     else {
-      proposalError = result.message;
+      if (result.status === 409) await refresh();
+      if (address === before && selected?.newerProposal === undefined) proposalError = result.message;
       render();
-      if (result.status === 409) void refresh();
     }
   }
 
@@ -555,7 +578,7 @@ export function bootstrapViewsPage() {
     }
   }
 
-  function render() {
+  function render(preserveScroll = false) {
     const sessionState = sessionCtrl.state;
     const sessionStatus = sessionState.status;
     const session = sessionState.session;
@@ -573,20 +596,24 @@ export function bootstrapViewsPage() {
         unsavedLines={[briefState.draft.words, agents.state.channelDraft.words, companion.state.designNote?.words ?? "", unsentAnswer, ...documentDrafts.unsent()].filter(Boolean)}
         fileNames={[...briefState.draft.fileNames, ...channelFiles.map((file) => file.name)]}
         showReconnecting={readError !== null && workspace !== null && sessionStatus === "active"}
-        pendingLink={sessionState.pendingLink}
+        hasPendingLink={sessionState.pendingLink !== null}
+        openingPendingLink={sessionState.openingPendingLink}
+        replacementLinkRejected={sessionState.replacementLinkRejected}
         onOpenPendingLink={() => {
           const link = sessionState.pendingLink;
-          sessionState.pendingLink = null;
-          brief.discardDraft();
-          agents.discardDrafts();
-          companion.discardDesignNote();
-          if (answerKey !== null) saveStoredValue(answerKey, null);
-          answerDraft = null;
-          documentDrafts.discard();
-          void sessionCtrl.signIn(link);
+          if (link === null) return;
+          void sessionCtrl.signIn(link, () => {
+            brief.discardDraft();
+            agents.discardDrafts();
+            companion.discardDesignNote();
+            if (answerKey !== null) saveStoredValue(answerKey, null);
+            answerDraft = null;
+            documentDrafts.discard();
+          }).then(() => documentDrafts.resume());
         }}
         onStayOnPage={() => {
           sessionState.pendingLink = null;
+          sessionState.replacementLinkRejected = false;
           documentDrafts.resume();
           render();
         }}
@@ -650,7 +677,7 @@ export function bootstrapViewsPage() {
     });
     view.dataset.stage = showBuild ? "build" : address.kind;
     const nextScrollKey = stageScrollKey(address, stage, showBuild);
-    if (lastScrollKey !== null && lastScrollKey !== nextScrollKey) {
+    if (!preserveScroll && lastScrollKey !== null && lastScrollKey !== nextScrollKey) {
       const scroller = document.scrollingElement ?? document.documentElement;
       if (scroller !== null) scroller.scrollTop = 0;
       if (document.body !== null) document.body.scrollTop = 0;
@@ -686,7 +713,7 @@ export function bootstrapViewsPage() {
       const rowAddress: WorkspaceAddress = {
         kind: "change",
         id: agreement.change_id,
-        proposal: { revision: agreement.request_revision, design: { kind: "overview" } },
+        proposal: { revision: agreement.request_revision, saved: true, design: { kind: "overview" } },
       };
       return { id, title: agreementTitles.get(id) ?? "Agreement title unavailable", address: rowAddress };
     }
@@ -947,6 +974,7 @@ export function bootstrapViewsPage() {
     window.history.replaceState(null, "", window.location.pathname + window.location.search);
     if (unsaved()) {
       sessionCtrl.state.pendingLink = link;
+      sessionCtrl.state.replacementLinkRejected = false;
       render();
     } else void sessionCtrl.signIn(link);
   });
