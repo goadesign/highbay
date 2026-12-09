@@ -22,12 +22,13 @@ func TestChannelRequestReplyClearsOnlyItsParent(t *testing.T) {
 	require.NoError(t, err)
 	fakes.chorus.set(func(view *genchorus.SwarmView) {
 		view.Channels = []*genchorus.Channel{{
-			Name: channel, HeadSeq: 5, Messages: []*genchorus.Message{
+			Name: channel, HeadSeq: 6, Messages: []*genchorus.Message{
 				{Seq: 1, Sender: builder, Text: "@You Which amount is allowed?"},
 				{Seq: 2, Sender: builder, Text: "@" + user + " Can I reuse the existing endpoint?"},
 				{Seq: 3, Sender: user, Human: new(true), Text: "@all Meeting moved"},
 				{Seq: 4, Sender: "peer", Text: "Yes", ReplyTo: new(1)},
 				{Seq: 5, Sender: user, Human: new(true), Text: "@builder-1 Thanks for the update"},
+				{Seq: 6, Sender: "another-person", Human: new(true), Text: "Proceed", ReplyTo: new(1)},
 			},
 		}}
 	})
@@ -70,4 +71,21 @@ func TestChannelHistoryIncomplete(t *testing.T) {
 	assert.True(t, incomplete)
 	require.Len(t, requests, 1)
 	assert.Equal(t, "#project:500", *requests[0].MessageID)
+}
+
+// TestChannelHistoryHasInteriorGap covers an append refusal after Chorus has
+// assigned a sequence number. Later messages remain visible, but history has
+// a gap even though the first message is still retained.
+func TestChannelHistoryHasInteriorGap(t *testing.T) {
+	record := Record{ID: "abcdefghijkl"}
+	roles := []*genhighbay.TeamRoleState{{Handle: "skeptic-1", Role: "skeptic"}}
+	requests, incomplete := channelRequests(&genchorus.Channel{
+		Name: "#project", HeadSeq: 3, Messages: []*genchorus.Message{
+			{Seq: 1, Sender: "skeptic-1", Text: "@You Should the confirmation persist?"},
+			{Seq: 3, Sender: "skeptic-1", Text: "I reviewed the retry path."},
+		},
+	}, record, roles)
+	assert.True(t, incomplete)
+	require.Len(t, requests, 1)
+	assert.Equal(t, "#project:1", *requests[0].MessageID)
 }
