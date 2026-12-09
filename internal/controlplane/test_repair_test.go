@@ -31,6 +31,8 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	require.NoError(t, os.WriteFile(filepath.Join(module, "starting_test.go"), []byte("package service\n"), 0o600))
 	require.NoError(t, os.WriteFile(filepath.Join(module, "testdata", "starting.txt"), []byte("starting fixture"), 0o700))
 	adoptionTestGit(t, repo, "init", "--initial-branch=main")
+	adoptionTestGit(t, repo, "commit", "--allow-empty", "-m", "Initial repository")
+	earlier := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
 	adoptionTestGit(t, repo, "add", "backend/go.mod", "backend/service.go", "backend/starting_test.go", "backend/testdata/starting.txt")
 	adoptionTestGit(t, repo, "commit", "-m", "Starting Go module")
 	base := genhighbay.RepositoryCommit(adoptionTestGit(t, repo, "rev-parse", "HEAD"))
@@ -328,6 +330,10 @@ func TestTestRepairChecksOriginalTestsAndApprovesOneCommit(t *testing.T) {
 	restart := &genhighbay.StartSavedRepositoryBriefPayload{
 		ChangeID: feature.ChangeID, Commit: approval.CandidateCommit, Service: submission.Service,
 	}
+	outdated := *restart
+	outdated.Commit = earlier
+	_, err = cp.StartSavedRepositoryBrief(user, &outdated)
+	require.ErrorContains(t, err, "current commit that passed its baseline")
 	adoptionTestGit(t, repo, "switch", "-c", "same-tip")
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "none")
 	_, err = cp.StartSavedRepositoryBrief(user, restart)

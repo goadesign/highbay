@@ -97,6 +97,11 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 		Strategy: new(genhighbay.RepositoryStrategy("adopt_with_request")),
 	})
 	require.ErrorContains(t, err, "already has a migration strategy")
+	_, err = cp.StartSavedRepositoryBrief(user, &genhighbay.StartSavedRepositoryBriefPayload{
+		ChangeID: feature.ChangeID, Commit: commit,
+		Service: genhighbay.NewAdoptionServiceNewService(&genhighbay.NewService{}),
+	})
+	require.ErrorContains(t, err, "waiting for its repository migration")
 	adoptionTestGit(t, repo, "switch", "-c", "another-branch")
 	_, err = cp.BeginMigrationChange(guide, begin)
 	require.ErrorContains(t, err, "original branch")
