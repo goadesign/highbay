@@ -128,6 +128,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   // returns to the launch trigger, which outlives the settings popover.
   function openModels(opener: HTMLButtonElement) {
     reveal("models", opener);
+    state.opener = opener;
     if (!state.optionsChecked) void refreshOptions();
     window.requestAnimationFrame(() => {
       document.querySelector<HTMLElement>('#highbay-agents[data-tab="models"] [role="tab"][aria-selected="true"]')?.focus();

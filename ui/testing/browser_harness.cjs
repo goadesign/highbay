@@ -980,6 +980,21 @@ async function runFirstBriefScenario(dt, input, facts) {
   }
   await evaluate(tab, `${launchPermissions}.click(), (${designAgentsButton}).click(), true`);
   await evaluate(tab, `(() => {
+    const agents = document.getElementById("highbay-agents-toggle");
+    agents.focus();
+    agents.click();
+    return true;
+  })()`);
+  await until(tab, "document.querySelector('#highbay-agents[data-tab=channel]') !== null");
+  await evaluate(tab, `(${designAgentsButton}).click(), true`);
+  await until(tab, launchModels + " != null");
+  await evaluate(tab, `(${launchModels}).focus(), (${launchModels}).click(), true`);
+  await until(tab, "document.activeElement?.textContent.trim() === 'Models'");
+  await evaluate(tab, "document.getElementById('highbay-dock-close').click(), true");
+  if ((await until(tab, `document.activeElement === (${designAgentsButton})`)).timed_out) {
+    throw new Error("Closing Models did not return to launch settings when Agents was already open");
+  }
+  await evaluate(tab, `(() => {
     const field = document.querySelector('textarea[name=brief]');
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field,
       "Show warehouse staff which parcels arrive today, and flag parcels with missing scans.");
