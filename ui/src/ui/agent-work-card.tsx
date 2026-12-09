@@ -1,19 +1,33 @@
-// Reusable live work-progress card driven by observed role state and
-// agent-reported report_progress checklists across Discover, Design, Build,
-// and Validate. Observed state always governs liveness; unmanaged or offline
-// sessions stay motionless so the UI never fakes active progress.
-import React from "react";
-import { formatRelativeTime, formatSenderName, roleNeedsUserInput } from "../domain/roles";
-import type { TeamMessage, TeamRoleState } from "../types";
+// Reusable live work-progress card and single-precedence work resolver driven
+// by observed role state, report_progress checklists, and live terminal status
+// across Discover, Design, Build, and Validate. Observed state always governs
+// liveness; unmanaged or offline sessions stay motionless without fake progress.
+import React, { useEffect, useState } from "react";
+import {
+  formatElapsedDuration, formatRelativeTime, formatSenderName, roleNeedsUserInput,
+} from "../domain/roles";
+import type { ProgressStep, TeamMessage, TeamRoleState } from "../types";
 import { Icon } from "./icon";
 import { LinkButton } from "./primitives";
 import { AgentMessageCallout, RoleAvatar, StageAttentionBanner } from "./team-activity";
+
+export interface RoleLiveWork {
+  source: "progress" | "observed" | "activity";
+  headline: string;
+  stageLabel?: string;
+  steps: readonly ProgressStep[];
+  nextStep?: string;
+  updatedAtMs?: number;
+  sinceMs?: number;
+}
 
 export interface AgentWorkCardProps {
   // roles are the active working roles relevant to the current stage.
   roles: readonly TeamRoleState[];
   // changeID scopes progress cards so work on another change never leaks in.
   changeID?: string;
+  // changeIDs scopes multi-agreement build cards across every included change.
+  changeIDs?: ReadonlySet<string>;
   // offline pauses active pulsing animation while the browser is reconnecting.
   offline?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -32,62 +46,190 @@ const STAGE_LABELS: Readonly<Record<string, string>> = {
   fixing: "Fixing",
 };
 
-// activeStageWorkRoles returns working roles whose reported progress or
-// observed activity belongs to changeID when scoped to a change. Unbound work
-// without a matching change identity renders only on Project home (changeID
-// undefined), keeping AgentWorkCard and StageLiveRegion governed by one rule.
-function activeStageWorkRoles(roles: readonly TeamRoleState[], changeID?: string): TeamRoleState[] {
-  return roles.filter((role) => {
-    if (role.state !== "working") return false;
-    const progress = role.progress;
-    const hasSignal = progress !== undefined || (role.activity !== undefined && role.activity !== "");
-    if (!hasSignal) return false;
-    if (changeID !== undefined) {
-      const workChangeID = progress !== undefined ? progress.change_id : role.active_change_id;
-      return workChangeID === changeID;
-    }
-    return true;
-  });
+function parseTimestampMs(raw: string | undefined): number | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+// useLiveNow ticks once per second only while active is true so elapsed timers
+// stay visibly alive during active builds and checks with zero idle overhead.
+export function useLiveNow(active: boolean): number {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active) return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  return nowMs;
+}
+
+// resolveRoleLiveWork is the single precedence owner for a working role's live
+// status line: agent-reported progress first, then live observed terminal
+// activity, then the Highbay operation step. It never stacks multiple sources.
+export function resolveRoleLiveWork(role: TeamRoleState): RoleLiveWork | undefined {
+  if (role.state !== "working") return undefined;
+  const stateSinceMs = parseTimestampMs(role.state_since);
+  if (role.progress !== undefined) {
+    return {
+      source: "progress",
+      headline: role.progress.headline,
+      stageLabel: STAGE_LABELS[role.progress.stage],
+      steps: role.progress.steps ?? [],
+      nextStep: role.progress.next_step,
+      updatedAtMs: parseTimestampMs(role.progress.updated_at),
+      sinceMs: stateSinceMs,
+    };
+  }
+  const observed = role.observed_activity?.trim();
+  if (observed !== undefined && observed !== "") {
+    return {
+      source: "observed",
+      headline: observed,
+      steps: [],
+      sinceMs: stateSinceMs,
+    };
+  }
+  const activity = role.activity?.trim();
+  if (activity !== undefined && activity !== "") {
+    return {
+      source: "activity",
+      headline: activity,
+      steps: [],
+      sinceMs: parseTimestampMs(role.activity_since) ?? stateSinceMs,
+    };
+  }
+  return undefined;
+}
+
+// roleMatchesChangeScope is the single scope predicate shared by AgentWorkCard,
+// stageWorkRoleHandles, and inline Build worker cards so work lines, pulses,
+// timers, and attention blockers stay bounded to the active change or build.
+export function roleMatchesChangeScope(
+  role: TeamRoleState,
+  changeID?: string,
+  changeIDs?: ReadonlySet<string>,
+): boolean {
+  const hasProgress = role.progress !== undefined;
+  const workChangeID = hasProgress ? role.progress?.change_id : role.active_change_id;
+  if (changeIDs !== undefined && changeIDs.size > 0) {
+    if (workChangeID !== undefined) return changeIDs.has(workChangeID);
+    if (hasProgress) return false;
+    return (role.role === "builder" || role.role === "test_writer") && role.assignment !== "no_work";
+  }
+  if (changeID !== undefined) {
+    return workChangeID === changeID;
+  }
+  return true;
+}
+
+// resolveScopedRoleLiveWork applies resolveRoleLiveWork and roleMatchesChangeScope
+// so AgentWorkCard and inline Build worker cards never disagree or leak
+// progress from a previous build target.
+export function resolveScopedRoleLiveWork(
+  role: TeamRoleState,
+  changeID?: string,
+  changeIDs?: ReadonlySet<string>,
+): RoleLiveWork | undefined {
+  const work = resolveRoleLiveWork(role);
+  if (work === undefined) return undefined;
+  return roleMatchesChangeScope(role, changeID, changeIDs) ? work : undefined;
+}
+
+// activeStageWorkRoles returns working roles with live work belonging to the
+// current change or multi-agreement build. Unbound work renders only on Project
+// home (no change scope), keeping AgentWorkCard and StageLiveRegion aligned.
+function activeStageWorkRoles(
+  roles: readonly TeamRoleState[],
+  changeID?: string,
+  changeIDs?: ReadonlySet<string>,
+): { role: TeamRoleState; work: RoleLiveWork }[] {
+  const active: { role: TeamRoleState; work: RoleLiveWork }[] = [];
+  for (const role of roles) {
+    const work = resolveScopedRoleLiveWork(role, changeID, changeIDs);
+    if (work === undefined) continue;
+    active.push({ role, work });
+  }
+  return active;
 }
 
 // stageWorkRoleHandles returns the handles of roles currently rendered in
-// AgentWorkCard for stage/changeID so secondary channel footers never repeat a
-// second working-status line for the same role.
+// AgentWorkCard for stage/change scope so secondary channel footers never
+// repeat a second working-status line for the same role.
 export function stageWorkRoleHandles(
   stage: StageLiveRegionProps["stage"],
   roles: readonly TeamRoleState[],
   changeID?: string,
+  changeIDs?: ReadonlySet<string>,
 ): ReadonlySet<string> {
   const stageRoles = STAGE_WORK_ROLES[stage];
   const relevant = roles.filter((role) => stageRoles.includes(role.role));
-  return new Set(activeStageWorkRoles(relevant, changeID).map((role) => role.handle));
+  return new Set(activeStageWorkRoles(relevant, changeID, changeIDs).map(({ role }) => role.handle));
 }
 
-// AgentWorkCard renders calm, unframed live report_progress checklists (or
-// quiet observed work notes) for actively working roles, showing update age
-// and keeping non-managed or offline sessions free of false motion.
+// RoleLiveWorkBody renders the single-precedence headline, ordered checklist,
+// and next-step note shared by AgentWorkCard and inline Build worker cards.
+export function RoleLiveWorkBody({ work }: { work: RoleLiveWork }) {
+  return (
+    <>
+      <p className="agent-work-headline">{work.headline}</p>
+      {work.steps.length === 0 ? null : (
+        <ol className="agent-work-steps">
+          {work.steps.map((step, index) => (
+            <li
+              key={`${index}-${step.title}`}
+              data-status={step.status}
+              aria-current={step.status === "in_progress" ? "step" : undefined}
+            >
+              <span className="agent-work-mark" aria-hidden="true">
+                {step.status === "done" ? <Icon name="check" /> : null}
+              </span>
+              <span className="agent-work-step-copy">
+                <span>{step.title}</span>
+                {step.detail === undefined ? null : (
+                  <span className="agent-work-step-detail">{step.detail}</span>
+                )}
+              </span>
+            </li>
+          ))}
+        </ol>
+      )}
+      {work.nextStep === undefined ? null : (
+        <p className="agent-work-next">Next: {work.nextStep}</p>
+      )}
+    </>
+  );
+}
+
+// AgentWorkCard renders calm, unframed live checklists or single-precedence
+// observed work notes for actively working roles, with ticking elapsed time and
+// zero false motion for unmanaged or offline sessions.
 export function AgentWorkCard({
   roles,
   changeID,
+  changeIDs,
   offline = false,
   serviceTitles,
   singleServiceKey,
   onFocusAgent,
 }: AgentWorkCardProps) {
-  const active = activeStageWorkRoles(roles, changeID);
+  const active = activeStageWorkRoles(roles, changeID, changeIDs);
+  const needsTick = !offline && active.some(({ work }) =>
+    work.sinceMs !== undefined || work.updatedAtMs !== undefined);
+  const nowMs = useLiveNow(needsTick);
   if (active.length === 0) return null;
 
   return (
     <section className="agent-work-stack" aria-label="Live agent work">
-      {active.map((role) => {
+      {active.map(({ role, work }) => {
         const title = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-        const progress = role.progress;
-        const headline = progress?.headline ?? role.activity ?? "Working";
-        const stageLabel = progress === undefined ? undefined : STAGE_LABELS[progress.stage];
-        const parsedAt = progress === undefined ? NaN : Date.parse(progress.updated_at);
-        const age = Number.isFinite(parsedAt) ? formatRelativeTime(parsedAt) : "";
         const animate = !offline && role.terminal_managed;
-        const steps = progress?.steps ?? [];
+        const timing = work.updatedAtMs !== undefined
+          ? formatRelativeTime(work.updatedAtMs, nowMs)
+          : work.sinceMs !== undefined
+            ? formatElapsedDuration(work.sinceMs, nowMs)
+            : "";
 
         return (
           <article key={role.handle} className="agent-work-card" data-animated={animate || undefined}>
@@ -101,41 +243,17 @@ export function AgentWorkCard({
                 ) : (
                   <strong>{title}</strong>
                 )}
-                {stageLabel === undefined ? null : (
-                  <span className="agent-work-stage">{stageLabel}</span>
+                {work.stageLabel === undefined ? null : (
+                  <span className="agent-work-stage">{work.stageLabel}</span>
                 )}
                 <span className="agent-work-dot" data-pulse={animate || undefined} aria-hidden="true" />
-                {age === "" ? null : <time className="agent-work-age">{age}</time>}
+                {timing === "" ? null : <time className="agent-work-age">{timing}</time>}
                 {!role.terminal_managed ? (
                   <span className="agent-work-external">in your session</span>
                 ) : null}
               </div>
             </div>
-            <p className="agent-work-headline">{headline}</p>
-            {steps.length === 0 ? null : (
-              <ol className="agent-work-steps">
-                {steps.map((step, index) => (
-                  <li
-                    key={`${index}-${step.title}`}
-                    data-status={step.status}
-                    aria-current={step.status === "in_progress" ? "step" : undefined}
-                  >
-                    <span className="agent-work-mark" aria-hidden="true">
-                      {step.status === "done" ? <Icon name="check" /> : null}
-                    </span>
-                    <span className="agent-work-step-copy">
-                      <span>{step.title}</span>
-                      {step.detail === undefined ? null : (
-                        <span className="agent-work-step-detail">{step.detail}</span>
-                      )}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {progress?.next_step === undefined ? null : (
-              <p className="agent-work-next">Next: {progress.next_step}</p>
-            )}
+            <RoleLiveWorkBody work={work} />
           </article>
         );
       })}
@@ -147,6 +265,7 @@ export interface StageLiveRegionProps {
   stage: "project" | "discover" | "design" | "build" | "validate";
   roles: readonly TeamRoleState[];
   changeID?: string;
+  changeIDs?: ReadonlySet<string>;
   offline?: boolean;
   showWorkCard?: boolean;
   attentionMessage?: TeamMessage;
@@ -179,6 +298,7 @@ export function StageLiveRegion({
   stage,
   roles,
   changeID,
+  changeIDs,
   offline = false,
   showWorkCard = true,
   attentionMessage,
@@ -198,7 +318,7 @@ export function StageLiveRegion({
   const allowed = STAGE_WORK_ROLES[stage];
   const stageRoles = roles.filter((role) => allowed.includes(role.role));
   const hasBlocked = !offline && roles.some(roleNeedsUserInput);
-  const hasWork = showWorkCard && activeStageWorkRoles(stageRoles, changeID).length > 0;
+  const hasWork = showWorkCard && activeStageWorkRoles(stageRoles, changeID, changeIDs).length > 0;
   if (!hasBlocked && attentionMessage === undefined && !hasWork) return null;
 
   return (
@@ -233,6 +353,7 @@ export function StageLiveRegion({
         <AgentWorkCard
           roles={stageRoles}
           changeID={changeID}
+          changeIDs={changeIDs}
           offline={offline}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}

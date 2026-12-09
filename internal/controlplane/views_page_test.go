@@ -53,14 +53,15 @@ await until(() => count()?.textContent === "1" && proposal(), "the proposal was 
 proposal().click();
 await until(() => page.text("main h1") === input.summary, "the proposal did not open for review");
 await control(origin, "act", { key: "file-defect" });
-await until(() => !count() && page.text("main").includes("Expired approval can trigger rollback"),
+await until(() => !page.$('a[href="/views?view=needs-you"]') && page.text("main").includes("Expired approval can trigger rollback"),
   "the issue did not show on the open proposal or still invited review");
 expect(page.win.location.search.includes("revision=" + input.revision), "the issue displaced the selected proposal");
-page.$('a[href="/views?view=needs-you"]').click();
-await until(() => page.text("main h1") === "Nothing needs you.", "the defect still counted as a request");
-expect(!page.$('.workspace-waiting a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
-  "the proposal still appeared in Needs you");
 page.close();
+const quiet = await openPage(origin, { link: input.link + "-2", search: "?view=needs-you" });
+await until(() => quiet.text("main h1") === "Nothing needs you.", "the defect still counted as a request");
+expect(!quiet.$('.workspace-waiting a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
+  "the proposal still appeared in Needs you");
+quiet.close();
 `)
 }
 

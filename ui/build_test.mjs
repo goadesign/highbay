@@ -5706,3 +5706,516 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
   assert.equal(container.scrollTop, 690, "jumped source line should sit ~22% down from the top of the code pane");
   assert.ok(container.scrollLeft >= 600, "off-screen selected token should scroll horizontally into view");
 });
+
+test("live agent work follows single precedence and scopes observed and reported status to active changes", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+
+  const { formatElapsedDuration } = bundleModule("src/domain/roles.ts");
+  const baseMs = Date.parse("2026-12-09T12:00:00Z");
+  assert.equal(formatElapsedDuration(baseMs, baseMs + 14_000), "14s");
+  assert.equal(formatElapsedDuration(baseMs, baseMs + 124_000), "2m 04s");
+  assert.equal(formatElapsedDuration(baseMs, baseMs + 3_900_000), "1h 05m");
+
+  const {
+    AgentWorkCard, resolveRoleLiveWork, resolveScopedRoleLiveWork, roleMatchesChangeScope, stageWorkRoleHandles,
+  } = bundleModule("src/ui/agent-work-card.tsx");
+  const baseRole = {
+    role: "builder",
+    service_key: "orders",
+    handle: "builder-orders",
+    has_terminal: true,
+    terminal_managed: true,
+    state: "working",
+    state_since: "2026-12-09T12:00:00Z",
+    attention: "none",
+    assignment: "nothing_owed",
+    active_change_id: "chg-orders",
+    activity: "Implementing the change",
+    activity_since: "2026-12-09T12:00:30Z",
+    observed_activity: "Running go",
+    launched: { client: "claude", model: "sonnet", skip_permissions: true },
+    progress: {
+      change_id: "chg-orders",
+      stage: "building",
+      headline: "Wiring warehouse stock checks",
+      next_step: "Run check_project",
+      updated_at: "2026-12-09T12:02:00Z",
+      steps: [
+        { title: "Read agreed flows", status: "done" },
+        { title: "Implement reserve handler", status: "in_progress", detail: "services/orders/reserve.go" },
+      ],
+    },
+  };
+  const fromProgress = resolveRoleLiveWork(baseRole);
+  assert.equal(fromProgress.source, "progress");
+  assert.equal(fromProgress.headline, "Wiring warehouse stock checks");
+
+  const fromObserved = resolveRoleLiveWork({ ...baseRole, progress: undefined });
+  assert.equal(fromObserved.source, "observed");
+  assert.equal(fromObserved.headline, "Running go");
+  assert.equal(fromObserved.sinceMs, Date.parse("2026-12-09T12:00:00Z"));
+
+  const fromActivity = resolveRoleLiveWork({ ...baseRole, progress: undefined, observed_activity: undefined });
+  assert.equal(fromActivity.source, "activity");
+  assert.equal(fromActivity.headline, "Implementing the change");
+  assert.equal(fromActivity.sinceMs, Date.parse("2026-12-09T12:00:30Z"));
+
+  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "waiting" }), undefined);
+  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "needs_you" }), undefined);
+
+  // Multi-agreement scope includes first agreement's worker when viewing second agreement, and never stacks sources.
+  const multiScope = new Set(["chg-orders", "chg-receipts"]);
+  const multiHandles = stageWorkRoleHandles("build", [baseRole], "chg-receipts", multiScope);
+  assert.equal(multiHandles.has("builder-orders"), true, "multi-agreement scope includes Builder working on chg-orders");
+  const workCardHtml = renderToStaticMarkup(React.createElement(AgentWorkCard, {
+    roles: [baseRole],
+    changeID: "chg-receipts",
+    changeIDs: multiScope,
+  }));
+  assert.ok(workCardHtml.includes("Wiring warehouse stock checks"), "renders reported progress headline");
+  assert.equal(workCardHtml.includes("Running go"), false, "never stacks observed_activity beside progress");
+  assert.equal(workCardHtml.includes("Implementing the change"), false, "never stacks activity beside progress");
+
+  // Progress without change_id stays excluded from scoped views.
+  const unscopedProgressRole = {
+    ...baseRole,
+    active_change_id: "chg-orders",
+    progress: { ...baseRole.progress, change_id: undefined },
+  };
+  assert.equal(stageWorkRoleHandles("build", [unscopedProgressRole], "chg-orders").size, 0,
+    "progress without change_id stays excluded from single-change views");
+  assert.equal(resolveScopedRoleLiveWork(unscopedProgressRole, undefined, multiScope), undefined,
+    "progress without change_id stays excluded from multi-agreement views");
+
+  // Observed-only worker with no change ID counts only when the open build assigned it work.
+  const unassignedObservedBuilder = {
+    ...baseRole,
+    active_change_id: undefined,
+    progress: undefined,
+    activity: undefined,
+    observed_activity: "Running go",
+    assignment: "no_work",
+  };
+  assert.equal(roleMatchesChangeScope(unassignedObservedBuilder, undefined, multiScope), false,
+    "unassigned Builder with observed-only terminal activity stays out of scope for the open build");
+  assert.equal(resolveScopedRoleLiveWork(unassignedObservedBuilder, undefined, multiScope), undefined,
+    "unassigned Builder observed terminal line never leaks into the open build");
+  const assignedObservedBuilder = { ...unassignedObservedBuilder, assignment: "nothing_owed" };
+  assert.equal(roleMatchesChangeScope(assignedObservedBuilder, undefined, multiScope), true,
+    "assigned Builder with observed-only terminal activity stays in scope for the open build");
+  assert.equal(resolveScopedRoleLiveWork(assignedObservedBuilder, undefined, multiScope)?.headline, "Running go");
+});
+
+test("Build stage derives Tester visibility, inline worker cards, and channel-first actions from saved build state", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+
+  const {
+    buildPipelineSteps, buildServices, buildStageWorkers, buildTesterStatus, builderRoleForSlice,
+  } = bundleModule("src/features/build/build-model.ts");
+  const { BuildView } = bundleModule("src/features/build/build-view.tsx");
+  const baseRole = {
+    role: "builder",
+    service_key: "orders",
+    handle: "builder-orders",
+    has_terminal: true,
+    terminal_managed: true,
+    state: "working",
+    state_since: "2026-12-09T12:00:00Z",
+    attention: "none",
+    assignment: "nothing_owed",
+    active_change_id: "chg-orders",
+    activity: "Implementing the change",
+    observed_activity: "Running go",
+    launched: { client: "claude", model: "sonnet", skip_permissions: true },
+    progress: {
+      change_id: "chg-orders",
+      stage: "building",
+      headline: "Wiring warehouse stock checks",
+      next_step: "Run check_project",
+      updated_at: "2026-12-09T12:02:00Z",
+      steps: [{ title: "Implement reserve handler", status: "in_progress" }],
+    },
+  };
+  const testerRole = {
+    role: "test_writer",
+    handle: "tester-1",
+    has_terminal: true,
+    terminal_managed: true,
+    state: "working",
+    state_since: "2026-12-09T12:01:00Z",
+    attention: "none",
+    assignment: "nothing_owed",
+    active_change_id: "chg-orders",
+    observed_activity: "Running go",
+    launched: { client: "codex", skip_permissions: true },
+  };
+  const targetProgress = {
+    target: { id: "tgt-1", project_commit: "a".repeat(40), agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] },
+    paused: false,
+    setup: { progress: { state: "ready" } },
+    running_attached_workers: [],
+    unavailable_workers: [],
+  };
+  const savedBuild = {
+    state: "started",
+    in_force: true,
+    request_revision: "rev-1",
+    started_at: "2026-12-09T12:00:00Z",
+    answers: [],
+    examples: [],
+    coverage_statements: [],
+    required_test_count: 1,
+    required_tests: [],
+    builder: { read: true },
+    taking: { state: "building" },
+    target_progress: targetProgress,
+    slices: [{ service_key: "orders", state: "checked", conflict_paths: [], worker_handle: "builder-orders" }],
+    test_writer: { read: true, report: 0, tests: { state: "assigned" } },
+  };
+  const openBuild = {
+    change_id: "chg-orders",
+    request_revision: "rev-1",
+    started_at: "2026-12-09T12:00:00Z",
+    checked_slices: 1,
+    total_slices: 1,
+    target_progress: targetProgress,
+  };
+
+  // buildStageWorkers keeps inlineWorkerHandles identical to the cards that actually render.
+  const unreadWorkers = buildStageWorkers(targetProgress, null, [baseRole, testerRole], []);
+  assert.equal(unreadWorkers.usesTester, false, "unread GetBuild does not infer Tester usage from role registration");
+  assert.equal(unreadWorkers.testerStatus, undefined);
+  assert.equal(unreadWorkers.testerRole, undefined);
+  assert.equal(unreadWorkers.inlineWorkerHandles.size, 0,
+    "unread GetBuild leaves working Tester in channel footer instead of omitting it without a rendered card");
+
+  const notUsedBuild = { ...savedBuild, test_writer: { read: false, report: 0, tests: { state: "not_used" } } };
+  const notUsedWorkers = buildStageWorkers(targetProgress, notUsedBuild, [baseRole, testerRole], [{ builder: baseRole }]);
+  assert.equal(notUsedWorkers.usesTester, false);
+  assert.equal(notUsedWorkers.testerStatus, undefined);
+  assert.equal(notUsedWorkers.testerRole, undefined);
+  assert.deepEqual(Array.from(notUsedWorkers.inlineWorkerHandles), ["builder-orders"]);
+
+  const assignedWorkers = buildStageWorkers(targetProgress, savedBuild, [baseRole, testerRole], [{ builder: baseRole }]);
+  assert.equal(assignedWorkers.usesTester, true);
+  assert.equal(assignedWorkers.testerStatus?.label, "Writing tests");
+  assert.equal(assignedWorkers.testerRole?.handle, "tester-1");
+  assert.deepEqual(Array.from(assignedWorkers.inlineWorkerHandles), ["builder-orders", "tester-1"]);
+
+  // Queued slices stay calm (active=false), while active unavailable slices flag attention=true.
+  const mixedServices = buildServices(
+    { ...targetProgress, unavailable_workers: [{ role: "builder", service_key: "billing" }] },
+    {
+      ...savedBuild,
+      slices: [
+        { service_key: "orders", state: "queued", conflict_paths: [] },
+        { service_key: "billing", state: "active", conflict_paths: [] },
+      ],
+    },
+  );
+  assert.equal(mixedServices[0].active, false, "queued service slice is not marked active");
+  assert.equal(mixedServices[0].attention, false);
+  assert.equal(mixedServices[1].active, false, "unavailable active service slice is flagged attention, not active");
+  assert.equal(mixedServices[1].attention, true);
+
+  const pipeline = buildPipelineSteps(openBuild, targetProgress, savedBuild, assignedWorkers.usesTester);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(pipeline.map((step) => [step.key, step.status]))),
+    [["prepare", "done"], ["services", "done"], ["tests", "active"], ["verify", "pending"]],
+  );
+  assert.equal(buildTesterStatus(null, true), undefined,
+    "unresolved GetBuild never invents an assigned or active Tester phase");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(buildPipelineSteps(openBuild, targetProgress, null, true).map((step) => step.key))),
+    ["prepare", "services", "verify"],
+    "ready build with unresolved GetBuild omits speculative Tests pipeline step",
+  );
+  assert.equal(builderRoleForSlice([baseRole], { id: "orders", workerHandle: "builder-orders" }, 1)?.handle, "builder-orders");
+
+  // Target-transition scope guard: out-of-target progress and unassigned observed-only work stay hidden.
+  const twoAgreements = new Set(["chg-a", "chg-b"]);
+  const staleBuilder = {
+    ...baseRole,
+    active_change_id: "chg-a",
+    progress: { ...baseRole.progress, change_id: "chg-old", headline: "Stale previous target work" },
+  };
+  const unassignedObservedBuilder = {
+    ...baseRole,
+    active_change_id: undefined,
+    progress: undefined,
+    activity: undefined,
+    observed_activity: "Running go",
+    assignment: "no_work",
+  };
+  const validMemberBuilder = {
+    ...baseRole,
+    progress: { ...baseRole.progress, change_id: "chg-b", headline: "Valid second agreement work" },
+  };
+  const staleBuildHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Building the service",
+    pipelineSteps: pipeline,
+    services: [
+      { id: "orders", title: "Orders", detail: "Being built", checked: false, active: true, conflicts: [], builder: staleBuilder },
+      { id: "billing", title: "Billing", detail: "Being built", checked: false, active: true, conflicts: [], builder: unassignedObservedBuilder },
+    ],
+    workChangeIDs: twoAgreements,
+    included: [
+      { id: "a", title: "First agreement", address: { kind: "change", id: "chg-a" } },
+      { id: "b", title: "Second agreement", address: { kind: "change", id: "chg-b" } },
+    ],
+    waiting: [],
+    proposals: [],
+    onNavigate: () => {},
+    busy: false,
+  }));
+  assert.equal(staleBuildHtml.includes("Stale previous target work"), false,
+    "inline Build worker card suppresses progress scoped outside the active build target");
+  assert.equal(staleBuildHtml.includes("Running go"), false,
+    "inline Build worker card suppresses observed-only terminal activity for an unassigned Builder");
+  assert.equal(staleBuildHtml.includes('data-pulse="true"'), false,
+    "inline Build worker card suppresses pulsing dot for out-of-scope or unassigned workers");
+
+  const validMemberHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Building the service",
+    pipelineSteps: pipeline,
+    services: [{ id: "orders", title: "Orders", detail: "Being built", checked: false, active: true, conflicts: [], builder: validMemberBuilder }],
+    workChangeIDs: twoAgreements,
+    included: [
+      { id: "a", title: "First agreement", address: { kind: "change", id: "chg-a" } },
+      { id: "b", title: "Second agreement", address: { kind: "change", id: "chg-b" } },
+    ],
+    waiting: [],
+    proposals: [],
+    onNavigate: () => {},
+    busy: false,
+  }));
+  assert.ok(validMemberHtml.includes("Valid second agreement work") && validMemberHtml.includes('data-pulse="true"'),
+    "inline Build worker card renders live checklist and pulse for valid multi-agreement member");
+
+  // Healthy inline Build rows are channel-first (clickable agent name, zero repeated Channel/Terminal buttons)
+  // and omit redundant progress subtitles.
+  const waitingForTestsHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Service checked",
+    pipelineSteps: pipeline,
+    services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [], builder: baseRole }],
+    testerStatus: assignedWorkers.testerStatus,
+    testerRole,
+    included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
+    waiting: [],
+    proposals: [],
+    onNavigate: () => {},
+    onFocusAgent: () => {},
+    onOpenTerminal: () => {},
+    busy: false,
+  }));
+  assert.equal(waitingForTestsHtml.includes("The Tester’s tests compiled"), false);
+  assert.equal(waitingForTestsHtml.includes("stage-subtitle"), false,
+    "BuildView omits redundant subtitle so live phases and worker headlines lead");
+  assert.ok(waitingForTestsHtml.includes("build-pipeline") && waitingForTestsHtml.includes("Acceptance tests"),
+    "BuildView renders 4-phase pipeline and dedicated Acceptance tests card");
+  assert.ok(waitingForTestsHtml.includes("Wiring warehouse stock checks") && waitingForTestsHtml.includes("Claude Code · sonnet"),
+    "service card renders inline Builder checklist and model badge");
+  assert.ok(waitingForTestsHtml.includes('class="ui-link-button"') && waitingForTestsHtml.includes(">Builder · Orders</button>"),
+    "healthy service card exposes clickable channel-first agent name");
+  assert.ok(waitingForTestsHtml.includes(">Tester</button>"),
+    "healthy Tester card exposes clickable channel-first agent name");
+  assert.equal(waitingForTestsHtml.includes(">Terminal<"), false,
+    "healthy Build cards omit repeated raw Terminal buttons");
+  assert.equal(waitingForTestsHtml.includes(">Channel<"), false,
+    "healthy Build cards omit repeated Channel buttons once agent name focuses channel");
+
+  // Genuine needs_you blocks preserve direct recovery inside the card.
+  const blockedBuilder = { ...baseRole, state: "needs_you", attention: "permission", progress: undefined };
+  const blockedHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Building the service",
+    pipelineSteps: pipeline,
+    services: [{ id: "orders", title: "Orders", detail: "Being built", checked: false, active: true, conflicts: [], builder: blockedBuilder }],
+    included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
+    waiting: [],
+    proposals: [],
+    onNavigate: () => {},
+    onFocusAgent: () => {},
+    onOpenTerminal: () => {},
+    busy: false,
+  }));
+  assert.ok(blockedHtml.includes("Waiting for permission.") && blockedHtml.includes("Open terminal"),
+    "blocked worker retains direct recovery control");
+
+  const verifyingHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Running tests against the assembled build",
+    pipelineSteps: pipeline,
+    services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [] }],
+    testerStatus: { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false },
+    verificationRunning: true,
+    verificationStartedAt: "2026-12-09T12:03:00Z",
+    included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
+    waiting: [],
+    proposals: [],
+    onNavigate: () => {},
+    busy: false,
+  }));
+  assert.ok(verifyingHtml.includes('aria-label="Verification status"') && verifyingHtml.includes("Running ·"),
+    "running verification renders dedicated live Verification card with elapsed timer");
+  const offlineHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Service checked",
+    pipelineSteps: pipeline,
+    services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [] }],
+    included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
+    waiting: [],
+    proposals: [],
+    offline: true,
+    onNavigate: () => {},
+    busy: false,
+  }));
+  assert.equal(offlineHtml.includes('data-animated="true"'), false,
+    "offline BuildView disables pulsing pipeline animation");
+});
+
+test("workspace bar hides Needs you at zero, unifies project home link, and Needs you links back to project and build", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+  const { WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
+  const quietBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
+    project: "Commerce",
+    subject: "Add checkout",
+    reviewCount: 0,
+    statusUnknown: false,
+    disconnected: false,
+    address: { kind: "change", id: "chg-orders" },
+    stage: "Build",
+    showAgents: true,
+    agentsOpen: false,
+    onAgents: () => {},
+    onNavigate: () => {},
+    onNewChange: () => {},
+    onSupport: () => {},
+    onReference: () => {},
+  }));
+  assert.equal(quietBarHtml.includes("Needs you"), false, "Needs you link stays hidden at rest when reviewCount === 0");
+  assert.ok(quietBarHtml.includes('<span class="workspace-mark" aria-hidden="true">H</span><span class="workspace-project-name">Commerce</span>'),
+    "H mark and project name are unified in one home link");
+
+  const activeBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
+    project: "Commerce",
+    subject: "Add checkout",
+    reviewCount: 2,
+    statusUnknown: false,
+    disconnected: false,
+    address: { kind: "change", id: "chg-orders" },
+    stage: "Build",
+    showAgents: true,
+    agentsOpen: false,
+    onAgents: () => {},
+    onNavigate: () => {},
+    onNewChange: () => {},
+    onSupport: () => {},
+    onReference: () => {},
+  }));
+  assert.ok(activeBarHtml.includes("Needs you") && activeBarHtml.includes('data-attention="true"'),
+    "Needs you link appears with attention styling when reviewCount > 0");
+
+  const { NeedsYou } = bundleModule("src/features/project/project-view.tsx");
+  const needsYouHtml = renderToStaticMarkup(React.createElement(NeedsYou, {
+    projectName: "Commerce",
+    workspace: {
+      version: "v1",
+      team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+      designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
+      waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
+    },
+    activeBuild: { title: "Add checkout", address: { kind: "change", id: "chg-orders" }, progress: "Building" },
+    disconnected: false,
+    onNavigate: () => {},
+    onOpenAgent: () => {},
+    onOpenChannel: () => {},
+    onRetry: () => {},
+  }));
+  assert.ok(needsYouHtml.includes("Back to Commerce") && needsYouHtml.includes("Open active build"),
+    "NeedsYou exposes clear return links to project home and the active build");
+});

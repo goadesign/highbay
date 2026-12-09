@@ -1,11 +1,12 @@
 // WorkspaceStageBody selects and renders the primary stage view for the current WorkspaceAddress.
 import React from "react";
 import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
-import { agreementKey, buildPreparationSteps, buildServices, buildWorkerName } from "./features/build/build-model";
+import { agreementKey } from "./features/build/build-model";
 import {
-  AgreedBuildDesign, BuildChannelActivity, BuildStartRefused, BuildTestFindings, BuildView,
+  AgreedBuildDesign, BuildChannelActivity, BuildStartRefused,
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
+import { WorkspaceBuildStage } from "./workspace-build-stage";
 import {
   WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions,
 } from "./workspace-adoption-cards";
@@ -227,6 +228,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   if (address.kind === "needs-you") {
     return (
       <NeedsYou
+        projectName={projectName}
         workspace={workspace}
         activeBuild={heading === undefined ? undefined : { title: buildTitle, address: buildAddress, progress: heading }}
         disconnected={disconnected}
@@ -320,138 +322,33 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   }
 
   if (showBuild) {
-    if (targetProgress === undefined || openBuild === undefined || heading === undefined) {
-      const pendingAgreements = openBuild === undefined ? [] : [openBuild];
-      if (pendingAgreements.length > 0) {
-        return (
-          <BuildView
-            heading="Preparing the build"
-            services={[]}
-            proposals={[]}
-            included={pendingAgreements.map(agreementRow)}
-            waiting={waitingAgreements}
-            onNavigate={onNavigate}
-            busy={buildBusy}
-            notice={buildError ?? subjectError ?? undefined}
-            activity={channelActivity}
-          />
-        );
-      }
-      return (
-        <WorkspaceStage>
-          <h1>The build is no longer open.</h1>
-          <WorkspaceLink address={{ kind: "project" }} onNavigate={onNavigate}>Open project</WorkspaceLink>
-        </WorkspaceStage>
-      );
-    }
-    const { target: activeTarget, paused, setup, unavailable_workers } = targetProgress;
-    const attachedWorkers = targetProgress.running_attached_workers.map(buildWorkerName);
-    const unavailableWorkers = !paused && setup.progress.state === "ready" ? unavailable_workers.map(buildWorkerName) : [];
-    const unavailableNames = new Intl.ListFormat("en").format(unavailableWorkers);
-    const recovery = missingAgreementTitle ? {
-      reason: "Highbay could not read all saved agreement titles.",
-      action: "Retry reading agreements",
-      recover: onRefresh,
-    } : setup.progress.state === "stopped" ? {
-      reason: setup.progress.reason,
-      action: "Retry build setup",
-      recover: () => onUpdateBuild({ operation: "finish_build_setup", payload: { target_id: activeTarget.id } }),
-    } : unavailableWorkers.length > 0 ? {
-      reason: `${unavailableNames} ${unavailableWorkers.length === 1 ? "is" : "are"} unavailable.`,
-      action: "Start the agents",
-      recover: () => onUpdateBuild({ operation: "start_build_workers", payload: { target_id: activeTarget.id } }),
-    } : undefined;
-    const currentDetails = buildDetails?.state === "started" && buildDetails.target_progress?.target.id === activeTarget.id
-      ? buildDetails : null;
-    const tester = team.roles.find((role) =>
-      role.role === "test_writer" && role.has_terminal && role.active_change_id === openBuild.change_id);
-    const evaluation = buildDesign?.targetID === activeTarget.id ? buildDesign.snapshot : undefined;
-    const evaluatedServices = new Map(evaluation?.service_contracts.map((service) => [service.service_key, service]));
-    const designAddress = (design: DesignPosition): WorkspaceAddress => ({
-      kind: "change",
-      id: openBuild.change_id,
-      proposal: { revision: openBuild.request_revision, saved: true, design },
-    });
-    const services = buildServices(targetProgress, buildDetails).map((row) => {
-      const service = evaluatedServices.get(row.id);
-      const viewKey = evaluation?.services_views[0]?.view_key;
-      return {
-        ...row,
-        title: service?.title ?? row.title,
-        address: service?.container_key === undefined || viewKey === undefined
-          ? undefined
-          : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
-      };
-    });
-    const agreedFlowKeys = new Set(evaluation?.proposal_flow_keys);
-    const agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({
-      id: flow.key,
-      title: flow.title,
-      address: {
-        kind: "change",
-        id: openBuild.change_id,
-        proposal: { revision: openBuild.request_revision, saved: true, walk: { kind: "flow", flowKey: flow.key } },
-      } satisfies WorkspaceAddress,
-    })) ?? [];
-    const proposals = workspace.ready_proposals.map((proposal) => ({
-      id: agreementKey(proposal),
-      title: proposal.summary,
-      address: { kind: "change", id: proposal.change_id, proposal: { revision: proposal.request_revision } } satisfies WorkspaceAddress,
-      replacement: activeTarget.agreements.some((item) => item.change_id === proposal.change_id),
-    }));
-    const usesTester = currentDetails !== null
-      ? currentDetails.test_writer.tests.state !== "not_used"
-      : team.roles.some((role) => role.role === "test_writer");
     return (
-      <BuildView
+      <WorkspaceBuildStage
+        workspace={workspace}
         heading={heading}
-        preparationSteps={buildPreparationSteps(targetProgress)}
-        services={services}
-        proposals={proposals}
+        buildTitle={buildTitle}
+        buildAddress={buildAddress}
+        buildVerdict={buildVerdict}
+        missingAgreementTitle={missingAgreementTitle}
+        agreementRow={agreementRow}
         included={included}
-        waiting={waitingAgreements}
+        waitingAgreements={waitingAgreements}
+        buildDetails={buildDetails}
+        buildDesign={buildDesign}
+        testFindings={testFindings}
+        testFindingsError={testFindingsError}
+        buildError={buildError}
+        subjectError={subjectError}
+        buildBusy={buildBusy}
+        disconnected={disconnected}
+        bannerMessageID={bannerMessageID}
+        agents={agents}
+        companion={companion}
+        serviceTitles={serviceTitles}
+        singleServiceKey={singleServiceKey}
         onNavigate={onNavigate}
-        usesTester={usesTester}
-        busy={buildBusy}
-        verdict={buildVerdict}
-        onTry={assembledCommit === undefined ? undefined : () => companion.openLiveTrial({
-          candidate_commit: assembledCommit, target_id: activeTarget.id,
-        }, true)}
-        notice={buildError ?? subjectError ?? undefined}
-        activity={channelActivity}
-        agreedDesign={included.length === 1 ? (
-          <AgreedBuildDesign
-            flows={agreedFlows}
-            onNavigate={onNavigate}
-            walk={{ kind: "change", id: openBuild.change_id, proposal: { revision: openBuild.request_revision, saved: true, walk: { kind: "scope" } } }}
-            document={designAddress({ kind: "document" })}
-          />
-        ) : undefined}
-        testFeedback={currentDetails?.test_writer.tests.state === "needs_changes" ? (
-          <BuildTestFindings
-            findings={testFindings?.findings ?? []}
-            error={testFindingsError}
-            busy={buildBusy}
-            onRetry={onRefresh}
-            onOpenTester={tester === undefined ? undefined : () => agents.openTerminal(tester)}
-          />
-        ) : undefined}
-        controls={{
-          title: buildTitle,
-          attachedWorkers,
-          resume: paused && !missingAgreementTitle
-            ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } })
-            : undefined,
-          rebuild: setup.progress.state !== "preparing" && !missingAgreementTitle ? {
-            source: activeTarget.project_branch ?? activeTarget.project_commit,
-            start: () => onUpdateBuild({ operation: "rebuild_from_scratch", payload: { target_id: activeTarget.id } }),
-          } : undefined,
-        }}
-        recovery={recovery}
-        onAddWaiting={readyAgreements.length === 0 || missingAgreementTitle ? undefined : () => onUpdateBuild({
-          operation: "add_to_build",
-          payload: { agreements: readyAgreements, base: { kind: "current_target", target_id: activeTarget.id } },
-        })}
+        onRefresh={onRefresh}
+        onUpdateBuild={onUpdateBuild}
       />
     );
   }

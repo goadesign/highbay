@@ -524,6 +524,8 @@ export interface WorkspaceStageBannerProps {
   team: TeamSnapshot;
   waiting: WorkspaceOverview["waiting"];
   changeID?: string;
+  openBuild?: WorkspaceOverview["open_build"];
+  showBuild?: boolean;
   disconnected: boolean;
   agents: AgentsController;
   serviceTitles: ReadonlyMap<string, string>;
@@ -533,19 +535,26 @@ export interface WorkspaceStageBannerProps {
 // WorkspaceStageBanner composes the per-stage needs_you attention banner,
 // unanswered agent callout, and live report_progress checklist cards.
 export function WorkspaceStageBanner({
-  address, stage, team, waiting, changeID, disconnected, agents, serviceTitles, singleServiceKey,
+  address, stage, team, waiting, changeID, openBuild, showBuild = false,
+  disconnected, agents, serviceTitles, singleServiceKey,
 }: WorkspaceStageBannerProps) {
   if (address.kind === "needs-you") return null;
   const unansweredMatch = agents.unansweredForYouWithContext(team, waiting);
   const showYouCallout = unansweredMatch !== undefined && (!agents.state.open || agents.state.tab !== "channel");
   const answeringDecision = address.kind === "change" && address.proposal?.decision !== undefined;
+  const targetProgress = openBuild?.target_progress;
+  const buildChangeIDs = showBuild && targetProgress !== undefined
+    ? new Set(targetProgress.target.agreements.map((item) => item.change_id))
+    : undefined;
+  const hideWorkCard = showBuild && targetProgress?.setup.progress.state === "ready";
   return (
     <StageLiveRegion
       stage={stageKeyFor(stage)}
       roles={team.roles}
       changeID={changeID}
+      changeIDs={buildChangeIDs}
       offline={disconnected}
-      showWorkCard={address.kind !== "project-design" && !answeringDecision}
+      showWorkCard={!hideWorkCard && address.kind !== "project-design" && !answeringDecision}
       attentionMessage={showYouCallout ? unansweredMatch.message : undefined}
       attentionQuotedParent={showYouCallout ? unansweredMatch.quotedParent : undefined}
       sendingReply={agents.state.sendingCalloutReply}

@@ -18,7 +18,10 @@ export { ModalDialog } from "./dialog";
 export {
   StageBannerProvider, StageLead, StageRail, WorkspaceStage, useNarrowViewport, type StageLayout,
 } from "./stage";
-export { AgentWorkCard, StageLiveRegion, stageWorkRoleHandles } from "./agent-work-card";
+export {
+  AgentWorkCard, RoleLiveWorkBody, StageLiveRegion, resolveRoleLiveWork, resolveScopedRoleLiveWork,
+  roleMatchesChangeScope, stageWorkRoleHandles, useLiveNow, type RoleLiveWork,
+} from "./agent-work-card";
 export {
   AgentMessageCallout,
   LiveTeamCard,
