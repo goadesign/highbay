@@ -527,7 +527,12 @@ When running, the response includes `running: true`, `project_name`,
 `directory`, `team`, `stage`, `change_id`, `change_title`,
 `attention` and `roles`. Stages are `describe`, `agree`, `build`, `check`,
 `approve` and `merged`. The change fields are empty when there is no
-selected change. Roles use the same fields as [`get_team`](#get_team).
+selected change. Roles use the same fields as [`get_team`](#get_team). When no
+change-level prompt takes precedence, `attention` reports the first role that
+needs terminal input or active error recovery using the same rule as
+[`get_workspace`](#get_workspace) and `BuildTargetProgress` (idle silent roles,
+settled workers, automatically restarting workers, and paused build workers
+stay quiet).
 
 #### Project management status
 
@@ -1501,39 +1506,76 @@ files, a deployment or an approval.
 #### `get_workspace`
 
 `GET /workspace/overview` for the browser session of the project owner.
-Returns `version`, `team`, the changes in `designing`, `building`, and
-`merged`, and the requests for the owner in `waiting`. Before the project has a
-published starter or a saved evaluated design, `adoption` reports the observed
-repository classification (`new`, `not_go`, `scan_incomplete`, `go`,
-`goa_off_path`, or `goa_golden_path`), readiness findings, latest baseline check,
-and the next available setup step (`next`), and each saved brief in `designing`
-includes its `delivery` and server-computed `action`. When the owner has a saved
-baseline repair record, `test_repair` reports its `TestRepair` state,
-server-computed `worker_action` (`none`, `resume`, or `retry`), candidate
-evidence (`changed_files`, `candidate_check`, and `original_test_proof`), and
-live `approval` gate (`available` or `unavailable` with `reason`), even if the
-branch moved after the repair started. When the owner chose `migrate_first`,
-`migration` reports the `RepositoryMigration` workflow (`feature_change_id`,
-optional `migration_change_id`, `starting_commit`, `target_branch`, optional
-`migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
-`waiting_for_baseline`, `waiting_for_architect`, `retry_architect`, `restart`,
-`designing`, `cleanup`, `checkout_changed`, or `ready`) even after `adoption`
-clears when the migration opens its design. The open build
-identifies its exact revision and start time and gives checked and total service
-slice counts when it has slices. The workspace shows setup progress and the
-checked-out target branch when available.
+Returns required `version`, `team`, `designing`, `ready_proposals`,
+`ready_agreements`, `waiting_agreements`, `preparing_agreements`,
+`set_aside_agreements`, `checkable_merges`, `agreement_summaries`, `merged`,
+`has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
+`target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
+`test_repair`, `migration`, and `channel_history_incomplete`.
 
-Each request identifies a saved proposal, an unanswered question in that
-proposal, an agent waiting for input or recovery, or a passed verification of
-the open build's agreed revision. A Project channel message beginning with
-`@You` creates a request tied to that message. An owner reply to the message,
-including **Got it**, clears that request. When Chorus no longer supplies the
-full history, `channel_history_incomplete` indicates that older requests may
-be unavailable.
-If a card or pending brief cannot be read, the
-response includes a warning in `unreadable` alongside readable changes and
-requests. The warning identifies the change when a readable matching brief
-proves it belongs to the project owner.
+- `has_current_design` is `true` when the project has at least one merged
+  change or a committed Goa Golden Path repository design readable under
+  **Current design**.
+- Each entry in `designing` (`WorkspaceChange`) carries `change_id`, `summary`,
+  and `state` (`brief_saved`, `reading`, or `proposal`). When `state` is
+  `proposal` — including a replacement proposal waiting beside an open build or
+  merged agreement — `request_revision` names that exact proposed revision.
+  Saved briefs carry `delivery` (during repository setup) and server-computed
+  `action`.
+- Before the project has a published starter or a saved evaluated design,
+  `adoption` reports the observed repository classification (`new`, `not_go`,
+  `scan_incomplete`, `go`, `goa_off_path`, or `goa_golden_path`), readiness
+  findings, latest baseline check, and the next available setup step (`next`).
+- When the owner has a saved baseline repair record, `test_repair` reports its
+  `TestRepair` state, server-computed `worker_action` (`none`, `resume`, or
+  `retry`), candidate evidence (`changed_files`, `candidate_check`, and
+  `original_test_proof`), and live `approval` gate (`available` or
+  `unavailable` with `reason`), even if the branch moved after the repair
+  started.
+- When the owner chose `migrate_first`, `migration` reports the
+  `RepositoryMigration` workflow (`feature_change_id`, optional
+  `migration_change_id`, `starting_commit`, `target_branch`, optional
+  `migration_commit` and `feature_commit`, optional `cleanup`, and `state`:
+  `waiting_for_baseline`, `waiting_for_architect`, `retry_architect`,
+  `restart`, `designing`, `cleanup`, `checkout_changed`, or `ready`) even after
+  `adoption` clears when the migration opens its design.
+- When a build is open, `open_build` identifies its exact revision, start time,
+  optional checked and total service slice counts (`checked_slices`,
+  `total_slices`), and `target_progress` (`BuildTargetProgress`).
+  `target_progress` reports `target`, optional `previous_target`, `setup`,
+  `phase` (`preparing`, `setup_blocked`, `implementing`, `verifying`,
+  `verification_blocked`, `verification_failed`, `repairing`, or
+  `review_ready`), `paused`, `running_attached_workers`, `worker_blockers`
+  (`ended_managed`, `needs_attention` with `reason` in `auth`, `permission`,
+  `question`, `silent`, `unknown`, or `error`, or `unavailable`), optional
+  `assembled_commit`, optional `auto_verify_failure`, and optional
+  `verification` (`latest_attempt` and optional `repair_attempt`, each carrying
+  `number`, `target_id`, `run_id`, `state`, `inputs_current`, `accepted_at`,
+  and up to three bounded `failure_reasons`). The workspace also returns
+  `target_branch` and `target_branch_commit` when available.
+
+Each request in `waiting` identifies a saved proposal, an unanswered question
+in that proposal, a Design update needing attention, an agent request
+(`WorkspaceAgentRequest`), or a passed verification of the open build's agreed
+revision. Agent requests use `kind` values `auth`, `permission`, `question`
+(always surfaced unless suppressed, including for a finished worker asked to
+start a live target on **Try it live**), `unknown` (a blocked terminal without
+a specific prompt kind — always surfaced for the Architect and helper roles,
+and for Builders, Testers, and Skeptics while their assignment is `unread` or
+`nothing_owed`), `silent` (an agent that has not reported status after startup
+while owing work — an active assignment (`unread` or `nothing_owed`) for a
+Builder, Tester, or Skeptic, pending design work for the Architect, or an
+active repair/cleanup), `error` (a failed session that still owes active work),
+and `message` (an unanswered Project channel post beginning with `@You`,
+cleared when the owner replies or chooses **Got it**). Automatically restarting
+workers and paused build workers stay quiet across `get_workspace`,
+`BuildTargetProgress`, and `ProjectStatus`. When Chorus no longer supplies the
+full history, `channel_history_incomplete` indicates that older requests may be
+unavailable.
+If a card or pending brief cannot be read, the response includes a warning in
+`unreadable` alongside readable changes and requests. The warning identifies
+the change when a readable matching brief proves it belongs to the project
+owner.
 
 #### `wait_for_changes`
 
@@ -3203,7 +3245,7 @@ the tests.
 
 **Limits and recovery.** Initial setup and preparing required tests each have
 a five-minute limit and continue if the page closes. When a build has already
-been saved, **Finish setup** retries incomplete preparation on that target.
+been saved, **Retry build setup** retries incomplete preparation on that target.
 If setup is ready and an assigned terminal is unavailable, **Start the
 agents** retries launching workers. Existing copies stay where they are until
 the worker reads its assignment. The next test report prepares any required
@@ -3941,9 +3983,13 @@ credential in storage scoped to the project's origin. Reloading a page
 uses that session while it remains valid. A separate stop and start requires
 opening a fresh link.
 
-The project list shows saved briefs under **Designing**. Open a change
-at `/views?change=<change_id>` to read its original brief and observed
-status. **Start designing** uses [`submit_brief`](#submit_brief) in a new or
+The project page shows saved briefs and proposals under **Designing** on its
+**Work** tab, and adds a **Current design** tab once `has_current_design` is
+`true`. Open a change at `/views?change=<change_id>` to read its original brief
+and observed status. **Validate** organizes verification results into
+**Overview**, **Try it live**, and **Evidence & runs**, and approving a merge
+returns to **Work** with a merge confirmation banner linking to the merged
+design doc. **Start designing** uses [`submit_brief`](#submit_brief) in a new or
 established project and [`start_repository_brief`](#start_repository_brief) in
 an existing Go or Goa repository; saved requests needing a service scope or a
 newer commit use [`start_saved_repository_brief`](#start_saved_repository_brief).

@@ -73419,6 +73419,8 @@ definitions:
                     - auth
                     - permission
                     - question
+                    - silent
+                    - unknown
                     - error
                     - message
             message_id:
@@ -73692,6 +73694,10 @@ definitions:
                 example: Amet vitae.
             delivery:
                 $ref: '#/definitions/BriefDelivery'
+            request_revision:
+                type: string
+                description: The proposed revision when state is proposal.
+                example: Qui incidunt aperiam quasi modi.
             state:
                 type: string
                 description: Current stage of the saved change.
@@ -73716,6 +73722,7 @@ definitions:
                         package_dir: lp
                 state: retry
                 strategy: migrate_first
+            request_revision: Qui incidunt aperiam quasi modi.
             state: reading
             summary: Nesciunt odit rerum molestias quos temporibus.
         required:
@@ -73962,6 +73969,7 @@ definitions:
                                 package_dir: lp
                         state: retry
                         strategy: migrate_first
+                      request_revision: Qui incidunt aperiam quasi modi.
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
@@ -73974,6 +73982,7 @@ definitions:
                                 package_dir: lp
                         state: retry
                         strategy: migrate_first
+                      request_revision: Qui incidunt aperiam quasi modi.
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design:
@@ -74412,6 +74421,7 @@ definitions:
                             package_dir: lp
                     state: retry
                     strategy: migrate_first
+                  request_revision: Qui incidunt aperiam quasi modi.
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
                 - action: none
@@ -74424,6 +74434,7 @@ definitions:
                             package_dir: lp
                     state: retry
                     strategy: migrate_first
+                  request_revision: Qui incidunt aperiam quasi modi.
                   state: reading
                   summary: Nesciunt odit rerum molestias quos temporibus.
             has_current_design: true

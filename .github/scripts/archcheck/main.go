@@ -1,7 +1,8 @@
 // Command archcheck enforces Highbay's structural Go and Goa design invariants
 // across handwritten sources: domain-noun Goa type and OneOf union names,
 // gen-prefixed aliases for generated packages, generated clients instead of
-// handwritten HTTP requests in domain packages, and the 1,000-line ceiling on
+// handwritten HTTP requests in domain packages, single-owner role attention
+// predicates in internal/controlplane, and the 1,000-line ceiling on
 // handwritten Go files.
 package main
 
@@ -114,6 +115,9 @@ func checkDir(root string) error {
 			}
 			if strings.HasPrefix(rel, "internal/") && !strings.HasPrefix(rel, "internal/depinstall/") {
 				checkNoRawHTTPRequests(fset, file, &findings)
+			}
+			if strings.HasPrefix(rel, "internal/controlplane/") && rel != "internal/controlplane/role_attention.go" {
+				checkSingleOwnerRoleAttention(fset, file, &findings)
 			}
 		}
 		return nil
@@ -375,4 +379,85 @@ func stringArg(call *ast.CallExpr, idx int) (string, bool) {
 	}
 	value, err := strconv.Unquote(lit.Value)
 	return value, err == nil
+}
+
+var (
+	forbiddenRoleStates = map[string]bool{
+		"needs_you": true,
+		"error":     true,
+	}
+	forbiddenRoleAttentions = map[string]bool{
+		"none":       true,
+		"auth":       true,
+		"permission": true,
+		"question":   true,
+		"silent":     true,
+		"unknown":    true,
+	}
+)
+
+// checkSingleOwnerRoleAttention rejects raw role.State == "needs_you"/"error"
+// and role.Attention string checks outside internal/controlplane/role_attention.go
+// so GetWorkspace, BuildTargetProgress, and ProjectStatus never drift apart.
+func checkSingleOwnerRoleAttention(fset *token.FileSet, file *ast.File, findings *[]error) {
+	ast.Inspect(file, func(node ast.Node) bool {
+		switch n := node.(type) {
+		case *ast.BinaryExpr:
+			if n.Op != token.EQL && n.Op != token.NEQ {
+				return true
+			}
+			checkRoleSelectorLiteral(fset, n.Pos(), n.X, n.Y, findings)
+			checkRoleSelectorLiteral(fset, n.Pos(), n.Y, n.X, findings)
+		case *ast.SwitchStmt:
+			sel, ok := n.Tag.(*ast.SelectorExpr)
+			if !ok || (sel.Sel.Name != "State" && sel.Sel.Name != "Attention") || n.Body == nil {
+				return true
+			}
+			for _, stmt := range n.Body.List {
+				cc, ok := stmt.(*ast.CaseClause)
+				if !ok {
+					continue
+				}
+				for _, expr := range cc.List {
+					checkRoleSelectorLiteral(fset, expr.Pos(), sel, expr, findings)
+				}
+			}
+		}
+		return true
+	})
+}
+
+// checkRoleSelectorLiteral flags comparisons of a .State or .Attention selector
+// against TeamRoleState attention/error literals outside the canonical owner.
+func checkRoleSelectorLiteral(fset *token.FileSet, pos token.Pos, lhs, rhs ast.Expr, findings *[]error) {
+	sel, ok := lhs.(*ast.SelectorExpr)
+	if !ok {
+		return
+	}
+	lit, ok := rhs.(*ast.BasicLit)
+	if !ok || lit.Kind != token.STRING {
+		return
+	}
+	value, err := strconv.Unquote(lit.Value)
+	if err != nil {
+		return
+	}
+	switch sel.Sel.Name {
+	case "State":
+		if forbiddenRoleStates[value] {
+			loc := fset.Position(pos)
+			*findings = append(*findings, fmt.Errorf(
+				"%s:%d: check role state %q through internal/controlplane/role_attention.go instead of comparing .State directly",
+				loc.Filename, loc.Line, value,
+			))
+		}
+	case "Attention":
+		if forbiddenRoleAttentions[value] {
+			loc := fset.Position(pos)
+			*findings = append(*findings, fmt.Errorf(
+				"%s:%d: check role attention %q through internal/controlplane/role_attention.go instead of comparing .Attention directly",
+				loc.Filename, loc.Line, value,
+			))
+		}
+	}
 }

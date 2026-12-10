@@ -523,7 +523,7 @@ func (c *ControlPlane) observeSavedApproval(
 		withSource := *card
 		withSource.Approval = &a
 		reason := fmt.Sprintf(
-			"Saved approval for candidate commit %s could not be verified because the release binaries could not be read. Publish the binaries the run built into the release folder that the promotion settings name, in a folder named after the commit, and read the approval again. Open Verification evidence to find that run, or choose Check again in Verification evidence to build it again.",
+			"Saved approval for candidate commit %s could not be verified because the release binaries could not be read. Publish the binaries the run built into the release folder that the promotion settings name, in a folder named after the commit, and read the approval again. Open Evidence & runs to find that run, or choose Check again in Evidence & runs to build it again.",
 			a.CandidateCommit,
 		)
 		return unverifiedSavedApproval(&withSource, reason), req

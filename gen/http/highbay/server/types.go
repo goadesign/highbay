@@ -12414,6 +12414,8 @@ type WorkspaceChangeResponseBody struct {
 	Summary string `form:"summary" json:"summary" xml:"summary"`
 	// Current stage of the saved change.
 	State string `form:"state" json:"state" xml:"state"`
+	// The proposed revision when state is proposal.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for a saved brief. Absent on a proposal.

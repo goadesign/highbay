@@ -402,6 +402,8 @@ const agentRequestLabels = {
   auth: "Sign-in",
   permission: "Permission",
   question: "Question",
+  silent: "Not responding",
+  unknown: "Input needed",
   error: "Recovery",
   message: "Message",
 };

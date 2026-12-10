@@ -413,7 +413,7 @@ func TestASavedApprovalNeedsAPromotionTarget(t *testing.T) {
 	require.NotNil(t, got.UnverifiedApproval)
 	assert.Equal(t, approved.Approval, got.UnverifiedApproval.Approval)
 	assert.Contains(t, got.UnverifiedApproval.Reason, "read the approval again")
-	assert.Contains(t, got.UnverifiedApproval.Reason, "Open Verification evidence to find that run")
+	assert.Contains(t, got.UnverifiedApproval.Reason, "Open Evidence & runs to find that run")
 	saved, ok, err := cp.cards.load("chg")
 	require.NoError(t, err)
 	require.True(t, ok)

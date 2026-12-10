@@ -110,26 +110,29 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		if list.OpenBuild != nil && list.OpenBuild.ChangeID == card.ChangeID {
 			summary, _ := record.agreementSummary(list.OpenBuild.RequestRevision)
 			addWorkspaceBuild(overview, summary, list.OpenBuild, state)
-		} else if latest.Status == StatusNeedsConfirmation {
+		}
+		if latest.Status == StatusNeedsConfirmation {
 			overview.Designing = append(overview.Designing, &genhighbay.WorkspaceChange{
 				ChangeID: latest.ChangeID, Summary: latest.Summary, State: "proposal",
+				RequestRevision: new(latest.RequestRevision),
 			})
 		}
 	}
+	var activeTargetID genhighbay.BuildTargetID
+	if state.target != nil {
+		activeTargetID = state.target.Target.ID
+	}
+	attentionCtx := roleAttentionContext{
+		buildPaused:       state.target != nil && state.target.Paused,
+		activeTargetID:    activeTargetID,
+		restartingWorkers: state.workspaceTeam.RestartingWorkers,
+		architectOwesWork: architectOwesWork(state.pendingBriefs, state.records),
+		helperOwesWork:    helperRolesOweWork(state.testRepair != nil && state.testRepair.State == "working", state.pendingBriefs),
+	}
 	for _, role := range overview.Team.Roles {
-		kind, summary := role.Attention, ""
-		switch role.Attention {
-		case "auth":
-			summary = "Sign-in requested"
-		case "permission":
-			summary = "Permission requested"
-		case "question":
-			summary = "Question for you"
-		default:
-			if !roleOwesErrorRecovery(role) {
-				continue
-			}
-			kind, summary = "error", "Agent session failed"
+		kind, summary, ok := workspaceRoleAttention(role, attentionCtx)
+		if !ok {
+			continue
 		}
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestAgent(&genhighbay.WorkspaceAgentRequest{
@@ -174,21 +177,6 @@ func (c *ControlPlane) workspaceHasCurrentDesign(
 	}
 	return insp.Class == repoclass.ClassGoaGoldenPath &&
 		insp.Source == repoclass.SourceCommittedTree, nil
-}
-
-// roleOwesErrorRecovery reports whether an errored role still owns active work
-// and therefore needs user recovery. Settled assignment-bearing workers
-// (builder, test_writer, skeptic with assignment=="no_work") do not owe recovery.
-func roleOwesErrorRecovery(role *genhighbay.TeamRoleState) bool {
-	if role.State != "error" {
-		return false
-	}
-	switch role.Role {
-	case "builder", "test_writer", "skeptic":
-		return role.Assignment != "no_work"
-	default:
-		return true
-	}
 }
 
 // projectMergedChanges projects exact landed agreements in change-list order.

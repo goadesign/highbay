@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -22,7 +23,7 @@ import (
 // before invoking the callback. For a passed build it also checks whether
 // the current branch contains the verified commits. All reads are side-effect-free.
 func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectStatus, error) {
-	record, build, merged, err := c.projectStatusCard()
+	record, build, merged, workCtx, err := c.projectStatusCard()
 	if err != nil {
 		return nil, err
 	}
@@ -40,6 +41,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	team := wt.Snapshot
 	c.retireSettledDesignWorkForRoles(ctx, team, wt.PendingActivities)
 
+	workCtx.restartingWorkers = wt.RestartingWorkers
 	status := &genproject.ProjectStatus{
 		ProjectName: filepath.Base(c.initialWorkspaceRoot),
 		Directory:   c.initialWorkspaceRoot,
@@ -70,53 +72,73 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			ActiveChangeID:  role.ActiveChangeID,
 			Activity:        role.Activity,
 		})
-		if status.Attention == "" && role.State == "needs_you" {
-			status.Attention = projectRoleAttention(role.Role)
+		if status.Attention == "" {
+			status.Attention = projectStatusRoleAttention(role, workCtx)
 		}
 	}
 	return status, nil
 }
 
-// projectStatusCard reads the usable open build and its card under the same
-// lock. Without an owned open build, it selects the owner's most recently
-// saved card, breaking saved-time ties by ascending change ID as ListChanges
-// does. The saved merge receipt can show the selected agreement was merged
-// after its build closed. A project without owned cards has no selected record.
-func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, error) {
+// projectStatusCard reads the usable open build, its card, and owed-work facts
+// under the same lock. Without an owned open build, it selects the owner's most
+// recently saved card, breaking saved-time ties by ascending change ID as
+// ListChanges does. The saved merge receipt can show the selected agreement was
+// merged after its build closed. A project without owned cards has no selected
+// record.
+func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, roleAttentionContext, error) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
-		return storedChangeCard{}, nil, false, err
+		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
+	}
+	records, unreadable, err := c.cards.scan()
+	if err != nil {
+		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
+	}
+	ownedRecords := make([]storedChangeCard, 0, len(records))
+	for _, record := range records {
+		if record.owner == c.team.Owner {
+			ownedRecords = append(ownedRecords, record)
+		}
+	}
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, records, unreadable)
+	if err != nil {
+		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
+	}
+	repair, hasRepair, err := c.cards.loadTestRepair()
+	if err != nil {
+		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
+	}
+	workCtx := roleAttentionContext{
+		architectOwesWork: architectOwesWork(briefs.pending, ownedRecords),
+		helperOwesWork:    helperRolesOweWork(hasRepair && repair.State == "working", briefs.pending),
 	}
 	if build := state.Current; build != nil {
 		active, err := c.activeBuildFound(*build, true)
 		if err != nil {
-			return storedChangeCard{}, nil, false, err
+			return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 		}
 		if active {
 			record, found, err := c.cards.load(build.ChangeID)
 			if err != nil {
-				return storedChangeCard{}, nil, false, err
+				return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 			}
 			if !found {
-				return storedChangeCard{}, nil, false, fmt.Errorf("open build names missing change %q", build.ChangeID)
+				return storedChangeCard{}, nil, false, roleAttentionContext{}, fmt.Errorf("open build names missing change %q", build.ChangeID)
 			}
 			if record.owner == c.team.Owner && c.usableBuild(*build) {
-				return record, build, false, nil
+				workCtx.buildPaused = build.Paused
+				if target := build.newestAcceptedTarget(); target != nil {
+					workCtx.activeTargetID = genhighbay.BuildTargetID(target.ID)
+				}
+				return record, build, false, workCtx, nil
 			}
 		}
 	}
 
-	records, err := c.cards.all()
-	if err != nil {
-		return storedChangeCard{}, nil, false, err
-	}
 	var latest storedChangeCard
-	for _, record := range records {
-		if record.owner != c.team.Owner {
-			continue
-		}
+	for _, record := range ownedRecords {
 		if latest.card == nil || record.savedAt.After(latest.savedAt) ||
 			record.savedAt.Equal(latest.savedAt) && record.card.ChangeID < latest.card.ChangeID {
 			latest = record
@@ -126,11 +148,11 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 		agreement := buildAgreement{ChangeID: latest.card.ChangeID, RequestRevision: latest.agreedRevision()}
 		for _, finished := range slices.Backward(state.Finished) {
 			if target := finished.mergedTarget(); target != nil && slices.Contains(target.Agreements, agreement) {
-				return latest, nil, true, nil
+				return latest, nil, true, workCtx, nil
 			}
 		}
 	}
-	return latest, nil, false, nil
+	return latest, nil, false, workCtx, nil
 }
 
 // projectChangeStage follows the agreed revision of the selected card. An
@@ -228,19 +250,4 @@ func (c *ControlPlane) projectBuildMerged(ctx context.Context, passed []verifyru
 		}
 	}
 	return false, nil
-}
-
-// projectRoleAttention summarizes the first cached role asking the user for
-// help. The role list retains the reason and assignment details.
-func projectRoleAttention(role string) string {
-	switch role {
-	case "guide":
-		return "The Architect needs your attention."
-	case "builder":
-		return "The Builder needs your attention."
-	case "test_writer":
-		return "The Tester needs your attention."
-	default:
-		return ""
-	}
 }

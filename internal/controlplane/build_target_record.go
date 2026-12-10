@@ -222,6 +222,11 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 	if team.Snapshot == nil {
 		return progress
 	}
+	attentionCtx := roleAttentionContext{
+		buildPaused:       build.Paused,
+		activeTargetID:    progress.Target.ID,
+		restartingWorkers: team.RestartingWorkers,
+	}
 	for _, role := range team.Snapshot.Roles {
 		if role.Role != "builder" && role.Role != "test_writer" {
 			continue
@@ -231,23 +236,11 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 			role.State != "ended" && role.State != "not_started" && role.State != "unknown" {
 			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)
 		}
-		if build.Paused || build.TargetSetup.State != "ready" || team.RestartingWorkers[role.Handle] == progress.Target.ID ||
-			(role.Assignment != "unread" && role.Assignment != "nothing_owed") {
+		if build.TargetSetup.State != "ready" || (role.Assignment != "unread" && role.Assignment != "nothing_owed") {
 			continue
 		}
-		var blocker genhighbay.BuildWorkerBlock
-		switch {
-		case team.EndedManagedWorkers[role.Handle]:
-			blocker = genhighbay.NewBuildWorkerBlockEndedManaged(&genhighbay.EndedManagedWorker{})
-		case role.HasTerminal && (role.State == "needs_you" || role.State == "error"):
-			reason := role.Attention
-			if role.State == "error" {
-				reason = "error"
-			}
-			blocker = genhighbay.NewBuildWorkerBlockNeedsAttention(&genhighbay.BuildWorkerBlockBranchNeedsAttention{Reason: reason})
-		case role.State == "ended" || role.State == "not_started" || role.State == "error":
-			blocker = genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{})
-		default:
+		blocker, ok := buildWorkerBlocker(role, team, attentionCtx)
+		if !ok {
 			continue
 		}
 		progress.WorkerBlockers = append(progress.WorkerBlockers, &genhighbay.BuildWorkerBlocker{

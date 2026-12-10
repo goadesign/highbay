@@ -3113,6 +3113,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -3125,6 +3126,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -3137,6 +3139,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -3149,6 +3152,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: false
@@ -3967,6 +3971,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -3979,6 +3984,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: false
@@ -14318,6 +14324,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -14330,6 +14337,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: false
@@ -45832,6 +45840,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
@@ -45844,6 +45853,7 @@ paths:
                                                 package_dir: lp
                                         state: retry
                                         strategy: migrate_first
+                                      request_revision: Qui incidunt aperiam quasi modi.
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                 has_current_design: true
@@ -98555,6 +98565,8 @@ components:
                         - auth
                         - permission
                         - question
+                        - silent
+                        - unknown
                         - error
                         - message
                 message_id:
@@ -98820,6 +98832,10 @@ components:
                     example: Amet vitae.
                 delivery:
                     $ref: '#/components/schemas/BriefDelivery'
+                request_revision:
+                    type: string
+                    description: The proposed revision when state is proposal.
+                    example: Qui incidunt aperiam quasi modi.
                 state:
                     type: string
                     description: Current stage of the saved change.
@@ -98844,6 +98860,7 @@ components:
                             package_dir: lp
                     state: retry
                     strategy: migrate_first
+                request_revision: Qui incidunt aperiam quasi modi.
                 state: reading
                 summary: Nesciunt odit rerum molestias quos temporibus.
             required:
@@ -99087,6 +99104,7 @@ components:
                                     package_dir: lp
                             state: retry
                             strategy: migrate_first
+                          request_revision: Qui incidunt aperiam quasi modi.
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
                         - action: none
@@ -99099,6 +99117,7 @@ components:
                                     package_dir: lp
                             state: retry
                             strategy: migrate_first
+                          request_revision: Qui incidunt aperiam quasi modi.
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design:
@@ -99537,6 +99556,7 @@ components:
                                 package_dir: lp
                         state: retry
                         strategy: migrate_first
+                      request_revision: Qui incidunt aperiam quasi modi.
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
@@ -99549,6 +99569,7 @@ components:
                                 package_dir: lp
                         state: retry
                         strategy: migrate_first
+                      request_revision: Qui incidunt aperiam quasi modi.
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
                 has_current_design: true

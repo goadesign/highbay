@@ -27,7 +27,7 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 		snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
 			{Role: "test_repair", Handle: handle, State: "needs_you", Attention: "permission", Assignment: "no_work", HasTerminal: true},
 			{Role: "guide", Handle: "architect", State: "error", Attention: "none", Assignment: "no_work"},
-			{Role: "builder", Handle: "builder-1", State: "needs_you", Attention: "silent", Assignment: "nothing_owed", HasTerminal: true},
+			{Role: "builder", Handle: "builder-idle", State: "needs_you", Attention: "silent", Assignment: "no_work", HasTerminal: true},
 			{Role: "builder", Handle: "builder-settled", State: "error", Attention: "none", Assignment: "no_work"},
 			{Role: "test_writer", Handle: "tester-settled", State: "error", Attention: "none", Assignment: "no_work"},
 			{Role: "skeptic", Handle: "skeptic-settled", State: "error", Attention: "none", Assignment: "no_work"},
@@ -193,7 +193,73 @@ func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) 
 		mergedChanges: []*genhighbay.MergedChange{{ChangeID: agreed.ChangeID, Summary: agreed.Summary, TargetID: "merged-target", RunID: "passed-run"}},
 	})
 	assert.Equal(t, []*genhighbay.MergedChange{{ChangeID: agreed.ChangeID, Summary: agreed.Summary, TargetID: "merged-target", RunID: "passed-run"}}, result.Merged)
-	assert.Equal(t, []*genhighbay.WorkspaceChange{{ChangeID: proposal.ChangeID, Summary: proposal.Summary, State: "proposal"}}, result.Designing)
+	assert.Equal(t, []*genhighbay.WorkspaceChange{{
+		ChangeID: proposal.ChangeID, Summary: proposal.Summary, State: "proposal",
+		RequestRevision: new(proposal.RequestRevision),
+	}}, result.Designing)
+}
+
+// TestWorkspaceKeepsOpenBuildReplacementProposalsInDesigning verifies that a
+// newer proposed revision waiting beside an agreed change in the open build
+// (primary or secondary) still appears in Designing with its exact
+// request_revision, while agreed open-build changes without a replacement do not.
+func TestWorkspaceKeepsOpenBuildReplacementProposalsInDesigning(t *testing.T) {
+	t.Parallel()
+	primaryAgreed := &genhighbay.ChangeCard{
+		ChangeID: "refunds", RequestRevision: "rev-refunds-agreed",
+		Summary: "Cap refunds", Status: StatusConfirmed,
+	}
+	primaryProposed := &genhighbay.ChangeCard{
+		ChangeID: "refunds", RequestRevision: "rev-refunds-next",
+		Summary: "Cap refunds with escalation", Status: StatusNeedsConfirmation,
+	}
+	secondaryAgreed := &genhighbay.ChangeCard{
+		ChangeID: "credits", RequestRevision: "rev-credits-agreed",
+		Summary: "Track store credits", Status: StatusConfirmed,
+	}
+	secondaryProposed := &genhighbay.ChangeCard{
+		ChangeID: "credits", RequestRevision: "rev-credits-next",
+		Summary: "Track expiring store credits", Status: StatusNeedsConfirmation,
+	}
+	steadyAgreed := &genhighbay.ChangeCard{
+		ChangeID: "receipts", RequestRevision: "rev-receipts-agreed",
+		Summary: "Email receipts", Status: StatusConfirmed,
+	}
+	open := &genhighbay.OpenBuildSummary{
+		ChangeID:        primaryAgreed.ChangeID,
+		RequestRevision: primaryAgreed.RequestRevision,
+		StartedAt:       "2026-11-06T00:00:00Z",
+	}
+	target, _ := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, primaryAgreed.Summary, "main")
+	cp := newControlPlane(t, Options{})
+	result := cp.workspaceOverview(t.Context(), &projectChanges{
+		list:          &genhighbay.ChangeList{OpenBuild: open},
+		workspaceTeam: WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{}},
+		records: []storedChangeCard{
+			{card: primaryAgreed, proposed: &storedRevision{card: primaryProposed}},
+			{card: secondaryAgreed, proposed: &storedRevision{card: secondaryProposed}},
+			{card: steadyAgreed},
+		},
+		held:   &genhighbay.StartedBuild{RequestRevision: primaryAgreed.RequestRevision},
+		heldID: primaryAgreed.ChangeID,
+		target: target,
+	})
+	require.NotNil(t, result.OpenBuild)
+	assert.Equal(t, primaryAgreed.ChangeID, result.OpenBuild.ChangeID)
+	assert.Equal(t, []*genhighbay.WorkspaceChange{
+		{
+			ChangeID:        primaryProposed.ChangeID,
+			Summary:         primaryProposed.Summary,
+			State:           "proposal",
+			RequestRevision: new(primaryProposed.RequestRevision),
+		},
+		{
+			ChangeID:        secondaryProposed.ChangeID,
+			Summary:         secondaryProposed.Summary,
+			State:           "proposal",
+			RequestRevision: new(secondaryProposed.RequestRevision),
+		},
+	}, result.Designing)
 }
 
 // TestWorkspaceKeepsReadableChangesWhenABriefIsDamaged proves that a corrupt

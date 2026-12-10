@@ -226,6 +226,7 @@ func TestIntentAndDamagedCardsLeaveRepositorySetupAvailable(t *testing.T) {
 	assert.Equal(t, "run_baseline", view.Adoption.Next)
 	assert.Contains(t, view.Designing, &genhighbay.WorkspaceChange{
 		ChangeID: intent.ChangeID, Summary: intent.Summary, State: "proposal",
+		RequestRevision: new(intent.RequestRevision),
 	})
 	_, err = cp.UpdateDraft(guide)
 	require.ErrorContains(t, err, "finish repository setup")

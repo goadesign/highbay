@@ -217,7 +217,10 @@ Switch between **Overview**, **Architecture**, **Contracts**, **Goa source**,
 exists) inside the Design studio to review the same revision without losing
 your place. For example, a method exposed over HTTP and gRPC has a separate
 contract for each transport, and **Architecture** lets you zoom, search for a
-service, inspect details, or jump directly to **Source**.
+service, inspect details, or jump directly to **Source**. When a system spans
+multiple Stories, **All flows** and the generated `docs/design/flows.md`
+document group flows under their enclosing Story headings, and **Contracts**
+qualifies duplicate Area names with their Story.
 
 Open **Walk the design** on a ready proposal to rehearse its flows. Choose a
 case to see the expected outcome, the steps that run together, and the steps
@@ -227,10 +230,13 @@ continue reading. Use **Agree and build** when you want to start.
 
 Use **Download SVG** to export the selected diagram from an agreement,
 including an earlier agreement. Architecture exports use that revision's saved
-arrangement. Once the system has merged, **Design** on the project page opens
-the merged version. In its architecture view, **Arrange layout** lets you move
-items. **Save layout** writes the arrangement to `diagram/layout.json` when the
-working tree is clean.
+arrangement. Once the project has a merged change or a committed Goa Golden
+Path design, the project header shows **Work** and **Current design** tabs.
+**Current design** opens the project's evaluated **All flows**,
+**Architecture**, **Contracts**, **Goa source**, and **Design doc** views. In
+its architecture view, **Arrange layout** lets you move items, and **Save
+layout** writes the arrangement to `diagram/layout.json` when the working tree
+is clean.
 
 Agreement applies to one exact proposal and its answers. If the Architect
 changes an agreed design, the new proposal waits alongside the agreed
@@ -259,9 +265,13 @@ agreements the team is carrying out.
 
 Highbay generates code for the accepted design. Builders work in separate Git
 working copies for affected services, and a Tester writes scenarios for the
-agreed flows. When you update the build, Highbay carries committed work forward
-and checks it against the new design. A Builder's unfinished files stay in its
-working copy until it can take the new assignment.
+agreed flows. **Build** presents a stage list (**Prepare**, affected service
+slices, **Acceptance tests**, and **Verify**) alongside a detail pane that
+shows live Builder and Tester checklists, verification attempts, failure causes
+during repair, and recovery actions without shifting the page. When you update
+the build, Highbay carries committed work forward and checks it against the new
+design. A Builder's unfinished files stay in its working copy until it can take
+the new assignment.
 
 ### What a build adds
 
@@ -275,20 +285,22 @@ verification suite, that suite supplies its scenarios. See
 **Pause** stops the workers Highbay started and keeps their work. If a worker
 is still running in your own terminal, Highbay shows it so you can stop it
 there. **Resume** continues from the saved work. If setup stopped halfway,
-**Finish setup** retries the same accepted target.
+**Retry build setup** retries the same accepted target.
 
-When a worker Highbay started ends and has an unread assignment, Highbay tries
-once to start it again for that assignment. Use **Start the agents** if the
-worker still needs to start. When a worker needs input in a session you
-attached, open its terminal and continue there.
+When a worker Highbay started ends while it still has an unread assignment,
+Highbay automatically tries once to resume it for that assignment and keeps
+recovery prompts quiet while the restart is underway. If the worker still
+cannot continue after that attempt, the **Build** detail pane offers **Start
+the agents** (or **Open terminal** when a managed or attached worker is waiting
+for input in its terminal).
 
 ## Trying prompt wording on a live target
 
-Open **Try it first** in **Validate** to see whether that candidate is running.
-The panel shows its services, environment, prompts, and the model chosen when
-it started. If a different candidate is running, ask a Builder to start or
-try the one you selected. Choose a service to send the request to its Builder.
-Changes to the app's model settings apply on its next start.
+Open the **Try it live** tab in **Validate** to see whether that candidate is
+running. The panel shows its services, environment, prompts, and the model
+chosen when it started. If a different candidate is running, ask a Builder to
+start or try the one you selected. Choose a service to send the request to its
+Builder. Changes to the app's model settings apply on its next start.
 
 The Builder can try a prompt draft in the running candidate. Commit the prompt
 change and check again to include it in the verified result.
@@ -297,10 +309,11 @@ change and check again to include it in the verified result.
 ## Verifying the candidate
 
 Highbay builds the candidate for the selected build target and runs its
-accepted tests. Open **Verification evidence** to see the checked agreements,
-the candidate and tests, and the scenarios that passed or failed. When the
-run recorded a mapping to the design, the evidence names the flows and the
-changes that touched them. Holdout results appear without scenario names.
+accepted tests. **Validate** organizes the result into **Overview**, **Try it
+live**, and **Evidence & runs**. Open **Evidence & runs** to see the checked
+agreements, the candidate and tests, and the scenarios that passed or failed.
+When the run recorded a mapping to the design, the evidence names the flows and
+the changes that touched them. Holdout results appear without scenario names.
 
 If a scenario fails, the Builder uses the evidence to fix the affected
 service. **Check again** starts another run for the current candidate.
@@ -314,32 +327,37 @@ then integrates its agreements into the project branch. A waiting enhancement
 can follow this result. If a confirmed defect has a waiting fix, resolve or
 explicitly set aside the fix before approving.
 
-If the destination branch moves, Highbay keeps the approval. Review the new
-branch tip before retrying **Merge**. After the merge, open the **Design doc**
-to see the recorded candidate, tests, and independent review. Deploying the
-result is a separate operator action.
+When the merge finishes, Highbay returns to **Work** on the project page with a
+merge confirmation banner naming the branch, summary, and short commit, and
+linking directly to **Read merged design doc** to inspect the recorded
+candidate, tests, and independent review. If the destination branch moves
+before the merge completes, Highbay keeps the approval so you can review the
+new branch tip before retrying **Merge**. Deploying the result is a separate
+operator action.
 
 ## When an agent needs you
 
 Open **Needs you** to find proposals to review, unanswered questions, agent
-requests, and passing verifications. While agents work, live progress cards at
-the top of the stage show their current step checklist and surface a direct
-action whenever an agent is blocked waiting for terminal input. Open **Agents**
+requests (sign-in, permission, questions, blocked terminal input, non-responding
+agents that owe work, failed active sessions, and unanswered `@You` Project
+channel messages), and passing verifications. While agents work, live progress
+checklists appear inline inside **Discover** (as the Architect drafts) and
+inside the **Build** detail pane (for each Builder and Tester). Open **Agents**
 to find Project channel, Terminals, and Models, or press `Command+J` (`Ctrl+J`)
 from any view to send a quick message. Selecting an agent focuses its latest
-message in **Project channel**; use **Terminals** under **Agents** (or the
-attention banner when an agent needs input) to open its terminal. An attached
+message in **Project channel**; use **Terminals** under **Agents** (or **Open
+terminal** when an agent needs input) to open its terminal. An attached
 terminal opens read-only. Reply in the window where you started it. Use Models
 to save a choice for the next start or restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
-## Workspace help
+## Workspace reference
 
-Open **Help** to see what the design terms mean. When you are reading a
-saved design, Help includes examples from that revision. Open **Support
-info** to see the project state, agent roles, and recent operations. Use
-**Refresh operations** to check for changes and **Copy support info** to
-copy the visible details.
+Open **Reference** (`?`) in the top bar to see what the design terms mean. When
+you are reading a saved design, Reference includes examples from that revision.
+Open **Support info** from Reference or the project menu to see the project
+state, agent roles, and recent operations. Use **Refresh operations** to check
+for changes and **Copy support info** to copy the visible details.
 
 When the workspace offers **Reload**, your draft text returns after the
 page opens. If you selected files, choose **Keep editing** to keep them

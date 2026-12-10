@@ -419,7 +419,7 @@ The checks, the base commit, the save and the making of copies share a
 five-minute limit, and bringing up the team has its own 45-second limit. A
 start moves no existing copy and writes no test into one. After the save, a
 failure to make a copy or register a role leaves the target and the stopped
-setup step saved. **Finish setup** retries preparation on that target. When
+setup step saved. **Retry build setup** retries preparation on that target. When
 the copies and roles are ready, **Start the agents** can retry a worker
 launch.
 
