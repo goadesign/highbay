@@ -3,7 +3,8 @@ import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
-  formatElapsedDuration, formatRelativeTime, formatRoleModelBadge, formatSenderName, roleNeedsRecovery,
+  formatElapsedDuration, formatRelativeTime, formatRoleModelBadge, formatSenderName,
+  hasLiveManagedWork, roleNeedsRecovery,
 } from "../../domain/roles";
 import type { TeamMessage, TeamRoleState } from "../../types";
 import type { BuildPipelineStep, BuildSetupStepRow, BuildTesterStatus } from "./build-model";
@@ -169,12 +170,13 @@ export function AgreedBuildDesign({ flows, walk, document, onNavigate }: {
 
 // BuildChannelActivity composes LiveTeamCard so Build and Request share one channel/heartbeat surface.
 export function BuildChannelActivity({
-  messages, roles, omitHeartbeatHandles, serviceTitles, singleServiceKey, agentsChannelOpen = false,
+  messages, roles, omitHeartbeatHandles, offline = false, serviceTitles, singleServiceKey, agentsChannelOpen = false,
   visibleTerminalHandle, onOpenChannel, onFocusAgent, onToggleTerminal, onReplyMessage,
 }: {
   messages: readonly TeamMessage[];
   roles: readonly TeamRoleState[];
   omitHeartbeatHandles?: ReadonlySet<string>;
+  offline?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   agentsChannelOpen?: boolean;
@@ -197,6 +199,7 @@ export function BuildChannelActivity({
       singleServiceKey={singleServiceKey}
       heartbeatActive={working !== undefined}
       heartbeat={working === undefined ? undefined : <span>{working}</span>}
+      heartbeatPulse={!offline && hasLiveManagedWork(heartbeatRoles)}
       actionLabel="Open Project channel"
       onOpenChannel={onOpenChannel}
       onFocusAgent={onFocusAgent}
@@ -433,7 +436,12 @@ export function BuildView({
             </p>
             <ol className="build-prep-steps">
               {preparationSteps.map((step) => (
-                <li key={step.key} data-status={step.status} aria-current={step.status === "active" ? "step" : undefined}>
+                <li
+                  key={step.key}
+                  data-status={step.status}
+                  data-animated={step.status === "active" && !offline || undefined}
+                  aria-current={step.status === "active" ? "step" : undefined}
+                >
                   <span className="build-prep-mark" aria-hidden="true">
                     {step.status === "done" ? <Icon name="check" /> : null}
                   </span>

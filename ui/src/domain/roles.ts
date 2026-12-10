@@ -92,6 +92,26 @@ export function roleMatchesChangeScope(
   return true;
 }
 
+// roleHasLiveWork reports whether role has starting state or active work
+// evidence (reported progress, observed terminal activity, active operation
+// step, or an active non-idle assignment). Keeps top-bar live beacons, active
+// role faces, and channel footers quiet once the server retires stale
+// pre-agreement design work on a settled change.
+export function roleHasLiveWork(role: TeamRoleState): boolean {
+  if (role.state === "starting") return true;
+  if (role.state !== "working") return false;
+  if (role.progress !== undefined) return true;
+  if (role.observed_activity !== undefined && role.observed_activity.trim() !== "") return true;
+  if (role.activity !== undefined && role.activity.trim() !== "") return true;
+  return role.assignment !== "no_work";
+}
+
+// hasLiveManagedWork reports whether any Highbay-managed agent has active live
+// work, driving the top-bar Agents pulsating beacon.
+export function hasLiveManagedWork(roles: readonly TeamRoleState[]): boolean {
+  return roles.some((role) => role.terminal_managed && roleHasLiveWork(role));
+}
+
 // ChangeTitle names a saved change for the role's activity text.
 export type ChangeTitle = Pick<WorkspaceChange, "change_id" | "summary">;
 
@@ -155,8 +175,7 @@ export interface RoleChipPresentation {
 // activeCrewFaces summarizes currently working or attention-needing team roles
 // for the workspace bar's Agents toggle pill (for example A, S, B 2, T).
 export function activeCrewFaces(roles: readonly TeamRoleState[]): CrewFace[] {
-  const active = roles.filter((role) =>
-    role.state === "starting" || role.state === "working" || role.state === "needs_you");
+  const active = roles.filter((role) => role.state === "needs_you" || roleHasLiveWork(role));
   const faces: CrewFace[] = [];
   for (const kind of ["guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"] as const) {
     const matching = active.filter((role) => role.role === kind);

@@ -6351,6 +6351,9 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
       require(name) {
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
         return uiRequire(name);
       },
     });
@@ -7520,6 +7523,9 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       require(name) {
         if (name === "react") return React;
         if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
         return uiRequire(name);
       },
     });
@@ -8557,4 +8563,252 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     Object.assign(globalThis, prevGlobals);
     dom.window.close();
   }
+});
+
+test("Pulsating background-activity beacons animate live managed work and stay quiet when settled, attached, offline, or attention-blocked", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      Intl,
+      Date,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+  const rolesMod = bundleModule("src/domain/roles.ts");
+  const barMod = bundleModule("src/ui/workspace-bar.tsx");
+  const teamMod = bundleModule("src/ui/team-activity.tsx");
+  const buildViewMod = bundleModule("src/features/build/build-view.tsx");
+  const terminalMod = bundleModule("src/ui/terminal.tsx");
+
+  const baseRole = {
+    role: "guide",
+    handle: "guide-1",
+    has_terminal: true,
+    terminal_managed: true,
+    state: "working",
+    attention: "none",
+    assignment: "no_work",
+  };
+
+  // 1. Live-work predicate: settled post-merge Architect (working + no_work + no work evidence)
+  //    stays quiet across top-bar beacon, active crew faces, and channel heartbeat footer.
+  assert.equal(rolesMod.roleHasLiveWork(baseRole), false,
+    "working role with assignment=no_work and no progress/observed/activity must not trigger live beacon");
+  assert.equal(rolesMod.hasLiveManagedWork([baseRole]), false);
+  assert.equal(rolesMod.activeCrewFaces([baseRole]).length, 0);
+  assert.equal(teamMod.summarizeWorkingRoles([baseRole]), undefined);
+
+  const startingRole = { ...baseRole, state: "starting" };
+  const progressRole = {
+    ...baseRole,
+    progress: { stage: "designing", headline: "Drafting checkout flow", updated_at: "2026-12-09T18:00:00Z" },
+  };
+  const assignedBuilder = {
+    ...baseRole,
+    role: "builder",
+    handle: "builder-1",
+    assignment: "nothing_owed",
+  };
+  const attachedRole = { ...progressRole, terminal_managed: false };
+
+  assert.equal(rolesMod.hasLiveManagedWork([startingRole]), true, "managed starting role pulses Agents beacon");
+  assert.equal(rolesMod.hasLiveManagedWork([progressRole]), true, "managed role with live progress pulses Agents beacon");
+  assert.equal(rolesMod.hasLiveManagedWork([assignedBuilder]), true, "managed assigned builder pulses Agents beacon");
+  assert.equal(rolesMod.hasLiveManagedWork([attachedRole]), false, "attached unmanaged session never pulses Agents beacon");
+  assert.equal(rolesMod.activeCrewFaces([progressRole]).length, 1);
+  assert.equal(teamMod.summarizeWorkingRoles([progressRole]), "Architect is working");
+
+  // 2. WorkspaceBar: Agents live pulse, Build run pulse, attention priority, and offline silence.
+  const barProps = {
+    project: "Shop",
+    reviewCount: 0,
+    statusUnknown: false,
+    disconnected: false,
+    address: { kind: "project" },
+    showAgents: true,
+    agentsAttention: false,
+    agentsWorking: true,
+    activeFaces: rolesMod.activeCrewFaces([progressRole]),
+    agentsOpen: false,
+    onAgents: () => {},
+    onNavigate: () => {},
+    onNewChange: () => {},
+    onSupport: () => {},
+    onReference: () => {},
+  };
+  const liveBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, barProps));
+  assert.ok(liveBarHtml.includes('class="workspace-crew-live" data-pulse="true"'),
+    "WorkspaceBar renders pulsing Agents live beacon when managed work is active");
+  assert.ok(liveBarHtml.includes('data-working="true"'),
+    "WorkspaceBar marks Agents button data-working=true during live managed work");
+
+  const attentionBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
+    ...barProps,
+    agentsAttention: true,
+    agentsWorking: true,
+  }));
+  assert.ok(attentionBarHtml.includes('class="workspace-crew-attention"'),
+    "Attention indicator takes precedence when an agent needs input");
+  assert.equal(attentionBarHtml.includes("workspace-crew-live"), false,
+    "Agents live pulse yields cleanly when attention indicator is shown");
+
+  const offlineBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
+    ...barProps,
+    disconnected: true,
+    buildStatus: "Building",
+    buildStatusAttention: false,
+  }));
+  assert.equal(offlineBarHtml.includes('data-pulse="true"'), false,
+    "Disconnected WorkspaceBar pauses both Agents and Build run pulses");
+
+  const verifyBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
+    ...barProps,
+    agentsWorking: false,
+    buildStatus: "Verifying",
+    buildStatusAttention: false,
+  }));
+  assert.ok(verifyBarHtml.includes('class="workspace-run-pip" data-pulse="true"'),
+    "Active verification pulses the top-bar Build run pip even with no active workers");
+  assert.equal(verifyBarHtml.includes("workspace-crew-live"), false,
+    "Agents pill stays quiet during verification when no workers are active");
+
+  const buildAttentionBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
+    ...barProps,
+    agentsWorking: false,
+    buildStatus: "Build needs attention",
+    buildStatusAttention: true,
+  }));
+  assert.equal(buildAttentionBarHtml.includes('class="workspace-run-pip" data-pulse="true"'), false,
+    "Attention Build run pip stays steady rather than pulsing green");
+
+  // 3. Channel heartbeat footer (BuildChannelActivity / LiveTeamCard) gates pulse on managed + online.
+  const channelManagedHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildChannelActivity, {
+    messages: [],
+    roles: [progressRole],
+    offline: false,
+    onOpenChannel: () => {},
+    onToggleTerminal: () => {},
+  }));
+  assert.ok(channelManagedHtml.includes('class="live-team-pip" data-pulse="true"'),
+    "Managed working role pulses channel heartbeat pip");
+
+  const channelAttachedHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildChannelActivity, {
+    messages: [],
+    roles: [attachedRole],
+    offline: false,
+    onOpenChannel: () => {},
+    onToggleTerminal: () => {},
+  }));
+  assert.equal(channelAttachedHtml.includes('data-pulse="true"'), false,
+    "Attached unmanaged role keeps channel heartbeat pip motionless");
+
+  const channelOfflineHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildChannelActivity, {
+    messages: [],
+    roles: [progressRole],
+    offline: true,
+    onOpenChannel: () => {},
+    onToggleTerminal: () => {},
+  }));
+  assert.equal(channelOfflineHtml.includes('data-pulse="true"'), false,
+    "Offline channel heartbeat pip pauses pulse");
+
+  // 4. TerminalPane working role dot gates pulse on !disabled && terminal_managed.
+  const termBase = {
+    role: "guide",
+    changes: [],
+    autoFocus: false,
+    restartSeq: 0,
+    disabled: false,
+    restarting: false,
+    showPaneLabel: true,
+    labelledByTab: false,
+    onConsumeAutoFocus: () => {},
+    onCreateTicket: async () => ({ ok: false, message: "noop" }),
+    onFocusEscape: () => {},
+  };
+  const managedTermHtml = renderToStaticMarkup(React.createElement(terminalMod.TerminalPane, {
+    ...termBase,
+    roleState: progressRole,
+  }));
+  assert.ok(managedTermHtml.includes('class="highbay-role-dot" data-tone="working" data-pulse="true"'),
+    "Managed working terminal header pulses role dot");
+  const attachedTermHtml = renderToStaticMarkup(React.createElement(terminalMod.TerminalPane, {
+    ...termBase,
+    roleState: attachedRole,
+  }));
+  assert.equal(attachedTermHtml.includes('data-pulse="true"'), false,
+    "Attached unmanaged terminal header stays motionless");
+  const disabledTermHtml = renderToStaticMarkup(React.createElement(terminalMod.TerminalPane, {
+    ...termBase,
+    disabled: true,
+    roleState: progressRole,
+  }));
+  assert.equal(disabledTermHtml.includes('data-pulse="true"'), false,
+    "Disabled/offline terminal header pauses role dot pulse");
+
+  // 5. BuildView preparation steps gate pulse on !offline.
+  const prepBase = {
+    heading: "Generating service contracts and code",
+    preparationSteps: [{ key: "prepare_base", label: "Generate service contracts and code", status: "active" }],
+    services: [],
+    included: [],
+    waiting: [],
+    proposals: [],
+    onNavigate: () => {},
+    busy: false,
+  };
+  assert.ok(
+    renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: false }))
+      .includes('data-status="active" data-animated="true"'),
+    "Online BuildView animates active preparation step",
+  );
+  assert.equal(
+    renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: true }))
+      .includes('data-animated="true"'),
+    false,
+    "Offline BuildView pauses preparation step animation",
+  );
+
+  // 6. Embedded views.html <style> uses GPU-composited beacon keyframes with zero box-shadow keyframes
+  //    and honors prefers-reduced-motion across all pulsing indicators.
+  const html = fs.readFileSync(path.join(dirname, "..", "internal", "controlplane", "views.html"), "utf8");
+  const styleMatch = html.match(/<style>([\s\S]*?)<\/style>/);
+  assert.ok(styleMatch !== null, "views.html embeds a <style> stylesheet");
+  const css = styleMatch[1];
+  assert.ok(css.includes("@keyframes highbay-beacon-ring"), "embedded CSS defines highbay-beacon-ring");
+  assert.ok(css.includes("@keyframes highbay-beacon-core"), "embedded CSS defines highbay-beacon-core");
+  assert.ok(css.includes("@keyframes highbay-step-ring"), "embedded CSS defines highbay-step-ring");
+  const keyframeBlocks = css.match(/@keyframes\s+[^{]+\{(?:[^{}]|\{[^{}]*\})*\}/g) ?? [];
+  assert.equal(keyframeBlocks.length, 3, "embedded CSS keeps only the 3 GPU-composited beacon keyframes");
+  for (const block of keyframeBlocks) {
+    assert.equal(/box-shadow/i.test(block), false, `keyframe must not animate box-shadow: ${block}`);
+  }
+  assert.ok(/\.workspace-crew-live\[data-pulse=(?:"true"|true)\]/.test(css),
+    "embedded CSS styles top-bar Agents live pulse");
+  assert.ok(/\.workspace-run-pip\[data-pulse=(?:"true"|true)\]/.test(css),
+    "embedded CSS styles top-bar Build run pip pulse");
 });

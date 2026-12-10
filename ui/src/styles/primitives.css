@@ -69,7 +69,21 @@
 }
 
 /* Status & Role Dots and Circular Role Avatars (DDD .hb-who) */
+@keyframes highbay-beacon-core {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.12); }
+}
+@keyframes highbay-beacon-ring {
+  0% { transform: scale(1); opacity: 0.62; }
+  70%, 100% { transform: scale(2.55); opacity: 0; }
+}
+@keyframes highbay-step-ring {
+  0% { transform: scale(1); opacity: 0.52; }
+  70%, 100% { transform: scale(1.65); opacity: 0; }
+}
+
 .highbay-role-dot {
+  position: relative;
   display: inline-block;
   inline-size: 0.5rem;
   block-size: 0.5rem;
@@ -79,8 +93,25 @@
 
 .highbay-role-dot[data-tone="idle"] { background: var(--muted); opacity: 0.6; }
 .highbay-role-dot[data-tone="working"] { background: var(--success); }
+.highbay-role-dot[data-tone="working"][data-pulse="true"] {
+  animation: highbay-beacon-core 2.1s ease-in-out infinite;
+}
+.highbay-role-dot[data-tone="working"][data-pulse="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--success);
+  pointer-events: none;
+  animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
 .highbay-role-dot[data-tone="attention"] { background: var(--warning); }
 .highbay-role-dot[data-tone="error"] { background: var(--danger); }
+
+@media (prefers-reduced-motion: reduce) {
+  .highbay-role-dot[data-tone="working"][data-pulse="true"] { animation: none; }
+  .highbay-role-dot[data-tone="working"][data-pulse="true"]::after { animation: none; display: none; }
+}
 
 .role-avatar {
   inline-size: 24px;

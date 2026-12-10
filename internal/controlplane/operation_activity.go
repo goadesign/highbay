@@ -3,17 +3,31 @@ package controlplane
 
 import (
 	"slices"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+type (
+	// operationActivity records a work step before the endpoint starts it and
+	// returns its completion callback. Polling and browsing have no step.
+	operationActivity func(Principal, string, any) func(result any, accepted bool)
+
+	// roleDesignActivityTag records whether an authenticated Architect or Skeptic
+	// operation represents pre-agreement design work so settled-change retirement
+	// filters on typed producer phase instead of presentation strings.
+	roleDesignActivityTag struct {
+		changeID string
+		isDesign bool
+		at       time.Time
+		pending  bool
+		previous *roleDesignActivityTag
+	}
 )
 
 // WaitingForBuilderAssignment is the in-flight activity for a Builder waiting
 // for changes to a version of its assignment list.
 const WaitingForBuilderAssignment = "Waiting for an assignment"
-
-// operationActivity records a work step before the endpoint starts it and
-// returns its completion callback. Polling and browsing have no step.
-type operationActivity func(Principal, string, any) func(result any, accepted bool)
 
 // beginOperationActivity reads the worker's build from its owner before the
 // endpoint starts. It leaves long operations visible while they are running.
@@ -29,7 +43,7 @@ func (c *ControlPlane) beginOperationActivity(
 	default:
 		return nil
 	}
-	changeID, step := agentWorkStep(name, req)
+	changeID, step, isDesign := agentWorkStep(name, req)
 	if step == "" {
 		return nil
 	}
@@ -67,6 +81,10 @@ func (c *ControlPlane) beginOperationActivity(
 	if finish == nil {
 		return nil
 	}
+	var finishTag func(accepted bool, savedChangeID string)
+	if principal.Kind == CallerGuide || principal.Kind == CallerSkeptic {
+		finishTag = c.beginDesignActivityTag(string(principal.Kind), principal.CallerID, changeID, isDesign)
+	}
 	return func(result any, accepted bool) {
 		var savedChangeID, completedActivity string
 		if accepted {
@@ -79,50 +97,119 @@ func (c *ControlPlane) beginOperationActivity(
 		}
 		// The wait ends when the call returns. Restore the Builder's previous
 		// work step even if the wait returned a successful response.
-		finish(accepted && step != WaitingForBuilderAssignment, savedChangeID, completedActivity)
+		ok := accepted && step != WaitingForBuilderAssignment
+		finish(ok, savedChangeID, completedActivity)
+		if finishTag != nil {
+			finishTag(ok, savedChangeID)
+		}
 	}
 }
 
-// agentWorkStep names recognized operations. A new proposal has no saved
-// change yet. For a worker an empty ID selects its current owned build.
-func agentWorkStep(name string, req any) (changeID, step string) {
+// agentWorkStep names recognized operations and classifies whether each belongs
+// to pre-agreement design work (isDesign=true) vs post-agreement delivery or
+// verification. A new proposal has no saved change yet. For a worker an empty
+// ID selects its current owned build.
+func agentWorkStep(name string, req any) (changeID, step string, isDesign bool) {
 	switch name {
 	case "get_brief":
-		return req.(*genhighbay.GetBriefPayload).ChangeID, "Reading the brief"
+		return req.(*genhighbay.GetBriefPayload).ChangeID, "Reading the brief", true
 	case "record_brief_outcomes":
-		return req.(*genhighbay.RecordBriefOutcomesPayload).ChangeID, "Defining outcomes"
+		return req.(*genhighbay.RecordBriefOutcomesPayload).ChangeID, "Defining outcomes", true
 	case "init_project":
-		return "", "Preparing the project"
+		return "", "Preparing the project", false
 	case "update_draft":
-		return "", "Updating the design draft"
+		return "", "Updating the design draft", false
 	case "refresh_story":
-		return "", "Evaluating planned behavior"
+		return "", "Evaluating planned behavior", false
 	case "propose_change":
-		return "", "Preparing the proposal"
+		return "", "Preparing the proposal", true
 	case "revise_change":
-		return req.(*genhighbay.ReviseChangePayload).ChangeID, "Revising the proposal"
+		return req.(*genhighbay.ReviseChangePayload).ChangeID, "Revising the proposal", true
 	case "get_builder_assignment":
-		return req.(*genhighbay.GetBuilderAssignmentPayload).ChangeID, "Implementing the change"
+		return req.(*genhighbay.GetBuilderAssignmentPayload).ChangeID, "Implementing the change", false
 	case "wait_for_builder_assignment":
 		if version := req.(*genhighbay.WaitForBuilderAssignmentPayload).SinceVersion; version != nil && *version != "" {
-			return "", WaitingForBuilderAssignment
+			return "", WaitingForBuilderAssignment, false
 		}
 	case "generate_code":
-		return "", "Generating code"
+		return "", "Generating code", false
 	case "check_project":
-		return "", "Checking the code"
+		return "", "Checking the code", false
 	case "update_dependencies":
-		return "", "Updating dependencies"
+		return "", "Updating dependencies", false
 	case "start_live_target":
-		return req.(*genhighbay.StartLiveTargetPayload).ChangeID, "Trying prompts"
+		return req.(*genhighbay.StartLiveTargetPayload).ChangeID, "Trying prompts", false
 	case "verify_change":
-		return req.(*genhighbay.VerifyChangePayload).ChangeID, "Verifying the change"
+		return req.(*genhighbay.VerifyChangePayload).ChangeID, "Verifying the change", false
 	case "get_test_writer_assignment":
-		return req.(*genhighbay.GetTestWriterAssignmentPayload).ChangeID, "Writing tests"
+		return req.(*genhighbay.GetTestWriterAssignmentPayload).ChangeID, "Writing tests", false
 	case "report_tests_finished":
-		return req.(*genhighbay.ReportTestsFinishedPayload).ChangeID, "Submitting tests"
+		return req.(*genhighbay.ReportTestsFinishedPayload).ChangeID, "Submitting tests", false
 	case "submit_design_review":
-		return req.(*genhighbay.SubmitDesignReviewPayload).ChangeID, "Submitting design review"
+		return req.(*genhighbay.SubmitDesignReviewPayload).ChangeID, "Submitting design review", true
 	}
-	return "", ""
+	return "", "", false
+}
+
+// roleActivityKey mirrors teamObservation's per-caller activity map key.
+func roleActivityKey(role, callerID string) string {
+	if callerID != "" {
+		return role + ":" + callerID
+	}
+	return role
+}
+
+// beginDesignActivityTag tracks an in-flight Architect or Skeptic operation's
+// phase and restores the prior tag if the operation is refused.
+func (c *ControlPlane) beginDesignActivityTag(
+	role, callerID, changeID string, isDesign bool,
+) func(accepted bool, savedChangeID string) {
+	key := roleActivityKey(role, callerID)
+	c.designWorkMu.Lock()
+	previous := c.roleDesignActivity[key]
+	if previous != nil && previous.pending {
+		previous = previous.previous
+	}
+	tag := &roleDesignActivityTag{
+		changeID: changeID,
+		isDesign: isDesign,
+		at:       time.Now().UTC(),
+		pending:  true,
+		previous: previous,
+	}
+	if c.roleDesignActivity == nil {
+		c.roleDesignActivity = make(map[string]*roleDesignActivityTag)
+	}
+	c.roleDesignActivity[key] = tag
+	c.designWorkMu.Unlock()
+	return func(accepted bool, savedChangeID string) {
+		c.designWorkMu.Lock()
+		defer c.designWorkMu.Unlock()
+		if c.roleDesignActivity[key] != tag {
+			return
+		}
+		if accepted {
+			next := *tag
+			next.pending, next.previous = false, nil
+			next.at = time.Now().UTC()
+			if savedChangeID != "" {
+				next.changeID = savedChangeID
+			}
+			c.roleDesignActivity[key] = &next
+		} else if tag.previous != nil {
+			c.roleDesignActivity[key] = tag.previous
+		} else {
+			delete(c.roleDesignActivity, key)
+		}
+	}
+}
+
+// lookupDesignActivityTag returns the active phase tag for role/handle, if any.
+func (c *ControlPlane) lookupDesignActivityTag(role, handle string) *roleDesignActivityTag {
+	c.designWorkMu.RLock()
+	defer c.designWorkMu.RUnlock()
+	if tag := c.roleDesignActivity[roleActivityKey(role, handle)]; tag != nil {
+		return tag
+	}
+	return c.roleDesignActivity[role]
 }

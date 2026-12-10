@@ -79,6 +79,7 @@ export function WorkspaceBuildStage({
             <BuildChannelActivity
               messages={activityMessages}
               roles={team.roles}
+              offline={disconnected}
               serviceTitles={serviceTitles}
               singleServiceKey={singleServiceKey}
               agentsChannelOpen={agentsChannelOpen}
@@ -206,6 +207,7 @@ export function WorkspaceBuildStage({
           messages={activityMessages}
           roles={team.roles}
           omitHeartbeatHandles={inlineWorkerHandles}
+          offline={disconnected}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           agentsChannelOpen={agentsChannelOpen}

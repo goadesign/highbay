@@ -290,7 +290,12 @@ func (c *ControlPlane) GetTeam(ctx context.Context) (*genhighbay.TeamSnapshot, e
 	if err != nil {
 		return nil, err
 	}
-	return team.ReadTeam(ctx)
+	snapshot, err := team.ReadTeam(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c.retireSettledDesignWorkForRoles(snapshot)
+	return snapshot, nil
 }
 
 // GetTeamConversation returns the project's Chorus conversation as the team

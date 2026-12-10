@@ -27,6 +27,7 @@ export interface WorkspaceBarProps {
   pausedBuild?: WorkspaceAddress;
   showAgents: boolean;
   agentsAttention?: boolean;
+  agentsWorking?: boolean;
   activeFaces?: readonly CrewFace[];
   agentsOpen: boolean;
   onAgents: () => void;
@@ -39,7 +40,7 @@ export interface WorkspaceBarProps {
 export function WorkspaceBar({
   project, subject, agreed, reviewCount, statusUnknown, disconnected, address, stage, stageAddresses,
   buildStatus, buildStatusAttention, onPauseBuild, pauseBuildDisabled, pausedBuild,
-  showAgents, agentsAttention, activeFaces = [], agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
+  showAgents, agentsAttention, agentsWorking = false, activeFaces = [], agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
   const stageIndex = stage === undefined ? -1 : stages.indexOf(stage);
@@ -120,7 +121,11 @@ export function WorkspaceBar({
       <nav className="workspace-nav" aria-label="Workspace">
         {buildStatus === undefined ? null : (
           <span className="workspace-run" data-attention={buildStatusAttention || undefined}>
-            <span className="workspace-run-pip" aria-hidden="true" />
+            <span
+              className="workspace-run-pip"
+              data-pulse={!disconnected && !buildStatusAttention || undefined}
+              aria-hidden="true"
+            />
             <span className="workspace-run-label">{buildStatus}</span>
             {onPauseBuild === undefined ? null : (
               <button className="workspace-run-stop" type="button" aria-label="Pause build"
@@ -151,6 +156,7 @@ export function WorkspaceBar({
             type="button"
             data-open={agentsOpen || undefined}
             data-attention={agentsAttention || undefined}
+            data-working={!disconnected && agentsWorking && !agentsAttention || undefined}
             aria-expanded={agentsOpen}
             aria-controls={agentsOpen ? "highbay-agents" : undefined}
             onClick={onAgents}
@@ -163,7 +169,11 @@ export function WorkspaceBar({
               </span>
             )}
             Agents
-            {agentsAttention ? <span className="workspace-crew-attention" aria-hidden="true" /> : null}
+            {agentsAttention ? (
+              <span className="workspace-crew-attention" aria-hidden="true" />
+            ) : !disconnected && agentsWorking ? (
+              <span className="workspace-crew-live" data-pulse="true" aria-hidden="true" />
+            ) : null}
             <Icon name="caret" />
           </button>
         ) : null}

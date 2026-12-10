@@ -178,6 +178,7 @@ export function TerminalPane({
   const isReadOnly = hasTerminal && !isManaged;
   const needsInput = hasTerminal && isManaged && roleState?.state === "needs_you";
   const chip = describeRoleChip(roleState, role, changes);
+  const pulseWorking = !disabled && isManaged && chip.tone === "working";
 
   useEffect(() => {
     if (!hasTerminal) {
@@ -540,7 +541,12 @@ export function TerminalPane({
           <div className="highbay-terminal-pane-title">
             {toolbarLeading ?? (
               <>
-                <span className="highbay-role-dot" data-tone={chip.tone} aria-hidden="true" />
+                <span
+                  className="highbay-role-dot"
+                  data-tone={chip.tone}
+                  data-pulse={pulseWorking || undefined}
+                  aria-hidden="true"
+                />
                 <strong>{ROLE_TITLES[role]}</strong>
               </>
             )}
@@ -600,7 +606,12 @@ export function TerminalPane({
           <div className="highbay-terminal-pane-title">
             {toolbarLeading ?? (
               <>
-                <span className="highbay-role-dot" data-tone={chip.tone} aria-hidden="true" />
+                <span
+                  className="highbay-role-dot"
+                  data-tone={chip.tone}
+                  data-pulse={pulseWorking || undefined}
+                  aria-hidden="true"
+                />
                 <strong>{ROLE_TITLES[role]}</strong>
               </>
             )}

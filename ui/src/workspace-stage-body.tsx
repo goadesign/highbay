@@ -222,6 +222,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       messages={activityMessages}
       roles={team.roles}
       omitHeartbeatHandles={shownWorkHandles}
+      offline={disconnected}
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
       agentsChannelOpen={agentsChannelOpen}
@@ -873,6 +874,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         team={team}
         messages={activityMessages}
         adoption={adoption}
+        disconnected={disconnected}
         disabled={disabled || subjectError !== null}
         waking={waking}
         wakeMessage={wakeMessage}

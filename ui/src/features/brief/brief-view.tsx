@@ -12,7 +12,7 @@ import { isUnblockedNewWorkspace, needsServiceChoice, shortCommit } from "../../
 import { migrationHeadingForBrief } from "../../domain/migration";
 import { isActiveTestRepair, repairHeadingForBrief } from "../../domain/test-repair";
 import { agentIsRunning } from "../../domain/launch-choices";
-import { ROLE_TITLES, formatShortDateTime } from "../../domain/roles";
+import { ROLE_TITLES, formatShortDateTime, roleHasLiveWork } from "../../domain/roles";
 import type {
   BriefSourceRead, RepositoryMigration, SubmittedBrief, TeamMessage,
   TeamRoleState, TeamSnapshot, TestRepair, WorkspaceAdoption,
@@ -31,6 +31,7 @@ interface BriefViewProps {
   savedServiceSelector?: React.ReactNode;
   team: TeamSnapshot | null;
   messages: readonly TeamMessage[];
+  disconnected?: boolean;
   disabled: boolean;
   sending: boolean;
   message: string | null;
@@ -67,6 +68,7 @@ export function BriefView({
   savedServiceSelector,
   team,
   messages,
+  disconnected = false,
   disabled,
   sending,
   message,
@@ -307,6 +309,7 @@ export function BriefView({
               roles={team?.roles ?? []}
               heartbeatActive={architectShownInStage ? false : running}
               heartbeat={architectShownInStage ? undefined : <span>{statusText}</span>}
+              heartbeatPulse={!disconnected && architect !== undefined && architect.terminal_managed && roleHasLiveWork(architect)}
               actionLabel="Project channel"
               channelOpen={agentsChannelOpen}
               visibleTerminalHandle={visibleTerminalHandle}

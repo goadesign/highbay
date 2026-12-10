@@ -159,6 +159,7 @@ export interface WorkspaceBriefStageProps {
   team: TeamSnapshot;
   messages: readonly TeamMessage[];
   adoption: AdoptionController;
+  disconnected?: boolean;
   disabled: boolean;
   waking: boolean;
   wakeMessage: string | null;
@@ -196,7 +197,7 @@ export interface WorkspaceBriefStageProps {
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
   brief, designAddress, workspaceAdoption, testRepair, migration, team, messages, adoption,
-  disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
+  disconnected = false, disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   agentsChannelOpen, onChangeSavedService, onChangeSavedStrategy,
   onStartSavedBrief, onSendBrief, onCorrect, onDraftNote, onCancelNote,
@@ -278,6 +279,7 @@ export function WorkspaceBriefStage({
       ) : undefined}
       team={team}
       messages={messages}
+      disconnected={disconnected}
       disabled={disabled}
       sending={waking}
       message={wakeMessage}

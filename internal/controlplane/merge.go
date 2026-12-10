@@ -287,6 +287,12 @@ func (c *ControlPlane) mergeApproved(
 	if err := c.cards.saveProjectBuilds(state); err != nil {
 		return nil, BuildIdentity{}, err
 	}
+	mergedIDs := make([]string, 0, 1+len(run.Request.StoryContext.Agreements))
+	mergedIDs = append(mergedIDs, current.ChangeID)
+	for _, ag := range run.Request.StoryContext.Agreements {
+		mergedIDs = append(mergedIDs, ag.ChangeID)
+	}
+	c.markDesignSettled(mergedIDs...)
 	return mergedBranchResult(proof, run), BuildIdentity{ChangeID: current.ChangeID, StartedAt: current.StartedAt}, nil
 }
 

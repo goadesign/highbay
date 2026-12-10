@@ -436,6 +436,17 @@ type (
 		// order their messages reach the guide, and only for a message that
 		// was posted.
 		answerSends sync.Mutex
+		// designWorkMu guards in-memory settlement timestamps and per-role
+		// Architect/Skeptic operation phase tags used to retire pre-agreement
+		// design progress and activity once a change settles.
+		designWorkMu sync.RWMutex
+		// designSettledAt records the latest UTC agreement, declined-revision,
+		// or merge timestamp per change_id during this server process.
+		designSettledAt map[string]time.Time
+		// roleDesignActivity records the latest authenticated Architect or
+		// Skeptic operation's phase (design vs delivery) and bound change_id
+		// keyed by role and handle so retirement never matches display text.
+		roleDesignActivity map[string]*roleDesignActivityTag
 		// modelMu guards liveModel and heldSettings, which a hand-over can
 		// change together; a launch or an accepted verification snapshots
 		// them under it.
