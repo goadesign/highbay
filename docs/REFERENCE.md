@@ -237,8 +237,8 @@ newline-delimited JSON-RPC from stdin and writes only protocol responses to
 stdout. Diagnostics go to stderr. The coding agent starts it in its working
 folder; users normally invoke the installed skill rather than this command.
 
-Initialization, ping and tool/resource discovery work without creating
-project state or starting a server. An Architect's first tool call or resource
+An Architect can initialize, ping, and list tools and resources without
+creating project state or starting a server. The first tool call or resource
 read starts or attaches to the project's server, hands over allowlisted
 provider settings from its environment, and attaches the current session as
 the Architect. A matching Herdr Core terminal becomes available in the browser.
@@ -259,11 +259,13 @@ The physical working folder determines the role. A folder inside
 `.highbay-tests` (the Tester), or `.highbay-skeptic` (the Skeptic, whose
 folder Highbay keeps in the project's private state, outside the
 repository), including nested modules, connects only as its registered
-worker role; any other folder connects as the Architect. Binding requires a running server, a matching
-role registration and a readable credential; it does not check whether the
-role currently has an active assignment. Assignment tools enforce their own
-build requirements. A binding failure never starts a server or falls back
-to Architect access.
+worker role. Any other folder connects as the Architect. A worker connects
+to the running server before negotiating MCP or listing tools and resources.
+The server supplies its own catalog and handles calls even when it comes
+from a different Highbay build. The connection requires the registered
+folder, role, and credential. Assignment tools check whether the worker has
+an active assignment. If a worker cannot connect, Highbay reports the
+connection failure to the agent.
 
 <a id="highbay-serve"></a>
 <a id="hbay-and-hbay-stop"></a>
@@ -286,8 +288,8 @@ live prompt target, or active managed agent keeps it running. If the server
 accepts, Highbay closes its idle managed agent terminals, starts the selected
 build, and opens a fresh browser session. Terminals you attached stay open.
 If the running build cannot answer whether it is safe to restart, finish its
-work and run `highbay stop`, then `highbay`. The `--print-link` and `stdio`
-commands require a server from their own build.
+work and run `highbay stop`, then `highbay`. The `--print-link` command and
+Architect `stdio` attachment require a server from their own build.
 
 When a project goes 30 minutes without an authenticated request, Highbay stops
 its server if it can confirm the project is idle. Requests from a visible

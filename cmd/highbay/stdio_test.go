@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -24,6 +25,7 @@ import (
 	mcpruntime "goa.design/goa-ai/runtime/mcp"
 	"goa.design/goa/v3/jsonrpc"
 
+	genprojecthttp "github.com/goadesign/highbay/gen/http/project/server"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
@@ -136,7 +138,7 @@ func TestStdioDiscoveryCreatesNothing(t *testing.T) {
 	}
 }
 
-func TestStdioWorkerFoldersBindOnlyTheirRole(t *testing.T) {
+func TestStdioSelectsRoleFromPhysicalWorkingFolder(t *testing.T) {
 	projectDir := t.TempDir()
 	repair := filepath.Join("cards", ".highbay-test-repair-0123456789abcdef0123456789abcdef", "module")
 	cleanup := filepath.Join("cards", ".highbay-cleanup-0123456789abcdef0123456789abcdef", "module")
@@ -150,29 +152,24 @@ func TestStdioWorkerFoldersBindOnlyTheirRole(t *testing.T) {
 	require.NoError(t, os.Symlink(filepath.Join(projectDir, ".highbay-build", "highbay"), alias))
 
 	cases := []struct {
-		name, dir  string
-		role       controlplane.CallerKind
-		has, lacks string
+		name, dir string
+		role      controlplane.CallerKind
 	}{
-		{"project folder", projectDir, controlplane.CallerGuide, "propose_change", "generate_code"},
-		{"builder copy with a nested prefix", filepath.Join(projectDir, ".highbay-build", "highbay", "build-1", "sub"), controlplane.CallerBuilder, "generate_code", "propose_change"},
-		{"builder copy through a symlink", filepath.Join(alias, "build-1"), controlplane.CallerBuilder, "generate_code", "init_project"},
-		{"test writer's eval module", filepath.Join(projectDir, ".highbay-tests", "eval"), controlplane.CallerTestWriter, "report_tests_finished", "propose_change"},
-		{"skeptic isolated folder", filepath.Join(projectDir, ".highbay-skeptic"), controlplane.CallerSkeptic, "submit_design_review", "propose_change"},
-		{"test repair isolated module", filepath.Join(projectDir, repair), controlplane.CallerTestRepair, "check_test_repair", "propose_change"},
-		{"cleanup isolated module", filepath.Join(projectDir, cleanup), controlplane.CallerLegacyCleanup, "check_legacy_cleanup", "check_test_repair"},
-		{"innermost copy decides", filepath.Join(projectDir, "nested", ".highbay-build", "x", ".highbay-tests", "y"), controlplane.CallerTestWriter, "get_test_writer_assignment", "generate_code"},
+		{"project folder", projectDir, controlplane.CallerGuide},
+		{"builder copy with a nested prefix", filepath.Join(projectDir, ".highbay-build", "highbay", "build-1", "sub"), controlplane.CallerBuilder},
+		{"builder copy through a symlink", filepath.Join(alias, "build-1"), controlplane.CallerBuilder},
+		{"test writer's eval module", filepath.Join(projectDir, ".highbay-tests", "eval"), controlplane.CallerTestWriter},
+		{"skeptic isolated folder", filepath.Join(projectDir, ".highbay-skeptic"), controlplane.CallerSkeptic},
+		{"test repair isolated module", filepath.Join(projectDir, repair), controlplane.CallerTestRepair},
+		{"cleanup isolated module", filepath.Join(projectDir, cleanup), controlplane.CallerLegacyCleanup},
+		{"innermost copy decides", filepath.Join(projectDir, "nested", ".highbay-build", "x", ".highbay-tests", "y"), controlplane.CallerTestWriter},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			session, err := newStdioSession(testProjectRuntimeAt(t.TempDir()), c.dir, "", io.Discard)
 			require.NoError(t, err)
 			assert.Equal(t, c.role, session.role)
-			session.bind = failingBind(t)
-			replies := runStdioFrames(t, session, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
-			tools := toolNames(t, replies["1"].Result)
-			assert.Contains(t, tools, c.has)
-			assert.NotContains(t, tools, c.lacks)
+			assert.Equal(t, c.role == controlplane.CallerGuide, session.guideDiscovery != nil)
 		})
 	}
 }
@@ -184,12 +181,12 @@ func TestStdioWorkerWithoutARunningProjectNeverBecomesAGuide(t *testing.T) {
 	require.NoError(t, err)
 	worker := filepath.Join(workspace, ".highbay-tests", "eval")
 	require.NoError(t, os.MkdirAll(worker, 0o755))
-	call := `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"list_test_writer_assignments","arguments":{}}}`
+	discover := `{"jsonrpc":"2.0","id":7,"method":"tools/list"}`
 
 	// No operator storage: the copy belongs to no project.
 	session, err := newStdioSession(runtime, worker, "t42", io.Discard)
 	require.NoError(t, err)
-	reply := runStdioFrames(t, session, call)["7"]
+	reply := runStdioFrames(t, session, discover)["7"]
 	require.NotNil(t, reply.Error)
 	assert.Contains(t, reply.Error.Message, "belongs to no Highbay project")
 	entries, err := os.ReadDir(configRoot)
@@ -202,7 +199,7 @@ func TestStdioWorkerWithoutARunningProjectNeverBecomesAGuide(t *testing.T) {
 	initializeTestProject(t, root, workspace)
 	session, err = newStdioSession(runtime, worker, "t42", io.Discard)
 	require.NoError(t, err)
-	reply = runStdioFrames(t, session, call)["7"]
+	reply = runStdioFrames(t, session, discover)["7"]
 	require.NotNil(t, reply.Error)
 	assert.Contains(t, reply.Error.Message, errStdioServerStopped.Error())
 }
@@ -378,14 +375,20 @@ func (l *stdioLockedWriter) String() string {
 // startStdioProjectServer serves state's project on its own address with the
 // real project server and control plane, as `highbay serve` does, and
 // publishes its management credential.
-func startStdioProjectServer(t *testing.T, state *project.State) *project.Server {
+func startStdioProjectServer(
+	t *testing.T, state *project.State, wrappers ...func(http.Handler) http.Handler,
+) *project.Server {
 	t.Helper()
 	management, err := project.NewServer(state, func() {}, fixtureTeamDependencies(state))
 	require.NoError(t, err)
 	cp, err := newControlPlaneFixture(fixtureProjectOptions(state, management))
 	require.NoError(t, err)
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
-	api := httptest.NewUnstartedServer(management.Handler(controlplane.NewHTTPHandler(cp, management.Authenticate)))
+	handler := management.Handler(controlplane.NewHTTPHandler(cp, management.Authenticate))
+	for _, wrap := range wrappers {
+		handler = wrap(handler)
+	}
+	api := httptest.NewUnstartedServer(handler)
 	require.NoError(t, api.Listener.Close())
 	api.Listener, err = net.Listen("tcp", state.Address())
 	require.NoError(t, err)
@@ -398,17 +401,13 @@ func startStdioProjectServer(t *testing.T, state *project.State) *project.Server
 // stdioCall is a tools/call frame for name with the 2026-07-28 protocol
 // version in _meta, as current clients send it.
 func stdioCall(id int, name string) string {
-	return `{"jsonrpc":"2.0","id":` + strconv.Itoa(id) + `,"method":"tools/call","params":{"name":"` + name +
-		`","arguments":{},"_meta":{"io.modelcontextprotocol/protocolVersion":"` + mcpruntime.ProtocolVersion +
-		`","io.modelcontextprotocol/clientCapabilities":{}}}}`
+	return stdioRequest(id, "tools/call", `"name":"`+name+`","arguments":{}`, mcpruntime.ProtocolVersion)
 }
 
 // stdioRead is a resources/read frame for uri with the 2026-07-28 protocol
 // version in _meta, as current clients send it.
 func stdioRead(id int, uri string) string {
-	return `{"jsonrpc":"2.0","id":` + strconv.Itoa(id) + `,"method":"resources/read","params":{"uri":"` + uri +
-		`","_meta":{"io.modelcontextprotocol/protocolVersion":"` + mcpruntime.ProtocolVersion +
-		`","io.modelcontextprotocol/clientCapabilities":{}}}}`
+	return stdioRequest(id, "resources/read", `"uri":"`+uri+`"`, mcpruntime.ProtocolVersion)
 }
 
 func TestStdioBindsToARealProjectServer(t *testing.T) {
@@ -483,10 +482,140 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	require.NoError(t, os.MkdirAll(leftover, 0o755))
 	worker, err := newStdioSession(runtime, leftover, "", io.Discard)
 	require.NoError(t, err)
-	reply = runStdioFrames(t, worker, stdioCall(4, "list_test_writer_assignments"))["4"]
+	reply = runStdioFrames(t, worker, stdioRequest(4, "tools/list", "", mcpruntime.ProtocolVersion))["4"]
 	require.NotNil(t, reply.Error)
 	assert.Contains(t, reply.Error.Message, "this project has no registered test_writer")
 	assert.Nil(t, worker.currentRelay())
+}
+
+func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
+	isolateServeWorkspace(t)
+	workspace, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	state, err := fixtureProjectState(workspace)
+	require.NoError(t, err)
+	localBuild, err := project.BuildIdentity()
+	require.NoError(t, err)
+	runningBuild := strings.Repeat("a", 64)
+	require.NotEqual(t, localBuild, runningBuild)
+	projectID := state.Record.ID
+	var wrongProject atomic.Bool
+
+	// Keep the real management and MCP authentication. Mark the generated
+	// replies so local discovery cannot pass as discovery from this server.
+	management := startStdioProjectServer(t, state, func(handler http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, r)
+			body := recorder.Body.Bytes()
+			if recorder.Code == http.StatusOK {
+				switch r.URL.Path {
+				case genprojecthttp.IdentityProjectPath():
+					body = bytes.Replace(body, []byte(localBuild), []byte(runningBuild), 1)
+					if wrongProject.Load() {
+						body = bytes.Replace(body, []byte(projectID), []byte("different-project"), 1)
+					}
+				case "/mcp":
+					body = bytes.ReplaceAll(body, []byte(`"name":"highbay"`), []byte(`"name":"running-highbay"`))
+					body = bytes.ReplaceAll(body, []byte(`"description":"`), []byte(`"description":"Running Highbay: `))
+				}
+			}
+			for key, values := range recorder.Header() {
+				w.Header()[key] = values
+			}
+			w.Header().Del("Content-Length")
+			w.WriteHeader(recorder.Code)
+			_, err := w.Write(body)
+			assert.NoError(t, err)
+		})
+	})
+	identity, err := confirmProject(t.Context(), state, projectClient(state))
+	require.NoError(t, err)
+	require.Equal(t, &runningBuild, identity.Build)
+	builder := filepath.Join(workspace, ".highbay-build", "app")
+	tester := filepath.Join(workspace, ".highbay-tests", "eval")
+	for _, folder := range []string{builder, tester} {
+		require.NoError(t, os.MkdirAll(folder, 0o755))
+	}
+	require.NoError(t, management.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
+		Builders:         []controlplane.BuilderWorkerSlot{{Folder: builder, ServiceKey: "shop"}},
+		TestWriterFolder: tester,
+	}))
+
+	legacyHandshake := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"codex","version":"1"}}}`
+	runtime := testProjectRuntime()
+	for _, worker := range []struct {
+		name, folder, assignment, denied string
+	}{
+		{"builder", builder, "list_builder_assignments", "list_test_writer_assignments"},
+		{"tester", tester, "list_test_writer_assignments", "list_builder_assignments"},
+	} {
+		for _, protocol := range []struct {
+			version, handshake string
+		}{
+			{mcpruntime.LegacyProtocolVersion, legacyHandshake},
+			{mcpruntime.ProtocolVersion, stdioRequest(1, "server/discover", "", mcpruntime.ProtocolVersion)},
+		} {
+			t.Run(worker.name+"/"+protocol.version, func(t *testing.T) {
+				session, err := newStdioSession(runtime, worker.folder, "", io.Discard)
+				require.NoError(t, err)
+				handshake := runStdioFrames(t, session, protocol.handshake)["1"]
+				require.Nil(t, handshake.Error, string(handshake.Result))
+				assert.Contains(t, string(handshake.Result), "running-highbay")
+				assert.Contains(t, string(handshake.Result), protocol.version)
+
+				results := runStdioFrames(t, session,
+					stdioRequest(2, "tools/list", "", protocol.version),
+					stdioRequest(3, "resources/list", "", protocol.version),
+					stdioRequest(4, "tools/call", `"name":"`+worker.assignment+`","arguments":{}`, protocol.version),
+					stdioRequest(5, "resources/read", `"uri":"highbay://golden-path"`, protocol.version),
+					stdioRequest(6, "tools/call", `"name":"`+worker.denied+`","arguments":{}`, protocol.version),
+				)
+				for _, id := range []string{"2", "3", "4", "5"} {
+					require.Nil(t, results[id].Error, id)
+				}
+				tools := toolNames(t, results["2"].Result)
+				assert.Contains(t, string(results["2"].Result), "Running Highbay: ")
+				assert.Contains(t, tools, worker.assignment)
+				assert.NotContains(t, tools, worker.denied)
+				assert.Contains(t, string(results["3"].Result), "Running Highbay: ")
+				assert.Contains(t, string(results["3"].Result), "highbay://golden-path")
+				assert.Contains(t, string(results["4"].Result), "assignments")
+				assert.Contains(t, string(results["5"].Result), "# Golden Path")
+				assert.Contains(t, string(results["6"].Result), `"isError":true`)
+				assert.Contains(t, string(results["6"].Result), "may not call "+worker.denied)
+			})
+		}
+	}
+
+	unregistered := filepath.Join(workspace, "shop", ".highbay-build-2", "app")
+	require.NoError(t, os.MkdirAll(unregistered, 0o755))
+	session, err := newStdioSession(runtime, unregistered, "", io.Discard)
+	require.NoError(t, err)
+	reply := runStdioFrames(t, session, legacyHandshake)["1"]
+	require.NotNil(t, reply.Error)
+	assert.Contains(t, reply.Error.Message, "belongs to no Highbay project")
+	assert.Nil(t, session.currentRelay())
+
+	wrongProject.Store(true)
+	session, err = newStdioSession(runtime, builder, "", io.Discard)
+	require.NoError(t, err)
+	reply = runStdioFrames(t, session, legacyHandshake)["1"]
+	require.NotNil(t, reply.Error)
+	assert.Contains(t, reply.Error.Message, errWrongProject.Error())
+	assert.Nil(t, session.currentRelay())
+}
+
+// stdioRequest adds the per-request metadata only for the modern MCP wire protocol.
+func stdioRequest(id int, method, params, version string) string {
+	if version == mcpruntime.ProtocolVersion {
+		if params != "" {
+			params += ","
+		}
+		params += `"_meta":{"io.modelcontextprotocol/protocolVersion":"` + version +
+			`","io.modelcontextprotocol/clientCapabilities":{}}`
+	}
+	return `{"jsonrpc":"2.0","id":` + strconv.Itoa(id) + `,"method":"` + method + `","params":{` + params + `}}`
 }
 
 func TestStdioRequestHeadersNameTheFrameTarget(t *testing.T) {
