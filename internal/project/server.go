@@ -75,11 +75,12 @@ type (
 var buildIdentity = sync.OnceValues(readBuildIdentity)
 
 // BuildIdentity is the SHA-256 of this process's executable file, read on first use.
-// The project server reports it from Identity. Interactive startup and Architect
-// attachment compare the digest with the CLI's build. Registered workers use
-// the running project's MCP connection across builds. Distinct local executables
-// can report the same version and revision. The server reads its digest at
-// startup, before an upgrade can replace the executable at its original path.
+// The project server reports it from Identity. Project startup (`highbay` or
+// `highbay --print-link`) and Architect attachment compare it with the CLI's
+// build. Registered workers use the running project's MCP connection across
+// builds. Distinct local executables can report the same version and revision.
+// The server reads its digest at startup, before an upgrade can replace the
+// executable at its original path.
 func BuildIdentity() (string, error) { return buildIdentity() }
 
 // NewServer creates fresh management authority for one server lifetime.

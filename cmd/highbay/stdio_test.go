@@ -492,11 +492,13 @@ func TestStdioWorkerRootMatchesItsRegisteredWorktree(t *testing.T) {
 	isolateServeWorkspace(t)
 	repo, err := abspath.Eval(t.TempDir())
 	require.NoError(t, err)
-	workspace := filepath.Join(repo, "apps", "shop")
+	workspace := filepath.Join(repo, ".highbay-build", "apps", "shop")
 	registeredRoot := filepath.Join(workspace, ".highbay-build")
 	registeredModule := filepath.Join(registeredRoot, "apps", "shop")
 	otherRoot := filepath.Join(workspace, ".highbay-build-2")
-	for _, folder := range []string{registeredModule, otherRoot} {
+	nestedRoot := filepath.Join(workspace, "scratch", ".highbay-build")
+	siblingModule := filepath.Join(registeredRoot, "apps", "billing")
+	for _, folder := range []string{registeredModule, otherRoot, nestedRoot, siblingModule} {
 		require.NoError(t, os.MkdirAll(folder, 0o755))
 	}
 	state, err := fixtureProjectState(workspace)
@@ -516,14 +518,69 @@ func TestStdioWorkerRootMatchesItsRegisteredWorktree(t *testing.T) {
 		assert.Contains(t, toolNames(t, reply.Result), "list_builder_assignments")
 	})
 
-	t.Run("different worktree root", func(t *testing.T) {
-		session, err := newStdioSession(runtime, otherRoot, "", io.Discard)
-		require.NoError(t, err)
-		reply := runStdioFrames(t, session, discover)["1"]
-		require.NotNil(t, reply.Error)
-		assert.Contains(t, reply.Error.Message, "work only in the folder your assignment names")
-		assert.Nil(t, session.currentRelay())
-	})
+	for _, test := range []struct {
+		name, folder string
+	}{
+		{"different worktree root", otherRoot},
+		{"same name outside the registered worktree", nestedRoot},
+		{"sibling module in the worktree", siblingModule},
+		{"parent outside the registered worktree", workspace},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			session, err := newStdioSession(runtime, test.folder, "", io.Discard)
+			require.NoError(t, err)
+			reply := runStdioFrames(t, session, discover)["1"]
+			require.NotNil(t, reply.Error)
+			assert.Contains(t, reply.Error.Message, "work only in the folder your assignment names")
+			assert.Nil(t, session.currentRelay())
+		})
+	}
+}
+
+func TestStdioParallelBuildersUseTheirOwnWorktreeRoot(t *testing.T) {
+	isolateServeWorkspace(t)
+	repo, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	workspace := filepath.Join(repo, "apps", "shop")
+	firstRoot := filepath.Join(workspace, ".highbay-build-1")
+	secondRoot := filepath.Join(workspace, ".highbay-build-2")
+	slots := []controlplane.BuilderWorkerSlot{
+		{Slot: 1, Folder: filepath.Join(firstRoot, "apps", "shop"), ServiceKey: "orders"},
+		{Slot: 2, Folder: filepath.Join(secondRoot, "apps", "shop"), ServiceKey: "payments"},
+	}
+	for _, slot := range slots {
+		require.NoError(t, os.MkdirAll(slot.Folder, 0o755))
+	}
+	state, err := fixtureProjectState(workspace)
+	require.NoError(t, err)
+	management := startStdioProjectServer(t, state)
+	require.NoError(t, management.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{Builders: slots}))
+	registry, err := project.Discover(filepath.Dir(state.Dir), workspace)
+	require.NoError(t, err)
+	runtime := testProjectRuntime()
+
+	for _, test := range []struct {
+		folder, service string
+	}{
+		{firstRoot, "orders"},
+		{secondRoot, "payments"},
+		{filepath.Join(secondRoot, "apps"), "payments"},
+	} {
+		t.Run(filepath.Base(test.folder), func(t *testing.T) {
+			session, err := newStdioSession(runtime, test.folder, "", io.Discard)
+			require.NoError(t, err)
+			reply := runStdioFrames(t, session, stdioRequest(1, "tools/list", "", mcpruntime.ProtocolVersion))["1"]
+			require.Nil(t, reply.Error, string(reply.Result))
+			assert.Contains(t, toolNames(t, reply.Result), "list_builder_assignments")
+			relay := session.currentRelay()
+			require.NotNil(t, relay)
+			request := httptest.NewRequest(http.MethodPost, "/mcp", nil)
+			request.Header.Set("Authorization", "Bearer "+relay.credential)
+			principal, err := management.Authenticate(request)
+			require.NoError(t, err)
+			assert.Equal(t, test.service, registry.Record.Agents[principal.CallerID].ServiceKey)
+		})
+	}
 }
 
 func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {

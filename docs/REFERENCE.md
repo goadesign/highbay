@@ -263,9 +263,10 @@ worker role. Any other folder connects as the Architect. A worker connects
 to the running server before negotiating MCP or listing tools and resources.
 The server supplies its own catalog and handles calls even when it comes
 from a different Highbay build. Highbay matches the worker's role and
-credential with its registered folder. When a role has one registered
-worker, that worker can also connect from the root of the same working
-copy. Assignment tools check whether the worker has an active assignment.
+credential with its registered folder. A Builder or Tester can also connect
+from the worktree root or any parent of its registered folder inside that
+worktree. That directory must lead to exactly one registered worker for its
+role. Assignment tools check whether the worker has an active assignment.
 If a worker cannot connect, Highbay reports the connection failure to the
 agent.
 

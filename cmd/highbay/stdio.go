@@ -287,10 +287,9 @@ func bindStdioGuide(
 }
 
 // bindStdioWorker finds the project whose working copy named folder holds
-// dir and returns a relay with the registered agent's credential. The
-// worker can connect from its registered folder or from the same working
-// copy when it is the only registered worker for that role. The registration
-// also identifies copies kept in child project folders.
+// dir and returns a relay with the registered agent's credential. Builders
+// and testers can also connect from an ancestor of their registered folder
+// inside the same worktree if it leads to exactly one registration for their role.
 // The worker uses the running project's protocol and catalog, which can
 // come from a different build. A stopped server or a missing registration
 // is an error the agent reports to the user.
@@ -324,7 +323,7 @@ func bindStdioWorker(
 	if _, err := confirmProject(ctx, state, projectClient(state)); err != nil {
 		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
 	}
-	var registered, holding []string
+	var registered, matching []string
 	for handle, agent := range state.Record.Agents {
 		if agent.Role != string(role) {
 			continue
@@ -335,31 +334,36 @@ func bindStdioWorker(
 			return nil, err
 		}
 		if within {
-			holding = append(holding, handle)
+			matching = append(matching, handle)
 		}
 	}
-	handle := ""
-	switch {
-	case len(holding) == 1:
-		handle = holding[0]
-	case len(holding) == 0 && len(registered) == 1 &&
-		role != controlplane.CallerTestRepair && role != controlplane.CallerLegacyCleanup:
-		handle = registered[0]
+	if len(matching) == 0 && len(registered) > 0 &&
+		(role == controlplane.CallerBuilder || role == controlplane.CallerTestWriter) {
 		worktreeRoot := filepath.Join(state.Record.Directory, folder)
-		for _, folderPath := range []string{dir, state.Record.Agents[handle].Folder} {
-			within, err := stdioWithin(worktreeRoot, folderPath)
+		inWorktree, err := stdioWithin(worktreeRoot, dir)
+		if err != nil {
+			return nil, err
+		}
+		if !inWorktree {
+			return nil, noProject
+		}
+		for _, handle := range registered {
+			within, err := stdioWithin(dir, state.Record.Agents[handle].Folder)
 			if err != nil {
 				return nil, err
 			}
-			if !within {
-				return nil, noProject
+			if within {
+				matching = append(matching, handle)
 			}
 		}
+	}
+	switch {
 	case len(registered) == 0:
 		return nil, fmt.Errorf("this project has no registered %s; ask the user to start the build's agents from the views page", role)
-	default:
+	case len(matching) != 1:
 		return nil, fmt.Errorf("this folder is not the working folder of this project's %s; work only in the folder your assignment names", role)
 	}
+	handle := matching[0]
 	credential, err := state.AgentCredential(handle)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("the project's %s has no credential yet; ask the user to start the build's agents from the views page", role)
