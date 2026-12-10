@@ -20,7 +20,7 @@ var scenarios = map[string][]step{
 		{name: "workers-finish", run: finishWorkerTurns},
 	},
 	"verify-repair-recovery": {
-		{name: "build-ready", run: prepareBuild},
+		{name: "build-ready", run: prepareRepairBuild},
 		{name: "builder-checked", run: checkInitialServices},
 		{name: "builder-ended", run: endBuilders},
 		{name: "tests-accepted", run: acceptFixtureTests},
@@ -80,20 +80,17 @@ func observeAnswer(_ context.Context, ws *workspace) error {
 	return nil
 }
 
-// replaceArchitect drives the real restart, then introduces a numbered handle
-// from the terminal service to reproduce the historical attribution mismatch.
+// replaceArchitect drives the real restart. Chorus keeps the launcher's
+// terminal label even if the replacement session picks a different handle.
 func replaceArchitect(ctx context.Context, ws *workspace) error {
 	if _, err := ws.user.RestartTeamRole()(ctx, &genhighbay.RestartTeamRolePayload{Role: "guide"}); err != nil {
 		return err
 	}
-	terminal, ok := ws.team.Terminal(ws.guideHandle)
+	_, ok := ws.team.Terminal(ws.guideHandle)
 	if !ok {
 		return fmt.Errorf("the replacement Architect terminal was not started")
 	}
 	replacement := ws.guideHandle + "-2"
-	if err := ws.team.LabelTerminal(terminal.Address, map[string]string{"chorus.handle": replacement}); err != nil {
-		return err
-	}
 	if err := ws.postAndObserve(ctx, replacement, "@You Should the reminder name the branch library?"); err != nil {
 		return err
 	}
@@ -103,7 +100,8 @@ func replaceArchitect(ctx context.Context, ws *workspace) error {
 
 // postLookalike adds a separate participant's message without minting a role.
 func postLookalike(ctx context.Context, ws *workspace) error {
-	if err := ws.postAndObserve(ctx, "guide-fake", "@You Is this separate participant visible?"); err != nil {
+	lookalike := ws.guideHandle + "-3"
+	if err := ws.postAndObserve(ctx, lookalike, "@You Is this separate participant visible?"); err != nil {
 		return err
 	}
 	ws.run.summary = "Project channel contains a separate participant's question."

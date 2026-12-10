@@ -14,6 +14,15 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
+// prepareRepairBuild opens the Build page while the two concurrent kinds of
+// work are underway, with the checklists that precede the failed verification.
+func prepareRepairBuild(ctx context.Context, ws *workspace) error {
+	if err := prepareBuild(ctx, ws); err != nil {
+		return err
+	}
+	return reportWorkerProgress(ctx, ws)
+}
+
 // checkInitialServices puts an actual candidate commit on each service branch
 // and submits it through check_project before the Tester finishes its tests.
 func checkInitialServices(ctx context.Context, ws *workspace) error {
@@ -24,6 +33,13 @@ func checkInitialServices(ctx context.Context, ws *workspace) error {
 	}
 	if err := ws.checkFixtureServices(ctx, "Awaiting confirmation"); err != nil {
 		return err
+	}
+	for _, worker := range ws.run.workers {
+		if worker.role == "builder" {
+			if err := ws.setTerminalStatus(worker.handle, "idle"); err != nil {
+				return err
+			}
+		}
 	}
 	want := len(libraryServices(ws.run.name))
 	ws.run.summary = "The services are checked; the acceptance tests are still in progress."
@@ -102,7 +118,7 @@ func acceptFixtureTests(ctx context.Context, ws *workspace) error {
 				switch started.TestWriter.Tests.Kind() {
 				case genhighbay.WrittenTestProgressKindAccepted:
 					ws.run.summary = "Highbay accepted the written tests and can now verify the candidate."
-					return nil
+					return ws.setTerminalStatus(worker.handle, "idle")
 				case genhighbay.WrittenTestProgressKindNeedsChanges, genhighbay.WrittenTestProgressKindCouldNotRun:
 					findings, err := invoke[genhighbay.TestFindings](ctx, ws.user.GetTestFindings(),
 						&genhighbay.GetTestFindingsPayload{ChangeID: ws.run.changeID})
@@ -171,8 +187,7 @@ func reopenFixtureSlices(ctx context.Context, ws *workspace) error {
 		if worker.role != "builder" {
 			continue
 		}
-		term, _ := ws.team.Terminal(worker.handle)
-		if err := ws.team.SetStatus(term.Address, "working"); err != nil {
+		if err := ws.setTerminalStatus(worker.handle, "working"); err != nil {
 			return err
 		}
 		assignment, err := invoke[genhighbay.BuilderAssignment](ctx, worker.api.GetBuilderAssignment(),
@@ -181,15 +196,29 @@ func reopenFixtureSlices(ctx context.Context, ws *workspace) error {
 			return err
 		}
 		ws.run.workers[i].folder = assignment.WorkingFolder
+		if err := ws.progress(ctx, worker, 1); err != nil {
+			return err
+		}
 	}
 	ws.run.summary = "The Builders read the repair assignments and verification remains in the run history."
-	return nil
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		builders := 0
+		for _, role := range view.Team.Roles {
+			if role.Role == "builder" && role.Progress != nil && role.Progress.Stage == "fixing" {
+				builders++
+			}
+		}
+		return builders == ws.builderCount()
+	})
 }
 
 // checkRepairedServices commits a second working candidate and lets the
 // control plane run its normal automatic check of the pinned accepted suite.
 func checkRepairedServices(ctx context.Context, ws *workspace) error {
 	if err := ws.checkFixtureServices(ctx, "Available"); err != nil {
+		return err
+	}
+	if err := ws.setWorkerStatus("idle"); err != nil {
 		return err
 	}
 	run, err := ws.completedVerification(ctx, ws.run.failedRun)
@@ -200,7 +229,7 @@ func checkRepairedServices(ctx context.Context, ws *workspace) error {
 		return fmt.Errorf("the repaired candidate should pass acceptance, got %s", run.State)
 	}
 	ws.run.summary = "The repaired build passed verification. Review and merge it in the browser."
-	return nil
+	return ws.awaitWorkspace(ctx, workersBetweenTurns)
 }
 
 // observeMergedBuild confirms that the person's actual approval landed in Git.

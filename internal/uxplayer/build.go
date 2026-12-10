@@ -51,10 +51,13 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return fmt.Errorf("propose library change: %w", err)
 	}
+	if err := ws.reviewProposal(ctx, proposal); err != nil {
+		return fmt.Errorf("review library design: %w", err)
+	}
 	agreement, err := invoke[genhighbay.ChangeCard](ctx, ws.user.ConfirmIntent(),
 		&genhighbay.ConfirmIntentPayload{
 			ChangeID: proposal.ChangeID, RequestRevision: proposal.RequestRevision,
-			Answers: map[string]string{}, Examples: proposal.Examples, WaiveSkeptic: true,
+			Answers: map[string]string{}, Examples: proposal.Examples,
 		})
 	if err != nil {
 		return fmt.Errorf("agree library design: %w", err)
@@ -72,6 +75,45 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	}
 	ws.run.summary = "The agreed library change is in Build."
 	return nil
+}
+
+// reviewProposal reads and reports on the exact proposal as its Skeptic.
+func (ws *workspace) reviewProposal(ctx context.Context, proposal *genhighbay.ChangeCard) error {
+	var handle string
+	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		for _, role := range view.Team.Roles {
+			if role.Role == "skeptic" && role.HasTerminal {
+				handle = role.Handle
+				return true
+			}
+		}
+		return false
+	}); err != nil {
+		return err
+	}
+	api, err := ws.agentClient(handle)
+	if err != nil {
+		return err
+	}
+	if err := ws.setTerminalStatus(handle, "working"); err != nil {
+		return err
+	}
+	if _, err := invoke[genhighbay.StudioSnapshot](ctx, api.GetStudioSnapshot(),
+		&genhighbay.GetStudioSnapshotPayload{
+			ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
+		}); err != nil {
+		return err
+	}
+	if _, err := api.SubmitDesignReview()(ctx, &genhighbay.SubmitDesignReviewPayload{
+		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
+		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
+	}); err != nil {
+		return err
+	}
+	if err := ws.setTerminalStatus(handle, "idle"); err != nil {
+		return err
+	}
+	return ws.postAndObserve(ctx, handle, "I reviewed the reservation design and found no issues that need a change.")
 }
 
 // reportWorkerProgress records two independent workers' six-step plans.
@@ -95,14 +137,7 @@ func pauseWorkerTurns(ctx context.Context, ws *workspace) error {
 		return err
 	}
 	ws.run.summary = "The workers are idle between turns on the same assignments."
-	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
-		for _, role := range view.Team.Roles {
-			if (role.Role == "builder" || role.Role == "test_writer") && role.State == "working" {
-				return false
-			}
-		}
-		return true
-	})
+	return ws.awaitWorkspace(ctx, workersBetweenTurns)
 }
 
 // resumeWorkerTurns reports five completed steps on the same assignments.
@@ -130,8 +165,11 @@ func finishWorkerTurns(ctx context.Context, ws *workspace) error {
 	if err := checkInitialServices(ctx, ws); err != nil {
 		return err
 	}
+	if err := ws.setWorkerStatus("idle"); err != nil {
+		return err
+	}
 	ws.run.summary = "Both service slices passed their fixture checks."
-	return nil
+	return ws.awaitWorkspace(ctx, workersBetweenTurns)
 }
 
 // passBaseline accepts a baseline check for the commit the user can see.
@@ -270,15 +308,30 @@ func (ws *workspace) readAssignments(ctx context.Context) error {
 // setWorkerStatus reports the same state for each current fixture worker.
 func (ws *workspace) setWorkerStatus(state string) error {
 	for _, worker := range ws.run.workers {
-		term, ok := ws.team.Terminal(worker.handle)
-		if !ok {
-			return fmt.Errorf("no live terminal for %s", worker.role)
-		}
-		if err := ws.team.SetStatus(term.Address, state); err != nil {
+		if err := ws.setTerminalStatus(worker.handle, state); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// setTerminalStatus reports a turn transition for the participant's live terminal.
+func (ws *workspace) setTerminalStatus(handle, state string) error {
+	term, ok := ws.team.Terminal(handle)
+	if !ok {
+		return fmt.Errorf("no live terminal for %s", handle)
+	}
+	return ws.team.SetStatus(term.Address, state)
+}
+
+// workersBetweenTurns waits until no fixture Builder or Tester reports work.
+func workersBetweenTurns(view *genhighbay.WorkspaceOverview) bool {
+	for _, role := range view.Team.Roles {
+		if (role.Role == "builder" || role.Role == "test_writer") && role.State == "working" {
+			return false
+		}
+	}
+	return true
 }
 
 // progress reports one six-step checklist through the agent's own credential.
@@ -286,6 +339,12 @@ func (ws *workspace) progress(ctx context.Context, worker scriptedWorker, done i
 	stage, headline := "building", "Implementing the agreed reservation behavior."
 	items := []string{"Read the agreed design", "Open the service contract", "Implement reservation status",
 		"Check how status is displayed", "Run the service checks", "Report the checked change"}
+	if ws.run.failedRun != "" {
+		stage, headline = "fixing", "Correcting availability shown to library members."
+		items = []string{"Read the failed verification result", "Find what changes the displayed status",
+			"Correct the reservation status", "Check what the member sees", "Run the service checks",
+			"Report the checked repair"}
+	}
 	if worker.role == "test_writer" {
 		stage, headline = "testing", "Checking what library members see."
 		items = []string{"Read the acceptance examples", "Prepare a library record", "Check availability in the catalog",

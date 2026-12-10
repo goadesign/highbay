@@ -5,6 +5,8 @@ package uxplayer
 import (
 	"fmt"
 	"strings"
+
+	"github.com/goadesign/highbay/internal/testmodule"
 )
 
 const suiteDesign = `package design
@@ -121,7 +123,7 @@ func suiteManifest(candidateModule string) string {
 	return module + `
 require (
 	example.com/library v0.0.0
-	github.com/goadesign/highbay v0.3.0
+	github.com/goadesign/highbay ` + testmodule.UXPreviewHighbayVersion + `
 )
 
 replace example.com/library => ..

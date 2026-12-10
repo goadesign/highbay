@@ -14,6 +14,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/designeval"
 	"github.com/goadesign/highbay/internal/genpublish"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"golang.org/x/mod/modfile"
 )
 
@@ -117,7 +118,8 @@ func generateFixtureServices(ctx context.Context, dir, cache string) (err error)
 	if _, err := genpublish.Publish(ctx, root, generated); err != nil {
 		return err
 	}
-	if _, err := command(ctx, dir, "go", "mod", "edit", "-require=github.com/goadesign/highbay@v0.3.0"); err != nil {
+	if _, err := command(ctx, dir, "go", "mod", "edit",
+		"-require=github.com/goadesign/highbay@"+testmodule.UXPreviewHighbayVersion); err != nil {
 		return err
 	}
 	_, err = command(ctx, dir, "go", "mod", "tidy")
@@ -144,7 +146,7 @@ import (
 var _ = API("library", func() { Title("Community library") })
 `,
 		"design/stories/story.go": storySource(services, scale),
-		"diagram/model/model.go":  modelSource(services),
+		"diagram/model/model.go":  modelSource(services, scale),
 	}
 	var index strings.Builder
 	index.WriteString("# Library design\n\n")
@@ -214,13 +216,22 @@ var Definition = Service(%q, func() {
 }
 
 // modelSource binds the real service contracts to containers in one system view.
-func modelSource(services []string) string {
+func modelSource(services []string, scale bool) string {
 	var imports, containers, people strings.Builder
-	for _, service := range services {
+	for i, service := range services {
 		fmt.Fprintf(&imports, "\t%s %q\n", service, fixtureModule+"/services/"+service+"/design")
-		fmt.Fprintf(&containers, "Container(%s.Definition, func(){ Key(%q) })\n", service, service)
+		fmt.Fprintf(&containers, "Container(%s.Definition, func(){ Key(%q)", service, service)
+		if scale {
+			next := services[(i+1)%len(services)]
+			fmt.Fprintf(&containers, "; Uses(%q, %q, \"HTTP\", func(){ Transport(\"http\"); Calls(\"status\") })",
+				"Community library/"+next, "Read the current "+next+" status")
+		}
+		containers.WriteString(" })\n")
 		fmt.Fprintf(&people, "Person(%q, \"Reads information from the library.\", func(){ Key(%q); Uses(%q, \"Reads current status\", \"HTTP\", func(){ Transport(\"http\"); Calls(\"status\") }) })\n",
 			service+" member", service+"_member", "Community library/"+service)
+	}
+	if scale {
+		people.WriteString("Person(\"Librarian\", \"Helps members resolve reservation and delivery questions.\", func(){ Key(\"librarian\") })\n")
 	}
 	return fmt.Sprintf(`package model
 import (
@@ -246,13 +257,30 @@ func storySource(services []string, scale bool) string {
 		{"Reserve a book", "Return a book", "Renew a loan", "View current loans", "Cancel a reservation"},
 		{"Receive a pickup reminder", "Read a return reminder", "Change notification preferences", "Review delivery history", "Confirm a new address"},
 	}
+	handoffTitles := []string{
+		"Confirm a book is available for pickup before a member travels to the library",
+		"Check a member's renewal and confirm where the updated due date will be sent",
+		"Resolve an undelivered hold reminder and confirm the member can still collect the book",
+	}
 	var story strings.Builder
 	story.WriteString("package stories\nimport . \"github.com/goadesign/highbay/story/dsl\"\n")
 	for i, service := range services {
 		fmt.Fprintf(&story, "var _ = Story(%q, func(){\n", []string{"Catalog discovery", "Member loans", "Member notifications"}[i])
 		fmt.Fprintf(&story, "Actor(%q, \"Member\")\nArea(%q, %q, func(){ InContainer(%q) })\n", service+"_member", service+"_area", service+" work", service)
 		if scale {
+			story.WriteString("Actor(\"librarian\", \"Librarian\")\n")
+			for _, other := range services {
+				if other != service {
+					fmt.Fprintf(&story, "Area(%q, %q, func(){ InContainer(%q) })\n",
+						service+"_"+other+"_area", other+" work", other)
+				}
+			}
 			for j, title := range titles[i] {
+				if j == 1 {
+					story.WriteString(handoffFlow(service, services[(i+1)%len(services)],
+						services[(i+2)%len(services)], handoffTitles[i]))
+					continue
+				}
 				story.WriteString(flowSource(service, j, title, j != 0, j != 0))
 			}
 		} else if i == 0 {
@@ -291,6 +319,65 @@ func flowSource(service string, index int, title string, branches, calls bool) s
 `, key+"_missing", action, service+"_area")
 	}
 	return body + "})\n"
+}
+
+// handoffFlow writes an example with two actors, three service lanes and
+// two independently readable recovery paths.
+func handoffFlow(first, second, third, title string) string {
+	return fmt.Sprintf(`Flow(%q, %q, func() {
+	Trigger("request_help", %q, "The member asks the library to confirm the current record", func(){
+		InArea(%q)
+		Calls(%q, "status")
+	})
+	Reaction("read_related_record", "The library checks the related record before answering", func(){
+		When("request_help")
+		InArea(%q)
+		Calls(%q, "status")
+	})
+	Step("check_delivery_details", "librarian", "The librarian checks the last update and how the member can receive it", func(){
+		After("read_related_record")
+		InArea(%q)
+		Calls(%q, "status")
+	})
+	Outcome("show_next_step", %q, "The member receives the current status and knows what to do next", func(){
+		After("check_delivery_details")
+		InArea(%q)
+	})
+	Branch("related_record_is_missing", func(){
+		Description("The related record could not be found.")
+		Happens("explain_missing_record", "The librarian explains which record is missing and how to find it", func(){
+			After("read_related_record")
+			InArea(%q)
+			AsOutcome()
+		})
+	})
+	Branch("member_has_no_delivery_address", func(){
+		Description("The library has no current address for text or email updates.")
+		Happens("offer_pickup_desk", "The member can ask for the update at the pickup desk", func(){
+			After("check_delivery_details")
+			InArea(%q)
+			AsOutcome()
+		})
+	})
+	Example("current_record", "All records are current", func(){
+		Input("The member brings a valid record number and their contact details.")
+		Expect("The librarian confirms the status and the member receives an update.")
+		Kind("deterministic")
+	})
+	Example("missing_record", "The related record could not be found", func(){
+		Input("The member brings a record number with no matching entry.")
+		Expect("The member learns which number they need to look up.")
+		Kind("deterministic")
+	})
+	Example("no_delivery_address", "The member has no delivery address", func(){
+		Input("The record is current but the member has no email address or phone number saved.")
+		Expect("The member can get the update at the pickup desk.")
+		Kind("deterministic")
+	})
+})
+`, first+"_flow_2", title, first+"_member", first+"_area", first, first+"_area", second,
+		first+"_"+second+"_area", third, first+"_member", first+"_"+third+"_area",
+		first+"_"+second+"_area", first+"_"+third+"_area")
 }
 
 // command runs fixture-only Git or Go commands with stdin disconnected.
