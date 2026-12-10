@@ -11146,12 +11146,12 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
         report: {
           passed: false,
           report_digest: "sha256:abc",
-          counts: { required: 7, passed: 1, failed: 3, not_run: 1, harness_error: 2 },
+          counts: { required: 7, passed: 1, failed: 1, not_run: 2, harness_error: 3 },
           scenarios: [
             { id: "catalog_flow_1", outcome: "not_run" },
             { id: "catalog_flow_1_retry", outcome: "harness_error" },
-            { id: "catalog_flow_2", outcome: "failed", error: "Expected Available" },
-            { id: "loans_flow_2", outcome: "failed", error: "Expected Available" },
+            { id: "catalog_flow_2", outcome: "not_run" },
+            { id: "loans_flow_2", outcome: "harness_error", error: "Could not start the service" },
             { id: "notices_flow_2", outcome: "failed", error: "Expected Available" },
             { id: "extra_check", outcome: "passed" },
             { id: "private_check", outcome: "harness_error" },
@@ -11200,6 +11200,10 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   }));
   assert.equal(failedOverviewHtml.includes('data-primary-decision="true"'), false,
     "failed VerdictView keeps failing Agreed flows ahead of passive rail boilerplate on narrow screens");
+  assert.match(failedOverviewHtml, /<h1>1 test failed<\/h1>/);
+  assert.match(failedOverviewHtml, /Catalog discovery(?:(?!<\/li>).)*>1 test did not run<\/span>/);
+  assert.match(failedOverviewHtml, /Member loans(?:(?!<\/li>).)*>1 test could not run<\/span>/);
+  assert.match(failedOverviewHtml, /Member notices(?:(?!<\/li>).)*>1 test failed<\/span>/);
   assert.match(failedOverviewHtml, /Search the catalog.*?Unchanged.*?1 test did not run · 1 test could not run/);
   assert.match(failedOverviewHtml, /Other tests.*?1 test passed · 1 test could not run/);
   assert.doesNotMatch(failedOverviewHtml, /private_check/, "other tests go into the summary without exposing raw IDs here");

@@ -10,7 +10,7 @@ export interface AgreedFlowVerification {
   story: string;
   title: string;
   address: WorkspaceAddress;
-  status: "passed" | "failed" | "uncovered" | "unmapped" | "not_reported" | "running" | "not_completed";
+  status: VerificationSummary["status"] | "uncovered" | "unmapped" | "not_reported" | "running" | "not_completed";
   summary: string;
   explanation?: string;
 }
@@ -30,11 +30,14 @@ interface VerificationFlow {
   scenarios: VerifiedScenario[];
 }
 
-interface AdditionalVerificationSummary {
-  kind: "unchanged" | "unmapped";
-  title: string;
+interface VerificationSummary {
   status: "passed" | "failed" | "incomplete";
   summary: string;
+}
+
+interface AdditionalVerificationSummary extends VerificationSummary {
+  kind: "unchanged" | "unmapped";
+  title: string;
 }
 
 const outcomeTitles: Record<VerificationScenario["outcome"], string> = {
@@ -246,32 +249,19 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
         });
         continue;
       }
-      const failed = scenarios.filter((scenario) => scenario.outcome !== "passed");
-      if (failed.length > 0) {
-        const first = failed[0];
-        const firstDiag = first.error ?? first.checks?.find((check) => !check.passed)?.diagnostic;
-        rows.push({
-          key: dedupeKey,
-          story: recordedStory.name,
-          title: flow.title,
-          address,
-          status: "failed",
-          summary: scenarios.length === 1
-            ? "1 test failed"
-            : `${failed.length} of ${scenarios.length} tests failed`,
-          explanation: firstDiag,
-        });
-        continue;
-      }
-      const firstExplanation = scenarios.map((scenario) => explanations.get(scenario.id)).find((text) => text !== undefined);
+      const summary = summarizeTestOutcomes(scenarios);
+      const problem = scenarios.find(({ outcome }) => outcome === "failed") ??
+        scenarios.find(({ outcome }) => outcome !== "passed");
+      const explanation = problem === undefined
+        ? scenarios.map((scenario) => explanations.get(scenario.id)).find((text) => text !== undefined)
+        : problem.error ?? problem.checks?.find((check) => !check.passed)?.diagnostic;
       rows.push({
         key: dedupeKey,
         story: recordedStory.name,
         title: flow.title,
         address,
-        status: "passed",
-        summary: `${scenarios.length} ${scenarios.length === 1 ? "test" : "tests"} passed`,
-        explanation: firstExplanation,
+        ...summary,
+        explanation,
       });
     }
   }
@@ -306,18 +296,20 @@ export function verificationAdditionalTests(
   const summaries: AdditionalVerificationSummary[] = [];
   if (unchanged.length > 0) {
     const title = unchanged.length === 1 ? unchanged[0].title : "Existing flows";
-    summaries.push(summarizeAdditionalTests("unchanged", title, unchanged.flatMap(({ scenarios }) => scenarios)));
+    const scenarios = unchanged.flatMap((group) => group.scenarios.map(({ scenario }) => scenario));
+    summaries.push({ kind: "unchanged", title, ...summarizeTestOutcomes(scenarios) });
   }
-  if (unmapped !== undefined) summaries.push(summarizeAdditionalTests("unmapped", "Other tests", unmapped.scenarios));
+  if (unmapped !== undefined) {
+    const scenarios = unmapped.scenarios.map(({ scenario }) => scenario);
+    summaries.push({ kind: "unmapped", title: "Other tests", ...summarizeTestOutcomes(scenarios) });
+  }
   return summaries;
 }
 
-// summarizeAdditionalTests preserves the recorded outcome for every reported case.
-function summarizeAdditionalTests(
-  kind: AdditionalVerificationSummary["kind"], title: string, scenarios: VerifiedScenario[],
-): AdditionalVerificationSummary {
+// summarizeTestOutcomes preserves the recorded outcome for every reported case.
+function summarizeTestOutcomes(scenarios: readonly VerificationScenario[]): VerificationSummary {
   const counts: Record<VerificationScenario["outcome"], number> = { passed: 0, failed: 0, not_run: 0, harness_error: 0 };
-  for (const { scenario } of scenarios) counts[scenario.outcome]++;
+  for (const scenario of scenarios) counts[scenario.outcome]++;
   const status = counts.failed > 0 ? "failed" : counts.passed === scenarios.length ? "passed" : "incomplete";
   const summary = [
     [counts.passed, "passed"],
@@ -325,5 +317,5 @@ function summarizeAdditionalTests(
     [counts.not_run, "did not run"],
     [counts.harness_error, "could not run"],
   ].flatMap(([count, label]) => count === 0 ? [] : [`${count} ${count === 1 ? "test" : "tests"} ${label}`]).join(" · ");
-  return { kind, title, status, summary };
+  return { status, summary };
 }
