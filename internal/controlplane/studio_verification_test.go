@@ -548,6 +548,25 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.NotNil(t, beforeRepair.Verification)
 	assert.Equal(t, []*genhighbay.VerificationFailure{{Reason: "A private acceptance test did not pass."}},
 		beforeRepair.Verification.LatestAttempt.FailureReasons)
+
+	restartingTeam := WorkspaceTeam{
+		Snapshot: &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+			{Role: "builder", Handle: "builder-1-abc", State: "ended", Assignment: "unread"},
+		}},
+		EndedManagedWorkers: map[string]bool{"builder-1-abc": true},
+		RestartingWorkers:   map[string]genhighbay.BuildTargetID{"builder-1-abc": beforeRepair.Target.ID},
+	}
+	whileRestarting, err := cp.targetProgress(saved, rec, restartingTeam, history, false)
+	require.NoError(t, err)
+	assert.Empty(t, whileRestarting.WorkerBlockers,
+		"an ended managed worker with an automatic restart due or underway must not report a blocker")
+	restartingTeam.RestartingWorkers = nil
+	afterRestartClears, err := cp.targetProgress(saved, rec, restartingTeam, history, false)
+	require.NoError(t, err)
+	require.Len(t, afterRestartClears.WorkerBlockers, 1)
+	_, isEndedManaged := afterRestartClears.WorkerBlockers[0].Blocker.AsEndedManaged()
+	assert.True(t, isEndedManaged,
+		"removing a worker from RestartingWorkers must report an ended_managed blocker")
 	assignments, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, assignments.BuilderHasWork)
