@@ -796,7 +796,7 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	case "conflict":
 		assert.Contains(t, refused.Message, "A newer verification was accepted for this target")
 	case "unprocessable":
-		assert.Contains(t, refused.Message, "the report ran the tests at "+j.testsCommit)
+		assert.Contains(t, refused.Message, "The verification used tests at "+j.testsCommit)
 		assert.Contains(t, refused.Message, accepted.Commit, "the refusal names the accepted tests")
 		assert.Contains(t, refused.Message, "Approve the passing verification for the accepted tests")
 	default:

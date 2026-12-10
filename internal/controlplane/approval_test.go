@@ -515,7 +515,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		{"chosen suite commit differs from report", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = "suite-2"
 			return target.report.Digest
-		}, "the report ran the tests at suite-1; this project's stored verification settings name the suite at suite-2: the builder verifies the candidate again; then approve that run", false, http.StatusUnprocessableEntity},
+		}, "The verification used tests at suite-1. This project's configured suite is at suite-2. Approve the passing verification for the configured tests.", false, http.StatusUnprocessableEntity},
 		{"report did not pass", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCard) string {
 			target.report = failingReport(t, card.RequestRevision, commit, spec)
 			seeded[cp] = approveTargetFixture(t, cp, target.report)
@@ -639,7 +639,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "unprocessable",
 			wantHTTPStatus: http.StatusUnprocessableEntity,
 			wantStep: func(revision string) string {
-				return "the report ran the tests at " + commitU + "; the tests accepted for revision " + revision + " are at " + commitT + ": the builder verifies the candidate again; then approve that run"
+				return "The verification used tests at " + commitU + ". The tests accepted for revision " + revision + " are at " + commitT + ". Approve the passing verification for the accepted tests."
 			},
 		},
 		{
@@ -710,7 +710,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "unprocessable",
 			wantHTTPStatus: http.StatusUnprocessableEntity,
 			wantStep: func(string) string {
-				return "the report ran the tests at " + commitU + "; this project's stored verification settings name the suite at " + commitT + ": the builder verifies the candidate again; then approve that run"
+				return "The verification used tests at " + commitU + ". This project's configured suite is at " + commitT + ". Approve the passing verification for the configured tests."
 			},
 		},
 	}

@@ -94,10 +94,7 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 	case storedVerification:
 		selected := verifier.cfg.Plan
 		if plan.SuiteCommit != selected.SuiteCommit {
-			return genhighbay.MakeUnprocessable(fmt.Errorf(
-				"the report ran the tests at %s. This project's configured suite is at %s. Approve the passing verification for the configured tests.",
-				plan.SuiteCommit, selected.SuiteCommit,
-			))
+			return refuseStaleApprovalSuite(verify.TestsEvaluator, plan.SuiteCommit, selected.SuiteCommit, plan.RequestRevision)
 		}
 		if plan.Tests != verify.TestsEvaluator || plan.SuiteRepo != selected.SuiteRepo ||
 			plan.SuiteModule != selected.SuiteModule || plan.SuiteCommand != selected.SuiteCommand {
@@ -118,10 +115,7 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 				return refuseApprovalTestsNotAccepted(build.TestWriter)
 			}
 			if plan.SuiteCommit != build.TestWriter.Commit {
-				return genhighbay.MakeUnprocessable(fmt.Errorf(
-					"the report ran the tests at %s. The tests accepted for revision %s are at %s. Approve the passing verification for the accepted tests.",
-					plan.SuiteCommit, plan.RequestRevision, build.TestWriter.Commit,
-				))
+				return refuseStaleApprovalSuite(verify.TestsWritten, plan.SuiteCommit, build.TestWriter.Commit, plan.RequestRevision)
 			}
 			if build.StudioBuild && plan.BaseCommit != build.testsBaseCommit() {
 				return genhighbay.MakeUnprocessable(errors.New("The tests were accepted for another generated base. Verify the current target again."))
@@ -131,6 +125,23 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 		return genhighbay.MakeNotImplemented(errVerificationUnavailable)
 	}
 	return nil
+}
+
+// refuseStaleApprovalSuite tells the owner which tests a passing run must use
+// when the selected run or its report names an older suite.
+func refuseStaleApprovalSuite(
+	source verify.TestsSource, reportCommit, currentCommit, revision string,
+) error {
+	if source == verify.TestsEvaluator {
+		return genhighbay.MakeUnprocessable(fmt.Errorf(
+			"The verification used tests at %s. This project's configured suite is at %s. Approve the passing verification for the configured tests.",
+			reportCommit, currentCommit,
+		))
+	}
+	return genhighbay.MakeUnprocessable(fmt.Errorf(
+		"The verification used tests at %s. The tests accepted for revision %s are at %s. Approve the passing verification for the accepted tests.",
+		reportCommit, revision, currentCommit,
+	))
 }
 
 // targetWaitingProposals reads exact waiting replacements beside the accepted
