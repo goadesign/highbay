@@ -831,6 +831,8 @@ function ServiceRecords({ service, snapshot, resolver, address, onNavigate }: Co
               const target =
                 snapshot.service_contracts.find((item) => item.container_key === client.target_key) ??
                 snapshot.service_contracts.find((item) => item.service_key === client.target_key);
+              const targetLabel = target?.service_key ?? client.target_key;
+              const showPackage = client.package_name !== "" && client.package_name !== targetLabel;
               return (
                 <div key={client.doc_symbol}>
                   <dt>
@@ -839,7 +841,10 @@ function ServiceRecords({ service, snapshot, resolver, address, onNavigate }: Co
                         <code>{target.service_key}</code>
                       </WorkspaceLink>
                     )}
-                    <span className="ct-note">{CLIENT_KIND_LABELS[client.kind] ?? client.kind} · <code>{client.package_name}</code></span>
+                    <span className="ct-note">
+                      {CLIENT_KIND_LABELS[client.kind] ?? client.kind}
+                      {showPackage ? <> · <code>{client.package_name}</code></> : null}
+                    </span>
                   </dt>
                   <dd>
                     {client.operations.map((operation) => {
@@ -854,7 +859,7 @@ function ServiceRecords({ service, snapshot, resolver, address, onNavigate }: Co
                           address={address({ kind: "contracts", serviceKey: target.service_key, exposure: targetMethod.exposure_key })}
                           onNavigate={onNavigate}
                         >
-                          <code>{target.service_key}.{operation}</code>
+                          <code>{operation}</code>
                         </WorkspaceLink>
                       );
                     })}

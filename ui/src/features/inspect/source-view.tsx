@@ -54,7 +54,9 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
   const failure = activeRead !== undefined && "status" in activeRead ? activeRead.status : undefined;
   const declaration = position.declaration;
   const resolved = declaration === undefined || index === undefined ? undefined : findDeclaration(index, declaration);
-  const file = resolved?.file ?? position.file ?? (declaration === undefined ? fileNames[0] : undefined);
+  const waitingForDefaultFile = declaration === undefined && position.file === undefined && activeRead === undefined && target !== undefined;
+  const fallbackFile = waitingForDefaultFile ? undefined : defaultSourceFile(index, fileNames);
+  const file = resolved?.file ?? position.file ?? fallbackFile;
   const text = file !== undefined && fileNames.includes(file) ? files[file] : undefined;
   const line = resolved?.line ?? position.line;
   const column = resolved?.column ?? position.column;
@@ -167,8 +169,10 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
     </section>;
   }
 
-  const codePane = file === undefined ? null : text === undefined ? (
-    <p className="goa-source-note" role="status">This file is unavailable in the selected design. Choose a file above.</p>
+  const codePane = waitingForDefaultFile ? (
+    <p className="goa-source-note" role="status">Loading Goa source…</p>
+  ) : file === undefined ? null : text === undefined ? (
+    <p className="goa-source-note" role="status">This file is unavailable in the selected design. Choose a file from the list.</p>
   ) : (
     <pre className="goa-source-code" ref={code} aria-label={file} tabIndex={0}><code>
       {tokens.map((row, index) => (
@@ -192,14 +196,17 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
   );
 
   return (
-    <section className="goa-source" aria-label="Goa source">
+    <section className="goa-source" aria-label="Goa source" data-source-ready={activeRead !== undefined || target === undefined ? "true" : undefined}>
       <header className="goa-source-toolbar">
-        <Select aria-label="Goa source file" value={text === undefined ? "" : file ?? ""}
-          options={[
-            ...(text === undefined ? [{ value: "", label: "Choose a file", disabled: true }] : []),
-            ...fileNames.map((name) => ({ value: name, label: name })),
-          ]}
-          onValueChange={(name) => onNavigate(address({ kind: "source", file: name }))} />
+        {file === undefined ? null : <code className="goa-source-active-path">{file}</code>}
+        <div className="goa-source-file-picker">
+          <Select aria-label="Goa source file" value={text === undefined ? "" : file ?? ""}
+            options={[
+              ...(text === undefined ? [{ value: "", label: "Choose a file", disabled: true }] : []),
+              ...fileNames.map((name) => ({ value: name, label: name })),
+            ]}
+            onValueChange={(name) => onNavigate(address({ kind: "source", file: name }))} />
+        </div>
         <div className="goa-source-actions">
           {outline.length === 0 ? null : (
             <div className="goa-source-outline-action">
@@ -240,17 +247,42 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
         <SplitPane
           storageKey="highbay:source-split"
           layout="workbench"
-          defaultRatio={0.2}
-          minRatio={0.12}
-          maxRatio={0.4}
-          label="Resize source outline and code panes"
+          defaultRatio={0.24}
+          minRatio={0.16}
+          maxRatio={0.42}
+          label="Resize source files and code panes"
           primary={
-            outline.length === 0 ? undefined : (
-              <nav className="goa-source-outline" aria-label="In this file">
-                <h2>In this file</h2>
-                <SourceOutline items={outline} jump={jump} onNavigate={openLocation} />
+            <aside className="goa-source-rail" aria-label="Goa source files and outline">
+              <nav className="goa-source-files" aria-label="Files">
+                <h2>Files</h2>
+                <ul className="goa-source-file-list">
+                  {fileNames.map((name) => {
+                    const slash = name.lastIndexOf("/");
+                    const dir = slash === -1 ? "" : name.slice(0, slash + 1);
+                    const base = slash === -1 ? name : name.slice(slash + 1);
+                    return (
+                      <li key={name}>
+                        <WorkspaceLink
+                          address={address({ kind: "source", file: name })}
+                          current={name === file}
+                          title={name}
+                          onNavigate={openLocation}
+                        >
+                          {dir === "" ? null : <small className="goa-source-file-dir">{dir}</small>}
+                          <code className="goa-source-file-name">{base}</code>
+                        </WorkspaceLink>
+                      </li>
+                    );
+                  })}
+                </ul>
               </nav>
-            )
+              {outline.length === 0 ? null : (
+                <nav className="goa-source-outline" aria-label="In this file">
+                  <h2>In this file</h2>
+                  <SourceOutline items={outline} jump={jump} onNavigate={openLocation} />
+                </nav>
+              )}
+            </aside>
           }
           secondary={codePane}
         />
@@ -318,6 +350,22 @@ function SourceOutline({ items, jump, onNavigate }: {
       ))}
     </ul>
   );
+}
+
+// defaultSourceFile picks the evaluated file declaring the first service from
+// the source index when available, falling back to the first sorted Go file.
+export function defaultSourceFile(
+  index: StudioSourceIndex | undefined,
+  fileNames: readonly string[],
+): string | undefined {
+  if (index !== undefined) {
+    for (const service of index.services) {
+      if (fileNames.includes(service.definition.file)) {
+        return service.definition.file;
+      }
+    }
+  }
+  return fileNames[0];
 }
 
 function sourceOutline(index: StudioSourceIndex | undefined, file: string | undefined): LocatedName[] {

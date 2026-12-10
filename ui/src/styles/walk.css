@@ -349,3 +349,18 @@
 }
 
 .overview-next .icon { width: 11px; }
+
+@media (max-width: 640px) {
+  .flow-lane-tick {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: stretch;
+    gap: 4px;
+  }
+
+  .overview-next {
+    min-height: 16px;
+    justify-self: center;
+    transform: rotate(90deg);
+  }
+}

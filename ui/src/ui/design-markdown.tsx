@@ -100,9 +100,11 @@ export function createDesignMarkdownResolvers({
           address={address}
           onNavigate={onNavigate}
         />
-        <WorkspaceLink address={walk ?? address({ kind: "architecture", viewKey })} onNavigate={onNavigate}>
-          {walk === undefined ? "Open diagram" : "Walk this sequence"} <Icon name="arrow" />
-        </WorkspaceLink>
+        {walk === undefined ? null : (
+          <WorkspaceLink address={walk} onNavigate={onNavigate}>
+            Walk this sequence <Icon name="arrow" />
+          </WorkspaceLink>
+        )}
       </div>
     );
   };

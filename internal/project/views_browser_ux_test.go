@@ -151,6 +151,62 @@ type (
 		Metrics         uxDOMMetrics            `json:"metrics"`
 		ViewportMetrics map[string]uxDOMMetrics `json:"viewport_metrics"`
 		Captures        []string                `json:"captures"`
+		SourceRailCheck *uxSourceRailCheck      `json:"source_rail_check,omitempty"`
+		ResizeZoomCheck *uxResizeZoomCheck      `json:"resize_zoom_check,omitempty"`
+	}
+
+	// uxSourceRailCheck records desktop Goa source docked rail and default file state.
+	uxSourceRailCheck struct {
+		RailVisible  bool   `json:"rail_visible"`
+		DefaultFile  string `json:"default_file"`
+		FileCount    int    `json:"file_count"`
+		OutlineCount int    `json:"outline_count"`
+	}
+
+	// uxBoundaryContrast measures dark-mode WCAG contrast for C4 group boundary labels.
+	uxBoundaryContrast struct {
+		Text  string  `json:"text"`
+		FG    string  `json:"fg"`
+		BG    string  `json:"bg"`
+		Ratio float64 `json:"ratio"`
+	}
+
+	// uxScrollReachProbe records scroll range and edge reachability on a zoomed or phone diagram.
+	uxScrollReachProbe struct {
+		StageW        int    `json:"stageW,omitempty"`
+		StageH        int    `json:"stageH,omitempty"`
+		DrawW         int    `json:"drawW,omitempty"`
+		DrawH         int    `json:"drawH,omitempty"`
+		StageCx       int    `json:"stageCx,omitempty"`
+		DrawCx        int    `json:"drawCx,omitempty"`
+		DriftX        int    `json:"driftX,omitempty"`
+		ScrollRangeX  int    `json:"scrollRangeX"`
+		ScrollRangeY  int    `json:"scrollRangeY"`
+		ReachesLeft   bool   `json:"reachesLeft,omitempty"`
+		ReachesRight  bool   `json:"reachesRight"`
+		ReachesTop    bool   `json:"reachesTop,omitempty"`
+		ReachesBottom bool   `json:"reachesBottom"`
+		DataScrollX   string `json:"dataScrollX,omitempty"`
+		DataScrollY   string `json:"dataScrollY,omitempty"`
+		ScrollCSS     string `json:"scrollCSS,omitempty"`
+		ViewerW       string `json:"viewerW,omitempty"`
+		ViewerBox     string `json:"viewerBox,omitempty"`
+		SVGAttr       string `json:"svgAttr,omitempty"`
+	}
+
+	// uxResizeZoomCheck verifies desktop -> phone -> desktop resize keeps diagrams
+	// visible on canvas while preserving a user-selected zoom level, plus scroll
+	// reachability, zoom centering, and dark-mode boundary contrast.
+	uxResizeZoomCheck struct {
+		ScaleDesktopZoomed  float64             `json:"scale_desktop_zoomed"`
+		ScalePhone          float64             `json:"scale_phone"`
+		ScaleDesktopAfter   float64             `json:"scale_desktop_after"`
+		VisiblePhone        bool                `json:"visible_phone"`
+		VisibleDesktopAfter bool                `json:"visible_desktop_after"`
+		ZoomPreserved       bool                `json:"zoom_preserved"`
+		BoundaryContrast    *uxBoundaryContrast `json:"boundary_contrast,omitempty"`
+		DesktopZoomProbe    *uxScrollReachProbe `json:"desktop_zoom_probe,omitempty"`
+		PhoneScrollProbe    *uxScrollReachProbe `json:"phone_scroll_probe,omitempty"`
 	}
 
 	// uxDOMMetrics holds live browser DOM and geometry observations at one viewport.
@@ -187,11 +243,13 @@ type (
 
 	// uxDiagramMetric summarizes one embedded diagram SVG's rendered screen typography.
 	uxDiagramMetric struct {
-		Width         int     `json:"width"`
-		Height        int     `json:"height"`
-		TextNodes     int     `json:"text_nodes"`
-		MaxFontPx     float64 `json:"max_font_px"`
-		BoldTextNodes int     `json:"bold_text_nodes"`
+		Width            int     `json:"width"`
+		Height           int     `json:"height"`
+		TextNodes        int     `json:"text_nodes"`
+		MaxFontPx        float64 `json:"max_font_px"`
+		MinPrimaryFontPx float64 `json:"min_primary_font_px"`
+		VisibleOnCanvas  bool    `json:"visible_on_canvas"`
+		BoldTextNodes    int     `json:"bold_text_nodes"`
 	}
 )
 
@@ -330,7 +388,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.Equal(t, 18, idle.Metrics.ChecklistCount, "all three repair checklists stay visible during idle")
 				assert.False(t, idle.ChecklistVanished)
 			case "design-scale-reading":
-				assert.Len(t, sc.DesignTabs, 5, "must visit all five Design Studio tabs")
+				assert.Len(t, sc.DesignTabs, 6, "must visit all five Design Studio tabs plus a multi-service flow")
+				assertDesignReadingInvariants(t, sc)
 			}
 
 			logScenarioAudit(t, sc)
@@ -387,9 +446,68 @@ func logScenarioAudit(t *testing.T, sc uxScenarioReport) {
 		sc.Scenario, sc.TotalSteps, maxCLS, vanishedSteps, vanishedFailures, stopwatches, rawHandles, rawSnakes, clipped, len(sc.WakeLog))
 }
 
-// assertStrictUXInvariants enforces the Wave 1-3 target UX gates (enabled
-// locally via HIGHBAY_UX_STRICT=1 to verify each check fails red against v0.3.0
-// before its fixing Wave PR promotes it to an unconditional assertion).
+// assertDesignReadingInvariants enforces design reading, responsive diagram,
+// typography floor/ceiling, unclipped input, and docked Goa source invariants.
+func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
+	t.Helper()
+	for _, tab := range sc.DesignTabs {
+		for vpName, m := range tab.ViewportMetrics {
+			assert.Empty(t, m.RawHandles, "%s/%s (%s) raw handles", sc.Scenario, tab.Tab, vpName)
+			assert.Empty(t, m.RawAtTokens, "%s/%s (%s) raw @service/@flow tokens", sc.Scenario, tab.Tab, vpName)
+			assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) raw snake_case branches", sc.Scenario, tab.Tab, vpName)
+			assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped inputs", sc.Scenario, tab.Tab, vpName)
+			assert.Equal(t, 0, m.OpenDiagramLinks, "%s/%s (%s) redundant Open diagram links", sc.Scenario, tab.Tab, vpName)
+			for _, diag := range m.Diagrams {
+				assert.True(t, diag.VisibleOnCanvas, "%s/%s (%s) diagram pushed off canvas", sc.Scenario, tab.Tab, vpName)
+				assert.LessOrEqual(t, diag.MaxFontPx, 17.5, "%s/%s (%s) diagram font %.1fpx oversized", sc.Scenario, tab.Tab, vpName, diag.MaxFontPx)
+				if diag.TextNodes > 0 {
+					assert.GreaterOrEqual(t, diag.MinPrimaryFontPx, 12.0, "%s/%s (%s) diagram primary font %.1fpx below 12px readability floor", sc.Scenario, tab.Tab, vpName, diag.MinPrimaryFontPx)
+				}
+			}
+		}
+		switch tab.Tab {
+		case "overview":
+			for vpName, m := range tab.ViewportMetrics {
+				assert.Empty(t, m.Diagrams, "%s/overview (%s) single-service default flow must omit redundant diagram box", sc.Scenario, vpName)
+			}
+		case "overview_multi":
+			for vpName, m := range tab.ViewportMetrics {
+				assert.NotEmpty(t, m.Diagrams, "%s/overview_multi (%s) multi-service flow must render its sequence diagram", sc.Scenario, vpName)
+			}
+		case "architecture":
+			require.NotNil(t, tab.ResizeZoomCheck, "architecture resize/zoom probe must run")
+			assert.True(t, tab.ResizeZoomCheck.VisiblePhone, "architecture diagram must remain visible after desktop->phone resize")
+			assert.True(t, tab.ResizeZoomCheck.VisibleDesktopAfter, "architecture diagram must remain visible after phone->desktop resize")
+			assert.True(t, tab.ResizeZoomCheck.ZoomPreserved, "user zoom scale must survive desktop->phone->desktop resize (%+v)", tab.ResizeZoomCheck)
+			require.NotNil(t, tab.ResizeZoomCheck.BoundaryContrast, "dark boundary label contrast probe must run")
+			assert.GreaterOrEqual(t, tab.ResizeZoomCheck.BoundaryContrast.Ratio, 4.5, "dark boundary label contrast too low (%+v)", tab.ResizeZoomCheck.BoundaryContrast)
+			require.NotNil(t, tab.ResizeZoomCheck.DesktopZoomProbe, "desktop multi-step zoom probe must run")
+			assert.LessOrEqual(t, absInt(tab.ResizeZoomCheck.DesktopZoomProbe.DriftX), 24, "multi-step desktop zoom drifted off center (%+v)", tab.ResizeZoomCheck.DesktopZoomProbe)
+			assert.Greater(t, tab.ResizeZoomCheck.DesktopZoomProbe.ScrollRangeX, 0, "zoomed desktop diagram must have horizontal scroll range (%+v)", tab.ResizeZoomCheck.DesktopZoomProbe)
+			assert.Greater(t, tab.ResizeZoomCheck.DesktopZoomProbe.ScrollRangeY, 0, "zoomed desktop diagram must have vertical scroll range (%+v)", tab.ResizeZoomCheck.DesktopZoomProbe)
+			assert.True(t, tab.ResizeZoomCheck.DesktopZoomProbe.ReachesLeft, "zoomed desktop diagram cannot scroll to left edge (%+v)", tab.ResizeZoomCheck.DesktopZoomProbe)
+			assert.True(t, tab.ResizeZoomCheck.DesktopZoomProbe.ReachesRight, "zoomed desktop diagram cannot scroll to right edge (%+v)", tab.ResizeZoomCheck.DesktopZoomProbe)
+			assert.True(t, tab.ResizeZoomCheck.DesktopZoomProbe.ReachesTop, "zoomed desktop diagram cannot scroll to top edge (%+v)", tab.ResizeZoomCheck.DesktopZoomProbe)
+			assert.True(t, tab.ResizeZoomCheck.DesktopZoomProbe.ReachesBottom, "zoomed desktop diagram cannot scroll to bottom edge (%+v)", tab.ResizeZoomCheck.DesktopZoomProbe)
+			require.NotNil(t, tab.ResizeZoomCheck.PhoneScrollProbe, "phone scroll reachability probe must run")
+			assert.Greater(t, tab.ResizeZoomCheck.PhoneScrollProbe.ScrollRangeX, 0, "phone diagram wider than frame must have horizontal scroll range (%+v)", tab.ResizeZoomCheck.PhoneScrollProbe)
+			assert.Greater(t, tab.ResizeZoomCheck.PhoneScrollProbe.ScrollRangeY, 0, "phone diagram taller than frame must have vertical scroll range (%+v)", tab.ResizeZoomCheck.PhoneScrollProbe)
+			assert.True(t, tab.ResizeZoomCheck.PhoneScrollProbe.ReachesLeft, "phone diagram cannot scroll to left edge (%+v)", tab.ResizeZoomCheck.PhoneScrollProbe)
+			assert.True(t, tab.ResizeZoomCheck.PhoneScrollProbe.ReachesRight, "phone diagram cannot scroll to right edge (%+v)", tab.ResizeZoomCheck.PhoneScrollProbe)
+			assert.True(t, tab.ResizeZoomCheck.PhoneScrollProbe.ReachesTop, "phone diagram cannot scroll to top edge (%+v)", tab.ResizeZoomCheck.PhoneScrollProbe)
+			assert.True(t, tab.ResizeZoomCheck.PhoneScrollProbe.ReachesBottom, "phone diagram cannot scroll to bottom edge (%+v)", tab.ResizeZoomCheck.PhoneScrollProbe)
+		case "goa_source":
+			require.NotNil(t, tab.SourceRailCheck, "Goa source rail probe must run")
+			assert.True(t, tab.SourceRailCheck.RailVisible, "Goa source desktop Files + Outline rail must be visible")
+			assert.Equal(t, "services/catalog/design/design.go", tab.SourceRailCheck.DefaultFile, "Goa source must default to the evaluated first service file")
+			assert.GreaterOrEqual(t, tab.SourceRailCheck.FileCount, 4, "Goa source rail must list saved Go design files")
+			assert.GreaterOrEqual(t, tab.SourceRailCheck.OutlineCount, 2, "Goa source rail must show service and method declarations")
+		}
+	}
+}
+
+// assertStrictUXInvariants enforces the remaining target UX gates (enabled
+// locally via HIGHBAY_UX_STRICT=1 until each fixing PR promotes them).
 func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
 	t.Helper()
 	for _, st := range sc.Steps {

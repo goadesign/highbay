@@ -69,7 +69,43 @@
 }
 
 .ui-design-diagram-stage[data-diagram-full="true"] {
-  block-size: max(460px, calc(100dvh - var(--topbar-h) - 275px));
+  block-size: max(380px, calc(100dvh - var(--topbar-h) - 310px));
+}
+
+.ui-diagram-scroll {
+  inline-size: 100%;
+  block-size: 100%;
+  overflow: hidden;
+}
+
+.ui-design-diagram-stage[data-scroll-x="true"] .ui-diagram-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+
+.ui-design-diagram-stage[data-scroll-y="true"] .ui-diagram-scroll {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+}
+
+/* Layered !important beats ModelViewer's unlayered <style id="mdl-viewer-styles"> rules
+   so wide or tall drawings scroll cleanly inside .ui-diagram-scroll while .mdl-zoom stays
+   anchored to the visible .ui-design-diagram-stage frame. */
+.ui-design-diagram-stage:is([data-scroll-x="true"], [data-scroll-y="true"]) [class~="mdl-viewer"] {
+  position: static !important;
+  inline-size: max(100%, var(--diagram-scroll-width, 100%)) !important;
+  block-size: max(100%, var(--diagram-scroll-height, 100%)) !important;
+  overflow: visible !important;
+}
+
+.ui-design-diagram-stage:is([data-scroll-x="true"], [data-scroll-y="true"]) [class~="mdl-viewer"] > svg {
+  position: relative !important;
+  inset: auto !important;
+  display: block !important;
+  inline-size: max(100%, var(--diagram-scroll-width, 100%)) !important;
+  block-size: max(100%, var(--diagram-scroll-height, 100%)) !important;
 }
 
 .ui-diagram-backdrop {
@@ -140,13 +176,13 @@
 /* Sequence diagrams grow vertically with their content rather than clamping to a landscape box. */
 .ui-design-diagram-stage[data-diagram-presentation="sequence"] {
   aspect-ratio: auto;
-  block-size: clamp(320px, calc(var(--sequence-content-height) + 84px), 78dvh);
+  block-size: clamp(220px, calc(var(--sequence-content-height) + 64px), 78dvh);
   max-block-size: none;
 }
 
 .ui-design-diagram-stage[data-embedded="true"][data-diagram-presentation="sequence"] {
   aspect-ratio: auto;
-  block-size: clamp(280px, calc(var(--sequence-content-height) + 84px), min(72dvh, 720px));
+  block-size: clamp(200px, calc(var(--sequence-content-height) + 64px), min(72dvh, 720px));
   max-block-size: min(72dvh, 720px);
 }
 
@@ -174,13 +210,21 @@
   fill: var(--muted);
 }
 
+.ui-design-diagram-stage g[class~="group"] > text {
+  fill: var(--muted);
+}
+
+.ui-design-diagram-stage g[class~="group"]:not([class~="sequence-band"]) > rect {
+  stroke: var(--border-strong);
+}
+
 .ui-design-diagram-stage [class~="mdl-viewer"]:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 
 .ui-design-diagram-stage [class~="mdl-viewer"] :is(g[class~="node"], g[class~="edge"]) {
-  cursor: pointer;
+  cursor: pointer !important;
 }
 
 .ui-design-diagram-stage [class~="mdl-viewer"] :is(g[class~="node"], g[class~="edge"]):hover {
@@ -468,9 +512,20 @@
     inset: 8px;
     padding: var(--s3);
   }
+  .ui-diagram-head {
+    gap: var(--s1) var(--s2);
+  }
+  .ui-diagram-head .workspace-actions {
+    gap: var(--s1);
+  }
+  .ui-diagram-head .workspace-actions .ui-button {
+    min-block-size: 32px;
+    padding-inline: 8px;
+    font-size: 12.5px;
+  }
   .ui-design-diagram-stage,
   .ui-design-diagram-stage[data-diagram-full="true"] {
-    block-size: max(280px, 38dvh);
+    block-size: max(280px, 42dvh);
   }
   .model-legend {
     column-gap: 10px;

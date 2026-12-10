@@ -10,7 +10,7 @@ export type WalkPosition =
 // DesignPosition identifies an evaluated record within a proposal or the merged project.
 export type DesignPosition =
   | { kind: "overview"; flowKey?: string }
-  | { kind: "architecture"; viewKey?: string; selection?: string }
+  | { kind: "architecture"; viewKey?: string; selection?: string; flowKey?: string }
   | { kind: "contracts"; serviceKey?: string; exposure?: string; typeKey?: string }
   | { kind: "source"; file?: string; line?: number; column?: number; declaration?: { service: string; method?: string } }
   | { kind: "document"; file?: string; section?: string; format?: "markdown"; update?: string }
@@ -122,6 +122,7 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition) {
     case "architecture":
       if (design.viewKey !== undefined) query.set("diagram", design.viewKey);
       if (design.selection !== undefined) query.set("element", design.selection);
+      if (design.flowKey !== undefined) query.set("flow", design.flowKey);
       break;
     case "contracts":
       if (design.serviceKey !== undefined) query.set("service", design.serviceKey);
@@ -151,7 +152,13 @@ function writeDesignPosition(query: URLSearchParams, design: DesignPosition) {
 function designFromURL(query: URLSearchParams): DesignPosition | undefined {
   switch (query.get("view")) {
     case "overview": return { kind: "overview", flowKey: query.get("flow") || undefined };
-    case "architecture": return { kind: "architecture", viewKey: query.get("diagram") || undefined, selection: query.get("element") || undefined };
+    case "architecture":
+      return {
+        kind: "architecture",
+        viewKey: query.get("diagram") || undefined,
+        selection: query.get("element") || undefined,
+        flowKey: query.get("flow") || undefined,
+      };
     case "contracts": return { kind: "contracts", serviceKey: query.get("service") || undefined,
       exposure: query.get("exposure") || undefined, typeKey: query.get("type") || undefined };
     case "source": {

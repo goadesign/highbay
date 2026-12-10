@@ -262,17 +262,42 @@ func storySource(services []string, scale bool) string {
 		"Check a member's renewal and confirm where the updated due date will be sent",
 		"Resolve an undelivered hold reminder and confirm the member can still collect the book",
 	}
+	areaTitles := map[string]map[string]string{
+		"catalog": {
+			"catalog": "Catalog search",
+			"loans":   "Pickup hold checks",
+			"notices": "Pickup confirmations",
+		},
+		"loans": {
+			"loans":   "Loan reservations",
+			"notices": "Due-date reminders",
+			"catalog": "Copy availability",
+		},
+		"notices": {
+			"notices": "Reminder delivery",
+			"catalog": "Hold title lookup",
+			"loans":   "Hold status checks",
+		},
+	}
+	areaTitle := func(storyService, targetService string) string {
+		if byTarget, ok := areaTitles[storyService]; ok {
+			if title, ok := byTarget[targetService]; ok {
+				return title
+			}
+		}
+		return targetService + " work"
+	}
 	var story strings.Builder
 	story.WriteString("package stories\nimport . \"github.com/goadesign/highbay/story/dsl\"\n")
 	for i, service := range services {
 		fmt.Fprintf(&story, "var _ = Story(%q, func(){\n", []string{"Catalog discovery", "Member loans", "Member notifications"}[i])
-		fmt.Fprintf(&story, "Actor(%q, \"Member\")\nArea(%q, %q, func(){ InContainer(%q) })\n", service+"_member", service+"_area", service+" work", service)
+		fmt.Fprintf(&story, "Actor(%q, \"Member\")\nArea(%q, %q, func(){ InContainer(%q) })\n", service+"_member", service+"_area", areaTitle(service, service), service)
 		if scale {
 			story.WriteString("Actor(\"librarian\", \"Librarian\")\n")
 			for _, other := range services {
 				if other != service {
 					fmt.Fprintf(&story, "Area(%q, %q, func(){ InContainer(%q) })\n",
-						service+"_"+other+"_area", other+" work", other)
+						service+"_"+other+"_area", areaTitle(service, other), other)
 				}
 			}
 			for j, title := range titles[i] {

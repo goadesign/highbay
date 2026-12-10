@@ -3237,7 +3237,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   }));
   assert.ok(embeddedHtml.includes('data-model-compact="true"'), "embedded diagram must set data-model-compact for non-bold titles");
   assert.ok(embeddedHtml.includes('data-embedded="true"'), "embedded diagram must set data-embedded");
-  assert.equal(embeddedHtml.includes(">Calls<"), false, "embedded preview legend omits arrow entries");
+  assert.equal(embeddedHtml.includes("Calls"), true, "embedded preview legend includes Calls arrow when edges exist");
 
   const seqHtml = renderToStaticMarkup(React.createElement(DesignDiagram, {
     scope: "Sequence",
@@ -7645,8 +7645,10 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     request: async () => ({ ok: false, status: 500 }),
     onRefresh: noop,
   }));
-  assert.ok(sourceNoOutlineHtml.includes('class="ui-split-pane" data-layout="workbench" data-single="true"'),
-    "SourceView renders single-pane workbench SplitPane before outline index loads");
+  assert.ok(sourceNoOutlineHtml.includes('class="ui-split-pane" data-layout="workbench"') &&
+    !sourceNoOutlineHtml.includes('data-single="true"') &&
+    sourceNoOutlineHtml.includes('class="goa-source-rail"'),
+    "SourceView renders docked Files workbench SplitPane immediately before outline index loads");
 
   const { ProposalView } = bundleModule("src/features/proposal/proposal-view.tsx");
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
@@ -7697,8 +7699,8 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     subject: { title: "Checkout order", changeID: "chg-orders", revision: "rev-1" },
     onNavigate: noop,
   }));
-  assert.ok(inspectHtml.includes('aria-label="Resize flows and architecture panes"'),
-    "Inspect Overview renders resizable SplitPane between flows and architecture");
+  assert.ok(inspectHtml.includes('aria-label="Resize flows list and detail panes"'),
+    "Inspect Overview renders resizable SplitPane between flows list and detail");
 
   // Mounted Dock + mounted SourceView JSDOM proofs (#5110 / #5112):
   // 1) Dock wires syncWorkspaceDockMetrics on mount, updates on ResizeObserver,
@@ -9419,4 +9421,431 @@ test("Project channel auto-follow, clean question callouts, unified server atten
     "Send shortcut keycap derives contrast from currentColor for light/dark WCAG AA");
   assert.equal(/\.channel-send-hint\{[^}]*opacity:\s*0\.85/.test(css), false,
     "Send shortcut hint does not dim below WCAG AA contrast");
+});
+
+test("Design reading scales diagrams into readable bounds, preserves zoom on resize, filters Flows, cleans Contracts, and docks Goa source", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      Intl,
+      TextEncoder,
+      navigator: { platform: "MacIntel" },
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+
+  // 1. Diagram viewport math keeps fixed sequence scale, clamps C4 into readable bounds,
+  //    enables horizontal scroll for wide phone diagrams, and preserves user zoom on resize.
+  const layoutMod = bundleModule("src/ui/diagram-layout.ts");
+  const narrowSeqDesktop = layoutMod.computeDiagramFit({
+    box: { x: 0, y: 0, width: 420, height: 320 },
+    width: 760,
+    height: 460,
+    sequence: true,
+    readable: false,
+  });
+  const wideSeqPhone = layoutMod.computeDiagramFit({
+    box: { x: 0, y: 0, width: 920, height: 480 },
+    width: 358,
+    height: 360,
+    sequence: true,
+    readable: false,
+  });
+  assert.equal(narrowSeqDesktop.scale, 0.75, "short sequence holds fixed 0.75x readable scale");
+  assert.equal(wideSeqPhone.scale, 0.75, "wide phone sequence keeps fixed 0.75x scale instead of shrinking unreadable");
+  assert.equal(wideSeqPhone.scrollX, true, "wide phone sequence scrolls horizontally inside its frame");
+  assert.ok(wideSeqPhone.canvasWidth > 358, "wide phone sequence expands internal SVG canvas width");
+  assert.equal(wideSeqPhone.scrollLeft, 0, "wide phone sequence starts at step 1 on the left");
+
+  const c4Phone = layoutMod.computeDiagramFit({
+    box: { x: 0, y: 0, width: 700, height: 520 },
+    width: 358,
+    height: 350,
+    sequence: false,
+    readable: false,
+  });
+  assert.equal(c4Phone.scale, 0.62, "narrow C4 diagram floors at readable 0.62x scale (>= 12px titles)");
+  assert.equal(c4Phone.scrollX, true, "wide phone C4 scrolls horizontally inside its frame");
+  assert.equal(c4Phone.scrollY, true, "tall phone C4 scrolls vertically inside its frame instead of clipping bottom nodes");
+  assert.ok(c4Phone.scrollLeft > 0, "wide phone C4 centers initial horizontal scroll");
+
+  const resizedAuto = layoutMod.computeResizedDiagramState({
+    box: { x: 0, y: 0, width: 700, height: 520 },
+    width: 358,
+    height: 350,
+    prevWidth: 1360,
+    prevHeight: 530,
+    curScale: 0.85,
+    curTx: 380,
+    curTy: 40,
+    curScrollLeft: 0,
+    sequence: false,
+    readable: false,
+    userZoomed: false,
+    hasPanned: false,
+  });
+  assert.equal(resizedAuto.scale, 0.62, "unzoomed desktop->phone resize re-fits cleanly for phone");
+
+  const resizedZoomedPhone = layoutMod.computeResizedDiagramState({
+    box: { x: 0, y: 0, width: 700, height: 520 },
+    width: 358,
+    height: 350,
+    prevWidth: 1360,
+    prevHeight: 530,
+    curScale: 1.25,
+    curTx: 240,
+    curTy: 20,
+    curScrollLeft: 0,
+    sequence: false,
+    readable: false,
+    userZoomed: true,
+    hasPanned: false,
+  });
+  assert.equal(resizedZoomedPhone.scale, 1.25, "user zoom scale is preserved on desktop->phone resize");
+  assert.equal(resizedZoomedPhone.scrollX, true, "zoomed phone diagram stays reachable via horizontal scroll");
+
+  const resizedZoomedBack = layoutMod.computeResizedDiagramState({
+    box: { x: 0, y: 0, width: 700, height: 520 },
+    width: 1360,
+    height: 530,
+    prevWidth: 358,
+    prevHeight: 350,
+    curScale: resizedZoomedPhone.scale,
+    curTx: resizedZoomedPhone.tx,
+    curTy: resizedZoomedPhone.ty,
+    curScrollLeft: resizedZoomedPhone.scrollLeft,
+    sequence: false,
+    readable: false,
+    userZoomed: true,
+    hasPanned: false,
+  });
+  assert.equal(resizedZoomedBack.scale, 1.25, "user zoom scale survives desktop->phone->desktop round trip");
+  assert.equal(resizedZoomedBack.scrollX, false, "returning to wide desktop re-centers without excess horizontal scroll");
+
+  // 1b. computeCenteredZoomLayout keeps multi-step button zoom centered with non-negative SVG bounds
+  //     and preserves the exact diagram point under a wheel cursor.
+  const zoomBox = { x: 100, y: 50, width: 700, height: 520 };
+  let zoomState = layoutMod.computeDiagramFit({
+    box: zoomBox, width: 1360, height: 530, sequence: false, readable: false,
+  });
+  for (let i = 0; i < 6; i++) {
+    const next = layoutMod.computeCenteredZoomLayout({
+      box: zoomBox,
+      width: 1360,
+      height: 530,
+      curScale: zoomState.scale,
+      curTx: zoomState.tx,
+      curTy: zoomState.ty,
+      curScrollLeft: zoomState.scrollLeft,
+      curScrollTop: zoomState.scrollTop,
+      factor: 1.2,
+      hasPanned: false,
+      sequence: false,
+    });
+    assert.ok(next !== undefined, "zoom step advances scale");
+    zoomState = next;
+  }
+  assert.equal(zoomState.scrollX, true, "6-step desktop zoom activates horizontal scroll");
+  assert.equal(zoomState.scrollY, true, "6-step desktop zoom activates vertical scroll");
+  assert.ok(zoomState.tx + zoomBox.x * zoomState.scale >= 0, "scrolled SVG x origin stays non-negative");
+  assert.ok(zoomState.ty + zoomBox.y * zoomState.scale >= 0, "scrolled SVG y origin stays non-negative");
+  const drawCenterScreenX = zoomState.tx + (zoomBox.x + zoomBox.width / 2) * zoomState.scale - zoomState.scrollLeft;
+  assert.ok(Math.abs(drawCenterScreenX - 1360 / 2) <= 2, "6-step centered zoom stays centered without horizontal drift");
+
+  const cursor = { x: 980, y: 180 };
+  const worldBeforeX = (cursor.x - (zoomState.tx - zoomState.scrollLeft)) / zoomState.scale;
+  const worldBeforeY = (cursor.y - (zoomState.ty - zoomState.scrollTop)) / zoomState.scale;
+  const cursorZoomed = layoutMod.computeCenteredZoomLayout({
+    box: zoomBox,
+    width: 1360,
+    height: 530,
+    curScale: zoomState.scale,
+    curTx: zoomState.tx,
+    curTy: zoomState.ty,
+    curScrollLeft: zoomState.scrollLeft,
+    curScrollTop: zoomState.scrollTop,
+    factor: 1.2,
+    hasPanned: true,
+    sequence: false,
+    cursor,
+  });
+  assert.ok(cursorZoomed !== undefined, "cursor zoom produces next layout");
+  const worldAfterX = (cursor.x - (cursorZoomed.tx - cursorZoomed.scrollLeft)) / cursorZoomed.scale;
+  const worldAfterY = (cursor.y - (cursorZoomed.ty - cursorZoomed.scrollTop)) / cursorZoomed.scale;
+  assert.ok(Math.abs(worldAfterX - worldBeforeX) <= 1.5, "cursor zoom preserves diagram X under cursor");
+  assert.ok(Math.abs(worldAfterY - worldBeforeY) <= 1.5, "cursor zoom preserves diagram Y under cursor");
+
+  // 2. flowDocumentMarkdown omits single-service linear diagrams, retains multi-service diagrams,
+  //    and humanizes snake_case branch headings.
+  const docMod = bundleModule("src/features/inspect/design-document.tsx");
+  const modelJson = JSON.stringify({
+    model: {
+      people: [{ id: "p1", name: "Member" }, { id: "p2", name: "Librarian" }],
+      softwareSystems: [{ id: "sys", containers: [{ id: "c1" }, { id: "c2" }] }],
+    },
+    views: {
+      dynamicViews: [
+        { key: "single-svc", elements: [{ id: "p1" }, { id: "c1" }] },
+        { key: "single-note", elements: [{ id: "c1" }] },
+        { key: "multi-svc", elements: [{ id: "p1" }, { id: "c1" }, { id: "c2" }] },
+      ],
+    },
+  });
+  const flowsFixture = [
+    {
+      key: "f1",
+      title: "Search catalog",
+      description: "Find available books by title.",
+      complete: true,
+      diagram_view_key: "single-svc",
+      steps: [
+        { key: "s1", actor_key: "p1", kind: "trigger", summary: "Search catalog", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "s2", kind: "happens", summary: "See results", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "b1", branch_label: "record_is_missing", kind: "happens", summary: "Show empty note", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+      ],
+      branches: [{ label: "record_is_missing", diagram_view_key: "single-note", step_keys: ["b1"] }],
+      examples: [{ key: "ex1", title: "Happy search", input: "Query", expect: "Results", verification_kind: "deterministic", step_values: {} }],
+      decisions: [],
+    },
+    {
+      key: "f2",
+      title: "Confirm pickup",
+      complete: true,
+      diagram_view_key: "multi-svc",
+      steps: [
+        { key: "m1", kind: "trigger", summary: "Ask status", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "m2", kind: "happens", summary: "Confirm pickup", is_outcome: true, requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+      ],
+      branches: [],
+      examples: [],
+      decisions: [],
+    },
+  ];
+  const md = docMod.flowDocumentMarkdown(flowsFixture, modelJson);
+  assert.equal(md.includes("diagrams/single-svc.svg"), false, "single-service flow omits redundant sequence diagram");
+  assert.equal(md.includes("diagrams/single-note.svg"), false, "single-node branch omits redundant sequence diagram");
+  assert.ok(md.includes("diagrams/multi-svc.svg"), "multi-service flow retains sequence diagram");
+  assert.equal(md.includes("record_is_missing"), false, "raw snake_case branch label is humanized in flows.md");
+  assert.ok(md.includes("### Record is missing"), "humanized branch heading appears in flows.md");
+
+  // 3. DesignMarkdown omits redundant Open diagram links while preserving Walk this sequence on proposals.
+  const mdViewMod = bundleModule("src/ui/design-markdown.tsx");
+  const baseSnapshot = {
+    subject_kind: "repository_head",
+    compared_with: "none",
+    stale: false,
+    refresh_state: "succeeded",
+    head_verified: true,
+    baseline_layout_dirty: false,
+    layout_json: "{}",
+    model_json: modelJson,
+    proposal_flow_keys: [],
+    areas: [
+      { key: "a1", title: "Catalog search", container_key: "catalog", owned_state: [] },
+      { key: "a2", title: "Copy availability", container_key: "catalog", owned_state: [] },
+    ],
+    flows: flowsFixture,
+    decisions: [
+      { key: "d1", flow_key: "f2", prompt: "Should holds expire after 3 days?", options: [], impact: [] },
+    ],
+    decision_answers: [],
+    skeptic_findings: [],
+    skeptic_status: "reviewed",
+    defects_to_recheck: [],
+    diagnostics: [],
+    changes: [],
+    based_on: [],
+    agreed_predecessors: [],
+    trace_ticks: [],
+    services_views: [{ view_key: "services", title: "Services" }],
+    system_context_views: [],
+    pulse_streams: [],
+    pulse_pools: [],
+    service_contracts: [
+      {
+        service_key: "catalog",
+        container_key: "catalog",
+        title: "catalog",
+        transports: ["http"],
+        area_keys: ["a1", "a2"],
+        owned_state: [],
+        methods: [{ name: "status", exposure_key: "http/status", doc_symbol: "catalog.status", kind: "http", access: [], callers: [], errors: [], wire: { request_fields: [], responses: [] } }],
+        types: [],
+        agents: [],
+        agent_tools: [],
+        publishes: [],
+        subscribes: [],
+        dispatches: [],
+        processes: [],
+        clients: [
+          { caller_service: "catalog", target_key: "loans", package_name: "loans", kind: "http", doc_symbol: "catalog.loans", operations: ["status"] },
+          { caller_service: "catalog", target_key: "notices", package_name: "noticescli", kind: "grpc", doc_symbol: "catalog.notices", operations: ["notify"] },
+        ],
+      },
+      {
+        service_key: "loans",
+        container_key: "loans",
+        title: "loans",
+        transports: ["http"],
+        area_keys: [],
+        owned_state: [],
+        methods: [{ name: "status", exposure_key: "http/status", doc_symbol: "loans.status", kind: "http", access: [], callers: [], errors: [], wire: { request_fields: [], responses: [] } }],
+        types: [],
+        agents: [],
+        agent_tools: [],
+        publishes: [],
+        subscribes: [],
+        dispatches: [],
+        processes: [],
+        clients: [],
+      },
+      {
+        service_key: "notices",
+        container_key: "notices",
+        title: "notices",
+        transports: ["grpc"],
+        area_keys: [],
+        owned_state: [],
+        methods: [{ name: "notify", exposure_key: "grpc/notify", doc_symbol: "notices.notify", kind: "grpc", access: [], callers: [], errors: [], wire: { request_fields: [], responses: [] } }],
+        types: [],
+        agents: [],
+        agent_tools: [],
+        publishes: [],
+        subscribes: [],
+        dispatches: [],
+        processes: [],
+        clients: [],
+      },
+    ],
+    design_docs: {
+      files: ["docs/design/index.md"],
+      has_modular_index: true,
+      markdown_files: { "docs/design/index.md": "# System\n" },
+      decision_docs: {},
+      service_docs: {},
+      source_files: {
+        "design/design.go": "// Service(\"fake\") in a comment\npackage design\n",
+        "services/catalog/design/design.go": "package design\n",
+      },
+      refs: [],
+    },
+  };
+  const addr = (design) => ({ kind: "project-design", design });
+  const docNoWalkHtml = renderToStaticMarkup(React.createElement(mdViewMod.DesignMarkdown, {
+    markdown: md,
+    file: "docs/design/flows.md",
+    snapshot: baseSnapshot,
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.equal(docNoWalkHtml.includes("Open diagram"), false, "DesignMarkdown omits redundant Open diagram links");
+  const docWithWalkHtml = renderToStaticMarkup(React.createElement(mdViewMod.DesignMarkdown, {
+    markdown: md,
+    file: "docs/design/flows.md",
+    snapshot: baseSnapshot,
+    address: addr,
+    flowAddress: (walk) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", walk } }),
+    onNavigate: () => {},
+  }));
+  assert.ok(docWithWalkHtml.includes("Walk this sequence"), "DesignMarkdown preserves Walk this sequence on proposals");
+
+  // 4. FlowsView uses List-Detail layout, humanizes branches, and omits diagrams for single-service flows.
+  const flowsMod = bundleModule("src/features/inspect/flows-view.tsx");
+  const flowsSingleHtml = renderToStaticMarkup(React.createElement(flowsMod.FlowsView, {
+    snapshot: baseSnapshot,
+    selectedFlowKey: "f1",
+    overviewViewKey: "services",
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(flowsSingleHtml.includes('class="fl-rail"') && flowsSingleHtml.includes('aria-label="Search flows"'),
+    "FlowsView renders always-present searchable List-Detail rail");
+  assert.ok(flowsSingleHtml.includes("Record is missing") && !flowsSingleHtml.includes("record_is_missing"),
+    "FlowsView humanizes branch titles");
+  assert.equal(flowsSingleHtml.includes('class="ui-design-diagram"'), false,
+    "FlowsView omits diagram box on single-service linear flow");
+  assert.equal(flowsSingleHtml.split("Find available books by title.").length - 1, 1,
+    "FlowsView renders flow description once without duplicating it inside FlowStepLane");
+  assert.ok(flowsSingleHtml.includes("Start · Member") && flowsSingleHtml.includes("Outcome"),
+    "FlowStepLane surfaces actor name and plain Start/Outcome labels instead of unexplained symbols");
+  assert.ok(flowsSingleHtml.includes("1 question"),
+    "FlowsView rail highlights flows with unanswered proposal questions");
+  assert.ok(flowsSingleHtml.includes("view=architecture&amp;diagram=services&amp;flow=f1"),
+    "Inspect in Architecture carries the active flow key to highlight its path");
+
+  const flowsMultiHtml = renderToStaticMarkup(React.createElement(flowsMod.FlowsView, {
+    snapshot: baseSnapshot,
+    selectedFlowKey: "f2",
+    overviewViewKey: "services",
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(flowsMultiHtml.includes('class="ui-design-diagram"'),
+    "FlowsView renders sequence diagram on multi-service flow");
+
+  const inspectMod = bundleModule("src/features/inspect/inspect-view.tsx");
+  const archHighlightHtml = renderToStaticMarkup(React.createElement(inspectMod.InspectView, {
+    snapshot: baseSnapshot,
+    request: async () => ({ ok: false, status: 500 }),
+    onRefresh: () => {},
+    position: { kind: "architecture", viewKey: "services", flowKey: "f1" },
+    onNavigate: () => {},
+  }));
+  assert.ok(archHighlightHtml.includes('class="arch-flow-banner"') && archHighlightHtml.includes("Search catalog"),
+    "Architecture tab highlights the flow passed via URL and offers Back to flow / Clear highlight");
+
+  // 5. ContractsView keeps distinct Areas intact and eliminates 3x target repetition under Clients it uses.
+  const contractsMod = bundleModule("src/features/inspect/contracts-view.tsx");
+  const contractsHtml = renderToStaticMarkup(React.createElement(contractsMod.ContractsView, {
+    snapshot: baseSnapshot,
+    position: { kind: "contracts", serviceKey: "catalog" },
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(contractsHtml.includes("Catalog search, Copy availability"), "ContractsView preserves distinct service Areas");
+  assert.equal(contractsHtml.includes("loans.status"), false, "Clients it uses omits repeated service prefix on operations");
+  assert.equal(contractsHtml.includes("HTTP · <code>loans</code>"), false, "Clients it uses omits package name identical to target service");
+  assert.ok(contractsHtml.includes("noticescli"), "Clients it uses keeps distinct package names");
+  assert.ok(contractsHtml.includes(">status<"), "Clients it uses renders clean operation link");
+
+  // 6. defaultSourceFile resolves from evaluated StudioSourceIndex rather than text search.
+  const sourceMod = bundleModule("src/features/inspect/source-view.tsx");
+  const fileNames = ["design/design.go", "services/catalog/design/design.go"];
+  assert.equal(
+    sourceMod.defaultSourceFile(
+      { services: [{ name: "catalog", definition: { file: "services/catalog/design/design.go", line: 3, column: 1 }, methods: [] }], types: [], symbols: [], references: [] },
+      fileNames,
+    ),
+    "services/catalog/design/design.go",
+    "defaultSourceFile selects the first evaluated service file from the source index",
+  );
+  assert.equal(
+    sourceMod.defaultSourceFile(undefined, fileNames),
+    "design/design.go",
+    "defaultSourceFile falls back to first sorted file when source index is absent",
+  );
 });
