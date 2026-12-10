@@ -390,7 +390,7 @@ func userTeamStep(cause string) string {
 	case "stopping":
 		return "the project server is stopping; run highbay in the project folder, or ask your coding agent to open Highbay views, which starts it again and opens a fresh page, then try again there"
 	case "chorus":
-		return "Highbay could not connect to Chorus. Run chorus status to check the server, highbay up to update Chorus, or chorus up to restart it, then try again."
+		return "Highbay could not connect to Chorus. Run highbay up, then try again."
 	case "hc":
 		return "herdr-core (hc), which runs each agent's terminal, did not complete a terminal command; run hc server status to see the error (highbay up installs and starts it), then try again"
 	case "project_state":

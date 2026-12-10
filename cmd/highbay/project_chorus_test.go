@@ -66,7 +66,7 @@ func TestChorusRejectsAnOldRunningServer(t *testing.T) {
 			return []byte(status), nil
 		}}
 		client, err := commands.connectChorus(t.Context())
-		require.ErrorContains(t, err, "chorus up to restart it")
+		require.ErrorContains(t, err, "Run highbay up, then try again")
 		assert.Nil(t, client)
 		assert.Equal(t, [][]string{{"status", "-json"}}, calls)
 	}

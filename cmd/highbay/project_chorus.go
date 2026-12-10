@@ -109,7 +109,7 @@ func (c teamCommands) connectChorus(ctx context.Context) (project.TeamChorus, er
 	}
 	version := "v" + strings.TrimPrefix(status.ServerVersion, "v")
 	if semver.Compare(version, depinstall.ChorusMinimum) < 0 {
-		return nil, fmt.Errorf("Highbay needs Chorus %s or later. Run chorus up to restart it. If needed, run highbay up to update Chorus", depinstall.ChorusMinimum)
+		return nil, fmt.Errorf("Highbay needs Chorus %s or later. Run highbay up, then try again", depinstall.ChorusMinimum)
 	}
 	return chorusClient(host), nil
 }
