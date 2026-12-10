@@ -12,7 +12,7 @@ import {
 } from "../domain/conversation";
 import {
   ROLE_TITLES, SENDER_INITIALS, canRestartErroredRole, formatMessageSender, formatRelativeTime, formatSenderName,
-  isAttachedRoleSession, messageSenderInitial, roleHasLiveWork, roleNeedsRecovery,
+  isAttachedRoleSession, messageSenderInitial, roleHasLiveWork, type RoleAttentionMap,
 } from "../domain/roles";
 import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
 import { Icon } from "./icon";
@@ -79,7 +79,13 @@ export function renderProseWithMentions(
 
 export interface StageAttentionBannerProps {
   roles: readonly TeamRoleState[];
-  settledWorkerHandles?: ReadonlySet<string>;
+  // roleAttention indexes GetWorkspace.Waiting's per-handle decisions so the
+  // stage banner never re-derives attention rules on the client.
+  roleAttention: RoleAttentionMap;
+  // suppressedHandles names roles whose recovery or terminal-input banner is
+  // already rendered in-place inside the active stage body (for example
+  // BuildDetailBlockers), preventing duplicate banners and stage-list jumps.
+  suppressedHandles?: ReadonlySet<string>;
   offline?: boolean;
   disabled?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -92,12 +98,12 @@ export interface StageAttentionBannerProps {
   onRestartRole?: (role: TeamRoleState) => void;
 }
 
-// StageAttentionBanner is the single stage recovery owner for roles matching
-// GetWorkspace's owed-action rule: verified terminal prompts (permission, auth,
-// question) and errored sessions that still owe work while live.
+// StageAttentionBanner is the single stage recovery owner for roles flagged by
+// GetWorkspace.Waiting (terminal prompts, silent owed work, and owed errors).
 export function StageAttentionBanner({
   roles,
-  settledWorkerHandles,
+  roleAttention,
+  suppressedHandles,
   offline = false,
   disabled = false,
   serviceTitles,
@@ -111,14 +117,15 @@ export function StageAttentionBanner({
 }: StageAttentionBannerProps) {
   if (offline) return null;
   const blocked = roles.filter((role) =>
-    !(role.state === "error" && settledWorkerHandles?.has(role.handle)) && roleNeedsRecovery(role));
+    !suppressedHandles?.has(role.handle) && roleAttention.has(role.handle));
   if (blocked.length === 0) return null;
 
   return (
     <aside className="stage-attention-stack" role="region" aria-label="Agents waiting for you">
       {blocked.map((role) => {
         const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-        const isError = role.state === "error";
+        const kind = roleAttention.get(role.handle);
+        const isError = kind === "error";
         const attached = isAttachedRoleSession(role);
         const canRestart = canRestartErroredRole(role) && onRestartRole !== undefined;
         const restarting = restartingHandle === role.handle;
@@ -132,18 +139,26 @@ export function StageAttentionBanner({
                 : null)
           : (activity !== undefined && activity !== ""
               ? activity
-              : role.attention === "permission"
+              : kind === "permission"
                 ? "Waiting for permission in its terminal."
-                : role.attention === "auth"
+                : kind === "auth"
                   ? "Sign-in needed in its terminal."
-                  : role.attention === "question"
+                  : kind === "question"
                     ? "Waiting for an answer in its terminal."
-                    : "Paused waiting for your input in its terminal.");
+                    : kind === "silent"
+                      ? "Not responding in its terminal."
+                      : "Paused waiting for your input in its terminal.");
         return (
           <div key={role.handle} className="stage-attention-banner" role="status">
             <RoleAvatar role={role.role} />
             <div className="stage-attention-copy">
-              <strong>{isError ? `${name} stopped with an error` : `${name} needs your input`}</strong>
+              <strong>
+                {isError
+                  ? `${name} stopped with an error`
+                  : kind === "silent"
+                    ? `${name} is not responding`
+                    : `${name} needs your input`}
+              </strong>
               {detail === null ? null : <p>{detail}</p>}
               {restartError === null || restartError === undefined ? null : (
                 <p className="workspace-error" role="alert">{restartError}</p>

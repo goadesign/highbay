@@ -22,10 +22,18 @@ interface VerifiedScenario {
 
 interface VerificationFlow {
   key: string;
+  story?: string;
   title: string;
   address?: WorkspaceAddress;
   changes: AgreedChangeSummary[];
   scenarios: VerifiedScenario[];
+}
+
+export interface OtherFlowsVerificationSummary {
+  total: number;
+  passed: number;
+  failed: number;
+  title?: string;
 }
 
 const outcomeTitles: Record<VerificationScenario["outcome"], string> = {
@@ -119,10 +127,10 @@ export function verificationFlows(run: VerificationReviewResult): VerificationFl
     let group = byFlow.get(key);
     if (group === undefined) {
       group = {
-        key, title: flow?.title ?? "Tests",
+        key, story: flow === undefined ? undefined : test?.story, title: flow?.title ?? "Tests",
         address: flow === undefined ? undefined : {
           kind: "change", id: run.change_id, proposal: {
-            revision: run.request_revision, design: { kind: "overview", flowKey: flow.key },
+            revision: run.request_revision, saved: true, design: { kind: "overview", flowKey: flow.key },
           },
         },
         touching: new Set(),
@@ -247,7 +255,9 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
           title: flow.title,
           address,
           status: "failed",
-          summary: `${failed.length} of ${scenarios.length} ${scenarios.length === 1 ? "test" : "tests"} failed`,
+          summary: scenarios.length === 1
+            ? "1 test failed"
+            : `${failed.length} of ${scenarios.length} tests failed`,
           explanation: firstDiag,
         });
         continue;
@@ -281,4 +291,43 @@ export function verificationEarlierFailures(
     if (Number.isFinite(currentTime) && Number.isFinite(entryTime) && entryTime > currentTime) return false;
     return entry.state.type === "completed" && !entry.state.value.report.passed;
   });
+}
+
+// verificationOtherFlowsSummary counts reported tests that belong to existing
+// (unchanged) flows rather than the agreed changed flows so Validate totals
+// always reconcile with the displayed rows.
+export function verificationOtherFlowsSummary(
+  run: VerificationReviewResult,
+): OtherFlowsVerificationSummary | undefined {
+  if (run.state.type !== "completed") return undefined;
+  const { story_context: story } = run.review;
+  if (story.state !== "recorded" || story.mapping.state !== "mapped" || story.changed_flow_keys.length === 0) {
+    return undefined;
+  }
+  const changedKeys = new Set(story.changed_flow_keys);
+  const agreedScenarios = new Set(
+    story.mapping.required_tests
+      .filter((item) => changedKeys.has(item.flow_key))
+      .map((item) => item.scenario),
+  );
+  let passed = 0;
+  let failed = 0;
+  const titles = new Set<string>();
+  const testsByScenario = new Map(story.mapping.required_tests.map((item) => [item.scenario, item]));
+  for (const scenario of run.state.value.report.scenarios) {
+    if (agreedScenarios.has(scenario.id)) continue;
+    if (scenario.outcome === "passed") passed++;
+    else failed++;
+    const mapped = testsByScenario.get(scenario.id);
+    const flowTitle = mapped === undefined
+      ? undefined
+      : story.stories.find(({ name }) => name === mapped.story)
+          ?.flows.find(({ key }) => key === mapped.flow_key)?.title;
+    if (flowTitle !== undefined && flowTitle !== "") titles.add(flowTitle);
+  }
+  const total = passed + failed;
+  if (total === 0) return undefined;
+  return titles.size === 1
+    ? { total, passed, failed, title: Array.from(titles)[0] }
+    : { total, passed, failed };
 }

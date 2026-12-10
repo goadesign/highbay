@@ -14,13 +14,7 @@
   inline-size: min(100%, 1520px);
   margin-inline: auto;
   padding: 0 clamp(16px, 3vw, 40px);
-  min-block-size: 46px;
-}
-.project-head > h1 {
-  margin: 0 !important;
-  font: 650 15.5px/1.2 var(--font);
-  letter-spacing: -0.015em;
-  color: var(--text);
+  min-block-size: 40px;
 }
 
 .project-tabs {
@@ -33,7 +27,7 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-block-size: 46px;
+  min-block-size: 40px;
   padding: 0 2px;
   border-radius: 0;
   background: transparent;
@@ -81,6 +75,9 @@
 .project-merge-copy span {
   color: var(--text);
   font-size: 13.5px;
+}
+.project-merge-copy code {
+  padding: 1px 4px;
 }
 
 .project-band {

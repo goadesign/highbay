@@ -95,9 +95,18 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
               Earlier version · Go to latest
             </WorkspaceLink>
           ) : saved ? (
-            <WorkspaceLink variant="quiet" address={back} title={subject.title} onNavigate={onNavigate}>
-              Agreed version · Go to latest
-            </WorkspaceLink>
+            subject.latestRevision !== undefined && subject.latestRevision !== subject.revision ? (
+              <WorkspaceLink
+                variant="quiet"
+                address={{ kind: "change", id: subject.changeID, proposal: { revision: subject.latestRevision, design: position } }}
+                title={subject.title}
+                onNavigate={onNavigate}
+              >
+                Agreed version · Go to latest
+              </WorkspaceLink>
+            ) : (
+              <span>Agreed version</span>
+            )
           ) : undefined}
           actions={position.kind === "document" && documentHistory !== undefined ? (
             <div className="doc-updates-slot">{documentHistory}</div>

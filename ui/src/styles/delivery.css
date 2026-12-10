@@ -1,4 +1,4 @@
-/* Request composer/outcomes and Build service tiles. */
+/* Request composer, Build notices/findings, and Agreed build rail. */
 
 /* Cold-start & Request Composer */
 .workspace-first {
@@ -7,6 +7,10 @@
 
 [data-brief-form] > :is(h1, h2) {
   margin-block-end: var(--s4);
+}
+[data-brief-form] > h2 {
+  font: 650 clamp(20px, 2.4vw, 24px)/1.2 var(--font);
+  letter-spacing: -0.02em;
 }
 
 .brief-field {
@@ -30,7 +34,7 @@
   padding: var(--s4);
   border: 0;
   box-shadow: none;
-  resize: vertical;
+  resize: none;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -48,6 +52,9 @@
   flex-wrap: wrap;
   gap: var(--s2);
   margin-block-start: var(--s2);
+}
+.brief-submit > .ui-button[data-variant="ghost"] {
+  padding-inline-start: 0;
 }
 
 .brief-submit-note {
@@ -175,7 +182,7 @@
   border-radius: var(--r-lg);
   background: var(--warning-soft);
 }
-.build-test-findings h2 {
+.build-test-findings h3 {
   margin: 0;
   color: var(--warning);
 }
@@ -258,9 +265,30 @@
   display: grid;
   gap: var(--s3);
 }
+.agreed-flow-groups {
+  display: grid;
+  gap: var(--s3);
+}
+.agreed-flow-group {
+  display: grid;
+  gap: 4px;
+}
+.agreed-flow-story {
+  margin: 0;
+  font: 600 11.5px/1.25 var(--font);
+  letter-spacing: 0.03em;
+  color: var(--faint);
+}
 .agreed-flow-list {
   display: grid;
-  gap: 6px;
+  gap: 4px;
+}
+.agreed-flow-list li {
+  font-size: 13.5px;
+}
+.agreed-flow-list li .workspace-link {
+  font-weight: 450;
+  color: var(--muted);
 }
 .agreed-design-links {
   display: grid;
@@ -270,6 +298,9 @@
 }
 
 @media (pointer: coarse) {
+  .brief-field textarea {
+    resize: none;
+  }
   .build-membership button.workspace-link {
     min-inline-size: 44px;
     min-block-size: 44px;

@@ -309,6 +309,19 @@
     align-items: stretch;
   }
 
+  .goa-source-file-picker {
+    flex: 1 1 100%;
+  }
+
+  .goa-source-file-picker .ui-select {
+    inline-size: 100%;
+  }
+
+  .goa-source-actions {
+    inline-size: 100%;
+    justify-content: flex-start;
+  }
+
   .goa-source-actions kbd {
     display: none;
   }

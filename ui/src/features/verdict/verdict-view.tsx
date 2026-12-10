@@ -14,7 +14,8 @@ import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
 import { VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
   agreementAddress, formatVerificationEnvironment, verificationAgreedFlows,
-  verificationEarlierFailures, verificationFlows, verificationHeading, verificationTime,
+  verificationEarlierFailures, verificationFlows, verificationHeading,
+  verificationOtherFlowsSummary, verificationTime,
 } from "./verification-model";
 
 // PreviousVerifiedResult contains the exact agreements on the earlier mergeable result.
@@ -102,6 +103,7 @@ export function VerdictView({
   tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
 
   const agreedFlows = verificationAgreedFlows(result);
+  const otherFlows = agreedFlows.length > 0 ? verificationOtherFlowsSummary(result) : undefined;
   const hasUnmappedFailure = !passed && verificationFlows(result).some(
     (group) => group.key === "" && group.scenarios.some(({ scenario }) => scenario.outcome !== "passed"),
   );
@@ -136,7 +138,7 @@ export function VerdictView({
       <div className="verdict-title-row">
         <h1>{heading}</h1>
         {merged === undefined && result.state.type === "completed" ? (
-          <Badge variant={passed ? "success" : "destructive"}>
+          <Badge variant="outline">
             {formatVerificationEnvironment(result.state.value.environment)}
           </Badge>
         ) : null}
@@ -288,8 +290,8 @@ export function VerdictView({
                       {agreedFlows.map((flow) => (
                         <LedgerRow
                           key={flow.key}
-                          icon={flow.status === "passed" ? "check" : flow.status === "failed" ? "warn" : "info"}
-                          tone={flow.status === "passed" ? "ok" : flow.status === "failed" ? "warn" : undefined}
+                          icon={flow.status === "passed" ? "check" : flow.status === "failed" ? "close" : "info"}
+                          tone={flow.status === "passed" ? "ok" : flow.status === "failed" ? "danger" : undefined}
                         >
                           <div className="verdict-flow-row">
                             <div className="verdict-flow-head">
@@ -311,6 +313,30 @@ export function VerdictView({
                           </div>
                         </LedgerRow>
                       ))}
+                      {otherFlows === undefined ? null : (
+                        <LedgerRow
+                          icon={otherFlows.failed === 0 ? "check" : "close"}
+                          tone={otherFlows.failed === 0 ? "ok" : "danger"}
+                        >
+                          <div className="verdict-flow-row">
+                            <div className="verdict-flow-head">
+                              <span className="verdict-flow-title">
+                                <WorkspaceLink address={evidenceAddress} onNavigate={onNavigate}>
+                                  {otherFlows.title ?? (otherFlows.total === 1 ? "Existing flow" : "Existing flows")}
+                                </WorkspaceLink>
+                                <span className="verdict-flow-story">Unchanged</span>
+                              </span>
+                              <Badge variant={otherFlows.failed === 0 ? "success" : "destructive"}>
+                                {otherFlows.failed === 0
+                                  ? `${otherFlows.passed} ${otherFlows.passed === 1 ? "test" : "tests"} passed`
+                                  : otherFlows.total === 1
+                                    ? "1 test failed"
+                                    : `${otherFlows.failed} of ${otherFlows.total} tests failed`}
+                              </Badge>
+                            </div>
+                          </div>
+                        </LedgerRow>
+                      )}
                     </Ledger>
                   </section>
                 ) : null}

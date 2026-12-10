@@ -451,6 +451,19 @@ async function collectMetrics(tab) {
           title: clean(el.querySelector(".build-list-copy strong")?.textContent || ""),
           summary: clean(el.querySelector(".build-list-copy span:last-child")?.textContent || ""),
         }));
+      for (const row of buildStageRows) {
+        if ((row.stage !== "service" && row.stage !== "tests") || !row.title) continue;
+        if (checklistsByWorker[row.title]) {
+          if (row.settled) checklistsByWorker[row.title].settled = true;
+          continue;
+        }
+        const m = row.summary.match(/(\d+)\s+of\s+(\d+)\s+steps/i);
+        checklistsByWorker[row.title] = {
+          count: m ? Number(m[2]) : 0,
+          settled: row.settled,
+          steps: [],
+        };
+      }
 
       // Visible failure notices or verification-failed banners.
       const bodyText = clean(document.body ? document.body.innerText : "");

@@ -27,7 +27,7 @@ import {
   needsServiceChoice, type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import { isActiveTestRepair } from "./domain/test-repair";
-import type { ConfigurableAgentRole } from "./domain/roles";
+import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
 import { type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
@@ -169,6 +169,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   } = props;
 
   const { team, waiting } = workspace;
+  const roleAttention = serverRoleAttentionByHandle(waiting);
   const workspaceAdoption = workspace.adoption;
   const workspaceMigration = workspace.migration;
   const activeRepair = isActiveTestRepair(workspace.test_repair) ? workspace.test_repair : undefined;
@@ -185,6 +186,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         testRepair={workspace.test_repair}
         migration={migrationForCard}
         roles={team.roles}
+        roleAttention={roleAttention}
         adoption={adoption}
         disabled={disabled}
         primaryBaselineAction={primaryBaselineAction}
@@ -902,6 +904,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         testRepair={workspace.test_repair}
         migration={workspaceMigration}
         team={team}
+        roleAttention={roleAttention}
         messages={activityMessages}
         adoption={adoption}
         disconnected={disconnected}

@@ -85,32 +85,31 @@ export interface ProjectTabsHeaderProps {
 
 // ProjectTabsHeader anchors Project Home (Work) and the committed Current design
 // as a fixed full-width header band beneath the global bar so switching tabs
-// never shifts the project heading or tab strip horizontally.
+// never shifts the tab strip horizontally or repeats the project title below the bar.
 export function ProjectTabsHeader({
   projectName, activeTab, hasCurrentDesign, onNavigate,
 }: ProjectTabsHeaderProps) {
+  if (!hasCurrentDesign) return null;
   return (
     <div className="project-header-band">
       <header className="project-head">
-        <h1>{projectName}</h1>
-        {!hasCurrentDesign ? null : (
-          <nav className="project-tabs" aria-label="Project views">
-            <WorkspaceLink
-              address={{ kind: "project" }}
-              current={activeTab === "work"}
-              onNavigate={onNavigate}
-            >
-              Work
-            </WorkspaceLink>
-            <WorkspaceLink
-              address={{ kind: "project-design", design: { kind: "overview" } }}
-              current={activeTab === "design"}
-              onNavigate={onNavigate}
-            >
-              Current design
-            </WorkspaceLink>
-          </nav>
-        )}
+        <h1 className="highbay-visually-hidden">{projectName}</h1>
+        <nav className="project-tabs" aria-label="Project views">
+          <WorkspaceLink
+            address={{ kind: "project" }}
+            current={activeTab === "work"}
+            onNavigate={onNavigate}
+          >
+            Work
+          </WorkspaceLink>
+          <WorkspaceLink
+            address={{ kind: "project-design", design: { kind: "overview" } }}
+            current={activeTab === "design"}
+            onNavigate={onNavigate}
+          >
+            Current design
+          </WorkspaceLink>
+        </nav>
       </header>
     </div>
   );
@@ -187,10 +186,20 @@ export function ProjectHome({
         <ul className="workspace-rows">{workspace.designing.map((change) => {
           const hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id);
           const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
+          const inOpenBuild = workspace.open_build?.change_id === change.change_id ||
+            workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
           const rowState = change.state !== "proposal"
             ? deliveryRowLabel(change, workspace.adoption, workspace.test_repair, workspace.migration) ?? changeStates[change.state]
             : hasQuestion ? "Question open" : isReady ? "Review design" : "Design";
-          return <ProjectChangeRow key={change.change_id} change={change} state={rowState} onNavigate={onNavigate} />;
+          return (
+            <ProjectChangeRow
+              key={change.change_id}
+              change={change}
+              state={rowState}
+              proposalRevision={inOpenBuild ? change.request_revision : undefined}
+              onNavigate={onNavigate}
+            />
+          );
         })}</ul>
       </section>}
       {build}
@@ -212,18 +221,23 @@ export function ProjectHome({
   );
 }
 
-// ProjectChangeRow opens the current change or its exact merged verdict.
-function ProjectChangeRow({ change, state, verdictRunID, onNavigate }: {
+// ProjectChangeRow opens the current change, a replacement proposal revision on
+// an active build, or its exact merged verdict.
+function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, onNavigate }: {
   change: Pick<WorkspaceChange, "change_id" | "summary">;
   state?: string;
+  proposalRevision?: string;
   verdictRunID?: string;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
+  const address: WorkspaceAddress = verdictRunID !== undefined
+    ? { kind: "verdict", id: change.change_id, runID: verdictRunID }
+    : proposalRevision !== undefined
+      ? { kind: "change", id: change.change_id, proposal: { revision: proposalRevision } }
+      : { kind: "change", id: change.change_id };
   return (
     <li>
-      <WorkspaceLink address={verdictRunID === undefined
-        ? { kind: "change", id: change.change_id }
-        : { kind: "verdict", id: change.change_id, runID: verdictRunID }} onNavigate={onNavigate}>
+      <WorkspaceLink address={address} onNavigate={onNavigate}>
         <strong>{change.summary}</strong>
         {state === undefined ? null : <span className="project-row-end">{state} <Icon name="chevron" /></span>}
       </WorkspaceLink>
@@ -280,6 +294,13 @@ export function NeedsYou({
         )}
       </nav>
       <h1>{heading}</h1>
+      {count === 0 && unreadable.length === 0 && !channel_history_incomplete && activeBuild === undefined && reading.length === 0 ? (
+        <p className="stage-subtitle">
+          {disconnected
+            ? "Reconnect to check for new requests."
+            : `All requests are answered. Check Project channel or return to ${projectName} to keep going.`}
+        </p>
+      ) : null}
       {count === 0 && unreadable.length > 0 ? (
         <p className="stage-subtitle">Nothing else needs you; {unreadableSubject} may have waiting items.</p>
       ) : null}

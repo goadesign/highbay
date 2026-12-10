@@ -8,7 +8,8 @@ import {
 } from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
-  formatSenderName, isConfigurableAgentRole, roleOwesErrorRecovery, type ConfigurableAgentRole,
+  formatSenderName, isConfigurableAgentRole, roleOwesErrorRecovery, serverRoleAttentionByHandle,
+  type ConfigurableAgentRole, type RoleAttentionMap,
 } from "./domain/roles";
 import type {
   ListTeamAgentOptionsResponseBody, Operations, RoleAgentChoice,
@@ -103,10 +104,14 @@ export function createAgentsController(host: AgentsControllerHost) {
     restartErrorServiceKey = undefined;
   }
 
-  function reconcileRoles(roles: readonly TeamRoleState[]) {
+  function reconcileRoles(
+    roles: readonly TeamRoleState[],
+    waiting: readonly WorkspaceAttention[] = [],
+  ) {
     if (state.restartErrorHandle === null) return;
+    const roleAttention = serverRoleAttentionByHandle(waiting);
     const matching = roles.find((item) => item.handle === state.restartErrorHandle);
-    if (matching === undefined || !roleOwesErrorRecovery(matching)) {
+    if (matching === undefined || !roleOwesErrorRecovery(matching, roleAttention)) {
       clearRestartError();
     }
   }
@@ -201,10 +206,13 @@ export function createAgentsController(host: AgentsControllerHost) {
     return latestUnansweredMessageForYouWithContext(messages, state.dismissedYouID);
   }
 
-  function deliveryTracker(team: TeamSnapshot | undefined): MessageDeliveryTracker | undefined {
+  function deliveryTracker(
+    team: TeamSnapshot | undefined,
+    roleAttention: RoleAttentionMap = new Map(),
+  ): MessageDeliveryTracker | undefined {
     if (team === undefined) return undefined;
     const source = mergedMessages(team);
-    return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel);
+    return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel, roleAttention);
   }
 
   function dismissYouMessage(messageID: string) {

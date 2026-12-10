@@ -2,11 +2,12 @@
 
 // This file runs Highbay's four scripted zero-LLM UX scenarios against the real
 // project server, control plane, design evaluator, and embedded /views bundle in
-// Chromium. Wave 0 enforces scenario completion, real live-update rendering
-// (via wait_for_changes digest synchronization), zero CSP/console/exception
-// errors, zero horizontal overflow across desktop and phone, and preserved
-// focus and unsent drafts across live updates. Strict UX redesign assertions
-// (HIGHBAY_UX_STRICT=1) are promoted to unconditional assertions in Waves 1-3.
+// Chromium. It enforces scenario completion, real live-update rendering (via
+// wait_for_changes digest synchronization), zero CSP/console/exception errors,
+// zero horizontal overflow across desktop and phone, preserved focus and unsent
+// drafts across live updates, layout stability, Build checklist continuity, and
+// Design Studio reading invariants. Remaining strict checks (HIGHBAY_UX_STRICT=1)
+// gate the final pre-release identity check.
 package project_test
 
 import (

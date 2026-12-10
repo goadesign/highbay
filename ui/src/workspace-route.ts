@@ -459,13 +459,14 @@ export function workspaceStageAddressesFor(
     showBuild: boolean;
     openBuild: WorkspaceOverview["open_build"];
     waiting: WorkspaceOverview["waiting"];
+    merged?: WorkspaceOverview["merged"];
     selectedDesignRevision?: string;
     verdict: VerdictRead | null;
     buildAddress: WorkspaceAddress;
     buildVerdict?: VerdictAddress;
   },
 ): Partial<Record<WorkspaceStageName, WorkspaceAddress>> {
-  const { openBuild, waiting, selectedDesignRevision, verdict, buildAddress, buildVerdict } = options;
+  const { openBuild, waiting, merged = [], selectedDesignRevision, verdict, buildAddress, buildVerdict } = options;
   const links: Partial<Record<WorkspaceStageName, WorkspaceAddress>> = {};
   const changeID = address.kind === "change"
     ? address.id
@@ -541,6 +542,11 @@ export function workspaceStageAddressesFor(
     );
     if (waitingVerdict?.request.type === "verdict") {
       links.Validate = { kind: "verdict", id: changeID, runID: waitingVerdict.request.value.run_id };
+    } else {
+      const mergedVerdict = merged.find((item) => item.change_id === changeID);
+      if (mergedVerdict !== undefined) {
+        links.Validate = { kind: "verdict", id: changeID, runID: mergedVerdict.run_id };
+      }
     }
   }
 

@@ -156,17 +156,57 @@ export function BuildTestFindings({ findings, error, busy, onRetry, onMessageTes
   </section>;
 }
 
-// AgreedBuildDesign opens flows and notes at the exact design the build implements.
+// AgreedBuildDesign opens flows and notes at the exact design the build implements,
+// grouping by Story when multiple Stories are present and collapsing long flow lists.
 export function AgreedBuildDesign({ flows, walk, document, onNavigate }: {
-  flows: readonly { id: string; title: string; address: WorkspaceAddress }[];
+  flows: readonly { id: string; story?: string; title: string; address: WorkspaceAddress }[];
   walk: WorkspaceAddress;
   document: WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
+  const limit = 5;
+  const visibleFlows = expanded || flows.length <= limit ? flows : flows.slice(0, limit);
+  const storySet = new Set(flows.map((flow) => flow.story).filter((story): story is string => story !== undefined && story !== ""));
+  const groupByStory = storySet.size > 1;
+  const storyGroups: { story: string; items: typeof visibleFlows }[] = [];
+  if (groupByStory) {
+    const byStory = new Map<string, (typeof visibleFlows)[number][]>();
+    for (const flow of visibleFlows) {
+      const key = flow.story ?? "";
+      let list = byStory.get(key);
+      if (list === undefined) {
+        list = [];
+        byStory.set(key, list);
+        storyGroups.push({ story: key, items: list });
+      }
+      list.push(flow);
+    }
+  }
   return <div className="agreed-design-rail">
-    {flows.length === 0 ? null : <ul className="agreed-flow-list" aria-label="Agreed flows">{flows.map(({ id, title, address }) => <li key={id}>
-      <WorkspaceLink variant="quiet" address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>
-    </li>)}</ul>}
+    {visibleFlows.length === 0 ? null : groupByStory ? (
+      <div className="agreed-flow-groups" aria-label="Agreed flows">
+        {storyGroups.map((group) => (
+          <div key={group.story} className="agreed-flow-group">
+            {group.story === "" ? null : <p className="agreed-flow-story">{group.story}</p>}
+            <ul className="agreed-flow-list">
+              {group.items.map(({ id, title, address }) => <li key={id}>
+                <WorkspaceLink variant="quiet" address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>
+              </li>)}
+            </ul>
+          </div>
+        ))}
+      </div>
+    ) : (
+      <ul className="agreed-flow-list" aria-label="Agreed flows">{visibleFlows.map(({ id, title, address }) => <li key={id}>
+        <WorkspaceLink variant="quiet" address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>
+      </li>)}</ul>
+    )}
+    {flows.length > limit ? (
+      <Button variant="ghost" onClick={() => setExpanded(!expanded)}>
+        {expanded ? "Show fewer flows" : `Show all ${flows.length} flows`}
+      </Button>
+    ) : null}
     <div className="agreed-design-links">
       <WorkspaceLink variant="accent" address={walk} onNavigate={onNavigate}>Walk the agreed design <Icon name="arrow" /></WorkspaceLink>
       <WorkspaceLink variant="quiet" address={document} onNavigate={onNavigate}>Read design doc <Icon name="arrow" /></WorkspaceLink>
@@ -185,8 +225,6 @@ export function BuildChannelActivity({
   omitHeartbeatHandles?: ReadonlySet<string>;
   offline?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
-  flowLabels?: ReadonlyMap<string, string>;
-  flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
   singleServiceKey?: string;
   agentsChannelOpen?: boolean;
   onOpenChannel: () => void;
@@ -352,24 +390,26 @@ export function BuildView({
     const work = !service.checked && service.builder !== undefined
       ? resolveScopedRoleLiveWork(service.builder, undefined, workChangeIDs)
       : undefined;
-    const isAttention = !service.checked && (service.attention === true || service.conflicts.length > 0 || service.blocker !== undefined);
-    const isActive = !service.checked && !isAttention && !paused && (service.active ?? true);
-    const status: BuildRowStatus = service.checked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const pulse = status === "active" && !offline && service.builder !== undefined &&
+    const isAttention = !paused && (service.blocker !== undefined || (!service.checked && (service.attention === true || service.conflicts.length > 0)));
+    const isChecked = service.checked && !isAttention;
+    const isActive = !isChecked && !isAttention && !paused && (service.active ?? true);
+    const doneCount = work?.steps.filter((step) => step.status === "done").length ?? 0;
+    const allStepsDone = !isChecked && work !== undefined && work.steps.length > 0 && doneCount === work.steps.length;
+    const status: BuildRowStatus = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
+    const pulse = status === "active" && !allStepsDone && !offline && service.builder !== undefined &&
       service.builder.terminal_managed && roleMatchesChangeScope(service.builder, undefined, workChangeIDs) &&
       roleHasLiveWork(service.builder);
-    const doneCount = work?.steps.filter((step) => step.status === "done").length ?? 0;
-    const stepHint = !service.checked && work !== undefined && work.steps.length > 0
+    const stepHint = !isChecked && work !== undefined && work.steps.length > 0
       ? `${doneCount} of ${work.steps.length} steps`
       : undefined;
     rows.push({
       key: `service:${service.id}`,
       kind: "service",
       title: service.title,
-      summary: service.checked ? "Checked" : isAttention ? service.detail : stepHint ?? service.detail,
+      summary: isChecked ? "Checked" : isAttention ? service.detail : stepHint ?? service.detail,
       status,
       pulse,
-      settled: service.checked,
+      settled: isChecked,
     });
   }
   if (!preparing && testerStatus !== undefined) {
@@ -378,13 +418,14 @@ export function BuildView({
       : undefined;
     const isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== undefined);
     const isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active;
+    const doneCount = work?.steps.filter((step) => step.status === "done").length ?? 0;
+    const allStepsDone = !testerStatus.ready && work !== undefined && work.steps.length > 0 && doneCount === work.steps.length;
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const pulse = status === "active" && !offline && (
+    const pulse = status === "active" && !allStepsDone && !offline && (
       testerStatus.state === "reported" ||
       (testerRole !== undefined && testerRole.terminal_managed &&
         roleMatchesChangeScope(testerRole, undefined, workChangeIDs) && roleHasLiveWork(testerRole))
     );
-    const doneCount = work?.steps.filter((step) => step.status === "done").length ?? 0;
     const stepHint = !testerStatus.ready && work !== undefined && work.steps.length > 0
       ? `${doneCount} of ${work.steps.length} steps`
       : undefined;
@@ -539,7 +580,12 @@ export function BuildView({
           )}
           {included.length === 0 && agreedDesign === undefined ? null : (
             <section className="build-agreement-card" aria-label={membershipTitle}>
-              <h2>{membershipTitle}</h2>
+              <div className="build-agreement-head">
+                <h2>{membershipTitle}</h2>
+                {included.length === 1 && !busy ? (
+                  <BuildChangeMenu item={included[0]} index={0} count={1} onSelect={setChangeToSetAside} />
+                ) : null}
+              </div>
               <div className="build-membership">
                 {included.length === 0 ? null : <ul>
                   {included.map((item, index) => <li key={item.id}>
@@ -547,7 +593,7 @@ export function BuildView({
                       <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
                       {item.detail === undefined ? null : <small>{item.detail}</small>}
                     </div>
-                    {busy ? null : <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />}
+                    {busy || included.length === 1 ? null : <BuildChangeMenu item={item} index={index} count={included.length} onSelect={setChangeToSetAside} />}
                   </li>)}
                 </ul>}
                 {included.length < 2 ? agreedDesign : null}

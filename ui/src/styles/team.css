@@ -109,12 +109,21 @@
   overflow-wrap: anywhere;
 }
 
-.channel-from .ui-link-button {
-  color: inherit;
-  font-weight: inherit;
+.channel-from .workspace-link,
+.channel-from .ui-link-button,
+.channel-from .ui-button,
+.channel-from .ui-button[data-variant="ghost"] {
+  min-block-size: 0;
+  padding: 0;
+  color: var(--text);
+  font-weight: 600;
 }
 
-.channel-from .ui-link-button:hover {
+.channel-from .workspace-link:hover,
+.channel-from .ui-link-button:hover,
+.channel-from .ui-button:hover:not(:disabled),
+.channel-from .ui-button[data-variant="ghost"]:hover:not(:disabled) {
+  background: transparent;
   color: var(--accent);
 }
 

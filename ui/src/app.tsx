@@ -3,7 +3,7 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { agreementKey, buildBarStatus, buildHeading, settledBuildWorkerHandles } from "./features/build/build-model";
+import { agreementKey, buildBarStatus, buildHasStageAttention, buildHeading, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
@@ -347,7 +347,7 @@ export function bootstrapViewsPage() {
     }
     if (controller.signal.aborted) return false;
     workspace = latest;
-    agents.reconcileRoles(latest.team.roles);
+    agents.reconcileRoles(latest.team.roles, latest.waiting);
     reconnecting = false;
     readError = null;
     documentDrafts.resume();
@@ -748,15 +748,18 @@ export function bootstrapViewsPage() {
     const showChangeHeader = stage !== undefined &&
       address.kind !== "project" && address.kind !== "needs-you" && address.kind !== "project-design";
     const showProjectHeader = (address.kind === "project" && showProjectHome) || address.kind === "project-design";
-    const pauseBuildHandler = targetProgress?.paused === false && targetProgress.setup.progress.state !== "stopped" ? () => {
+    const pauseBuildHandler = targetProgress?.paused === false &&
+      targetProgress.setup.progress.state !== "stopped" &&
+      targetProgress.phase !== "review_ready" ? () => {
       buildToPause = {
         title: buildTitle,
         pause: () => void updateBuild({ operation: "pause_build", payload: { target_id: targetProgress.target.id } }),
       };
       render();
     } : undefined;
+    const buildStageAttention = buildHasStageAttention(targetProgress);
     const stageAddresses = workspaceStageAddressesFor(address, {
-      showBuild, openBuild, waiting: workspace.waiting, verdict, buildAddress, buildVerdict,
+      showBuild, openBuild, waiting: workspace.waiting, merged: workspace.merged, verdict, buildAddress, buildVerdict,
       selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_proposals, current),
     });
 
@@ -799,6 +802,7 @@ export function bootstrapViewsPage() {
           <ChangeHeader
             stage={stage}
             stageAddresses={stageAddresses}
+            buildAttention={buildStageAttention}
             merged={mergedSubject}
             onNavigate={navigate}
           />
@@ -934,7 +938,7 @@ export function bootstrapViewsPage() {
           verdictSetAside={verdictSetAside}
           onCloseVerdictSetAside={() => { verdictSetAside = undefined; render(); }}
           card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} changes={changes}
-          buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
+          buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
           adoption={adoption} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
       </>,

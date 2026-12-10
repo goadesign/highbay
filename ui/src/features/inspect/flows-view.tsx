@@ -2,6 +2,7 @@
 // alongside one focused flow's steps, humanized branches, concrete examples,
 // and a sequence diagram only when the flow spans multiple services or actors.
 import React, { useMemo, useState } from "react";
+import { openDecisionsByFlowForOwner } from "../../domain/decisions";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type { StudioFlow, StudioSnapshot } from "../../types";
@@ -41,21 +42,10 @@ export function FlowsView({
     }
     return map;
   }, [snapshot.service_contracts]);
-  const openQuestionsByFlow = useMemo(() => {
-    const answered = new Set(
-      snapshot.decision_answers
-        .filter((answer) => answer.status === "confirmed" || answer.status === "draft")
-        .map((answer) => answer.decision_key),
-    );
-    const byFlow = new Map<string, StudioSnapshot["decisions"]>();
-    for (const decision of snapshot.decisions) {
-      if (decision.flow_key === undefined || answered.has(decision.key)) continue;
-      const list = byFlow.get(decision.flow_key);
-      if (list === undefined) byFlow.set(decision.flow_key, [decision]);
-      else list.push(decision);
-    }
-    return byFlow;
-  }, [snapshot.decisions, snapshot.decision_answers]);
+  const openQuestionsByFlow = useMemo(
+    () => openDecisionsByFlowForOwner(snapshot),
+    [snapshot.subject_kind, snapshot.flows, snapshot.decisions, snapshot.decision_answers],
+  );
   const storyNames = useMemo(() => {
     const seen = new Set<string>();
     const list: string[] = [];

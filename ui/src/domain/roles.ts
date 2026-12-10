@@ -3,7 +3,9 @@
 // role avatar badges, and short scannable titles without exposing internal
 // handles, channels, or revision digests.
 
-import type { TeamMessage, TeamRoleState, WorkspaceAttention, WorkspaceChange } from "../types";
+import type {
+  TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
+} from "../types";
 
 // AgentRole identifies a role on the Highbay project team.
 export type AgentRole = TeamRoleState["role"];
@@ -35,36 +37,65 @@ export function canRestartErroredRole(
   return role.state === "error" && isConfigurableAgentRole(role.role) && !isAttachedRoleSession(role);
 }
 
-// roleOwesErrorRecovery matches GetWorkspace's owed-error rule: an errored
-// assignment-bearing worker (Builder, Tester, Skeptic) that already finished
-// its work (assignment === "no_work") no longer owes recovery, whereas
-// Architect, one-off helpers, active workers, and unknown assignment states do.
-export function roleOwesErrorRecovery(
-  role: Pick<TeamRoleState, "role" | "state" | "assignment">,
-): boolean {
-  if (role.state !== "error") return false;
-  if (role.role === "builder" || role.role === "test_writer" || role.role === "skeptic") {
-    return role.assignment !== "no_work";
+// ServerRoleAttentionKind names every non-message role attention decision
+// produced by the server in GetWorkspace.Waiting.
+export type ServerRoleAttentionKind = Exclude<WorkspaceAgentRequest["kind"], "message">;
+
+// RoleAttentionMap indexes GetWorkspace.Waiting's per-handle decisions so every
+// UI surface shares one server-owned rule without client-side re-derivation.
+export type RoleAttentionMap = ReadonlyMap<string, ServerRoleAttentionKind>;
+
+// serverRoleAttentionByHandle projects GetWorkspace.Waiting onto a per-handle
+// map, suppressing settled build workers whose exited terminal already cleared.
+export function serverRoleAttentionByHandle(
+  waiting: readonly WorkspaceAttention[],
+  settledWorkerHandles?: ReadonlySet<string>,
+): RoleAttentionMap {
+  const map = new Map<string, ServerRoleAttentionKind>();
+  for (const { request } of waiting) {
+    if (request.type !== "agent" || request.value.kind === "message") continue;
+    if (request.value.kind === "error" && settledWorkerHandles?.has(request.value.handle)) continue;
+    if (!map.has(request.value.handle)) {
+      map.set(request.value.handle, request.value.kind);
+    }
   }
-  return true;
+  return map;
 }
 
-// roleNeedsUserInput matches GetWorkspace's exact owed-action rule: only
-// verified permission, sign-in, or clarifying-question prompts surface as
-// prominent user blockers. Silent or unknown observation stays quiet.
-export function roleNeedsUserInput(role: Pick<TeamRoleState, "state" | "attention">): boolean {
-  return role.state === "needs_you" &&
-    (role.attention === "permission" || role.attention === "auth" || role.attention === "question");
+// roleAttentionKind returns the server's waiting attention kind for role.
+export function roleAttentionKind(
+  role: Pick<TeamRoleState, "handle">,
+  roleAttention: RoleAttentionMap,
+): ServerRoleAttentionKind | undefined {
+  return roleAttention.get(role.handle);
 }
 
-// roleNeedsRecovery matches GetWorkspace's full owed-action rule: verified
-// terminal prompts (permission, sign-in, clarifying question) plus errored
-// sessions that still owe work surface for recovery while settled workers and
-// silent observation stay quiet.
-export function roleNeedsRecovery(
-  role: Pick<TeamRoleState, "role" | "state" | "attention" | "assignment">,
+// roleOwesErrorRecovery reports whether GetWorkspace.Waiting flags role as an
+// errored session that still owes recovery.
+export function roleOwesErrorRecovery(
+  role: Pick<TeamRoleState, "handle">,
+  roleAttention: RoleAttentionMap,
 ): boolean {
-  return roleNeedsUserInput(role) || roleOwesErrorRecovery(role);
+  return roleAttention.get(role.handle) === "error";
+}
+
+// roleNeedsUserInput reports whether GetWorkspace.Waiting flags role for human
+// terminal input (permission, auth, question, unknown, or owed silent).
+export function roleNeedsUserInput(
+  role: Pick<TeamRoleState, "handle">,
+  roleAttention: RoleAttentionMap,
+): boolean {
+  const kind = roleAttention.get(role.handle);
+  return kind !== undefined && kind !== "error";
+}
+
+// roleNeedsRecovery reports whether GetWorkspace.Waiting flags role for either
+// terminal user input or active error recovery.
+export function roleNeedsRecovery(
+  role: Pick<TeamRoleState, "handle">,
+  roleAttention: RoleAttentionMap,
+): boolean {
+  return roleAttention.has(role.handle);
 }
 
 // roleMatchesChangeScope is the single scope predicate shared by AgentWorkCard,
@@ -198,10 +229,13 @@ export interface RoleChipPresentation {
   hasTerminal: boolean;
 }
 
-// activeCrewFaces summarizes currently working or attention-needing team roles
+// activeCrewFaces summarizes currently working or server-flagged team roles
 // for the workspace bar's Agents toggle pill (for example A, S, B×2, T).
-export function activeCrewFaces(roles: readonly TeamRoleState[]): CrewFace[] {
-  const active = roles.filter((role) => role.state === "needs_you" || roleHasLiveWork(role));
+export function activeCrewFaces(
+  roles: readonly TeamRoleState[],
+  roleAttention: RoleAttentionMap = new Map(),
+): CrewFace[] {
+  const active = roles.filter((role) => roleNeedsUserInput(role, roleAttention) || roleHasLiveWork(role));
   const faces: CrewFace[] = [];
   for (const kind of ["guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"] as const) {
     const matching = active.filter((role) => role.role === kind);
@@ -373,7 +407,9 @@ function findChangeTitle(
 }
 
 // describeRoleAttention explains why an agent needs user input in plain English.
-export function describeRoleAttention(attention: TeamRoleState["attention"]): string {
+export function describeRoleAttention(
+  attention: ServerRoleAttentionKind | TeamRoleState["attention"],
+): string {
   switch (attention) {
     case "permission":
       return "Needs permission";
@@ -382,7 +418,9 @@ export function describeRoleAttention(attention: TeamRoleState["attention"]): st
     case "auth":
       return "Sign-in needed";
     case "silent":
-      return "Paused in terminal";
+      return "Not responding";
+    case "error":
+      return "Stopped with error";
     default:
       return "Needs your input";
   }
@@ -393,6 +431,7 @@ export function describeRoleChip(
   roleState: TeamRoleState | undefined,
   role: AgentRole,
   changes: readonly ChangeTitle[],
+  roleAttention: RoleAttentionMap = new Map(),
 ): RoleChipPresentation {
   const title = ROLE_TITLES[role];
   if (roleState === undefined || roleState.state === "not_started") {
@@ -419,7 +458,8 @@ export function describeRoleChip(
       hasTerminal: roleState.has_terminal,
     };
   }
-  if (roleState.state === "error") {
+  const attention = roleAttention.get(roleState.handle);
+  if (attention === "error" || roleState.state === "error") {
     return {
       role,
       title,
@@ -427,12 +467,12 @@ export function describeRoleChip(
       detail: roleState.activity ?? null,
       tone: "error",
       isActive: false,
-      needsAttention: true,
+      needsAttention: attention === "error",
       hasTerminal: roleState.has_terminal,
     };
   }
-  if (roleState.state === "needs_you") {
-    const reason = describeRoleAttention(roleState.attention);
+  if (attention !== undefined) {
+    const reason = describeRoleAttention(attention);
     const changeTitle = findChangeTitle(roleState.active_change_id, changes);
     return {
       role,

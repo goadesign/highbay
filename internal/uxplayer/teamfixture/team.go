@@ -25,6 +25,7 @@ type (
 		terms         map[string]hc.Terminal
 		members       map[string]*genchorus.Agent
 		posts         map[string][]*genchorus.Message
+		positions     map[string]map[string]int
 		wake          []Observation
 		termsChanged  chan struct{}
 		chorusChanged chan struct{}
@@ -45,8 +46,8 @@ type (
 func New() *Team {
 	return &Team{
 		terms: make(map[string]hc.Terminal), members: make(map[string]*genchorus.Agent),
-		posts: make(map[string][]*genchorus.Message), termsChanged: make(chan struct{}),
-		chorusChanged: make(chan struct{}),
+		posts: make(map[string][]*genchorus.Message), positions: make(map[string]map[string]int),
+		termsChanged: make(chan struct{}), chorusChanged: make(chan struct{}),
 	}
 }
 
@@ -227,6 +228,23 @@ func (t *Team) appendPost(target string, message *genchorus.Message) {
 	t.notifyChorus()
 }
 
+// MarkChannelRead advances handle's observed read watermark on channel so
+// Chorus delivery indicators reflect messages the scripted agent has read.
+func (t *Team) MarkChannelRead(channel, handle string, seq int) {
+	if channel == "" || handle == "" || seq <= 0 {
+		return
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.positions[channel] == nil {
+		t.positions[channel] = make(map[string]int)
+	}
+	if seq > t.positions[channel][handle] {
+		t.positions[channel][handle] = seq
+		t.notifyChorus()
+	}
+}
+
 // swarmView returns a detached set of immutable facts. The caller holds mu.
 func (t *Team) swarmView(swarm, etag string) *genchorus.SwarmView {
 	result := &genchorus.SwarmView{Swarm: swarm, Etag: etag}
@@ -236,8 +254,18 @@ func (t *Team) swarmView(swarm, etag string) *genchorus.SwarmView {
 	for _, key := range slices.Sorted(maps.Keys(t.posts)) {
 		messages := slices.Clone(t.posts[key])
 		if strings.HasPrefix(key, "#") {
+			var positions []*genchorus.Position
+			for _, handle := range slices.Sorted(maps.Keys(t.positions[key])) {
+				readSeq := t.positions[key][handle]
+				positions = append(positions, &genchorus.Position{
+					Handle:  handle,
+					ReadSeq: readSeq,
+					Behind:  max(0, len(messages)-readSeq),
+				})
+			}
 			result.Channels = append(result.Channels, &genchorus.Channel{
 				Name: key, HeadSeq: len(messages), Messages: messages,
+				Positions: positions,
 			})
 		} else {
 			result.Inboxes = append(result.Inboxes, &genchorus.Inbox{

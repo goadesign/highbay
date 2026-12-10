@@ -1,0 +1,7 @@
+/* Coarse-pointer touch-target floor kept in the final cascade layer so later
+   layout/review stylesheets cannot shrink touch controls below 44px on phones. */
+@media (pointer: coarse) {
+  :where(.ui-button) {
+    min-block-size: 44px;
+  }
+}

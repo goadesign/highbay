@@ -11,6 +11,10 @@
   font-size: 13px;
 }
 
+.model-launch > .ui-button[data-variant="ghost"] {
+  padding-inline-start: 0;
+}
+
 .models-controls {
   container-type: inline-size;
   width: min(940px, 100%);

@@ -1,6 +1,7 @@
 // FlowStepLane renders a horizontal flow step lane with actor, Start/Outcome,
 // owning service contract badges, assumption markers, open decision links, and optional inline correction.
 import React, { useMemo } from "react";
+import { openDecisionsByFlowForOwner } from "../domain/decisions";
 import { designPath } from "../domain/design-path";
 import type { WorkspaceAddress } from "../domain/journey";
 import { formatBranchLabel } from "../domain/roles";
@@ -54,13 +55,9 @@ export function FlowStepLane({
   flow, snapshot, heading, showSummary = true, contractAddress, questionAddress, correction, request, onNavigate,
 }: FlowStepLaneProps) {
   const actorNames = useMemo(() => modelActorNames(snapshot.model_json), [snapshot.model_json]);
-  const answered = new Set(
-    snapshot.decision_answers
-      .filter((answer) => answer.status === "confirmed" || answer.status === "draft")
-      .map((answer) => answer.decision_key),
-  );
-  const questions = snapshot.decisions.filter(
-    (decision) => decision.flow_key === flow.key && !answered.has(decision.key),
+  const questions = useMemo(
+    () => openDecisionsByFlowForOwner(snapshot).get(flow.key) ?? [],
+    [snapshot.subject_kind, snapshot.flows, snapshot.decisions, snapshot.decision_answers, flow.key],
   );
   const stepsByKey = new Map(flow.steps.map((step) => [step.key, step]));
   const path = designPath(flow, snapshot.trace_ticks);

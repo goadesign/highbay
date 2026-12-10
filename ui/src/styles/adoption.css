@@ -59,6 +59,10 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
+.adoption-meta > code:first-child {
+  padding-inline-start: 0;
+  background: transparent;
+}
 
 .adoption-findings {
   display: grid;
@@ -66,6 +70,22 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.adoption-notes-disclosure {
+  display: grid;
+  gap: var(--s2);
+}
+
+.adoption-notes-disclosure > summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+}
+
+.adoption-notes-disclosure > summary:hover {
+  color: var(--text);
 }
 
 .adoption-finding {

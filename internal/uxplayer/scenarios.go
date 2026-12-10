@@ -8,7 +8,6 @@ import (
 	"slices"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/uxplayer/teamfixture"
 )
 
 var scenarios = map[string][]step{
@@ -71,15 +70,30 @@ func postArchitectQuestion(ctx context.Context, ws *workspace) error {
 }
 
 // observeAnswer advances only after a reply by the browser leaves Highbay.
-func observeAnswer(_ context.Context, ws *workspace) error {
-	found := slices.ContainsFunc(ws.team.Observations(), func(observation teamfixture.Observation) bool {
-		return observation.Kind == "user_reply" && observation.Recipient == ws.guideHandle
-	})
-	if !found {
+func observeAnswer(ctx context.Context, ws *workspace) error {
+	var replySeq int
+	for _, observation := range ws.team.Observations() {
+		if observation.Kind == "user_reply" && observation.Recipient == ws.guideHandle && observation.Seq > replySeq {
+			replySeq = observation.Seq
+		}
+	}
+	if replySeq == 0 {
 		return errAwaitInput
 	}
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return err
+	}
+	ws.team.MarkChannelRead(view.Team.Channel, ws.guideHandle, replySeq)
 	ws.run.summary = "Highbay addressed the browser's reply to the registered Architect."
-	return nil
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		for _, role := range view.Team.Roles {
+			if role.Handle == ws.guideHandle && role.ChannelReadSeq != nil && *role.ChannelReadSeq >= replySeq {
+				return true
+			}
+		}
+		return false
+	})
 }
 
 // replaceArchitect drives the real restart. Chorus keeps the launcher's

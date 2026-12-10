@@ -85,20 +85,40 @@ export function AdoptionPanel({
       </header>
 
       {findings.length > 0 ? (
-        <ul className="adoption-findings" aria-label="Repository findings">
-          {findings.map((finding) => {
-            const badge = findingBadge(finding.severity);
-            return (
-              <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
-                <div className="adoption-finding-head">
-                  <Badge variant={badge.variant}>{badge.label}</Badge>
-                  <strong>{finding.title}</strong>
-                </div>
-                <p className="adoption-finding-detail">{finding.detail}</p>
-              </li>
-            );
-          })}
-        </ul>
+        placement === "below" && findings.every((finding) => finding.severity === "info") ? (
+          <details className="adoption-notes-disclosure">
+            <summary>Repository notes ({findings.length})</summary>
+            <ul className="adoption-findings" aria-label="Repository findings">
+              {findings.map((finding) => {
+                const badge = findingBadge(finding.severity);
+                return (
+                  <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
+                    <div className="adoption-finding-head">
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                      <strong>{finding.title}</strong>
+                    </div>
+                    <p className="adoption-finding-detail">{finding.detail}</p>
+                  </li>
+                );
+              })}
+            </ul>
+          </details>
+        ) : (
+          <ul className="adoption-findings" aria-label="Repository findings">
+            {findings.map((finding) => {
+              const badge = findingBadge(finding.severity);
+              return (
+                <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
+                  <div className="adoption-finding-head">
+                    <Badge variant={badge.variant}>{badge.label}</Badge>
+                    <strong>{finding.title}</strong>
+                  </div>
+                  <p className="adoption-finding-detail">{finding.detail}</p>
+                </li>
+              );
+            })}
+          </ul>
+        )
       ) : null}
 
       {showBaseline && summary !== null ? (

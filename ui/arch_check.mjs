@@ -106,6 +106,16 @@ function checkCSS(file, source, classes, classOwners, tokensDefined, tokensUsed,
         classOwners.set(className, file);
       }
     }
+    if (rule.parent?.type === "atrule" && rule.parent.name === "media") {
+      const hidesCriticalBar = rule.selectors.some((sel) => /^\.(?:workspace-run|workspace-crew|workspace-nav)(?:$|[:\[])/.test(sel.trim()));
+      if (hidesCriticalBar) {
+        rule.walkDecls("display", (decl) => {
+          if (decl.value.trim() === "none") {
+            errors.push(`${file}:${decl.source.start.line}: never hide global status/recovery bar controls (${rule.selector}) in @media rules`);
+          }
+        });
+      }
+    }
   });
   if (file === "styles/tokens.css") {
     stylesheet.walkDecls((declaration) => {
@@ -138,6 +148,17 @@ function checkTypeScript(file, source, classes, docs, errors) {
   };
   const importerIsUI = file.startsWith("ui/");
   const readsDesignDocs = /\b(?:design_docs|markdown_files)\b/.test(source);
+  if (file !== "domain/decisions.ts" && file !== "features/proposal/proposal-view.tsx" &&
+    /decision_answers\s*\.\s*filter\([\s\S]{0,120}\.status\s*===/.test(source)) {
+    errors.push(`${file}: use openDecisionsByFlowForOwner/isDecisionResolvedForOwner from domain/decisions.ts instead of inline decision_answers status filtering`);
+  }
+  if (!["domain/launch-choices.ts", "ui/agent-work-card.tsx"].includes(file) &&
+    /\.state\s*===\s*"needs_you"/.test(source)) {
+    errors.push(`${file}: read server waiting via serverRoleAttentionByHandle/roleNeedsUserInput instead of raw .state === "needs_you"`);
+  }
+  if (/\b(?:role|roleState|agent)\.attention\b/.test(source)) {
+    errors.push(`${file}: read server waiting via serverRoleAttentionByHandle instead of raw role.attention`);
+  }
   const checkImport = (node, specifier) => {
     const target = path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier));
     const otherFeature = target.match(/^features\/([^/]+)/)?.[1];
@@ -161,6 +182,17 @@ function checkTypeScript(file, source, classes, docs, errors) {
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const specifier = node.arguments[0];
       if (specifier && ts.isStringLiteral(specifier)) checkImport(node, specifier.text);
+    }
+    if (ts.isAsExpression(node)) {
+      const isConst = ts.isTypeReferenceNode(node.type) && node.type.typeName.getText(ast) === "const";
+      const isLiteralInitializer = node.expression.kind === ts.SyntaxKind.NullKeyword ||
+        (ts.isIdentifier(node.expression) && node.expression.text === "undefined") ||
+        ts.isLiteralExpression(node.expression) ||
+        ts.isArrayLiteralExpression(node.expression) ||
+        ts.isObjectLiteralExpression(node.expression);
+      if (!isConst && !isLiteralInitializer) {
+        report(node, "narrow external or union values cleanly instead of using an `as` type assertion");
+      }
     }
     if (ts.isStringLiteral(node) && scriptColor.test(node.text)) {
       report(node, "use a color token from tokens.css");

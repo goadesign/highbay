@@ -195,17 +195,8 @@
 
 .inspect-header {
   display: grid;
-  gap: 10px;
-  padding: 24px clamp(16px, 3vw, 40px) 0;
-}
-
-.inspect-header > .workspace-link {
-  display: block;
-  justify-self: start;
-  max-inline-size: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  gap: 8px;
+  padding: 10px clamp(16px, 3vw, 40px) 0;
 }
 
 .doc-updates-slot .ui-button {
@@ -324,12 +315,6 @@
   overflow-wrap: anywhere;
 }
 
-.inspect-header h1 {
-  margin: 0;
-  font: 650 clamp(22px, 2.4vw, 28px)/1.18 var(--font);
-  letter-spacing: -0.02em;
-}
-
 .overview-tabs {
   display: flex;
   flex-wrap: nowrap;
@@ -434,7 +419,7 @@
   max-inline-size: 100%;
   min-block-size: 58px;
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: auto 1fr auto;
   justify-items: start;
   gap: 5px;
   padding: 7px 9px;
@@ -531,10 +516,12 @@
 }
 
 @media (max-width: 740px) {
-  .inspect-header, .inspect-record { padding: var(--s4); }
+  .inspect-header { padding: 8px var(--s4) 0; }
+  .inspect-record { padding: var(--s3) var(--s4) var(--s5); }
   .change-diff > div { grid-template-columns: minmax(0, 1fr); }
-  .arch-toolbar { gap: 8px 12px; margin-block-end: 10px; }
-  .arch-control { gap: 6px; font-size: 12.5px; }
+  .arch-toolbar { gap: 6px 8px; margin-block-end: 8px; }
+  .arch-control { gap: 5px; font-size: 12.5px; }
+  .arch-toolbar > .ui-button { min-block-size: 32px; padding-inline: 10px; font-size: 12.5px; }
 }
 
 @media (max-width: 640px) {

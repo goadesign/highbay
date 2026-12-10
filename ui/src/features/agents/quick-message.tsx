@@ -7,7 +7,7 @@ import {
   contextualQuickPrompts, decodeRecipient, encodeRecipient,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
-import { formatSenderName, roleNeedsUserInput } from "../../domain/roles";
+import { formatSenderName } from "../../domain/roles";
 import type { TeamRoleState } from "../../types";
 import { Button, Icon, LinkButton, RoleAvatar, Select, Textarea, type SelectOption } from "../../ui";
 
@@ -59,11 +59,15 @@ export function DeliveryStatusLine({
       detail = currentWork;
       break;
     case "blocked":
-      if (agent.state === "error") {
+      if (tracker.blockedReason === "error") {
         summary = tracker.readByAgent
           ? `Read by ${name} · Stopped with an error`
           : `${countPrefix} · ${name} stopped with an error`;
-      } else if (roleNeedsUserInput(agent)) {
+      } else if (tracker.blockedReason === "silent") {
+        summary = tracker.readByAgent
+          ? `Read by ${name} · Not responding`
+          : `${countPrefix} · ${name} is not responding`;
+      } else if (tracker.blockedReason !== undefined) {
         summary = tracker.readByAgent
           ? `Read by ${name} · Waiting for you in terminal`
           : `${countPrefix} · ${name} is paused on a terminal prompt`;

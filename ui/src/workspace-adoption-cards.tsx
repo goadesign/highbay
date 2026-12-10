@@ -11,7 +11,9 @@ import {
   type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
-import { describeRoleAttention, roleNeedsUserInput } from "./domain/roles";
+import {
+  describeRoleAttention, roleAttentionKind, type RoleAttentionMap,
+} from "./domain/roles";
 import { canStartTestRepair, isActiveTestRepair } from "./domain/test-repair";
 import type {
   RepositoryMigration, SubmittedBrief, TeamMessage, TeamRoleState,
@@ -32,6 +34,7 @@ export interface WorkspaceAdoptionCardsProps {
   testRepair: TestRepair | undefined;
   migration: RepositoryMigration | undefined;
   roles: readonly TeamRoleState[];
+  roleAttention: RoleAttentionMap;
   adoption: AdoptionController;
   disabled: boolean;
   primaryBaselineAction: boolean;
@@ -44,18 +47,19 @@ export interface WorkspaceAdoptionCardsProps {
 
 function workerAttentionTerminal(
   roles: readonly TeamRoleState[],
+  roleAttention: RoleAttentionMap,
   roleKind: "test_repair" | "legacy_cleanup",
   label: string,
   onOpenTerminal: (role: TeamRoleState) => void,
 ): RepairAttentionTerminal | undefined {
   const role = roles.find((item) => item.role === roleKind && item.has_terminal);
   if (role === undefined) return undefined;
-  const needsAttention = roleNeedsUserInput(role) || role.state === "error";
-  if (!needsAttention) return undefined;
+  const kind = roleAttentionKind(role, roleAttention);
+  if (kind === undefined) return undefined;
   return {
-    detail: role.state === "error"
+    detail: kind === "error"
       ? `The ${label} worker stopped with an error. Open its terminal to inspect.`
-      : `${label} worker: ${describeRoleAttention(role.attention)}.`,
+      : `${label} worker: ${describeRoleAttention(kind)}.`,
     onOpen: () => onOpenTerminal(role),
   };
 }
@@ -67,6 +71,7 @@ export function WorkspaceAdoptionCards({
   testRepair,
   migration,
   roles,
+  roleAttention,
   adoption,
   disabled,
   primaryBaselineAction,
@@ -81,8 +86,8 @@ export function WorkspaceAdoptionCards({
   const showMigrationPanel = migration !== undefined &&
     !(options?.inFeatureBrief && migration.state === "restart");
   if (!showAdoptionPanel && activeRepair === undefined && !showMigrationPanel) return null;
-  const repairAttention = workerAttentionTerminal(roles, "test_repair", "Test repair", onOpenTerminal);
-  const cleanupAttention = workerAttentionTerminal(roles, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
+  const repairAttention = workerAttentionTerminal(roles, roleAttention, "test_repair", "Test repair", onOpenTerminal);
+  const cleanupAttention = workerAttentionTerminal(roles, roleAttention, "legacy_cleanup", "Legacy cleanup", onOpenTerminal);
   return (
     <>
       {activeRepair === undefined ? null : (
@@ -157,6 +162,7 @@ export interface WorkspaceBriefStageProps {
   testRepair: TestRepair | undefined;
   migration: RepositoryMigration | undefined;
   team: TeamSnapshot;
+  roleAttention: RoleAttentionMap;
   messages: readonly TeamMessage[];
   adoption: AdoptionController;
   disconnected?: boolean;
@@ -196,7 +202,7 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief, designAddress, workspaceAdoption, testRepair, migration, team, messages, adoption,
+  brief, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, messages, adoption,
   disconnected = false, disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   agentsChannelOpen, onChangeSavedService, onChangeSavedStrategy,
@@ -231,6 +237,7 @@ export function WorkspaceBriefStage({
         testRepair={testRepair}
         migration={migrationForBrief}
         roles={team.roles}
+        roleAttention={roleAttention}
         adoption={adoption}
         disabled={disabled}
         primaryBaselineAction={!canStartSaved}

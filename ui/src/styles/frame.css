@@ -29,10 +29,11 @@
 }
 
 .workspace-where {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   font-size: 14px;
 }
+.workspace-back { display: none; align-items: center; color: var(--muted); transform: scaleX(-1); }
 
 .workspace-mark {
   display: grid;
@@ -74,7 +75,7 @@
 .workspace-subject {
   flex: 0 1 auto;
   min-inline-size: 0;
-  max-inline-size: 30ch;
+  max-inline-size: clamp(24ch, 38vw, 56ch);
   font-size: 14px;
   font-weight: 600;
   color: var(--text);
@@ -171,7 +172,7 @@
   left: -18px;
   width: 14px;
   height: 1px;
-  background: var(--surface-3);
+  background: var(--border-strong);
 }
 
 .workspace-journey li[data-done="true"],
@@ -184,6 +185,13 @@
   width: 13px;
   height: 13px;
   color: var(--success);
+}
+.workspace-journey li[data-attention="true"],
+.workspace-journey li[data-attention="true"] .icon {
+  color: var(--warning);
+}
+.workspace-journey li[data-attention="true"][data-current="true"] {
+  background: var(--warning-soft);
 }
 
 .workspace-journey [aria-current],
@@ -281,8 +289,9 @@
   min-height: 24px;
   padding: 0 10px;
   border: 0;
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
+  border-inline-start: 1px solid var(--border);
+  border-radius: 0 var(--r-pill) var(--r-pill) 0;
+  background: transparent;
   color: var(--text);
   font: 600 12.5px/1 var(--font);
   cursor: pointer;
@@ -474,6 +483,10 @@ button.workspace-link:disabled {
   text-align: center;
   font: 600 11.5px/18px var(--font);
   font-variant-numeric: tabular-nums;
+}
+.workspace-link[data-attention="true"] .workspace-count {
+  background: color-mix(in srgb, var(--warning) 20%, var(--surface));
+  color: var(--warning);
 }
 
 .workspace-count[data-dimmed="true"] {
@@ -690,24 +703,26 @@ button.workspace-link:disabled {
 
 @media (max-width: 680px) {
   .workspace-bar { padding: 6px 10px; gap: 6px; }
+  .workspace-bar:has(.workspace-run) { flex-wrap: wrap; row-gap: 6px; }
+  .workspace-bar:has(.workspace-run) .workspace-where { flex: 1 1 0; }
+  .workspace-run { order: 10; flex: 1 0 100%; justify-content: space-between; border-radius: var(--r-md); padding: 2px 4px; }
+  .workspace-run > .workspace-link { flex: 1 1 auto; min-inline-size: 0; }
+  .workspace-run-label { max-inline-size: none; }
   .workspace-nav .workspace-help { display: none; }
-  .workspace-run-stop { font-size: 0; gap: 0; padding: 0 6px; }
   .change-header { justify-content: flex-start; overflow-x: auto; }
   .workspace-journey { gap: 14px; font-size: 12.5px; }
-  .workspace-journey li,
-  .workspace-journey .workspace-link { height: 26px; padding: 0 8px; }
+  .workspace-journey li, .workspace-journey .workspace-link { height: 26px; padding: 0 8px; }
   .workspace-journey li + li::before { left: -11px; width: 8px; }
 }
 
 @media (max-width: 480px) {
   .workspace-bar { padding-inline: 8px; gap: 4px; }
-  .workspace-where { gap: 5px; font-size: 13px; }
-  .workspace-where > a { flex: 0 1 auto; min-inline-size: 0; gap: 6px; padding: 0 4px; max-inline-size: 44vw; }
-  .workspace-where:has(.workspace-subject, .workspace-location) > a { flex: 0 0 auto; padding: 0 2px; }
-  .workspace-where:has(.workspace-subject, .workspace-location) .workspace-project-name { display: none; }
-  .workspace-subject,
-  .workspace-location { flex: 1 1 auto; min-inline-size: 0; font-size: 13px; max-inline-size: none; }
-  .workspace-run { display: none; }
+  .workspace-where { flex: 1 1 auto; gap: 5px; font-size: 13px; }
+  .workspace-where > a { flex: 0 1 auto; min-inline-size: 0; gap: 5px; padding: 0 4px; max-inline-size: 44vw; }
+  .workspace-where:has(.workspace-subject, .workspace-location) > a { flex: 0 0 auto; padding: 0 2px; gap: 3px; }
+  .workspace-where:has(.workspace-subject, .workspace-location) .workspace-back { display: inline-flex; }
+  .workspace-where:has(.workspace-subject, .workspace-location) :is(.workspace-project-name, .workspace-separator[data-location="true"]) { display: none; }
+  .workspace-subject, .workspace-location { flex: 1 1 auto; min-inline-size: 0; font-size: 13px; max-inline-size: none; }
   .workspace-nav { gap: 3px; }
   .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) { padding: 0 6px; font-size: 12.5px; }
   .workspace-crew { padding: 0 7px; font-size: 12.5px; gap: 5px; }

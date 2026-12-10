@@ -3,7 +3,7 @@
 import React from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
-import { Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink } from "../../ui";
+import { Badge, Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink } from "../../ui";
 import {
   earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
 } from "./verification-model";
@@ -66,10 +66,12 @@ export function VerificationEvidencePanel({
           </p>
         );
       })()}
-      <div className="verification-evidence-summary">
-        {matchesPageHeader ? null : <h2>{verificationHeading(result)}</h2>}
-        <p className="overview-status">Check started {verificationTime(result.accepted_at)}</p>
-      </div>
+      {!matchesPageHeader || history.runs.length < 2 ? (
+        <div className="verification-evidence-summary">
+          {matchesPageHeader ? null : <h2>{verificationHeading(result)}</h2>}
+          {history.runs.length < 2 ? <p className="overview-status">Check started {verificationTime(result.accepted_at)}</p> : null}
+        </div>
+      ) : null}
       {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
       <VerificationGroups result={result} onNavigate={onNavigate} />
       <VerificationRecord result={result} />
@@ -106,33 +108,93 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
       </Ledger>
     );
   }
+  const titleCounts = new Map<string, number>();
+  for (const group of groups) {
+    titleCounts.set(group.title, (titleCounts.get(group.title) ?? 0) + 1);
+  }
+  const distinctStories = new Set(groups.map((group) => group.story).filter((story): story is string => story !== undefined && story !== ""));
+  const showStoryOnGroup = distinctStories.size > 1;
   return <div className="verification-groups" data-preview={preview} data-passed={preview && !failure}>
-    {groups.map((group) => <section key={group.key} className="verification-group">
-      <h3>{group.address === undefined ? group.title : <WorkspaceLink address={group.address} onNavigate={onNavigate}>
-        {group.title}
-      </WorkspaceLink>}</h3>
-      {result.agreements.length < 2 || group.changes.length === 0 ? null :
-        <p>{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
-      <ul className="evidence-cases">
-        {group.scenarios.map(({ scenario, explanation }) => {
-          const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
-          const reason = scenario.error ?? problems[0];
-          const resultText = reason !== undefined ? reason : scenario.outcome === "passed" ? explanation
-            : explanation === undefined ? undefined : `Test covers: ${explanation}`;
-          return <li key={scenario.id} data-outcome={scenario.outcome}>
-            <Icon name={scenario.outcome === "passed" ? "check" : scenario.outcome === "failed" ? "warn" : "info"} />
-            <span className="highbay-visually-hidden">{scenarioOutcome(scenario)}</span>
-            <div>
-              <p>{resultText ?? <code>{scenario.id}</code>}</p>
-              {preview || resultText === undefined ? null : <small>{scenario.id}</small>}
-              {preview || reason === undefined || explanation === undefined ? null : <p>Test covers: {explanation}</p>}
+    {groups.map((group) => {
+      const single = group.scenarios.length === 1 ? group.scenarios[0] : undefined;
+      const showStory = group.story !== undefined && group.story !== "" &&
+        (showStoryOnGroup || (titleCounts.get(group.title) ?? 0) > 1);
+      if (single !== undefined) {
+        const { scenario, explanation } = single;
+        const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
+        const reason = scenario.error ?? problems[0];
+        const detail = reason !== undefined ? reason : explanation;
+        return <section key={group.key} className="verification-group" data-outcome={scenario.outcome}>
+          <div className="evidence-case-row">
+            <span className="evidence-case-icon" data-outcome={scenario.outcome} aria-hidden="true">
+              <Icon name={scenario.outcome === "passed" ? "check" : scenario.outcome === "failed" ? "close" : "info"} />
+            </span>
+            <div className="evidence-case-copy">
+              <div className="evidence-case-line">
+                <div className="evidence-group-head">
+                  <h3>{group.address === undefined ? group.title : <WorkspaceLink address={group.address} onNavigate={onNavigate}>
+                    {group.title}
+                  </WorkspaceLink>}</h3>
+                  {showStory ? <span className="evidence-group-story">{group.story}</span> : null}
+                </div>
+                {preview ? null : (
+                  <span className="evidence-case-meta">
+                    <code className="evidence-case-id">{scenario.id}</code>
+                    <Badge variant={scenario.outcome === "passed" ? "success" : scenario.outcome === "failed" ? "destructive" : "outline"}>
+                      {scenarioOutcome(scenario)}
+                    </Badge>
+                  </span>
+                )}
+              </div>
+              {result.agreements.length < 2 || group.changes.length === 0 ? null :
+                <p className="evidence-case-detail">{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
+              {detail === undefined ? null : <p className="evidence-case-detail">{detail}</p>}
+              {preview || reason === undefined || explanation === undefined ? null :
+                <p className="evidence-case-detail">Test covers: {explanation}</p>}
               {preview ? null : problems.filter((problem) => problem !== reason).map((problem, index) =>
-                <p key={index}>{problem}</p>)}
+                <p key={index} className="evidence-case-detail">{problem}</p>)}
             </div>
-          </li>;
-        })}
-      </ul>
-    </section>)}
+          </div>
+        </section>;
+      }
+      return <section key={group.key} className="verification-group">
+        <div className="evidence-group-head">
+          <h3>{group.address === undefined ? group.title : <WorkspaceLink address={group.address} onNavigate={onNavigate}>
+            {group.title}
+          </WorkspaceLink>}</h3>
+          {showStory ? <span className="evidence-group-story">{group.story}</span> : null}
+        </div>
+        {result.agreements.length < 2 || group.changes.length === 0 ? null :
+          <p>{group.changes.map((agreement) => agreement.summary).join(" · ")}</p>}
+        <ul className="evidence-cases">
+          {group.scenarios.map(({ scenario, explanation }) => {
+            const problems = scenario.checks?.filter((check) => !check.passed).map((check) => check.diagnostic ?? check.name) ?? [];
+            const reason = scenario.error ?? problems[0];
+            const detail = reason !== undefined ? reason : explanation;
+            return <li key={scenario.id} data-outcome={scenario.outcome}>
+              <Icon name={scenario.outcome === "passed" ? "check" : scenario.outcome === "failed" ? "close" : "info"} />
+              <span className="highbay-visually-hidden">{scenarioOutcome(scenario)}</span>
+              <div className="evidence-case-copy">
+                <div className="evidence-case-line">
+                  <p>{detail ?? <code className="evidence-case-id">{scenario.id}</code>}</p>
+                  {preview ? null : (
+                    <span className="evidence-case-meta">
+                      {detail === undefined ? null : <code className="evidence-case-id">{scenario.id}</code>}
+                      <Badge variant={scenario.outcome === "passed" ? "success" : scenario.outcome === "failed" ? "destructive" : "outline"}>
+                        {scenarioOutcome(scenario)}
+                      </Badge>
+                    </span>
+                  )}
+                </div>
+                {preview || reason === undefined || explanation === undefined ? null : <p className="evidence-case-detail">Test covers: {explanation}</p>}
+                {preview ? null : problems.filter((problem) => problem !== reason).map((problem, index) =>
+                  <p key={index} className="evidence-case-detail">{problem}</p>)}
+              </div>
+            </li>;
+          })}
+        </ul>
+      </section>;
+    })}
   </div>;
 }
 
