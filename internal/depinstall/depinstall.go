@@ -79,7 +79,7 @@ type (
 const (
 	// The minima describe the published versions whose CLI and API Highbay uses.
 	herdrMinimum  = "v0.1.22"
-	chorusMinimum = "v1.2.0"
+	chorusMinimum = "v1.8.0"
 	goMinimum     = "go1.27.3"
 
 	// The published manifests and archives are small enough to check locally.

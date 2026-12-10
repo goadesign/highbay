@@ -63,6 +63,7 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 			labelProject: record.ID, labelRole: want.role, labelManaged: "true",
 			labelLaunchClient: want.client, labelLaunchSkipPermissions: "false",
 			"chorus.project": record.Directory, "chorus.swarm": record.Team, "chorus.role": want.role, "chorus.handle": handle,
+			"chorus.assigned-identity": "true",
 		}, run.Labels)
 		assert.Equal(t, []string{want.program, "--", roleFirstMessage(teamRole{Role: want.role, Handle: handle, Folder: want.folder}, record.Team)}, run.Argv)
 		assert.Equal(t, &hc.Size{Cols: 100, Rows: 32}, run.Size)
@@ -464,6 +465,7 @@ func TestAttachGuide(t *testing.T) {
 			assert.Equal(t, map[string]string{
 				labelProject: record.ID, labelRole: "guide",
 				"chorus.project": record.Directory, "chorus.swarm": record.Team, "chorus.role": "guide", "chorus.handle": handle,
+				labelAssignedChorusIdentity: "true",
 			}, labeled.Labels, "an attached terminal is the user's: it is not marked as Highbay's")
 		})
 	}
@@ -472,7 +474,9 @@ func TestAttachGuide(t *testing.T) {
 		server, fakes := teamServer(t)
 		record, _ := server.currentTeam()
 		fakes.core.add(hc.Terminal{Address: "managed", State: hc.StateLive, Labels: map[string]string{labelProject: record.ID, labelRole: "guide", labelManaged: "true"}})
-		fakes.core.add(hc.Terminal{Address: "before", State: hc.StateLive, Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}})
+		fakes.core.add(hc.Terminal{Address: "before", State: hc.StateLive, Labels: map[string]string{
+			labelProject: record.ID, labelRole: "guide", labelAssignedChorusIdentity: "true",
+		}})
 		fakes.core.add(hc.Terminal{Address: "t7", State: hc.StateLive, Cwd: record.Directory})
 		id := "t7"
 		result, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &id})

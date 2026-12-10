@@ -64,6 +64,7 @@ type (
 		TotalSteps        int                  `json:"total_steps"`
 		WakeLog           []uxWakeObservation  `json:"wake_log"`
 		ReplyAction       *uxReplyAction       `json:"reply_action,omitempty"`
+		ReplacementReply  *uxReplyAction       `json:"replacement_reply,omitempty"`
 		DraftPreservation *uxDraftPreservation `json:"draft_preservation,omitempty"`
 		ValidateAction    *uxValidateAction    `json:"validate_action,omitempty"`
 		Steps             []uxStepReport       `json:"steps"`
@@ -432,6 +433,9 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			case "identity-wake-spoof":
 				require.NotNil(t, sc.ReplyAction)
 				assert.True(t, sc.ReplyAction.Sent, "Architect question reply must be sent via the UI")
+				require.NotNil(t, sc.ReplacementReply)
+				assert.Equal(t, "needs_you", sc.ReplacementReply.Opened)
+				assert.True(t, sc.ReplacementReply.Sent, "the restarted Architect receives a reply to its own question")
 			case "verify-repair-recovery":
 				require.NotNil(t, sc.ValidateAction)
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")

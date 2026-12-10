@@ -18,6 +18,10 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// labelAssignedChorusIdentity tells Chorus to require the role's assigned
+// swarm and handle on claims from the terminal.
+const labelAssignedChorusIdentity = "chorus.assigned-identity"
+
 // StartAgents starts the agents that are missing: the guide when the caller
 // names a choice for it, and each worker role that has work on the open
 // build. It never replaces a running agent: a guide choice for a running
@@ -336,12 +340,13 @@ func matchesWorkerTerminal(terminal hc.Terminal, role teamRole) bool {
 // agent present and wake it at a turn boundary.
 func roleLabels(record Record, role teamRole) map[string]string {
 	return map[string]string{
-		labelProject:     record.ID,
-		labelRole:        role.Role,
-		"chorus.project": record.Directory,
-		"chorus.swarm":   record.Team,
-		"chorus.role":    role.Role,
-		"chorus.handle":  role.Handle,
+		labelProject:                record.ID,
+		labelRole:                   role.Role,
+		"chorus.project":            record.Directory,
+		"chorus.swarm":              record.Team,
+		"chorus.role":               role.Role,
+		"chorus.handle":             role.Handle,
+		labelAssignedChorusIdentity: "true",
 	}
 }
 
@@ -350,6 +355,7 @@ func roleLabels(record Record, role teamRole) map[string]string {
 func clearedRoleLabels() map[string]string {
 	return map[string]string{
 		labelProject: "", labelRole: "", "chorus.project": "", "chorus.swarm": "", "chorus.role": "", "chorus.handle": "",
+		labelAssignedChorusIdentity: "",
 	}
 }
 
