@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 
 	mcphighbay "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/google/uuid"
@@ -27,6 +28,9 @@ import (
 // and path set to call the "mcp_highbay" service "server/discover" endpoint
 func (c *Client) BuildServerDiscoverRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ServerDiscoverMcpHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("mcp_highbay", "server/discover", u.String(), err)
@@ -128,6 +132,9 @@ func DecodeServerDiscoverResponse(decoder func(*http.Response) goahttp.Decoder, 
 // path set to call the "mcp_highbay" service "tools/list" endpoint
 func (c *Client) BuildToolsListRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToolsListMcpHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("mcp_highbay", "tools/list", u.String(), err)
@@ -256,6 +263,9 @@ func DecodeToolsListResponse(decoder func(*http.Response) goahttp.Decoder, resto
 // path set to call the "mcp_highbay" service "tools/call" endpoint
 func (c *Client) BuildToolsCallRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToolsCallMcpHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("mcp_highbay", "tools/call", u.String(), err)
@@ -452,6 +462,9 @@ func DecodeToolsCallResponse(decoder func(*http.Response) goahttp.Decoder, resto
 // path set to call the "mcp_highbay" service "resources/list" endpoint
 func (c *Client) BuildResourcesListRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ResourcesListMcpHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("mcp_highbay", "resources/list", u.String(), err)
@@ -580,6 +593,9 @@ func DecodeResourcesListResponse(decoder func(*http.Response) goahttp.Decoder, r
 // path set to call the "mcp_highbay" service "resources/read" endpoint
 func (c *Client) BuildResourcesReadRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ResourcesReadMcpHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("mcp_highbay", "resources/read", u.String(), err)
@@ -770,6 +786,9 @@ func DecodeResourcesReadResponse(decoder func(*http.Response) goahttp.Decoder, r
 // "resources/templates/list" endpoint
 func (c *Client) BuildResourcesTemplatesListRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ResourcesTemplatesListMcpHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("mcp_highbay", "resources/templates/list", u.String(), err)

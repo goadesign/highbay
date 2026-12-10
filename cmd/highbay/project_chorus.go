@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -18,9 +19,19 @@ import (
 
 	genchorusclient "github.com/goadesign/chorus/gen/http/view/client"
 	genchorus "github.com/goadesign/chorus/gen/view"
+	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/goadesign/highbay/internal/project"
 	goahttp "goa.design/goa/v3/http"
+	"golang.org/x/mod/semver"
 )
+
+// chorusStatus describes the origin and version of the running server.
+type chorusStatus struct {
+	// BaseURL is the HTTP origin shared by Chorus's view and MCP endpoints.
+	BaseURL string `json:"base_url"`
+	// ServerVersion comes from the actual daemon's health check.
+	ServerVersion string `json:"version"`
+}
 
 // chorusRequestTimeout bounds one request to Chorus. Reading the swarm waits
 // up to 60 seconds for a change, so the bound leaves room after that wait.
@@ -34,27 +45,38 @@ func chorusClient(host string) *genchorus.Client {
 		Transport:     &http.Transport{Proxy: nil},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
-	client := genchorusclient.NewClient("http", host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-	return genchorus.NewClient(client.Swarms(), client.View(), client.PostMessage())
+	client := genchorusclient.NewClient(
+		"http", host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil,
+	)
+	return &genchorus.Client{
+		SwarmsEndpoint:      client.Swarms(),
+		ViewEndpoint:        client.View(),
+		PostMessageEndpoint: client.PostMessage(),
+	}
 }
 
 // parseChorusStatusHost decodes the JSON output of `chorus status -json` and
 // validates its HTTP loopback/local origin, returning host:port.
 func parseChorusStatusHost(raw []byte) (string, error) {
-	var status struct {
-		// BaseURL is the HTTP origin returned by chorus status -json.
-		BaseURL string `json:"base_url"`
+	status, err := decodeChorusStatus(raw)
+	if err != nil {
+		return "", err
 	}
+	return parseChorusOriginHost(status.BaseURL)
+}
+
+// decodeChorusStatus reads the known fields of one machine-readable status.
+func decodeChorusStatus(raw []byte) (chorusStatus, error) {
+	var status chorusStatus
 	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&status); err != nil {
-		return "", errors.New("Chorus returned invalid managed-address JSON")
+		return chorusStatus{}, errors.New("Chorus returned invalid managed-address JSON")
 	}
 	var trailing any
 	if err := decoder.Decode(&trailing); err != io.EOF {
-		return "", errors.New("Chorus returned trailing managed-address data")
+		return chorusStatus{}, errors.New("Chorus returned trailing managed-address data")
 	}
-	return parseChorusOriginHost(status.BaseURL)
+	return status, nil
 }
 
 // parseChorusOriginHost validates an `http://host:port` origin reported by
@@ -83,9 +105,17 @@ func (c teamCommands) connectChorus(ctx context.Context) (project.TeamChorus, er
 			return nil, errors.New("Chorus managed address is unavailable")
 		}
 	}
-	host, err := parseChorusStatusHost(raw)
+	status, err := decodeChorusStatus(raw)
 	if err != nil {
 		return nil, err
+	}
+	host, err := parseChorusOriginHost(status.BaseURL)
+	if err != nil {
+		return nil, err
+	}
+	version := "v" + strings.TrimPrefix(status.ServerVersion, "v")
+	if semver.Compare(version, depinstall.ChorusMinimum) < 0 {
+		return nil, fmt.Errorf("Highbay needs Chorus %s or later. Run highbay up, then try again", depinstall.ChorusMinimum)
 	}
 	return chorusClient(host), nil
 }

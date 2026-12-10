@@ -58,7 +58,7 @@ an operation, who may call it, what it returns and how it refuses.
 | **Go 1.27.3 or later** | `highbay` is a Go program, and the project's checks use Go. Highbay runs Goa with each module's own versions, so no `goa` binary is needed. | [go.dev/dl](https://go.dev/dl/) |
 | **Highbay** | The `highbay` command. | [Install](../README.md#install) lists Homebrew, npm, shell, and Go installation. |
 | **Herdr Core 0.1.22 or later** (`hc`) | Runs the agents' interactive terminals. | `highbay up` verifies and installs it if needed. |
-| **Chorus 1.2.0 or later** | Carries project messages and handles the guarded wake for an agent's terminal. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
+| **Chorus 1.8.0 or later** | Carries project messages and keeps an agent's Chorus handle when Highbay replaces its terminal. | Installed by Homebrew or npm with Highbay. `highbay up` installs it if needed. |
 | **A coding agent** | The Architect helps you design a change. One installed agent family can fill every role; when another family is installed, Highbay prefers it for the Skeptic (other than the Architect's) and for the Tester (other than the Builder's). | Run `highbay up` to register Highbay with installed clients. |
 | **Git 2.45 or newer**, with a name and address | Startup requires support for `--no-lazy-fetch`, so Highbay's Git reads do not download missing objects. Every build needs the project in a Git repository with a first commit and a Git name and address, with or without stored verification settings, and so does verification, which needs the build. Without stored verification settings, live targets need the repository too. Highbay records accepted tests, and any uncommitted files a working copy holds when it joins a new build, as commits under your Git identity. | Install Git 2.45 or newer on `PATH`; `git config --global user.name …` and `user.email …` configure its identity. |
 | **Docker** (Docker Desktop, or another local engine on a `unix://` socket) | `check_project` and `update_dependencies` run Go in Linux containers. The first check pulls `golang:1.27.3`. | [docker.com](https://www.docker.com/) |
@@ -3623,6 +3623,10 @@ Chorus and opens live terminals through the project server. An external coding
 session may attach as the Architect (`guide`) and take terminal input in its
 own client.
 
+When the Architect restarts in a Highbay terminal, its replacement joins
+Chorus under the same handle. The conversation keeps its history, and replies
+waiting for the Architect are available to the new session.
+
 Chorus-connected sessions keep `chorus watch <handle> -wait 24h </dev/null`
 armed across turns. Claude Code runs the watch in the background and can finish
 its turn. Codex can wait inside an open turn using `write_stdin`, so Herdr Core
@@ -4261,12 +4265,12 @@ matching versions in the profiles and refresh their checksums. For example,
 with the root requirements currently in this repository, run:
 
 ```sh
-GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 </dev/null
-GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.91.0 </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.91.0 </dev/null
+GOWORK=off go -C internal/project/testdata/story-fixture mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.37.0 </dev/null
+GOWORK=off go -C internal/project/testdata/story-evaluator mod edit -require=github.com/goadesign/highbay/story@v0.0.0-20261206235228-f92b7124876d -require=goa.design/goa/v3@v3.37.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod edit -require=goa.design/goa/v3@v3.37.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
 GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
 GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
-GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.36.1-0.20261127003656-164e9345c403 -require=goa.design/goa-ai@v0.91.0 </dev/null
+GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod edit -require=goa.design/goa/v3@v3.37.0 -require=goa.design/goa-ai@v0.91.0 </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
 GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
 ```

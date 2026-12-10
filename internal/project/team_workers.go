@@ -18,6 +18,10 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
+// labelAssignedChorusIdentity tells Chorus to require the role's assigned
+// swarm and handle on claims from the terminal.
+const labelAssignedChorusIdentity = "chorus.assigned-identity"
+
 // StartAgents starts the agents that are missing: the guide when the caller
 // names a choice for it, and each worker role that has work on the open
 // build. It never replaces a running agent: a guide choice for a running
@@ -345,12 +349,19 @@ func roleLabels(record Record, role teamRole) map[string]string {
 	}
 }
 
-// clearedRoleLabels removes every label roleLabels sets: herdr-core deletes a
-// label that is set to the empty string.
-func clearedRoleLabels() map[string]string {
-	return map[string]string{
-		labelProject: "", labelRole: "", "chorus.project": "", "chorus.swarm": "", "chorus.role": "", "chorus.handle": "",
+// clearedRoleLabels releases the attachment. If the terminal still carries
+// this role's Chorus assignment, clear those labels too. An attached terminal
+// can carry its own Chorus identity independently of Highbay.
+func clearedRoleLabels(record Record, role teamRole, terminal hc.Terminal) map[string]string {
+	labels := map[string]string{labelProject: "", labelRole: ""}
+	if terminal.Labels["chorus.swarm"] == record.Team && terminal.Labels["chorus.handle"] == role.Handle &&
+		terminal.Labels[labelAssignedChorusIdentity] != "true" {
+		labels["chorus.project"] = ""
+		labels["chorus.swarm"] = ""
+		labels["chorus.role"] = ""
+		labels["chorus.handle"] = ""
 	}
+	return labels
 }
 
 // guideAlreadyRunning preserves the running guide session.
@@ -551,7 +562,7 @@ func (s *Server) startRole(
 	if err := s.checkRoleFolder(ctx, role); err != nil {
 		return err
 	}
-	if err := s.replaceWorkerTerminals(ctx, client, role, ""); err != nil {
+	if err := s.replaceWorkerTerminals(ctx, client, record, role, ""); err != nil {
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
 	return s.runRole(ctx, client, record, role, launch)
@@ -583,6 +594,7 @@ func (s *Server) runRole(
 	}
 	labels := roleLabels(record, role)
 	labels[labelManaged] = "true"
+	labels[labelAssignedChorusIdentity] = "true"
 	labels[labelLaunchClient] = choice.Client
 	labels[labelLaunchSkipPermissions] = strconv.FormatBool(choice.Yolo)
 	if choice.Model != nil {
@@ -696,17 +708,11 @@ func (s *Server) listWorkerTerminals(
 	return matched, nil
 }
 
-// replaceRoleTerminals makes the terminal at keep the only one that stands
-// for a singleton role, or none when keep is empty.
-func (s *Server) replaceRoleTerminals(ctx context.Context, client TeamTerminals, role, keep string) error {
-	return s.replaceWorkerTerminals(ctx, client, teamRole{Role: role}, keep)
-}
-
 // replaceWorkerTerminals makes the terminal at keep the only one that stands
 // for role (scoped by chorus.handle for Builder slots), ending managed
 // terminals and clearing labels on user-attached terminals.
 func (s *Server) replaceWorkerTerminals(
-	ctx context.Context, client TeamTerminals, role teamRole, keep string,
+	ctx context.Context, client TeamTerminals, record Record, role teamRole, keep string,
 ) error {
 	terminals, err := s.listWorkerTerminals(ctx, client, role)
 	if err != nil {
@@ -720,7 +726,8 @@ func (s *Server) replaceWorkerTerminals(
 				return err
 			}
 		default:
-			if _, err := client.Label(ctx, terminal.Address, clearedRoleLabels()); err != nil && !errors.Is(err, hc.ErrNotFound) {
+			labels := clearedRoleLabels(record, role, terminal)
+			if _, err := client.Label(ctx, terminal.Address, labels); err != nil && !errors.Is(err, hc.ErrNotFound) {
 				return err
 			}
 		}

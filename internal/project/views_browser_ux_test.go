@@ -64,6 +64,8 @@ type (
 		TotalSteps        int                  `json:"total_steps"`
 		WakeLog           []uxWakeObservation  `json:"wake_log"`
 		ReplyAction       *uxReplyAction       `json:"reply_action,omitempty"`
+		ReplacementReply  *uxReplyAction       `json:"replacement_reply,omitempty"`
+		LookalikeSender   string               `json:"lookalike_sender,omitempty"`
 		DraftPreservation *uxDraftPreservation `json:"draft_preservation,omitempty"`
 		ValidateAction    *uxValidateAction    `json:"validate_action,omitempty"`
 		Steps             []uxStepReport       `json:"steps"`
@@ -80,9 +82,10 @@ type (
 		Seq       int    `json:"seq,omitempty"`
 	}
 
-	// uxReplyAction records whether the browser answered the Architect via Needs you.
+	// uxReplyAction records the displayed sender and whether the browser sent a reply.
 	uxReplyAction struct {
 		Opened string `json:"opened"`
+		Sender string `json:"sender"`
 		Sent   bool   `json:"sent"`
 	}
 
@@ -431,7 +434,13 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.False(t, between.ChecklistVanished)
 			case "identity-wake-spoof":
 				require.NotNil(t, sc.ReplyAction)
+				assert.Equal(t, "Architect", sc.ReplyAction.Sender, "the original Architect's channel label")
 				assert.True(t, sc.ReplyAction.Sent, "Architect question reply must be sent via the UI")
+				require.NotNil(t, sc.ReplacementReply)
+				assert.Equal(t, "needs_you", sc.ReplacementReply.Opened)
+				assert.Equal(t, "Architect", sc.ReplacementReply.Sender, "the restarted Architect's channel label")
+				assert.True(t, sc.ReplacementReply.Sent, "the restarted Architect receives a reply to its own question")
+				assert.Regexp(t, `^@[^\s]+$`, sc.LookalikeSender, "an unassigned peer keeps its own channel label")
 			case "verify-repair-recovery":
 				require.NotNil(t, sc.ValidateAction)
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")

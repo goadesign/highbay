@@ -78,9 +78,11 @@ type (
 
 const (
 	// The minima describe the published versions whose CLI and API Highbay uses.
-	herdrMinimum  = "v0.1.22"
-	chorusMinimum = "v1.2.0"
-	goMinimum     = "go1.27.3"
+	herdrMinimum = "v0.1.22"
+	goMinimum    = "go1.27.3"
+	// ChorusMinimum is the first Chorus version that preserves an assigned
+	// identity when Highbay replaces the terminal holding it.
+	ChorusMinimum = "v1.8.0"
 
 	// The published manifests and archives are small enough to check locally.
 	maxMetadata = 1 << 20
@@ -98,7 +100,7 @@ const (
 
 var (
 	herdrRequirement  = requirement{name: "hc", minimum: herdrMinimum}
-	chorusRequirement = requirement{name: "chorus", minimum: chorusMinimum, formula: "goadesign/tap/chorus"}
+	chorusRequirement = requirement{name: "chorus", minimum: ChorusMinimum, formula: "goadesign/tap/chorus"}
 )
 
 // Ensure checks Go, Git, Docker, Herdr Core, and Chorus. It installs a missing
@@ -319,7 +321,7 @@ func (i installer) ensure(ctx context.Context, opts Options) (Tools, error) {
 		missing = append(missing, "hc "+herdrMinimum+" or later")
 	}
 	if chorus == "" {
-		missing = append(missing, "chorus "+chorusMinimum+" or later")
+		missing = append(missing, "chorus "+ChorusMinimum+" or later")
 	}
 	if len(missing) == 0 {
 		return Tools{HC: hc, Chorus: chorus}, nil

@@ -37,6 +37,7 @@ var scenarios = map[string][]step{
 		{name: "question-posted", run: postArchitectQuestion},
 		{name: "answer-observed", run: observeAnswer},
 		{name: "architect-replaced", run: replaceArchitect},
+		{name: "replacement-answer-observed", run: observeAnswer},
 		{name: "lookalike-posted", run: postLookalike},
 	},
 	"design-scale-reading": {
@@ -62,18 +63,19 @@ func startArchitect(ctx context.Context, ws *workspace) error {
 // registered Architect and waits until Highbay's browser read includes it.
 func postArchitectQuestion(ctx context.Context, ws *workspace) error {
 	const question = "@You Should reservations expire at closing time or after 24 hours?"
-	if err := ws.postAndObserve(ctx, ws.guideHandle, question); err != nil {
+	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, question, true); err != nil {
 		return err
 	}
 	ws.run.summary = "Open Needs you, then reply to the Architect in Project channel."
 	return nil
 }
 
-// observeAnswer advances only after a reply by the browser leaves Highbay.
+// observeAnswer waits for the Architect to read the browser's reply to the current question.
 func observeAnswer(ctx context.Context, ws *workspace) error {
 	var replySeq int
 	for _, observation := range ws.team.Observations() {
-		if observation.Kind == "user_reply" && observation.Recipient == ws.guideHandle && observation.Seq > replySeq {
+		if observation.Kind == "user_reply" && observation.Recipient == ws.guideHandle &&
+			observation.ReplyTo == ws.guideQuestion && observation.Seq > replySeq {
 			replySeq = observation.Seq
 		}
 	}
@@ -96,28 +98,31 @@ func observeAnswer(ctx context.Context, ws *workspace) error {
 	})
 }
 
-// replaceArchitect drives the real restart. Chorus keeps the launcher's
-// terminal label even if the replacement session picks a different handle.
+// replaceArchitect drives the real restart and uses the replacement's assigned
+// handle to ask its own channel question.
 func replaceArchitect(ctx context.Context, ws *workspace) error {
+	previous, ok := ws.team.Terminal(ws.guideHandle)
+	if !ok {
+		return fmt.Errorf("the original Architect terminal was missing before restart")
+	}
 	if _, err := ws.user.RestartTeamRole()(ctx, &genhighbay.RestartTeamRolePayload{Role: "guide"}); err != nil {
 		return err
 	}
-	_, ok := ws.team.Terminal(ws.guideHandle)
-	if !ok {
-		return fmt.Errorf("the replacement Architect terminal was not started")
+	terminal, ok := ws.team.Terminal(ws.guideHandle)
+	if !ok || terminal.Address == previous.Address || terminal.Labels["chorus.assigned-identity"] != "true" {
+		return fmt.Errorf("the replacement Architect terminal needs its assigned Chorus identity")
 	}
-	replacement := ws.guideHandle + "-2"
-	if err := ws.postAndObserve(ctx, replacement, "@You Should the reminder name the branch library?"); err != nil {
+	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, "@You Should the reminder name the branch library?", true); err != nil {
 		return err
 	}
-	ws.run.summary = "The replacement session posted a second question with its new handle."
+	ws.run.summary = "The restarted Architect's question appears in Needs you."
 	return nil
 }
 
 // postLookalike adds a separate participant's message without minting a role.
 func postLookalike(ctx context.Context, ws *workspace) error {
 	lookalike := ws.guideHandle + "-3"
-	if err := ws.postAndObserve(ctx, lookalike, "@You Is this separate participant visible?"); err != nil {
+	if err := ws.postAndObserveQuestion(ctx, lookalike, "@You Is this separate participant visible?", false); err != nil {
 		return err
 	}
 	ws.run.summary = "Project channel contains a separate participant's question."
@@ -149,18 +154,47 @@ func evaluateDesign(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
-// postAndObserve proves that a new post reached the browser's owner snapshot.
-func (ws *workspace) postAndObserve(ctx context.Context, sender, message string) error {
-	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+// postAndObserveQuestion reads the delivered channel entry and checks whether
+// that exact entry also appears as a request in Needs you.
+func (ws *workspace) postAndObserveQuestion(ctx context.Context, sender, message string, needsYou bool) error {
+	view, post, err := ws.postAndObserve(ctx, sender, message)
 	if err != nil {
 		return err
 	}
-	ws.team.AgentMessage(view.Team.Channel, sender, message)
-	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
-		return slices.ContainsFunc(view.Team.RecentMessages, func(post *genhighbay.TeamMessage) bool {
-			return post.Sender == sender && post.Text == message
-		})
+	waiting := slices.ContainsFunc(view.Waiting, func(request *genhighbay.WorkspaceAttention) bool {
+		agent, ok := request.Request.AsAgent()
+		return ok && textOrEmpty(agent.MessageID) == post.ID
 	})
+	if waiting != needsYou {
+		return fmt.Errorf("expected question in Needs you = %t, got %t", needsYou, waiting)
+	}
+	if needsYou {
+		ws.guideQuestion = post.Seq
+	}
+	return nil
+}
+
+// postAndObserve returns the first workspace snapshot that includes the new post.
+func (ws *workspace) postAndObserve(
+	ctx context.Context, sender, message string,
+) (*genhighbay.WorkspaceOverview, *genhighbay.TeamMessage, error) {
+	current, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return nil, nil, err
+	}
+	ws.team.AgentMessage(current.Team.Channel, sender, message)
+	var snapshot *genhighbay.WorkspaceOverview
+	var delivered *genhighbay.TeamMessage
+	err = ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		for _, post := range view.Team.RecentMessages {
+			if post.Sender == sender && post.Text == message {
+				snapshot, delivered = view, post
+				return true
+			}
+		}
+		return false
+	})
+	return snapshot, delivered, err
 }
 
 // awaitWorkspace uses the normal versioned subscription to wait for an

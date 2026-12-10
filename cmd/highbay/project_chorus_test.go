@@ -12,11 +12,15 @@ import (
 
 	genchorusserver "github.com/goadesign/chorus/gen/http/view/server"
 	genchorus "github.com/goadesign/chorus/gen/view"
+	"github.com/goadesign/highbay/internal/depinstall"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
 	goa "goa.design/goa/v3/pkg"
 )
+
+// chorusVersionedStatus models an installed CLI reporting its running daemon.
+const chorusVersionedStatus = `{"base_url":"http://localhost:9550","version":"` + depinstall.ChorusMinimum + `","future_field":true}`
 
 // TestChorusManagedAddressRefusals keeps malformed output and command failures
 // from becoming a client.
@@ -29,7 +33,6 @@ func TestChorusManagedAddressRefusals(t *testing.T) {
 		{name: "invalid JSON", raw: "private invalid reply"},
 		{name: "null", raw: "null"},
 		{name: "missing origin", raw: `{}`},
-		{name: "unknown field", raw: `{"base_url":"http://localhost:9550","private":"value"}`},
 		{name: "second value", raw: `{"base_url":"http://localhost:9550"} {}`},
 		{name: "invalid host", raw: `{"base_url":"http://["}`},
 		{name: "credential", raw: `{"base_url":"http://private:secret@localhost:9550"}`},
@@ -49,8 +52,28 @@ func TestChorusManagedAddressRefusals(t *testing.T) {
 	}
 }
 
+// TestChorusRejectsAnOldRunningServer checks the daemon version even when the
+// installed CLI supports machine-readable version output. Connecting cannot
+// restart a server that other local projects may be using.
+func TestChorusRejectsAnOldRunningServer(t *testing.T) {
+	for _, status := range []string{
+		`{"base_url":"http://localhost:9550","version":"1.7.1"}`,
+		`{"base_url":"http://localhost:9550","version":""}`,
+	} {
+		var calls [][]string
+		commands := teamCommands{run: func(_ context.Context, _ []string, _, _ string, args ...string) ([]byte, error) {
+			calls = append(calls, args)
+			return []byte(status), nil
+		}}
+		client, err := commands.connectChorus(t.Context())
+		require.ErrorContains(t, err, "Run highbay up, then try again")
+		assert.Nil(t, client)
+		assert.Equal(t, [][]string{{"status", "-json"}}, calls)
+	}
+}
+
 // TestChorusManagedAddressAutoStartsWhenStopped starts Chorus with
-// `CHORUS_NO_SETUP=1 chorus up` when the initial `status -json` fails so
+// `CHORUS_NO_SETUP=1 chorus up` when the initial status check fails so
 // `/highbay` recovers a stopped daemon without repeating one-time client setup.
 func TestChorusManagedAddressAutoStartsWhenStopped(t *testing.T) {
 	var seen [][]string
@@ -69,7 +92,7 @@ func TestChorusManagedAddressAutoStartsWhenStopped(t *testing.T) {
 			if !running {
 				return nil, assert.AnError
 			}
-			return []byte(`{"base_url":"http://localhost:9550"}`), nil
+			return []byte(chorusVersionedStatus), nil
 		},
 	}
 	connection, err := commands.connectChorus(t.Context())
@@ -122,7 +145,7 @@ func TestChorusAutoStartAndServerCompanionFallbackUseLocalBin(t *testing.T) {
 			if !running {
 				return nil, assert.AnError
 			}
-			return []byte(`{"base_url":"http://localhost:9550"}`), nil
+			return []byte(chorusVersionedStatus), nil
 		},
 	}
 	connection, err := commands.connectChorus(t.Context())
@@ -136,6 +159,8 @@ func TestChorusAutoStartAndServerCompanionFallbackUseLocalBin(t *testing.T) {
 
 // chorusService stands in for Chorus behind its own generated server.
 type chorusService struct {
+	// Service supplies the interface for routes outside this HTTP fixture.
+	genchorus.Service
 	// posted records the last message posted.
 	posted *genchorus.PostMessagePayload
 	// viewed records the last view request.
@@ -176,7 +201,12 @@ func (c *chorusService) PostMessage(_ context.Context, p *genchorus.PostMessageP
 func TestChorusClientSpeaksChorusContract(t *testing.T) {
 	service := &chorusService{}
 	mux := goahttp.NewMuxer()
-	genchorusserver.Mount(mux, genchorusserver.New(genchorus.NewEndpoints(service), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil, nil))
+	handlers := genchorusserver.New(
+		genchorus.NewEndpoints(service), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil, nil, nil, nil,
+	)
+	genchorusserver.MountSwarmsHandler(mux, handlers.Swarms)
+	genchorusserver.MountViewHandler(mux, handlers.View)
+	genchorusserver.MountPostMessageHandler(mux, handlers.PostMessage)
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	client := chorusClient(server.Listener.Addr().String())

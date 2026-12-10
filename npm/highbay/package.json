@@ -19,7 +19,7 @@
     "LICENSE"
   ],
   "dependencies": {
-    "@goadesign/chorus": "^1.2.0"
+    "@goadesign/chorus": "^1.8.0"
   },
   "os": [
     "darwin",

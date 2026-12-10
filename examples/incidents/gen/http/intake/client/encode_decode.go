@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 
 	intake "github.com/goadesign/highbay/examples/incidents/gen/intake"
 	goahttp "goa.design/goa/v3/http"
@@ -24,6 +25,9 @@ import (
 // path set to call the "intake" service "ingest_alert" endpoint
 func (c *Client) BuildIngestAlertRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: IngestAlertIntakePath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("intake", "ingest_alert", u.String(), err)
@@ -148,6 +152,10 @@ func (c *Client) BuildStreamTimelineRequest(ctx context.Context, v any) (*http.R
 
 	rawPath := fmt.Sprintf("/incidents/%v/events", url.PathEscape(fmt.Sprint(incidentID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StreamTimelineIntakePath(incidentID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("intake", "stream_timeline", u.String(), err)

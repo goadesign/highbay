@@ -39,6 +39,7 @@ type (
 		Kind      string `json:"kind"`
 		Recipient string `json:"recipient"`
 		Seq       int    `json:"seq,omitempty"`
+		ReplyTo   int    `json:"reply_to,omitempty"`
 	}
 )
 
@@ -201,7 +202,9 @@ func (t *Team) PostMessage(_ context.Context, p *genchorus.PostMessagePayload) (
 		t.wake = append(t.wake, Observation{Kind: "assignment_notice", Recipient: recipient, Seq: message.Seq})
 	case p.Kind == "human" && p.ReplyTo != nil && *p.ReplyTo > 0 && *p.ReplyTo < message.Seq:
 		replied := t.posts[p.To][*p.ReplyTo-1]
-		t.wake = append(t.wake, Observation{Kind: "user_reply", Recipient: replied.Sender, Seq: message.Seq})
+		t.wake = append(t.wake, Observation{
+			Kind: "user_reply", Recipient: replied.Sender, Seq: message.Seq, ReplyTo: *p.ReplyTo,
+		})
 	}
 	return &genchorus.PostMessageResult{Target: p.To, Message: message}, nil
 }

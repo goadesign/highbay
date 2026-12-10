@@ -47,10 +47,12 @@ type (
 		user        *genhighbayhttp.Client
 		guide       *genhighbayhttp.Client
 		guideHandle string
-		listener    net.Listener
-		cancel      context.CancelFunc
-		finished    chan error
-		run         scenarioRun
+		// guideQuestion is the exact channel entry a browser reply should address.
+		guideQuestion int
+		listener      net.Listener
+		cancel        context.CancelFunc
+		finished      chan error
+		run           scenarioRun
 	}
 
 	// requestAuth adds the same browser origin or agent credential as its real caller.

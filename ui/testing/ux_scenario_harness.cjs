@@ -819,7 +819,7 @@ async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix,
 // exerciseIdentityReply opens Needs you, clicks the Architect's waiting message
 // row to open Project channel, clicks Reply on the Architect's message, and
 // sends an answer through the real composer.
-async function exerciseIdentityReply(tab) {
+async function exerciseIdentityReply(tab, question, answer) {
   const opened = await evaluate(
     tab,
     `(() => {
@@ -865,20 +865,22 @@ async function exerciseIdentityReply(tab) {
     }
     await waitForPaint(tab);
   }
-  const clickedReply = await evaluate(
+  const sender = await evaluate(
     tab,
     `(() => {
-      const replyBtn =
-        document.querySelector("button[aria-label^='Reply to Architect']") ||
-        Array.from(document.querySelectorAll(".workspace-channel button")).find((n) =>
-          /^reply$/i.test((n.textContent || "").trim())
-        );
-      if (replyBtn) { replyBtn.click(); return true; }
-      return false;
+      const row = Array.from(document.querySelectorAll(".channel-line")).find((line) =>
+        line.querySelector(".channel-body")?.textContent.includes(${JSON.stringify(question)}) &&
+        line.querySelector("button[aria-label^='Reply to Architect']")
+      );
+      const replyBtn = row?.querySelector("button[aria-label^='Reply to Architect']");
+      if (!replyBtn) return "";
+      const sender = row.querySelector(".channel-from")?.textContent.trim();
+      replyBtn.click();
+      return sender || "";
     })()`
   );
-  if (!clickedReply) {
-    throw new Error("identity-wake-spoof: could not click Reply to Architect button");
+  if (!sender) {
+    throw new Error("identity-wake-spoof: could not read the sender and click Reply");
   }
   const replyingShown = await until(
     tab,
@@ -901,7 +903,7 @@ async function exerciseIdentityReply(tab) {
       if (!ta) return false;
       ta.focus();
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
-      setter.call(ta, "Expire reservations after 24 hours.");
+      setter.call(ta, ${JSON.stringify(answer)});
       ta.dispatchEvent(new Event("input", { bubbles: true }));
       return true;
     })()`
@@ -940,7 +942,7 @@ async function exerciseIdentityReply(tab) {
   if (cleared.timed_out) {
     throw new Error("identity-wake-spoof: composer did not clear after sending reply");
   }
-  return { opened, sent };
+  return { opened, sender, sent };
 }
 
 // visitFailedResult opens Review result during verification-failed, measures &
@@ -1730,6 +1732,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let prevWorkers = {};
   let sawFailureBeforePass = false;
   let replyAction = null;
+  let replacementReply = null;
+  let lookalikeSender = "";
   let draftPreservation = null;
   let validateAction = null;
 
@@ -1803,8 +1807,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
     if (scenarioName === "identity-wake-spoof" && state.step_name === "question-posted" && replyAction === null) {
-      replyAction = await exerciseIdentityReply(tab);
+      replyAction = await exerciseIdentityReply(tab, "Should reservations expire at closing time or after 24 hours?", "Expire reservations after 24 hours.");
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-user-reply`);
+    }
+    if (scenarioName === "identity-wake-spoof" && state.step_name === "architect-replaced" && replacementReply === null) {
+      replacementReply = await exerciseIdentityReply(tab, "Should the reminder name the branch library?", "Include the branch library in the reminder.");
+      await waitForRenderedVersion(tab, origin, `${scenarioName}/after-replacement-reply`);
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-failed") {
       extraViews.push(await visitFailedResult(tab, origin, captureDir, scenarioName, viewports, themes));
@@ -1847,6 +1855,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       (state.step_name === "architect-replaced" || state.step_name === "lookalike-posted")
     ) {
       await openProjectChannel(tab);
+    }
+    if (scenarioName === "identity-wake-spoof" && state.step_name === "lookalike-posted") {
+      lookalikeSender = await evaluate(tab, `Array.from(document.querySelectorAll(".channel-line")).find((line) =>
+        line.querySelector(".channel-body")?.textContent.includes("Is this separate participant visible?")
+      )?.querySelector(".channel-from")?.textContent.trim() ?? ""`);
     }
 
     // 5. Capture the immediate post-update frame at the primary viewport/theme.
@@ -1903,6 +1916,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     total_steps: stepsReport.length,
     wake_log: finalState.wake_log || [],
     reply_action: replyAction,
+    replacement_reply: replacementReply,
+    lookalike_sender: lookalikeSender,
     draft_preservation: draftPreservation,
     validate_action: validateAction,
     steps: stepsReport,

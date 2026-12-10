@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 	"strconv"
 
 	highbay "github.com/goadesign/highbay/gen/highbay"
@@ -25,6 +26,9 @@ import (
 // path set to call the "highbay" service "golden_path" endpoint
 func (c *Client) BuildGoldenPathRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GoldenPathHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "golden_path", u.String(), err)
@@ -102,6 +106,9 @@ func DecodeGoldenPathResponse(decoder func(*http.Response) goahttp.Decoder, rest
 // endpoint
 func (c *Client) BuildModelDiagramWritingRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ModelDiagramWritingHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "model_diagram_writing", u.String(), err)
@@ -178,6 +185,9 @@ func DecodeModelDiagramWritingResponse(decoder func(*http.Response) goahttp.Deco
 // path set to call the "highbay" service "propose_change" endpoint
 func (c *Client) BuildProposeChangeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ProposeChangeHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "propose_change", u.String(), err)
@@ -345,6 +355,9 @@ func DecodeProposeChangeResponse(decoder func(*http.Response) goahttp.Decoder, r
 // path set to call the "highbay" service "revise_change" endpoint
 func (c *Client) BuildReviseChangeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReviseChangeHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "revise_change", u.String(), err)
@@ -512,6 +525,9 @@ func DecodeReviseChangeResponse(decoder func(*http.Response) goahttp.Decoder, re
 // path set to call the "highbay" service "confirm_intent" endpoint
 func (c *Client) BuildConfirmIntentRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ConfirmIntentHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "confirm_intent", u.String(), err)
@@ -666,6 +682,10 @@ func (c *Client) BuildGetChangeRequest(ctx context.Context, v any) (*http.Reques
 
 	rawPath := fmt.Sprintf("/changes/%v", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetChangeHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_change", u.String(), err)
@@ -762,6 +782,9 @@ func DecodeGetChangeResponse(decoder func(*http.Response) goahttp.Decoder, resto
 // and path set to call the "highbay" service "decline_revision" endpoint
 func (c *Client) BuildDeclineRevisionRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DeclineRevisionHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "decline_revision", u.String(), err)
@@ -890,6 +913,9 @@ func DecodeDeclineRevisionResponse(decoder func(*http.Response) goahttp.Decoder,
 // endpoint
 func (c *Client) BuildPreviewArchitectureRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: PreviewArchitectureHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "preview_architecture", u.String(), err)
@@ -1032,6 +1058,9 @@ func DecodePreviewArchitectureResponse(decoder func(*http.Response) goahttp.Deco
 // path set to call the "highbay" service "draft_override" endpoint
 func (c *Client) BuildDraftOverrideRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DraftOverrideHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "draft_override", u.String(), err)
@@ -1239,6 +1268,9 @@ func DecodeDraftOverrideResponse(decoder func(*http.Response) goahttp.Decoder, r
 // and path set to call the "highbay" service "start_live_target" endpoint
 func (c *Client) BuildStartLiveTargetRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartLiveTargetHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "start_live_target", u.String(), err)
@@ -1451,6 +1483,9 @@ func DecodeStartLiveTargetResponse(decoder func(*http.Response) goahttp.Decoder,
 // and path set to call the "highbay" service "stop_live_target" endpoint
 func (c *Client) BuildStopLiveTargetRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StopLiveTargetHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("DELETE", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "stop_live_target", u.String(), err)
@@ -1577,6 +1612,9 @@ func DecodeStopLiveTargetResponse(decoder func(*http.Response) goahttp.Decoder, 
 // path set to call the "highbay" service "get_live_target" endpoint
 func (c *Client) BuildGetLiveTargetRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetLiveTargetHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_live_target", u.String(), err)
@@ -1670,6 +1708,10 @@ func (c *Client) BuildVerifyChangeRequest(ctx context.Context, v any) (*http.Req
 
 	rawPath := fmt.Sprintf("/changes/%v/verifications", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: VerifyChangeHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "verify_change", u.String(), err)
@@ -1954,6 +1996,10 @@ func (c *Client) BuildGetVerificationRequest(ctx context.Context, v any) (*http.
 
 	rawPath := fmt.Sprintf("/verifications/%v", url.PathEscape(fmt.Sprint(runID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetVerificationHighbayPath(runID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_verification", u.String(), err)
@@ -2077,6 +2123,10 @@ func (c *Client) BuildListVerificationsRequest(ctx context.Context, v any) (*htt
 
 	rawPath := fmt.Sprintf("/changes/%v/verifications", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListVerificationsHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "list_verifications", u.String(), err)
@@ -2188,6 +2238,9 @@ func DecodeListVerificationsResponse(decoder func(*http.Response) goahttp.Decode
 // path set to call the "highbay" service "approve_merge" endpoint
 func (c *Client) BuildApproveMergeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ApproveMergeHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "approve_merge", u.String(), err)
@@ -2400,6 +2453,9 @@ func DecodeApproveMergeResponse(decoder func(*http.Response) goahttp.Decoder, re
 // to call the "highbay" service "diff" endpoint
 func (c *Client) BuildDiffRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DiffHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "diff", u.String(), err)
@@ -2497,6 +2553,9 @@ func DecodeDiffResponse(decoder func(*http.Response) goahttp.Decoder, restoreBod
 // and path set to call the "highbay" service "configure_model" endpoint
 func (c *Client) BuildConfigureModelRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ConfigureModelHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "configure_model", u.String(), err)
@@ -2610,6 +2669,9 @@ func DecodeConfigureModelResponse(decoder func(*http.Response) goahttp.Decoder, 
 // endpoint
 func (c *Client) BuildGetModelConnectionRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetModelConnectionHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_model_connection", u.String(), err)
@@ -2692,6 +2754,9 @@ func DecodeGetModelConnectionResponse(decoder func(*http.Response) goahttp.Decod
 // endpoint
 func (c *Client) BuildHandOverModelSettingsRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: HandOverModelSettingsHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "hand_over_model_settings", u.String(), err)
@@ -2804,6 +2869,9 @@ func DecodeHandOverModelSettingsResponse(decoder func(*http.Response) goahttp.De
 // path set to call the "highbay" service "init_project" endpoint
 func (c *Client) BuildInitProjectRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: InitProjectHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "init_project", u.String(), err)
@@ -2946,6 +3014,9 @@ func DecodeInitProjectResponse(decoder func(*http.Response) goahttp.Decoder, res
 // path set to call the "highbay" service "generate_code" endpoint
 func (c *Client) BuildGenerateCodeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GenerateCodeHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "generate_code", u.String(), err)
@@ -3158,6 +3229,9 @@ func DecodeGenerateCodeResponse(decoder func(*http.Response) goahttp.Decoder, re
 // path set to call the "highbay" service "check_project" endpoint
 func (c *Client) BuildCheckProjectRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CheckProjectHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "check_project", u.String(), err)
@@ -3385,6 +3459,9 @@ func DecodeCheckProjectResponse(decoder func(*http.Response) goahttp.Decoder, re
 // endpoint
 func (c *Client) BuildUpdateDependenciesRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateDependenciesHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "update_dependencies", u.String(), err)
@@ -3611,6 +3688,9 @@ func DecodeUpdateDependenciesResponse(decoder func(*http.Response) goahttp.Decod
 // and path set to call the "highbay" service "read_check_output" endpoint
 func (c *Client) BuildReadCheckOutputRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReadCheckOutputHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "read_check_output", u.String(), err)
@@ -3738,6 +3818,9 @@ func DecodeReadCheckOutputResponse(decoder func(*http.Response) goahttp.Decoder,
 // path set to call the "highbay" service "list_traces" endpoint
 func (c *Client) BuildListTracesRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListTracesHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "list_traces", u.String(), err)
@@ -3868,6 +3951,9 @@ func DecodeListTracesResponse(decoder func(*http.Response) goahttp.Decoder, rest
 // path set to call the "highbay" service "refresh_story" endpoint
 func (c *Client) BuildRefreshStoryRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RefreshStoryHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "refresh_story", u.String(), err)
@@ -3979,6 +4065,9 @@ func DecodeRefreshStoryResponse(decoder func(*http.Response) goahttp.Decoder, re
 // and path set to call the "highbay" service "get_story_refresh" endpoint
 func (c *Client) BuildGetStoryRefreshRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetStoryRefreshHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_story_refresh", u.String(), err)
@@ -4060,6 +4149,9 @@ func DecodeGetStoryRefreshResponse(decoder func(*http.Response) goahttp.Decoder,
 // path set to call the "highbay" service "update_draft" endpoint
 func (c *Client) BuildUpdateDraftRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateDraftHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "update_draft", u.String(), err)
@@ -4186,6 +4278,9 @@ func DecodeUpdateDraftResponse(decoder func(*http.Response) goahttp.Decoder, res
 // set to call the "highbay" service "get_team" endpoint
 func (c *Client) BuildGetTeamRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetTeamHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_team", u.String(), err)
@@ -4268,6 +4363,9 @@ func DecodeGetTeamResponse(decoder func(*http.Response) goahttp.Decoder, restore
 // endpoint
 func (c *Client) BuildGetTeamConversationRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetTeamConversationHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_team_conversation", u.String(), err)
@@ -4349,6 +4447,9 @@ func DecodeGetTeamConversationResponse(decoder func(*http.Response) goahttp.Deco
 // and path set to call the "highbay" service "send_team_message" endpoint
 func (c *Client) BuildSendTeamMessageRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SendTeamMessageHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "send_team_message", u.String(), err)
@@ -4506,6 +4607,9 @@ func DecodeSendTeamMessageResponse(decoder func(*http.Response) goahttp.Decoder,
 // and path set to call the "highbay" service "start_team_agents" endpoint
 func (c *Client) BuildStartTeamAgentsRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartTeamAgentsHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "start_team_agents", u.String(), err)
@@ -4645,6 +4749,10 @@ func (c *Client) BuildStartTeamRoleRequest(ctx context.Context, v any) (*http.Re
 
 	rawPath := fmt.Sprintf("/team/roles/%v/start", url.PathEscape(fmt.Sprint(role)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartTeamRoleHighbayPath(role), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "start_team_role", u.String(), err)
@@ -4780,6 +4888,9 @@ func DecodeStartTeamRoleResponse(decoder func(*http.Response) goahttp.Decoder, r
 // "set_parallel_builder_limit" endpoint
 func (c *Client) BuildSetParallelBuilderLimitRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SetParallelBuilderLimitHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("PUT", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "set_parallel_builder_limit", u.String(), err)
@@ -4892,6 +5003,10 @@ func (c *Client) BuildSetTeamAgentChoiceRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/team/roles/%v/choice", url.PathEscape(fmt.Sprint(role)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SetTeamAgentChoiceHighbayPath(role), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("PUT", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "set_team_agent_choice", u.String(), err)
@@ -5018,6 +5133,10 @@ func (c *Client) BuildRestartTeamRoleRequest(ctx context.Context, v any) (*http.
 
 	rawPath := fmt.Sprintf("/team/roles/%v/restart", url.PathEscape(fmt.Sprint(role)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RestartTeamRoleHighbayPath(role), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "restart_team_role", u.String(), err)
@@ -5165,6 +5284,10 @@ func (c *Client) BuildCreateTerminalTicketRequest(ctx context.Context, v any) (*
 
 	rawPath := fmt.Sprintf("/team/roles/%v/terminal-ticket", url.PathEscape(fmt.Sprint(role)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CreateTerminalTicketHighbayPath(role), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "create_terminal_ticket", u.String(), err)
@@ -5299,6 +5422,10 @@ func (c *Client) BuildAttachRoleTerminalRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/team/roles/%v/terminal", url.PathEscape(fmt.Sprint(role)))
 	u := &url.URL{Scheme: scheme, Host: c.host, Path: AttachRoleTerminalHighbayPath(role), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "attach_role_terminal", u.String(), err)
@@ -5432,6 +5559,9 @@ func DecodeAttachRoleTerminalResponse(decoder func(*http.Response) goahttp.Decod
 // endpoint
 func (c *Client) BuildListTeamAgentOptionsRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListTeamAgentOptionsHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "list_team_agent_options", u.String(), err)
@@ -5528,6 +5658,9 @@ func DecodeListTeamAgentOptionsResponse(decoder func(*http.Response) goahttp.Dec
 // and path set to call the "highbay" service "dismiss_team_notice" endpoint
 func (c *Client) BuildDismissTeamNoticeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DismissTeamNoticeHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "dismiss_team_notice", u.String(), err)
@@ -5627,6 +5760,9 @@ func DecodeDismissTeamNoticeResponse(decoder func(*http.Response) goahttp.Decode
 // and path set to call the "highbay" service "report_progress" endpoint
 func (c *Client) BuildReportProgressRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReportProgressHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "report_progress", u.String(), err)
@@ -5769,6 +5905,9 @@ func DecodeReportProgressResponse(decoder func(*http.Response) goahttp.Decoder, 
 // path set to call the "highbay" service "open_views" endpoint
 func (c *Client) BuildOpenViewsRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: OpenViewsHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "open_views", u.String(), err)
@@ -5862,6 +6001,10 @@ func (c *Client) BuildMergeChangeRequest(ctx context.Context, v any) (*http.Requ
 
 	rawPath := fmt.Sprintf("/changes/%v/merge", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: MergeChangeHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "merge_change", u.String(), err)
@@ -6086,6 +6229,10 @@ func (c *Client) BuildApproveAndMergeRequest(ctx context.Context, v any) (*http.
 
 	rawPath := fmt.Sprintf("/changes/%v/approve-and-merge", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ApproveAndMergeHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "approve_and_merge", u.String(), err)
@@ -6388,6 +6535,9 @@ func DecodeApproveAndMergeResponse(decoder func(*http.Response) goahttp.Decoder,
 // and path set to call the "highbay" service "run_baseline_check" endpoint
 func (c *Client) BuildRunBaselineCheckRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RunBaselineCheckHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "run_baseline_check", u.String(), err)
@@ -6545,6 +6695,9 @@ func DecodeRunBaselineCheckResponse(decoder func(*http.Response) goahttp.Decoder
 // path set to call the "highbay" service "get_workspace" endpoint
 func (c *Client) BuildGetWorkspaceRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetWorkspaceHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_workspace", u.String(), err)
@@ -6626,6 +6779,9 @@ func DecodeGetWorkspaceResponse(decoder func(*http.Response) goahttp.Decoder, re
 // path set to call the "highbay" service "list_changes" endpoint
 func (c *Client) BuildListChangesRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListChangesHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "list_changes", u.String(), err)
@@ -6707,6 +6863,9 @@ func DecodeListChangesResponse(decoder func(*http.Response) goahttp.Decoder, res
 // and path set to call the "highbay" service "wait_for_changes" endpoint
 func (c *Client) BuildWaitForChangesRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: WaitForChangesHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "wait_for_changes", u.String(), err)
@@ -6803,6 +6962,9 @@ func DecodeWaitForChangesResponse(decoder func(*http.Response) goahttp.Decoder, 
 // path set to call the "highbay" service "submit_brief" endpoint
 func (c *Client) BuildSubmitBriefRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SubmitBriefHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "submit_brief", u.String(), err)
@@ -6946,6 +7108,9 @@ func DecodeSubmitBriefResponse(decoder func(*http.Response) goahttp.Decoder, res
 // endpoint
 func (c *Client) BuildStartRepositoryBriefRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartRepositoryBriefHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "start_repository_brief", u.String(), err)
@@ -7141,6 +7306,10 @@ func (c *Client) BuildStartSavedRepositoryBriefRequest(ctx context.Context, v an
 
 	rawPath := fmt.Sprintf("/workspace/adoption/briefs/%v/start", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartSavedRepositoryBriefHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "start_saved_repository_brief", u.String(), err)
@@ -7326,6 +7495,10 @@ func (c *Client) BuildRecoverBriefSubmissionRequest(ctx context.Context, v any) 
 
 	rawPath := fmt.Sprintf("/changes/brief-submissions/%v", url.PathEscape(fmt.Sprint(submissionKey)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RecoverBriefSubmissionHighbayPath(submissionKey), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "recover_brief_submission", u.String(), err)
@@ -7420,6 +7593,10 @@ func (c *Client) BuildReadSubmittedBriefRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/changes/briefs/%v", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReadSubmittedBriefHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "read_submitted_brief", u.String(), err)
@@ -7529,6 +7706,10 @@ func (c *Client) BuildSendBriefToArchitectRequest(ctx context.Context, v any) (*
 
 	rawPath := fmt.Sprintf("/changes/briefs/%v/send", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SendBriefToArchitectHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "send_brief_to_architect", u.String(), err)
@@ -7642,6 +7823,9 @@ func DecodeSendBriefToArchitectResponse(decoder func(*http.Response) goahttp.Dec
 // path set to call the "highbay" service "begin_change" endpoint
 func (c *Client) BuildBeginChangeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: BeginChangeHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "begin_change", u.String(), err)
@@ -7751,6 +7935,10 @@ func (c *Client) BuildGetBriefRequest(ctx context.Context, v any) (*http.Request
 
 	rawPath := fmt.Sprintf("/changes/briefs/%v/open", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetBriefHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_brief", u.String(), err)
@@ -7875,6 +8063,10 @@ func (c *Client) BuildRecordBriefOutcomesRequest(ctx context.Context, v any) (*h
 
 	rawPath := fmt.Sprintf("/changes/briefs/%v/outcomes", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RecordBriefOutcomesHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("PUT", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "record_brief_outcomes", u.String(), err)
@@ -8018,6 +8210,9 @@ func DecodeRecordBriefOutcomesResponse(decoder func(*http.Response) goahttp.Deco
 // endpoint
 func (c *Client) BuildBeginMigrationChangeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: BeginMigrationChangeHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "begin_migration_change", u.String(), err)
@@ -8172,6 +8367,10 @@ func (c *Client) BuildSkipLegacyCleanupRequest(ctx context.Context, v any) (*htt
 
 	rawPath := fmt.Sprintf("/workspace/adoption/migrations/%v/skip-cleanup", url.PathEscape(fmt.Sprint(featureChangeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SkipLegacyCleanupHighbayPath(featureChangeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "skip_legacy_cleanup", u.String(), err)
@@ -8296,6 +8495,10 @@ func (c *Client) BuildStartLegacyCleanupRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/workspace/adoption/migrations/%v/cleanup", url.PathEscape(fmt.Sprint(featureChangeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartLegacyCleanupHighbayPath(featureChangeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "start_legacy_cleanup", u.String(), err)
@@ -8435,6 +8638,10 @@ func (c *Client) BuildApproveLegacyCleanupRequest(ctx context.Context, v any) (*
 
 	rawPath := fmt.Sprintf("/workspace/adoption/cleanups/%v/approve", url.PathEscape(fmt.Sprint(cleanupID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ApproveLegacyCleanupHighbayPath(cleanupID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "approve_legacy_cleanup", u.String(), err)
@@ -8590,6 +8797,10 @@ func (c *Client) BuildDiscardLegacyCleanupRequest(ctx context.Context, v any) (*
 
 	rawPath := fmt.Sprintf("/workspace/adoption/cleanups/%v/discard", url.PathEscape(fmt.Sprint(cleanupID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DiscardLegacyCleanupHighbayPath(cleanupID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "discard_legacy_cleanup", u.String(), err)
@@ -8714,6 +8925,10 @@ func (c *Client) BuildGetLegacyCleanupDiffRequest(ctx context.Context, v any) (*
 
 	rawPath := fmt.Sprintf("/workspace/adoption/cleanups/%v/diff", url.PathEscape(fmt.Sprint(cleanupID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetLegacyCleanupDiffHighbayPath(cleanupID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_legacy_cleanup_diff", u.String(), err)
@@ -8858,6 +9073,9 @@ func DecodeGetLegacyCleanupDiffResponse(decoder func(*http.Response) goahttp.Dec
 // "get_legacy_cleanup_assignment" endpoint
 func (c *Client) BuildGetLegacyCleanupAssignmentRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetLegacyCleanupAssignmentHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_legacy_cleanup_assignment", u.String(), err)
@@ -8955,6 +9173,9 @@ func DecodeGetLegacyCleanupAssignmentResponse(decoder func(*http.Response) goaht
 // endpoint
 func (c *Client) BuildCheckLegacyCleanupRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CheckLegacyCleanupHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "check_legacy_cleanup", u.String(), err)
@@ -9081,6 +9302,9 @@ func DecodeCheckLegacyCleanupResponse(decoder func(*http.Response) goahttp.Decod
 // and path set to call the "highbay" service "start_test_repair" endpoint
 func (c *Client) BuildStartTestRepairRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartTestRepairHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "start_test_repair", u.String(), err)
@@ -9250,6 +9474,10 @@ func (c *Client) BuildApproveTestRepairRequest(ctx context.Context, v any) (*htt
 
 	rawPath := fmt.Sprintf("/workspace/adoption/repairs/%v/approve", url.PathEscape(fmt.Sprint(repairID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ApproveTestRepairHighbayPath(repairID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "approve_test_repair", u.String(), err)
@@ -9419,6 +9647,10 @@ func (c *Client) BuildDiscardTestRepairRequest(ctx context.Context, v any) (*htt
 
 	rawPath := fmt.Sprintf("/workspace/adoption/repairs/%v/discard", url.PathEscape(fmt.Sprint(repairID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DiscardTestRepairHighbayPath(repairID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "discard_test_repair", u.String(), err)
@@ -9542,6 +9774,10 @@ func (c *Client) BuildGetTestRepairDiffRequest(ctx context.Context, v any) (*htt
 
 	rawPath := fmt.Sprintf("/workspace/adoption/repairs/%v/diff", url.PathEscape(fmt.Sprint(repairID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetTestRepairDiffHighbayPath(repairID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_test_repair_diff", u.String(), err)
@@ -9686,6 +9922,9 @@ func DecodeGetTestRepairDiffResponse(decoder func(*http.Response) goahttp.Decode
 // "get_test_repair_assignment" endpoint
 func (c *Client) BuildGetTestRepairAssignmentRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetTestRepairAssignmentHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_test_repair_assignment", u.String(), err)
@@ -9782,6 +10021,9 @@ func DecodeGetTestRepairAssignmentResponse(decoder func(*http.Response) goahttp.
 // and path set to call the "highbay" service "check_test_repair" endpoint
 func (c *Client) BuildCheckTestRepairRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CheckTestRepairHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "check_test_repair", u.String(), err)
@@ -9920,6 +10162,10 @@ func (c *Client) BuildDropBuildRequest(ctx context.Context, v any) (*http.Reques
 
 	rawPath := fmt.Sprintf("/changes/%v/build/drop", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DropBuildHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "drop_build", u.String(), err)
@@ -10084,6 +10330,10 @@ func (c *Client) BuildGetBuildRequest(ctx context.Context, v any) (*http.Request
 
 	rawPath := fmt.Sprintf("/changes/%v/build", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetBuildHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_build", u.String(), err)
@@ -10192,6 +10442,10 @@ func (c *Client) BuildGetTestFindingsRequest(ctx context.Context, v any) (*http.
 
 	rawPath := fmt.Sprintf("/changes/%v/build/findings", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetTestFindingsHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_test_findings", u.String(), err)
@@ -10304,6 +10558,9 @@ func DecodeGetTestFindingsResponse(decoder func(*http.Response) goahttp.Decoder,
 // endpoint
 func (c *Client) BuildListBuilderAssignmentsRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListBuilderAssignmentsHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "list_builder_assignments", u.String(), err)
@@ -10386,6 +10643,9 @@ func DecodeListBuilderAssignmentsResponse(decoder func(*http.Response) goahttp.D
 // "wait_for_builder_assignment" endpoint
 func (c *Client) BuildWaitForBuilderAssignmentRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: WaitForBuilderAssignmentHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "wait_for_builder_assignment", u.String(), err)
@@ -10497,6 +10757,10 @@ func (c *Client) BuildGetBuilderAssignmentRequest(ctx context.Context, v any) (*
 
 	rawPath := fmt.Sprintf("/assignments/builder/%v", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetBuilderAssignmentHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_builder_assignment", u.String(), err)
@@ -10664,6 +10928,9 @@ func DecodeGetBuilderAssignmentResponse(decoder func(*http.Response) goahttp.Dec
 // "list_test_writer_assignments" endpoint
 func (c *Client) BuildListTestWriterAssignmentsRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListTestWriterAssignmentsHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "list_test_writer_assignments", u.String(), err)
@@ -10746,6 +11013,9 @@ func DecodeListTestWriterAssignmentsResponse(decoder func(*http.Response) goahtt
 // "wait_for_test_writer_assignment" endpoint
 func (c *Client) BuildWaitForTestWriterAssignmentRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: WaitForTestWriterAssignmentHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "wait_for_test_writer_assignment", u.String(), err)
@@ -10858,6 +11128,10 @@ func (c *Client) BuildGetTestWriterAssignmentRequest(ctx context.Context, v any)
 
 	rawPath := fmt.Sprintf("/assignments/test-writer/%v", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetTestWriterAssignmentHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_test_writer_assignment", u.String(), err)
@@ -11037,6 +11311,10 @@ func (c *Client) BuildReportTestsFinishedRequest(ctx context.Context, v any) (*h
 
 	rawPath := fmt.Sprintf("/assignments/test-writer/%v/finished", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReportTestsFinishedHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "report_tests_finished", u.String(), err)
@@ -11261,6 +11539,10 @@ func (c *Client) BuildDeferProposalRequest(ctx context.Context, v any) (*http.Re
 
 	rawPath := fmt.Sprintf("/changes/%v/defer", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DeferProposalHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "defer_proposal", u.String(), err)
@@ -11388,6 +11670,9 @@ func DecodeDeferProposalResponse(decoder func(*http.Response) goahttp.Decoder, r
 // path set to call the "highbay" service "add_to_build" endpoint
 func (c *Client) BuildAddToBuildRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: AddToBuildHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "add_to_build", u.String(), err)
@@ -11742,6 +12027,10 @@ func (c *Client) BuildPauseBuildRequest(ctx context.Context, v any) (*http.Reque
 
 	rawPath := fmt.Sprintf("/build/target/%v/pause", url.PathEscape(fmt.Sprint(targetID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: PauseBuildHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "pause_build", u.String(), err)
@@ -11865,6 +12154,10 @@ func (c *Client) BuildResumeBuildRequest(ctx context.Context, v any) (*http.Requ
 
 	rawPath := fmt.Sprintf("/build/target/%v/resume", url.PathEscape(fmt.Sprint(targetID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ResumeBuildHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "resume_build", u.String(), err)
@@ -12013,6 +12306,10 @@ func (c *Client) BuildFinishBuildSetupRequest(ctx context.Context, v any) (*http
 
 	rawPath := fmt.Sprintf("/build/target/%v/finish-setup", url.PathEscape(fmt.Sprint(targetID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: FinishBuildSetupHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "finish_build_setup", u.String(), err)
@@ -12161,6 +12458,10 @@ func (c *Client) BuildStartBuildWorkersRequest(ctx context.Context, v any) (*htt
 
 	rawPath := fmt.Sprintf("/build/target/%v/start-workers", url.PathEscape(fmt.Sprint(targetID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StartBuildWorkersHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "start_build_workers", u.String(), err)
@@ -12312,6 +12613,9 @@ func DecodeStartBuildWorkersResponse(decoder func(*http.Response) goahttp.Decode
 // and path set to call the "highbay" service "set_aside_change" endpoint
 func (c *Client) BuildSetAsideChangeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SetAsideChangeHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "set_aside_change", u.String(), err)
@@ -12480,6 +12784,9 @@ func DecodeSetAsideChangeResponse(decoder func(*http.Response) goahttp.Decoder, 
 // endpoint
 func (c *Client) BuildRestoreSetAsideChangeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RestoreSetAsideChangeHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "restore_set_aside_change", u.String(), err)
@@ -12620,6 +12927,10 @@ func (c *Client) BuildRebuildFromScratchRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/build/target/%v/rebuild", url.PathEscape(fmt.Sprint(targetID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RebuildFromScratchHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "rebuild_from_scratch", u.String(), err)
@@ -12768,6 +13079,10 @@ func (c *Client) BuildVerifyBuildTargetRequest(ctx context.Context, v any) (*htt
 
 	rawPath := fmt.Sprintf("/build/target/%v/verify", url.PathEscape(fmt.Sprint(targetID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: VerifyBuildTargetHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "verify_build_target", u.String(), err)
@@ -12947,6 +13262,10 @@ func (c *Client) BuildListTargetVerificationsRequest(ctx context.Context, v any)
 
 	rawPath := fmt.Sprintf("/build/target/%v/verifications", url.PathEscape(fmt.Sprint(targetID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListTargetVerificationsHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "list_target_verifications", u.String(), err)
@@ -13070,6 +13389,10 @@ func (c *Client) BuildRunChecksAgainRequest(ctx context.Context, v any) (*http.R
 
 	rawPath := fmt.Sprintf("/build/target/%v/check-again", url.PathEscape(fmt.Sprint(targetID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RunChecksAgainHighbayPath(targetID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "run_checks_again", u.String(), err)
@@ -13209,6 +13532,10 @@ func (c *Client) BuildReviewVerificationRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/verifications/%v/review", url.PathEscape(fmt.Sprint(runID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReviewVerificationHighbayPath(runID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "review_verification", u.String(), err)
@@ -13320,6 +13647,9 @@ func DecodeReviewVerificationResponse(decoder func(*http.Response) goahttp.Decod
 // and path set to call the "highbay" service "get_studio_snapshot" endpoint
 func (c *Client) BuildGetStudioSnapshotRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetStudioSnapshotHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_studio_snapshot", u.String(), err)
@@ -13467,6 +13797,9 @@ func DecodeGetStudioSnapshotResponse(decoder func(*http.Response) goahttp.Decode
 // endpoint
 func (c *Client) BuildGetStudioSourceIndexRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetStudioSourceIndexHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "get_studio_source_index", u.String(), err)
@@ -13606,6 +13939,10 @@ func (c *Client) BuildAnswerDecisionsRequest(ctx context.Context, v any) (*http.
 
 	rawPath := fmt.Sprintf("/changes/%v/decisions/answers", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: AnswerDecisionsHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "answer_decisions", u.String(), err)
@@ -13749,6 +14086,9 @@ func DecodeAnswerDecisionsResponse(decoder func(*http.Response) goahttp.Decoder,
 // "export_agreed_design_view" endpoint
 func (c *Client) BuildExportAgreedDesignViewRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ExportAgreedDesignViewHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "export_agreed_design_view", u.String(), err)
@@ -13919,6 +14259,10 @@ func (c *Client) BuildSubmitDesignReviewRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/changes/%v/design-review", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SubmitDesignReviewHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "submit_design_review", u.String(), err)
@@ -14076,6 +14420,10 @@ func (c *Client) BuildRecordDissentResponseRequest(ctx context.Context, v any) (
 
 	rawPath := fmt.Sprintf("/changes/%v/design-review/%v/response", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(findingID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RecordDissentResponseHighbayPath(changeID, findingID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "record_dissent_response", u.String(), err)
@@ -14218,6 +14566,9 @@ func DecodeRecordDissentResponseResponse(decoder func(*http.Response) goahttp.De
 // and path set to call the "highbay" service "save_diagram_layout" endpoint
 func (c *Client) BuildSaveDiagramLayoutRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SaveDiagramLayoutHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "save_diagram_layout", u.String(), err)
@@ -14346,6 +14697,9 @@ func DecodeSaveDiagramLayoutResponse(decoder func(*http.Response) goahttp.Decode
 // endpoint
 func (c *Client) BuildWriteBaselineLayoutRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: WriteBaselineLayoutHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "write_baseline_layout", u.String(), err)
@@ -14470,6 +14824,10 @@ func (c *Client) BuildSubmitDesignUpdateRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/changes/%v/design-updates", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: SubmitDesignUpdateHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "submit_design_update", u.String(), err)
@@ -14625,6 +14983,10 @@ func (c *Client) BuildOpenDesignDocumentRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/changes/%v/design-document/open", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: OpenDesignDocumentHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "open_design_document", u.String(), err)
@@ -14782,6 +15144,10 @@ func (c *Client) BuildCancelDesignUpdateRequest(ctx context.Context, v any) (*ht
 
 	rawPath := fmt.Sprintf("/changes/%v/design-updates/%v/cancel", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(updateID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CancelDesignUpdateHighbayPath(changeID, updateID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "cancel_design_update", u.String(), err)
@@ -14923,6 +15289,10 @@ func (c *Client) BuildResolveDesignUpdateRequest(ctx context.Context, v any) (*h
 
 	rawPath := fmt.Sprintf("/changes/%v/design-updates/%v/resolve", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(updateID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ResolveDesignUpdateHighbayPath(changeID, updateID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "resolve_design_update", u.String(), err)
@@ -15079,6 +15449,10 @@ func (c *Client) BuildUndoDesignUpdateRequest(ctx context.Context, v any) (*http
 
 	rawPath := fmt.Sprintf("/changes/%v/design-updates/%v/undo", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(updateID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UndoDesignUpdateHighbayPath(changeID, updateID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "undo_design_update", u.String(), err)
@@ -15234,6 +15608,10 @@ func (c *Client) BuildRestoreDesignRevisionRequest(ctx context.Context, v any) (
 
 	rawPath := fmt.Sprintf("/changes/%v/design-updates/restore", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RestoreDesignRevisionHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "restore_design_revision", u.String(), err)
@@ -15388,6 +15766,10 @@ func (c *Client) BuildTakeDesignUpdateRequest(ctx context.Context, v any) (*http
 
 	rawPath := fmt.Sprintf("/changes/%v/design-updates/take", url.PathEscape(fmt.Sprint(changeID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: TakeDesignUpdateHighbayPath(changeID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "take_design_update", u.String(), err)
@@ -15529,6 +15911,10 @@ func (c *Client) BuildReportDesignUpdateAttentionRequest(ctx context.Context, v 
 
 	rawPath := fmt.Sprintf("/changes/%v/design-updates/%v/attention", url.PathEscape(fmt.Sprint(changeID)), url.PathEscape(fmt.Sprint(updateID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ReportDesignUpdateAttentionHighbayPath(changeID, updateID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("highbay", "report_design_update_attention", u.String(), err)

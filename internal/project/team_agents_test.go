@@ -63,6 +63,7 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 			labelProject: record.ID, labelRole: want.role, labelManaged: "true",
 			labelLaunchClient: want.client, labelLaunchSkipPermissions: "false",
 			"chorus.project": record.Directory, "chorus.swarm": record.Team, "chorus.role": want.role, "chorus.handle": handle,
+			"chorus.assigned-identity": "true",
 		}, run.Labels)
 		assert.Equal(t, []string{want.program, "--", roleFirstMessage(teamRole{Role: want.role, Handle: handle, Folder: want.folder}, record.Team)}, run.Argv)
 		assert.Equal(t, &hc.Size{Cols: 100, Rows: 32}, run.Size)
@@ -472,7 +473,10 @@ func TestAttachGuide(t *testing.T) {
 		server, fakes := teamServer(t)
 		record, _ := server.currentTeam()
 		fakes.core.add(hc.Terminal{Address: "managed", State: hc.StateLive, Labels: map[string]string{labelProject: record.ID, labelRole: "guide", labelManaged: "true"}})
-		fakes.core.add(hc.Terminal{Address: "before", State: hc.StateLive, Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}})
+		fakes.core.add(hc.Terminal{Address: "before", State: hc.StateLive, Labels: map[string]string{
+			labelProject: record.ID, labelRole: "guide",
+			"chorus.swarm": record.Team, "chorus.handle": teamName("guide", record.ID),
+		}})
 		fakes.core.add(hc.Terminal{Address: "t7", State: hc.StateLive, Cwd: record.Directory})
 		id := "t7"
 		result, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &id})
@@ -482,6 +486,31 @@ func TestAttachGuide(t *testing.T) {
 		before, found := fakes.core.record("before")
 		require.True(t, found, "the session attached before keeps running")
 		assert.Empty(t, before.Labels)
+	})
+
+	t.Run("preserves the Chorus identity of an attached terminal", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		record, _ := server.currentTeam()
+		other := map[string]string{
+			"chorus.swarm": "other-swarm", "chorus.handle": "other-handle",
+			labelAssignedChorusIdentity: "true",
+		}
+		first, second := "t6", "t7"
+		fakes.core.add(hc.Terminal{Address: first, State: hc.StateLive, Cwd: record.Directory, Labels: other})
+		fakes.core.add(hc.Terminal{Address: second, State: hc.StateLive, Cwd: record.Directory})
+		for _, address := range []string{first, second} {
+			result, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &address})
+			require.NoError(t, err)
+			require.True(t, result.HasTerminal)
+			terminal, found := fakes.core.record(first)
+			require.True(t, found)
+			for key, value := range other {
+				assert.Equal(t, value, terminal.Labels[key])
+			}
+			if address == second {
+				assert.Equal(t, other, terminal.Labels, "detaching releases only Highbay's labels")
+			}
+		}
 	})
 
 	t.Run("refusals", func(t *testing.T) {

@@ -15,6 +15,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 
 	mcpintake "github.com/goadesign/highbay/examples/incidents/gen/mcp_intake"
 	"github.com/google/uuid"
@@ -27,6 +28,9 @@ import (
 // and path set to call the "mcp_intake" service "server/discover" endpoint
 func (c *Client) BuildServerDiscoverRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ServerDiscoverMcpIntakePath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("mcp_intake", "server/discover", u.String(), err)
@@ -128,6 +132,9 @@ func DecodeServerDiscoverResponse(decoder func(*http.Response) goahttp.Decoder, 
 // path set to call the "mcp_intake" service "tools/list" endpoint
 func (c *Client) BuildToolsListRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToolsListMcpIntakePath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("mcp_intake", "tools/list", u.String(), err)
@@ -256,6 +263,9 @@ func DecodeToolsListResponse(decoder func(*http.Response) goahttp.Decoder, resto
 // path set to call the "mcp_intake" service "tools/call" endpoint
 func (c *Client) BuildToolsCallRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToolsCallMcpIntakePath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("mcp_intake", "tools/call", u.String(), err)

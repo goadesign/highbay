@@ -219,7 +219,7 @@ func roleTitle(role string) string {
 func roleFirstMessage(role teamRole, team string) string {
 	join := "Use the installed chorus skill and Chorus tools. Join swarm '" + team + "', channel '#" + team + "', using handle '" +
 		role.Handle + "' and role '" + roleTitle(role.Role) + "'. This channel appears as Project channel in Highbay. " +
-		"Report your exact active model when joining. " +
+		"Report your exact active model when joining. Use this same handle when reconnecting. If a previous terminal still holds it, wait for it to finish and retry the assigned handle. " +
 		"Keep `chorus watch " + role.Handle + " -wait 24h </dev/null` armed so unread Chorus mentions wake you across turns: " +
 		"in Claude Code, start it in the background (`run_in_background: true`), process unread messages without blocking, reply in Chorus, restart the background watcher whenever it exits, and finish your turn when waiting; " +
 		"in Codex (where ending a turn stops background sessions), run `chorus watch " + role.Handle + " -wait 24h </dev/null` only after finishing your current work when waiting for the next Chorus message and poll it inside your turn with `write_stdin` (`chars: \"\"`, `yield_time_ms: 300000`), restarting it whenever it exits. "

@@ -113,7 +113,8 @@ func (ws *workspace) reviewProposal(ctx context.Context, proposal *genhighbay.Ch
 	if err := ws.setTerminalStatus(handle, "idle"); err != nil {
 		return err
 	}
-	return ws.postAndObserve(ctx, handle, "I reviewed the reservation design and found no issues that need a change.")
+	_, _, err = ws.postAndObserve(ctx, handle, "I reviewed the reservation design and found no issues that need a change.")
+	return err
 }
 
 // reportWorkerProgress records two independent workers' six-step plans.
