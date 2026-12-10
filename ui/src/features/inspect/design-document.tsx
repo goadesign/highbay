@@ -4,6 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { documentLines, documentParts, firstChangedCharacter, generatedParts, relativeDocumentPath } from "../../domain/document-text";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
+import { formatBranchLabel } from "../../domain/roles";
 import { Button, Icon, Select, SplitPane, Textarea, TextInput, WorkspaceLink, createDesignMarkdownResolvers, renderMessageMarkdown } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 import { DesignParagraph, type DocumentReference } from "./design-paragraph";
@@ -15,6 +16,7 @@ interface DocumentHeading {
   id: string;
   label: string;
   level: number;
+  parentLabel?: string;
   partStart: number;
   offset: number;
 }
@@ -64,7 +66,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
   const file = position.file ?? firstDocument;
   const generatedFlows = hasGeneratedFlows && file === generatedFlowsPath;
   const evaluated = file === undefined ? undefined :
-    generatedFlows ? flowDocumentMarkdown(snapshot.flows) : docs.markdown_files[file];
+    generatedFlows ? flowDocumentMarkdown(snapshot.flows, snapshot.model_json) : docs.markdown_files[file];
   const agreed = snapshot.subject_kind === "confirmed";
   const editor = generatedFlows || agreed && !editingAgreement ? undefined : editing;
   const editable = file === undefined || evaluated === undefined ? undefined : editor?.read(file, evaluated);
@@ -130,11 +132,14 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     </React.Fragment>
   );
 
+  let currentTopHeading: string | undefined;
   const renderDocHeading = (label: string, level: number, key: string, content: React.ReactNode, partStart: number, offset: number) => {
     const base = headingID(label);
     let id = base;
     for (let suffix = 1; headings.some((heading) => heading.id === id); suffix++) id = `${base}-${suffix}`;
-    headings.push({ id, label, level, partStart, offset });
+    if (level === 2) currentTopHeading = label;
+    else if (level <= 1) currentTopHeading = undefined;
+    headings.push({ id, label, level, parentLabel: level >= 3 ? currentTopHeading : undefined, partStart, offset });
     if (level === 1) {
       return <h2 className="doc-h1" id={sectionID(id)} key={key} tabIndex={-1}>{content}</h2>;
     }
@@ -212,9 +217,24 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     (item) => item !== firstDocument && !renderedServicePaths.has(item) && !renderedDecisionPaths.has(item),
   );
   const outlineHeadings = headings.filter((heading) => heading.level >= 2);
+  const labelCounts = new Map<string, number>();
+  for (const heading of outlineHeadings) {
+    labelCounts.set(heading.label, (labelCounts.get(heading.label) ?? 0) + 1);
+  }
   const filterableOutline = outlineHeadings.length >= 8;
   const outlineQuery = filterableOutline && outlineFilter.file === file ? outlineFilter.query : "";
-  const matchingHeadings = outlineHeadings.filter(({ label }) => label.toLowerCase().includes(outlineQuery.trim().toLowerCase()));
+  const normalizedOutlineQuery = outlineQuery.trim().toLowerCase();
+  const matchingHeadings = outlineHeadings.filter(({ label, parentLabel }) =>
+    label.toLowerCase().includes(normalizedOutlineQuery) ||
+    (normalizedOutlineQuery !== "" && (parentLabel?.toLowerCase().includes(normalizedOutlineQuery) ?? false)),
+  );
+  const mobileDocOptions = [
+    ...(firstDocument === undefined ? [] : [{ value: firstDocument, label: firstDocument === generatedFlowsPath ? "Flows" : "System" }]),
+    ...generalDocs.map((item) => ({ value: item, label: documentTitle(item) })),
+    ...serviceEntries.map((entry) => ({ value: entry.file, label: `Service · ${entry.title}` })),
+    ...decisionEntries.map((entry) => ({ value: entry.file, label: `Decision · ${entry.title}` })),
+  ];
+  const hasSelectedDocOption = file !== undefined && mobileDocOptions.some((opt) => opt.value === file);
   const sourceHeading = headings.find(({ id }) => id === position.section);
   const systemDiagram = position.format === undefined && file === "docs/design/index.md" &&
     !renderedSystemContext && snapshot.system_context_views.length > 0
@@ -283,40 +303,60 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
         label="Resize design document navigation and reading panes"
         primary={
           <nav className="doc-nav" aria-label="Design documents">
-        {firstDocument === undefined ? null : (
-          <WorkspaceLink address={view(firstDocument)} current={firstDocument === file} onNavigate={onNavigate}>
-            {firstDocument === generatedFlowsPath ? "Flows" : "System"}
-          </WorkspaceLink>
-        )}
-        {generalDocs.map((item) => (
-          <WorkspaceLink key={item} address={view(item)} current={item === file} onNavigate={onNavigate}>
-            {documentTitle(item)}
-          </WorkspaceLink>
-        ))}
-        {serviceEntries.length === 0 ? null : (
-          <div className="doc-service-nav">
-            <h2>Services</h2>
-            <div className="doc-service-links">
-              {serviceEntries.map((entry) => (
-                <WorkspaceLink key={entry.key} address={view(entry.file)} current={entry.file === file} onNavigate={onNavigate}>
-                  {entry.title}
-                </WorkspaceLink>
-              ))}
-            </div>
+        {mobileDocOptions.length > 1 ? (
+          <div className="doc-mobile-picker">
+            <label className="doc-mobile-field">
+              Document
+              <Select
+                aria-label="Design document"
+                value={hasSelectedDocOption ? file ?? "" : ""}
+                options={hasSelectedDocOption ? mobileDocOptions : [
+                  { value: "", label: "Choose a document", disabled: true },
+                  ...mobileDocOptions,
+                ]}
+                onValueChange={(nextFile) => {
+                  if (nextFile !== "") onNavigate(view(nextFile, undefined, position.format));
+                }}
+              />
+            </label>
           </div>
-        )}
-        {decisionEntries.length === 0 ? null : (
-          <div className="doc-service-nav">
-            <h2>Decision log</h2>
-            <div className="doc-service-links">
-              {decisionEntries.map((entry) => (
-                <WorkspaceLink key={entry.key} address={view(entry.file)} current={entry.file === file} onNavigate={onNavigate}>
-                  {entry.title}
-                </WorkspaceLink>
-              ))}
+        ) : null}
+        <div className="doc-desktop-nav">
+          {firstDocument === undefined ? null : (
+            <WorkspaceLink address={view(firstDocument)} current={firstDocument === file} onNavigate={onNavigate}>
+              {firstDocument === generatedFlowsPath ? "Flows" : "System"}
+            </WorkspaceLink>
+          )}
+          {generalDocs.map((item) => (
+            <WorkspaceLink key={item} address={view(item)} current={item === file} onNavigate={onNavigate}>
+              {documentTitle(item)}
+            </WorkspaceLink>
+          ))}
+          {serviceEntries.length === 0 ? null : (
+            <div className="doc-service-nav">
+              <h2>Services</h2>
+              <div className="doc-service-links">
+                {serviceEntries.map((entry) => (
+                  <WorkspaceLink key={entry.key} address={view(entry.file)} current={entry.file === file} onNavigate={onNavigate}>
+                    {entry.title}
+                  </WorkspaceLink>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
+          {decisionEntries.length === 0 ? null : (
+            <div className="doc-service-nav">
+              <h2>Decision log</h2>
+              <div className="doc-service-links">
+                {decisionEntries.map((entry) => (
+                  <WorkspaceLink key={entry.key} address={view(entry.file)} current={entry.file === file} onNavigate={onNavigate}>
+                    {entry.title}
+                  </WorkspaceLink>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
         {outlineHeadings.length > 0 ? (
           <div className="doc-outline">
             <h2>In this document</h2>
@@ -336,7 +376,12 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
                 <Select aria-label="In this document" value={matchingHeadings.some(({ id }) => id === position.section) ? position.section ?? "" : ""}
                   options={[
                     { value: "", label: "Jump to a section", disabled: true },
-                    ...matchingHeadings.map(({ id, label }) => ({ value: id, label })),
+                    ...matchingHeadings.map(({ id, label, level, parentLabel }) => ({
+                      value: id,
+                      label: level >= 3 && parentLabel !== undefined && (labelCounts.get(label) ?? 0) > 1
+                        ? `${parentLabel} · ${label}`
+                        : label,
+                    })),
                   ]}
                   onValueChange={(section) => {
                     openingSection.current = true;
@@ -350,10 +395,21 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
               </div>
             )}
             <div className="doc-outline-links">
-              {matchingHeadings.map((heading) => (
-                <WorkspaceLink key={heading.id} address={view(file, heading.id, position.format)}
-                  current={heading.id === position.section} onNavigate={onNavigate}>{heading.label}</WorkspaceLink>
-              ))}
+              {matchingHeadings.map((heading) => {
+                const duplicateSub = heading.level >= 3 && heading.parentLabel !== undefined &&
+                  (labelCounts.get(heading.label) ?? 0) > 1;
+                const displayLabel = outlineQuery.trim() !== "" && duplicateSub
+                  ? `${heading.parentLabel} · ${heading.label}`
+                  : heading.label;
+                return (
+                  <div key={heading.id} className="doc-outline-item" data-level={heading.level >= 3 ? "sub" : "top"}>
+                    <WorkspaceLink address={view(file, heading.id, position.format)}
+                      current={heading.id === position.section}
+                      title={heading.parentLabel === undefined ? heading.label : `${heading.parentLabel} · ${heading.label}`}
+                      onNavigate={onNavigate}>{displayLabel}</WorkspaceLink>
+                  </div>
+                );
+              })}
             </div>
           </div>
         ) : null}
@@ -437,11 +493,62 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
   );
 }
 
+// multiParticipantSequenceViews inspects evaluated Model dynamic views and
+// returns the set of view keys that span multiple services or multiple actors.
+// Single-service linear flows render as numbered steps without redundant boxes.
+export function multiParticipantSequenceViews(modelJSON: string | undefined): ReadonlySet<string> {
+  const multi = new Set<string>();
+  if (typeof modelJSON !== "string" || modelJSON.trim() === "") return multi;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(modelJSON);
+  } catch {
+    return multi;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return multi;
+  const personIDs = new Set<string>();
+  const model = "model" in parsed ? parsed.model : undefined;
+  if (typeof model === "object" && model !== null && !Array.isArray(model)) {
+    const people = "people" in model ? model.people : undefined;
+    if (Array.isArray(people)) {
+      for (const person of people) {
+        if (typeof person !== "object" || person === null || Array.isArray(person)) continue;
+        const id = "id" in person ? person.id : undefined;
+        if (typeof id === "string") personIDs.add(id);
+      }
+    }
+  }
+  const views = "views" in parsed ? parsed.views : undefined;
+  if (typeof views !== "object" || views === null || Array.isArray(views)) return multi;
+  const dynamicViews = "dynamicViews" in views ? views.dynamicViews : undefined;
+  if (!Array.isArray(dynamicViews)) return multi;
+  for (const view of dynamicViews) {
+    if (typeof view !== "object" || view === null || Array.isArray(view)) continue;
+    const key = "key" in view ? view.key : undefined;
+    const elements = "elements" in view ? view.elements : undefined;
+    if (typeof key !== "string" || !Array.isArray(elements)) continue;
+    const actors = new Set<string>();
+    const services = new Set<string>();
+    for (const ref of elements) {
+      if (typeof ref !== "object" || ref === null || Array.isArray(ref)) continue;
+      const id = "id" in ref ? ref.id : undefined;
+      if (typeof id !== "string") continue;
+      if (personIDs.has(id)) actors.add(id);
+      else services.add(id);
+    }
+    if (services.size >= 2 || actors.size >= 2) {
+      multi.add(key);
+    }
+  }
+  return multi;
+}
+
 // flowDocumentMarkdown uses the same evaluated steps and view keys as Walk.
 // The virtual document can be read as Markdown without writing project files.
-function flowDocumentMarkdown(flows: readonly StudioFlow[]): string {
+export function flowDocumentMarkdown(flows: readonly StudioFlow[], modelJSON = ""): string {
+  const multiViews = multiParticipantSequenceViews(modelJSON);
   const oneLine = (words: string) => words.replace(/\s+/g, " ").trim();
-  const picture = (title: string, viewKey?: string) => viewKey === undefined ? [] : [
+  const picture = (title: string, viewKey?: string) => viewKey === undefined || !multiViews.has(viewKey) ? [] : [
     `![${oneLine(title).replaceAll("[", "\\[").replaceAll("]", "\\]")}](diagrams/${viewKey}.svg)`,
   ];
   const sections = flows.flatMap((flow) => {
@@ -457,11 +564,14 @@ function flowDocumentMarkdown(flows: readonly StudioFlow[]): string {
       flow.description ?? "",
       ...picture(flow.title, flow.diagram_view_key),
       shownSteps(flow.steps.filter((step) => step.branch_label === undefined).map((step) => step.key)),
-      ...flow.branches.flatMap((branch) => [
-        "### " + oneLine(branch.label),
-        ...picture(branch.label, branch.diagram_view_key),
-        shownSteps(branch.step_keys),
-      ]),
+      ...flow.branches.flatMap((branch) => {
+        const label = oneLine(formatBranchLabel(branch.label));
+        return [
+          "### " + label,
+          ...picture(label, branch.diagram_view_key),
+          shownSteps(branch.step_keys),
+        ];
+      }),
       ...flow.examples.flatMap((example) => [
         "### " + oneLine(example.title),
         oneLine(example.input),

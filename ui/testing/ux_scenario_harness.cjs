@@ -312,6 +312,7 @@ async function setViewportAndTheme(tab, viewport, theme) {
     tab.sessionId
   );
   await waitForPaint(tab);
+  await waitForPaint(tab);
 }
 
 async function capturePNG(tab, filePath) {
@@ -509,21 +510,23 @@ async function collectMetrics(tab) {
         }
       }
 
-      // Embedded diagram SVG typography proportionality.
+      // Embedded diagram SVG typography proportionality and on-canvas visibility.
       const diagrams = [];
-      for (const svg of Array.from(document.querySelectorAll(".design-diagram svg, .doc-diagram svg, svg")).filter(visible)) {
+      for (const svg of Array.from(document.querySelectorAll(".ui-design-diagram-stage svg, .design-diagram svg, .doc-diagram svg, svg")).filter(visible)) {
         const r = svg.getBoundingClientRect();
         if (r.width < 120 || r.height < 60) continue;
         const texts = Array.from(svg.querySelectorAll("text"));
         if (texts.length === 0) continue;
         let maxFontPx = 0;
+        let minPrimaryFontPx = Infinity;
         let boldCount = 0;
         for (const t of texts) {
+          const glyph = t.querySelector("tspan") || t;
           const box = t.getBoundingClientRect();
-          const st = getComputedStyle(t);
+          const st = getComputedStyle(glyph);
           let effectivePx = parseFloat(st.fontSize) || 0;
           try {
-            const ctm = t.getScreenCTM();
+            const ctm = glyph.getScreenCTM();
             if (ctm) {
               const scale = Math.hypot(ctm.a, ctm.b);
               if (scale > 0) effectivePx = effectivePx * scale;
@@ -532,13 +535,32 @@ async function collectMetrics(tab) {
             // Fall back to computed font size.
           }
           if (box.height > 0 && effectivePx > maxFontPx) maxFontPx = effectivePx;
+          const field = t.getAttribute("data-field");
+          const isPrimaryLabel = field === "name" || field === "label";
+          if (box.height > 0 && isPrimaryLabel && effectivePx < minPrimaryFontPx) {
+            minPrimaryFontPx = effectivePx;
+          }
           if (st.fontWeight === "bold" || Number(st.fontWeight) >= 600) boldCount++;
+        }
+        const stage = svg.closest(".ui-design-diagram-stage");
+        const drawing = svg.querySelector("g.zoom");
+        let visibleOnCanvas = true;
+        if (stage && drawing) {
+          const sr = stage.getBoundingClientRect();
+          const dr = drawing.getBoundingClientRect();
+          const overlapW = Math.max(0, Math.min(sr.right, dr.right) - Math.max(sr.left, dr.left));
+          const overlapH = Math.max(0, Math.min(sr.bottom, dr.bottom) - Math.max(sr.top, dr.top));
+          const needW = Math.min(dr.width * 0.55, sr.width * 0.45);
+          const needH = Math.min(dr.height * 0.55, sr.height * 0.45);
+          visibleOnCanvas = dr.width > 0 && dr.height > 0 && overlapW >= needW && overlapH >= needH;
         }
         diagrams.push({
           width: Math.round(r.width),
           height: Math.round(r.height),
           text_nodes: texts.length,
           max_font_px: Math.round(maxFontPx * 10) / 10,
+          min_primary_font_px: minPrimaryFontPx === Infinity ? 0 : Math.round(minPrimaryFontPx * 10) / 10,
+          visible_on_canvas: visibleOnCanvas,
           bold_text_nodes: boldCount,
         });
       }
@@ -1076,10 +1098,10 @@ async function visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewpor
 async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes) {
   const tabReports = [];
   const tabsToVisit = [
-    { key: "overview", pattern: /^(overview|all flows)$/i, readyExpr: "document.querySelector('.overview-flows, main h2') !== null" },
+    { key: "overview", pattern: /^(overview|all flows)$/i, readyExpr: "document.querySelector('.fl-body, .overview-flows, main h2') !== null" },
     { key: "design_doc", pattern: /^design doc$/i, readyExpr: "document.querySelector('.doc-nav, .doc-paper') !== null" },
-    { key: "goa_source", pattern: /^goa source$/i, readyExpr: "document.querySelector('.goa-source, pre') !== null" },
-    { key: "architecture", pattern: /^architecture$/i, readyExpr: "document.querySelector('.design-diagram svg, svg') !== null" },
+    { key: "goa_source", pattern: /^goa source$/i, readyExpr: "document.querySelector('.goa-source[data-source-ready=\"true\"] .goa-source-code, .goa-source-empty') !== null" },
+    { key: "architecture", pattern: /^architecture$/i, readyExpr: "document.querySelector('.ui-design-diagram-stage svg g.zoom') !== null" },
     { key: "contracts", pattern: /^contracts$/i, readyExpr: "document.querySelector('.contracts-view, input[placeholder*=\"contract\" i], main h2') !== null" },
   ];
   for (const item of tabsToVisit) {
@@ -1118,8 +1140,229 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       if (flowsReady.timed_out) {
         throw new Error(`${scenarioName}: flows.md did not open inside Design doc`);
       }
-      // Wait for embedded flow SVGs to render.
-      await until(tab, "document.querySelectorAll('.doc-paper svg').length > 0", 6000);
+      // Wait for embedded multi-participant flow SVGs to render.
+      await until(tab, "document.querySelectorAll('.doc-paper svg g.zoom').length > 0", 6000);
+    }
+    let sourceRailCheck = null;
+    if (item.key === "goa_source") {
+      await waitForPaint(tab);
+      sourceRailCheck = await evaluate(
+        tab,
+        `(() => {
+          const rail = document.querySelector(".goa-source-rail");
+          const code = document.querySelector(".goa-source-code");
+          const outline = document.querySelector(".goa-source-outline");
+          const railRect = rail ? rail.getBoundingClientRect() : null;
+          return {
+            rail_visible: Boolean(railRect && railRect.width > 120 && railRect.height > 80),
+            default_file: code ? (code.getAttribute("aria-label") || "") : "",
+            file_count: document.querySelectorAll(".goa-source-file-list a").length,
+            outline_count: outline ? outline.querySelectorAll("a").length : 0,
+          };
+        })()`
+      );
+    }
+    let resizeZoomCheck = null;
+    if (item.key === "architecture" && viewports.length >= 2) {
+      await waitForPaint(tab);
+      const readScaleAndVisibility = `(() => {
+        const stage = document.querySelector(".ui-design-diagram-stage");
+        const drawing = stage?.querySelector("svg g.zoom");
+        if (!stage || !drawing) return { scale: 0, visible: false };
+        const raw = drawing.getAttribute("transform") || "";
+        const m = raw.match(/scale\\(([^)]+)\\)/);
+        const scale = m ? parseFloat(m[1]) || 0 : 0;
+        const sr = stage.getBoundingClientRect();
+        const dr = drawing.getBoundingClientRect();
+        const overlapW = Math.max(0, Math.min(sr.right, dr.right) - Math.max(sr.left, dr.left));
+        const overlapH = Math.max(0, Math.min(sr.bottom, dr.bottom) - Math.max(sr.top, dr.top));
+        const needW = Math.min(dr.width * 0.55, sr.width * 0.45);
+        const needH = Math.min(dr.height * 0.55, sr.height * 0.45);
+        return { scale: Math.round(scale * 1000) / 1000, visible: dr.width > 0 && dr.height > 0 && overlapW >= needW && overlapH >= needH };
+      })()`;
+      await setViewportAndTheme(tab, viewports[0], themes[0]);
+      await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in")?.click(), true`);
+      await waitForPaint(tab);
+      const zoomedDesktop = await evaluate(tab, readScaleAndVisibility);
+      await setViewportAndTheme(tab, viewports[1], themes[0]);
+      await sleep(80);
+      await waitForPaint(tab);
+      const zoomedPhone = await evaluate(tab, readScaleAndVisibility);
+      await setViewportAndTheme(tab, viewports[0], themes[0]);
+      await sleep(80);
+      await waitForPaint(tab);
+      const zoomedBackDesktop = await evaluate(tab, readScaleAndVisibility);
+      // Reset back to clean default view before capturing standard desktop/phone frames.
+      await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-whole")?.click(), true`);
+      await waitForPaint(tab);
+      // Probe dark boundary label contrast, multi-step zoom centering, and real scroll reachability.
+      await setViewportAndTheme(tab, viewports[0], "dark");
+      await waitForPaint(tab);
+      const boundaryContrast = await evaluate(
+        tab,
+        `(() => {
+          const stage = document.querySelector(".ui-design-diagram-stage");
+          const label = stage?.querySelector("g.groups > g.group > text, g.boundary text");
+          if (!stage || !label) return null;
+          const lum = (color) => {
+            const nums = (color || "").match(/[0-9.]+/g);
+            if (!nums || nums.length < 3) return 0;
+            const [r, g, b] = nums.slice(0, 3).map((v) => {
+              const c = Number(v) / 255;
+              return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+            });
+            return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          };
+          const fg = getComputedStyle(label).fill;
+          const bg = getComputedStyle(stage).backgroundColor;
+          const l1 = lum(fg);
+          const l2 = lum(bg);
+          const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+          return { text: (label.textContent || "").trim(), fg, bg, ratio: Math.round(ratio * 100) / 100 };
+        })()`
+      );
+      await setViewportAndTheme(tab, viewports[0], themes[0]);
+      await waitForPaint(tab);
+      const beforeZoom = await evaluate(
+        tab,
+        `(() => {
+          const stage = document.querySelector(".ui-design-diagram-stage");
+          const drawing = stage?.querySelector("svg g.zoom");
+          if (!stage || !drawing) return null;
+          const sr = stage.getBoundingClientRect();
+          const dr = drawing.getBoundingClientRect();
+          return { stageCx: sr.left + sr.width / 2, drawCx: dr.left + dr.width / 2 };
+        })()`
+      );
+      for (let i = 0; i < 6; i++) {
+        await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in")?.click(), true`);
+      }
+      await waitForPaint(tab);
+      const desktopZoomProbe = await evaluate(
+        tab,
+        `(() => {
+          const stage = document.querySelector(".ui-design-diagram-stage");
+          const scroller = stage?.querySelector(".ui-diagram-scroll");
+          const viewer = stage?.querySelector(".mdl-viewer");
+          const svg = stage?.querySelector("svg");
+          const drawing = svg?.querySelector("g.zoom");
+          if (!stage || !scroller || !viewer || !svg || !drawing) return null;
+          const sr = stage.getBoundingClientRect();
+          const dr = drawing.getBoundingClientRect();
+          const scrollRangeX = scroller.scrollWidth - scroller.clientWidth;
+          const scrollRangeY = scroller.scrollHeight - scroller.clientHeight;
+          const csScroll = getComputedStyle(scroller);
+          const csViewer = getComputedStyle(viewer);
+          const csSvg = getComputedStyle(svg);
+          const beforeCenter = dr.left + dr.width / 2;
+          let reachesLeft = dr.left >= sr.left - 4;
+          let reachesRight = dr.right <= sr.right + 4;
+          let reachesTop = dr.top >= sr.top - 4;
+          let reachesBottom = dr.bottom <= sr.bottom + 4;
+          if (scrollRangeX > 0) {
+            scroller.scrollLeft = 0;
+            reachesLeft = drawing.getBoundingClientRect().left >= sr.left - 4;
+            scroller.scrollLeft = scrollRangeX;
+            reachesRight = drawing.getBoundingClientRect().right <= sr.right + 4;
+          }
+          if (scrollRangeY > 0) {
+            scroller.scrollTop = 0;
+            reachesTop = drawing.getBoundingClientRect().top >= sr.top - 4;
+            scroller.scrollTop = scrollRangeY;
+            reachesBottom = drawing.getBoundingClientRect().bottom <= sr.bottom + 4;
+          }
+          return {
+            stageW: Math.round(sr.width),
+            stageH: Math.round(sr.height),
+            drawW: Math.round(dr.width),
+            drawH: Math.round(dr.height),
+            stageCx: Math.round(sr.left + sr.width / 2),
+            drawCx: Math.round(beforeCenter),
+            driftX: Math.round(beforeCenter - (sr.left + sr.width / 2)),
+            scrollRangeX,
+            scrollRangeY,
+            reachesLeft,
+            reachesRight,
+            reachesTop,
+            reachesBottom,
+            dataScrollX: stage.dataset.scrollX || "",
+            dataScrollY: stage.dataset.scrollY || "",
+            scrollCSS: csScroll.overflowX + "/" + csScroll.overflowY,
+            viewerW: csViewer.width + " pos=" + csViewer.position + " ov=" + csViewer.overflow,
+            svgAttr: svg.getAttribute("width") + "x" + svg.getAttribute("height") + " css=" + csSvg.width + "x" + csSvg.height + " pos=" + csSvg.position,
+          };
+        })()`
+      );
+      await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-whole")?.click(), true`);
+      await setViewportAndTheme(tab, viewports[1], themes[0]);
+      await sleep(80);
+      await waitForPaint(tab);
+      const phoneScrollProbe = await evaluate(
+        tab,
+        `(() => {
+          const stage = document.querySelector(".ui-design-diagram-stage");
+          const scroller = stage?.querySelector(".ui-diagram-scroll");
+          const viewer = stage?.querySelector(".mdl-viewer");
+          const svg = stage?.querySelector("svg");
+          const drawing = svg?.querySelector("g.zoom");
+          if (!stage || !scroller || !viewer || !svg || !drawing) return null;
+          const sr = stage.getBoundingClientRect();
+          const dr = drawing.getBoundingClientRect();
+          const scrollRangeX = scroller.scrollWidth - scroller.clientWidth;
+          const scrollRangeY = scroller.scrollHeight - scroller.clientHeight;
+          let reachesLeft = dr.left >= sr.left - 4;
+          let reachesRight = dr.right <= sr.right + 4;
+          let reachesTop = dr.top >= sr.top - 4;
+          let reachesBottom = dr.bottom <= sr.bottom + 4;
+          if (scrollRangeX > 0) {
+            scroller.scrollLeft = 0;
+            reachesLeft = drawing.getBoundingClientRect().left >= sr.left - 4;
+            scroller.scrollLeft = scrollRangeX;
+            reachesRight = drawing.getBoundingClientRect().right <= sr.right + 4;
+          }
+          if (scrollRangeY > 0) {
+            scroller.scrollTop = 0;
+            reachesTop = drawing.getBoundingClientRect().top >= sr.top - 4;
+            scroller.scrollTop = scrollRangeY;
+            reachesBottom = drawing.getBoundingClientRect().bottom <= sr.bottom + 4;
+          }
+          const csViewer = getComputedStyle(viewer);
+          const csSvg = getComputedStyle(svg);
+          return {
+            stageW: Math.round(sr.width),
+            stageH: Math.round(sr.height),
+            drawW: Math.round(dr.width),
+            drawH: Math.round(dr.height),
+            scrollRangeX,
+            scrollRangeY,
+            reachesLeft,
+            reachesRight,
+            reachesTop,
+            reachesBottom,
+            dataScrollX: stage.dataset.scrollX || "",
+            dataScrollY: stage.dataset.scrollY || "",
+            viewerBox: Math.round(viewer.getBoundingClientRect().width) + "x" + Math.round(viewer.getBoundingClientRect().height) + " css=" + csViewer.width + "x" + csViewer.height + " pos=" + csViewer.position,
+            svgAttr: svg.getAttribute("width") + "x" + svg.getAttribute("height") + " css=" + csSvg.width + "x" + csSvg.height + " pos=" + csSvg.position,
+          };
+        })()`
+      );
+      await setViewportAndTheme(tab, viewports[0], themes[0]);
+      await sleep(80);
+      await waitForPaint(tab);
+      resizeZoomCheck = {
+        scale_desktop_zoomed: zoomedDesktop.scale,
+        scale_phone: zoomedPhone.scale,
+        scale_desktop_after: zoomedBackDesktop.scale,
+        visible_phone: zoomedPhone.visible,
+        visible_desktop_after: zoomedBackDesktop.visible,
+        zoom_preserved:
+          zoomedDesktop.scale > 0 &&
+          Math.abs(zoomedPhone.scale - zoomedDesktop.scale) <= 0.02 &&
+          Math.abs(zoomedBackDesktop.scale - zoomedDesktop.scale) <= 0.02,
+        boundary_contrast: boundaryContrast,
+        desktop_zoom_probe: desktopZoomProbe,
+        phone_scroll_probe: phoneScrollProbe,
+      };
     }
     await waitForPaint(tab);
     const { viewportMetrics, captures } = await measureAndCaptureViewports(
@@ -1135,7 +1378,47 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       metrics: viewportMetrics[viewports[0].name],
       viewport_metrics: viewportMetrics,
       captures,
+      source_rail_check: sourceRailCheck || undefined,
+      resize_zoom_check: resizeZoomCheck || undefined,
     });
+    if (item.key === "overview") {
+      // Also open a multi-service flow inside All flows so its sequence diagram,
+      // humanized branches, and step actors are captured and checked across viewports.
+      await setViewportAndTheme(tab, viewports[0], themes[0]);
+      await waitForPaint(tab);
+      const selectedMulti = await evaluate(
+        tab,
+        `(() => {
+          const links = Array.from(document.querySelectorAll(".fl-list a"));
+          const target = links.find((a) => /confirm a book is available/i.test(a.textContent || "")) || links[1];
+          if (!target) return false;
+          target.click();
+          return true;
+        })()`
+      );
+      if (!selectedMulti) {
+        throw new Error(`${scenarioName}: could not select a multi-service flow inside All flows`);
+      }
+      const multiReady = await until(tab, "document.querySelector('.fl-detail .ui-design-diagram-stage svg g.zoom') !== null", 8000);
+      if (multiReady.timed_out) {
+        throw new Error(`${scenarioName}: multi-service flow in All flows did not render its sequence diagram`);
+      }
+      await waitForPaint(tab);
+      const multiMeasured = await measureAndCaptureViewports(
+        tab,
+        captureDir,
+        scenarioName,
+        "tab-overview-multi",
+        viewports,
+        themes
+      );
+      tabReports.push({
+        tab: "overview_multi",
+        metrics: multiMeasured.viewportMetrics[viewports[0].name],
+        viewport_metrics: multiMeasured.viewportMetrics,
+        captures: multiMeasured.captures,
+      });
+    }
   }
   return tabReports;
 }

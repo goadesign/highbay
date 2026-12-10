@@ -209,7 +209,27 @@
   flex-wrap: wrap;
   gap: var(--s2);
   white-space: nowrap;
-  font-size: 13.5px;
+  font-size: 13px;
+}
+
+.ct-doc .workspace-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 30px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+}
+
+.ct-doc .workspace-link:hover {
+  background: var(--hover);
+  border-color: var(--border-strong);
+  color: var(--text);
 }
 
 .ct-meta {
@@ -406,27 +426,64 @@
 
 .ct-clients {
   margin: 0;
-  display: grid;
-  gap: var(--s3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .ct-clients > div {
   display: grid;
-  gap: 3px;
+  gap: 6px;
+  padding: 10px 14px;
+}
+
+.ct-clients > div + div {
+  border-block-start: 1px solid var(--border);
 }
 
 .ct-clients dt {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 0 var(--s2);
+  gap: 2px var(--s2);
+}
+
+.ct-clients dt .workspace-link {
+  padding: 0;
+  color: var(--text);
+  font-weight: 620;
+  text-decoration: none;
+}
+
+.ct-clients dt .workspace-link:hover {
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .ct-clients dd {
   margin: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: 4px var(--s4);
+  gap: 6px var(--s2);
+}
+
+.ct-clients dd .workspace-link {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.ct-clients dd .workspace-link:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-border);
 }
 
 .ct-inline-links {

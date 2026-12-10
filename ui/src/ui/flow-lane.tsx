@@ -1,6 +1,6 @@
-// FlowStepLane renders DDD's horizontal event-storming flow lane (◇ trigger → steps → ● outcome)
-// with owning service contract badges, assumption markers, open decision links, and optional inline correction.
-import React from "react";
+// FlowStepLane renders a horizontal flow step lane with actor, Start/Outcome,
+// owning service contract badges, assumption markers, open decision links, and optional inline correction.
+import React, { useMemo } from "react";
 import { designPath } from "../domain/design-path";
 import type { WorkspaceAddress } from "../domain/journey";
 import { formatBranchLabel } from "../domain/roles";
@@ -13,6 +13,7 @@ export interface FlowStepLaneProps {
   flow: StudioFlow;
   snapshot: StudioSnapshot;
   heading: React.ReactNode;
+  showSummary?: boolean;
   contractAddress: (serviceKey: string) => WorkspaceAddress;
   questionAddress?: (decisionKey: string) => WorkspaceAddress;
   correction?: { label: string; expanded?: boolean; disabled: boolean; onClick: () => void };
@@ -20,10 +21,37 @@ export interface FlowStepLaneProps {
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
+// modelActorNames reads person id -> display name from evaluated Model JSON.
+function modelActorNames(modelJSON: string | undefined): ReadonlyMap<string, string> {
+  const names = new Map<string, string>();
+  if (typeof modelJSON !== "string" || modelJSON.trim() === "") return names;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(modelJSON);
+  } catch {
+    return names;
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return names;
+  const model = "model" in parsed ? parsed.model : undefined;
+  if (typeof model !== "object" || model === null || Array.isArray(model)) return names;
+  const people = "people" in model ? model.people : undefined;
+  if (!Array.isArray(people)) return names;
+  for (const person of people) {
+    if (typeof person !== "object" || person === null || Array.isArray(person)) continue;
+    const id = "id" in person ? person.id : undefined;
+    const name = "name" in person ? person.name : undefined;
+    if (typeof id === "string" && typeof name === "string" && name.trim() !== "") {
+      names.set(id, name.trim());
+    }
+  }
+  return names;
+}
+
 // FlowStepLane shares one flow-card layout across Proposal preview and Inspect overview.
 export function FlowStepLane({
-  flow, snapshot, heading, contractAddress, questionAddress, correction, request, onNavigate,
+  flow, snapshot, heading, showSummary = true, contractAddress, questionAddress, correction, request, onNavigate,
 }: FlowStepLaneProps) {
+  const actorNames = useMemo(() => modelActorNames(snapshot.model_json), [snapshot.model_json]);
   const answered = new Set(
     snapshot.decision_answers
       .filter((answer) => answer.status === "confirmed" || answer.status === "draft")
@@ -62,12 +90,28 @@ export function FlowStepLane({
     const showStepBranch = step.branch_label !== undefined &&
       step.branch_label !== path?.branch &&
       step.branch_label !== previousBranch;
+    const rawActor = step.actor_key !== undefined
+      ? actorNames.get(step.actor_key) ?? step.actor_key
+      : step.by_agent;
+    const formattedActor = rawActor === undefined ? "" : formatBranchLabel(rawActor);
+    const actorName = formattedActor === "" ? undefined : formattedActor[0].toUpperCase() + formattedActor.slice(1);
+    const stageLabels = [
+      ...(step.kind === "trigger" ? ["Start"] : step.kind === "reaction" ? ["Reaction"] : []),
+      ...(step.is_outcome ? ["Outcome"] : []),
+    ];
+    const eyebrowParts = [
+      ...stageLabels,
+      ...(actorName !== undefined && actorName !== "" ? [actorName] : []),
+    ];
     return (
       <li key={step.key} className="overview-step"
         data-start={step.kind === "trigger" || undefined}
         data-end={step.is_outcome || undefined}
         data-assumed={step.assumptions.length > 0 || undefined}
         data-ask={stepQuestions.length > 0 || undefined}>
+        {eyebrowParts.length === 0 ? null : (
+          <span className="overview-step-eyebrow">{eyebrowParts.join(" · ")}</span>
+        )}
         <strong>{step.summary || step.key}</strong>
         <div className="overview-step-meta">
           {service === undefined ? null : (
@@ -107,7 +151,7 @@ export function FlowStepLane({
     <article className="overview-lane">
       <div className="overview-lane-head">
         <h3>{heading}</h3>
-        {flow.branches.length === 0 ? null : (
+        {!showSummary || flow.branches.length === 0 ? null : (
           <small>{flow.branches.length} {flow.branches.length === 1 ? "branch" : "branches"}</small>
         )}
         {correction === undefined ? null : (
@@ -125,7 +169,7 @@ export function FlowStepLane({
           </div>
         )}
       </div>
-      {flow.description === undefined ? null : <p className="overview-lane-desc">{flow.description}</p>}
+      {!showSummary || flow.description === undefined ? null : <p className="overview-lane-desc">{flow.description}</p>}
       {trace.length === 0 ? null : path?.example !== undefined ? (
         <p className="flow-lane-case">{path.example.title}</p>
       ) : path?.branch !== undefined ? (

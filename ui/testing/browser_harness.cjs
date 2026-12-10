@@ -1084,8 +1084,8 @@ async function runDiagramExportScenario(dt, input, facts) {
   await navigate(tab, input.origin + "/views?view=document");
   const context = await until(tab, `document.querySelectorAll('.doc-diagram').length === 1 &&
     document.querySelector('.doc-diagram figure[aria-label="System context"] .mdl-zoom') !== null &&
-    document.querySelector('.doc-diagram a[href*="diagram=context"]') !== null`);
-  if (context.timed_out) throw new Error("The authored system context link did not render exactly one evaluated picture");
+    document.querySelector('.doc-diagram a[href*="diagram="]') === null`);
+  if (context.timed_out) throw new Error("The authored system context link did not render exactly one evaluated picture without redundant Open diagram links");
   const safeImages = await evaluate(tab, `!document.querySelector('.doc-paper img') &&
     document.querySelector('.doc-paper').textContent.includes("External illustration") &&
     document.querySelector('.doc-paper').textContent.includes("Unavailable sketch")`);
@@ -1146,10 +1146,33 @@ async function runDiagramExportScenario(dt, input, facts) {
   })()`);
   if (contrast.background > 0.1) throw new Error("The sequence contrast check did not use the dark theme");
   if (contrast.ratio < 4.5) throw new Error("The dark sequence label contrast is " + contrast.ratio.toFixed(2) + ", below 4.5");
-  await evaluate(tab, "document.querySelector('.doc-diagram a[href*=\"diagram=stock-recheck\"]').click(), true");
+  if (await evaluate(tab, `document.querySelector('.doc-diagram a[href*="diagram=stock-recheck"]') !== null`)) {
+    throw new Error("The generated Flows document still rendered a redundant Open diagram link");
+  }
+  await navigate(tab, input.origin + "/views?view=architecture&diagram=services");
+  if ((await until(tab, `document.querySelector('main[data-section="architecture"] g.groups > g.group > text') !== null`)).timed_out) {
+    throw new Error("The Architecture Services view did not render its system boundary label");
+  }
+  const boundaryContrast = await evaluate(tab, `(() => {
+    const stage = document.querySelector('main[data-section="architecture"] .ui-design-diagram-stage');
+    const label = stage.querySelector('g.groups > g.group > text');
+    const luminance = (color) => {
+      const rgb = color.match(/[0-9]+/g).slice(0, 3).map(Number).map((byte) => {
+        const channel = byte / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    };
+    const fill = luminance(getComputedStyle(label).fill);
+    const background = luminance(getComputedStyle(stage).backgroundColor);
+    return { background, ratio: (Math.max(fill, background) + 0.05) / (Math.min(fill, background) + 0.05) };
+  })()`);
+  if (boundaryContrast.background > 0.1) throw new Error("The boundary contrast check did not use the dark theme");
+  if (boundaryContrast.ratio < 4.5) throw new Error("The dark boundary label contrast is " + boundaryContrast.ratio.toFixed(2) + ", below 4.5");
+  await navigate(tab, input.origin + "/views?view=architecture&diagram=stock-recheck");
   if ((await until(tab, `new URL(location.href).searchParams.get("diagram") === "stock-recheck" &&
     document.querySelector('main[data-section="architecture"] .mdl-zoom') !== null`)).timed_out) {
-    throw new Error("The sequence picture did not open the exact evaluated branch");
+    throw new Error("The Architecture view did not open the exact evaluated branch");
   }
   await navigate(tab, input.origin + "/views?view=document&file=docs%2Fdesign%2Fflows.md&section=stock-changed&format=markdown");
   if ((await until(tab, `document.activeElement?.id === "design-section-stock-changed" &&
