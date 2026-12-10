@@ -9379,6 +9379,17 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("phase")},
+		JSONType:    "string",
+		Description: "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("paused")},
 		JSONType:    "boolean",
 		Description: "Whether Highbay has paused build assignment and checks for the target.",
@@ -9445,9 +9456,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers")},
 		JSONType:    "array",
-		Description: "Assigned workers observed unavailable after setup completed.",
+		Description: "Assigned workers observed unable to continue after setup.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9456,9 +9467,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers"), tools.DynamicField{}},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Assigned workers observed unavailable after setup completed.",
+		Description: "Assigned workers observed unable to continue after setup.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9467,7 +9478,18 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers"), tools.DynamicField{}, tools.FixedField("role")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("worker")},
+		JSONType:    "object",
+		Description: "The worker and its assigned service, when it has one.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("worker"), tools.FixedField("role")},
 		JSONType:    "string",
 		Description: "The worker's build role.",
 		Branches: []tools.UnionBranch{
@@ -9478,7 +9500,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers"), tools.DynamicField{}, tools.FixedField("handle")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("worker"), tools.FixedField("handle")},
 		JSONType:    "string",
 		Description: "The worker's registered project handle.",
 		Branches: []tools.UnionBranch{
@@ -9489,13 +9511,99 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("unavailable_workers"), tools.DynamicField{}, tools.FixedField("service_key")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("worker"), tools.FixedField("service_key")},
 		JSONType:    "string",
 		Description: "The service a Builder is assigned to.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
 				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
+		JSONType:    "object",
+		Description: "The observed condition that prevents this worker from continuing.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+		DiscriminatorValues: []string{
+			"ended_managed",
+			"needs_attention",
+			"unavailable",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
+		JSONType:    "object",
+		Description: "The session Highbay started for this worker ended. The owner can start the worker again.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "ended_managed",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
+		JSONType:    "object",
+		Description: "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The request or condition observed in the session.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "needs_attention",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
+		JSONType:    "object",
+		Description: "An assigned worker has no session available to open or restart.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "unavailable",
 			},
 		},
 	},
@@ -9544,9 +9652,9 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification")},
 		JSONType:    "object",
-		Description: "Most recently accepted verification run of this target, including its observed state.",
+		Description: "Saved verification attempts when this target has been checked.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9555,7 +9663,95 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("run_id")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt")},
+		JSONType:    "object",
+		Description: "The most recently accepted attempt for this target, including its observed state.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "The attempt's one-based acceptance order within this numbered build, including earlier targets.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The accepted target checked by this attempt.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons")},
+		JSONType:    "array",
+		Description: "A bounded summary for a failed or unfinished attempt. Open the result for the full report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "A bounded summary for a failed or unfinished attempt. Open the result for the full report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The reason this attempt could not pass or finish.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Agreed flow checked by the failed scenario, when the run records an exact match.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Agreed service checked by the failure, when the run records an exact match.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("run_id")},
 		JSONType:    "string",
 		Description: "Verification run identifier; get_verification takes it.",
 		Branches: []tools.UnionBranch{
@@ -9566,7 +9762,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("state")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("state")},
 		JSONType:    "string",
 		Description: "running while the run builds or evaluates the candidate; passed or failed when its report's verdict is known; not_completed when it stopped without a report.",
 		Branches: []tools.UnionBranch{
@@ -9577,7 +9773,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("inputs_current")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("inputs_current")},
 		JSONType:    "boolean",
 		Description: "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.",
 		Branches: []tools.UnionBranch{
@@ -9588,7 +9784,139 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("accepted_at")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("accepted_at")},
+		JSONType:    "string",
+		Description: "When the server accepted the verification run.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt")},
+		JSONType:    "object",
+		Description: "The earlier failed attempt whose repair is being checked. Omitted when that attempt is still the newest or when the repaired inputs pass.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("number")},
+		JSONType:    "integer",
+		Description: "The attempt's one-based acceptance order within this numbered build, including earlier targets.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The accepted target checked by this attempt.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons")},
+		JSONType:    "array",
+		Description: "A bounded summary for a failed or unfinished attempt. Open the result for the full report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "A bounded summary for a failed or unfinished attempt. Open the result for the full report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("reason")},
+		JSONType:    "string",
+		Description: "The reason this attempt could not pass or finish.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("flow_key")},
+		JSONType:    "string",
+		Description: "Agreed flow checked by the failed scenario, when the run records an exact match.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("failure_reasons"), tools.DynamicField{}, tools.FixedField("service_key")},
+		JSONType:    "string",
+		Description: "Agreed service checked by the failure, when the run records an exact match.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Verification run identifier; get_verification takes it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("state")},
+		JSONType:    "string",
+		Description: "running while the run builds or evaluates the candidate; passed or failed when its report's verdict is known; not_completed when it stopped without a report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("inputs_current")},
+		JSONType:    "boolean",
+		Description: "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("accepted_at")},
 		JSONType:    "string",
 		Description: "When the server accepted the verification run.",
 		Branches: []tools.UnionBranch{
@@ -23898,7 +24226,7 @@ var reportProgressPayloadFields = []tools.FieldMetadata{
 var reportProgressResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Latest live work checklist reported by an active project agent for display in the browser workspace. Cleared automatically once the role goes idle or its build ends.",
+		Description: "Last work checklist reported by a project agent for the browser workspace. A Builder or Tester keeps the checklist between turns until the assignment finishes or changes.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
@@ -23913,7 +24241,7 @@ var reportProgressResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("headline")},
 		JSONType:    "string",
-		Description: "One plain-English sentence describing what the agent is doing right now.",
+		Description: "One plain-English sentence describing the work in the reported checklist.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_step")},
@@ -23923,12 +24251,12 @@ var reportProgressResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("steps")},
 		JSONType:    "array",
-		Description: "Ordered live checklist of up to eight steps for the current turn.",
+		Description: "Ordered checklist of up to eight steps for the reported work.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Ordered live checklist of up to eight steps for the current turn.",
+		Description: "Ordered checklist of up to eight steps for the reported work.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("title")},
@@ -49534,7 +49862,7 @@ func validateReportProgressResultJSONValue(path string, value any, description s
 		case "headline":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "One plain-English sentence describing what the agent is doing right now.",
+				typed[key], "One plain-English sentence describing the work in the reported checklist.",
 			); err != nil {
 				return err
 			}
@@ -49555,7 +49883,7 @@ func validateReportProgressResultJSONValue(path string, value any, description s
 		case "steps":
 			if err := validateReportProgressPayloadRootStepsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Ordered live checklist of up to eight steps for the current turn.",
+				typed[key], "Ordered checklist of up to eight steps for the reported work.",
 			); err != nil {
 				return err
 			}
@@ -52513,17 +52841,17 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
-		case "latest_run":
-			if err := validateListChangesResultVerificationRunSummaryTransportJSONValue(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Most recently accepted verification run of this target, including its observed state.",
-			); err != nil {
-				return err
-			}
 		case "paused":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Whether Highbay has paused build assignment and checks for the target.",
+			); err != nil {
+				return err
+			}
+		case "phase":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.",
 			); err != nil {
 				return err
 			}
@@ -52555,10 +52883,17 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
-		case "unavailable_workers":
-			if err := validateGetBuildResultBuildTargetProgressTransportRunningAttachedWorkersJSONValue(
+		case "verification":
+			if err := validateGetBuildResultBuildVerificationProgressTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Assigned workers observed unavailable after setup completed.",
+				typed[key], "Saved verification attempts when this target has been checked.",
+			); err != nil {
+				return err
+			}
+		case "worker_blockers":
+			if err := validateGetBuildResultBuildTargetProgressTransportWorkerBlockersJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Assigned workers observed unable to continue after setup.",
 			); err != nil {
 				return err
 			}
@@ -52566,13 +52901,14 @@ func validateGetBuildResultBuildTargetProgressTransportJSONValue(path string, va
 			return unknownJSONFieldError(path, key, []string{
 				"assembled_commit",
 				"auto_verify_failure",
-				"latest_run",
 				"paused",
+				"phase",
 				"previous_target",
 				"running_attached_workers",
 				"setup",
 				"target",
-				"unavailable_workers",
+				"verification",
+				"worker_blockers",
 			})
 		}
 	}
@@ -52905,6 +53241,350 @@ func validateGetBuildResultBuildSetupStateStoppedTransportJSONValue(path string,
 			return unknownJSONFieldError(path, key, []string{
 				"reason",
 				"step",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildVerificationProgressTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildVerificationProgressTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "latest_attempt":
+			if err := validateGetBuildResultVerificationAttemptTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The most recently accepted attempt for this target, including its observed state.",
+			); err != nil {
+				return err
+			}
+		case "repair_attempt":
+			if err := validateGetBuildResultVerificationAttemptTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The earlier failed attempt whose repair is being checked. Omitted when that attempt is still the newest or when the repaired inputs pass.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"latest_attempt",
+				"repair_attempt",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultVerificationAttemptTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "accepted_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "When the server accepted the verification run.",
+			); err != nil {
+				return err
+			}
+		case "failure_reasons":
+			if err := validateGetBuildResultVerificationAttemptTransportFailureReasonsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "A bounded summary for a failed or unfinished attempt. Open the result for the full report.",
+			); err != nil {
+				return err
+			}
+		case "inputs_current":
+			if err := validateBooleanJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.",
+			); err != nil {
+				return err
+			}
+		case "number":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The attempt's one-based acceptance order within this numbered build, including earlier targets.",
+			); err != nil {
+				return err
+			}
+		case "run_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Verification run identifier; get_verification takes it.",
+			); err != nil {
+				return err
+			}
+		case "state":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "running while the run builds or evaluates the candidate; passed or failed when its report's verdict is known; not_completed when it stopped without a report.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The accepted target checked by this attempt.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"accepted_at",
+				"failure_reasons",
+				"inputs_current",
+				"number",
+				"run_id",
+				"state",
+				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultVerificationAttemptTransportFailureReasonsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultVerificationAttemptTransportFailureReasonsJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuildResultVerificationFailureTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultVerificationFailureTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultVerificationFailureTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "flow_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed flow checked by the failed scenario, when the run records an exact match.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The reason this attempt could not pass or finish.",
+			); err != nil {
+				return err
+			}
+		case "service_key":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Agreed service checked by the failure, when the run records an exact match.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"flow_key",
+				"reason",
+				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildTargetProgressTransportWorkerBlockersJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildTargetProgressTransportWorkerBlockersJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateGetBuildResultBuildWorkerBlockerTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildWorkerBlockerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildWorkerBlockerTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "blocker":
+			if err := validateGetBuildResultBuildWorkerBlockerTransportBlockerJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The observed condition that prevents this worker from continuing.",
+			); err != nil {
+				return err
+			}
+		case "worker":
+			if err := validateGetBuildResultBuildWorkerTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The worker and its assigned service, when it has one.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"blocker",
+				"worker",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultBuildWorkerBlockerTransportBlockerJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildWorkerBlockerTransportBlockerJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	rawDiscriminator, discriminatorPresent := typed["kind"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"ended_managed", "needs_attention", "unavailable"})
+	}
+	branch := make(map[string]any, len(typed)-1)
+	for key, item := range typed {
+		if key != "kind" {
+			branch[key] = item
+		}
+	}
+	switch discriminator {
+	case "ended_managed":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "needs_attention":
+		return validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.")
+	case "unavailable":
+		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"ended_managed", "needs_attention", "unavailable"})
+	}
+}
+
+// validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "reason":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The request or condition observed in the session.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"reason",
 			})
 		}
 	}
@@ -61264,6 +61944,7 @@ func decodeStartedBuildTransportToStartedBuild(v *toolhttp.StartedBuildTransport
 }
 func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTargetProgressTransport) *BuildTargetProgress {
 	res := &BuildTargetProgress{
+		Phase:           *v.Phase,
 		Paused:          *v.Paused,
 		AssembledCommit: v.AssembledCommit,
 	}
@@ -61280,19 +61961,19 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *toolhttp.BuildTa
 		}
 		res.RunningAttachedWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
 	}
-	res.UnavailableWorkers = make([]*BuildWorker, len(v.UnavailableWorkers))
-	for i, val := range v.UnavailableWorkers {
+	res.WorkerBlockers = make([]*BuildWorkerBlocker, len(v.WorkerBlockers))
+	for i, val := range v.WorkerBlockers {
 		if val == nil {
-			res.UnavailableWorkers[i] = nil
+			res.WorkerBlockers[i] = nil
 			continue
 		}
-		res.UnavailableWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
+		res.WorkerBlockers[i] = decodeBuildWorkerBlockerTransportToBuildWorkerBlocker(val)
 	}
 	if v.AutoVerifyFailure != nil {
 		res.AutoVerifyFailure = decodeAutoVerifyFailureTransportToAutoVerifyFailure(v.AutoVerifyFailure)
 	}
-	if v.LatestRun != nil {
-		res.LatestRun = decodeVerificationRunSummaryTransportToVerificationRunSummary(v.LatestRun)
+	if v.Verification != nil {
+		res.Verification = decodeBuildVerificationProgressTransportToBuildVerificationProgress(v.Verification)
 	}
 
 	return res
@@ -61385,6 +62066,58 @@ func decodeBuildWorkerTransportToBuildWorker(v *toolhttp.BuildWorkerTransport) *
 
 	return res
 }
+func decodeBuildWorkerBlockerTransportToBuildWorkerBlocker(v *toolhttp.BuildWorkerBlockerTransport) *BuildWorkerBlocker {
+	res := &BuildWorkerBlocker{}
+	res.Worker = decodeBuildWorkerTransportToBuildWorker(v.Worker)
+	switch string(v.Blocker.Kind()) {
+	case "ended_managed":
+		actual, _ := v.Blocker.AsEndedManaged()
+		var obj *EndedManagedWorker
+		if actual != nil {
+			obj = decodeEndedManagedWorkerTransportToEndedManagedWorker(actual)
+		}
+		u := res.Blocker
+		u.SetEndedManaged((*EndedManagedWorker)(obj))
+		res.Blocker = u
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *BuildWorkerBlockNeedsAttention
+		if actual != nil {
+			obj = decodeBuildWorkerBlockNeedsAttentionTransportToBuildWorkerBlockNeedsAttention(actual)
+		}
+		u := res.Blocker
+		u.SetNeedsAttention((*BuildWorkerBlockNeedsAttention)(obj))
+		res.Blocker = u
+	case "unavailable":
+		actual, _ := v.Blocker.AsUnavailable()
+		var obj *UnavailableBuildWorker
+		if actual != nil {
+			obj = decodeUnavailableBuildWorkerTransportToUnavailableBuildWorker(actual)
+		}
+		u := res.Blocker
+		u.SetUnavailable((*UnavailableBuildWorker)(obj))
+		res.Blocker = u
+	}
+
+	return res
+}
+func decodeEndedManagedWorkerTransportToEndedManagedWorker(v *toolhttp.EndedManagedWorkerTransport) *EndedManagedWorker {
+	res := &EndedManagedWorker{}
+
+	return res
+}
+func decodeBuildWorkerBlockNeedsAttentionTransportToBuildWorkerBlockNeedsAttention(v *toolhttp.BuildWorkerBlockNeedsAttentionTransport) *BuildWorkerBlockNeedsAttention {
+	res := &BuildWorkerBlockNeedsAttention{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+func decodeUnavailableBuildWorkerTransportToUnavailableBuildWorker(v *toolhttp.UnavailableBuildWorkerTransport) *UnavailableBuildWorker {
+	res := &UnavailableBuildWorker{}
+
+	return res
+}
 func decodeAutoVerifyFailureTransportToAutoVerifyFailure(v *toolhttp.AutoVerifyFailureTransport) *AutoVerifyFailure {
 	res := &AutoVerifyFailure{
 		Reason:   *v.Reason,
@@ -61393,12 +62126,40 @@ func decodeAutoVerifyFailureTransportToAutoVerifyFailure(v *toolhttp.AutoVerifyF
 
 	return res
 }
-func decodeVerificationRunSummaryTransportToVerificationRunSummary(v *toolhttp.VerificationRunSummaryTransport) *VerificationRunSummary {
-	res := &VerificationRunSummary{
+func decodeBuildVerificationProgressTransportToBuildVerificationProgress(v *toolhttp.BuildVerificationProgressTransport) *BuildVerificationProgress {
+	res := &BuildVerificationProgress{}
+	res.LatestAttempt = decodeVerificationAttemptTransportToVerificationAttempt(v.LatestAttempt)
+	if v.RepairAttempt != nil {
+		res.RepairAttempt = decodeVerificationAttemptTransportToVerificationAttempt(v.RepairAttempt)
+	}
+
+	return res
+}
+func decodeVerificationAttemptTransportToVerificationAttempt(v *toolhttp.VerificationAttemptTransport) *VerificationAttempt {
+	res := &VerificationAttempt{
+		Number:        *v.Number,
+		TargetID:      BuildTargetID(*v.TargetID),
 		RunID:         *v.RunID,
 		State:         *v.State,
 		InputsCurrent: *v.InputsCurrent,
 		AcceptedAt:    *v.AcceptedAt,
+	}
+	res.FailureReasons = make([]*VerificationFailure, len(v.FailureReasons))
+	for i, val := range v.FailureReasons {
+		if val == nil {
+			res.FailureReasons[i] = nil
+			continue
+		}
+		res.FailureReasons[i] = decodeVerificationFailureTransportToVerificationFailure(val)
+	}
+
+	return res
+}
+func decodeVerificationFailureTransportToVerificationFailure(v *toolhttp.VerificationFailureTransport) *VerificationFailure {
+	res := &VerificationFailure{
+		Reason:     *v.Reason,
+		FlowKey:    v.FlowKey,
+		ServiceKey: v.ServiceKey,
 	}
 
 	return res
@@ -61760,6 +62521,7 @@ func encodeStartedBuildToStartedBuildTransport(v *StartedBuild) *toolhttp.Starte
 }
 func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgress) *toolhttp.BuildTargetProgressTransport {
 	res := &toolhttp.BuildTargetProgressTransport{
+		Phase:           &v.Phase,
 		Paused:          &v.Paused,
 		AssembledCommit: v.AssembledCommit,
 	}
@@ -61776,19 +62538,19 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 		}
 		res.RunningAttachedWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 	}
-	res.UnavailableWorkers = make([]*toolhttp.BuildWorkerTransport, len(v.UnavailableWorkers))
-	for i, val := range v.UnavailableWorkers {
+	res.WorkerBlockers = make([]*toolhttp.BuildWorkerBlockerTransport, len(v.WorkerBlockers))
+	for i, val := range v.WorkerBlockers {
 		if val == nil {
-			res.UnavailableWorkers[i] = nil
+			res.WorkerBlockers[i] = nil
 			continue
 		}
-		res.UnavailableWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+		res.WorkerBlockers[i] = encodeBuildWorkerBlockerToBuildWorkerBlockerTransport(val)
 	}
 	if v.AutoVerifyFailure != nil {
 		res.AutoVerifyFailure = encodeAutoVerifyFailureToAutoVerifyFailureTransport(v.AutoVerifyFailure)
 	}
-	if v.LatestRun != nil {
-		res.LatestRun = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestRun)
+	if v.Verification != nil {
+		res.Verification = encodeBuildVerificationProgressToBuildVerificationProgressTransport(v.Verification)
 	}
 
 	return res
@@ -61884,6 +62646,60 @@ func encodeBuildWorkerToBuildWorkerTransport(v *BuildWorker) *toolhttp.BuildWork
 
 	return res
 }
+func encodeBuildWorkerBlockerToBuildWorkerBlockerTransport(v *BuildWorkerBlocker) *toolhttp.BuildWorkerBlockerTransport {
+	res := &toolhttp.BuildWorkerBlockerTransport{}
+	res.Worker = encodeBuildWorkerToBuildWorkerTransport(v.Worker)
+	var blockerValue toolhttp.BuildWorkerBlock
+	switch string(v.Blocker.Kind()) {
+	case "ended_managed":
+		actual, _ := v.Blocker.AsEndedManaged()
+		var obj *toolhttp.EndedManagedWorkerTransport
+		if actual != nil {
+			obj = encodeEndedManagedWorkerToEndedManagedWorkerTransport(actual)
+		}
+		u := blockerValue
+		u.SetEndedManaged((*toolhttp.EndedManagedWorkerTransport)(obj))
+		blockerValue = u
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *toolhttp.BuildWorkerBlockNeedsAttentionTransport
+		if actual != nil {
+			obj = encodeBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionTransport(actual)
+		}
+		u := blockerValue
+		u.SetNeedsAttention((*toolhttp.BuildWorkerBlockNeedsAttentionTransport)(obj))
+		blockerValue = u
+	case "unavailable":
+		actual, _ := v.Blocker.AsUnavailable()
+		var obj *toolhttp.UnavailableBuildWorkerTransport
+		if actual != nil {
+			obj = encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(actual)
+		}
+		u := blockerValue
+		u.SetUnavailable((*toolhttp.UnavailableBuildWorkerTransport)(obj))
+		blockerValue = u
+	}
+	res.Blocker = &blockerValue
+
+	return res
+}
+func encodeEndedManagedWorkerToEndedManagedWorkerTransport(v *EndedManagedWorker) *toolhttp.EndedManagedWorkerTransport {
+	res := &toolhttp.EndedManagedWorkerTransport{}
+
+	return res
+}
+func encodeBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionTransport(v *BuildWorkerBlockNeedsAttention) *toolhttp.BuildWorkerBlockNeedsAttentionTransport {
+	res := &toolhttp.BuildWorkerBlockNeedsAttentionTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+func encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(v *UnavailableBuildWorker) *toolhttp.UnavailableBuildWorkerTransport {
+	res := &toolhttp.UnavailableBuildWorkerTransport{}
+
+	return res
+}
 func encodeAutoVerifyFailureToAutoVerifyFailureTransport(v *AutoVerifyFailure) *toolhttp.AutoVerifyFailureTransport {
 	res := &toolhttp.AutoVerifyFailureTransport{
 		Reason:   &v.Reason,
@@ -61892,12 +62708,41 @@ func encodeAutoVerifyFailureToAutoVerifyFailureTransport(v *AutoVerifyFailure) *
 
 	return res
 }
-func encodeVerificationRunSummaryToVerificationRunSummaryTransport(v *VerificationRunSummary) *toolhttp.VerificationRunSummaryTransport {
-	res := &toolhttp.VerificationRunSummaryTransport{
+func encodeBuildVerificationProgressToBuildVerificationProgressTransport(v *BuildVerificationProgress) *toolhttp.BuildVerificationProgressTransport {
+	res := &toolhttp.BuildVerificationProgressTransport{}
+	res.LatestAttempt = encodeVerificationAttemptToVerificationAttemptTransport(v.LatestAttempt)
+	if v.RepairAttempt != nil {
+		res.RepairAttempt = encodeVerificationAttemptToVerificationAttemptTransport(v.RepairAttempt)
+	}
+
+	return res
+}
+func encodeVerificationAttemptToVerificationAttemptTransport(v *VerificationAttempt) *toolhttp.VerificationAttemptTransport {
+	res := &toolhttp.VerificationAttemptTransport{
+		Number:        &v.Number,
 		RunID:         &v.RunID,
 		State:         &v.State,
 		InputsCurrent: &v.InputsCurrent,
 		AcceptedAt:    &v.AcceptedAt,
+	}
+	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.FailureReasons = make([]*toolhttp.VerificationFailureTransport, len(v.FailureReasons))
+	for i, val := range v.FailureReasons {
+		if val == nil {
+			res.FailureReasons[i] = nil
+			continue
+		}
+		res.FailureReasons[i] = encodeVerificationFailureToVerificationFailureTransport(val)
+	}
+
+	return res
+}
+func encodeVerificationFailureToVerificationFailureTransport(v *VerificationFailure) *toolhttp.VerificationFailureTransport {
+	res := &toolhttp.VerificationFailureTransport{
+		Reason:     &v.Reason,
+		FlowKey:    v.FlowKey,
+		ServiceKey: v.ServiceKey,
 	}
 
 	return res
@@ -64534,6 +65379,16 @@ func decodeChangeSummaryTransportToChangeSummary(v *toolhttp.ChangeSummaryTransp
 
 	return res
 }
+func decodeVerificationRunSummaryTransportToVerificationRunSummary(v *toolhttp.VerificationRunSummaryTransport) *VerificationRunSummary {
+	res := &VerificationRunSummary{
+		RunID:         *v.RunID,
+		State:         *v.State,
+		InputsCurrent: *v.InputsCurrent,
+		AcceptedAt:    *v.AcceptedAt,
+	}
+
+	return res
+}
 func decodeDesigningChangeTransportToDesigningChange(v *toolhttp.DesigningChangeTransport) *DesigningChange {
 	res := &DesigningChange{
 		ChangeID:        *v.ChangeID,
@@ -64601,6 +65456,16 @@ func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *toolhttp.Cha
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestVerification)
+	}
+
+	return res
+}
+func encodeVerificationRunSummaryToVerificationRunSummaryTransport(v *VerificationRunSummary) *toolhttp.VerificationRunSummaryTransport {
+	res := &toolhttp.VerificationRunSummaryTransport{
+		RunID:         &v.RunID,
+		State:         &v.State,
+		InputsCurrent: &v.InputsCurrent,
+		AcceptedAt:    &v.AcceptedAt,
 	}
 
 	return res

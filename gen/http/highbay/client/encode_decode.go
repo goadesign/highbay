@@ -18187,6 +18187,7 @@ func unmarshalWorkspaceOpenBuildResponseBodyToHighbayWorkspaceOpenBuild(v *Works
 // *BuildTargetProgressResponseBody.
 func unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v *BuildTargetProgressResponseBody) *highbay.BuildTargetProgress {
 	res := &highbay.BuildTargetProgress{
+		Phase:           *v.Phase,
 		Paused:          *v.Paused,
 		AssembledCommit: v.AssembledCommit,
 	}
@@ -18203,19 +18204,19 @@ func unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v *Bui
 		}
 		res.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
-	res.UnavailableWorkers = make([]*highbay.BuildWorker, len(v.UnavailableWorkers))
-	for i, val := range v.UnavailableWorkers {
+	res.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(v.WorkerBlockers))
+	for i, val := range v.WorkerBlockers {
 		if val == nil {
-			res.UnavailableWorkers[i] = nil
+			res.WorkerBlockers[i] = nil
 			continue
 		}
-		res.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+		res.WorkerBlockers[i] = unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(val)
 	}
 	if v.AutoVerifyFailure != nil {
 		res.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(v.AutoVerifyFailure)
 	}
-	if v.LatestRun != nil {
-		res.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v.LatestRun)
+	if v.Verification != nil {
+		res.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(v.Verification)
 	}
 
 	return res
@@ -18303,6 +18304,74 @@ func unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(v *BuildWorkerResponse
 	return res
 }
 
+// unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker builds a
+// value of type *highbay.BuildWorkerBlocker from a value of type
+// *BuildWorkerBlockerResponseBody.
+func unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(v *BuildWorkerBlockerResponseBody) *highbay.BuildWorkerBlocker {
+	res := &highbay.BuildWorkerBlocker{}
+	res.Worker = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(v.Worker)
+	switch string(v.Blocker.Kind()) {
+	case "ended_managed":
+		actual, _ := v.Blocker.AsEndedManaged()
+		var obj *highbay.EndedManagedWorker
+		if actual != nil {
+			obj = unmarshalEndedManagedWorkerResponseBodyToHighbayEndedManagedWorker(actual)
+		}
+		u := res.Blocker
+		u.SetEndedManaged((*highbay.EndedManagedWorker)(obj))
+		res.Blocker = u
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *highbay.BuildWorkerBlockBranchNeedsAttention
+		if actual != nil {
+			obj = unmarshalBuildWorkerBlockNeedsAttentionResponseBodyToHighbayBuildWorkerBlockNeedsAttention(actual)
+		}
+		u := res.Blocker
+		u.SetNeedsAttention((*highbay.BuildWorkerBlockBranchNeedsAttention)(obj))
+		res.Blocker = u
+	case "unavailable":
+		actual, _ := v.Blocker.AsUnavailable()
+		var obj *highbay.UnavailableBuildWorker
+		if actual != nil {
+			obj = unmarshalUnavailableBuildWorkerResponseBodyToHighbayUnavailableBuildWorker(actual)
+		}
+		u := res.Blocker
+		u.SetUnavailable((*highbay.UnavailableBuildWorker)(obj))
+		res.Blocker = u
+	}
+
+	return res
+}
+
+// unmarshalEndedManagedWorkerResponseBodyToHighbayEndedManagedWorker builds a
+// value of type *highbay.EndedManagedWorker from a value of type
+// *EndedManagedWorkerResponseBody.
+func unmarshalEndedManagedWorkerResponseBodyToHighbayEndedManagedWorker(v *EndedManagedWorkerResponseBody) *highbay.EndedManagedWorker {
+	res := &highbay.EndedManagedWorker{}
+
+	return res
+}
+
+// unmarshalBuildWorkerBlockNeedsAttentionResponseBodyToHighbayBuildWorkerBlockNeedsAttention
+// builds a value of type *highbay.BuildWorkerBlockBranchNeedsAttention from a
+// value of type *BuildWorkerBlockNeedsAttentionResponseBody.
+func unmarshalBuildWorkerBlockNeedsAttentionResponseBodyToHighbayBuildWorkerBlockNeedsAttention(v *BuildWorkerBlockNeedsAttentionResponseBody) *highbay.BuildWorkerBlockBranchNeedsAttention {
+	res := &highbay.BuildWorkerBlockBranchNeedsAttention{
+		Reason: *v.Reason,
+	}
+
+	return res
+}
+
+// unmarshalUnavailableBuildWorkerResponseBodyToHighbayUnavailableBuildWorker
+// builds a value of type *highbay.UnavailableBuildWorker from a value of type
+// *UnavailableBuildWorkerResponseBody.
+func unmarshalUnavailableBuildWorkerResponseBodyToHighbayUnavailableBuildWorker(v *UnavailableBuildWorkerResponseBody) *highbay.UnavailableBuildWorker {
+	res := &highbay.UnavailableBuildWorker{}
+
+	return res
+}
+
 // unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure builds a
 // value of type *highbay.AutoVerifyFailure from a value of type
 // *AutoVerifyFailureResponseBody.
@@ -18315,15 +18384,51 @@ func unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(v *AutoVer
 	return res
 }
 
-// unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary
-// builds a value of type *highbay.VerificationRunSummary from a value of type
-// *VerificationRunSummaryResponseBody.
-func unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v *VerificationRunSummaryResponseBody) *highbay.VerificationRunSummary {
-	res := &highbay.VerificationRunSummary{
+// unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress
+// builds a value of type *highbay.BuildVerificationProgress from a value of
+// type *BuildVerificationProgressResponseBody.
+func unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(v *BuildVerificationProgressResponseBody) *highbay.BuildVerificationProgress {
+	res := &highbay.BuildVerificationProgress{}
+	res.LatestAttempt = unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt(v.LatestAttempt)
+	if v.RepairAttempt != nil {
+		res.RepairAttempt = unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt(v.RepairAttempt)
+	}
+
+	return res
+}
+
+// unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt builds
+// a value of type *highbay.VerificationAttempt from a value of type
+// *VerificationAttemptResponseBody.
+func unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt(v *VerificationAttemptResponseBody) *highbay.VerificationAttempt {
+	res := &highbay.VerificationAttempt{
+		Number:        *v.Number,
+		TargetID:      highbay.BuildTargetID(*v.TargetID),
 		RunID:         *v.RunID,
 		State:         *v.State,
 		InputsCurrent: *v.InputsCurrent,
 		AcceptedAt:    *v.AcceptedAt,
+	}
+	res.FailureReasons = make([]*highbay.VerificationFailure, len(v.FailureReasons))
+	for i, val := range v.FailureReasons {
+		if val == nil {
+			res.FailureReasons[i] = nil
+			continue
+		}
+		res.FailureReasons[i] = unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure(val)
+	}
+
+	return res
+}
+
+// unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure builds
+// a value of type *highbay.VerificationFailure from a value of type
+// *VerificationFailureResponseBody.
+func unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure(v *VerificationFailureResponseBody) *highbay.VerificationFailure {
+	res := &highbay.VerificationFailure{
+		Reason:     *v.Reason,
+		FlowKey:    v.FlowKey,
+		ServiceKey: v.ServiceKey,
 	}
 
 	return res
@@ -18629,6 +18734,20 @@ func unmarshalChangeSummaryResponseBodyToHighbayChangeSummary(v *ChangeSummaryRe
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v.LatestVerification)
+	}
+
+	return res
+}
+
+// unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary
+// builds a value of type *highbay.VerificationRunSummary from a value of type
+// *VerificationRunSummaryResponseBody.
+func unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v *VerificationRunSummaryResponseBody) *highbay.VerificationRunSummary {
+	res := &highbay.VerificationRunSummary{
+		RunID:         *v.RunID,
+		State:         *v.State,
+		InputsCurrent: *v.InputsCurrent,
+		AcceptedAt:    *v.AcceptedAt,
 	}
 
 	return res

@@ -1366,12 +1366,12 @@ type (
 		ChangeID *string
 		// Current high-level work phase.
 		Stage string
-		// One plain-English sentence describing what the agent is doing right now.
+		// One plain-English sentence describing the work in the reported checklist.
 		Headline string
 		// Optional short note describing what the agent plans to do next or what it is
 		// waiting on.
 		NextStep *string
-		// Ordered live checklist of up to eight steps for the current turn.
+		// Ordered checklist of up to eight steps for the reported work.
 		Steps []*ProgressStep
 		// UTC timestamp recorded by Highbay when this progress update was accepted.
 		UpdatedAt string
@@ -1972,12 +1972,15 @@ type (
 		PreviousTarget *BuildTarget
 		// The saved setup outcome for the newest target.
 		Setup *BuildTargetSetup
+		// Work the build is doing or the next outcome the owner can act on. Pause is
+		// recorded independently.
+		Phase string
 		// Whether Highbay has paused build assignment and checks for the target.
 		Paused bool
 		// User-owned worker sessions still observed running after a pause.
 		RunningAttachedWorkers []*BuildWorker
-		// Assigned workers observed unavailable after setup completed.
-		UnavailableWorkers []*BuildWorker
+		// Assigned workers observed unable to continue after setup.
+		WorkerBlockers []*BuildWorkerBlocker
 		// Exact candidate available for verification or trial when the target has
 		// assembled.
 		AssembledCommit *string
@@ -1985,14 +1988,22 @@ type (
 		// assembled candidate; omitted once verification starts or before automatic
 		// verification runs.
 		AutoVerifyFailure *AutoVerifyFailure
-		// Most recently accepted verification run of this target, including its
-		// observed state.
-		LatestRun *VerificationRunSummary
+		// Saved verification attempts when this target has been checked.
+		Verification *BuildVerificationProgress
 	}
 	// BuildTargetSetup is a nested type used by the generated JSON contract.
 	BuildTargetSetup = struct {
 		// The target's current setup outcome.
 		Progress BuildSetupState
+	}
+	// BuildVerificationProgress is a nested type used by the generated JSON contract.
+	BuildVerificationProgress = struct {
+		// The most recently accepted attempt for this target, including its observed
+		// state.
+		LatestAttempt *VerificationAttempt
+		// The earlier failed attempt whose repair is being checked. Omitted when that
+		// attempt is still the newest or when the repaired inputs pass.
+		RepairAttempt *VerificationAttempt
 	}
 	// BuildWorker is a nested type used by the generated JSON contract.
 	BuildWorker = struct {
@@ -2002,6 +2013,18 @@ type (
 		Handle string
 		// The service a Builder is assigned to.
 		ServiceKey *string
+	}
+	// BuildWorkerBlockNeedsAttention is a nested type used by the generated JSON contract.
+	BuildWorkerBlockNeedsAttention = struct {
+		// The request or condition observed in the session.
+		Reason string
+	}
+	// BuildWorkerBlocker is a nested type used by the generated JSON contract.
+	BuildWorkerBlocker = struct {
+		// The worker and its assigned service, when it has one.
+		Worker *BuildWorker
+		// The observed condition that prevents this worker from continuing.
+		Blocker BuildWorkerBlock
 	}
 	// BuilderAssignment is a nested type used by the generated JSON contract.
 	BuilderAssignment = struct {
@@ -2483,6 +2506,9 @@ type (
 		// Observations on that proposal received after agreement. An empty array with
 		// reported=true means the Skeptic submitted no findings.
 		LateFindings []*SkepticFinding
+	}
+	// EndedManagedWorker is a nested type used by the generated JSON contract.
+	EndedManagedWorker = struct {
 	}
 	// ExistingService is a nested type used by the generated JSON contract.
 	ExistingService = struct {
@@ -3859,6 +3885,9 @@ type (
 		// Steps firing concurrently at this rank.
 		Steps []*TraceStepCue
 	}
+	// UnavailableBuildWorker is a nested type used by the generated JSON contract.
+	UnavailableBuildWorker = struct {
+	}
 	// UnverifiedApproval is a nested type used by the generated JSON contract.
 	UnverifiedApproval = struct {
 		// Recorded promotion approval from the Change Card.
@@ -3866,6 +3895,31 @@ type (
 		// Explanation of why the recorded approval could not be verified against
 		// current release binaries and how to recover.
 		Reason string
+	}
+	// VerificationAttempt is a nested type used by the generated JSON contract.
+	VerificationAttempt = struct {
+		// The attempt's one-based acceptance order within this numbered build,
+		// including earlier targets.
+		Number int
+		// The accepted target checked by this attempt.
+		TargetID BuildTargetID
+		// A bounded summary for a failed or unfinished attempt. Open the result for
+		// the full report.
+		FailureReasons []*VerificationFailure
+		// Verification run identifier; get_verification takes it.
+		RunID string
+		// running while the run builds or evaluates the candidate; passed or failed
+		// when its report's verdict is known; not_completed when it stopped without a
+		// report.
+		State string
+		// Whether this run names the agreed request_revision and the tests selected
+		// now: the accepted test commit of the usable build in force, or the evaluator
+		// suite in the stored verification settings. For a Studio build, the run must
+		// also name the saved assembled commit and accepted target. It does not say
+		// whether the candidate working tree, deployment or approval is current.
+		InputsCurrent bool
+		// When the server accepted the verification run.
+		AcceptedAt string
 	}
 	// VerificationCheck is a nested type used by the generated JSON contract.
 	VerificationCheck = struct {
@@ -3897,6 +3951,16 @@ type (
 		NotRun int
 		// Scenarios that could not be evaluated.
 		HarnessError int
+	}
+	// VerificationFailure is a nested type used by the generated JSON contract.
+	VerificationFailure = struct {
+		// The reason this attempt could not pass or finish.
+		Reason string
+		// Agreed flow checked by the failed scenario, when the run records an exact
+		// match.
+		FlowKey *string
+		// Agreed service checked by the failure, when the run records an exact match.
+		ServiceKey *string
 	}
 	// VerificationNotCompleted is a nested type used by the generated JSON contract.
 	VerificationNotCompleted = struct {

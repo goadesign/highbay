@@ -22,7 +22,7 @@ import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
 import { WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./workspace-overlays";
 import {
-  addressForBuildTarget, agreementRowFor, browserLink, browserPause, clearProposalRevisionDrafts,
+  addressForBuildTarget, agreementRowFor, browserLink, browserPause, buildVerdictAddress, clearProposalRevisionDrafts,
   confirmationFor, followProposal, hasMissingAgreementTitle, hasUnsentProposalDraft, isTrialVerified,
   proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer,
   resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor, shouldShowStageYouCallout,
@@ -736,11 +736,9 @@ export function bootstrapViewsPage() {
     }));
     const buildBusy = disabled || buildPending || proposalPending;
     const buildAddress = target === undefined ? { kind: "build" } as const : addressForBuildTarget(target.agreements);
-    const latestRun = targetProgress?.latest_run;
+    const latestRun = targetProgress?.verification?.latest_attempt;
     const openTrial = companion.state.liveTrial;
-    const buildVerdict: VerdictAddress | undefined =
-      openBuild !== undefined && latestRun !== undefined && latestRun.state !== "running"
-        ? { kind: "verdict", id: openBuild.change_id, runID: latestRun.run_id } : undefined;
+    const buildVerdict = buildVerdictAddress(openBuild, waiting);
     const heading = targetProgress === undefined || openBuild === undefined
       ? undefined : buildHeading(openBuild, targetProgress);
     const buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title));

@@ -109,27 +109,19 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	if err != nil {
 		return nil, err
 	}
-	result, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+	result, runs, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
 	if err != nil {
 		return nil, err
 	}
 	if build, started := result.Build.AsStarted(); started && saved.newestAcceptedTarget() != nil {
-		observed, err := c.team.Service.ReadTeam(ctx)
+		observed, err := c.team.Service.ReadWorkspaceTeam(ctx)
 		if err != nil {
 			return nil, err
 		}
-		build.TargetProgress = saved.targetProgress(observed)
-		if c.runsDir != "" {
-			runs, err := verifyrun.List(c.runsDir, record.owner, saved.ChangeID)
-			if err != nil {
-				return nil, err
-			}
-			for _, run := range runs {
-				if summary := c.latestBuildRun(record, saved, run); summary != nil {
-					build.TargetProgress.LatestRun = summary
-					break
-				}
-			}
+		_, reviewReady := build.Taking.AsPassed()
+		build.TargetProgress, err = c.targetProgress(saved, record, observed, runs, reviewReady)
+		if err != nil {
+			return nil, err
 		}
 	}
 	return result, nil
@@ -258,18 +250,18 @@ func (c *ControlPlane) ListTestWriterAssignments(ctx context.Context) (*genhighb
 // happen after the card lock is released.
 func (c *ControlPlane) changeBuild(
 	ctx context.Context, record storedChangeCard, saved buildFile, found, draftPredatesDrop bool,
-) (*genhighbay.ChangeBuild, error) {
+) (*genhighbay.ChangeBuild, []verifyrun.Run, error) {
 	changeID := record.card.ChangeID
 	if !found || saved.ChangeID != changeID || !c.usableBuild(saved) {
 		return &genhighbay.ChangeBuild{
 			ChangeID: changeID, DraftedBeforeDrop: draftPredatesDrop,
 			Build: genhighbay.NewChangeBuildStateNotStarted(&genhighbay.BuildNotStarted{}),
-		}, nil
+		}, nil, nil
 	}
 	held := heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}
-	build, err := c.startedBuild(ctx, record.owner, held)
+	build, runs, err := c.readStartedBuildAt(ctx, record.owner, held, "")
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if record.owner == c.team.Owner {
 		for i, slice := range build.Slices {
@@ -278,7 +270,7 @@ func (c *ControlPlane) changeBuild(
 			}
 			owed, err := studioSliceNotice(saved, saved.Slices[i], *slice.WorkerHandle)
 			if err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 			if c.team.Service.AssignmentNotified(owed) {
 				state := "notified"
@@ -292,7 +284,7 @@ func (c *ControlPlane) changeBuild(
 	if _, building := build.Taking.AsBuilding(); building {
 		head, err := c.builderBranchHead(ctx, saved)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		if head != "" {
 			build.Builder.HeadCommit = &head
@@ -301,7 +293,7 @@ func (c *ControlPlane) changeBuild(
 	return &genhighbay.ChangeBuild{
 		ChangeID: changeID, DraftedBeforeDrop: draftPredatesDrop,
 		Build: genhighbay.NewChangeBuildStateStarted(build),
-	}, nil
+	}, runs, nil
 }
 
 // buildInForce reports whether saved is a build of record's agreed revision
@@ -677,11 +669,20 @@ func (c *ControlPlane) startedBuild(ctx context.Context, owner string, held held
 
 // startedBuildAt uses the caller's captured project commit when provided.
 func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held heldBuild, project string) (*genhighbay.StartedBuild, error) {
+	build, _, err := c.readStartedBuildAt(ctx, owner, held, project)
+	return build, err
+}
+
+// readStartedBuildAt also returns the history used for the disposition so the
+// workspace and build view can show attempts from that same read.
+func (c *ControlPlane) readStartedBuildAt(
+	ctx context.Context, owner string, held heldBuild, project string,
+) (*genhighbay.StartedBuild, []verifyrun.Run, error) {
 	c.mu.RLock()
 	provenance, found, err := c.cards.loadMadeFrom()
 	c.mu.RUnlock()
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if found && buildDropped(provenance, held.file) {
 		work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
@@ -689,57 +690,57 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 		workspace, _, _ := c.currentWorkspaceTarget()
 		repo, _, err := resolveStarterRepo(work, workspace)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		tips, err := buildBranchTips(work, repo, held.file.Number, held.file.StudioBuild)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		branches, err := keptBuildBranches(work, repo, held.file.Base, tips)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		return startedBuild(held, genhighbay.NewBuildDispositionDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
+		build, err := startedBuild(held, genhighbay.NewBuildDispositionDropped(&genhighbay.BuildDropped{KeptBranches: branches}))
+		return build, nil, err
 	}
-	runs, err := c.eligibleBuildRuns(ctx, owner, held.file)
+	history, err := c.readBuildRuns(ctx, owner, held.file)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	if len(runs) == 0 {
-		return startedBuild(held, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
+	passed := eligibleBuildRuns(held.file, history)
+	if len(passed) == 0 {
+		build, err := startedBuild(held, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
+		return build, history, err
 	}
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
 	workspace, _, _ := c.currentWorkspaceTarget()
 	repo, _, err := resolveStarterRepo(work, workspace)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if project == "" {
 		projectBytes, err := runGitRead(work, repo, "rev-parse", "--verify", "HEAD^{commit}")
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		project = strings.TrimSpace(string(projectBytes))
 	}
-	merged, err := buildRunTaken(work, repo, project, runs)
+	merged, err := buildRunTaken(work, repo, project, passed)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if merged != nil {
-		return startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{
+		build, err := startedBuild(held, genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{
 			TargetID: genhighbay.BuildTargetID(merged.Request.StoryContext.TargetID), RunID: merged.Request.RunID,
 		}))
+		return build, history, err
 	}
-	newest := held.file.newestAcceptedTarget()
-	runIndex := slices.IndexFunc(runs, func(run verifyrun.Run) bool {
-		return run.Request.StoryContext.TargetID == newest.ID &&
-			run.Request.Plan.CandidateCommit == held.file.AssembledCommit
-	})
-	if runIndex < 0 {
-		return startedBuild(held, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
+	run := passingTargetRun(held.file, passed)
+	if run == nil {
+		build, err := startedBuild(held, genhighbay.NewBuildDispositionBuilding(&genhighbay.BuildBuilding{}))
+		return build, history, err
 	}
-	run := runs[runIndex]
 	candidateBranch := testwriter.BuilderRole.Branch(held.file.Number)
 	tests := genhighbay.NewMergeableTestSuiteEvaluator(&genhighbay.OperatorEvaluatorTests{})
 	if run.Request.Plan.Tests == verify.TestsWritten {
@@ -753,12 +754,13 @@ func (c *ControlPlane) startedBuildAt(ctx context.Context, owner string, held he
 	}
 	baseInBranch, err := buildCommitInHistory(work, repo, held.file.Base, project)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
-	return startedBuild(held, genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{
+	build, err := startedBuild(held, genhighbay.NewBuildDispositionPassed(&genhighbay.BuildPassed{
 		RunID: run.Request.RunID, CandidateCommit: run.Request.Plan.CandidateCommit,
 		CandidateBranch: candidateBranch, Tests: tests, BaseInBranch: baseInBranch,
 	}))
+	return build, history, err
 }
 
 // buildCommitInHistory distinguishes a normal non-ancestor from a failed Git

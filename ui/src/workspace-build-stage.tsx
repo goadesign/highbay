@@ -101,10 +101,12 @@ export function WorkspaceBuildStage({
     );
   }
 
-  const { target: activeTarget, paused, setup, unavailable_workers, latest_run } = targetProgress;
+  const { target: activeTarget, paused, setup, worker_blockers, verification } = targetProgress;
   const buildChangeIDs = new Set(activeTarget.agreements.map((item) => item.change_id));
   const attachedWorkers = targetProgress.running_attached_workers.map(buildWorkerName);
-  const unavailableWorkers = !paused && setup.progress.state === "ready" ? unavailable_workers.map(buildWorkerName) : [];
+  const unavailableWorkers = worker_blockers
+    .filter(({ blocker }) => blocker.kind !== "needs_attention")
+    .map(({ worker }) => buildWorkerName(worker));
   const unavailableNames = new Intl.ListFormat("en").format(unavailableWorkers);
   const autoVerifyFailure = activeAutoVerifyFailure(targetProgress);
   const recovery = missingAgreementTitle ? {
@@ -172,7 +174,7 @@ export function WorkspaceBuildStage({
     address: { kind: "change", id: proposal.change_id, proposal: { revision: proposal.request_revision } } satisfies WorkspaceAddress,
     replacement: activeTarget.agreements.some((item) => item.change_id === proposal.change_id),
   }));
-  const verificationRunning = latest_run?.state === "running";
+  const verificationRunning = verification?.latest_attempt.state === "running";
 
   return (
     <BuildView
@@ -188,7 +190,7 @@ export function WorkspaceBuildStage({
       testerRole={testerRole}
       workChangeIDs={buildChangeIDs}
       verificationRunning={verificationRunning}
-      verificationStartedAt={verificationRunning ? latest_run?.accepted_at : undefined}
+      verificationStartedAt={verificationRunning ? verification?.latest_attempt.accepted_at : undefined}
       proposals={proposals}
       included={included}
       waiting={waitingAgreements}

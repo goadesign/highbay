@@ -34,7 +34,7 @@ func (c *ControlPlane) VerifyBuildTarget(
 	defer span.End()
 	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
-	saved, err := c.buildAtTarget(ctx, workspace, string(p.TargetID))
+	saved, _, err := c.buildAtTarget(ctx, workspace, string(p.TargetID))
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, targetVerificationRefusal(span, err)

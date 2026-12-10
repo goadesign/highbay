@@ -306,11 +306,11 @@ func startCacheVerification(t *testing.T, opts controlplane.Options, plan verify
 			return
 		}
 		if status.Kind == verifyrun.StateRunning {
-			assert.NoError(t, syscall.Kill(supervisor, syscall.SIGTERM))
+			assert.NoError(t, syscall.Kill(supervisor.PID, syscall.SIGTERM))
 			assert.NoError(t, verifyrun.Wait(opts.RunsDir, runID))
 		}
 	})
-	return cacheRun{id: runID, supervisor: supervisor}
+	return cacheRun{id: runID, supervisor: supervisor.PID}
 }
 
 // waitCacheVerification consumes the owner's strict saved record and report,

@@ -80,7 +80,7 @@ func (c *ControlPlane) setAsideAgreement(
 	}
 	var target *buildTarget
 	if state.Current != nil {
-		target, err = c.openTargetInProject(ctx, workspace, *state.Current)
+		target, _, err = c.openTargetInProject(ctx, workspace, *state.Current)
 		if err != nil {
 			return false, nil, err
 		}

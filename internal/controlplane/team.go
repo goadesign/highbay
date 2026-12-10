@@ -49,10 +49,10 @@ type (
 			role, callerID, changeID, activity string, build *BuildIdentity,
 		) (finish func(accepted bool, savedChangeID, completedActivity string))
 		// RecordRoleProgress publishes an authenticated agent's current plain-English
-		// work headline and live checklist. Progress is ephemeral in memory and cleared
-		// automatically once the role goes idle or its build ends.
+		// work headline and checklist. Builder and Tester reports belong to the
+		// saved assignment that was current when they were accepted.
 		RecordRoleProgress(
-			role, callerID string, progress *genhighbay.TeamRoleProgress, build *BuildIdentity,
+			role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
 		)
 		ReadConversation(context.Context) (*genhighbay.TeamConversation, error)
 		SendMessage(
@@ -110,7 +110,7 @@ type (
 		StopWorkers(context.Context, BuildIdentity) error
 		Close() error
 		RegisterBuildRoles(context.Context, BuildFolders) error
-		Supervise(context.Context, AssignmentReader) error
+		Supervise(context.Context, AssignmentReader, chan struct{}) error
 	}
 	// WorkspaceTeam pairs the roles, pending in-flight operation keys, and
 	// unanswered requests from the same observed Project channel so the owner
@@ -122,6 +122,12 @@ type (
 		// exposed Activity is an in-flight Highbay operation that has not
 		// completed yet.
 		PendingActivities map[string]bool
+		// EndedManagedWorkers identifies each exact worker whose managed terminal
+		// ended and has no replacement in the same terminal observation.
+		EndedManagedWorkers map[string]bool
+		// RestartingWorkers names the target for each automatic start due,
+		// underway, or accepted but not yet visible in the terminal stream.
+		RestartingWorkers map[string]genhighbay.BuildTargetID
 		// ChannelRequests holds each retained unanswered request once.
 		ChannelRequests []*genhighbay.WorkspaceAgentRequest
 		// ChannelHistoryIncomplete indicates that older posts are unavailable.
@@ -212,6 +218,9 @@ type (
 		WorkerHasWork map[string]bool
 		// WorkerSlices maps each registered Builder handle to its currently assigned service_key.
 		WorkerSlices map[string]string
+		// WorkerTasks identifies current work by the same role or Builder slot
+		// key used to store a worker's reported checklist.
+		WorkerTasks map[string]BuildWork
 		// Unread holds the existing worker assignments and Architect review notes that need a wakeup.
 		Unread []AssignmentGeneration
 	}
@@ -219,6 +228,22 @@ type (
 	BuildIdentity struct {
 		ChangeID  string
 		StartedAt time.Time
+	}
+	// BuildWork identifies a Builder's slice or a Tester's report cycle. The
+	// same work can span multiple turns, and a slot can take different work
+	// without starting a new build or terminal.
+	BuildWork struct {
+		BuildIdentity
+		// TargetID names the accepted target whose work the actor can read.
+		TargetID string
+		// BaseGeneration distinguishes a slice before and after it adopts a new base.
+		BaseGeneration int
+		// ServiceKey pins a Builder slot's checklist to the assigned service.
+		ServiceKey string
+		// RepairRunID distinguishes repair of a service from its original work.
+		RepairRunID string
+		// ReportNumber distinguishes cycles of the Tester's assignment.
+		ReportNumber int
 	}
 	// AssignmentGeneration names one currently owed read. Handle is non-empty
 	// when a specific Studio Builder worker slot owes the read. Generation is
@@ -685,7 +710,7 @@ func (c *ControlPlane) startTeamSupervisor() {
 // superviseTeam prevents an unexpected dependency return from ending the server or spinning.
 func (c *ControlPlane) superviseTeam() {
 	for c.serverCtx.Err() == nil {
-		err := c.team.Service.Supervise(c.serverCtx, c.assignmentGenerations)
+		err := c.team.Service.Supervise(c.serverCtx, c.assignmentGenerations, c.cards.buildChanged)
 		if err == nil || c.serverCtx.Err() != nil {
 			return
 		}
@@ -861,6 +886,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			}
 		}
 		if saved.StudioBuild && !saved.TestWriterOnly && len(saved.WorkerSlots) > 0 {
+			result.WorkerTasks = make(map[string]BuildWork, len(saved.WorkerSlots)+1)
 			result.WorkerHasWork = make(map[string]bool, len(saved.WorkerSlots))
 			result.WorkerSlices = make(map[string]string, len(saved.WorkerSlots))
 			for _, ws := range saved.WorkerSlots {
@@ -868,6 +894,11 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					continue
 				}
 				result.WorkerHasWork[ws.Handle] = studioSlotHasWork(saved, ws.Slot, builderWork)
+				if result.WorkerHasWork[ws.Handle] {
+					if task := saved.builderWork(ws.Slot); task != nil {
+						result.WorkerTasks[ws.Handle] = *task
+					}
+				}
 				idx := activeSliceIndexForSlot(saved, ws.Slot)
 				if idx < 0 {
 					idx = lastCheckedSliceIndexForSlot(saved, ws.Slot)
@@ -929,6 +960,15 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 				result.Unread = append(result.Unread, AssignmentGeneration{Role: "test_writer", Generation: generation})
 			}
 		}
+		if result.WorkerTasks == nil {
+			result.WorkerTasks = make(map[string]BuildWork, 2)
+		}
+		if result.BuilderHasWork && !saved.StudioBuild {
+			result.WorkerTasks["builder"] = *saved.builderWork(0)
+		}
+		if result.TestWriterHasWork {
+			result.WorkerTasks["test_writer"] = saved.testWriterWork()
+		}
 		// A historical pass may be merged after agreement or test inputs change.
 		// Merge completion belongs to the build, independently of current work.
 		state, err := c.startedBuild(ctx, c.team.Owner, build)
@@ -940,6 +980,7 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			result.BuilderHasWork = false
 			result.TestWriterHasWork = false
 			clear(result.WorkerHasWork)
+			clear(result.WorkerTasks)
 			result.Unread = nil
 		}
 	}

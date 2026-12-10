@@ -38,6 +38,7 @@ type generatedC4Fixture struct {
 	alerts             string
 	hooks              string
 	env                []string
+	environment        string
 	liveEnv            []string
 	liveEvidence       string
 	holdUnreadLiveConn bool
@@ -116,6 +117,7 @@ func verifyGeneratedC4Evaluator(t *testing.T, evaluator *Evaluator, fixture gene
 	var declaration suite.Declaration
 	require.NoError(t, json.Unmarshal(out, &declaration))
 	assert.Equal(t, "incident_checks", declaration.ID)
+	assert.Equal(t, fixture.environment, declaration.Environment)
 	stagedSystem := filepath.Dir(dir)
 	source := maps.Clone(module)
 	source["go.mod"], source["go.sum"] = manifests["go.mod"], manifests["go.sum"]
@@ -419,6 +421,7 @@ func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retE
 ` + generatedC4Request + `  return eval.Result{Artifacts:sc.Artifacts(), Checks:[]eval.Check{{Name:"scenario_evidence",Passed:evidence=="organization/"+expected && sc.Metrics==fixture}}}, nil
 }
 `,
+		environment:        "service-test",
 		liveEvidence:       "organization/live",
 		holdUnreadLiveConn: true,
 	}

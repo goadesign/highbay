@@ -57,6 +57,9 @@ type (
 	cardStore struct {
 		// dir holds one <hex sha256(change_id)>.json file per card.
 		dir string
+		// buildChanged coalesces notifications after build writes and verification
+		// process transitions. Readers reload facts from their owners.
+		buildChanged chan struct{}
 		// designInitMu serializes the first creation of the design repository.
 		designInitMu sync.Mutex
 		// lock is the open lock file whose flock keeps other processes out.
@@ -301,7 +304,7 @@ func openCardStore(dir string) (*cardStore, error) {
 	if busy {
 		return nil, fmt.Errorf("cards directory %s is in use by another process", physDir)
 	}
-	return &cardStore{dir: physDir, lock: lock}, nil
+	return &cardStore{dir: physDir, lock: lock, buildChanged: make(chan struct{}, 1)}, nil
 }
 
 // syncDir flushes dir's entries so a completed rename survives a crash.

@@ -220,9 +220,10 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	if err := ctx.Err(); err != nil {
 		return nil, false, err
 	}
-	if _, err := verifyrun.Start(
+	supervisor, err := verifyrun.Start(
 		verCfg.RunsDir, req, verCfg.Command, settings, c.buildCacheDir, c.verificationEnv...,
-	); err != nil {
+	)
+	if err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "start verification run")
 		return nil, false, fmt.Errorf("start verification: %w", err)
@@ -242,7 +243,19 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 		}
 		c.mu.Unlock()
 	}
+	notifyBuildChanged(c.cards.buildChanged)
+	go notifyVerificationExit(c.serverCtx, c.cards.buildChanged, supervisor.Exited)
 	return statusResult(req, verifyrun.State{Kind: verifyrun.StateRunning}, inputsCurrent, nil), false, nil
+}
+
+// notifyVerificationExit prompts the team to reread the run after its
+// supervisor exits. Stopping the project server leaves the detached run alive.
+func notifyVerificationExit(ctx context.Context, changed chan<- struct{}, exited <-chan struct{}) {
+	select {
+	case <-ctx.Done():
+	case <-exited:
+		notifyBuildChanged(changed)
+	}
 }
 
 // hasCurrentVerificationRunLocked reports whether any verification run for
@@ -300,7 +313,8 @@ func (c *ControlPlane) buildForVerificationStart(
 	ctx context.Context, principal Principal, workspace string, held buildFile, targetID string,
 ) (buildFile, error) {
 	if principal.Kind == CallerUser {
-		return c.buildAtTarget(ctx, workspace, targetID)
+		saved, _, err := c.buildAtTarget(ctx, workspace, targetID)
+		return saved, err
 	}
 	current, err := c.verificationBuild(principal, held.ChangeID, held.RequestRevision)
 	if err != nil {

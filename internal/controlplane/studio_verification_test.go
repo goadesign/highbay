@@ -388,11 +388,12 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 			ReportDir:       reportDir,
 		},
 		StoryContext: verifyrun.StoryContext{
-			State:          verifyrun.StoryRecorded,
-			BuildNumber:    1,
-			BuildStartedAt: startedAt,
-			TargetID:       targetID,
-			BaseGeneration: &gen1,
+			State:           verifyrun.StoryRecorded,
+			BuildNumber:     1,
+			BuildStartedAt:  startedAt,
+			TargetID:        targetID,
+			BaseGeneration:  &gen1,
+			CheckedServices: []string{"intake", "triage"},
 		},
 	}
 	assert.True(t, cp.verificationInputsCurrent(rec, saved, true, currentReq))
@@ -530,6 +531,23 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	// slots + Unread emits holdout notices, then verify maybeReopenStudioSlicesForRepair
 	// reopens BOTH slices identically, clears AssembledCommit, and is idempotent.
 	writeStudioRunOnDisk(t, runsDir, reportDir, holdoutRun)
+	history, err := cp.readBuildRuns(t.Context(), rec.owner, saved)
+	require.NoError(t, err)
+	observed := WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+		{Role: "builder", Handle: "builder-1-abc", HasTerminal: true, TerminalManaged: true,
+			State: "needs_you", Attention: "auth", Assignment: "unread"},
+		{Role: "builder", Handle: "builder-2-abc", State: "unknown", Assignment: "unread"},
+	}}}
+	beforeRepair, err := cp.targetProgress(saved, rec, observed, history, false)
+	require.NoError(t, err)
+	assert.Equal(t, "verification_failed", beforeRepair.Phase)
+	require.Len(t, beforeRepair.WorkerBlockers, 1, "a missing terminal observation is not a recovery action")
+	attention, ok := beforeRepair.WorkerBlockers[0].Blocker.AsNeedsAttention()
+	require.True(t, ok, "a managed session needing attention has the same recovery as an attached one")
+	assert.Equal(t, "auth", attention.Reason)
+	require.NotNil(t, beforeRepair.Verification)
+	assert.Equal(t, []*genhighbay.VerificationFailure{{Reason: "A private acceptance test did not pass."}},
+		beforeRepair.Verification.LatestAttempt.FailureReasons)
 	assignments, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, assignments.BuilderHasWork)
@@ -565,6 +583,22 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.True(t, found)
 	assert.Empty(t, reopenedHoldout.AssembledCommit, "holdout repair reopen must clear AssembledCommit")
 	assert.Equal(t, holdoutRun.Request.RunID, reopenedHoldout.LastRepairedRunID)
+	repairWork := reopenedHoldout.builderWork(1)
+	require.NotNil(t, repairWork)
+	assert.Equal(t, holdoutRun.Request.RunID, repairWork.RepairRunID)
+	afterRead := reopenedHoldout
+	afterRead.Slices = slices.Clone(reopenedHoldout.Slices)
+	afterRead.Slices[0].Read, afterRead.Slices[0].RepairNoticeKind = true, ""
+	assert.Equal(t, repairWork, afterRead.builderWork(1), "reading a repair keeps its checklist identity")
+	reopenedHoldout.Paused = true
+	duringRepair, err := cp.targetProgress(reopenedHoldout, rec, WorkspaceTeam{}, history, false)
+	require.NoError(t, err)
+	assert.Equal(t, "repairing", duringRepair.Phase)
+	assert.True(t, duringRepair.Paused)
+	require.NotNil(t, duringRepair.Verification)
+	assert.Equal(t, holdoutRun.Request.RunID, duringRepair.Verification.LatestAttempt.RunID)
+	assert.False(t, duringRepair.Verification.LatestAttempt.InputsCurrent)
+	reopenedHoldout.Paused = false
 	require.Len(t, reopenedHoldout.Slices, 2)
 	for _, sl := range reopenedHoldout.Slices {
 		assert.Equal(t, "active", sl.State, "holdout-only failure must reopen every slice identically")
@@ -634,6 +668,20 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	saveErr = cp.cards.saveOpenBuild(saved)
 	cp.mu.Unlock()
 	require.NoError(t, saveErr)
+
+	history, err = cp.readBuildRuns(t.Context(), rec.owner, saved)
+	require.NoError(t, err)
+	reviewReady := passingTargetRun(saved, eligibleBuildRuns(saved, history))
+	require.NotNil(t, reviewReady)
+	assert.Equal(t, passedRun.Request.RunID, reviewReady.Request.RunID)
+	ready, err := cp.targetProgress(saved, rec, WorkspaceTeam{}, history, true)
+	require.NoError(t, err)
+	assert.Equal(t, "review_ready", ready.Phase)
+	require.NotNil(t, ready.Verification)
+	assert.Equal(t, publicTriageRun.Request.RunID, ready.Verification.LatestAttempt.RunID)
+	assert.Equal(t, 3, ready.Verification.LatestAttempt.Number)
+	assert.Equal(t, []*genhighbay.VerificationFailure{{Reason: "services/triage/service.go returned 500", ServiceKey: new("triage")}},
+		ready.Verification.LatestAttempt.FailureReasons)
 
 	latestFailed, err := cp.latestCurrentStudioFailedRun(t.Context(), saved, rec, ownerPrincipal.ID)
 	require.NoError(t, err)

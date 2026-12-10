@@ -29,7 +29,7 @@ func TestReportProgressDerivesCallerAndTrimsFields(t *testing.T) {
 		gotProgress *genhighbay.TeamRoleProgress
 	)
 	team := &teamServiceFixture{}
-	team.recordProgress = func(role, callerID string, progress *genhighbay.TeamRoleProgress, _ *BuildIdentity) {
+	team.recordProgress = func(role, callerID string, progress *genhighbay.TeamRoleProgress, _ *BuildWork) {
 		gotRole = role
 		gotCallerID = callerID
 		gotProgress = progress
@@ -78,7 +78,7 @@ func TestReportProgressValidatesChangeOwnershipAndRejectsBlockedStatus(t *testin
 		gotProgress *genhighbay.TeamRoleProgress
 	)
 	team := &teamServiceFixture{}
-	team.recordProgress = func(_, _ string, progress *genhighbay.TeamRoleProgress, _ *BuildIdentity) {
+	team.recordProgress = func(_, _ string, progress *genhighbay.TeamRoleProgress, _ *BuildWork) {
 		recorded++
 		gotProgress = progress
 	}

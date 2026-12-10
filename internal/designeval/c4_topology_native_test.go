@@ -233,6 +233,7 @@ func (h *Hooks) check(ctx context.Context, expected string) (_ eval.Result, retE
 ` + generatedC4Request + `  return eval.Result{Artifacts:sc.Artifacts(), Checks:[]eval.Check{{Name:"scenario_evidence",Passed:evidence==expected+":intake/"+expected+":alerts/"+expected && sc.Metrics==fixture}}}, nil
 }
 `,
+		environment:  "scripted-model",
 		liveEvidence: "model:intake/model:only-alerts/live",
 	}
 	const modelPath = "diagram/model/model.go"

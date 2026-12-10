@@ -55,7 +55,9 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
   if (target.setup.progress.state !== "ready" || saved?.state !== "started" ||
     saved.target_progress?.target.id !== target.target.id) return [];
   const attached = new Set(target.running_attached_workers.map((worker) => worker.service_key));
-  const unavailable = new Set(target.unavailable_workers.map((worker) => worker.service_key));
+  const unavailable = new Set(target.worker_blockers
+    .filter(({ blocker }) => blocker.kind !== "needs_attention")
+    .map(({ worker }) => worker.service_key));
   return (saved.slices ?? []).map((slice) => {
     const onPreviousTarget = slice.adopted_target_id !== undefined && slice.adopted_target_id !== target.target.id;
     const update = slice.update_state ?? (onPreviousTarget ? "waiting" : undefined);
@@ -225,7 +227,7 @@ export function settledBuildWorkerHandles(
 // when the target is ready, unpaused, and has no running or current verification.
 export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined) {
   if (target === undefined || target.paused || target.setup.progress.state !== "ready") return undefined;
-  const latestRun = target.latest_run;
+  const latestRun = target.verification?.latest_attempt;
   if (latestRun?.state === "running" || latestRun?.inputs_current === true) {
     return undefined;
   }
@@ -246,13 +248,15 @@ export function buildBarStatus(
   roles: readonly TeamRoleState[],
 ): WorkspaceBuildBarStatus | undefined {
   if (openBuild === undefined || targetProgress === undefined) return undefined;
-  const latestRun = targetProgress.latest_run;
-  if (latestRun?.state === "running") {
+  const { phase } = targetProgress;
+  if (phase === "verifying") {
     return { label: "Verifying", attention: false, pulse: true };
   }
-  const building = !targetProgress.paused && targetProgress.setup.progress.state !== "stopped";
-  if (!building || (latestRun?.state === "passed" && latestRun.inputs_current)) {
+  if (targetProgress.paused || phase === "setup_blocked" || phase === "review_ready") {
     return undefined;
+  }
+  if (phase === "verification_failed") {
+    return { label: "Verification failed", attention: true, pulse: false };
   }
   if (activeAutoVerifyFailure(targetProgress) !== undefined) {
     return { label: "Build needs attention", attention: true, pulse: false };
@@ -285,6 +289,7 @@ export function buildBarStatus(
   const hasLiveManagedWorker = relevantWorkers.some((role) => role.terminal_managed && roleHasLiveWork(role));
   const checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported";
   const pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
+  if (phase === "repairing") return { label: "Repairing", attention: false, pulse };
   const label = openBuild.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
     ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}`
     : "Building";
@@ -434,7 +439,7 @@ export function buildPipelineSteps(
     }
   }
 
-  const latestRun = target.latest_run;
+  const latestRun = target.verification?.latest_attempt;
   const verifyPassed = latestRun?.inputs_current === true && latestRun.state === "passed";
   const verifyRunning = latestRun?.state === "running";
   const verifyRunAttention = latestRun?.inputs_current === true &&
@@ -505,19 +510,18 @@ export function buildPreparationSteps(target: BuildTargetProgress): readonly Bui
 // buildHeading describes saved preparation, pause, and current verification results
 // before reporting checked services so Build, Project, and Needs you share one headline.
 export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgress): string {
-  const latestRun = target.latest_run;
-  if (latestRun?.inputs_current && latestRun.state === "passed") return "Verification passed";
+  if (target.phase === "review_ready") return "Verification passed";
   if (target.paused) return "Build paused";
   if (target.setup.progress.state === "preparing") {
     return preparingHeadings[target.setup.progress.step];
   }
   if (target.setup.progress.state === "stopped") return "Build setup stopped";
-  if (latestRun?.state === "running") return "Running tests against the assembled build";
-  if (latestRun?.inputs_current) {
-    if (latestRun.state === "failed") return "Verification failed";
-    if (latestRun.state === "not_completed") return "Verification did not finish";
+  if (target.phase === "verifying") return "Running tests against the assembled build";
+  if (target.phase === "verification_failed") {
+    return target.verification?.latest_attempt.state === "not_completed" ? "Verification did not finish" : "Verification failed";
   }
-  if (activeAutoVerifyFailure(target) !== undefined) return "Verification could not start";
+  if (target.phase === "verification_blocked") return "Verification could not start";
+  if (target.phase === "repairing") return "Repairing after verification";
   if (open.total_slices === undefined || open.checked_slices === undefined) return "Build in progress";
   if (open.total_slices === 1) return open.checked_slices === 1 ? "Service checked" : "Building the service";
   return `${open.checked_slices} of ${open.total_slices} services checked`;

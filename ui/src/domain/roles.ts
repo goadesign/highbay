@@ -326,6 +326,8 @@ export function formatVerificationEnvironment(environment: string): string {
       return "simulated dependencies";
     case "scripted-model":
       return "simulated model responses";
+    case "service-test":
+      return "isolated service tests";
     default:
       return trimmed;
   }

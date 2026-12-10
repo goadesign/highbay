@@ -4,7 +4,7 @@
 // liveness; unmanaged or offline sessions stay motionless without fake progress.
 import React, { useEffect, useState } from "react";
 import {
-  formatElapsedDuration, formatRelativeTime, formatSenderName, roleMatchesChangeScope, roleNeedsRecovery,
+  formatElapsedDuration, formatRelativeTime, formatSenderName, roleHasLiveWork, roleMatchesChangeScope, roleNeedsRecovery,
 } from "../domain/roles";
 export { roleMatchesChangeScope };
 import type { ProgressStep, TeamMessage, TeamRoleState } from "../types";
@@ -69,9 +69,8 @@ export function useLiveNow(active: boolean): number {
   return nowMs;
 }
 
-// resolveRoleLiveWork is the single precedence owner for a working role's live
-// status line: agent-reported progress first, then live observed terminal
-// activity, then the Highbay operation step. It never stacks multiple sources.
+// resolveRoleLiveWork selects the last reported checklist or one current
+// source of activity. A checklist can stay visible between turns.
 export function resolveRoleLiveWork(role: TeamRoleState): RoleLiveWork | undefined {
   if (role.state === "starting") {
     return {
@@ -81,8 +80,10 @@ export function resolveRoleLiveWork(role: TeamRoleState): RoleLiveWork | undefin
       sinceMs: parseTimestampMs(role.state_since),
     };
   }
-  if (role.state !== "working") return undefined;
-  const stateSinceMs = parseTimestampMs(role.state_since);
+  const working = role.state === "working";
+  const betweenSteps = role.state === "waiting" || role.state === "needs_you";
+  if (!working && (!betweenSteps || role.progress === undefined)) return undefined;
+  const stateSinceMs = working ? parseTimestampMs(role.state_since) : undefined;
   if (role.progress !== undefined) {
     return {
       source: "progress",
@@ -207,8 +208,8 @@ export function AgentWorkCard({
   onFocusAgent,
 }: AgentWorkCardProps) {
   const active = activeStageWorkRoles(roles, changeID, changeIDs);
-  const needsTick = !offline && active.some(({ work }) =>
-    work.sinceMs !== undefined || work.updatedAtMs !== undefined);
+  const needsTick = !offline && active.some(({ role, work }) =>
+    roleHasLiveWork(role) && (work.sinceMs !== undefined || work.updatedAtMs !== undefined));
   const nowMs = useLiveNow(needsTick);
   if (active.length === 0) return null;
 
@@ -217,8 +218,9 @@ export function AgentWorkCard({
       <section className="agent-work-strip" aria-label="Live agent work">
         {active.map(({ role, work }) => {
           const title = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-          const animate = !offline && role.terminal_managed;
-          const timing = work.updatedAtMs !== undefined
+          const working = roleHasLiveWork(role);
+          const animate = !offline && working && role.terminal_managed;
+          const timing = !working ? "" : work.updatedAtMs !== undefined
             ? formatRelativeTime(work.updatedAtMs, nowMs)
             : work.sinceMs !== undefined
               ? formatElapsedDuration(work.sinceMs, nowMs)
@@ -253,8 +255,9 @@ export function AgentWorkCard({
     <section className="agent-work-stack" aria-label="Live agent work">
       {active.map(({ role, work }) => {
         const title = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-        const animate = !offline && role.terminal_managed;
-        const timing = work.updatedAtMs !== undefined
+        const working = roleHasLiveWork(role);
+        const animate = !offline && working && role.terminal_managed;
+        const timing = !working ? "" : work.updatedAtMs !== undefined
           ? formatRelativeTime(work.updatedAtMs, nowMs)
           : work.sinceMs !== undefined
             ? formatElapsedDuration(work.sinceMs, nowMs)

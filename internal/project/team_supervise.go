@@ -53,14 +53,13 @@ const (
 // Supervise keeps the team observation current until ctx or the server's
 // lifetime ends, then returns nil. Losing herdr-core or Chorus is not a
 // reason to return: each loop marks its facts unknown and tries again.
-func (s *Server) Supervise(ctx context.Context, assignments controlplane.AssignmentReader) error {
+func (s *Server) Supervise(
+	ctx context.Context, assignments controlplane.AssignmentReader, changed chan struct{},
+) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(s.team.dependencies.Lifetime, cancel)
 	defer stop()
-	// changed asks for a fresh assignment read after the terminals or the
-	// swarm changed; one pending request is enough.
-	changed := make(chan struct{}, 1)
 	s.team.Lock()
 	s.team.wakeAssignments = changed
 	s.team.Unlock()
@@ -283,12 +282,15 @@ func (s *Server) readChorus(ctx context.Context, etag string) (*genchorus.SwarmV
 }
 
 // followAssignments reads the open build's assignments at start, whenever
-// the terminals or the swarm changed, and every teamAssignmentInterval.
+// the build, terminals or swarm change, and every teamAssignmentInterval.
 func (s *Server) followAssignments(ctx context.Context, read controlplane.AssignmentReader, changed <-chan struct{}) {
 	ticker := time.NewTicker(teamAssignmentInterval)
 	defer ticker.Stop()
 	for {
-		s.refreshAssignments(ctx, read)
+		assignments, ok := s.refreshAssignments(ctx, read)
+		if ok {
+			s.resumeManagedWorkers(ctx, read, assignments)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -300,11 +302,13 @@ func (s *Server) followAssignments(ctx context.Context, read controlplane.Assign
 
 // refreshAssignments records current work, ends workers of merged or dropped
 // builds, and posts assignment and review notices in Chorus.
-func (s *Server) refreshAssignments(ctx context.Context, read controlplane.AssignmentReader) {
+func (s *Server) refreshAssignments(
+	ctx context.Context, read controlplane.AssignmentReader,
+) (controlplane.TeamAssignments, bool) {
 	assignments, err := read(ctx)
 	if err != nil {
 		s.team.observed.assignmentsRead(controlplane.TeamAssignments{}, false)
-		return
+		return controlplane.TeamAssignments{}, false
 	}
 	s.team.observed.assignmentsRead(assignments, true)
 	if build := assignments.BuildIdentity; build != nil && (assignments.Merged || assignments.Dropped) {
@@ -313,6 +317,7 @@ func (s *Server) refreshAssignments(ctx context.Context, read controlplane.Assig
 		}
 	}
 	s.notifyAssignments(ctx, assignments)
+	return assignments, true
 }
 
 // notifyAssignments posts at most one Chorus message per recipient and notice

@@ -563,6 +563,8 @@ async function collectMetrics(tab) {
         anchors,
         checklist_count: checklistSteps.length,
         checklist_steps: checklistSteps,
+        recovery_button: Array.from(document.querySelectorAll("main button")).filter(visible)
+          .map((button) => clean(button.textContent)).find((label) => /^(Start the agents|Restart Builder)$/i.test(label)) || "",
         checklists_by_worker: checklistsByWorker,
         failure_notices: uniqueFailures,
         stopwatch_matches: stopwatchMatches,
@@ -887,28 +889,6 @@ async function exerciseIdentityReply(tab) {
     throw new Error("identity-wake-spoof: composer did not clear after sending reply");
   }
   return { opened, sent };
-}
-
-// clickRecoveryStart clicks the Build recovery button ("Start the agents" or
-// "Restart ...") if present on screen, returning whether manual intervention
-// was required to wake the ended managed Builder.
-async function clickRecoveryStart(tab) {
-  const label = await evaluate(
-    tab,
-    `(() => {
-      const btn = Array.from(document.querySelectorAll("button")).find((b) =>
-        !b.disabled && /^(start the agents|restart\\b|start agents)/i.test((b.textContent || "").trim())
-      );
-      if (!btn) return "";
-      const txt = (btn.textContent || "").trim();
-      btn.click();
-      return txt;
-    })()`
-  );
-  if (label) {
-    await waitForPaint(tab);
-  }
-  return { clicked: Boolean(label), button_label: label };
 }
 
 // visitFailedResult opens Review result during verification-failed, measures &
@@ -1254,7 +1234,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let sawFailureBeforePass = false;
   let replyAction = null;
   let draftPreservation = null;
-  let recoveryAction = null;
   let validateAction = null;
 
   const recordStep = async (currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture) => {
@@ -1332,12 +1311,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-failed") {
       extraViews.push(await visitFailedResult(tab, origin, captureDir, scenarioName, viewports, themes));
-    }
-    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-awaiting-worker" && recoveryAction === null) {
-      recoveryAction = await clickRecoveryStart(tab);
-      if (recoveryAction.clicked) {
-        await waitForRenderedVersion(tab, origin, `${scenarioName}/after-recovery-click`);
-      }
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-passed" && validateAction === null) {
       validateAction = await approveAndMergeInValidate(tab, captureDir, scenarioName, viewports, themes);
@@ -1430,7 +1403,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     wake_log: finalState.wake_log || [],
     reply_action: replyAction,
     draft_preservation: draftPreservation,
-    recovery_action: recoveryAction,
     validate_action: validateAction,
     steps: stepsReport,
     design_tabs: extraViews,

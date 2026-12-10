@@ -3620,7 +3620,7 @@ test("build preparation steps stream live progress across initial and successor 
     paused: false,
     setup: { progress: { state: "preparing", step: "prepare_workers" } },
     running_attached_workers: [],
-    unavailable_workers: [],
+    phase: "implementing", worker_blockers: [],
   };
   const initialSteps = buildPreparationSteps(baseTarget);
   assert.deepEqual(
@@ -4659,8 +4659,11 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     paused,
     setup: { progress: { state: "ready" } },
     running_attached_workers: [],
-    unavailable_workers: [],
-    latest_run: latestRun,
+    phase: latestRun.state === "running" ? "verifying"
+      : !latestRun.inputs_current ? "implementing"
+        : latestRun.state === "passed" ? "review_ready" : "verification_failed",
+    worker_blockers: [],
+    verification: { latest_attempt: latestRun },
   });
 
   // 1. buildHeading owns current verification outcomes without contradicting Review result.
@@ -5542,7 +5545,7 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
     request_revision: "rev-2",
     target_progress: {
       target: { id: "tgt-1", agreements: [{ change_id: "chg-orders", request_revision: "rev-2" }] },
-      latest_run: { run_id: "run-9", state: "passed" },
+      verification: { latest_attempt: { run_id: "run-9", state: "passed" } },
     },
   };
   assert.equal(showsOpenBuild(discoverAddr, openBuild), false, "revisiting Discover must not stay stuck on Build");
@@ -5580,7 +5583,7 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
           { change_id: "chg-receipts", request_revision: "rev-2" },
         ],
       },
-      latest_run: { run_id: "run-12", state: "passed" },
+      verification: { latest_attempt: { run_id: "run-12", state: "passed" } },
     },
   };
   const multiMemberLinks = workspaceStageAddressesFor({ kind: "change", id: "chg-orders" }, {
@@ -5790,8 +5793,18 @@ test("live agent work follows single precedence and scopes observed and reported
   assert.equal(fromActivity.headline, "Implementing the change");
   assert.equal(fromActivity.sinceMs, Date.parse("2026-12-09T12:00:30Z"));
 
-  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "waiting" }), undefined);
-  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "needs_you" }), undefined);
+  const retained = resolveRoleLiveWork({ ...baseRole, state: "waiting" });
+  assert.deepEqual(retained.steps, baseRole.progress.steps);
+  assert.equal(retained.sinceMs, undefined);
+  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "waiting", progress: undefined }), undefined);
+  const blocked = resolveRoleLiveWork({ ...baseRole, state: "needs_you" });
+  assert.deepEqual(blocked.steps, baseRole.progress.steps);
+  assert.equal(blocked.sinceMs, undefined);
+  const blockedHtml = renderToStaticMarkup(React.createElement(AgentWorkCard, {
+    roles: [{ ...baseRole, state: "needs_you", attention: "auth" }],
+  }));
+  assert.match(blockedHtml, /Implement reserve handler/);
+  assert.doesNotMatch(blockedHtml, /data-animated="true"|data-pulse="true"/);
 
   // Multi-agreement scope includes first agreement's worker when viewing second agreement, and never stacks sources.
   const multiScope = new Set(["chg-orders", "chg-receipts"]);
@@ -5913,7 +5926,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     paused: false,
     setup: { progress: { state: "ready" } },
     running_attached_workers: [],
-    unavailable_workers: [],
+    phase: "implementing", worker_blockers: [],
   };
   const savedBuild = {
     state: "started",
@@ -5963,7 +5976,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
 
   // Queued slices stay calm (active=false), while active unavailable slices flag attention=true.
   const mixedServices = buildServices(
-    { ...targetProgress, unavailable_workers: [{ role: "builder", service_key: "billing" }] },
+    { ...targetProgress, worker_blockers: [{ worker: { role: "builder", service_key: "billing" }, blocker: { kind: "unavailable" } }] },
     {
       ...savedBuild,
       slices: [
@@ -7175,7 +7188,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     target: { id: "tgt-1", agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] },
     paused: false,
     setup: { progress: { state: "ready" } },
-    unavailable_workers: [],
+    phase: "implementing", worker_blockers: [],
     running_attached_workers: [],
   };
   const savedBuildFixture = {
@@ -7281,7 +7294,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     "top-bar build pill reflects blocked build workers instead of claiming green Building",
   );
   assert.deepEqual(
-    plain(buildBarStatus(openBuildFixture, { ...targetFixture, latest_run: { run_id: "r1", state: "running", inputs_current: true } }, savedBuildFixture, [blockedTesterRole])),
+    plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verifying", verification: { latest_attempt: { run_id: "r1", state: "running", inputs_current: true } } }, savedBuildFixture, [blockedTesterRole])),
     { label: "Verifying", attention: false, pulse: true },
     "active verification takes precedence over blocked worker in top-bar pill",
   );
@@ -7994,7 +8007,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     target: { id: "tgt-1", project_commit: "abc123", agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] },
     paused: false,
     setup: { progress: { state: "ready" } },
-    unavailable_workers: [],
+    phase: "verification_blocked", worker_blockers: [],
     running_attached_workers: [],
     assembled_commit: "def456",
     auto_verify_failure: {
@@ -8009,22 +8022,22 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "paused build does not present active auto_verify_failure",
   );
   assert.equal(
-    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, latest_run: { run_id: "run-1", state: "running", inputs_current: true } }),
+    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, verification: { latest_attempt: { run_id: "run-1", state: "running", inputs_current: true } } }),
     undefined,
     "running verification clears auto_verify_failure presentation",
   );
   assert.equal(
-    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, latest_run: { run_id: "run-2", state: "failed", inputs_current: true } }),
+    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, verification: { latest_attempt: { run_id: "run-2", state: "failed", inputs_current: true } } }),
     undefined,
     "current failed verification run supersedes stale auto_verify_failure",
   );
   assert.equal(
-    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, latest_run: { run_id: "run-3", state: "not_completed", inputs_current: true } }),
+    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, verification: { latest_attempt: { run_id: "run-3", state: "not_completed", inputs_current: true } } }),
     undefined,
     "current not_completed verification run supersedes stale auto_verify_failure",
   );
   assert.equal(
-    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, latest_run: { run_id: "run-0", state: "failed", inputs_current: false } })?.reason,
+    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, verification: { latest_attempt: { run_id: "run-0", state: "failed", inputs_current: false } } })?.reason,
     "Docker daemon is not running",
     "non-current earlier verification run still surfaces active auto_verify_failure",
   );
@@ -8735,7 +8748,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     target: { id: "tgt-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
     paused: false,
     setup: { progress: { state: "ready" } },
-    unavailable_workers: [],
+    phase: "implementing", worker_blockers: [],
     running_attached_workers: [],
   };
   const preparingTarget = { ...readyTarget, setup: { progress: { state: "preparing", step: "prepare_base" } } };
@@ -8951,7 +8964,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   assert.equal(preparingSteps.find((s) => s.key === "prepare")?.pulse, true,
     "Server-owned Prepare phase pulses Prepare pipeline dot");
   const verifyingSteps = buildModelMod.buildPipelineSteps(
-    openBuild, { ...readyTarget, latest_run: { run_id: "r1", state: "running", inputs_current: true } }, startedBuild, false,
+    openBuild, { ...readyTarget, phase: "verifying", verification: { latest_attempt: { run_id: "r1", state: "running", inputs_current: true } } }, startedBuild, false,
     { roles: [] },
   );
   assert.equal(verifyingSteps.find((s) => s.key === "verify")?.pulse, true,

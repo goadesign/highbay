@@ -32,7 +32,9 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 func (s *Server) StartBuildWorkers(ctx context.Context, targetID genhighbay.BuildTargetID) error {
 	_, err := s.startAgents(ctx, nil, targetID)
 	if err == nil {
+		s.team.Lock()
 		signalChange(s.team.wakeAssignments)
+		s.team.Unlock()
 	}
 	return err
 }
@@ -545,7 +547,18 @@ func (s *Server) startableRole(
 // server restart.
 func (s *Server) startRole(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
-) (err error) {
+) error {
+	if err := s.checkRoleFolder(ctx, role); err != nil {
+		return err
+	}
+	if err := s.replaceWorkerTerminals(ctx, client, role, ""); err != nil {
+		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
+	}
+	return s.runRole(ctx, client, record, role, launch)
+}
+
+// checkRoleFolder verifies the terminal's working directory before launch.
+func (s *Server) checkRoleFolder(ctx context.Context, role teamRole) error {
 	if role.Role == "skeptic" {
 		if err := ensurePrivateSkepticFolder(role.Folder); err != nil {
 			return userTeamError(stateUnavailable(ctx, "skeptic_folder", err))
@@ -555,9 +568,14 @@ func (s *Server) startRole(
 	if err != nil || !filepath.IsAbs(role.Folder) || !info.IsDir() {
 		return userTeamError(teamUnavailable(ctx, "role_folder", "role_folder"))
 	}
-	if err := s.replaceWorkerTerminals(ctx, client, role, ""); err != nil {
-		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
-	}
+	return nil
+}
+
+// runRole starts a verified role in a new terminal. Callers own the previous
+// terminal's lifetime and hold the team lock throughout.
+func (s *Server) runRole(
+	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
+) (err error) {
 	choice := launch.choice
 	argv, err := s.team.dependencies.AgentCommand(choice, launch.launchArgs, roleFirstMessage(role, record.Team))
 	if err != nil {

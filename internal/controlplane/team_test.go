@@ -70,7 +70,7 @@ type teamServiceFixture struct {
 	// validateChoices allows a test to hold the installed-client probe open.
 	validateChoices func(context.Context) error
 	// recordProgress lets tests observe ReportProgress forwarding.
-	recordProgress func(role, callerID string, progress *genhighbay.TeamRoleProgress, build *BuildIdentity)
+	recordProgress func(role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork)
 }
 
 const (
@@ -561,7 +561,9 @@ func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activi
 }
 
 // RecordRoleProgress stores the latest reported progress on the matching fixture role.
-func (f *teamServiceFixture) RecordRoleProgress(role, callerID string, progress *genhighbay.TeamRoleProgress, build *BuildIdentity) {
+func (f *teamServiceFixture) RecordRoleProgress(
+	role, callerID string, progress *genhighbay.TeamRoleProgress, work *BuildWork,
+) {
 	f.mu.Lock()
 	cb := f.recordProgress
 	for i, state := range f.snapshot.Roles {
@@ -576,12 +578,12 @@ func (f *teamServiceFixture) RecordRoleProgress(role, callerID string, progress 
 	}
 	f.mu.Unlock()
 	if cb != nil {
-		cb(role, callerID, progress, build)
+		cb(role, callerID, progress, work)
 	}
 }
 
 // Supervise is a bounded stand-in that ends when its owner does.
-func (f *teamServiceFixture) Supervise(ctx context.Context, read AssignmentReader) error {
+func (f *teamServiceFixture) Supervise(ctx context.Context, read AssignmentReader, _ chan struct{}) error {
 	if f.supervise != nil {
 		return f.supervise(ctx, read)
 	}

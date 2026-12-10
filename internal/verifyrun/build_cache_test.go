@@ -30,12 +30,12 @@ func TestExecutionLaunchRejectsRelativeCacheBeforeAcceptance(t *testing.T) {
 			t.Run("verification", func(t *testing.T) {
 				root := filepath.Join(t.TempDir(), "runs")
 				runID := NewRunID()
-				pid, err := Start(root, Request{
+				supervisor, err := Start(root, Request{
 					RunID: runID, Owner: "operator", AcceptedAt: time.Now().UTC(),
 					Plan: verify.Plan{WorkDir: filepath.Join(root, runID, "work"), Tests: verify.TestsEvaluator},
 				}, command, nil, cache)
 				assert.ErrorContains(t, err, "build cache directory must be absolute")
-				assert.Zero(t, pid)
+				assert.Zero(t, supervisor)
 				assert.NoDirExists(t, root, "invalid cache input must not allocate a run or write its request")
 			})
 			t.Run("live", func(t *testing.T) {

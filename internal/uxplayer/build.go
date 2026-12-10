@@ -158,8 +158,10 @@ func resumeWorkerTurns(ctx context.Context, ws *workspace) error {
 // slices. The verification scenario exercises tests and approval separately.
 func finishWorkerTurns(ctx context.Context, ws *workspace) error {
 	for _, worker := range ws.run.workers {
-		if err := ws.progress(ctx, worker, 6); err != nil {
-			return err
+		if worker.role == "test_writer" {
+			if err := ws.progress(ctx, worker, 6); err != nil {
+				return err
+			}
 		}
 	}
 	if err := checkInitialServices(ctx, ws); err != nil {

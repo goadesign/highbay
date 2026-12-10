@@ -16,10 +16,18 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
-// eligibleBuildRuns returns every pass belonging to this particular start, newest first.
-// Any runsDir read failure is recorded on an OpenTelemetry span and returned
-// without filesystem paths so MCP callers never learn private evaluator directories.
+// eligibleBuildRuns returns each passing attempt the open build can still approve.
 func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, saved buildFile) ([]verifyrun.Run, error) {
+	runs, err := c.readBuildRuns(ctx, owner, saved)
+	if err != nil {
+		return nil, err
+	}
+	return eligibleBuildRuns(saved, runs), nil
+}
+
+// readBuildRuns reads one numbered build's history, newest first. It records
+// failures on a span and omits private evaluator directory paths from errors.
+func (c *ControlPlane) readBuildRuns(ctx context.Context, owner string, saved buildFile) ([]verifyrun.Run, error) {
 	if c.runsDir == "" {
 		return nil, nil
 	}
@@ -35,11 +43,17 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 		span.End()
 		return nil, errors.New("saved verification records could not be read")
 	}
-	var passed []verifyrun.Run
+	return runs, nil
+}
+
+// eligibleBuildRuns keeps earlier matching passes eligible even if a later
+// attempt failed. It leaves the original history available for the build view.
+func eligibleBuildRuns(saved buildFile, runs []verifyrun.Run) []verifyrun.Run {
 	newest := saved.newestAcceptedTarget()
 	if newest == nil {
-		return passed, nil
+		return nil
 	}
+	var passed []verifyrun.Run
 	for _, run := range runs {
 		if run.State.Kind != verifyrun.StateCompleted || !run.State.Report.Passed {
 			continue
@@ -55,7 +69,22 @@ func (c *ControlPlane) eligibleBuildRuns(ctx context.Context, owner string, save
 			}
 		}
 	}
-	return passed, nil
+	return passed
+}
+
+// passingTargetRun finds the passing run of the currently assembled target.
+// Earlier targets may still be approved from their own result.
+func passingTargetRun(saved buildFile, passed []verifyrun.Run) *verifyrun.Run {
+	newest := saved.newestAcceptedTarget()
+	if newest == nil {
+		return nil
+	}
+	for _, run := range passed {
+		if run.Request.StoryContext.TargetID == newest.ID && run.Request.Plan.CandidateCommit == saved.AssembledCommit {
+			return &run
+		}
+	}
+	return nil
 }
 
 // commitTaken accepts ancestry or a commit in the project's history holding all

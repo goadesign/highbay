@@ -52,7 +52,12 @@ func TestInspectNewAndEmptyWorkspaces(t *testing.T) {
 		assert.Equal(t, ClassNew, insp.Class)
 		assert.Equal(t, SourceCommittedTree, insp.Source)
 		assert.True(t, insp.Git.HasHead)
-		assert.True(t, insp.HasFinding(FindingExistingGitHeadOnNew))
+		assert.Contains(t, insp.Findings, ReadinessFinding{
+			Code:     FindingExistingGitHeadOnNew,
+			Severity: SeverityInfo,
+			Title:    "Start from the existing files",
+			Detail:   "Highbay adds the starter to your current branch and keeps your existing commits.",
+		})
 		assert.False(t, insp.Git.Dirty)
 
 		// Adding an uncommitted go.mod does not change HEAD's class; it reports

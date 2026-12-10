@@ -572,8 +572,8 @@ func classifyNonGoOrNew(
 		insp.Class = ClassNew
 		if insp.Git.HasHead {
 			addFinding(insp, FindingExistingGitHeadOnNew, SeverityInfo,
-				"Folder already has a Git commit",
-				"No application code exists at HEAD yet; Highbay can initialize a new project here once starter initialization supports existing Git histories.")
+				"Start from the existing files",
+				"Highbay adds the starter to your current branch and keeps your existing commits.")
 		}
 		if insp.Git.UncommittedGoMod {
 			addFinding(insp, FindingUncommittedGoMod, SeverityWarning,

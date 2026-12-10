@@ -1693,12 +1693,12 @@ type ReportProgressResponseBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage string `form:"stage" json:"stage" xml:"stage"`
-	// One plain-English sentence describing what the agent is doing right now.
+	// One plain-English sentence describing the work in the reported checklist.
 	Headline string `form:"headline" json:"headline" xml:"headline"`
 	// Optional short note describing what the agent plans to do next or what it is
 	// waiting on.
 	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
-	// Ordered live checklist of up to eight steps for the current turn.
+	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
@@ -2546,12 +2546,15 @@ type AddToBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2559,9 +2562,8 @@ type AddToBuildResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // PauseBuildResponseBody is the type of the "highbay" service "pause_build"
@@ -2574,12 +2576,15 @@ type PauseBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2587,9 +2592,8 @@ type PauseBuildResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // ResumeBuildResponseBody is the type of the "highbay" service "resume_build"
@@ -2602,12 +2606,15 @@ type ResumeBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2615,9 +2622,8 @@ type ResumeBuildResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // FinishBuildSetupResponseBody is the type of the "highbay" service
@@ -2630,12 +2636,15 @@ type FinishBuildSetupResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2643,9 +2652,8 @@ type FinishBuildSetupResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // StartBuildWorkersResponseBody is the type of the "highbay" service
@@ -2658,12 +2666,15 @@ type StartBuildWorkersResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2671,9 +2682,8 @@ type StartBuildWorkersResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // SetAsideChangeResponseBody is the type of the "highbay" service
@@ -2804,12 +2814,15 @@ type RebuildFromScratchResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2817,9 +2830,8 @@ type RebuildFromScratchResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // VerifyBuildTargetResponseBody is the type of the "highbay" service
@@ -2887,12 +2899,15 @@ type RunChecksAgainResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2900,9 +2915,8 @@ type RunChecksAgainResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // ReviewVerificationResponseBody is the type of the "highbay" service
@@ -12167,8 +12181,9 @@ type TeamRoleStateResponseBody struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int `form:"channel_read_seq,omitempty" json:"channel_read_seq,omitempty" xml:"channel_read_seq,omitempty"`
-	// Latest live checklist reported by this role via report_progress while
-	// active; omitted once idle or cleared.
+	// Last checklist for this role's current work. A Builder or Tester can wait
+	// between turns with a checklist. The state field still describes the
+	// terminal's current activity.
 	Progress *TeamRoleProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
@@ -12205,12 +12220,12 @@ type TeamRoleProgressResponseBody struct {
 	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage string `form:"stage" json:"stage" xml:"stage"`
-	// One plain-English sentence describing what the agent is doing right now.
+	// One plain-English sentence describing the work in the reported checklist.
 	Headline string `form:"headline" json:"headline" xml:"headline"`
 	// Optional short note describing what the agent plans to do next or what it is
 	// waiting on.
 	NextStep *string `form:"next_step,omitempty" json:"next_step,omitempty" xml:"next_step,omitempty"`
-	// Ordered live checklist of up to eight steps for the current turn.
+	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt string `form:"updated_at" json:"updated_at" xml:"updated_at"`
@@ -12586,12 +12601,15 @@ type BuildTargetProgressResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup" json:"setup" xml:"setup"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase string `form:"phase" json:"phase" xml:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused bool `form:"paused" json:"paused" xml:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers" json:"running_attached_workers" xml:"running_attached_workers"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers" json:"unavailable_workers" xml:"unavailable_workers"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers" json:"worker_blockers" xml:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -12599,9 +12617,8 @@ type BuildTargetProgressResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // BuildTargetSetupResponseBody is used to define fields on response body types.
@@ -12640,6 +12657,32 @@ type BuildWorkerResponseBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
+// BuildWorkerBlockerResponseBody is used to define fields on response body
+// types.
+type BuildWorkerBlockerResponseBody struct {
+	// The worker and its assigned service, when it has one.
+	Worker *BuildWorkerResponseBody `form:"worker" json:"worker" xml:"worker"`
+	// The observed condition that prevents this worker from continuing.
+	Blocker BuildWorkerBlockResponseBody `form:"blocker" json:"blocker" xml:"blocker"`
+}
+
+// EndedManagedWorkerResponseBody is used to define fields on response body
+// types.
+type EndedManagedWorkerResponseBody struct {
+}
+
+// BuildWorkerBlockNeedsAttentionResponseBody is used to define fields on
+// response body types.
+type BuildWorkerBlockNeedsAttentionResponseBody struct {
+	// The request or condition observed in the session.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+}
+
+// UnavailableBuildWorkerResponseBody is used to define fields on response body
+// types.
+type UnavailableBuildWorkerResponseBody struct {
+}
+
 // AutoVerifyFailureResponseBody is used to define fields on response body
 // types.
 type AutoVerifyFailureResponseBody struct {
@@ -12649,9 +12692,28 @@ type AutoVerifyFailureResponseBody struct {
 	FailedAt string `form:"failed_at" json:"failed_at" xml:"failed_at"`
 }
 
-// VerificationRunSummaryResponseBody is used to define fields on response body
+// BuildVerificationProgressResponseBody is used to define fields on response
+// body types.
+type BuildVerificationProgressResponseBody struct {
+	// The most recently accepted attempt for this target, including its observed
+	// state.
+	LatestAttempt *VerificationAttemptResponseBody `form:"latest_attempt" json:"latest_attempt" xml:"latest_attempt"`
+	// The earlier failed attempt whose repair is being checked. Omitted when that
+	// attempt is still the newest or when the repaired inputs pass.
+	RepairAttempt *VerificationAttemptResponseBody `form:"repair_attempt,omitempty" json:"repair_attempt,omitempty" xml:"repair_attempt,omitempty"`
+}
+
+// VerificationAttemptResponseBody is used to define fields on response body
 // types.
-type VerificationRunSummaryResponseBody struct {
+type VerificationAttemptResponseBody struct {
+	// The attempt's one-based acceptance order within this numbered build,
+	// including earlier targets.
+	Number int `form:"number" json:"number" xml:"number"`
+	// The accepted target checked by this attempt.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// A bounded summary for a failed or unfinished attempt. Open the result for
+	// the full report.
+	FailureReasons []*VerificationFailureResponseBody `form:"failure_reasons" json:"failure_reasons" xml:"failure_reasons"`
 	// Verification run identifier; get_verification takes it.
 	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -12666,6 +12728,18 @@ type VerificationRunSummaryResponseBody struct {
 	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+}
+
+// VerificationFailureResponseBody is used to define fields on response body
+// types.
+type VerificationFailureResponseBody struct {
+	// The reason this attempt could not pass or finish.
+	Reason string `form:"reason" json:"reason" xml:"reason"`
+	// Agreed flow checked by the failed scenario, when the run records an exact
+	// match.
+	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Agreed service checked by the failure, when the run records an exact match.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
 // WorkspaceAdoptionResponseBody is used to define fields on response body
@@ -12882,6 +12956,25 @@ type ChangeSummaryResponseBody struct {
 	ProposedRevision *string `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt string `form:"saved_at" json:"saved_at" xml:"saved_at"`
+}
+
+// VerificationRunSummaryResponseBody is used to define fields on response body
+// types.
+type VerificationRunSummaryResponseBody struct {
+	// Verification run identifier; get_verification takes it.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// running while the run builds or evaluates the candidate; passed or failed
+	// when its report's verdict is known; not_completed when it stopped without a
+	// report.
+	State string `form:"state" json:"state" xml:"state"`
+	// Whether this run names the agreed request_revision and the tests selected
+	// now: the accepted test commit of the usable build in force, or the evaluator
+	// suite in the stored verification settings. For a Studio build, the run must
+	// also name the saved assembled commit and accepted target. It does not say
+	// whether the candidate working tree, deployment or approval is current.
+	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
+	// When the server accepted the verification run.
+	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.
@@ -16199,6 +16292,229 @@ func (u *BuildSetupStateResponseBody) UnmarshalJSON(data []byte) error {
 			string(BuildSetupStateResponseBodyKindPreparing),
 			string(BuildSetupStateResponseBodyKindReady),
 			string(BuildSetupStateResponseBodyKindStopped),
+		})
+	}
+	return nil
+}
+
+// BuildWorkerBlockResponseBody holds exactly one of its branch values.
+type BuildWorkerBlockResponseBody struct {
+	kind           BuildWorkerBlockResponseBodyKind
+	endedManaged   *EndedManagedWorkerResponseBody
+	needsAttention *BuildWorkerBlockNeedsAttentionResponseBody
+	unavailable    *UnavailableBuildWorkerResponseBody
+}
+
+// BuildWorkerBlockResponseBodyKind records which BuildWorkerBlockResponseBody branch is selected.
+type BuildWorkerBlockResponseBodyKind string
+
+const (
+	// BuildWorkerBlockResponseBodyKindEndedManaged identifies the ended_managed branch.
+	BuildWorkerBlockResponseBodyKindEndedManaged BuildWorkerBlockResponseBodyKind = "ended_managed"
+	// BuildWorkerBlockResponseBodyKindNeedsAttention identifies the needs_attention branch.
+	BuildWorkerBlockResponseBodyKindNeedsAttention BuildWorkerBlockResponseBodyKind = "needs_attention"
+	// BuildWorkerBlockResponseBodyKindUnavailable identifies the unavailable branch.
+	BuildWorkerBlockResponseBodyKindUnavailable BuildWorkerBlockResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u BuildWorkerBlockResponseBody) Kind() BuildWorkerBlockResponseBodyKind {
+	return u.kind
+}
+
+// NewBuildWorkerBlockResponseBodyEndedManaged constructs BuildWorkerBlockResponseBody with the ended_managed branch set.
+func NewBuildWorkerBlockResponseBodyEndedManaged(v *EndedManagedWorkerResponseBody) BuildWorkerBlockResponseBody {
+	return BuildWorkerBlockResponseBody{
+		kind:         BuildWorkerBlockResponseBodyKindEndedManaged,
+		endedManaged: v,
+	}
+}
+
+// AsEndedManaged returns the value when the ended_managed branch is selected.
+func (u BuildWorkerBlockResponseBody) AsEndedManaged() (_ *EndedManagedWorkerResponseBody, ok bool) {
+	if u.kind != BuildWorkerBlockResponseBodyKindEndedManaged {
+		return
+	}
+	return u.endedManaged, true
+}
+
+// SetEndedManaged selects the ended_managed branch and stores v.
+func (u *BuildWorkerBlockResponseBody) SetEndedManaged(v *EndedManagedWorkerResponseBody) {
+	*u = BuildWorkerBlockResponseBody{
+		kind:         BuildWorkerBlockResponseBodyKindEndedManaged,
+		endedManaged: v,
+	}
+}
+
+// NewBuildWorkerBlockResponseBodyNeedsAttention constructs BuildWorkerBlockResponseBody with the needs_attention branch set.
+func NewBuildWorkerBlockResponseBodyNeedsAttention(v *BuildWorkerBlockNeedsAttentionResponseBody) BuildWorkerBlockResponseBody {
+	return BuildWorkerBlockResponseBody{
+		kind:           BuildWorkerBlockResponseBodyKindNeedsAttention,
+		needsAttention: v,
+	}
+}
+
+// AsNeedsAttention returns the value when the needs_attention branch is selected.
+func (u BuildWorkerBlockResponseBody) AsNeedsAttention() (_ *BuildWorkerBlockNeedsAttentionResponseBody, ok bool) {
+	if u.kind != BuildWorkerBlockResponseBodyKindNeedsAttention {
+		return
+	}
+	return u.needsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch and stores v.
+func (u *BuildWorkerBlockResponseBody) SetNeedsAttention(v *BuildWorkerBlockNeedsAttentionResponseBody) {
+	*u = BuildWorkerBlockResponseBody{
+		kind:           BuildWorkerBlockResponseBodyKindNeedsAttention,
+		needsAttention: v,
+	}
+}
+
+// NewBuildWorkerBlockResponseBodyUnavailable constructs BuildWorkerBlockResponseBody with the unavailable branch set.
+func NewBuildWorkerBlockResponseBodyUnavailable(v *UnavailableBuildWorkerResponseBody) BuildWorkerBlockResponseBody {
+	return BuildWorkerBlockResponseBody{
+		kind:        BuildWorkerBlockResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u BuildWorkerBlockResponseBody) AsUnavailable() (_ *UnavailableBuildWorkerResponseBody, ok bool) {
+	if u.kind != BuildWorkerBlockResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *BuildWorkerBlockResponseBody) SetUnavailable(v *UnavailableBuildWorkerResponseBody) {
+	*u = BuildWorkerBlockResponseBody{
+		kind:        BuildWorkerBlockResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BuildWorkerBlockResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BuildWorkerBlockResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(BuildWorkerBlockResponseBodyKindEndedManaged),
+			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
+			string(BuildWorkerBlockResponseBodyKindUnavailable),
+		})
+	case BuildWorkerBlockResponseBodyKindEndedManaged:
+		if u.endedManaged == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
+		}
+		return u.endedManaged, nil
+	case BuildWorkerBlockResponseBodyKindNeedsAttention:
+		if u.needsAttention == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
+		}
+		return u.needsAttention, nil
+	case BuildWorkerBlockResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(BuildWorkerBlockResponseBodyKindEndedManaged),
+			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
+			string(BuildWorkerBlockResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u BuildWorkerBlockResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("BuildWorkerBlockResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *BuildWorkerBlockResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "BuildWorkerBlockResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(BuildWorkerBlockResponseBodyKindEndedManaged):
+		var v *EndedManagedWorkerResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetEndedManaged(v)
+	case string(BuildWorkerBlockResponseBodyKindNeedsAttention):
+		var v *BuildWorkerBlockNeedsAttentionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetNeedsAttention(v)
+	case string(BuildWorkerBlockResponseBodyKindUnavailable):
+		var v *UnavailableBuildWorkerResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "BuildWorkerBlockResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(BuildWorkerBlockResponseBodyKindEndedManaged),
+			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
+			string(BuildWorkerBlockResponseBodyKindUnavailable),
 		})
 	}
 	return nil
@@ -25243,6 +25559,7 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 // the "add_to_build" endpoint of the "highbay" service.
 func NewAddToBuildResponseBody(res *highbay.BuildTargetProgress) *AddToBuildResponseBody {
 	body := &AddToBuildResponseBody{
+		Phase:           res.Phase,
 		Paused:          res.Paused,
 		AssembledCommit: res.AssembledCommit,
 	}
@@ -25267,23 +25584,23 @@ func NewAddToBuildResponseBody(res *highbay.BuildTargetProgress) *AddToBuildResp
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
-	if res.UnavailableWorkers != nil {
-		body.UnavailableWorkers = make([]*BuildWorkerResponseBody, len(res.UnavailableWorkers))
-		for i, val := range res.UnavailableWorkers {
+	if res.WorkerBlockers != nil {
+		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
+		for i, val := range res.WorkerBlockers {
 			if val == nil {
-				body.UnavailableWorkers[i] = nil
+				body.WorkerBlockers[i] = nil
 				continue
 			}
-			body.UnavailableWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+			body.WorkerBlockers[i] = marshalHighbayBuildWorkerBlockerToBuildWorkerBlockerResponseBody(val)
 		}
 	} else {
-		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+		body.WorkerBlockers = []*BuildWorkerBlockerResponseBody{}
 	}
 	if res.AutoVerifyFailure != nil {
 		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
-	if res.LatestRun != nil {
-		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
+	if res.Verification != nil {
+		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
 	return body
 }
@@ -25292,6 +25609,7 @@ func NewAddToBuildResponseBody(res *highbay.BuildTargetProgress) *AddToBuildResp
 // the "pause_build" endpoint of the "highbay" service.
 func NewPauseBuildResponseBody(res *highbay.BuildTargetProgress) *PauseBuildResponseBody {
 	body := &PauseBuildResponseBody{
+		Phase:           res.Phase,
 		Paused:          res.Paused,
 		AssembledCommit: res.AssembledCommit,
 	}
@@ -25316,23 +25634,23 @@ func NewPauseBuildResponseBody(res *highbay.BuildTargetProgress) *PauseBuildResp
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
-	if res.UnavailableWorkers != nil {
-		body.UnavailableWorkers = make([]*BuildWorkerResponseBody, len(res.UnavailableWorkers))
-		for i, val := range res.UnavailableWorkers {
+	if res.WorkerBlockers != nil {
+		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
+		for i, val := range res.WorkerBlockers {
 			if val == nil {
-				body.UnavailableWorkers[i] = nil
+				body.WorkerBlockers[i] = nil
 				continue
 			}
-			body.UnavailableWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+			body.WorkerBlockers[i] = marshalHighbayBuildWorkerBlockerToBuildWorkerBlockerResponseBody(val)
 		}
 	} else {
-		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+		body.WorkerBlockers = []*BuildWorkerBlockerResponseBody{}
 	}
 	if res.AutoVerifyFailure != nil {
 		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
-	if res.LatestRun != nil {
-		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
+	if res.Verification != nil {
+		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
 	return body
 }
@@ -25341,6 +25659,7 @@ func NewPauseBuildResponseBody(res *highbay.BuildTargetProgress) *PauseBuildResp
 // the "resume_build" endpoint of the "highbay" service.
 func NewResumeBuildResponseBody(res *highbay.BuildTargetProgress) *ResumeBuildResponseBody {
 	body := &ResumeBuildResponseBody{
+		Phase:           res.Phase,
 		Paused:          res.Paused,
 		AssembledCommit: res.AssembledCommit,
 	}
@@ -25365,23 +25684,23 @@ func NewResumeBuildResponseBody(res *highbay.BuildTargetProgress) *ResumeBuildRe
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
-	if res.UnavailableWorkers != nil {
-		body.UnavailableWorkers = make([]*BuildWorkerResponseBody, len(res.UnavailableWorkers))
-		for i, val := range res.UnavailableWorkers {
+	if res.WorkerBlockers != nil {
+		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
+		for i, val := range res.WorkerBlockers {
 			if val == nil {
-				body.UnavailableWorkers[i] = nil
+				body.WorkerBlockers[i] = nil
 				continue
 			}
-			body.UnavailableWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+			body.WorkerBlockers[i] = marshalHighbayBuildWorkerBlockerToBuildWorkerBlockerResponseBody(val)
 		}
 	} else {
-		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+		body.WorkerBlockers = []*BuildWorkerBlockerResponseBody{}
 	}
 	if res.AutoVerifyFailure != nil {
 		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
-	if res.LatestRun != nil {
-		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
+	if res.Verification != nil {
+		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
 	return body
 }
@@ -25390,6 +25709,7 @@ func NewResumeBuildResponseBody(res *highbay.BuildTargetProgress) *ResumeBuildRe
 // result of the "finish_build_setup" endpoint of the "highbay" service.
 func NewFinishBuildSetupResponseBody(res *highbay.BuildTargetProgress) *FinishBuildSetupResponseBody {
 	body := &FinishBuildSetupResponseBody{
+		Phase:           res.Phase,
 		Paused:          res.Paused,
 		AssembledCommit: res.AssembledCommit,
 	}
@@ -25414,23 +25734,23 @@ func NewFinishBuildSetupResponseBody(res *highbay.BuildTargetProgress) *FinishBu
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
-	if res.UnavailableWorkers != nil {
-		body.UnavailableWorkers = make([]*BuildWorkerResponseBody, len(res.UnavailableWorkers))
-		for i, val := range res.UnavailableWorkers {
+	if res.WorkerBlockers != nil {
+		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
+		for i, val := range res.WorkerBlockers {
 			if val == nil {
-				body.UnavailableWorkers[i] = nil
+				body.WorkerBlockers[i] = nil
 				continue
 			}
-			body.UnavailableWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+			body.WorkerBlockers[i] = marshalHighbayBuildWorkerBlockerToBuildWorkerBlockerResponseBody(val)
 		}
 	} else {
-		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+		body.WorkerBlockers = []*BuildWorkerBlockerResponseBody{}
 	}
 	if res.AutoVerifyFailure != nil {
 		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
-	if res.LatestRun != nil {
-		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
+	if res.Verification != nil {
+		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
 	return body
 }
@@ -25439,6 +25759,7 @@ func NewFinishBuildSetupResponseBody(res *highbay.BuildTargetProgress) *FinishBu
 // result of the "start_build_workers" endpoint of the "highbay" service.
 func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBuildWorkersResponseBody {
 	body := &StartBuildWorkersResponseBody{
+		Phase:           res.Phase,
 		Paused:          res.Paused,
 		AssembledCommit: res.AssembledCommit,
 	}
@@ -25463,23 +25784,23 @@ func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBu
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
-	if res.UnavailableWorkers != nil {
-		body.UnavailableWorkers = make([]*BuildWorkerResponseBody, len(res.UnavailableWorkers))
-		for i, val := range res.UnavailableWorkers {
+	if res.WorkerBlockers != nil {
+		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
+		for i, val := range res.WorkerBlockers {
 			if val == nil {
-				body.UnavailableWorkers[i] = nil
+				body.WorkerBlockers[i] = nil
 				continue
 			}
-			body.UnavailableWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+			body.WorkerBlockers[i] = marshalHighbayBuildWorkerBlockerToBuildWorkerBlockerResponseBody(val)
 		}
 	} else {
-		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+		body.WorkerBlockers = []*BuildWorkerBlockerResponseBody{}
 	}
 	if res.AutoVerifyFailure != nil {
 		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
-	if res.LatestRun != nil {
-		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
+	if res.Verification != nil {
+		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
 	return body
 }
@@ -25808,6 +26129,7 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 // result of the "rebuild_from_scratch" endpoint of the "highbay" service.
 func NewRebuildFromScratchResponseBody(res *highbay.BuildTargetProgress) *RebuildFromScratchResponseBody {
 	body := &RebuildFromScratchResponseBody{
+		Phase:           res.Phase,
 		Paused:          res.Paused,
 		AssembledCommit: res.AssembledCommit,
 	}
@@ -25832,23 +26154,23 @@ func NewRebuildFromScratchResponseBody(res *highbay.BuildTargetProgress) *Rebuil
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
-	if res.UnavailableWorkers != nil {
-		body.UnavailableWorkers = make([]*BuildWorkerResponseBody, len(res.UnavailableWorkers))
-		for i, val := range res.UnavailableWorkers {
+	if res.WorkerBlockers != nil {
+		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
+		for i, val := range res.WorkerBlockers {
 			if val == nil {
-				body.UnavailableWorkers[i] = nil
+				body.WorkerBlockers[i] = nil
 				continue
 			}
-			body.UnavailableWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+			body.WorkerBlockers[i] = marshalHighbayBuildWorkerBlockerToBuildWorkerBlockerResponseBody(val)
 		}
 	} else {
-		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+		body.WorkerBlockers = []*BuildWorkerBlockerResponseBody{}
 	}
 	if res.AutoVerifyFailure != nil {
 		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
-	if res.LatestRun != nil {
-		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
+	if res.Verification != nil {
+		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
 	return body
 }
@@ -25969,6 +26291,7 @@ func NewListTargetVerificationsResponseBody(res *highbay.BuildVerificationList) 
 // of the "run_checks_again" endpoint of the "highbay" service.
 func NewRunChecksAgainResponseBody(res *highbay.BuildTargetProgress) *RunChecksAgainResponseBody {
 	body := &RunChecksAgainResponseBody{
+		Phase:           res.Phase,
 		Paused:          res.Paused,
 		AssembledCommit: res.AssembledCommit,
 	}
@@ -25993,23 +26316,23 @@ func NewRunChecksAgainResponseBody(res *highbay.BuildTargetProgress) *RunChecksA
 	} else {
 		body.RunningAttachedWorkers = []*BuildWorkerResponseBody{}
 	}
-	if res.UnavailableWorkers != nil {
-		body.UnavailableWorkers = make([]*BuildWorkerResponseBody, len(res.UnavailableWorkers))
-		for i, val := range res.UnavailableWorkers {
+	if res.WorkerBlockers != nil {
+		body.WorkerBlockers = make([]*BuildWorkerBlockerResponseBody, len(res.WorkerBlockers))
+		for i, val := range res.WorkerBlockers {
 			if val == nil {
-				body.UnavailableWorkers[i] = nil
+				body.WorkerBlockers[i] = nil
 				continue
 			}
-			body.UnavailableWorkers[i] = marshalHighbayBuildWorkerToBuildWorkerResponseBody(val)
+			body.WorkerBlockers[i] = marshalHighbayBuildWorkerBlockerToBuildWorkerBlockerResponseBody(val)
 		}
 	} else {
-		body.UnavailableWorkers = []*BuildWorkerResponseBody{}
+		body.WorkerBlockers = []*BuildWorkerBlockerResponseBody{}
 	}
 	if res.AutoVerifyFailure != nil {
 		body.AutoVerifyFailure = marshalHighbayAutoVerifyFailureToAutoVerifyFailureResponseBody(res.AutoVerifyFailure)
 	}
-	if res.LatestRun != nil {
-		body.LatestRun = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(res.LatestRun)
+	if res.Verification != nil {
+		body.Verification = marshalHighbayBuildVerificationProgressToBuildVerificationProgressResponseBody(res.Verification)
 	}
 	return body
 }

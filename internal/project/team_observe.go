@@ -37,6 +37,10 @@ type (
 		assignments controlplane.TeamAssignments
 		// assignmentsKnown is false when the latest assignment read failed.
 		assignmentsKnown bool
+		// resumeTarget and resumes retain one automatic start outcome per
+		// worker for the latest accepted target.
+		resumeTarget genhighbay.BuildTargetID
+		resumes      map[string]workerResume
 		// activity keeps the most recent Highbay work step for each registered role.
 		activity map[string]*roleActivity
 		// progress keeps the most recent agent-reported live checklist per registered role.
@@ -75,10 +79,10 @@ type (
 		// Accepted steps have no previous pointer.
 		previous *roleActivity
 	}
-	// roleProgress binds an agent-reported checklist to its build when observed.
+	// roleProgress binds the checklist to the assignment accepted by the control plane.
 	roleProgress struct {
 		progress *genhighbay.TeamRoleProgress
-		build    *controlplane.BuildIdentity
+		work     *controlplane.BuildWork
 	}
 )
 
@@ -222,6 +226,15 @@ func (o *teamObservation) assignmentsRead(assignments controlplane.TeamAssignmen
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.assignments, o.assignmentsKnown = assignments, known
+	if known {
+		var targetID genhighbay.BuildTargetID
+		if assignments.Target != nil && !assignments.Dropped && !assignments.Merged {
+			targetID = assignments.Target.ID
+		}
+		if o.resumeTarget != targetID {
+			o.resumeTarget, o.resumes = targetID, nil
+		}
+	}
 	if !known || len(o.notified) == 0 {
 		return
 	}
@@ -285,20 +298,19 @@ func (o *teamObservation) workerTerminalsLocked(role teamRole) []observedTermina
 // roleState derives one role's public state at now. shell is the user's login
 // shell, which tells a running agent from a terminal back at its prompt.
 func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) *genhighbay.TeamRoleState {
-	state, _ := o.roleStateWithPending(now, role, shell)
+	state, _, _ := o.observeRole(now, role, shell)
 	return state
 }
 
-// roleStateWithPending derives one role's public state at now and reports
-// whether its exposed Activity is an in-flight Highbay operation, reading both
-// atomically under the observation lock.
-func (o *teamObservation) roleStateWithPending(
+// observeRole reads public role state, in-flight activity, and ended terminal
+// ownership together. It does not infer ownership for ambiguous terminals.
+func (o *teamObservation) observeRole(
 	now time.Time, role teamRole, shell string,
-) (*genhighbay.TeamRoleState, bool) {
+) (state *genhighbay.TeamRoleState, activityPending bool, recovery workerRecovery) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	terminals := o.workerTerminalsLocked(role)
-	state := &genhighbay.TeamRoleState{
+	state = &genhighbay.TeamRoleState{
 		Role:       role.Role,
 		Handle:     role.Handle,
 		State:      "unknown",
@@ -353,6 +365,9 @@ func (o *teamObservation) roleStateWithPending(
 		// The role's program ended. That outranks Chorus, which shows an
 		// agent as recently active for minutes after it is gone.
 		state.State = "ended"
+		if workerRole(role.Role) && len(terminals) == 1 && endedManagedTerminal(terminals[0].Terminal, role.Handle) {
+			recovery = o.workerRecoveryLocked(role, terminals[0].Address)
+		}
 		for _, terminal := range terminals {
 			if terminalProgramFailed(terminal.Terminal) {
 				state.State = "error"
@@ -377,21 +392,21 @@ func (o *teamObservation) roleStateWithPending(
 	if state.State == observedState && !since.IsZero() {
 		state.StateSince = new(since.UTC().Format(time.RFC3339Nano))
 	}
-	if state.State == "working" {
-		if progress != nil {
-			state.Progress = cloneTeamRoleProgress(progress.progress)
-			if state.Progress.ChangeID == nil && progress.build != nil && progress.build.ChangeID != "" {
-				state.Progress.ChangeID = new(progress.build.ChangeID)
-			}
+	if progress != nil && (state.State == "working" ||
+		((state.State == "waiting" || state.State == "needs_you") && progress.work != nil)) {
+		state.Progress = cloneTeamRoleProgress(progress.progress)
+		if state.Progress.ChangeID == nil && progress.work != nil {
+			state.Progress.ChangeID = new(progress.work.ChangeID)
 		}
+	}
+	if state.State == "working" {
 		if len(live) == 1 && live[0].Reason == "" {
 			if activity := terminalActivity(live[0].Terminal, state.Launched, shell); activity != "" {
 				state.ObservedActivity = &activity
 			}
 		}
 	}
-	activityPending := step != nil && step.pending && state.Activity != nil
-	return state, activityPending
+	return state, step != nil && step.pending && state.Activity != nil, recovery
 }
 
 // readManagedLaunch reports the selection from the observed terminal. A terminal
@@ -489,10 +504,10 @@ func applyRoleActivity(state *genhighbay.TeamRoleState, step *roleActivity) {
 	}
 }
 
-// recordRoleProgress stores the calling agent's live work checklist so the
-// browser workspace can render structured steps while the role stays active.
+// recordRoleProgress stores the calling agent's checklist for the browser.
+// The control plane supplies the exact work it observed when accepting it.
 func (o *teamObservation) recordRoleProgress(
-	role, callerID string, progress *genhighbay.TeamRoleProgress, build *controlplane.BuildIdentity,
+	role, callerID string, progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
 ) {
 	key := activityKey(role, callerID)
 	o.mu.Lock()
@@ -504,25 +519,36 @@ func (o *teamObservation) recordRoleProgress(
 	if o.progress == nil {
 		o.progress = make(map[string]*roleProgress)
 	}
-	var buildCopy *controlplane.BuildIdentity
-	if build != nil {
-		b := *build
-		buildCopy = &b
-	}
 	o.progress[key] = &roleProgress{
 		progress: cloneTeamRoleProgress(progress),
-		build:    buildCopy,
+		work:     work,
 	}
 }
 
-// currentRoleProgress selects the role's own checklist in the relevant build.
+// currentRoleProgress selects the role's own checklist for the observed work.
 // The caller holds the observation's read lock.
 func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *roleProgress {
 	entry := o.progress[activityKey(state.Role, state.Handle)]
 	if entry == nil {
 		entry = o.progress[state.Role]
 	}
-	if entry == nil || entry.progress == nil || !o.workBelongsToRole(state, entry.build) {
+	if entry == nil {
+		return nil
+	}
+	if entry.work == nil {
+		if workerRole(state.Role) && o.assignmentsKnown {
+			return nil
+		}
+		return entry
+	}
+	if !o.assignmentsKnown || o.assignments.Paused || o.assignments.Merged || o.assignments.Dropped {
+		return nil
+	}
+	work, ok := o.assignments.WorkerTasks[activityKey(state.Role, state.Handle)]
+	if !ok {
+		work = o.assignments.WorkerTasks[state.Role]
+	}
+	if work != *entry.work {
 		return nil
 	}
 	return entry
@@ -577,7 +603,7 @@ func cloneTeamRoleProgress(in *genhighbay.TeamRoleProgress) *genhighbay.TeamRole
 	return out
 }
 
-// clearGuideActivityIfWaiting drops a non-working terminal's own checklist.
+// clearGuideActivityIfWaiting clears a non-working design or maintenance role's report.
 // An idle or done design role also clears its Highbay step before the next turn.
 // o.mu is held by terminal observation writers.
 func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
@@ -585,7 +611,7 @@ func (o *teamObservation) clearGuideActivityIfWaiting(terminal hc.Terminal) {
 	if terminal.Status == nil {
 		return
 	}
-	if terminal.Status.State != "working" {
+	if terminal.Status.State != "working" && !workerRole(role) {
 		key := activityKey(role, terminal.Labels["chorus.handle"])
 		delete(o.progress, key)
 	}

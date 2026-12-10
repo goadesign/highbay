@@ -51,7 +51,7 @@ func (c *ControlPlane) ResumeBuild(
 func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (buildTarget, bool, error) {
 	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
-	saved, err := c.buildAtTarget(ctx, workspace, targetID)
+	saved, _, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		c.mu.RUnlock()
 		return buildTarget{}, false, err
@@ -80,7 +80,7 @@ func (c *ControlPlane) resumeBuildTarget(ctx context.Context, targetID string) (
 
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	saved, err = c.buildAtTarget(ctx, workspace, targetID)
+	saved, _, err = c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildTarget{}, false, err
 	}

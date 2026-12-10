@@ -161,13 +161,14 @@ export interface BuildTargetChanged {
 export interface BuildTargetProgress {
   assembled_commit?: string;
   auto_verify_failure?: AutoVerifyFailure;
-  latest_run?: VerificationRunSummary;
   paused: boolean;
+  phase: "preparing" | "setup_blocked" | "implementing" | "verifying" | "verification_blocked" | "verification_failed" | "repairing" | "review_ready";
   previous_target?: BuildTarget;
   running_attached_workers: BuildWorker[];
   setup: BuildTargetSetup;
   target: BuildTarget;
-  unavailable_workers: BuildWorker[];
+  verification?: BuildVerificationProgress;
+  worker_blockers: BuildWorkerBlocker[];
 }
 
 export interface BuildTargetSetup {
@@ -181,10 +182,20 @@ export interface BuildVerificationList {
   runs: VerificationRun[];
 }
 
+export interface BuildVerificationProgress {
+  latest_attempt: VerificationAttempt;
+  repair_attempt?: VerificationAttempt;
+}
+
 export interface BuildWorker {
   handle: string;
   role: "builder" | "test_writer";
   service_key?: string;
+}
+
+export interface BuildWorkerBlocker {
+  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" } | { "kind": "unavailable" });
+  worker: BuildWorker;
 }
 
 export interface BuilderProgress {
@@ -1429,6 +1440,16 @@ export interface UpdateStatusResult {
   update_available: boolean;
 }
 
+export interface VerificationAttempt {
+  accepted_at: string;
+  failure_reasons: VerificationFailure[];
+  inputs_current: boolean;
+  number: number;
+  run_id: string;
+  state: "running" | "passed" | "failed" | "not_completed";
+  target_id: string;
+}
+
 export interface VerificationCheck {
   diagnostic?: string;
   name: string;
@@ -1447,6 +1468,12 @@ export interface VerificationCounts {
   not_run: number;
   passed: number;
   required: number;
+}
+
+export interface VerificationFailure {
+  flow_key?: string;
+  reason: string;
+  service_key?: string;
 }
 
 export interface VerificationNotCompleted {
@@ -1490,13 +1517,6 @@ export interface VerificationRun {
   suite_commit: string;
   target_id: string;
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
-}
-
-export interface VerificationRunSummary {
-  accepted_at: string;
-  inputs_current: boolean;
-  run_id: string;
-  state: "running" | "passed" | "failed" | "not_completed";
 }
 
 export interface VerificationRunning {
@@ -3359,9 +3379,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "target",
       "setup",
+      "phase",
       "paused",
       "running_attached_workers",
-      "unavailable_workers"
+      "worker_blockers"
     ],
     "properties": {
       "assembled_commit": {
@@ -3370,11 +3391,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "auto_verify_failure": {
         "$ref": "#/$defs/AutoVerifyFailure"
       },
-      "latest_run": {
-        "$ref": "#/$defs/VerificationRunSummary"
-      },
       "paused": {
         "type": "boolean"
+      },
+      "phase": {
+        "type": "string",
+        "enum": [
+          "preparing",
+          "setup_blocked",
+          "implementing",
+          "verifying",
+          "verification_blocked",
+          "verification_failed",
+          "repairing",
+          "review_ready"
+        ]
       },
       "previous_target": {
         "$ref": "#/$defs/BuildTarget"
@@ -3391,10 +3422,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "target": {
         "$ref": "#/$defs/BuildTarget"
       },
-      "unavailable_workers": {
+      "verification": {
+        "$ref": "#/$defs/BuildVerificationProgress"
+      },
+      "worker_blockers": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/BuildWorker"
+          "$ref": "#/$defs/BuildWorkerBlocker"
         }
       }
     },
@@ -3506,6 +3540,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "BuildVerificationProgress": {
+    "type": "object",
+    "required": [
+      "latest_attempt"
+    ],
+    "properties": {
+      "latest_attempt": {
+        "$ref": "#/$defs/VerificationAttempt"
+      },
+      "repair_attempt": {
+        "$ref": "#/$defs/VerificationAttempt"
+      }
+    },
+    "additionalProperties": false
+  },
   "BuildWorker": {
     "type": "object",
     "required": [
@@ -3525,6 +3574,81 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "service_key": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "BuildWorkerBlocker": {
+    "type": "object",
+    "required": [
+      "worker",
+      "blocker"
+    ],
+    "properties": {
+      "blocker": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "ended_managed"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "reason",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "needs_attention"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "enum": [
+                  "auth",
+                  "permission",
+                  "question",
+                  "silent",
+                  "unknown",
+                  "error"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "unavailable"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "worker": {
+        "$ref": "#/$defs/BuildWorker"
       }
     },
     "additionalProperties": false
@@ -10097,6 +10221,53 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "VerificationAttempt": {
+    "type": "object",
+    "required": [
+      "number",
+      "target_id",
+      "failure_reasons",
+      "run_id",
+      "state",
+      "inputs_current",
+      "accepted_at"
+    ],
+    "properties": {
+      "accepted_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "failure_reasons": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/VerificationFailure"
+        }
+      },
+      "inputs_current": {
+        "type": "boolean"
+      },
+      "number": {
+        "type": "integer",
+        "minimum": 1
+      },
+      "run_id": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "running",
+          "passed",
+          "failed",
+          "not_completed"
+        ]
+      },
+      "target_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "VerificationCheck": {
     "type": "object",
     "required": [
@@ -10160,6 +10331,24 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "required": {
         "type": "integer"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationFailure": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "flow_key": {
+        "type": "string"
+      },
+      "reason": {
+        "type": "string"
+      },
+      "service_key": {
+        "type": "string"
       }
     },
     "additionalProperties": false
@@ -10870,37 +11059,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             },
             "additionalProperties": false
           }
-        ]
-      }
-    },
-    "additionalProperties": false
-  },
-  "VerificationRunSummary": {
-    "type": "object",
-    "required": [
-      "run_id",
-      "state",
-      "inputs_current",
-      "accepted_at"
-    ],
-    "properties": {
-      "accepted_at": {
-        "type": "string",
-        "format": "date-time"
-      },
-      "inputs_current": {
-        "type": "boolean"
-      },
-      "run_id": {
-        "type": "string"
-      },
-      "state": {
-        "type": "string",
-        "enum": [
-          "running",
-          "passed",
-          "failed",
-          "not_completed"
         ]
       }
     },

@@ -43,9 +43,7 @@ func (fixture earlyReviewPageFixture) GetWorkspace(ctx context.Context) (*genhig
 		ChangeID: record.card.ChangeID, RequestRevision: view.RequestRevision, StartedAt: view.StartedAt,
 	}
 	target, summaries := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, record.card.Summary, "main")
-	target.LatestRun = &genhighbay.VerificationRunSummary{
-		RunID: "passed-build", State: "passed", InputsCurrent: true, AcceptedAt: open.StartedAt,
-	}
+	setFixtureVerification(target, genhighbay.VerificationAttempt{RunID: "passed-build", State: "passed", InputsCurrent: true, AcceptedAt: open.StartedAt})
 	addWorkspaceBuild(overview, record.card.Summary, open, &projectChanges{held: view, target: target})
 	overview.AgreementSummaries = summaries
 	if proposal := record.latest().card; proposal.RequestRevision != record.card.RequestRevision {
@@ -122,9 +120,7 @@ func (fixture failedCurrentVerificationFixture) GetWorkspace(
 		ChangeID: record.card.ChangeID, RequestRevision: view.RequestRevision, StartedAt: view.StartedAt,
 	}
 	target, summaries := viewsBuildTargetFixture(open.ChangeID, open.RequestRevision, record.card.Summary, "main")
-	target.LatestRun = &genhighbay.VerificationRunSummary{
-		RunID: "failed-build", State: "failed", InputsCurrent: true, AcceptedAt: open.StartedAt,
-	}
+	setFixtureVerification(target, genhighbay.VerificationAttempt{RunID: "failed-build", State: "failed", InputsCurrent: true, AcceptedAt: open.StartedAt})
 	checked, total := 1, 1
 	addWorkspaceBuild(overview, record.card.Summary, open, &projectChanges{held: view, target: target})
 	overview.OpenBuild.CheckedSlices, overview.OpenBuild.TotalSlices = &checked, &total

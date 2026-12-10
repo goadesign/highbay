@@ -7471,12 +7471,15 @@ type GetBuildResultBuildTargetProgressTransport struct {
 	PreviousTarget *GetBuildResultBuildTargetTransport `json:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *GetBuildResultBuildTargetSetupTransport `json:"setup"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `json:"phase"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `json:"paused"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*GetBuildResultBuildWorkerTransport `json:"running_attached_workers"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*GetBuildResultBuildWorkerTransport `json:"unavailable_workers"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*GetBuildResultBuildWorkerBlockerTransport `json:"worker_blockers"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `json:"assembled_commit,omitempty"`
@@ -7484,9 +7487,8 @@ type GetBuildResultBuildTargetProgressTransport struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *GetBuildResultAutoVerifyFailureTransport `json:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *GetBuildResultVerificationRunSummaryTransport `json:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *GetBuildResultBuildVerificationProgressTransport `json:"verification,omitempty"`
 }
 
 // ValidateGetBuildResultBuildTargetProgressTransport checks decoded JSON before it becomes a service value.
@@ -7500,14 +7502,17 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 	if value.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if value.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if value.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if value.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if value.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if value.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if value.Target != nil {
 		if err2 := ValidateGetBuildResultBuildTargetTransport(value.Target); err2 != nil {
@@ -7524,6 +7529,11 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.Phase != nil {
+		if !(*value.Phase == "preparing" || *value.Phase == "setup_blocked" || *value.Phase == "implementing" || *value.Phase == "verifying" || *value.Phase == "verification_blocked" || *value.Phase == "verification_failed" || *value.Phase == "repairing" || *value.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *value.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range value.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := ValidateGetBuildResultBuildWorkerTransport(e); err2 != nil {
@@ -7531,9 +7541,9 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 			}
 		}
 	}
-	for _, e := range value.UnavailableWorkers {
+	for _, e := range value.WorkerBlockers {
 		if e != nil {
-			if err2 := ValidateGetBuildResultBuildWorkerTransport(e); err2 != nil {
+			if err2 := ValidateGetBuildResultBuildWorkerBlockerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -7546,8 +7556,8 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.LatestRun != nil {
-		if err2 := ValidateGetBuildResultVerificationRunSummaryTransport(value.LatestRun); err2 != nil {
+	if value.Verification != nil {
+		if err2 := ValidateGetBuildResultBuildVerificationProgressTransport(value.Verification); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -7642,6 +7652,103 @@ func ValidateGetBuildResultBuildTargetTransport(value *GetBuildResultBuildTarget
 		if utf8.RuneCountInString(*value.ProjectBranch) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.project_branch", *value.ProjectBranch, utf8.RuneCountInString(*value.ProjectBranch), 1, true))
 		}
+	}
+	return err
+}
+
+// GetBuildResultBuildVerificationProgressTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildVerificationProgressTransport struct {
+	// The most recently accepted attempt for this target, including its observed
+	// state.
+	LatestAttempt *GetBuildResultVerificationAttemptTransport `json:"latest_attempt"`
+	// The earlier failed attempt whose repair is being checked. Omitted when that
+	// attempt is still the newest or when the repaired inputs pass.
+	RepairAttempt *GetBuildResultVerificationAttemptTransport `json:"repair_attempt,omitempty"`
+}
+
+// ValidateGetBuildResultBuildVerificationProgressTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildVerificationProgressTransport(value *GetBuildResultBuildVerificationProgressTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.LatestAttempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_attempt", "body"))
+	}
+	if value.LatestAttempt != nil {
+		if err2 := ValidateGetBuildResultVerificationAttemptTransport(value.LatestAttempt); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.RepairAttempt != nil {
+		if err2 := ValidateGetBuildResultVerificationAttemptTransport(value.RepairAttempt); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetBuildResultBuildWorkerBlockNeedsAttentionTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildWorkerBlockNeedsAttentionTransport struct {
+	// The request or condition observed in the session.
+	Reason *string `json:"reason"`
+}
+
+// ValidateGetBuildResultBuildWorkerBlockNeedsAttentionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildWorkerBlockNeedsAttentionTransport(value *GetBuildResultBuildWorkerBlockNeedsAttentionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "auth" || *value.Reason == "permission" || *value.Reason == "question" || *value.Reason == "silent" || *value.Reason == "unknown" || *value.Reason == "error") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
+		}
+	}
+	return err
+}
+
+// GetBuildResultBuildWorkerBlockerTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildWorkerBlockerTransport struct {
+	// The worker and its assigned service, when it has one.
+	Worker *GetBuildResultBuildWorkerTransport `json:"worker"`
+	// The observed condition that prevents this worker from continuing.
+	Blocker *GetBuildResultBuildWorkerBlockTransport `json:"blocker"`
+}
+
+// ValidateGetBuildResultBuildWorkerBlockerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildWorkerBlockerTransport(value *GetBuildResultBuildWorkerBlockerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Worker == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker", "body"))
+	}
+	if value.Blocker == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blocker", "body"))
+	}
+	if value.Worker != nil {
+		if err2 := ValidateGetBuildResultBuildWorkerTransport(value.Worker); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Blocker != nil {
+
+		if err2 := value.Blocker.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Blocker.Kind()) {
+			case "needs_attention":
+				actual, _ := value.Blocker.AsNeedsAttention()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultBuildWorkerBlockNeedsAttentionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return err
 }
@@ -7881,6 +7988,19 @@ func ValidateGetBuildResultEarlyAgreementReviewTransport(value *GetBuildResultEa
 			}
 		}
 	}
+	return err
+}
+
+// GetBuildResultEndedManagedWorkerTransport stores JSON fields until they have been validated.
+type GetBuildResultEndedManagedWorkerTransport struct {
+}
+
+// ValidateGetBuildResultEndedManagedWorkerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultEndedManagedWorkerTransport(value *GetBuildResultEndedManagedWorkerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -8711,8 +8831,29 @@ func ValidateGetBuildResultTransport(value *GetBuildResultTransport) (err error)
 	return err
 }
 
-// GetBuildResultVerificationRunSummaryTransport stores JSON fields until they have been validated.
-type GetBuildResultVerificationRunSummaryTransport struct {
+// GetBuildResultUnavailableBuildWorkerTransport stores JSON fields until they have been validated.
+type GetBuildResultUnavailableBuildWorkerTransport struct {
+}
+
+// ValidateGetBuildResultUnavailableBuildWorkerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultUnavailableBuildWorkerTransport(value *GetBuildResultUnavailableBuildWorkerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
+// GetBuildResultVerificationAttemptTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationAttemptTransport struct {
+	// The attempt's one-based acceptance order within this numbered build,
+	// including earlier targets.
+	Number *int `json:"number"`
+	// The accepted target checked by this attempt.
+	TargetID *GetBuildResultBuildTargetIDTransport `json:"target_id"`
+	// A bounded summary for a failed or unfinished attempt. Open the result for
+	// the full report.
+	FailureReasons []*GetBuildResultVerificationFailureTransport `json:"failure_reasons"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `json:"run_id"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -8729,10 +8870,19 @@ type GetBuildResultVerificationRunSummaryTransport struct {
 	AcceptedAt *string `json:"accepted_at"`
 }
 
-// ValidateGetBuildResultVerificationRunSummaryTransport checks decoded JSON before it becomes a service value.
-func ValidateGetBuildResultVerificationRunSummaryTransport(value *GetBuildResultVerificationRunSummaryTransport) (err error) {
+// ValidateGetBuildResultVerificationAttemptTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationAttemptTransport(value *GetBuildResultVerificationAttemptTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Number == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("number", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.FailureReasons == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_reasons", "body"))
 	}
 	if value.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
@@ -8746,6 +8896,24 @@ func ValidateGetBuildResultVerificationRunSummaryTransport(value *GetBuildResult
 	if value.AcceptedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
 	}
+	if value.Number != nil {
+		if *value.Number < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.number", *value.Number, 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(value.FailureReasons) > 3 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.failure_reasons", value.FailureReasons, len(value.FailureReasons), 3, false))
+	}
+	for _, e := range value.FailureReasons {
+		if e != nil {
+			if err2 := ValidateGetBuildResultVerificationFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if value.State != nil {
 		if !(*value.State == "running" || *value.State == "passed" || *value.State == "failed" || *value.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "failed", "not_completed"}))
@@ -8753,6 +8921,36 @@ func ValidateGetBuildResultVerificationRunSummaryTransport(value *GetBuildResult
 	}
 	if value.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *value.AcceptedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// GetBuildResultVerificationFailureTransport stores JSON fields until they have been validated.
+type GetBuildResultVerificationFailureTransport struct {
+	// The reason this attempt could not pass or finish.
+	Reason *string `json:"reason"`
+	// Agreed flow checked by the failed scenario, when the run records an exact
+	// match.
+	FlowKey *string `json:"flow_key,omitempty"`
+	// Agreed service checked by the failure, when the run records an exact match.
+	ServiceKey *string `json:"service_key,omitempty"`
+}
+
+// ValidateGetBuildResultVerificationFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultVerificationFailureTransport(value *GetBuildResultVerificationFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reason) > 240 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 240, false))
+		}
 	}
 	return err
 }
@@ -21302,12 +21500,12 @@ type ReportProgressResultTransport struct {
 	ChangeID *string `json:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage *string `json:"stage"`
-	// One plain-English sentence describing what the agent is doing right now.
+	// One plain-English sentence describing the work in the reported checklist.
 	Headline *string `json:"headline"`
 	// Optional short note describing what the agent plans to do next or what it is
 	// waiting on.
 	NextStep *string `json:"next_step,omitempty"`
-	// Ordered live checklist of up to eight steps for the current turn.
+	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ReportProgressResultProgressStepTransport `json:"steps,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt *string `json:"updated_at"`
@@ -29839,6 +30037,148 @@ func (u GetBuildResultBuildSetupStateTransport) MarshalJSON() ([]byte, error) {
 		return nil, err
 	}
 	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
+// GetBuildResultBuildWorkerBlockTransport stores exactly one selected Goa OneOf branch.
+type GetBuildResultBuildWorkerBlockTransport struct {
+	kind           GetBuildResultBuildWorkerBlockTransportKind
+	EndedManaged   *GetBuildResultEndedManagedWorkerTransport
+	NeedsAttention *GetBuildResultBuildWorkerBlockNeedsAttentionTransport
+	Unavailable    *GetBuildResultUnavailableBuildWorkerTransport
+}
+
+// GetBuildResultBuildWorkerBlockTransportKind identifies the selected branch of GetBuildResultBuildWorkerBlockTransport.
+type GetBuildResultBuildWorkerBlockTransportKind string
+
+const (
+	GetBuildResultBuildWorkerBlockTransportKindEndedManaged   GetBuildResultBuildWorkerBlockTransportKind = "ended_managed"
+	GetBuildResultBuildWorkerBlockTransportKindNeedsAttention GetBuildResultBuildWorkerBlockTransportKind = "needs_attention"
+	GetBuildResultBuildWorkerBlockTransportKindUnavailable    GetBuildResultBuildWorkerBlockTransportKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u GetBuildResultBuildWorkerBlockTransport) Kind() GetBuildResultBuildWorkerBlockTransportKind {
+	return u.kind
+}
+
+// NewGetBuildResultBuildWorkerBlockTransportEndedManaged creates GetBuildResultBuildWorkerBlockTransport with its ended_managed branch selected.
+func NewGetBuildResultBuildWorkerBlockTransportEndedManaged(value *GetBuildResultEndedManagedWorkerTransport) GetBuildResultBuildWorkerBlockTransport {
+	return GetBuildResultBuildWorkerBlockTransport{kind: GetBuildResultBuildWorkerBlockTransportKindEndedManaged, EndedManaged: value}
+}
+
+// AsEndedManaged returns the ended_managed branch when it is selected.
+func (u GetBuildResultBuildWorkerBlockTransport) AsEndedManaged() (_ *GetBuildResultEndedManagedWorkerTransport, ok bool) {
+	if u.kind != GetBuildResultBuildWorkerBlockTransportKindEndedManaged {
+		return
+	}
+	return u.EndedManaged, true
+}
+
+// SetEndedManaged selects the ended_managed branch.
+func (u *GetBuildResultBuildWorkerBlockTransport) SetEndedManaged(value *GetBuildResultEndedManagedWorkerTransport) {
+	u.kind = GetBuildResultBuildWorkerBlockTransportKindEndedManaged
+	u.EndedManaged = value
+}
+
+// NewGetBuildResultBuildWorkerBlockTransportNeedsAttention creates GetBuildResultBuildWorkerBlockTransport with its needs_attention branch selected.
+func NewGetBuildResultBuildWorkerBlockTransportNeedsAttention(value *GetBuildResultBuildWorkerBlockNeedsAttentionTransport) GetBuildResultBuildWorkerBlockTransport {
+	return GetBuildResultBuildWorkerBlockTransport{kind: GetBuildResultBuildWorkerBlockTransportKindNeedsAttention, NeedsAttention: value}
+}
+
+// AsNeedsAttention returns the needs_attention branch when it is selected.
+func (u GetBuildResultBuildWorkerBlockTransport) AsNeedsAttention() (_ *GetBuildResultBuildWorkerBlockNeedsAttentionTransport, ok bool) {
+	if u.kind != GetBuildResultBuildWorkerBlockTransportKindNeedsAttention {
+		return
+	}
+	return u.NeedsAttention, true
+}
+
+// SetNeedsAttention selects the needs_attention branch.
+func (u *GetBuildResultBuildWorkerBlockTransport) SetNeedsAttention(value *GetBuildResultBuildWorkerBlockNeedsAttentionTransport) {
+	u.kind = GetBuildResultBuildWorkerBlockTransportKindNeedsAttention
+	u.NeedsAttention = value
+}
+
+// NewGetBuildResultBuildWorkerBlockTransportUnavailable creates GetBuildResultBuildWorkerBlockTransport with its unavailable branch selected.
+func NewGetBuildResultBuildWorkerBlockTransportUnavailable(value *GetBuildResultUnavailableBuildWorkerTransport) GetBuildResultBuildWorkerBlockTransport {
+	return GetBuildResultBuildWorkerBlockTransport{kind: GetBuildResultBuildWorkerBlockTransportKindUnavailable, Unavailable: value}
+}
+
+// AsUnavailable returns the unavailable branch when it is selected.
+func (u GetBuildResultBuildWorkerBlockTransport) AsUnavailable() (_ *GetBuildResultUnavailableBuildWorkerTransport, ok bool) {
+	if u.kind != GetBuildResultBuildWorkerBlockTransportKindUnavailable {
+		return
+	}
+	return u.Unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch.
+func (u *GetBuildResultBuildWorkerBlockTransport) SetUnavailable(value *GetBuildResultUnavailableBuildWorkerTransport) {
+	u.kind = GetBuildResultBuildWorkerBlockTransportKindUnavailable
+	u.Unavailable = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBuildResultBuildWorkerBlockTransport) Validate() error {
+	switch u.kind {
+	case GetBuildResultBuildWorkerBlockTransportKindEndedManaged:
+		if u.EndedManaged == nil {
+			return goa.MissingFieldError("value", "GetBuildResultBuildWorkerBlockTransport")
+		}
+		return nil
+	case GetBuildResultBuildWorkerBlockTransportKindNeedsAttention:
+		if u.NeedsAttention == nil {
+			return goa.MissingFieldError("value", "GetBuildResultBuildWorkerBlockTransport")
+		}
+		return nil
+	case GetBuildResultBuildWorkerBlockTransportKindUnavailable:
+		if u.Unavailable == nil {
+			return goa.MissingFieldError("value", "GetBuildResultBuildWorkerBlockTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("kind", "GetBuildResultBuildWorkerBlockTransport")
+	default:
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetBuildResultBuildWorkerBlockTransportKindEndedManaged), string(GetBuildResultBuildWorkerBlockTransportKindNeedsAttention), string(GetBuildResultBuildWorkerBlockTransportKindUnavailable)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBuildResultBuildWorkerBlockTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBuildResultBuildWorkerBlockTransportKindEndedManaged:
+		value = u.EndedManaged
+	case GetBuildResultBuildWorkerBlockTransportKindNeedsAttention:
+		value = u.NeedsAttention
+	case GetBuildResultBuildWorkerBlockTransportKindUnavailable:
+		value = u.Unavailable
+	default:
+		return nil, fmt.Errorf("unexpected GetBuildResultBuildWorkerBlockTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("GetBuildResultBuildWorkerBlockTransport branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
 	return json.Marshal(fields)
 }
 
@@ -40808,6 +41148,7 @@ func encodeBuildSetupStateStoppedToGetBuildResultBuildSetupStateStoppedTransport
 
 func encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v *highbay.BuildTargetProgress) *GetBuildResultBuildTargetProgressTransport {
 	res := &GetBuildResultBuildTargetProgressTransport{
+		Phase:           &v.Phase,
 		Paused:          &v.Paused,
 		AssembledCommit: v.AssembledCommit,
 	}
@@ -40824,19 +41165,19 @@ func encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v *hi
 		}
 		res.RunningAttachedWorkers[i] = encodeBuildWorkerToGetBuildResultBuildWorkerTransport(val)
 	}
-	res.UnavailableWorkers = make([]*GetBuildResultBuildWorkerTransport, len(v.UnavailableWorkers))
-	for i, val := range v.UnavailableWorkers {
+	res.WorkerBlockers = make([]*GetBuildResultBuildWorkerBlockerTransport, len(v.WorkerBlockers))
+	for i, val := range v.WorkerBlockers {
 		if val == nil {
-			res.UnavailableWorkers[i] = nil
+			res.WorkerBlockers[i] = nil
 			continue
 		}
-		res.UnavailableWorkers[i] = encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(val)
+		res.WorkerBlockers[i] = encodeBuildWorkerBlockerToGetBuildResultBuildWorkerBlockerTransport(val)
 	}
 	if v.AutoVerifyFailure != nil {
 		res.AutoVerifyFailure = encodeAutoVerifyFailureToGetBuildResultAutoVerifyFailureTransport(v.AutoVerifyFailure)
 	}
-	if v.LatestRun != nil {
-		res.LatestRun = encodeVerificationRunSummaryToGetBuildResultVerificationRunSummaryTransport(v.LatestRun)
+	if v.Verification != nil {
+		res.Verification = encodeBuildVerificationProgressToGetBuildResultBuildVerificationProgressTransport(v.Verification)
 	}
 
 	return res
@@ -40913,6 +41254,62 @@ func encodeBuildTargetToGetBuildResultBuildTargetTransport2(v *highbay.BuildTarg
 		}
 		res.Agreements[i] = encodeBuildAgreementToGetBuildResultBuildAgreementTransport2(val)
 	}
+
+	return res
+}
+
+func encodeBuildVerificationProgressToGetBuildResultBuildVerificationProgressTransport(v *highbay.BuildVerificationProgress) *GetBuildResultBuildVerificationProgressTransport {
+	res := &GetBuildResultBuildVerificationProgressTransport{}
+	res.LatestAttempt = encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport(v.LatestAttempt)
+	if v.RepairAttempt != nil {
+		res.RepairAttempt = encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport2(v.RepairAttempt)
+	}
+
+	return res
+}
+
+func encodeBuildWorkerBlockNeedsAttentionToGetBuildResultBuildWorkerBlockNeedsAttentionTransport(v *highbay.BuildWorkerBlockBranchNeedsAttention) *GetBuildResultBuildWorkerBlockNeedsAttentionTransport {
+	res := &GetBuildResultBuildWorkerBlockNeedsAttentionTransport{
+		Reason: &v.Reason,
+	}
+
+	return res
+}
+
+func encodeBuildWorkerBlockerToGetBuildResultBuildWorkerBlockerTransport(v *highbay.BuildWorkerBlocker) *GetBuildResultBuildWorkerBlockerTransport {
+	res := &GetBuildResultBuildWorkerBlockerTransport{}
+	res.Worker = encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(v.Worker)
+	var blockerValue GetBuildResultBuildWorkerBlockTransport
+	switch string(v.Blocker.Kind()) {
+	case "ended_managed":
+		actual, _ := v.Blocker.AsEndedManaged()
+		var obj *GetBuildResultEndedManagedWorkerTransport
+		if actual != nil {
+			obj = encodeEndedManagedWorkerToGetBuildResultEndedManagedWorkerTransport(actual)
+		}
+		u := blockerValue
+		u.SetEndedManaged((*GetBuildResultEndedManagedWorkerTransport)(obj))
+		blockerValue = u
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *GetBuildResultBuildWorkerBlockNeedsAttentionTransport
+		if actual != nil {
+			obj = encodeBuildWorkerBlockNeedsAttentionToGetBuildResultBuildWorkerBlockNeedsAttentionTransport(actual)
+		}
+		u := blockerValue
+		u.SetNeedsAttention((*GetBuildResultBuildWorkerBlockNeedsAttentionTransport)(obj))
+		blockerValue = u
+	case "unavailable":
+		actual, _ := v.Blocker.AsUnavailable()
+		var obj *GetBuildResultUnavailableBuildWorkerTransport
+		if actual != nil {
+			obj = encodeUnavailableBuildWorkerToGetBuildResultUnavailableBuildWorkerTransport(actual)
+		}
+		u := blockerValue
+		u.SetUnavailable((*GetBuildResultUnavailableBuildWorkerTransport)(obj))
+		blockerValue = u
+	}
+	res.Blocker = &blockerValue
 
 	return res
 }
@@ -43390,6 +43787,12 @@ func encodeEarlyAgreementReviewToReviseChangeResultEarlyAgreementReviewTransport
 		}
 		res.LateFindings[i] = encodeSkepticFindingToReviseChangeResultSkepticFindingTransport3(val)
 	}
+
+	return res
+}
+
+func encodeEndedManagedWorkerToGetBuildResultEndedManagedWorkerTransport(v *highbay.EndedManagedWorker) *GetBuildResultEndedManagedWorkerTransport {
+	res := &GetBuildResultEndedManagedWorkerTransport{}
 
 	return res
 }
@@ -51596,6 +51999,12 @@ func encodeTraceTickToGetStudioSnapshotResultTraceTickTransport(v *highbay.Trace
 	return res
 }
 
+func encodeUnavailableBuildWorkerToGetBuildResultUnavailableBuildWorkerTransport(v *highbay.UnavailableBuildWorker) *GetBuildResultUnavailableBuildWorkerTransport {
+	res := &GetBuildResultUnavailableBuildWorkerTransport{}
+
+	return res
+}
+
 func encodeUnverifiedApprovalToApproveMergeResultUnverifiedApprovalTransport(v *highbay.UnverifiedApproval) *ApproveMergeResultUnverifiedApprovalTransport {
 	res := &ApproveMergeResultUnverifiedApprovalTransport{
 		Reason: &v.Reason,
@@ -51655,6 +52064,50 @@ func encodeUnverifiedApprovalToReviseChangeResultUnverifiedApprovalTransport(v *
 		Reason: &v.Reason,
 	}
 	res.Approval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport2(v.Approval)
+
+	return res
+}
+
+func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport(v *highbay.VerificationAttempt) *GetBuildResultVerificationAttemptTransport {
+	res := &GetBuildResultVerificationAttemptTransport{
+		Number:        &v.Number,
+		RunID:         &v.RunID,
+		State:         &v.State,
+		InputsCurrent: &v.InputsCurrent,
+		AcceptedAt:    &v.AcceptedAt,
+	}
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.FailureReasons = make([]*GetBuildResultVerificationFailureTransport, len(v.FailureReasons))
+	for i, val := range v.FailureReasons {
+		if val == nil {
+			res.FailureReasons[i] = nil
+			continue
+		}
+		res.FailureReasons[i] = encodeVerificationFailureToGetBuildResultVerificationFailureTransport(val)
+	}
+
+	return res
+}
+
+func encodeVerificationAttemptToGetBuildResultVerificationAttemptTransport2(v *highbay.VerificationAttempt) *GetBuildResultVerificationAttemptTransport {
+	res := &GetBuildResultVerificationAttemptTransport{
+		Number:        &v.Number,
+		RunID:         &v.RunID,
+		State:         &v.State,
+		InputsCurrent: &v.InputsCurrent,
+		AcceptedAt:    &v.AcceptedAt,
+	}
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.FailureReasons = make([]*GetBuildResultVerificationFailureTransport, len(v.FailureReasons))
+	for i, val := range v.FailureReasons {
+		if val == nil {
+			res.FailureReasons[i] = nil
+			continue
+		}
+		res.FailureReasons[i] = encodeVerificationFailureToGetBuildResultVerificationFailureTransport2(val)
+	}
 
 	return res
 }
@@ -51787,6 +52240,26 @@ func encodeVerificationCountsToVerifyChangeResultVerificationCountsTransport(v *
 	return res
 }
 
+func encodeVerificationFailureToGetBuildResultVerificationFailureTransport(v *highbay.VerificationFailure) *GetBuildResultVerificationFailureTransport {
+	res := &GetBuildResultVerificationFailureTransport{
+		Reason:     &v.Reason,
+		FlowKey:    v.FlowKey,
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+func encodeVerificationFailureToGetBuildResultVerificationFailureTransport2(v *highbay.VerificationFailure) *GetBuildResultVerificationFailureTransport {
+	res := &GetBuildResultVerificationFailureTransport{
+		Reason:     &v.Reason,
+		FlowKey:    v.FlowKey,
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
 func encodeVerificationNotCompletedToGetVerificationResultVerificationNotCompletedTransport(v *highbay.VerificationNotCompleted) *GetVerificationResultVerificationNotCompletedTransport {
 	res := &GetVerificationResultVerificationNotCompletedTransport{
 		Kind:    &v.Kind,
@@ -51897,17 +52370,6 @@ func encodeVerificationReviewToReviewVerificationResultVerificationReviewTranspo
 		approvalValue = u
 	}
 	res.Approval = &approvalValue
-
-	return res
-}
-
-func encodeVerificationRunSummaryToGetBuildResultVerificationRunSummaryTransport(v *highbay.VerificationRunSummary) *GetBuildResultVerificationRunSummaryTransport {
-	res := &GetBuildResultVerificationRunSummaryTransport{
-		RunID:         &v.RunID,
-		State:         &v.State,
-		InputsCurrent: &v.InputsCurrent,
-		AcceptedAt:    &v.AcceptedAt,
-	}
 
 	return res
 }

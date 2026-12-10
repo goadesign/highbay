@@ -225,10 +225,12 @@ func (c *ControlPlane) readProjectChanges(
 	buildVersions := make([]string, 0, len(records))
 	studioVersions := make([]string, 0, len(records))
 	var held *genhighbay.StartedBuild
+	var heldRecord storedChangeCard
+	var heldRuns []verifyrun.Run
 	var openBuild *genhighbay.OpenBuildSummary
 	items := make([]*genhighbay.ChangeSummary, 0, len(records))
 	for _, record := range records {
-		build, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
+		build, runs, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
 		if err != nil {
 			span.RecordError(err)
 			span.SetStatus(codes.Error, "read builds")
@@ -251,6 +253,7 @@ func (c *ControlPlane) readProjectChanges(
 		studioVersions = append(studioVersions, studioVer)
 		if started, ok := build.Build.AsStarted(); ok && activeFound && saved.ChangeID == record.card.ChangeID {
 			held = started
+			heldRecord, heldRuns = record, runs
 			if kind := started.Taking.Kind(); kind != genhighbay.BuildDispositionKindMerged && kind != genhighbay.BuildDispositionKindDropped {
 				openBuild = &genhighbay.OpenBuildSummary{
 					ChangeID: saved.ChangeID, RequestRevision: saved.RequestRevision,
@@ -396,17 +399,15 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	var target *genhighbay.BuildTargetProgress
 	if activeFound && c.team.Owner == owner && openBuild != nil {
-		target = saved.targetProgress(team)
+		_, reviewReady := held.Taking.AsPassed()
+		target, err = c.targetProgress(saved, heldRecord, workspaceTeam, heldRuns, reviewReady)
+		if err != nil {
+			return nil, err
+		}
 		if target != nil {
 			agreements := target.Target.Agreements
 			latestAgreement := agreements[len(agreements)-1]
 			openBuild.ChangeID, openBuild.RequestRevision = latestAgreement.ChangeID, latestAgreement.RequestRevision
-			for _, record := range records {
-				if record.card.ChangeID == saved.ChangeID {
-					target.LatestRun = c.latestBuildRun(record, saved, latest[saved.ChangeID])
-					break
-				}
-			}
 		}
 	}
 	var agreements agreementPlacements
@@ -489,18 +490,6 @@ func (c *ControlPlane) readProjectChanges(
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyRefreshState: story.State,
 		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
 	}, nil
-}
-
-// latestBuildRun reports the newest run for this exact accepted target.
-// An earlier run remains readable even after its candidate stops being current.
-func (c *ControlPlane) latestBuildRun(record storedChangeCard, saved buildFile, run verifyrun.Run) *genhighbay.VerificationRunSummary {
-	story := run.Request.StoryContext
-	target := saved.newestAcceptedTarget()
-	if target == nil || run.Request.RunID == "" || story.TargetID != target.ID ||
-		story.BuildNumber != saved.Number || !story.BuildStartedAt.Equal(saved.StartedAt) {
-		return nil
-	}
-	return latestVerification(run, c.verificationInputsCurrent(record, saved, true, run.Request))
 }
 
 // briefSummary takes the first line of a saved brief for lists without changing the brief.

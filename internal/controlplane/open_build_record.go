@@ -564,7 +564,17 @@ func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 	if err := syncDir(s.dir); err != nil {
 		return fmt.Errorf("project builds are saved but may not survive a crash: %w", err)
 	}
+	notifyBuildChanged(s.buildChanged)
 	return nil
+}
+
+// notifyBuildChanged asks the team to reread after an accepted build change.
+// One pending read covers any number of writes.
+func notifyBuildChanged(changed chan<- struct{}) {
+	select {
+	case changed <- struct{}{}:
+	default:
+	}
 }
 
 // testsBaseCommit returns the immutable base that pins the Tester's design
