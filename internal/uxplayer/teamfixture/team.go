@@ -1,0 +1,262 @@
+// Package teamfixture stands in for Herdr and Chorus while a named journey
+// drives the real project server. It never launches an agent or reaches a host service.
+package teamfixture
+
+import (
+	"context"
+	"errors"
+	"maps"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"time"
+
+	genchorus "github.com/goadesign/chorus/gen/view"
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/hc"
+	"github.com/goadesign/highbay/internal/project"
+)
+
+type (
+	// Team carries the terminal and conversation events of one isolated project.
+	Team struct {
+		mu            sync.Mutex
+		terms         map[string]hc.Terminal
+		members       map[string]*genchorus.Agent
+		posts         map[string][]*genchorus.Message
+		wake          []Observation
+		termsChanged  chan struct{}
+		chorusChanged chan struct{}
+		next          int
+		version       uint64
+	}
+
+	// Observation records a label or addressed post at the external boundary.
+	// The stand-in does not claim to wake a real terminal.
+	Observation struct {
+		Kind      string `json:"kind"`
+		Recipient string `json:"recipient"`
+		Seq       int    `json:"seq,omitempty"`
+	}
+)
+
+// New creates independent in-memory effects for the project server.
+func New() *Team {
+	return &Team{
+		terms: make(map[string]hc.Terminal), members: make(map[string]*genchorus.Agent),
+		posts: make(map[string][]*genchorus.Message), termsChanged: make(chan struct{}),
+		chorusChanged: make(chan struct{}),
+	}
+}
+
+// Dependencies supplies the test's terminals, channel, and a scripted client
+// option. Lifetime ends the project supervisor and the terminal connection.
+func (t *Team) Dependencies(lifetime context.Context) project.TeamDependencies {
+	options := []*genhighbay.InstalledAgentOption{{
+		Client: "codex", Program: "/fixture/codex", Title: "Codex",
+		Models: []*genhighbay.InstalledAgentModel{}, DefaultEfforts: []string{},
+		CatalogStatus: "unavailable", SignInStatus: "unknown",
+	}}
+	return project.TeamDependencies{
+		Lifetime: lifetime,
+		Shell:    "/bin/sh",
+		DialTerminals: func(context.Context) (project.TeamTerminals, error) {
+			return TerminalConnection{team: t, done: lifetime.Done()}, nil
+		},
+		ConnectChorus: func(context.Context) (project.TeamChorus, error) {
+			return t, nil
+		},
+		InstalledAgents: func(context.Context) ([]project.InstalledAgent, error) {
+			return []project.InstalledAgent{{Option: options[0]}}, nil
+		},
+		DiscoverAgents: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
+			return options, nil
+		},
+		AgentCommand: func(choice *genhighbay.RoleAgentChoice, _ []string, _ string) ([]string, error) {
+			return []string{choice.Program}, nil
+		},
+	}
+}
+
+// SetStatus reports the program state of the specified terminal via the same
+// subscription as Run. Empty status clears the report.
+func (t *Team) SetStatus(address, state string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	term, found := t.terms[address]
+	if !found {
+		return missingTerminal(address)
+	}
+	if state == "" {
+		term.Status = nil
+	} else {
+		term.Status = &hc.Status{State: state}
+		term.Reported = true
+		term.StatusMS = uint64(time.Now().UnixMilli())
+	}
+	t.terms[address] = term
+	t.notifyTerms()
+	return nil
+}
+
+// Terminal returns the live terminal labeled for the exact participant.
+func (t *Team) Terminal(handle string) (hc.Terminal, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	for _, term := range t.terms {
+		if term.Labels["chorus.handle"] == handle && term.State == hc.StateLive {
+			return term, true
+		}
+	}
+	return hc.Terminal{}, false
+}
+
+// EndTerminal publishes a normal exit without removing the terminal record.
+// User-owned sessions and managed agents can both end this way.
+func (t *Team) EndTerminal(address string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	term, found := t.terms[address]
+	if !found {
+		return missingTerminal(address)
+	}
+	term.State = hc.StateFinished
+	term.FinishedMS = uint64(time.Now().UnixMilli())
+	term.Foreground = nil
+	t.terms[address] = term
+	delete(t.members, term.Labels["chorus.handle"])
+	t.notifyTerms()
+	t.notifyChorus()
+	return nil
+}
+
+// LabelTerminal changes external terminal ownership without changing saved
+// Highbay credentials, as a separately owned fixture terminal would appear.
+func (t *Team) LabelTerminal(address string, values map[string]string) error {
+	_, err := TerminalConnection{team: t}.Label(context.Background(), address, values)
+	return err
+}
+
+// AgentMessage posts as the named scripted participant through the Chorus seam.
+func (t *Team) AgentMessage(channel, sender, text string) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	t.join(channel, sender)
+	t.appendPost(channel, &genchorus.Message{
+		Sender: sender, Text: text, Model: new("scripted"),
+	})
+}
+
+// Observations returns only the observed label and post facts for this run.
+func (t *Team) Observations() []Observation {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return append([]Observation{}, t.wake...)
+}
+
+// View returns an immutable snapshot, or waits for a change at the caller's ETag.
+func (t *Team) View(ctx context.Context, p *genchorus.ViewPayload) (*genchorus.SwarmView, error) {
+	deadline := time.NewTimer(time.Duration(p.Wait) * time.Second)
+	defer deadline.Stop()
+	for {
+		t.mu.Lock()
+		tag := strconv.FormatUint(t.version, 10)
+		if p.IfNoneMatch == nil || *p.IfNoneMatch != tag {
+			result := t.swarmView(p.Swarm, tag)
+			t.mu.Unlock()
+			return result, nil
+		}
+		changed := t.chorusChanged
+		t.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-deadline.C:
+			return nil, genchorus.MakeNotModified(errors.New("the scripted channel did not change"))
+		case <-changed:
+		}
+	}
+}
+
+// PostMessage preserves the human/service distinction and exact reply target
+// from Highbay's generated Chorus client, and records who was addressed.
+func (t *Team) PostMessage(_ context.Context, p *genchorus.PostMessagePayload) (*genchorus.PostMessageResult, error) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	message := &genchorus.Message{
+		Sender: p.Sender, Text: p.Text, ReplyTo: p.ReplyTo,
+		Model: new(p.Kind), Human: new(p.Kind == "human"),
+	}
+	t.appendPost(p.To, message)
+	recipient := ""
+	if strings.HasPrefix(p.To, "@") {
+		recipient = p.To[1:]
+	} else if words := strings.Fields(p.Text); len(words) > 0 && strings.HasPrefix(words[0], "@") {
+		recipient = strings.TrimRight(words[0][1:], ",:;.")
+	}
+	switch {
+	case recipient != "" && p.Kind == "service":
+		t.wake = append(t.wake, Observation{Kind: "assignment_notice", Recipient: recipient, Seq: message.Seq})
+	case p.Kind == "human" && p.ReplyTo != nil && *p.ReplyTo > 0 && *p.ReplyTo < message.Seq:
+		replied := t.posts[p.To][*p.ReplyTo-1]
+		t.wake = append(t.wake, Observation{Kind: "user_reply", Recipient: replied.Sender, Seq: message.Seq})
+	}
+	return &genchorus.PostMessageResult{Target: p.To, Message: message}, nil
+}
+
+// join marks a scripted participant present and listening. The caller holds mu.
+func (t *Team) join(channel, handle string) {
+	if channel == "" || handle == "" {
+		return
+	}
+	t.members[handle] = &genchorus.Agent{
+		Handle: handle, Channels: []string{channel}, Model: new("scripted"),
+		LastSeenUnix: time.Now().Unix(), WatchingOnThisServer: true,
+	}
+	if _, found := t.posts[channel]; !found {
+		t.posts[channel] = nil
+	}
+}
+
+// appendPost creates an immutable message within its own target's sequence.
+func (t *Team) appendPost(target string, message *genchorus.Message) {
+	message.Seq = len(t.posts[target]) + 1
+	message.SentAtMs = time.Now().UnixMilli()
+	t.posts[target] = append(t.posts[target], message)
+	t.notifyChorus()
+}
+
+// swarmView returns a detached set of immutable facts. The caller holds mu.
+func (t *Team) swarmView(swarm, etag string) *genchorus.SwarmView {
+	result := &genchorus.SwarmView{Swarm: swarm, Etag: etag}
+	for _, key := range slices.Sorted(maps.Keys(t.members)) {
+		result.Agents = append(result.Agents, t.members[key])
+	}
+	for _, key := range slices.Sorted(maps.Keys(t.posts)) {
+		messages := slices.Clone(t.posts[key])
+		if strings.HasPrefix(key, "#") {
+			result.Channels = append(result.Channels, &genchorus.Channel{
+				Name: key, HeadSeq: len(messages), Messages: messages,
+			})
+		} else {
+			result.Inboxes = append(result.Inboxes, &genchorus.Inbox{
+				Recipient: strings.TrimPrefix(key, "@"), HeadSeq: len(messages), Messages: messages,
+			})
+		}
+	}
+	return result
+}
+
+// notifyTerms wakes the fake subscription after terminal state changes, under mu.
+func (t *Team) notifyTerms() {
+	close(t.termsChanged)
+	t.termsChanged = make(chan struct{})
+}
+
+// notifyChorus wakes the fake View after membership or messages change, under mu.
+func (t *Team) notifyChorus() {
+	t.version++
+	close(t.chorusChanged)
+	t.chorusChanged = make(chan struct{})
+}

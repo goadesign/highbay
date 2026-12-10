@@ -15,6 +15,7 @@ import (
 
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/uxplayer/teamfixture"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -471,9 +472,9 @@ func TestDefaultProjectEffectsAreBlocked(t *testing.T) {
 	dependencies := fixtureTeamDependencies(state)
 	terminals, err := dependencies.DialTerminals(t.Context())
 	require.NoError(t, err)
-	assert.IsType(t, &fixtureTerminals{}, terminals)
+	assert.IsType(t, teamfixture.TerminalConnection{}, terminals)
 	chorus, err := dependencies.ConnectChorus(t.Context())
 	require.NoError(t, err)
-	assert.IsType(t, fixtureChorus{}, chorus)
+	assert.IsType(t, &teamfixture.Team{}, chorus)
 	require.ErrorContains(t, run(nil, io.Discard), "cannot start real")
 }

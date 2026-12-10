@@ -1,0 +1,303 @@
+// This file runs the failed verification, missing-worker recovery, and
+// successful rerun without substituting the workspace or verdict APIs.
+package uxplayer
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// checkInitialServices puts an actual candidate commit on each service branch
+// and submits it through check_project before the Tester finishes its tests.
+func checkInitialServices(ctx context.Context, ws *workspace) error {
+	if len(ws.run.workers) == 0 {
+		if err := ws.readAssignments(ctx); err != nil {
+			return err
+		}
+	}
+	if err := ws.checkFixtureServices(ctx, "Awaiting confirmation"); err != nil {
+		return err
+	}
+	want := len(libraryServices(ws.run.name))
+	ws.run.summary = "The services are checked; the acceptance tests are still in progress."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return view.OpenBuild != nil && view.OpenBuild.CheckedSlices != nil && *view.OpenBuild.CheckedSlices == want
+	})
+}
+
+// endBuilders ends one managed terminal and parks the other as a user-owned
+// session so repair exercises both ownership cases.
+func endBuilders(ctx context.Context, ws *workspace) error {
+	for _, worker := range ws.run.workers {
+		if worker.role != "builder" {
+			continue
+		}
+		term, ok := ws.team.Terminal(worker.handle)
+		if !ok {
+			return fmt.Errorf("no terminal for the %s Builder", worker.service)
+		}
+		if worker.service == "catalog" {
+			if err := ws.team.EndTerminal(term.Address); err != nil {
+				return err
+			}
+		} else if worker.service == "loans" {
+			if err := ws.team.LabelTerminal(term.Address, map[string]string{"highbay.managed": ""}); err != nil {
+				return err
+			}
+			if err := ws.team.SetStatus(term.Address, "blocked"); err != nil {
+				return err
+			}
+		}
+	}
+	ws.run.summary = "The managed Catalog Builder exited. The Loans Builder is in a user-owned terminal."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		var ended, attached bool
+		for _, role := range view.Team.Roles {
+			if role.ServiceKey != nil && role.Role == "builder" {
+				ended = ended || (*role.ServiceKey == "catalog" && role.State == "ended")
+				attached = attached || (*role.ServiceKey == "loans" && role.HasTerminal && !role.TerminalManaged)
+			}
+		}
+		return ended && attached
+	})
+}
+
+// acceptFixtureTests sends the test writer's module to the real test admission
+// process. The control plane starts verification when it accepts that suite.
+func acceptFixtureTests(ctx context.Context, ws *workspace) error {
+	for _, worker := range ws.run.workers {
+		if worker.role != "test_writer" {
+			continue
+		}
+		file := filepath.Join(worker.folder, "eval", "acceptance", "acceptance.go")
+		if err := os.WriteFile(file, []byte(acceptanceHooks+"\n// Coverage includes the availability shown to members.\n"), 0o600); err != nil {
+			return err
+		}
+		if _, err := command(ctx, filepath.Join(worker.folder, "eval"), "go", "mod", "tidy"); err != nil {
+			return fmt.Errorf("resolve the generated acceptance suite's imports: %w", err)
+		}
+		_, err := worker.api.ReportTestsFinished()(ctx, &genhighbay.ReportTestsFinishedPayload{
+			ChangeID: ws.run.changeID, RequestRevision: worker.revision,
+			CoverageStatements: []*genhighbay.TestCoverageStatement{},
+		})
+		if err != nil {
+			return fmt.Errorf("report the fixture tests: %w", err)
+		}
+		ticker := time.NewTicker(250 * time.Millisecond)
+		defer ticker.Stop()
+		for {
+			build, err := invoke[genhighbay.ChangeBuild](ctx, ws.user.GetBuild(),
+				&genhighbay.GetBuildPayload{ChangeID: ws.run.changeID})
+			if err != nil {
+				return err
+			}
+			if started, ok := build.Build.AsStarted(); ok {
+				switch started.TestWriter.Tests.Kind() {
+				case genhighbay.WrittenTestProgressKindAccepted:
+					ws.run.summary = "Highbay accepted the written tests and can now verify the candidate."
+					return nil
+				case genhighbay.WrittenTestProgressKindNeedsChanges, genhighbay.WrittenTestProgressKindCouldNotRun:
+					findings, err := invoke[genhighbay.TestFindings](ctx, ws.user.GetTestFindings(),
+						&genhighbay.GetTestFindingsPayload{ChangeID: ws.run.changeID})
+					return errors.Join(fmt.Errorf("fixture tests ended %s: %+v", started.TestWriter.Tests.Kind(), findings), err)
+				}
+			}
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-ticker.C:
+			}
+		}
+	}
+	return errors.New("the build has no scripted Tester")
+}
+
+// awaitFailedFixtureRun waits for the evaluator's saved failure. An interrupted
+// run would exercise a different product state and cannot stand in for it.
+func awaitFailedFixtureRun(ctx context.Context, ws *workspace) error {
+	run, err := ws.completedVerification(ctx, "")
+	if err != nil {
+		return err
+	}
+	if run.State != "failed" {
+		return fmt.Errorf("the first candidate should fail acceptance, got %s", run.State)
+	}
+	details, err := invoke[genhighbay.VerificationRun](ctx, ws.user.GetVerification(),
+		&genhighbay.GetVerificationPayload{RunID: run.RunID})
+	if err != nil {
+		return err
+	}
+	completed, ok := details.State.AsCompleted()
+	if !ok || completed.Report.Counts.Failed == 0 || completed.Report.Counts.HarnessError != 0 {
+		return errors.New("fixture verification needs a failed public assertion and a working harness")
+	}
+	ws.run.failedRun = run.RunID
+	ws.run.summary = "Verification found that the checked services still show unavailable reservations."
+	return nil
+}
+
+// awaitRepairAssignment waits for Highbay's own assignment observation; the
+// script intentionally does not start or restart any Builder here.
+func awaitRepairAssignment(ctx context.Context, ws *workspace) error {
+	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
+			return role.Role == "builder" && role.Assignment == "unread"
+		})
+	}); err != nil {
+		return err
+	}
+	ws.run.summary = "Repair is owed. If needed, use the Build recovery action before advancing."
+	return nil
+}
+
+// reopenFixtureSlices uses the agent APIs only after the managed worker
+// returned. Advancing past the observed recovery never creates a terminal.
+func reopenFixtureSlices(ctx context.Context, ws *workspace) error {
+	for _, worker := range ws.run.workers {
+		if worker.role == "builder" {
+			if _, ok := ws.team.Terminal(worker.handle); !ok {
+				return errAwaitInput
+			}
+		}
+	}
+	for i, worker := range ws.run.workers {
+		if worker.role != "builder" {
+			continue
+		}
+		term, _ := ws.team.Terminal(worker.handle)
+		if err := ws.team.SetStatus(term.Address, "working"); err != nil {
+			return err
+		}
+		assignment, err := invoke[genhighbay.BuilderAssignment](ctx, worker.api.GetBuilderAssignment(),
+			&genhighbay.GetBuilderAssignmentPayload{ChangeID: ws.run.changeID})
+		if err != nil {
+			return err
+		}
+		ws.run.workers[i].folder = assignment.WorkingFolder
+	}
+	ws.run.summary = "The Builders read the repair assignments and verification remains in the run history."
+	return nil
+}
+
+// checkRepairedServices commits a second working candidate and lets the
+// control plane run its normal automatic check of the pinned accepted suite.
+func checkRepairedServices(ctx context.Context, ws *workspace) error {
+	if err := ws.checkFixtureServices(ctx, "Available"); err != nil {
+		return err
+	}
+	run, err := ws.completedVerification(ctx, ws.run.failedRun)
+	if err != nil {
+		return err
+	}
+	if run.State != "passed" {
+		return fmt.Errorf("the repaired candidate should pass acceptance, got %s", run.State)
+	}
+	ws.run.summary = "The repaired build passed verification. Review and merge it in the browser."
+	return nil
+}
+
+// observeMergedBuild confirms that the person's actual approval landed in Git.
+func observeMergedBuild(ctx context.Context, ws *workspace) error {
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(view.Merged, func(change *genhighbay.MergedChange) bool {
+		return change.ChangeID == ws.run.changeID && change.Landing != nil
+	}) {
+		return errAwaitInput
+	}
+	ws.run.summary = "The verified library change is merged into the project."
+	return nil
+}
+
+// checkService commits a worker's implementation and awaits the server-owned
+// check for the exact slice and branch.
+func (ws *workspace) checkService(ctx context.Context, worker scriptedWorker, availability string) error {
+	file := filepath.Join("services", worker.service, "service.go")
+	if err := os.WriteFile(filepath.Join(worker.folder, file), []byte(libraryService(worker.service, availability)), 0o600); err != nil {
+		return err
+	}
+	if err := commit(ctx, worker.folder, "Set reservation availability", file); err != nil {
+		return err
+	}
+	for {
+		result, err := invoke[genhighbay.CheckProjectResult](ctx, worker.api.CheckProject(), nil)
+		if err != nil {
+			return err
+		}
+		if completed, ok := result.Outcome.AsCompleted(); ok {
+			if !completed.Passed {
+				return fmt.Errorf("the %s fixture check failed: %s", worker.service, completed.Message)
+			}
+			return nil
+		}
+	}
+}
+
+// completedVerification waits for the current target's newer accepted run to
+// produce a terminal outcome, independent of when the worker request ends.
+func (ws *workspace) completedVerification(ctx context.Context, earlier string) (*genhighbay.VerificationRunSummary, error) {
+	var run *genhighbay.VerificationRunSummary
+	var startFailure string
+	err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		if view.OpenBuild == nil || view.OpenBuild.TargetProgress == nil {
+			return false
+		}
+		target := view.OpenBuild.TargetProgress
+		if target.AutoVerifyFailure != nil {
+			startFailure = target.AutoVerifyFailure.Reason
+			return true
+		}
+		candidate := target.LatestRun
+		if candidate != nil && candidate.RunID != earlier && candidate.State != "running" {
+			run = candidate
+			return true
+		}
+		return false
+	})
+	if startFailure != "" {
+		return nil, fmt.Errorf("automatic fixture verification could not start: %s", startFailure)
+	}
+	return run, err
+}
+
+// checkFixtureServices follows the Builder assignments through the shared
+// slot or parallel slots and checks each service once on its own branch.
+func (ws *workspace) checkFixtureServices(ctx context.Context, availability string) error {
+	remaining := len(libraryServices(ws.run.name))
+	seen := make(map[string]bool, remaining)
+	for remaining > 0 {
+		prior := remaining
+		for _, worker := range ws.run.workers {
+			if worker.role != "builder" {
+				continue
+			}
+			assign, err := invoke[genhighbay.BuilderAssignment](ctx, worker.api.GetBuilderAssignment(),
+				&genhighbay.GetBuilderAssignmentPayload{ChangeID: ws.run.changeID})
+			if err != nil {
+				return err
+			}
+			worker.folder, worker.service = assign.WorkingFolder, textOrEmpty(assign.ServiceKey)
+			if seen[worker.service] {
+				continue
+			}
+			if err := ws.checkService(ctx, worker, availability); err != nil {
+				return err
+			}
+			seen[worker.service] = true
+			remaining--
+		}
+		if remaining == prior {
+			return fmt.Errorf("no assignment advanced, %d service checks are still owed", remaining)
+		}
+	}
+	return nil
+}

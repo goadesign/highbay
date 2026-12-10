@@ -12,35 +12,15 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genproject "github.com/goadesign/highbay/gen/project"
-	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/uxplayer/teamfixture"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-)
-
-type (
-	// fixtureTerminals stands in for herdr-core in tests that start a real
-	// project server: it keeps the terminals it is asked to run in memory
-	// and reports no changes, so no test reaches a real core.
-	fixtureTerminals struct {
-		// mu guards terminals.
-		mu sync.Mutex
-		// terminals holds what Run created, by address.
-		terminals map[string]hc.Terminal
-		// done never closes: the stand-in connection never ends.
-		done chan struct{}
-	}
-
-	// fixtureChorus stands in for the local Chorus server: an empty swarm
-	// that accepts every post.
-	fixtureChorus struct{}
 )
 
 // fixtureTeamDependencies binds the team to in-memory stand-ins.
@@ -52,31 +32,7 @@ func fixtureTeamDependencies(*project.State) project.TeamDependencies {
 // computer: an in-memory herdr-core and Chorus, one installed coding agent,
 // and a command line that only names it.
 func fixtureTeam(lifetime context.Context) project.TeamDependencies {
-	terminals := &fixtureTerminals{terminals: map[string]hc.Terminal{}, done: make(chan struct{})}
-	options := []*genhighbay.InstalledAgentOption{{
-		Client: "codex", Program: "/fixture/codex", Title: "Codex", Models: []*genhighbay.InstalledAgentModel{},
-		DefaultEfforts: []string{}, CatalogStatus: "unavailable", SignInStatus: "unknown",
-	}}
-	return project.TeamDependencies{
-		Lifetime: lifetime,
-		Shell:    "/bin/zsh",
-		DialTerminals: func(context.Context) (project.TeamTerminals, error) {
-			return terminals, nil
-		},
-		ConnectChorus: func(context.Context) (project.TeamChorus, error) {
-			return fixtureChorus{}, nil
-		},
-		InstalledAgents: func(context.Context) ([]project.InstalledAgent, error) {
-			return []project.InstalledAgent{{Option: options[0]}}, nil
-		},
-		DiscoverAgents: func(context.Context) ([]*genhighbay.InstalledAgentOption, error) {
-			return options, nil
-		},
-		AgentCommand: func(choice *genhighbay.RoleAgentChoice, launchArgs []string, prompt string) ([]string, error) {
-			argv := append([]string{choice.Program}, launchArgs...)
-			return append(argv, "--", prompt), nil
-		},
-	}
+	return teamfixture.New().Dependencies(lifetime)
 }
 
 // bindFixtureTeamEffects explicitly opts a journey into test-owned team effects.
@@ -95,98 +51,6 @@ func bindFixtureTeamEffects(runtime *projectRuntime) {
 		}
 		return fixtureTeam(ctx), nil
 	}
-}
-
-func (f *fixtureTerminals) Run(_ context.Context, req hc.RunRequest) (hc.Terminal, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	terminal := hc.Terminal{
-		Address: "t" + string(rune('1'+len(f.terminals))), Labels: req.Labels, Argv: req.Argv, Cwd: req.Cwd,
-		State: hc.StateLive, CreatedMS: uint64(time.Now().UnixMilli()),
-	}
-	f.terminals[terminal.Address] = terminal
-	return terminal, nil
-}
-
-func (f *fixtureTerminals) List(_ context.Context, req hc.ListRequest) ([]hc.Terminal, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	var found []hc.Terminal
-	for _, terminal := range f.terminals {
-		matches := req.All || terminal.State == hc.StateLive
-		for key, value := range req.Labels {
-			matches = matches && terminal.Labels[key] == value
-		}
-		if matches {
-			found = append(found, terminal)
-		}
-	}
-	return found, nil
-}
-
-func (f *fixtureTerminals) Get(_ context.Context, address string) (hc.Terminal, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	terminal, found := f.terminals[address]
-	if !found {
-		return hc.Terminal{}, &hc.KindError{Kind: "not_found", Message: "no terminal " + address}
-	}
-	return terminal, nil
-}
-
-func (f *fixtureTerminals) Label(ctx context.Context, address string, _ map[string]string) (hc.Terminal, error) {
-	return f.Get(ctx, address)
-}
-
-func (f *fixtureTerminals) Kill(ctx context.Context, address string) (hc.Terminal, error) {
-	terminal, err := f.Get(ctx, address)
-	if err != nil {
-		return hc.Terminal{}, err
-	}
-	terminal.State = hc.StateFinished
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.terminals[address] = terminal
-	return terminal, nil
-}
-
-func (f *fixtureTerminals) Remove(_ context.Context, address string) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	delete(f.terminals, address)
-	return nil
-}
-
-// SubscribeEvents reports the terminals once and then nothing until ctx ends.
-func (f *fixtureTerminals) SubscribeEvents(ctx context.Context, labels map[string]string, emit func(hc.StreamUpdate)) error {
-	terminals, err := f.List(ctx, hc.ListRequest{All: true, Labels: labels})
-	if err != nil {
-		return err
-	}
-	emit(hc.Snapshot{Terminals: terminals})
-	<-ctx.Done()
-	return ctx.Err()
-}
-
-func (f *fixtureTerminals) Attach(context.Context, hc.AttachRequest) (project.TerminalStream, error) {
-	return nil, hc.ErrUnavailable
-}
-
-func (f *fixtureTerminals) Done() <-chan struct{} { return f.done }
-
-func (f *fixtureTerminals) Close() error { return nil }
-
-// View waits out the caller's context and then says nothing changed.
-func (fixtureChorus) View(ctx context.Context, p *genchorus.ViewPayload) (*genchorus.SwarmView, error) {
-	if p.IfNoneMatch == nil {
-		return &genchorus.SwarmView{Swarm: p.Swarm, Etag: "fixture"}, nil
-	}
-	<-ctx.Done()
-	return nil, genchorus.MakeNotModified(ctx.Err())
-}
-
-func (fixtureChorus) PostMessage(_ context.Context, p *genchorus.PostMessagePayload) (*genchorus.PostMessageResult, error) {
-	return &genchorus.PostMessageResult{Target: p.To, Message: &genchorus.Message{Seq: 1, Sender: p.Sender, Text: p.Text, ReplyTo: p.ReplyTo}}, nil
 }
 
 // TestAgentCommand checks the command line built for each supported coding
