@@ -211,28 +211,38 @@ type (
 		PhoneScrollProbe    *uxScrollReachProbe `json:"phone_scroll_probe,omitempty"`
 	}
 
+	// uxAnchorRect records one visible structural anchor's box and trimmed label.
+	uxAnchorRect struct {
+		Top    int    `json:"top"`
+		Left   int    `json:"left"`
+		Width  int    `json:"width"`
+		Height int    `json:"height"`
+		Text   string `json:"text"`
+	}
+
 	// uxDOMMetrics holds live browser DOM and geometry observations at one viewport.
 	uxDOMMetrics struct {
-		URL              string            `json:"url"`
-		Route            string            `json:"route"`
-		Title            string            `json:"title"`
-		ViewportWidth    int               `json:"viewport_width"`
-		ScrollWidth      int               `json:"scroll_width"`
-		OverflowPx       int               `json:"overflow_px"`
-		CLSTotal         float64           `json:"cls_total"`
-		LayoutShiftCount int               `json:"layout_shift_count"`
-		ChecklistCount   int               `json:"checklist_count"`
-		BuildStageRows   []uxBuildStageRow `json:"build_stage_rows"`
-		RecoveryButton   string            `json:"recovery_button"`
-		FailureNotices   []string          `json:"failure_notices"`
-		StopwatchMatches []string          `json:"stopwatch_matches"`
-		RawHandles       []string          `json:"raw_handles"`
-		RawAtTokens      []string          `json:"raw_at_tokens"`
-		RawSnakeBranches []string          `json:"raw_snake_branches"`
-		ClippedInputs    []uxClippedInput  `json:"clipped_inputs"`
-		Diagrams         []uxDiagramMetric `json:"diagrams"`
-		OutlineCount     int               `json:"outline_count"`
-		OpenDiagramLinks int               `json:"open_diagram_links"`
+		URL              string                  `json:"url"`
+		Route            string                  `json:"route"`
+		Title            string                  `json:"title"`
+		ViewportWidth    int                     `json:"viewport_width"`
+		ScrollWidth      int                     `json:"scroll_width"`
+		OverflowPx       int                     `json:"overflow_px"`
+		CLSTotal         float64                 `json:"cls_total"`
+		LayoutShiftCount int                     `json:"layout_shift_count"`
+		Anchors          map[string]uxAnchorRect `json:"anchors"`
+		ChecklistCount   int                     `json:"checklist_count"`
+		BuildStageRows   []uxBuildStageRow       `json:"build_stage_rows"`
+		RecoveryButton   string                  `json:"recovery_button"`
+		FailureNotices   []string                `json:"failure_notices"`
+		StopwatchMatches []string                `json:"stopwatch_matches"`
+		RawHandles       []string                `json:"raw_handles"`
+		RawAtTokens      []string                `json:"raw_at_tokens"`
+		RawSnakeBranches []string                `json:"raw_snake_branches"`
+		ClippedInputs    []uxClippedInput        `json:"clipped_inputs"`
+		Diagrams         []uxDiagramMetric       `json:"diagrams"`
+		OutlineCount     int                     `json:"outline_count"`
+		OpenDiagramLinks int                     `json:"open_diagram_links"`
 	}
 
 	// uxBuildStageRow mirrors one visible left-rail row in the List-Detail Build view.
@@ -386,9 +396,13 @@ func TestUXScenariosInBrowser(t *testing.T) {
 					}
 					for _, delta := range st.AnchorDeltas {
 						switch delta.Anchor {
-						case "project_name", "needs_you", "agents_toggle", "stage_stepper":
+						case "project_name", "agents_toggle", "stage_stepper":
 							assert.False(t, delta.Disappeared, "%s/%s global chrome anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
 							assert.Equal(t, 0, delta.DeltaX, "%s/%s global chrome anchor %s shifted horizontally %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaX)
+						case "needs_you":
+							if !delta.Disappeared {
+								assert.Equal(t, 0, delta.DeltaX, "%s/%s global chrome anchor %s shifted horizontally %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaX)
+							}
 						case "stage_heading", "build_pipeline", "build_services", "acceptance_tests", "verification_card", "first_worker_card":
 							if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" {
 								assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
@@ -421,9 +435,18 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				require.NotNil(t, sc.ValidateAction)
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")
 				assert.Len(t, sc.DesignTabs, 5, "must visit failed_result, validate_try, validate_evidence, project_home, and project_current_design")
+				blocked := uxMilestone(t, sc, "builder-ended")
+				needsYouBlocked, hasNeedsYouBlocked := blocked.Metrics.Anchors["needs_you"]
+				assert.True(t, hasNeedsYouBlocked, "Needs you must appear while the Loans Builder is blocked")
+				assert.Contains(t, needsYouBlocked.Text, "1", "Needs you must show count 1 while the Loans Builder is blocked")
 				restarted := uxMilestone(t, sc, "repair-awaiting-worker")
 				assert.Empty(t, restarted.Metrics.RecoveryButton, "the managed Builder resumes without a click")
+				needsYouRepair, hasNeedsYouRepair := restarted.Metrics.Anchors["needs_you"]
+				assert.True(t, hasNeedsYouRepair, "Needs you must remain visible while the Loans Builder stays blocked during repair")
+				assert.Contains(t, needsYouRepair.Text, "1", "Needs you must show count 1 while the Loans Builder stays blocked")
 				assigned := uxMilestone(t, sc, "repair-assignment-read")
+				_, hasNeedsYouAssigned := assigned.Metrics.Anchors["needs_you"]
+				assert.False(t, hasNeedsYouAssigned, "Needs you must disappear once the Loans Builder continues")
 				assert.Zero(t, assigned.Metrics.ChecklistCount, "reading repair must not restore the previous checklists")
 				assert.Zero(t, countWorkerRowsWithSteps(assigned.Metrics.BuildStageRows, "of 6 steps"),
 					"reading repair must not restore previous worker step summaries")
