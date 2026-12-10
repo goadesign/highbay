@@ -10802,4 +10802,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   assert.ok(channelHtml.includes("Should reservations expire at closing time?") &&
     channelHtml.includes("channel-addressed-you") && !channelHtml.includes("@You"),
     "ProjectChannel moves leading @You addressing into a subtle header cue and keeps message prose clean");
+
+  // 5. Decorative dock avatars hide on narrow screens so dock tabs stay single-row at 320px.
+  const builtPrimitivesCss = fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8");
+  const narrowDockMedia = builtPrimitivesCss.match(/@media \(max-width:\s*520px\)\s*\{([\s\S]*?)\n\}/);
+  assert.ok(narrowDockMedia && /\.ui-dock-extra\s*\{\s*display:\s*none;\s*\}/.test(narrowDockMedia[1]),
+    "primitives.css hides decorative .ui-dock-extra avatars at <=520px so dock tabs do not wrap at 320px");
 });

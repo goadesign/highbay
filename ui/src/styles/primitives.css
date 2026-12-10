@@ -487,6 +487,7 @@ summary:focus-visible {
   .ui-dock-content { padding-inline: var(--s3); }
   .ui-dock-tab-list { flex-wrap: wrap; }
   .ui-dock-tab { padding-inline: var(--s1); }
+  .ui-dock-extra { display: none; }
 }
 
 @media (max-width: 360px) {
