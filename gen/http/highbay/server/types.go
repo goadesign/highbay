@@ -13581,6 +13581,8 @@ type StudioAreaResponseBody struct {
 	Key string `form:"key" json:"key" xml:"key"`
 	// Plain-English Area title.
 	Title string `form:"title" json:"title" xml:"title"`
+	// Enclosing Story name.
+	Story string `form:"story" json:"story" xml:"story"`
 	// Optional explanation of the Area's responsibility.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// C4 service container key hosting this Area; absent while unassigned in an
@@ -13596,6 +13598,8 @@ type StudioFlowResponseBody struct {
 	Key string `form:"key" json:"key" xml:"key"`
 	// Human-facing Flow title.
 	Title string `form:"title" json:"title" xml:"title"`
+	// Enclosing Story name.
+	Story string `form:"story" json:"story" xml:"story"`
 	// Optional summary of the Flow.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Exact Model dynamic view for the trunk path when at least one step is bound

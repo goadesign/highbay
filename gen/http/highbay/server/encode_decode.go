@@ -15771,6 +15771,7 @@ func marshalHighbayStudioAreaToStudioAreaResponseBody(v *highbay.StudioArea) *St
 	res := &StudioAreaResponseBody{
 		Key:          v.Key,
 		Title:        v.Title,
+		Story:        v.Story,
 		Description:  v.Description,
 		ContainerKey: v.ContainerKey,
 	}
@@ -15792,6 +15793,7 @@ func marshalHighbayStudioFlowToStudioFlowResponseBody(v *highbay.StudioFlow) *St
 	res := &StudioFlowResponseBody{
 		Key:            v.Key,
 		Title:          v.Title,
+		Story:          v.Story,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       v.Complete,

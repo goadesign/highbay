@@ -13581,6 +13581,8 @@ type StudioAreaResponseBody struct {
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 	// Plain-English Area title.
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// Enclosing Story name.
+	Story *string `form:"story,omitempty" json:"story,omitempty" xml:"story,omitempty"`
 	// Optional explanation of the Area's responsibility.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// C4 service container key hosting this Area; absent while unassigned in an
@@ -13596,6 +13598,8 @@ type StudioFlowResponseBody struct {
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 	// Human-facing Flow title.
 	Title *string `form:"title,omitempty" json:"title,omitempty" xml:"title,omitempty"`
+	// Enclosing Story name.
+	Story *string `form:"story,omitempty" json:"story,omitempty" xml:"story,omitempty"`
 	// Optional summary of the Flow.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Exact Model dynamic view for the trunk path when at least one step is bound
@@ -59793,6 +59797,9 @@ func ValidateStudioAreaResponseBody(body *StudioAreaResponseBody) (err error) {
 	if body.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
+	if body.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
 	if body.OwnedState == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("owned_state", "body"))
 	}
@@ -59804,6 +59811,11 @@ func ValidateStudioAreaResponseBody(body *StudioAreaResponseBody) (err error) {
 	if body.Title != nil {
 		if utf8.RuneCountInString(*body.Title) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+	}
+	if body.Story != nil {
+		if utf8.RuneCountInString(*body.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.story", *body.Story, utf8.RuneCountInString(*body.Story), 1, true))
 		}
 	}
 	return
@@ -59818,6 +59830,9 @@ func validateStudioAreaResponseBody(body *StudioAreaResponseBody, path string) (
 	if body.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
 	}
+	if body.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", path))
+	}
 	if body.OwnedState == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("owned_state", path))
 	}
@@ -59831,6 +59846,11 @@ func validateStudioAreaResponseBody(body *StudioAreaResponseBody, path string) (
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
 		}
 	}
+	if body.Story != nil {
+		if utf8.RuneCountInString(*body.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".story", *body.Story, utf8.RuneCountInString(*body.Story), 1, true))
+		}
+	}
 	return
 }
 
@@ -59841,6 +59861,9 @@ func ValidateStudioFlowResponseBody(body *StudioFlowResponseBody) (err error) {
 	}
 	if body.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if body.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
 	}
 	if body.Complete == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("complete", "body"))
@@ -59860,6 +59883,11 @@ func ValidateStudioFlowResponseBody(body *StudioFlowResponseBody) (err error) {
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.Story != nil {
+		if utf8.RuneCountInString(*body.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.story", *body.Story, utf8.RuneCountInString(*body.Story), 1, true))
 		}
 	}
 	if body.DiagramViewKey != nil {
@@ -59907,6 +59935,9 @@ func validateStudioFlowResponseBody(body *StudioFlowResponseBody, path string) (
 	if body.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", path))
 	}
+	if body.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", path))
+	}
 	if body.Complete == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("complete", path))
 	}
@@ -59925,6 +59956,11 @@ func validateStudioFlowResponseBody(body *StudioFlowResponseBody, path string) (
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.Story != nil {
+		if utf8.RuneCountInString(*body.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".story", *body.Story, utf8.RuneCountInString(*body.Story), 1, true))
 		}
 	}
 	if body.DiagramViewKey != nil {

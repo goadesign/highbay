@@ -1012,6 +1012,7 @@ func TestStudioUnfinishedDraftSkepticGateAndRefreshDiagnostics(t *testing.T) {
 	evalDraft.Flows = append(evalDraft.Flows, &genhighbay.StudioFlow{
 		Key:      escalateKey,
 		Title:    "Draft secondary escalation",
+		Story:    "Incident triage",
 		Complete: false,
 		Steps:    []*genhighbay.StudioFlowStep{{Key: "draft_step", Kind: "trigger", Summary: "Draft"}},
 	})

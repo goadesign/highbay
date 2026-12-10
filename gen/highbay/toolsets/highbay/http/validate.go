@@ -6001,6 +6001,9 @@ func ValidateStudioAreaTransport(body *StudioAreaTransport) (err error) {
 	if body.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
+	if body.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
 	if body.OwnedState == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("owned_state", "body"))
 	}
@@ -6012,6 +6015,11 @@ func ValidateStudioAreaTransport(body *StudioAreaTransport) (err error) {
 	if body.Title != nil {
 		if utf8.RuneCountInString(*body.Title) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
+		}
+	}
+	if body.Story != nil {
+		if utf8.RuneCountInString(*body.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.story", *body.Story, utf8.RuneCountInString(*body.Story), 1, true))
 		}
 	}
 	return
@@ -6669,6 +6677,9 @@ func ValidateStudioFlowTransport(body *StudioFlowTransport) (err error) {
 	if body.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
+	if body.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
 	if body.Complete == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("complete", "body"))
 	}
@@ -6687,6 +6698,11 @@ func ValidateStudioFlowTransport(body *StudioFlowTransport) (err error) {
 	if body.Key != nil {
 		if utf8.RuneCountInString(*body.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *body.Key, utf8.RuneCountInString(*body.Key), 1, true))
+		}
+	}
+	if body.Story != nil {
+		if utf8.RuneCountInString(*body.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.story", *body.Story, utf8.RuneCountInString(*body.Story), 1, true))
 		}
 	}
 	if body.DiagramViewKey != nil {

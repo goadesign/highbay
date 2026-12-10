@@ -20061,6 +20061,7 @@ func unmarshalStudioAreaResponseBodyToHighbayStudioArea(v *StudioAreaResponseBod
 	res := &highbay.StudioArea{
 		Key:          *v.Key,
 		Title:        *v.Title,
+		Story:        *v.Story,
 		Description:  v.Description,
 		ContainerKey: v.ContainerKey,
 	}
@@ -20078,6 +20079,7 @@ func unmarshalStudioFlowResponseBodyToHighbayStudioFlow(v *StudioFlowResponseBod
 	res := &highbay.StudioFlow{
 		Key:            *v.Key,
 		Title:          *v.Title,
+		Story:          *v.Story,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       *v.Complete,

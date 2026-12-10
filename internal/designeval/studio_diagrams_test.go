@@ -49,7 +49,7 @@ func TestStudioDiagramViewsKeepCausalPathsSeparate(t *testing.T) {
 	  }
 	}`
 	flow := &genhighbay.StudioFlow{
-		Key: "tracking", Title: "Track an order",
+		Key: "tracking", Title: "Track an order", Story: "Order tracking",
 		Steps: []*genhighbay.StudioFlowStep{
 			{Key: "read", Summary: "The operator looks up an order."},
 			{Key: "log", Summary: "The service records the request."},

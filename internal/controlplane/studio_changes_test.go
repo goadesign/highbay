@@ -89,11 +89,12 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 	before := &designeval.SystemEvaluation{
 		ModelJSON: baseModel,
 		Areas: []*genhighbay.StudioArea{
-			{Key: "ingestion", Title: "Ingestion", OwnedState: []string{"alerts"}},
+			{Key: "ingestion", Title: "Ingestion", Story: "Incident triage", OwnedState: []string{"alerts"}},
 		},
 		Flows: []*genhighbay.StudioFlow{{
 			Key:      "triage",
 			Title:    "Triage",
+			Story:    "Incident triage",
 			Complete: true,
 			Decisions: []*genhighbay.StudioDecision{
 				{Key: "rollback_gate", FlowKey: "triage", StepKey: &stepS1, Prompt: "Require responder confirmation before rollback?", Options: []*genhighbay.StudioDecisionOption{}},
@@ -168,11 +169,12 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 	after := &designeval.SystemEvaluation{
 		ModelJSON: afterModel,
 		Areas: []*genhighbay.StudioArea{
-			{Key: "ingestion", Title: "Ingestion", OwnedState: []string{"alerts", "dedup_keys"}},
+			{Key: "ingestion", Title: "Ingestion", Story: "Incident triage", OwnedState: []string{"alerts", "dedup_keys"}},
 		},
 		Flows: []*genhighbay.StudioFlow{{
 			Key:      "triage",
 			Title:    "Triage",
+			Story:    "Incident triage",
 			Complete: true,
 			Decisions: []*genhighbay.StudioDecision{
 				{Key: "dedup_window", FlowKey: "triage", Prompt: "How many minutes should duplicate alerts merge?", Options: []*genhighbay.StudioDecisionOption{}},
@@ -250,8 +252,8 @@ func TestComputeStudioChangesCoversAllLayersAndServiceContainerPropagation(t *te
 	assert.Equal(t, "removed", got["relationship:/alpha_to_beta"])
 	assert.Equal(t, "added", got["relationship:/alpha_to_gamma"])
 	assert.Equal(t, "changed", got["area:/ingestion"])
-	assert.Equal(t, "state: alerts", derefStr(itemsByID["area:/ingestion"].Before))
-	assert.Equal(t, "state: alerts, dedup_keys", derefStr(itemsByID["area:/ingestion"].After))
+	assert.Equal(t, "story: Incident triage · state: alerts", derefStr(itemsByID["area:/ingestion"].Before))
+	assert.Equal(t, "story: Incident triage · state: alerts, dedup_keys", derefStr(itemsByID["area:/ingestion"].After))
 	assert.Equal(t, "changed", got["flow:/triage"])
 	assert.Equal(t, "changed", got["step:triage/s1"])
 	assert.Equal(t, "trigger: Receive alert", derefStr(itemsByID["step:triage/s1"].Before))
@@ -365,6 +367,7 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 			Flows: []*genhighbay.StudioFlow{{
 				Key:       "triage",
 				Title:     "Triage",
+				Story:     "Incident triage",
 				Complete:  true,
 				Steps:     []*genhighbay.StudioFlowStep{{Key: "s1", Kind: "trigger", Summary: "Start", After: []string{}}},
 				Branches:  []*genhighbay.StudioFlowBranch{},
@@ -469,6 +472,23 @@ func TestComputeStudioChangesDetectsCompilerDeclarationMultiTransportAndLocation
 		assert.Equal(t, "added", got["example:triage/ex2"])
 		assert.Equal(t, "added", got["decision:triage/gate"])
 		assert.Empty(t, got["flow:/triage"], "Example/Decision-only changes must leave flow structure unmarked")
+	})
+
+	t.Run("Flow Story-only rename marks flow changed with Story summary", func(t *testing.T) {
+		after := makeEval(modelV1, httpDescV1, `{"payload":{"limit":"int"}}`, `{"fields":["id"]}`, `{"fields":["id"]}`, "fp-db-1", nil, nil)
+		after.Flows[0].Story = "Incident response"
+		changes := computeStudioChanges(base, after, nil, nil)
+		var flowChange *genhighbay.StudioChange
+		for _, item := range changes {
+			if item.Kind == "flow" && item.Key == "triage" {
+				flowChange = item
+				break
+			}
+		}
+		require.NotNil(t, flowChange, "moving a flow to a renamed Story must mark flow changed")
+		assert.Equal(t, "changed", flowChange.Change)
+		assert.Contains(t, derefStr(flowChange.Before), "story: Incident triage")
+		assert.Contains(t, derefStr(flowChange.After), "story: Incident response")
 	})
 }
 

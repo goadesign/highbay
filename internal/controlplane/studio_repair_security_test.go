@@ -653,13 +653,15 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 		},
 		Flows: []*genhighbay.StudioFlow{
 			{
-				Key: "unknown-area-flow",
+				Key:   "unknown-area-flow",
+				Story: "Incident triage",
 				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "s1", Kind: "step", AreaKey: &unknownArea},
 				},
 			},
 			{
-				Key: "unresolved-dispatch-flow",
+				Key:   "unresolved-dispatch-flow",
+				Story: "Incident triage",
 				Steps: []*genhighbay.StudioFlowStep{
 					{
 						Key: "s1", Kind: "step", AreaKey: &intakeArea,
@@ -668,7 +670,8 @@ func TestStudioRepairRoutingSuiteErrorPathBoundaryAndStepFailClosed(t *testing.T
 				},
 			},
 			{
-				Key: "empty-publish-flow",
+				Key:   "empty-publish-flow",
+				Story: "Incident triage",
 				Steps: []*genhighbay.StudioFlowStep{
 					{
 						Key: "s1", Kind: "step", AreaKey: &intakeArea,

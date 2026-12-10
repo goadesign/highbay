@@ -10701,6 +10701,7 @@ paths:
                                       owned_state:
                                         - Tempora hic quaerat.
                                         - Sit tenetur minus et voluptatem.
+                                      story: j
                                       title: "8"
                                     - container_key: Autem placeat nemo omnis repellendus distinctio.
                                       description: Hic cum fugiat ut voluptas soluta natus.
@@ -10708,6 +10709,7 @@ paths:
                                       owned_state:
                                         - Tempora hic quaerat.
                                         - Sit tenetur minus et voluptatem.
+                                      story: j
                                       title: "8"
                                     - container_key: Autem placeat nemo omnis repellendus distinctio.
                                       description: Hic cum fugiat ut voluptas soluta natus.
@@ -10715,6 +10717,7 @@ paths:
                                       owned_state:
                                         - Tempora hic quaerat.
                                         - Sit tenetur minus et voluptatem.
+                                      story: j
                                       title: "8"
                                 base_commit: e9ee60d67b8117201b72ed5471cc106a889fe367
                                 based_on:
@@ -11426,6 +11429,7 @@ paths:
                                           sees: Molestiae aspernatur.
                                           summary: Ipsa ut incidunt ut.
                                           when: Fuga rerum eius id incidunt et.
+                                      story: yro
                                       title: Ex corrupti.
                                     - branches:
                                         - diagram_view_key: 1r6
@@ -11898,6 +11902,7 @@ paths:
                                           sees: Molestiae aspernatur.
                                           summary: Ipsa ut incidunt ut.
                                           when: Fuga rerum eius id incidunt et.
+                                      story: yro
                                       title: Ex corrupti.
                                     - branches:
                                         - diagram_view_key: 1r6
@@ -12370,6 +12375,7 @@ paths:
                                           sees: Molestiae aspernatur.
                                           summary: Ipsa ut incidunt ut.
                                           when: Fuga rerum eius id incidunt et.
+                                      story: yro
                                       title: Ex corrupti.
                                 head_commit: Tempora voluptatem blanditiis dolores ut sit totam.
                                 head_verified: false
@@ -38275,6 +38281,7 @@ paths:
                                       owned_state:
                                         - Tempora hic quaerat.
                                         - Sit tenetur minus et voluptatem.
+                                      story: j
                                       title: "8"
                                     - container_key: Autem placeat nemo omnis repellendus distinctio.
                                       description: Hic cum fugiat ut voluptas soluta natus.
@@ -38282,6 +38289,7 @@ paths:
                                       owned_state:
                                         - Tempora hic quaerat.
                                         - Sit tenetur minus et voluptatem.
+                                      story: j
                                       title: "8"
                                 base_commit: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
                                 based_on:
@@ -39007,6 +39015,7 @@ paths:
                                           sees: Molestiae aspernatur.
                                           summary: Ipsa ut incidunt ut.
                                           when: Fuga rerum eius id incidunt et.
+                                      story: yro
                                       title: Ex corrupti.
                                     - branches:
                                         - diagram_view_key: 1r6
@@ -39479,6 +39488,7 @@ paths:
                                           sees: Molestiae aspernatur.
                                           summary: Ipsa ut incidunt ut.
                                           when: Fuga rerum eius id incidunt et.
+                                      story: yro
                                       title: Ex corrupti.
                                     - branches:
                                         - diagram_view_key: 1r6
@@ -39951,6 +39961,7 @@ paths:
                                           sees: Molestiae aspernatur.
                                           summary: Ipsa ut incidunt ut.
                                           when: Fuga rerum eius id incidunt et.
+                                      story: yro
                                       title: Ex corrupti.
                                 head_commit: Iure est et praesentium ipsam aut adipisci.
                                 head_verified: false
@@ -73952,6 +73963,11 @@ components:
                     example:
                         - Tempora hic quaerat.
                         - Sit tenetur minus et voluptatem.
+                story:
+                    type: string
+                    description: Enclosing Story name.
+                    example: j
+                    minLength: 1
                 title:
                     type: string
                     description: Plain-English Area title.
@@ -73965,10 +73981,12 @@ components:
                 owned_state:
                     - Tempora hic quaerat.
                     - Sit tenetur minus et voluptatem.
+                story: j
                 title: "8"
             required:
                 - key
                 - title
+                - story
                 - owned_state
         StudioChange:
             type: object
@@ -75397,6 +75415,11 @@ components:
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
                           when: Fuga rerum eius id incidunt et.
+                story:
+                    type: string
+                    description: Enclosing Story name.
+                    example: yro
+                    minLength: 1
                 title:
                     type: string
                     description: Human-facing Flow title.
@@ -75874,10 +75897,12 @@ components:
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
                       when: Fuga rerum eius id incidunt et.
+                story: yro
                 title: Ex corrupti.
             required:
                 - key
                 - title
+                - story
                 - complete
                 - steps
                 - branches
@@ -78210,6 +78235,7 @@ components:
                           owned_state:
                             - Tempora hic quaerat.
                             - Sit tenetur minus et voluptatem.
+                          story: j
                           title: "8"
                         - container_key: Autem placeat nemo omnis repellendus distinctio.
                           description: Hic cum fugiat ut voluptas soluta natus.
@@ -78217,6 +78243,7 @@ components:
                           owned_state:
                             - Tempora hic quaerat.
                             - Sit tenetur minus et voluptatem.
+                          story: j
                           title: "8"
                 base_commit:
                     type: string
@@ -78972,6 +78999,7 @@ components:
                               sees: Molestiae aspernatur.
                               summary: Ipsa ut incidunt ut.
                               when: Fuga rerum eius id incidunt et.
+                          story: yro
                           title: Ex corrupti.
                         - branches:
                             - diagram_view_key: 1r6
@@ -79444,6 +79472,7 @@ components:
                               sees: Molestiae aspernatur.
                               summary: Ipsa ut incidunt ut.
                               when: Fuga rerum eius id incidunt et.
+                          story: yro
                           title: Ex corrupti.
                         - branches:
                             - diagram_view_key: 1r6
@@ -79916,6 +79945,7 @@ components:
                               sees: Molestiae aspernatur.
                               summary: Ipsa ut incidunt ut.
                               when: Fuga rerum eius id incidunt et.
+                          story: yro
                           title: Ex corrupti.
                 head_commit:
                     type: string
@@ -81327,6 +81357,7 @@ components:
                       owned_state:
                         - Tempora hic quaerat.
                         - Sit tenetur minus et voluptatem.
+                      story: j
                       title: "8"
                     - container_key: Autem placeat nemo omnis repellendus distinctio.
                       description: Hic cum fugiat ut voluptas soluta natus.
@@ -81334,6 +81365,7 @@ components:
                       owned_state:
                         - Tempora hic quaerat.
                         - Sit tenetur minus et voluptatem.
+                      story: j
                       title: "8"
                 base_commit: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
                 based_on:
@@ -82059,6 +82091,7 @@ components:
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
                           when: Fuga rerum eius id incidunt et.
+                      story: yro
                       title: Ex corrupti.
                     - branches:
                         - diagram_view_key: 1r6
@@ -82531,6 +82564,7 @@ components:
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
                           when: Fuga rerum eius id incidunt et.
+                      story: yro
                       title: Ex corrupti.
                     - branches:
                         - diagram_view_key: 1r6
@@ -83003,6 +83037,7 @@ components:
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
                           when: Fuga rerum eius id incidunt et.
+                      story: yro
                       title: Ex corrupti.
                 head_commit: Iure est et praesentium ipsam aut adipisci.
                 head_verified: false

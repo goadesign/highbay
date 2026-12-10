@@ -167,38 +167,3 @@ export function computeCenteredZoomLayout(params: {
   const scrollTop = scrollY ? clampScroll(ty - nextVisTy, canvasHeight - height) : 0;
   return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
 }
-
-// computeCenteredZoom calculates the next diagram scale and translation for a
-// zoom step: centered by default, pinned to the top padding for oversized
-// sequence diagrams before manual panning, and re-centered once zooming out
-// fits back inside the viewport.
-export function computeCenteredZoom(params: {
-  box: DiagramBox;
-  width: number;
-  height: number;
-  curScale: number;
-  curTx: number;
-  curTy: number;
-  factor: number;
-  hasPanned: boolean;
-  sequence: boolean;
-  cursor?: { x: number; y: number };
-}): { scale: number; tx: number; ty: number } | undefined {
-  const { box, width, height, curScale, curTx, curTy, factor, hasPanned, sequence, cursor } = params;
-  const padding = Math.min(36, width / 4, height / 4);
-  const wholeScale = Math.min((width - 2 * padding) / box.width, (height - 2 * padding) / box.height);
-  const minScale = Math.min(0.25, wholeScale * 0.5, curScale);
-  const nextScale = Math.min(5, Math.max(minScale, curScale * factor));
-  if (Math.abs(nextScale - curScale) < 1e-6) return undefined;
-  const centeredTx = width / 2 - (box.x + box.width / 2) * nextScale;
-  const centeredTy = height / 2 - (box.y + box.height / 2) * nextScale;
-  const fitsX = box.width * nextScale <= width - 24;
-  const fitsY = box.height * nextScale <= height - 2 * padding;
-  const pivotX = cursor?.x ?? width / 2;
-  const pivotY = cursor?.y ?? height / 2;
-  const tx = !hasPanned || fitsX ? centeredTx : pivotX - ((pivotX - curTx) / curScale) * nextScale;
-  const ty = !hasPanned
-    ? (sequence && !fitsY ? padding - box.y * nextScale : centeredTy)
-    : (fitsY ? centeredTy : pivotY - ((pivotY - curTy) / curScale) * nextScale);
-  return { scale: nextScale, tx, ty };
-}

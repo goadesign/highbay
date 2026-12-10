@@ -11,13 +11,13 @@ import {
   type DiagramSnapshot, type DiffMarkKind,
 } from "./diagram-card";
 import {
-  C4_MIN_READABLE_SCALE, SEQUENCE_FIXED_SCALE, computeCenteredZoom, computeCenteredZoomLayout,
+  C4_MIN_READABLE_SCALE, SEQUENCE_FIXED_SCALE, computeCenteredZoomLayout,
   computeDiagramFit, computeResizedDiagramState, type DiagramViewportLayout,
 } from "./diagram-layout";
 import { Icon } from "./icon";
 import { Button } from "./primitives";
 
-export { computeCenteredZoom, computeCenteredZoomLayout, computeDiagramFit, computeResizedDiagramState };
+export { computeCenteredZoomLayout, computeDiagramFit, computeResizedDiagramState };
 
 const useClientLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 

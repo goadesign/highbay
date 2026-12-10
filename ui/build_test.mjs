@@ -4489,12 +4489,13 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       },
     ],
     areas: [
-      { key: "area-charge", title: "Charging", container_key: "svc-orders", summary: "" },
-      { key: "area-retry", title: "Retries", container_key: "svc-orders", summary: "" },
+      { key: "area-charge", title: "Charging", story: "Order checkout", container_key: "svc-orders", summary: "" },
+      { key: "area-retry", title: "Retries", story: "Order checkout", container_key: "svc-orders", summary: "" },
     ],
     flows: [{
       key: "flow-checkout",
       title: "Checkout",
+      story: "Order checkout",
       summary: "Place an order",
       steps: [{
         key: "step-charge", summary: "Charge customer card", area_key: "area-charge",
@@ -5069,6 +5070,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     flows: [{
       key: "place_order",
       title: "Place an order",
+      story: "Order checkout",
       complete: true,
       decisions: [],
       branches: [],
@@ -5419,7 +5421,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
     change_id: "chg-orders",
     request_revision: "rev-1",
     model_json: modelJSON,
-    areas: [{ key: "area-orders", title: "Order intake", container_key: "orders", owned_state: [] }],
+    areas: [{ key: "area-orders", title: "Order intake", story: "Order checkout", container_key: "orders", owned_state: [] }],
     changes: [{
       kind: "service", key: "orders", change: "changed", title: "Orders",
       after: "Captures split shipments per warehouse.",
@@ -5427,6 +5429,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
     flows: [{
       key: "place_order",
       title: "Place an order",
+      story: "Order checkout",
       diagram_view_key: "seq-place-order",
       complete: true,
       decisions: [],
@@ -5439,6 +5442,7 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
     }, {
       key: "resolve_short_payment",
       title: "Resolve short payment",
+      story: "Order checkout",
       diagram_view_key: "seq-resolve-short",
       complete: true,
       decisions: [],
@@ -5616,38 +5620,46 @@ test("DDD diagram cards show full service, relationship, stream, pool, outside, 
   assert.ok(embeddedSeqHtml.includes('class="ui-diagram-expand"') && embeddedSeqHtml.includes('aria-label="Maximize diagram"'));
   assert.ok(embeddedSeqHtml.includes('data-diagram-presentation="sequence"'));
 
-  // 9. computeCenteredZoom pins oversized sequences to the top edge before manual pan while centering short sequences.
-  const tallSeq = mod.exports.computeCenteredZoom({
+  // 9. computeCenteredZoomLayout pins oversized sequences to the top edge before manual pan while centering short sequences.
+  const tallSeq = mod.exports.computeCenteredZoomLayout({
     box: { x: 20, y: 10, width: 700, height: 1800 },
     width: 1000,
     height: 600,
     curScale: 0.72,
     curTx: 136,
     curTy: 28.8,
+    curScrollLeft: 0,
+    curScrollTop: 0,
     factor: 1.25,
     hasPanned: false,
     sequence: true,
   });
-  assert.ok(tallSeq !== undefined, "tall sequence zoom returns a transform");
+  assert.ok(tallSeq !== undefined, "tall sequence zoom returns a layout");
   assert.equal(Math.round(tallSeq.scale * 100), 90);
+  assert.equal(tallSeq.scrollY, true, "oversized sequence activates vertical scroll");
+  assert.equal(tallSeq.scrollTop, 0, "oversized sequence starts pinned at top scroll position");
   const expectedTallTop = 36 - 10 * tallSeq.scale;
   assert.ok(Math.abs(tallSeq.ty - expectedTallTop) < 0.01,
     `oversized sequence must keep first row pinned at top padding (${expectedTallTop}), got ${tallSeq.ty}`);
   const expectedTallCenterX = 1000 / 2 - (20 + 700 / 2) * tallSeq.scale;
   assert.ok(Math.abs(tallSeq.tx - expectedTallCenterX) < 0.01, "oversized sequence remains horizontally centered");
 
-  const shortSeq = mod.exports.computeCenteredZoom({
+  const shortSeq = mod.exports.computeCenteredZoomLayout({
     box: { x: 20, y: 10, width: 500, height: 240 },
     width: 1000,
     height: 600,
     curScale: 1,
     curTx: 230,
     curTy: 170,
+    curScrollLeft: 0,
+    curScrollTop: 0,
     factor: 1.25,
     hasPanned: false,
     sequence: true,
   });
-  assert.ok(shortSeq !== undefined, "short sequence zoom returns a transform");
+  assert.ok(shortSeq !== undefined, "short sequence zoom returns a layout");
+  assert.equal(shortSeq.scrollY, false, "short sequence stays within frame height");
+  assert.equal(shortSeq.scrollTop, 0);
   const expectedShortCenterY = 600 / 2 - (10 + 240 / 2) * shortSeq.scale;
   assert.ok(Math.abs(shortSeq.ty - expectedShortCenterY) < 0.01,
     `short sequence must stay vertically centered (${expectedShortCenterY}), got ${shortSeq.ty}`);
@@ -6934,6 +6946,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const branchFlow = {
     key: "checkout",
     title: "Checkout order",
+    story: "Order checkout",
     complete: true,
     decisions: [],
     steps: [
@@ -7637,6 +7650,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     flows: [{
       key: "checkout",
       title: "Checkout order",
+      story: "Order checkout",
       description: "Processes a customer order.",
       steps: [{
         key: "step-1",
@@ -9650,7 +9664,10 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   const docMod = bundleModule("src/features/inspect/design-document.tsx");
   const modelJson = JSON.stringify({
     model: {
-      people: [{ id: "p1", name: "Member" }, { id: "p2", name: "Librarian" }],
+      people: [
+        { id: "p1", key: "library_member", name: "Library Member (VIP)" },
+        { id: "p2", name: "Librarian" },
+      ],
       softwareSystems: [{ id: "sys", containers: [{ id: "c1" }, { id: "c2" }] }],
     },
     views: {
@@ -9665,11 +9682,12 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     {
       key: "f1",
       title: "Search catalog",
+      story: "Catalog discovery",
       description: "Find available books by title.",
       complete: true,
       diagram_view_key: "single-svc",
       steps: [
-        { key: "s1", actor_key: "p1", kind: "trigger", summary: "Search catalog", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "s1", actor_key: "library_member", kind: "trigger", summary: "Search catalog", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
         { key: "s2", kind: "happens", summary: "See results", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
         { key: "b1", branch_label: "record_is_missing", kind: "happens", summary: "Show empty note", is_outcome: true, requires_confirmation: false, after: ["s1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
       ],
@@ -9680,6 +9698,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     {
       key: "f2",
       title: "Confirm pickup",
+      story: "Catalog discovery",
       complete: true,
       diagram_view_key: "multi-svc",
       steps: [
@@ -9696,7 +9715,8 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
   assert.equal(md.includes("diagrams/single-note.svg"), false, "single-node branch omits redundant sequence diagram");
   assert.ok(md.includes("diagrams/multi-svc.svg"), "multi-service flow retains sequence diagram");
   assert.equal(md.includes("record_is_missing"), false, "raw snake_case branch label is humanized in flows.md");
-  assert.ok(md.includes("### Record is missing"), "humanized branch heading appears in flows.md");
+  assert.ok(md.includes("## Search catalog") && md.includes("### Record is missing"),
+    "single-story flows.md keeps flat flow and humanized branch headings");
 
   // 3. DesignMarkdown omits redundant Open diagram links while preserving Walk this sequence on proposals.
   const mdViewMod = bundleModule("src/ui/design-markdown.tsx");
@@ -9711,8 +9731,8 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     model_json: modelJson,
     proposal_flow_keys: [],
     areas: [
-      { key: "a1", title: "Catalog search", container_key: "catalog", owned_state: [] },
-      { key: "a2", title: "Copy availability", container_key: "catalog", owned_state: [] },
+      { key: "a1", title: "Catalog search", story: "Catalog discovery", container_key: "catalog", owned_state: [] },
+      { key: "a2", title: "Copy availability", story: "Catalog discovery", container_key: "catalog", owned_state: [] },
     ],
     flows: flowsFixture,
     decisions: [
@@ -9726,7 +9746,18 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     changes: [],
     based_on: [],
     agreed_predecessors: [],
-    trace_ticks: [],
+    trace_ticks: [
+      {
+        flow_key: "f1",
+        tick: 1,
+        steps: [{ step_key: "s1", container_key: "catalog", c4_edge_keys: [] }],
+      },
+      {
+        flow_key: "f1",
+        tick: 2,
+        steps: [{ step_key: "s2", container_key: "catalog", c4_edge_keys: [] }],
+      },
+    ],
     services_views: [{ view_key: "services", title: "Services" }],
     system_context_views: [],
     pulse_streams: [],
@@ -9836,8 +9867,12 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     "FlowsView omits diagram box on single-service linear flow");
   assert.equal(flowsSingleHtml.split("Find available books by title.").length - 1, 1,
     "FlowsView renders flow description once without duplicating it inside FlowStepLane");
-  assert.ok(flowsSingleHtml.includes("Start · Member") && flowsSingleHtml.includes("Outcome"),
-    "FlowStepLane surfaces actor name and plain Start/Outcome labels instead of unexplained symbols");
+  assert.ok(flowsSingleHtml.includes("Start · Library Member (VIP)") && flowsSingleHtml.includes("Outcome"),
+    "FlowStepLane resolves person.key display name verbatim and surfaces plain Start/Outcome labels");
+  assert.equal(flowsSingleHtml.includes('class="fl-group-head"'), false,
+    "single-story FlowsView stays flat without Story headings");
+  assert.equal(flowsSingleHtml.includes('class="fl-story"'), false,
+    "single-story FlowsView omits Story eyebrow");
   assert.ok(flowsSingleHtml.includes("1 question"),
     "FlowsView rail highlights flows with unanswered proposal questions");
   assert.ok(flowsSingleHtml.includes("view=architecture&amp;diagram=services&amp;flow=f1"),
@@ -9862,10 +9897,128 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     onNavigate: () => {},
   }));
   assert.ok(archHighlightHtml.includes('class="arch-flow-banner"') && archHighlightHtml.includes("Search catalog"),
-    "Architecture tab highlights the flow passed via URL and offers Back to flow / Clear highlight");
+    "Architecture tab highlights a bound flow passed via URL and offers Back to flow / Clear highlight");
+  const archUnboundHtml = renderToStaticMarkup(React.createElement(inspectMod.InspectView, {
+    snapshot: baseSnapshot,
+    request: async () => ({ ok: false, status: 500 }),
+    onRefresh: () => {},
+    position: { kind: "architecture", viewKey: "services", flowKey: "f2" },
+    onNavigate: () => {},
+  }));
+  assert.equal(archUnboundHtml.includes('class="arch-flow-banner"'), false,
+    "Architecture tab omits highlight banner when the requested flow has no bound trace elements");
+  const proposalSnapshot = { ...baseSnapshot, subject_kind: "proposal", proposal_view_key: "proposal" };
+  const proposalOverviewDefaultHtml = renderToStaticMarkup(React.createElement(inspectMod.InspectView, {
+    snapshot: proposalSnapshot,
+    subject: { title: "Check", changeID: "chg-1", revision: "rev-1" },
+    request: async () => ({ ok: false, status: 500 }),
+    onRefresh: () => {},
+    position: { kind: "overview" },
+    onNavigate: () => {},
+  }));
+  assert.ok(proposalOverviewDefaultHtml.includes("view=architecture&amp;diagram=services&amp;flow=f1"),
+    "proposal Overview keeps flow 0 Architecture target consistent before clicking the rail");
 
-  // 5. ContractsView keeps distinct Areas intact and eliminates 3x target repetition under Clients it uses.
+  // 4b. Multi-Story designs group All flows and Design doc flows.md by Story and
+  //     qualify duplicate Area titles across different Stories in Contracts.
+  const multiStoryFlows = [
+    flowsFixture[0],
+    {
+      ...flowsFixture[1],
+      story: "Member loans",
+      steps: [
+        ...flowsFixture[1].steps,
+        { key: "mb1", branch_label: "record_is_missing", kind: "happens", summary: "Show missing pickup note", is_outcome: true, requires_confirmation: false, after: ["m1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+      ],
+      branches: [{ label: "record_is_missing", step_keys: ["mb1"] }],
+    },
+    {
+      key: "f3",
+      title: "Browse editions",
+      story: "Catalog discovery",
+      complete: true,
+      steps: [
+        { key: "e1", kind: "trigger", summary: "Open editions", is_outcome: false, requires_confirmation: false, after: [], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+        { key: "e2", kind: "happens", summary: "List editions", is_outcome: true, requires_confirmation: false, after: ["e1"], assumptions: [], calls: [], publishes: [], dispatches: [], processes: [] },
+      ],
+      branches: [],
+      examples: [],
+      decisions: [],
+    },
+  ];
+  const multiStorySnapshot = {
+    ...baseSnapshot,
+    areas: [
+      { key: "a1", title: "Catalog work", story: "Catalog discovery", container_key: "catalog", owned_state: [] },
+      { key: "a2", title: "Catalog work", story: "Member loans", container_key: "catalog", owned_state: [] },
+    ],
+    flows: multiStoryFlows,
+  };
+  const multiStoryMd = docMod.flowDocumentMarkdown(multiStoryFlows, modelJson);
+  assert.ok(multiStoryMd.includes("## Catalog discovery\n\n### Search catalog"),
+    "multi-story flows.md nests flows under Story h2 headings");
+  assert.ok(multiStoryMd.includes("#### Record is missing"),
+    "multi-story flows.md nests branches under h4 subheadings");
+  assert.ok(multiStoryMd.includes("## Member loans\n\n### Confirm pickup"),
+    "multi-story flows.md emits each enclosing Story section");
+  const multiDocHtml = renderToStaticMarkup(React.createElement(docMod.DesignDocument, {
+    snapshot: multiStorySnapshot,
+    position: { kind: "document", file: "docs/design/flows.md" },
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(multiDocHtml.includes('title="Search catalog · Record is missing"') &&
+    multiDocHtml.includes('title="Confirm pickup · Record is missing"'),
+    "duplicate h4 subheadings in DesignDocument outline carry their parent Flow context rather than Story title");
+  assert.ok(
+    multiDocHtml.includes('data-level="top"><a class="workspace-link" href="/views?view=document&amp;file=docs%2Fdesign%2Fflows.md&amp;section=catalog-discovery"') &&
+    multiDocHtml.includes('data-level="sub"><a class="workspace-link" href="/views?view=document&amp;file=docs%2Fdesign%2Fflows.md&amp;section=search-catalog"') &&
+    multiDocHtml.includes('data-level="detail"><a class="workspace-link" href="/views?view=document&amp;file=docs%2Fdesign%2Fflows.md&amp;section=record-is-missing"'),
+    "DesignDocument outline differentiates Story (top), Flow (sub), and Branch/Example (detail) levels",
+  );
+
+  const multiStoryFlowsHtml = renderToStaticMarkup(React.createElement(flowsMod.FlowsView, {
+    snapshot: multiStorySnapshot,
+    selectedFlowKey: "f1",
+    overviewViewKey: "services",
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(multiStoryFlowsHtml.includes('<h3 class="fl-group-head">Catalog discovery</h3>') &&
+    multiStoryFlowsHtml.includes('<h3 class="fl-group-head">Member loans</h3>'),
+    "multi-story FlowsView groups rail items under enclosing Story headings");
+  assert.ok(multiStoryFlowsHtml.includes('<p class="fl-story">Catalog discovery</p>'),
+    "multi-story FlowsView shows the enclosing Story eyebrow in the detail pane");
+  const searchRailIdx = multiStoryFlowsHtml.indexOf("Search catalog");
+  const browseRailIdx = multiStoryFlowsHtml.indexOf("Browse editions");
+  const confirmRailIdx = multiStoryFlowsHtml.indexOf("Confirm pickup");
+  assert.ok(searchRailIdx > 0 && browseRailIdx > searchRailIdx && confirmRailIdx > browseRailIdx,
+    "interleaved Stories group together in desktop rail order");
+  const pickerMarkup = multiStoryFlowsHtml.slice(multiStoryFlowsHtml.indexOf('class="fl-pick"'));
+  assert.ok(pickerMarkup.includes("Catalog discovery · Search catalog"),
+    "mobile picker prefixes Story names for multi-story designs");
+
+  // 5. ContractsView keeps distinct Areas intact, disambiguates same-title Areas across Stories,
+  //    leaves same-Story duplicate Area titles unqualified, and eliminates 3x target repetition under Clients it uses.
   const contractsMod = bundleModule("src/features/inspect/contracts-view.tsx");
+  assert.deepEqual(
+    contractsMod.formatServiceAreas(["a1", "a2"], baseSnapshot.areas),
+    ["Catalog search", "Copy availability"],
+    "formatServiceAreas leaves unique Area titles unqualified",
+  );
+  assert.deepEqual(
+    contractsMod.formatServiceAreas(["a1", "a2"], [
+      { key: "a1", title: "Catalog work", story: "Catalog discovery", container_key: "catalog", owned_state: [] },
+      { key: "a2", title: "Catalog work", story: "Catalog discovery", container_key: "catalog", owned_state: [] },
+    ]),
+    ["Catalog work", "Catalog work"],
+    "formatServiceAreas does not redundantly qualify duplicate Area titles within the same Story",
+  );
+  assert.deepEqual(
+    contractsMod.formatServiceAreas(["a1", "a2"], multiStorySnapshot.areas),
+    ["Catalog work (Catalog discovery)", "Catalog work (Member loans)"],
+    "formatServiceAreas qualifies duplicate Area titles with their enclosing Story name",
+  );
   const contractsHtml = renderToStaticMarkup(React.createElement(contractsMod.ContractsView, {
     snapshot: baseSnapshot,
     position: { kind: "contracts", serviceKey: "catalog" },
@@ -9873,6 +10026,14 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     onNavigate: () => {},
   }));
   assert.ok(contractsHtml.includes("Catalog search, Copy availability"), "ContractsView preserves distinct service Areas");
+  const contractsMultiHtml = renderToStaticMarkup(React.createElement(contractsMod.ContractsView, {
+    snapshot: multiStorySnapshot,
+    position: { kind: "contracts", serviceKey: "catalog" },
+    address: addr,
+    onNavigate: () => {},
+  }));
+  assert.ok(contractsMultiHtml.includes("Catalog work (Catalog discovery), Catalog work (Member loans)"),
+    "ContractsView disambiguates same-title Areas across different Stories");
   assert.equal(contractsHtml.includes("loans.status"), false, "Clients it uses omits repeated service prefix on operations");
   assert.equal(contractsHtml.includes("HTTP · <code>loans</code>"), false, "Clients it uses omits package name identical to target service");
   assert.ok(contractsHtml.includes("noticescli"), "Clients it uses keeps distinct package names");

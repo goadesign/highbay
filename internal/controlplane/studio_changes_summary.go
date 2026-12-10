@@ -141,9 +141,12 @@ func truncateStudioChangeSummary(s string) string {
 	return strings.TrimSpace(string(runes[:maxStudioChangeSummaryRunes-1])) + "…"
 }
 
-// summarizeStudioArea formats container placement, owned state, and description.
+// summarizeStudioArea formats enclosing Story, container placement, owned state, and description.
 func summarizeStudioArea(area *genhighbay.StudioArea) string {
 	var parts []string
+	if story := strings.TrimSpace(area.Story); story != "" {
+		parts = append(parts, "story: "+story)
+	}
 	if area.ContainerKey != nil && *area.ContainerKey != "" {
 		parts = append(parts, "in "+*area.ContainerKey)
 	}
@@ -156,7 +159,7 @@ func summarizeStudioArea(area *genhighbay.StudioArea) string {
 	return strings.Join(parts, " · ")
 }
 
-// summarizeStudioFlow formats step/branch structure and completion state.
+// summarizeStudioFlow formats enclosing Story, step/branch structure, and completion state.
 func summarizeStudioFlow(flow *genhighbay.StudioFlow) string {
 	stepKeys := make([]string, 0, len(flow.Steps))
 	for _, st := range flow.Steps {
@@ -165,6 +168,9 @@ func summarizeStudioFlow(flow *genhighbay.StudioFlow) string {
 		}
 	}
 	var parts []string
+	if story := strings.TrimSpace(flow.Story); story != "" {
+		parts = append(parts, "story: "+story)
+	}
 	if len(stepKeys) > 0 {
 		parts = append(parts, fmt.Sprintf("%d steps (%s)", len(stepKeys), strings.Join(stepKeys, " -> ")))
 	} else {

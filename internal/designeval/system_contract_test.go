@@ -132,6 +132,7 @@ func TestAffectedServicesHandlesUnboundContainersDocsAndExamples(t *testing.T) {
 		return &genhighbay.StudioFlow{
 			Key:      "mitigate",
 			Title:    "Mitigate",
+			Story:    "Incident response",
 			Complete: true,
 			Steps: []*genhighbay.StudioFlowStep{
 				{

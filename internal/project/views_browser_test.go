@@ -517,7 +517,7 @@ func addDiagramToBrowserSnapshot(t *testing.T, vp *viewsProject) {
 	  "decision_docs":{},"service_docs":{},"source_files":{},"refs":[]
 	}`
 	const flows = `[{
-	  "key":"check-order","title":"Check an order","complete":true,"diagram_view_key":"order-check","decisions":[],
+	  "key":"check-order","title":"Check an order","story":"Order tracking","complete":true,"diagram_view_key":"order-check","decisions":[],
 	  "steps":[
 	    {"key":"check","kind":"happens","summary":"Check available stock.","is_outcome":true,"requires_confirmation":false,
 	     "after":[],"assumptions":[],"calls":[],"dispatches":[],"processes":[],"publishes":[]},

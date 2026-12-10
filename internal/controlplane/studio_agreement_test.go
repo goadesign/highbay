@@ -26,6 +26,7 @@ func TestStudioSpecificationChangeNeedsExistingFinishedFlow(t *testing.T) {
 	baseline := baseStudioSystemEval()
 	baseline.Flows = []*genhighbay.StudioFlow{{
 		Key:      "intake_ping",
+		Story:    "Incident response",
 		Complete: true,
 		Steps: []*genhighbay.StudioFlowStep{{
 			Key:     "ping_arrives",
@@ -75,6 +76,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		&genhighbay.StudioFlow{
 			Key:      "intake_health_ping",
 			Title:    "Intake health check flow",
+			Story:    "Incident response",
 			Complete: true,
 			Steps: []*genhighbay.StudioFlowStep{
 				{
@@ -89,6 +91,7 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 		&genhighbay.StudioFlow{
 			Key:      escalateKey,
 			Title:    "Draft secondary escalation",
+			Story:    "Incident response",
 			Complete: false,
 			Steps:    []*genhighbay.StudioFlowStep{{Key: "draft_step", Kind: "trigger", Summary: "Draft"}},
 		},
@@ -498,6 +501,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 			{
 				Key:          areaIngest,
 				Title:        "Alert Ingestion",
+				Story:        "Incident response",
 				Description:  &descIngest,
 				ContainerKey: &intakeKey,
 				OwnedState:   []string{"incidents"},
@@ -505,6 +509,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 			{
 				Key:          areaMitigate,
 				Title:        "Autonomous Mitigation",
+				Story:        "Incident response",
 				Description:  &descMitigate,
 				ContainerKey: &commanderKey,
 				OwnedState:   []string{"mitigation_runs"},
@@ -514,6 +519,7 @@ func baseStudioSystemEval() *designeval.SystemEvaluation {
 			{
 				Key:         "auto_triage_and_rollback",
 				Title:       "Correlate alert spike and gate rollback",
+				Story:       "Incident response",
 				Description: &flowDesc,
 				Complete:    true,
 				Steps: []*genhighbay.StudioFlowStep{
@@ -685,7 +691,7 @@ func TestStudioAgreementBlocksIncompleteC4Notation(t *testing.T) {
 		systemEval: &designeval.SystemEvaluation{
 			Outcome:          designeval.OutcomeSucceededWithDiagnostics,
 			ServiceContracts: []*genhighbay.StudioServiceContract{{ServiceKey: "catalog"}},
-			Flows:            []*genhighbay.StudioFlow{{Key: "find_an_edition", Complete: true}},
+			Flows:            []*genhighbay.StudioFlow{{Key: "find_an_edition", Story: "Catalog discovery", Complete: true}},
 			Diagnostics: []*genhighbay.StudioDesignDiagnostic{{
 				Code: "incomplete_c4_notation", TargetKey: &key, Message: message,
 			}},
