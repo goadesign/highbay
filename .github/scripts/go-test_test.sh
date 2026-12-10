@@ -100,9 +100,11 @@ cmp "$scratch/expected" "$WRAPPER_TEST_CALLS"
 # Dedicated compiler selections preserve each package's instrumentation and
 # keep the complementary roots out of the dynamic other-package batch.
 compiler_tests='^Test(CheckJudgesTheWorkingCopy|EvaluationAndGenerationUseTheExplicitParent)$'
+generated_services='^Test(GenerateC4HTTPClient|GeneratedC4Evaluator|IncidentsV2SeedEvaluatesEndToEnd)$'
 : > "$WRAPPER_TEST_CALLS"
 bash "$fixture/.github/scripts/test-root.sh" compiler-first
 bash "$fixture/.github/scripts/test-root.sh" testwriter-remaining
+bash "$fixture/.github/scripts/test-root.sh" designeval-services
 bash "$fixture/.github/scripts/test-root.sh" designeval
 {
   printf '%s\0' test -vet=all -count=1 -timeout 20m -json -run "$compiler_tests" -skip '' \
@@ -114,7 +116,10 @@ bash "$fixture/.github/scripts/test-root.sh" designeval
   printf '%s\0' test -vet=all -count=1 -timeout 20m -json -run . -skip "$compiler_tests" \
     github.com/goadesign/highbay/internal/testwriter
   printf '\n'
-  printf '%s\0' test -race -vet=all -count=1 -timeout 20m -json -run . -skip "$compiler_tests" \
+  printf '%s\0' test -race -vet=all -count=1 -timeout 20m -json -run "$generated_services" -skip "$compiler_tests" \
+    github.com/goadesign/highbay/internal/designeval
+  printf '\n'
+  printf '%s\0' test -race -vet=all -count=1 -timeout 20m -json -run . -skip "$compiler_tests|$generated_services" \
     github.com/goadesign/highbay/internal/designeval
   printf '\n'
 } > "$scratch/expected"

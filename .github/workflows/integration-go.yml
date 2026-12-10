@@ -1,0 +1,119 @@
+# Provision the native tools and run one tagged or extended Go test selection.
+name: Go integration suite
+
+on:
+  workflow_call:
+    inputs:
+      cold:
+        type: boolean
+      runner:
+        type: string
+        required: true
+      module:
+        type: string
+        default: .
+      packages:
+        type: string
+        required: true
+      tests:
+        type: string
+        required: true
+      tags:
+        type: string
+      test-timeout:
+        type: string
+        required: true
+      job-timeout:
+        type: number
+        required: true
+      race:
+        type: boolean
+        default: true
+      docker:
+        type: boolean
+      temporal:
+        type: boolean
+      redis:
+        type: boolean
+      protobuf-tools:
+        type: boolean
+
+permissions:
+  contents: read
+
+env:
+  CI: "true"
+  TEMPORAL_CLI_VERSION: 1.7.2
+  TEMPORAL_CLI_SHA256: 561ac68bdb6c16c8e8cbbd49f12578218ff1776007c3f3ae0d0196c8c9a73e79
+  TEMPORAL_CLI_LINUX_AMD64_SHA256: e2f548af84e820b7d71f25fc6461a4e6a1ab7cdb6a80fde3c375641b0772375b
+
+jobs:
+  test:
+    name: Run suite
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: ${{ inputs.job-timeout }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.module }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        id: go
+        with:
+          go-version-file: ${{ inputs.module }}/go.mod
+          cache: false
+      - uses: ./.github/actions/go-cache
+        with:
+          go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
+      - name: Check the Docker engine
+        if: inputs.docker
+        run: docker version </dev/null
+      - name: Install the Temporal CLI
+        if: inputs.temporal
+        run: |
+          exec </dev/null
+          if [ "$RUNNER_OS" = Linux ]; then
+            archive="temporal_cli_${TEMPORAL_CLI_VERSION}_linux_amd64.tar.gz"
+            sha256="$TEMPORAL_CLI_LINUX_AMD64_SHA256"
+          else
+            archive="temporal_cli_${TEMPORAL_CLI_VERSION}_darwin_arm64.tar.gz"
+            sha256="$TEMPORAL_CLI_SHA256"
+          fi
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/$archive"
+          echo "$sha256  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/bin"
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/bin" temporal
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Install Redis
+        if: inputs.redis
+        run: |
+          exec </dev/null
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y redis-server
+          else
+            brew list --versions redis || brew install redis
+          fi
+          command -v redis-server
+      - name: Run the selected tests
+        env:
+          TEST_PACKAGES: ${{ inputs.packages }}
+          TEST_PATTERN: ${{ inputs.tests }}
+          TEST_TAGS: ${{ inputs.tags }}
+          TEST_TIMEOUT: ${{ inputs.test-timeout }}
+          TEST_RACE: ${{ inputs.race }}
+          HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS: ${{ inputs.protobuf-tools && '1' || '0' }}
+        run: |
+          args=(-count=1 -timeout "$TEST_TIMEOUT" -json -run "$TEST_PATTERN")
+          if [ "$TEST_RACE" = true ]; then
+            args+=(-race)
+          fi
+          if [ -n "$TEST_TAGS" ]; then
+            args+=(-tags "$TEST_TAGS")
+          fi
+          read -r -a packages <<< "$TEST_PACKAGES"
+          go test "${args[@]}" "${packages[@]}" </dev/null \
+            | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"

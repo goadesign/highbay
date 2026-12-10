@@ -67,11 +67,8 @@ type (
 		afterCopyIndex func() error
 		// beforeSwitch runs after any leftover commit on the earlier build
 		// branch and immediately before git switch -c creates the new build's
-		// branch.
-		beforeSwitch func() error
-		// writeTimeout overrides copyWriteTimeout when positive so tests can
-		// exercise timeout-killed copy-changing git commands.
-		writeTimeout time.Duration
+		// branch. It can interrupt the join's write context.
+		beforeSwitch func(context.CancelFunc) error
 	}
 
 	// treeEntry is the destination mode and object ID of one path in git
@@ -256,11 +253,7 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 		facts.Step = indexLockStep(role, facts.IndexLock)
 		return Refused, facts, nil
 	}
-	timeout := copyWriteTimeout
-	if hooks.writeTimeout > 0 {
-		timeout = hooks.writeTimeout
-	}
-	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), timeout)
+	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()
 	if onEarlier {
 		stopped, err := w.recoverStoppedSwitch(writeCtx, baseCommit)
@@ -279,7 +272,7 @@ func (w WorkingCopy) join(ctx context.Context, role Role, n int, base, changeID 
 		}
 	}
 	if hooks.beforeSwitch != nil {
-		if err := hooks.beforeSwitch(); err != nil {
+		if err := hooks.beforeSwitch(cancel); err != nil {
 			return 0, CopyFacts{}, err
 		}
 	}
