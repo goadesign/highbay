@@ -353,7 +353,7 @@ func (o *teamObservation) observeRole(
 		// agent as recently active for minutes after it is gone.
 		state.State = "ended"
 		endedManaged = workerRole(role.Role) && len(terminals) == 1 &&
-			terminals[0].State == hc.StateFinished && terminals[0].Labels[labelManaged] == "true"
+			endedManagedTerminal(terminals[0].Terminal, role.Handle)
 		for _, terminal := range terminals {
 			if terminalProgramFailed(terminal.Terminal) {
 				state.State = "error"
