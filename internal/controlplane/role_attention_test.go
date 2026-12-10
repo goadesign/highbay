@@ -222,7 +222,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}
 	})
 
-	t.Run("architect silent surfaces only when architect owes work", func(t *testing.T) {
+	t.Run("architect generic attention surfaces only for owed work", func(t *testing.T) {
 		t.Parallel()
 		role := &genhighbay.TeamRoleState{
 			Role: "guide", Handle: "guide-1", HasTerminal: true, TerminalManaged: true,
@@ -233,26 +233,46 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		}}
 		cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: owner, Service: fixture}})
 
-		// Idle Architect with no pending brief or design work stays quiet everywhere.
-		wsIdle, err := cp.GetWorkspace(userCtx)
+		cases := []struct {
+			state, attention, kind, status string
+		}{
+			{"needs_you", "silent", "silent", "The Architect needs your attention."},
+			{"needs_you", "unknown", "unknown", "The Architect needs your attention."},
+			{"error", "none", "error", "The Architect session failed."},
+		}
+		for _, tc := range cases {
+			role.State, role.Attention = tc.state, tc.attention
+			ws, err := cp.GetWorkspace(userCtx)
+			require.NoError(t, err)
+			assert.Empty(t, ws.Waiting, tc.kind)
+			status, err := cp.ProjectStatus(t.Context())
+			require.NoError(t, err)
+			assert.Empty(t, status.Attention, tc.kind)
+		}
+		// An explicit interaction still needs attention without a design assignment.
+		role.State, role.Attention = "needs_you", "auth"
+		ws, err := cp.GetWorkspace(userCtx)
 		require.NoError(t, err)
-		assert.Empty(t, wsIdle.Waiting)
-		statusIdle, err := cp.ProjectStatus(t.Context())
-		require.NoError(t, err)
-		assert.Empty(t, statusIdle.Attention)
-
-		// Saving a brief handed to the Architect makes silent surface in both endpoints.
-		saveBriefFixture(t, cp, owner, "refunds", "Cap daily refunds")
-		wsOwed, err := cp.GetWorkspace(userCtx)
-		require.NoError(t, err)
-		require.Len(t, wsOwed.Waiting, 1)
-		req, ok := wsOwed.Waiting[0].Request.AsAgent()
+		require.Len(t, ws.Waiting, 1)
+		request, ok := ws.Waiting[0].Request.AsAgent()
 		require.True(t, ok)
-		assert.Equal(t, "silent", req.Kind)
-		assert.Equal(t, "guide-1", req.Handle)
-		statusOwed, err := cp.ProjectStatus(t.Context())
-		require.NoError(t, err)
-		assert.Equal(t, "The Architect needs your attention.", statusOwed.Attention)
+		assert.Equal(t, "auth", request.Kind)
+
+		// The same generic observations matter after the Architect owes a brief.
+		saveBriefFixture(t, cp, owner, "refunds", "Cap daily refunds")
+		for _, tc := range cases {
+			role.State, role.Attention = tc.state, tc.attention
+			ws, err := cp.GetWorkspace(userCtx)
+			require.NoError(t, err)
+			require.Len(t, ws.Waiting, 1)
+			request, ok := ws.Waiting[0].Request.AsAgent()
+			require.True(t, ok)
+			assert.Equal(t, tc.kind, request.Kind)
+			assert.Equal(t, role.Handle, request.Handle)
+			status, err := cp.ProjectStatus(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, tc.status, status.Attention)
+		}
 	})
 
 	t.Run("skeptic silent surfaces for unread and nothing_owed assignments", func(t *testing.T) {

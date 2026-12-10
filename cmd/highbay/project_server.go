@@ -784,6 +784,8 @@ func managementCall(
 				return nil, fmt.Errorf("project management operation is not permitted (HTTP %d); try again", doer.lastStatus)
 			case "unprocessable":
 				return nil, fmt.Errorf("project management request could not be applied (HTTP %d)", doer.lastStatus)
+			case "architect_active":
+				return nil, errors.New("The Architect is already running in Highbay. Continue with it in Project channel.")
 			case "conflict":
 				return nil, fmt.Errorf("the project server did not install the update (HTTP %d): another update is in progress, "+
 					"this installation cannot update itself, or a newer version is already installed; "+

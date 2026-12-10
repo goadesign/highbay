@@ -16511,6 +16511,34 @@ func unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(v *Unver
 	return res
 }
 
+// unmarshalMergedChangeResponseBodyToHighbayMergedChange builds a value of
+// type *highbay.MergedChange from a value of type *MergedChangeResponseBody.
+func unmarshalMergedChangeResponseBodyToHighbayMergedChange(v *MergedChangeResponseBody) *highbay.MergedChange {
+	res := &highbay.MergedChange{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		Summary:         *v.Summary,
+		TargetID:        highbay.BuildTargetID(*v.TargetID),
+		RunID:           *v.RunID,
+	}
+	if v.Landing != nil {
+		res.Landing = unmarshalBranchCommitResponseBodyToHighbayBranchCommit(v.Landing)
+	}
+
+	return res
+}
+
+// unmarshalBranchCommitResponseBodyToHighbayBranchCommit builds a value of
+// type *highbay.BranchCommit from a value of type *BranchCommitResponseBody.
+func unmarshalBranchCommitResponseBodyToHighbayBranchCommit(v *BranchCommitResponseBody) *highbay.BranchCommit {
+	res := &highbay.BranchCommit{
+		Branch:     *v.Branch,
+		HeadCommit: *v.HeadCommit,
+	}
+
+	return res
+}
+
 // unmarshalProposedRevisionResponseBodyToHighbayProposedRevision builds a
 // value of type *highbay.ProposedRevision from a value of type
 // *ProposedRevisionResponseBody.
@@ -18386,33 +18414,6 @@ func unmarshalBuildTargetResponseBodyToHighbayBuildTarget(v *BuildTargetResponse
 	return res
 }
 
-// unmarshalMergedChangeResponseBodyToHighbayMergedChange builds a value of
-// type *highbay.MergedChange from a value of type *MergedChangeResponseBody.
-func unmarshalMergedChangeResponseBodyToHighbayMergedChange(v *MergedChangeResponseBody) *highbay.MergedChange {
-	res := &highbay.MergedChange{
-		ChangeID: *v.ChangeID,
-		Summary:  *v.Summary,
-		TargetID: highbay.BuildTargetID(*v.TargetID),
-		RunID:    *v.RunID,
-	}
-	if v.Landing != nil {
-		res.Landing = unmarshalBranchCommitResponseBodyToHighbayBranchCommit(v.Landing)
-	}
-
-	return res
-}
-
-// unmarshalBranchCommitResponseBodyToHighbayBranchCommit builds a value of
-// type *highbay.BranchCommit from a value of type *BranchCommitResponseBody.
-func unmarshalBranchCommitResponseBodyToHighbayBranchCommit(v *BranchCommitResponseBody) *highbay.BranchCommit {
-	res := &highbay.BranchCommit{
-		Branch:     *v.Branch,
-		HeadCommit: *v.HeadCommit,
-	}
-
-	return res
-}
-
 // unmarshalWorkspaceAttentionResponseBodyToHighbayWorkspaceAttention builds a
 // value of type *highbay.WorkspaceAttention from a value of type
 // *WorkspaceAttentionResponseBody.
@@ -19121,6 +19122,9 @@ func unmarshalChangeSummaryResponseBodyToHighbayChangeSummary(v *ChangeSummaryRe
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v.LatestVerification)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(v.LastMerge)
 	}
 
 	return res

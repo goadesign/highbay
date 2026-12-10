@@ -444,7 +444,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			case "verify-repair-recovery":
 				require.NotNil(t, sc.ValidateAction)
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")
-				assert.Len(t, sc.DesignTabs, 5, "must visit failed_result, validate_try, validate_evidence, project_home, and project_current_design")
+				require.Len(t, sc.DesignTabs, 7, "the real merge journey also reopens the saved result and Models")
+				uxMilestone(t, sc, "merged-new-brief")
 				ended := uxMilestone(t, sc, "builder-ended")
 				_, hasNeedsYouEnded := ended.Metrics.Anchors["needs_you"]
 				assert.False(t, hasNeedsYouEnded, "Needs you must stay hidden while the Loans Builder has no active assignment")

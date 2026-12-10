@@ -561,9 +561,45 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "t2", reopened.Record.Agents[handle].Terminal)
 
-	// Attaching an interactive guide clears the managed guide terminal on disk.
-	_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	// A detached editor cannot claim the running managed Architect's role.
+	credential, err := reopened.AgentCredential(handle)
 	require.NoError(t, err)
+	other, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{Client: new("codex")})
+	require.ErrorContains(t, err, "The Architect is already running")
+	assert.Equal(t, "architect_active", errorName(err))
+	assert.Nil(t, other)
+	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, managedID, reopened.Record.Agents[handle].Terminal)
+	afterRefusal, err := reopened.AgentCredential(handle)
+	require.NoError(t, err)
+	assert.True(t, afterRefusal == credential, "the active Architect keeps its credential")
+	managed, present := fakes.core.record(managedID)
+	require.True(t, present)
+	assert.Equal(t, hc.StateLive, managed.State)
+	assert.NotContains(t, fakes.core.kills, managedID)
+
+	// Failed inspection leaves the same binding. The editor can attach after
+	// Core is reachable again and confirms the terminal is gone.
+	fakes.core.mu.Lock()
+	fakes.core.callErr = hc.ErrClosed
+	fakes.core.mu.Unlock()
+	other, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	require.Error(t, err)
+	assert.Equal(t, "team_unavailable", errorName(err))
+	assert.Nil(t, other)
+	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, managedID, reopened.Record.Agents[handle].Terminal)
+	fakes.core.mu.Lock()
+	fakes.core.callErr = nil
+	delete(fakes.core.terminals, managedID)
+	fakes.core.mu.Unlock()
+
+	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	require.NoError(t, err)
+	assert.Equal(t, handle, attached.Handle)
+	assert.False(t, attached.HasTerminal)
 	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory}, server.state.Record.Agents[handle])
 
 	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)

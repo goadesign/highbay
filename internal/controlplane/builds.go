@@ -85,8 +85,8 @@ const (
 	testsNotJudged = "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."
 )
 
-// GetBuild returns the owner's change's usable build, or not_started when no
-// build serves the current test source, and whether it is for the revision in force.
+// GetBuild returns the owner's change's usable build or the landed result for
+// its current agreed revision. It returns not_started when neither applies.
 // It fails for an unknown change (not_found) or another owner's change
 // (forbidden) and changes nothing.
 func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPayload) (*genhighbay.ChangeBuild, error) {
@@ -96,11 +96,10 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	}
 	c.mu.RLock()
 	record, err := c.ownedCard(principal, p.ChangeID)
-	var saved buildFile
-	var found bool
+	var state projectBuilds
 	var provenance madeFromRecord
 	if err == nil {
-		saved, found, err = c.cards.loadOpenBuild()
+		state, err = c.cards.loadProjectBuilds()
 	}
 	if err == nil {
 		provenance, _, err = c.cards.loadMadeFrom()
@@ -109,11 +108,24 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 	if err != nil {
 		return nil, err
 	}
+	var saved buildFile
+	found := state.Current != nil
+	if found {
+		saved = *state.Current
+	}
 	result, runs, err := c.changeBuild(ctx, record, saved, found, draftedBeforeDrop(record, provenance))
 	if err != nil {
 		return nil, err
 	}
-	if build, started := result.Build.AsStarted(); started && saved.newestAcceptedTarget() != nil {
+	if _, notStarted := result.Build.AsNotStarted(); notStarted {
+		landing, err := c.changeMerge(ctx, record, state, found && !buildDropped(provenance, saved))
+		if err != nil {
+			return nil, err
+		}
+		if landing != nil && landing.RequestRevision == record.agreedRevision() {
+			result.Build = genhighbay.NewChangeBuildStateMerged(landing)
+		}
+	} else if build, started := result.Build.AsStarted(); started && saved.newestAcceptedTarget() != nil {
 		observed, err := c.team.Service.ReadWorkspaceTeam(ctx)
 		if err != nil {
 			return nil, err

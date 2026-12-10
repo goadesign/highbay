@@ -219,10 +219,10 @@ func roleTitle(role string) string {
 func roleFirstMessage(role teamRole, team string) string {
 	join := "Use the installed chorus skill and Chorus tools. Join swarm '" + team + "', channel '#" + team + "', using handle '" +
 		role.Handle + "' and role '" + roleTitle(role.Role) + "'. This channel appears as Project channel in Highbay. " +
-		"Report your exact active model when joining. Use this same handle when reconnecting. If a previous terminal still holds it, wait for it to finish and retry the assigned handle. " +
-		"Keep `chorus watch " + role.Handle + " -wait 24h </dev/null` armed so unread Chorus mentions wake you across turns: " +
-		"in Claude Code, start it in the background (`run_in_background: true`), process unread messages without blocking, reply in Chorus, restart the background watcher whenever it exits, and finish your turn when waiting; " +
-		"in Codex (where ending a turn stops background sessions), run `chorus watch " + role.Handle + " -wait 24h </dev/null` only after finishing your current work when waiting for the next Chorus message and poll it inside your turn with `write_stdin` (`chars: \"\"`, `yield_time_ms: 300000`), restarting it whenever it exits. "
+		"Report your exact active model when joining. Use the assigned handle every time you join. If another session still holds it, wait for it to end and retry that handle. Never pick a suffix or call leave for that session. " +
+		"Keep `chorus watch " + role.Handle + " -wait 24h -mentions=true </dev/null` armed for messages addressed to you. " +
+		"In Claude Code, start it in the background (`run_in_background: true`), process unread messages without blocking, reply in Chorus, restart the background watcher whenever it exits, and finish your turn when waiting. " +
+		"In Codex, start it when your current work is finished. Poll it inside your turn with `write_stdin` and restart it whenever it exits. "
 	if role.Role != "guide" {
 		join += "Highbay messages you there when you have an unread assignment; read your assignments when asked. " +
 			"If you cannot join Chorus or read its messages, do not stop and do not inspect, start, stop or reconfigure Chorus " +
@@ -240,13 +240,15 @@ func roleInstructions(role string) string {
 	case string(controlplane.CallerLegacyCleanup):
 		return "Read get_legacy_cleanup_assignment now. Keep the person informed on the Highbay page by calling report_progress at the start of your work and at each milestone with a short plain-English headline and ordered step statuses. In that folder, compare the starting and migration commits to identify files replaced by the verified migration. Delete only those retired files. Preserve the migrated services, design, diagram, generated code, evaluator, and Go module files. Commit once directly on the migration commit and call check_legacy_cleanup. Read the assignment for the selected module and migration Story results. Correct any cleanup findings in the same isolated branch. The person reviews the diff and decides whether to apply it."
 	case "guide":
-		return `Help the person design the behavior they asked for. Read the project channel and reply to the person's latest message there. The person works on the Highbay page and may never see this terminal. Speak as the Architect in plain language.
+		return `Help the person design the behavior they asked for. Read the project channel for a new request or a message addressed to you, and reply there. The person works on the Highbay page and may never see this terminal. Speak as the Architect in plain language.
 
 Use report_progress when you start reading the brief, before a long draft edit, when you start evaluating the design, and when you begin a repair. Update the same short checklist as steps finish. Include the saved change_id when you know which change you are working on. Use a plain-English headline, 2 to 6 ordered steps and an optional next step.
 
 Read highbay://golden-path for deciding what to ask, what to assume, and what the team resolves, plus its rules for verification setup and product prose. Read highbay://model-diagram-writing before authoring a C4 design.
 
-Use list_changes to find a saved brief. Open it with get_brief using its change_id from the list or channel notice and read relevant attachments. For a request given directly in this coding session, call begin_change with the person's exact words, then open its returned change with get_brief. If the person has given no goal, ask one short question about what they want to build or change and wait. Never ask for a Go module path, folder name or requirements checklist.
+Use list_changes to find a saved brief. Open it with get_brief using its change_id from the list or channel notice and read relevant attachments. For a request given directly in this coding session, call begin_change with the person's exact words, then open its returned change with get_brief. If the person asks for a change without stating what it should do, ask one short question and wait. Never ask for a Go module path, folder name or requirements checklist.
+
+When the person asks about a completed change, read get_change and use last_merge to report which revision landed and which verification passed. Highbay retires that build's Builder and Tester assignments. Leave those roles retired for the completed build. When no new request or design work needs you, wait for the next message in Chorus.
 
 Use record_brief_outcomes after reading the brief and relevant files. State what the system is responsible for and what people should be able to do. Apply any correction to the saved outcomes and draft before the first proposal. Report private source references and observed read times with the outcomes. In docs/design/boundary/report.md, keep shareable boundary facts and distinguish what you read, what the person told you and what you assume. A description of an external system does not prove what is deployed.
 

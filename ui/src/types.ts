@@ -230,7 +230,7 @@ export interface BuilderVerificationReport {
 }
 
 export interface ChangeBuild {
-  build: ({ "state": "not_started" } | { "answers": ConfirmedAnswer[]; "base_generation"?: number; "builder": BuilderProgress; "coverage_statements": TestCoverageStatement[]; "early_agreement_review"?: EarlyAgreementReview; "examples": AcceptanceExample[]; "in_force": boolean; "request_revision": string; "required_test_count": number; "required_tests": RequiredTest[]; "slices"?: BuilderSliceProgress[]; "started_at": string; "state": "started"; "taking": ({ "state": "building" } | { "base_in_branch": boolean; "candidate_branch": string; "candidate_commit": string; "run_id": string; "state": "passed"; "tests": ({ "source": "evaluator" } | { "branch": string; "commit": string; "source": "written_tests" }) } | { "run_id": string; "state": "merged"; "target_id": string } | { "kept_branches": string[]; "state": "dropped" }); "target_progress"?: BuildTargetProgress; "test_writer": TestWriterProgress });
+  build: ({ "state": "not_started" } | { "answers": ConfirmedAnswer[]; "base_generation"?: number; "builder": BuilderProgress; "coverage_statements": TestCoverageStatement[]; "early_agreement_review"?: EarlyAgreementReview; "examples": AcceptanceExample[]; "in_force": boolean; "request_revision": string; "required_test_count": number; "required_tests": RequiredTest[]; "slices"?: BuilderSliceProgress[]; "started_at": string; "state": "started"; "taking": ({ "state": "building" } | { "base_in_branch": boolean; "candidate_branch": string; "candidate_commit": string; "run_id": string; "state": "passed"; "tests": ({ "source": "evaluator" } | { "branch": string; "commit": string; "source": "written_tests" }) } | { "run_id": string; "state": "merged"; "target_id": string } | { "kept_branches": string[]; "state": "dropped" }); "target_progress"?: BuildTargetProgress; "test_writer": TestWriterProgress } | { "change_id": string; "landing"?: BranchCommit; "request_revision": string; "run_id": string; "state": "merged"; "summary": string; "target_id": string });
   change_id: string;
   drafted_before_drop: boolean;
 }
@@ -246,6 +246,8 @@ export interface ChangeCard {
   draft_answers?: Record<string, string>;
   early_agreement_review?: EarlyAgreementReview;
   examples: AcceptanceExample[];
+  landed_approval?: PromotionApproval;
+  last_merge?: MergedChange;
   pending_answers?: Record<string, string>;
   preserved_behaviors: string[];
   prompt: string;
@@ -513,6 +515,7 @@ export interface MergedBranch {
 export interface MergedChange {
   change_id: string;
   landing?: BranchCommit;
+  request_revision: string;
   run_id: string;
   summary: string;
   target_id: string;
@@ -4031,6 +4034,44 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               }
             },
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "change_id",
+              "request_revision",
+              "summary",
+              "target_id",
+              "run_id",
+              "state"
+            ],
+            "properties": {
+              "change_id": {
+                "type": "string"
+              },
+              "landing": {
+                "$ref": "#/$defs/BranchCommit"
+              },
+              "request_revision": {
+                "type": "string"
+              },
+              "run_id": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string",
+                "enum": [
+                  "merged"
+                ]
+              },
+              "summary": {
+                "type": "string"
+              },
+              "target_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
           }
         ]
       },
@@ -4100,6 +4141,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/AcceptanceExample"
         }
+      },
+      "landed_approval": {
+        "$ref": "#/$defs/PromotionApproval"
+      },
+      "last_merge": {
+        "$ref": "#/$defs/MergedChange"
       },
       "pending_answers": {
         "type": "object",
@@ -5677,6 +5724,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "change_id",
+      "request_revision",
       "summary",
       "target_id",
       "run_id"
@@ -5687,6 +5735,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "landing": {
         "$ref": "#/$defs/BranchCommit"
+      },
+      "request_revision": {
+        "type": "string"
       },
       "run_id": {
         "type": "string"

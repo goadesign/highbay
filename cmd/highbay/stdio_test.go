@@ -27,7 +27,6 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genprojecthttp "github.com/goadesign/highbay/gen/http/project/server"
-	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
@@ -488,6 +487,19 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	require.NotNil(t, reply.Error)
 	assert.Contains(t, reply.Error.Message, "this project has no registered test_writer")
 	assert.Nil(t, worker.currentRelay())
+
+	// A second editor sees the management conflict instead of receiving the
+	// credential of a running managed Architect.
+	_, err = management.StartAgents(t.Context(), map[string]*genhighbay.RoleAgentChoice{
+		"guide": {Client: "codex", Program: "/fixture/codex"},
+	})
+	require.NoError(t, err)
+	second, err := newStdioSession(runtime, workspace, "", io.Discard)
+	require.NoError(t, err)
+	reply = runStdioFrames(t, second, stdioCall(7, "list_changes"))["7"]
+	require.NotNil(t, reply.Error)
+	assert.Contains(t, reply.Error.Message, "Continue with it in Project channel.")
+	assert.Nil(t, second.currentRelay())
 }
 
 func TestStdioWorkerRootMatchesItsRegisteredWorktree(t *testing.T) {
@@ -1227,11 +1239,11 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		})
 	}
 
-	// Once an interactive AttachGuide clears the managed guide terminal, a
-	// managed-guide bind attempt for the retired terminal is refused cleanly.
-	_, err = projectClient(state).AttachGuide(t.Context(), &genproject.AttachGuidePayload{})
-	require.NoError(t, err)
-	assert.False(t, managedGuideRegistered(t.Context(), runtime, workspace, "t1"), "interactive AttachGuide must clear managed guide terminal")
+	// Restart retires the previous managed terminal. Its old MCP process
+	// cannot bind as the Architect once the replacement is registered.
+	require.NoError(t, management.RestartRole(t.Context(), "guide", nil))
+	assert.False(t, managedGuideRegistered(t.Context(), runtime, workspace, "t1"))
+	assert.True(t, managedGuideRegistered(t.Context(), runtime, workspace, "t2"))
 	_, err = bindStdioManagedGuide(t.Context(), runtime, workspace, "t1")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no longer registered")

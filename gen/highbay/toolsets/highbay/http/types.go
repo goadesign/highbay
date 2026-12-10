@@ -92,6 +92,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -339,6 +347,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -445,6 +461,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -598,8 +622,9 @@ type (
 		// revision or saved record of its draft. add_to_build rechecks concurrent
 		// changes.
 		DraftedBeforeDrop *bool `json:"drafted_before_drop"`
-		// not_started when the change has no usable build for the current test source;
-		// start a new build on the views page. Otherwise started with the usable build.
+		// started carries the usable open build. merged names the landed result for
+		// the current agreed revision after the build closes or when another change
+		// anchored that build. not_started means neither applies.
 		Build *ChangeBuildState `json:"build"`
 	}
 	// GetBuilderAssignmentPayloadTransport is the internal JSON transport type for GetBuilderAssignmentPayload.
@@ -726,6 +751,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -1375,6 +1408,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -1787,6 +1828,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApprovalTransport `json:"landed_approval,omitempty"`
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -2163,6 +2212,16 @@ type (
 		State *string `json:"state"`
 		// Result or recovery instructions after the operation ends.
 		Message *string `json:"message,omitempty"`
+	}
+	// BranchCommitTransport is the internal JSON transport type for BranchCommitTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BranchCommitTransport struct {
+		// Local Git branch name.
+		Branch *string `json:"branch"`
+		// Full commit ID on that branch.
+		HeadCommit *string `json:"head_commit"`
 	}
 	// BriefDeliveryTransport is the internal JSON transport type for BriefDeliveryTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2710,6 +2769,9 @@ type (
 		// The Change Card's most recently accepted verification run; absent when none
 		// was started.
 		LatestVerification *VerificationRunSummaryTransport `json:"latest_verification,omitempty"`
+		// The most recent landed result for this change, if one exists. Its
+		// request_revision may precede the current request_revision.
+		LastMerge *MergedChangeTransport `json:"last_merge,omitempty"`
 		// request_revision of the revision the guide proposed beside this confirmed
 		// change, while it waits for the user to adopt or decline it; absent
 		// otherwise. status and request_revision describe the revision in force.
@@ -3119,6 +3181,24 @@ type (
 		CandidateCommit *string `json:"candidate_commit"`
 		// When the start began.
 		Since *string `json:"since"`
+	}
+	// MergedChangeTransport is the internal JSON transport type for MergedChangeTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	MergedChangeTransport struct {
+		// Change Card identifier.
+		ChangeID *string `json:"change_id"`
+		// Exact agreed revision included in the landed target.
+		RequestRevision *string `json:"request_revision"`
+		// Summary of the agreed change that landed.
+		Summary *string `json:"summary"`
+		// The target that landed.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// Passed verification run of the landed result.
+		RunID *string `json:"run_id"`
+		// Exact branch and resulting commit when Highbay recorded the integration.
+		Landing *BranchCommitTransport `json:"landing,omitempty"`
 	}
 	// ModelConnectionTransport is the internal JSON transport type for ModelConnectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON

@@ -55,9 +55,9 @@ func roleSuppressed(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bo
 // a live target on Try it live. BuildTargetProgress.WorkerBlockers intentionally
 // excludes no_work workers because the open build is no longer waiting on them.
 //
-// An unspecified blocked terminal ("unknown") surfaces for the Architect and
-// helper roles, and for assignment-bearing workers (builder, test_writer,
-// skeptic) only while their assignment is active ("unread" or "nothing_owed").
+// An unspecified blocked terminal ("unknown") surfaces for the Architect
+// while design work is owed, for helper roles, and for assignment-bearing
+// workers only while their assignment is active ("unread" or "nothing_owed").
 // Silent terminals ("silent") surface only when the role currently owes work.
 func roleNeedsUserInput(role *genhighbay.TeamRoleState, ctx roleAttentionContext) (string, bool) {
 	if roleSuppressed(role, ctx) || role.State != "needs_you" {
@@ -67,7 +67,7 @@ func roleNeedsUserInput(role *genhighbay.TeamRoleState, ctx roleAttentionContext
 	case "auth", "permission", "question":
 		return role.Attention, true
 	case "unknown":
-		if roleOwesUnknownBlock(role) {
+		if roleOwesUnknownBlock(role, ctx) {
 			return "unknown", true
 		}
 		return "", false
@@ -83,12 +83,14 @@ func roleNeedsUserInput(role *genhighbay.TeamRoleState, ctx roleAttentionContext
 
 // roleOwesUnknownBlock reports whether an unspecified blocked terminal needs
 // the user. Assignment-bearing workers only need attention while they have an
-// active assignment ("unread" or "nothing_owed"); Architect and helper roles
-// always surface.
-func roleOwesUnknownBlock(role *genhighbay.TeamRoleState) bool {
+// active assignment ("unread" or "nothing_owed"). The Architect needs
+// attention only while it owes design work.
+func roleOwesUnknownBlock(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bool {
 	switch role.Role {
 	case "builder", "test_writer", "skeptic":
 		return role.Assignment == "unread" || role.Assignment == "nothing_owed"
+	case "guide":
+		return ctx.architectOwesWork
 	default:
 		return true
 	}
@@ -114,7 +116,8 @@ func roleOwesSilentWork(role *genhighbay.TeamRoleState, ctx roleAttentionContext
 // roleOwesErrorRecovery reports whether an errored role still owns active work
 // and therefore needs user recovery. Settled assignment-bearing workers
 // (builder, test_writer, skeptic with assignment == "no_work"), paused build
-// workers, and automatically restarting workers stay quiet.
+// workers, and automatically restarting workers stay quiet. An Architect's
+// failed session requires recovery only when it owes design work.
 func roleOwesErrorRecovery(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bool {
 	if roleSuppressed(role, ctx) || role.State != "error" {
 		return false
@@ -122,6 +125,8 @@ func roleOwesErrorRecovery(role *genhighbay.TeamRoleState, ctx roleAttentionCont
 	switch role.Role {
 	case "builder", "test_writer", "skeptic":
 		return role.Assignment != "no_work"
+	case "guide":
+		return ctx.architectOwesWork
 	default:
 		return true
 	}

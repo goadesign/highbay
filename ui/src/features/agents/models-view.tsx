@@ -9,12 +9,16 @@ import {
   installedClient,
   type AgentChoices,
 } from "../../domain/launch-choices";
-import { ROLE_TITLES, formatSenderName, isAttachedRoleSession, type ConfigurableAgentRole } from "../../domain/roles";
+import {
+  ROLE_TITLES, describeRoleChip, formatSenderName, isAttachedRoleSession,
+  type ConfigurableAgentRole, type RoleAttentionMap,
+} from "../../domain/roles";
 import { AgentChoiceFields, Button } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../../types";
 
 interface ModelsViewProps {
   team: TeamSnapshot;
+  roleAttention: RoleAttentionMap;
   options: ListTeamAgentOptionsResponseBody | null;
   draft: AgentChoices;
   discoveryError: string | null;
@@ -31,13 +35,22 @@ interface ModelsViewProps {
   onLimit: (limit: number) => void;
 }
 
-function roleStatusSummary(role: ConfigurableAgentRole, instances: readonly TeamRoleState[]): {
+// roleStatusSummary describes the selected launch and the server's role status.
+function roleStatusSummary(
+  role: ConfigurableAgentRole, instances: readonly TeamRoleState[], roleAttention: RoleAttentionMap,
+): {
   label: string;
   running: boolean;
 } {
   const runningInstances = instances.filter((item) => agentIsRunning(item));
   const attached = instances.some(isAttachedRoleSession);
   if (attached) return { label: "Attached in your terminal", running: true };
+  if (role === "guide") {
+    return {
+      label: describeRoleChip(instances[0], role, [], roleAttention).statusLabel,
+      running: runningInstances.length > 0,
+    };
+  }
   if (runningInstances.length > 0) {
     if (role === "builder" && runningInstances.length > 1) {
       return { label: `${runningInstances.length} running`, running: true };
@@ -57,6 +70,7 @@ function roleStatusSummary(role: ConfigurableAgentRole, instances: readonly Team
 // only for currently running managed terminals whose launch differs.
 export function ModelsView({
   team,
+  roleAttention,
   options,
   draft,
   discoveryError,
@@ -120,13 +134,15 @@ export function ModelsView({
                   const selected = resolveChoice(role);
                   const available = installedClient(agents, selected) !== undefined;
                   const instances = team.roles.filter((item) => item.role === role);
-                  const status = roleStatusSummary(role, instances);
+                  const status = roleStatusSummary(role, instances, roleAttention);
                   const guideCanStart = role === "guide" && instances.length === 0;
                   const startableInstances = instances.filter((item) => {
                     const running = agentIsRunning(item);
                     const attached = isAttachedRoleSession(item);
                     const assigned = item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed";
-                    return !running && !attached && assigned;
+                    // Needs you owns recovery for an existing Architect terminal.
+                    const guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
+                    return !running && !attached && assigned && !guideNeedsRestart;
                   });
                   const mismatchedRunning = instances.filter((item) =>
                     agentIsRunning(item) &&
@@ -159,7 +175,6 @@ export function ModelsView({
                         <div className="model-pending">
                           {guideCanStart ? (
                             <div className="model-pending-line">
-                              <span>Architect has not started yet.</span>
                               <Button
                                 variant="secondary"
                                 disabled={working || !available}
@@ -173,7 +188,7 @@ export function ModelsView({
                             const label = formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey);
                             return (
                               <div key={item.handle} className="model-pending-line">
-                                <span>{label} stopped before finishing its assignment.</span>
+                                {role === "guide" ? null : <span>{label} stopped before finishing its assignment.</span>}
                                 <Button
                                   variant="secondary"
                                   disabled={working || !available}

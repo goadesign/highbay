@@ -76,6 +76,7 @@ func (c *Client) EnsureTeam(ctx context.Context) (res *ProjectTeam, err error) {
 // AttachGuide calls the "attach_guide" endpoint of the "project" service.
 // AttachGuide may return the following errors:
 //   - "team_unavailable" (type *TeamUnavailable): The guide could not be attached to this project.
+//   - "architect_active" (type *goa.ServiceError): The project already has a running managed Architect. The person can continue with it in Project channel.
 //   - "forbidden" (type *goa.ServiceError): The trusted credential or browser session cannot perform this operation.
 //   - "unprocessable" (type *goa.ServiceError): The requested credential exchange does not exist or is invalid.
 //   - error: internal error

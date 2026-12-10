@@ -1301,6 +1301,80 @@ async function visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewpor
   ];
 }
 
+// Reopen the browser link after approval completes and exercise the saved
+// result and the Architect's idle state from the fresh page.
+async function reopenCompletedProject(tab, origin, captureDir, scenarioName, viewports, themes) {
+  const { url } = await uxRequest(origin, "POST", "/__ux/link");
+  await navigate(tab, url);
+  const mergedLink = "section[aria-label='Merged'] .workspace-rows a";
+  const home = await until(tab, `document.querySelector(${JSON.stringify(mergedLink)}) !== null`, 10000);
+  if (home.timed_out) {
+    throw new Error("verify-repair-recovery: a fresh workspace lost the saved merge");
+  }
+  await evaluate(tab, `document.querySelector(${JSON.stringify(mergedLink)}).click()`);
+  const verdict = await until(tab,
+    `/^merged into /i.test(document.querySelector(".verdict-title-row h1")?.textContent?.trim() ?? "")`, 10000);
+  if (verdict.timed_out) {
+    throw new Error("verify-repair-recovery: the saved result did not reopen as merged");
+  }
+  await waitForPaint(tab);
+  const result = await measureAndCaptureViewports(
+    tab, captureDir, scenarioName, "reopened-merged-result", viewports, themes
+  );
+
+  await openProjectChannel(tab);
+  const modelsTab = await evaluate(tab, `(() => {
+    const tab = Array.from(document.querySelectorAll(".ui-dock [role='tab']"))
+      .find((item) => item.textContent.trim() === "Models");
+    if (!tab) return null;
+    const box = tab.getBoundingClientRect();
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  })()`);
+  if (modelsTab === null) {
+    throw new Error("verify-repair-recovery: could not open Models after reopening");
+  }
+  await tab.dt.send("Input.dispatchMouseEvent", {
+    type: "mousePressed", button: "left", clickCount: 1, ...modelsTab,
+  }, tab.sessionId);
+  await tab.dt.send("Input.dispatchMouseEvent", {
+    type: "mouseReleased", button: "left", clickCount: 1, ...modelsTab,
+  }, tab.sessionId);
+  await requireArchitectModelStatus(tab, "Idle");
+  await waitForPaint(tab);
+  const models = await measureAndCaptureViewports(
+    tab, captureDir, scenarioName, "reopened-architect-idle", viewports, themes
+  );
+  return [
+    {
+      tab: "reopened_merged_result",
+      metrics: result.viewportMetrics[viewports[0].name],
+      viewport_metrics: result.viewportMetrics,
+      captures: result.captures,
+    },
+    {
+      tab: "reopened_architect_idle",
+      metrics: models.viewportMetrics[viewports[0].name],
+      viewport_metrics: models.viewportMetrics,
+      captures: models.captures,
+    },
+  ];
+}
+
+// requireArchitectModelStatus waits for Models to reflect the server decision
+// for the same role before and after a new request is accepted.
+async function requireArchitectModelStatus(tab, status) {
+  const model = await until(tab, `(() => {
+    const row = document.querySelector('.ui-dock-content:not([hidden]) .model-control-row[aria-label="Architect"]');
+    if (!row || row.getBoundingClientRect().width === 0) return false;
+    return row.querySelector(".model-status")?.textContent?.trim() === ${JSON.stringify(status)} &&
+      row.querySelector(".model-pending button") === null &&
+      !/stopped before finishing its assignment/i.test(row.textContent);
+  })()`, 10000);
+  if (model.timed_out) {
+    throw new Error(`verify-repair-recovery: Models did not show the Architect as "${status}"`);
+  }
+}
+
 // exploreDesignSubtabs visits all 5 Design Studio tabs in Scenario 4 and fails
 // loudly if any expected tab cannot be opened.
 async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes) {
@@ -1825,6 +1899,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       validateAction = res;
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-approve-merge`);
     }
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "merged") {
+      extraViews.push(...(await visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewports, themes)));
+      extraViews.push(...(await reopenCompletedProject(tab, origin, captureDir, scenarioName, viewports, themes)));
+    }
 
     // 2. Capture the exact pre-step snapshot and frame immediately before POST /__ux/step.
     await setViewportAndTheme(tab, primaryVP, primaryTheme);
@@ -1899,7 +1977,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await waitForPaint(tab);
     extraViews.push(...(await exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes)));
   } else if (scenarioName === "verify-repair-recovery") {
-    extraViews.push(...(await visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewports, themes)));
+    await requireArchitectModelStatus(tab, "Stopped with error");
   }
 
   await drainCSPViolations(tab);

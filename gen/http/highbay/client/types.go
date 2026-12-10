@@ -706,6 +706,14 @@ type ProposeChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -800,6 +808,14 @@ type ReviseChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -894,6 +910,14 @@ type ConfirmIntentResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -988,6 +1012,14 @@ type GetChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -1082,6 +1114,14 @@ type DeclineRevisionResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -1329,6 +1369,14 @@ type ApproveMergeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -2284,8 +2332,9 @@ type DropBuildResponseBody struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop *bool `form:"drafted_before_drop,omitempty" json:"drafted_before_drop,omitempty" xml:"drafted_before_drop,omitempty"`
-	// not_started when the change has no usable build for the current test source;
-	// start a new build on the views page. Otherwise started with the usable build.
+	// started carries the usable open build. merged names the landed result for
+	// the current agreed revision after the build closes or when another change
+	// anchored that build. not_started means neither applies.
 	Build *ChangeBuildStateResponseBody `form:"build,omitempty" json:"build,omitempty" xml:"build,omitempty"`
 }
 
@@ -2305,8 +2354,9 @@ type GetBuildResponseBody struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop *bool `form:"drafted_before_drop,omitempty" json:"drafted_before_drop,omitempty" xml:"drafted_before_drop,omitempty"`
-	// not_started when the change has no usable build for the current test source;
-	// start a new build on the views page. Otherwise started with the usable build.
+	// started carries the usable open build. merged names the landed result for
+	// the current agreed revision after the build closes or when another change
+	// anchored that build. not_started means neither applies.
 	Build *ChangeBuildStateResponseBody `form:"build,omitempty" json:"build,omitempty" xml:"build,omitempty"`
 }
 
@@ -11489,6 +11539,30 @@ type UnverifiedApprovalResponseBody struct {
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
+// MergedChangeResponseBody is used to define fields on response body types.
+type MergedChangeResponseBody struct {
+	// Change Card identifier.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// Summary of the agreed change that landed.
+	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
+	// The target that landed.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Passed verification run of the landed result.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *BranchCommitResponseBody `form:"landing,omitempty" json:"landing,omitempty" xml:"landing,omitempty"`
+}
+
+// BranchCommitResponseBody is used to define fields on response body types.
+type BranchCommitResponseBody struct {
+	// Local Git branch name.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Full commit ID on that branch.
+	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
+}
+
 // ProposedRevisionResponseBody is used to define fields on response body types.
 type ProposedRevisionResponseBody struct {
 	// The change's complete feature request as this revision states it.
@@ -12477,28 +12551,6 @@ type BuildTargetResponseBody struct {
 	ProjectBranch *string `form:"project_branch,omitempty" json:"project_branch,omitempty" xml:"project_branch,omitempty"`
 }
 
-// MergedChangeResponseBody is used to define fields on response body types.
-type MergedChangeResponseBody struct {
-	// Change Card identifier.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Summary of the agreed change that landed.
-	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
-	// The target that landed.
-	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
-	// Passed verification run of the landed result.
-	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
-	// Exact branch and resulting commit when Highbay recorded the integration.
-	Landing *BranchCommitResponseBody `form:"landing,omitempty" json:"landing,omitempty" xml:"landing,omitempty"`
-}
-
-// BranchCommitResponseBody is used to define fields on response body types.
-type BranchCommitResponseBody struct {
-	// Local Git branch name.
-	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
-	// Full commit ID on that branch.
-	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
-}
-
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
@@ -12964,6 +13016,9 @@ type ChangeSummaryResponseBody struct {
 	// The Change Card's most recently accepted verification run; absent when none
 	// was started.
 	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	// The most recent landed result for this change, if one exists. Its
+	// request_revision may precede the current request_revision.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
 	// request_revision of the revision the guide proposed beside this confirmed
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
@@ -16543,6 +16598,7 @@ type ChangeBuildStateResponseBody struct {
 	kind       ChangeBuildStateResponseBodyKind
 	notStarted *BuildNotStartedResponseBody
 	started    *StartedBuildResponseBody
+	merged     *MergedChangeResponseBody
 }
 
 // ChangeBuildStateResponseBodyKind records which ChangeBuildStateResponseBody branch is selected.
@@ -16553,6 +16609,8 @@ const (
 	ChangeBuildStateResponseBodyKindNotStarted ChangeBuildStateResponseBodyKind = "not_started"
 	// ChangeBuildStateResponseBodyKindStarted identifies the started branch.
 	ChangeBuildStateResponseBodyKindStarted ChangeBuildStateResponseBodyKind = "started"
+	// ChangeBuildStateResponseBodyKindMerged identifies the merged branch.
+	ChangeBuildStateResponseBodyKindMerged ChangeBuildStateResponseBodyKind = "merged"
 )
 
 // Kind returns the selected branch.
@@ -16608,6 +16666,30 @@ func (u *ChangeBuildStateResponseBody) SetStarted(v *StartedBuildResponseBody) {
 	}
 }
 
+// NewChangeBuildStateResponseBodyMerged constructs ChangeBuildStateResponseBody with the merged branch set.
+func NewChangeBuildStateResponseBodyMerged(v *MergedChangeResponseBody) ChangeBuildStateResponseBody {
+	return ChangeBuildStateResponseBody{
+		kind:   ChangeBuildStateResponseBodyKindMerged,
+		merged: v,
+	}
+}
+
+// AsMerged returns the value when the merged branch is selected.
+func (u ChangeBuildStateResponseBody) AsMerged() (_ *MergedChangeResponseBody, ok bool) {
+	if u.kind != ChangeBuildStateResponseBodyKindMerged {
+		return
+	}
+	return u.merged, true
+}
+
+// SetMerged selects the merged branch and stores v.
+func (u *ChangeBuildStateResponseBody) SetMerged(v *MergedChangeResponseBody) {
+	*u = ChangeBuildStateResponseBody{
+		kind:   ChangeBuildStateResponseBodyKindMerged,
+		merged: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u ChangeBuildStateResponseBody) Validate() error {
 	_, err := u.Value()
@@ -16622,6 +16704,7 @@ func (u ChangeBuildStateResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("state", "", []any{
 			string(ChangeBuildStateResponseBodyKindNotStarted),
 			string(ChangeBuildStateResponseBodyKindStarted),
+			string(ChangeBuildStateResponseBodyKindMerged),
 		})
 	case ChangeBuildStateResponseBodyKindNotStarted:
 		if u.notStarted == nil {
@@ -16633,10 +16716,16 @@ func (u ChangeBuildStateResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "ChangeBuildStateResponseBody")
 		}
 		return u.started, nil
+	case ChangeBuildStateResponseBodyKindMerged:
+		if u.merged == nil {
+			return nil, goa.MissingFieldError("value", "ChangeBuildStateResponseBody")
+		}
+		return u.merged, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(ChangeBuildStateResponseBodyKindNotStarted),
 			string(ChangeBuildStateResponseBodyKindStarted),
+			string(ChangeBuildStateResponseBodyKindMerged),
 		})
 	}
 }
@@ -16708,6 +16797,12 @@ func (u *ChangeBuildStateResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStarted(v)
+	case string(ChangeBuildStateResponseBodyKindMerged):
+		var v *MergedChangeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMerged(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "ChangeBuildStateResponseBody")
@@ -16715,6 +16810,7 @@ func (u *ChangeBuildStateResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(ChangeBuildStateResponseBodyKindNotStarted),
 			string(ChangeBuildStateResponseBodyKindStarted),
+			string(ChangeBuildStateResponseBodyKindMerged),
 		})
 	}
 	return nil
@@ -23650,6 +23746,12 @@ func NewProposeChangeChangeCardOK(body *ProposeChangeResponseBody) *highbay.Chan
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(body.UnverifiedApproval)
 	}
+	if body.LastMerge != nil {
+		v.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(body.LastMerge)
+	}
+	if body.LandedApproval != nil {
+		v.LandedApproval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.LandedApproval)
+	}
 	if body.DraftAnswers != nil {
 		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
 		for key, val := range body.DraftAnswers {
@@ -23830,6 +23932,12 @@ func NewReviseChangeChangeCardOK(body *ReviseChangeResponseBody) *highbay.Change
 	}
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(body.UnverifiedApproval)
+	}
+	if body.LastMerge != nil {
+		v.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(body.LastMerge)
+	}
+	if body.LandedApproval != nil {
+		v.LandedApproval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.LandedApproval)
 	}
 	if body.DraftAnswers != nil {
 		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
@@ -24012,6 +24120,12 @@ func NewConfirmIntentChangeCardOK(body *ConfirmIntentResponseBody) *highbay.Chan
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(body.UnverifiedApproval)
 	}
+	if body.LastMerge != nil {
+		v.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(body.LastMerge)
+	}
+	if body.LandedApproval != nil {
+		v.LandedApproval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.LandedApproval)
+	}
 	if body.DraftAnswers != nil {
 		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
 		for key, val := range body.DraftAnswers {
@@ -24178,6 +24292,12 @@ func NewGetChangeChangeCardOK(body *GetChangeResponseBody) *highbay.ChangeCard {
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(body.UnverifiedApproval)
 	}
+	if body.LastMerge != nil {
+		v.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(body.LastMerge)
+	}
+	if body.LandedApproval != nil {
+		v.LandedApproval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.LandedApproval)
+	}
 	if body.DraftAnswers != nil {
 		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
 		for key, val := range body.DraftAnswers {
@@ -24313,6 +24433,12 @@ func NewDeclineRevisionChangeCardOK(body *DeclineRevisionResponseBody) *highbay.
 	}
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(body.UnverifiedApproval)
+	}
+	if body.LastMerge != nil {
+		v.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(body.LastMerge)
+	}
+	if body.LandedApproval != nil {
+		v.LandedApproval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.LandedApproval)
 	}
 	if body.DraftAnswers != nil {
 		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
@@ -25386,6 +25512,12 @@ func NewApproveMergeChangeCardOK(body *ApproveMergeResponseBody) *highbay.Change
 	}
 	if body.UnverifiedApproval != nil {
 		v.UnverifiedApproval = unmarshalUnverifiedApprovalResponseBodyToHighbayUnverifiedApproval(body.UnverifiedApproval)
+	}
+	if body.LastMerge != nil {
+		v.LastMerge = unmarshalMergedChangeResponseBodyToHighbayMergedChange(body.LastMerge)
+	}
+	if body.LandedApproval != nil {
+		v.LandedApproval = unmarshalPromotionApprovalResponseBodyToHighbayPromotionApproval(body.LandedApproval)
 	}
 	if body.DraftAnswers != nil {
 		v.DraftAnswers = make(map[string]string, len(body.DraftAnswers))
@@ -29902,6 +30034,15 @@ func NewDropBuildChangeBuildOK(body *DropBuildResponseBody) *highbay.ChangeBuild
 		u := v.Build
 		u.SetStarted((*highbay.StartedBuild)(obj))
 		v.Build = u
+	case "merged":
+		actual, _ := body.Build.AsMerged()
+		var obj *highbay.MergedChange
+		if actual != nil {
+			obj = unmarshalMergedChangeResponseBodyToHighbayMergedChange(actual)
+		}
+		u := v.Build
+		u.SetMerged((*highbay.MergedChange)(obj))
+		v.Build = u
 	}
 
 	return v
@@ -29990,6 +30131,15 @@ func NewGetBuildChangeBuildOK(body *GetBuildResponseBody) *highbay.ChangeBuild {
 		}
 		u := v.Build
 		u.SetStarted((*highbay.StartedBuild)(obj))
+		v.Build = u
+	case "merged":
+		actual, _ := body.Build.AsMerged()
+		var obj *highbay.MergedChange
+		if actual != nil {
+			obj = unmarshalMergedChangeResponseBodyToHighbayMergedChange(actual)
+		}
+		u := v.Build
+		u.SetMerged((*highbay.MergedChange)(obj))
 		v.Build = u
 	}
 
@@ -34450,6 +34600,16 @@ func ValidateProposeChangeResponseBody(body *ProposeChangeResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ProposedRevision != nil {
 		if err2 := validateProposedRevisionResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -34547,6 +34707,16 @@ func ValidateReviseChangeResponseBody(body *ReviseChangeResponseBody) (err error
 	}
 	if body.UnverifiedApproval != nil {
 		if err2 := validateUnverifiedApprovalResponseBody(body.UnverifiedApproval, "body.unverified_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -34650,6 +34820,16 @@ func ValidateConfirmIntentResponseBody(body *ConfirmIntentResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ProposedRevision != nil {
 		if err2 := validateProposedRevisionResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -34750,6 +34930,16 @@ func ValidateGetChangeResponseBody(body *GetChangeResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ProposedRevision != nil {
 		if err2 := validateProposedRevisionResponseBody(body.ProposedRevision, "body.proposed_revision"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -34847,6 +35037,16 @@ func ValidateDeclineRevisionResponseBody(body *DeclineRevisionResponseBody) (err
 	}
 	if body.UnverifiedApproval != nil {
 		if err2 := validateUnverifiedApprovalResponseBody(body.UnverifiedApproval, "body.unverified_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -35329,6 +35529,16 @@ func ValidateApproveMergeResponseBody(body *ApproveMergeResponseBody) (err error
 	}
 	if body.UnverifiedApproval != nil {
 		if err2 := validateUnverifiedApprovalResponseBody(body.UnverifiedApproval, "body.unverified_approval"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := validatePromotionApprovalResponseBody(body.LandedApproval, "body.landed_approval"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -37301,6 +37511,13 @@ func ValidateDropBuildResponseBody(body *DropBuildResponseBody) (err error) {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "merged":
+				actual, _ := body.Build.AsMerged()
+				if actual != nil {
+					if err2 := validateMergedChangeResponseBody(actual, "body.build.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -37330,6 +37547,13 @@ func ValidateGetBuildResponseBody(body *GetBuildResponseBody) (err error) {
 				actual, _ := body.Build.AsStarted()
 				if actual != nil {
 					if err2 := validateStartedBuildResponseBody(actual, "body.build.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merged":
+				actual, _ := body.Build.AsMerged()
+				if actual != nil {
+					if err2 := validateMergedChangeResponseBody(actual, "body.build.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -51242,6 +51466,142 @@ func validateUnverifiedApprovalResponseBody(body *UnverifiedApprovalResponseBody
 	return
 }
 
+// ValidateMergedChangeResponseBody runs the validations defined on MergedChange
+func ValidateMergedChangeResponseBody(body *MergedChangeResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
+		}
+	}
+	if body.Summary != nil {
+		if utf8.RuneCountInString(*body.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 1, true))
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.Landing != nil {
+		if err2 := validateBranchCommitResponseBody(body.Landing, "body.landing"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateMergedChangeResponseBody checks MergedChange and reports errors
+// using the path supplied by its caller
+func validateMergedChangeResponseBody(body *MergedChangeResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
+		}
+	}
+	if body.Summary != nil {
+		if utf8.RuneCountInString(*body.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 1, true))
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.Landing != nil {
+		if err2 := validateBranchCommitResponseBody(body.Landing, path+".landing"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateBranchCommitResponseBody runs the validations defined on BranchCommit
+func ValidateBranchCommitResponseBody(body *BranchCommitResponseBody) (err error) {
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
+// validateBranchCommitResponseBody checks BranchCommit and reports errors
+// using the path supplied by its caller
+func validateBranchCommitResponseBody(body *BranchCommitResponseBody, path string) (err error) {
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
+	}
+	if body.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", path))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return
+}
+
 // ValidateProposedRevisionResponseBody runs the validations defined on
 // ProposedRevision
 func ValidateProposedRevisionResponseBody(body *ProposedRevisionResponseBody) (err error) {
@@ -55128,126 +55488,6 @@ func validateBuildTargetResponseBody(body *BuildTargetResponseBody, path string)
 	return
 }
 
-// ValidateMergedChangeResponseBody runs the validations defined on MergedChange
-func ValidateMergedChangeResponseBody(body *MergedChangeResponseBody) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if body.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
-	}
-	if body.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
-	}
-	if body.RunID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
-	}
-	if body.ChangeID != nil {
-		if utf8.RuneCountInString(*body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
-		}
-	}
-	if body.Summary != nil {
-		if utf8.RuneCountInString(*body.Summary) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 1, true))
-		}
-	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
-	}
-	if body.RunID != nil {
-		if utf8.RuneCountInString(*body.RunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
-		}
-	}
-	if body.Landing != nil {
-		if err2 := validateBranchCommitResponseBody(body.Landing, "body.landing"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// validateMergedChangeResponseBody checks MergedChange and reports errors
-// using the path supplied by its caller
-func validateMergedChangeResponseBody(body *MergedChangeResponseBody, path string) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
-	}
-	if body.Summary == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("summary", path))
-	}
-	if body.TargetID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
-	}
-	if body.RunID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
-	}
-	if body.ChangeID != nil {
-		if utf8.RuneCountInString(*body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
-		}
-	}
-	if body.Summary != nil {
-		if utf8.RuneCountInString(*body.Summary) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 1, true))
-		}
-	}
-	if body.TargetID != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
-	}
-	if body.RunID != nil {
-		if utf8.RuneCountInString(*body.RunID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
-		}
-	}
-	if body.Landing != nil {
-		if err2 := validateBranchCommitResponseBody(body.Landing, path+".landing"); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// ValidateBranchCommitResponseBody runs the validations defined on BranchCommit
-func ValidateBranchCommitResponseBody(body *BranchCommitResponseBody) (err error) {
-	if body.Branch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
-	}
-	if body.HeadCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
-	}
-	if body.Branch != nil {
-		if utf8.RuneCountInString(*body.Branch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
-		}
-	}
-	if body.HeadCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	return
-}
-
-// validateBranchCommitResponseBody checks BranchCommit and reports errors
-// using the path supplied by its caller
-func validateBranchCommitResponseBody(body *BranchCommitResponseBody, path string) (err error) {
-	if body.Branch == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("branch", path))
-	}
-	if body.HeadCommit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", path))
-	}
-	if body.Branch != nil {
-		if utf8.RuneCountInString(*body.Branch) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
-		}
-	}
-	if body.HeadCommit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern(path+".head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	return
-}
-
 // ValidateWorkspaceAttentionResponseBody runs the validations defined on
 // WorkspaceAttention
 func ValidateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody) (err error) {
@@ -57232,6 +57472,11 @@ func ValidateChangeSummaryResponseBody(body *ChangeSummaryResponseBody) (err err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, "body.last_merge"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.saved_at", *body.SavedAt, goa.FormatDateTime))
 	}
@@ -57263,6 +57508,11 @@ func validateChangeSummaryResponseBody(body *ChangeSummaryResponseBody, path str
 	}
 	if body.LatestVerification != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestVerification, path+".latest_verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LastMerge != nil {
+		if err2 := validateMergedChangeResponseBody(body.LastMerge, path+".last_merge"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}

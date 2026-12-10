@@ -124,8 +124,9 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 	}
 }
 
-// TestProjectStatusAfterBuildCloses checks that archiving the successful target
-// leaves its agreement merged in the management service.
+// TestProjectStatusAfterBuildCloses checks that all readers use the latest
+// landing after a change has landed twice, without confusing a newer agreement
+// with the earlier merge.
 func TestProjectStatusAfterBuildCloses(t *testing.T) {
 	t.Parallel()
 	const owner = "alice@example.com"
@@ -142,6 +143,55 @@ func TestProjectStatusAfterBuildCloses(t *testing.T) {
 	assert.Equal(t, card.ChangeID, status.ChangeID)
 	assert.Equal(t, "merged", status.Stage)
 	assert.Empty(t, status.Attention)
+
+	proposed := proposeRevision(t, cp, card.ChangeID, card.RequestRevision, "Add a receipt after the refund.")
+	require.NotNil(t, proposed.ProposedRevision)
+	current := adoptProposal(t, cp, card.ChangeID, proposed.ProposedRevision)
+	require.NotEqual(t, card.RequestRevision, current.RequestRevision)
+	buildRequest := &genhighbay.GetBuildPayload{ChangeID: current.ChangeID}
+	changeRequest := &genhighbay.GetChangePayload{ChangeID: current.ChangeID}
+	waiting, err := cp.GetBuild(agreedUser, buildRequest)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, waiting.Build.Kind())
+	before, err := cp.GetChange(agreedUser, changeRequest)
+	require.NoError(t, err)
+	require.NotNil(t, before.LastMerge)
+	assert.Equal(t, card.RequestRevision, before.LastMerge.RequestRevision)
+	assert.Nil(t, before.LandedApproval)
+
+	second := numberedTargetFixture(t, cp, current, 2)
+	state.Current = &second
+	newest := second.newestAcceptedTarget()
+	runID := strings.Repeat("b", 32)
+	state.finishCurrentBuild(&buildMerge{TargetID: newest.ID, RunID: runID})
+	saveProjectTargetFixture(t, cp, state)
+
+	status, err = cp.ProjectStatus(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, "merged", status.Stage)
+	assert.Equal(t, current.Summary, status.ChangeTitle)
+	workspace, err := cp.GetWorkspace(agreedUser)
+	require.NoError(t, err)
+	require.Len(t, workspace.Merged, 1)
+	landed := workspace.Merged[0]
+	assert.Equal(t, current.RequestRevision, landed.RequestRevision)
+	assert.Equal(t, genhighbay.BuildTargetID(newest.ID), landed.TargetID)
+	assert.Equal(t, runID, landed.RunID)
+	assert.Nil(t, landed.Landing, "a merge observed outside Highbay has no recorded branch landing")
+
+	closed, err := cp.GetBuild(agreedUser, buildRequest)
+	require.NoError(t, err)
+	latest, ok := closed.Build.AsMerged()
+	require.True(t, ok)
+	assert.Equal(t, landed, latest)
+	change, err := cp.GetChange(agreedUser, changeRequest)
+	require.NoError(t, err)
+	assert.Equal(t, landed, change.LastMerge)
+	assert.Nil(t, change.LandedApproval)
+	list, err := cp.ListChanges(agreedUser)
+	require.NoError(t, err)
+	require.Len(t, list.Changes, 1)
+	assert.Equal(t, landed, list.Changes[0].LastMerge)
 }
 
 // saveStatusProposal writes an unconfirmed card under the indicated owner so

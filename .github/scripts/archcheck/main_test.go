@@ -94,6 +94,12 @@ func main() {}
 			want: `call downstream services through generated clients instead of http.NewRequest`,
 		},
 		{
+			name: "workspace selects saved merge history itself",
+			rel:  "internal/controlplane/workspace_overview.go",
+			src:  "package controlplane\nfunc workspaceOverview(state projectBuilds) int { return len(state.Finished) }\n",
+			want: "read landed changes through projectBuilds.mergedAgreements",
+		},
+		{
 			name: "handwritten file over 1000 lines",
 			rel:  "internal/project/bloated.go",
 			src:  "package project\n" + strings.Repeat("// line\n", 1005),

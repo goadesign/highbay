@@ -255,6 +255,24 @@ type EnsureTeamUnprocessableResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// AttachGuideArchitectActiveResponseBody is the type of the "project" service
+// "attach_guide" endpoint HTTP response body for the "architect_active" error.
+type AttachGuideArchitectActiveResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // AttachGuideForbiddenResponseBody is the type of the "project" service
 // "attach_guide" endpoint HTTP response body for the "forbidden" error.
 type AttachGuideForbiddenResponseBody struct {
@@ -984,6 +1002,20 @@ func NewEnsureTeamForbiddenResponseBody(res *goa.ServiceError) *EnsureTeamForbid
 // the result of the "ensure_team" endpoint of the "project" service.
 func NewEnsureTeamUnprocessableResponseBody(res *goa.ServiceError) *EnsureTeamUnprocessableResponseBody {
 	body := &EnsureTeamUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewAttachGuideArchitectActiveResponseBody builds the HTTP response body from
+// the result of the "attach_guide" endpoint of the "project" service.
+func NewAttachGuideArchitectActiveResponseBody(res *goa.ServiceError) *AttachGuideArchitectActiveResponseBody {
+	body := &AttachGuideArchitectActiveResponseBody{
 		Name:      res.Name,
 		ID:        res.ID,
 		Message:   res.Message,

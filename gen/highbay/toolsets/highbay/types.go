@@ -86,6 +86,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChange
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -291,6 +299,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChange
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -391,6 +407,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChange
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -514,8 +538,9 @@ type (
 		// revision or saved record of its draft. add_to_build rechecks concurrent
 		// changes.
 		DraftedBeforeDrop bool
-		// not_started when the change has no usable build for the current test source;
-		// start a new build on the views page. Otherwise started with the usable build.
+		// started carries the usable open build. merged names the landed result for
+		// the current agreed revision after the build closes or when another change
+		// anchored that build. not_started means neither applies.
 		Build ChangeBuildState
 	}
 	// GetBuilderAssignmentPayload defines the JSON payload for the highbay.get_builder_assignment tool.
@@ -630,6 +655,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChange
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -1183,6 +1216,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChange
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -1541,6 +1582,14 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
+		// The most recent landed result for this change, returned by get_change when
+		// available. Its request_revision can be older than the one in force.
+		LastMerge *MergedChange
+		// The owner's recorded approval of the exact target and run in last_merge,
+		// returned by get_change when the change has that approval saved. This
+		// describes a past decision and grants no authorization for a new candidate or
+		// promotion.
+		LandedApproval *PromotionApproval
 		// Answers the user chose on this revision and has not confirmed, keyed by
 		// ambiguity question ID, that the revision already implements: each is one of
 		// its question's options, and is that question's draft_option when it names
@@ -1839,6 +1888,13 @@ type (
 		State string
 		// Result or recovery instructions after the operation ends.
 		Message *string
+	}
+	// BranchCommit is a nested type used by the generated JSON contract.
+	BranchCommit = struct {
+		// Local Git branch name.
+		Branch string
+		// Full commit ID on that branch.
+		HeadCommit string
 	}
 	// BriefDelivery is a nested type used by the generated JSON contract.
 	BriefDelivery = struct {
@@ -2281,6 +2337,9 @@ type (
 		// The Change Card's most recently accepted verification run; absent when none
 		// was started.
 		LatestVerification *VerificationRunSummary
+		// The most recent landed result for this change, if one exists. Its
+		// request_revision may precede the current request_revision.
+		LastMerge *MergedChange
 		// request_revision of the revision the guide proposed beside this confirmed
 		// change, while it waits for the user to adopt or decline it; absent
 		// otherwise. status and request_revision describe the revision in force.
@@ -2579,6 +2638,21 @@ type (
 		CandidateCommit string
 		// When the start began.
 		Since string
+	}
+	// MergedChange is a nested type used by the generated JSON contract.
+	MergedChange = struct {
+		// Change Card identifier.
+		ChangeID string
+		// Exact agreed revision included in the landed target.
+		RequestRevision string
+		// Summary of the agreed change that landed.
+		Summary string
+		// The target that landed.
+		TargetID BuildTargetID
+		// Passed verification run of the landed result.
+		RunID string
+		// Exact branch and resulting commit when Highbay recorded the integration.
+		Landing *BranchCommit
 	}
 	// ModelConnection is a nested type used by the generated JSON contract.
 	ModelConnection = struct {

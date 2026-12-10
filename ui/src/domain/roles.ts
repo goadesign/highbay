@@ -446,11 +446,14 @@ export function describeRoleChip(
       hasTerminal: false,
     };
   }
-  if (roleState.state === "ended") {
+  const attention = roleAttentionKind(roleState, roleAttention);
+  const idleArchitect = role === "guide" && attention === undefined &&
+    (roleState.state === "ended" || roleState.state === "error");
+  if (idleArchitect || roleState.state === "ended") {
     return {
       role,
       title,
-      statusLabel: "Stopped",
+      statusLabel: idleArchitect ? "Idle" : "Stopped",
       detail: null,
       tone: "idle",
       isActive: false,
@@ -458,7 +461,6 @@ export function describeRoleChip(
       hasTerminal: roleState.has_terminal,
     };
   }
-  const attention = roleAttention.get(roleState.handle);
   if (attention === "error" || roleState.state === "error") {
     return {
       role,

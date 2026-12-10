@@ -1633,6 +1633,7 @@ type ChangeBuildState struct {
 	kind       ChangeBuildStateKind
 	notStarted *BuildNotStarted
 	started    *StartedBuild
+	merged     *MergedChange
 }
 
 // ChangeBuildStateKind records which ChangeBuildState branch is selected.
@@ -1643,6 +1644,8 @@ const (
 	ChangeBuildStateKindNotStarted ChangeBuildStateKind = "not_started"
 	// ChangeBuildStateKindStarted identifies the started branch.
 	ChangeBuildStateKindStarted ChangeBuildStateKind = "started"
+	// ChangeBuildStateKindMerged identifies the merged branch.
+	ChangeBuildStateKindMerged ChangeBuildStateKind = "merged"
 )
 
 // Kind returns the selected branch.
@@ -1698,6 +1701,30 @@ func (u *ChangeBuildState) SetStarted(v *StartedBuild) {
 	}
 }
 
+// NewChangeBuildStateMerged constructs ChangeBuildState with the merged branch set.
+func NewChangeBuildStateMerged(v *MergedChange) ChangeBuildState {
+	return ChangeBuildState{
+		kind:   ChangeBuildStateKindMerged,
+		merged: v,
+	}
+}
+
+// AsMerged returns the value when the merged branch is selected.
+func (u ChangeBuildState) AsMerged() (_ *MergedChange, ok bool) {
+	if u.kind != ChangeBuildStateKindMerged {
+		return
+	}
+	return u.merged, true
+}
+
+// SetMerged selects the merged branch and stores v.
+func (u *ChangeBuildState) SetMerged(v *MergedChange) {
+	*u = ChangeBuildState{
+		kind:   ChangeBuildStateKindMerged,
+		merged: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u ChangeBuildState) Validate() error {
 	_, err := u.Value()
@@ -1712,6 +1739,7 @@ func (u ChangeBuildState) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("state", "", []any{
 			string(ChangeBuildStateKindNotStarted),
 			string(ChangeBuildStateKindStarted),
+			string(ChangeBuildStateKindMerged),
 		})
 	case ChangeBuildStateKindNotStarted:
 		if u.notStarted == nil {
@@ -1723,10 +1751,16 @@ func (u ChangeBuildState) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "ChangeBuildState")
 		}
 		return u.started, nil
+	case ChangeBuildStateKindMerged:
+		if u.merged == nil {
+			return nil, goa.MissingFieldError("value", "ChangeBuildState")
+		}
+		return u.merged, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(ChangeBuildStateKindNotStarted),
 			string(ChangeBuildStateKindStarted),
+			string(ChangeBuildStateKindMerged),
 		})
 	}
 }
@@ -1798,6 +1832,12 @@ func (u *ChangeBuildState) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStarted(v)
+	case string(ChangeBuildStateKindMerged):
+		var v *MergedChange
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMerged(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "ChangeBuildState")
@@ -1805,6 +1845,7 @@ func (u *ChangeBuildState) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(ChangeBuildStateKindNotStarted),
 			string(ChangeBuildStateKindStarted),
+			string(ChangeBuildStateKindMerged),
 		})
 	}
 	return nil

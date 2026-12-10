@@ -706,6 +706,14 @@ type ProposeChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -800,6 +808,14 @@ type ReviseChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -894,6 +910,14 @@ type ConfirmIntentResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -988,6 +1012,14 @@ type GetChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -1082,6 +1114,14 @@ type DeclineRevisionResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -1329,6 +1369,14 @@ type ApproveMergeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *PromotionApprovalResponseBody `form:"landed_approval,omitempty" json:"landed_approval,omitempty" xml:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -2284,8 +2332,9 @@ type DropBuildResponseBody struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop bool `form:"drafted_before_drop" json:"drafted_before_drop" xml:"drafted_before_drop"`
-	// not_started when the change has no usable build for the current test source;
-	// start a new build on the views page. Otherwise started with the usable build.
+	// started carries the usable open build. merged names the landed result for
+	// the current agreed revision after the build closes or when another change
+	// anchored that build. not_started means neither applies.
 	Build ChangeBuildStateResponseBody `form:"build" json:"build" xml:"build"`
 }
 
@@ -2305,8 +2354,9 @@ type GetBuildResponseBody struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop bool `form:"drafted_before_drop" json:"drafted_before_drop" xml:"drafted_before_drop"`
-	// not_started when the change has no usable build for the current test source;
-	// start a new build on the views page. Otherwise started with the usable build.
+	// started carries the usable open build. merged names the landed result for
+	// the current agreed revision after the build closes or when another change
+	// anchored that build. not_started means neither applies.
 	Build ChangeBuildStateResponseBody `form:"build" json:"build" xml:"build"`
 }
 
@@ -11489,6 +11539,30 @@ type UnverifiedApprovalResponseBody struct {
 	Reason string `form:"reason" json:"reason" xml:"reason"`
 }
 
+// MergedChangeResponseBody is used to define fields on response body types.
+type MergedChangeResponseBody struct {
+	// Change Card identifier.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary string `form:"summary" json:"summary" xml:"summary"`
+	// The target that landed.
+	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
+	// Passed verification run of the landed result.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *BranchCommitResponseBody `form:"landing,omitempty" json:"landing,omitempty" xml:"landing,omitempty"`
+}
+
+// BranchCommitResponseBody is used to define fields on response body types.
+type BranchCommitResponseBody struct {
+	// Local Git branch name.
+	Branch string `form:"branch" json:"branch" xml:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
+}
+
 // ProposedRevisionResponseBody is used to define fields on response body types.
 type ProposedRevisionResponseBody struct {
 	// The change's complete feature request as this revision states it.
@@ -12477,28 +12551,6 @@ type BuildTargetResponseBody struct {
 	ProjectBranch *string `form:"project_branch,omitempty" json:"project_branch,omitempty" xml:"project_branch,omitempty"`
 }
 
-// MergedChangeResponseBody is used to define fields on response body types.
-type MergedChangeResponseBody struct {
-	// Change Card identifier.
-	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
-	// Summary of the agreed change that landed.
-	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// The target that landed.
-	TargetID string `form:"target_id" json:"target_id" xml:"target_id"`
-	// Passed verification run of the landed result.
-	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
-	// Exact branch and resulting commit when Highbay recorded the integration.
-	Landing *BranchCommitResponseBody `form:"landing,omitempty" json:"landing,omitempty" xml:"landing,omitempty"`
-}
-
-// BranchCommitResponseBody is used to define fields on response body types.
-type BranchCommitResponseBody struct {
-	// Local Git branch name.
-	Branch string `form:"branch" json:"branch" xml:"branch"`
-	// Full commit ID on that branch.
-	HeadCommit string `form:"head_commit" json:"head_commit" xml:"head_commit"`
-}
-
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
@@ -12964,6 +13016,9 @@ type ChangeSummaryResponseBody struct {
 	// The Change Card's most recently accepted verification run; absent when none
 	// was started.
 	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
+	// The most recent landed result for this change, if one exists. Its
+	// request_revision may precede the current request_revision.
+	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
 	// request_revision of the revision the guide proposed beside this confirmed
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
@@ -16543,6 +16598,7 @@ type ChangeBuildStateResponseBody struct {
 	kind       ChangeBuildStateResponseBodyKind
 	notStarted *BuildNotStartedResponseBody
 	started    *StartedBuildResponseBody
+	merged     *MergedChangeResponseBody
 }
 
 // ChangeBuildStateResponseBodyKind records which ChangeBuildStateResponseBody branch is selected.
@@ -16553,6 +16609,8 @@ const (
 	ChangeBuildStateResponseBodyKindNotStarted ChangeBuildStateResponseBodyKind = "not_started"
 	// ChangeBuildStateResponseBodyKindStarted identifies the started branch.
 	ChangeBuildStateResponseBodyKindStarted ChangeBuildStateResponseBodyKind = "started"
+	// ChangeBuildStateResponseBodyKindMerged identifies the merged branch.
+	ChangeBuildStateResponseBodyKindMerged ChangeBuildStateResponseBodyKind = "merged"
 )
 
 // Kind returns the selected branch.
@@ -16608,6 +16666,30 @@ func (u *ChangeBuildStateResponseBody) SetStarted(v *StartedBuildResponseBody) {
 	}
 }
 
+// NewChangeBuildStateResponseBodyMerged constructs ChangeBuildStateResponseBody with the merged branch set.
+func NewChangeBuildStateResponseBodyMerged(v *MergedChangeResponseBody) ChangeBuildStateResponseBody {
+	return ChangeBuildStateResponseBody{
+		kind:   ChangeBuildStateResponseBodyKindMerged,
+		merged: v,
+	}
+}
+
+// AsMerged returns the value when the merged branch is selected.
+func (u ChangeBuildStateResponseBody) AsMerged() (_ *MergedChangeResponseBody, ok bool) {
+	if u.kind != ChangeBuildStateResponseBodyKindMerged {
+		return
+	}
+	return u.merged, true
+}
+
+// SetMerged selects the merged branch and stores v.
+func (u *ChangeBuildStateResponseBody) SetMerged(v *MergedChangeResponseBody) {
+	*u = ChangeBuildStateResponseBody{
+		kind:   ChangeBuildStateResponseBodyKindMerged,
+		merged: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u ChangeBuildStateResponseBody) Validate() error {
 	_, err := u.Value()
@@ -16622,6 +16704,7 @@ func (u ChangeBuildStateResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("state", "", []any{
 			string(ChangeBuildStateResponseBodyKindNotStarted),
 			string(ChangeBuildStateResponseBodyKindStarted),
+			string(ChangeBuildStateResponseBodyKindMerged),
 		})
 	case ChangeBuildStateResponseBodyKindNotStarted:
 		if u.notStarted == nil {
@@ -16633,10 +16716,16 @@ func (u ChangeBuildStateResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "ChangeBuildStateResponseBody")
 		}
 		return u.started, nil
+	case ChangeBuildStateResponseBodyKindMerged:
+		if u.merged == nil {
+			return nil, goa.MissingFieldError("value", "ChangeBuildStateResponseBody")
+		}
+		return u.merged, nil
 	default:
 		return nil, goa.InvalidEnumValueError("state", u.kind, []any{
 			string(ChangeBuildStateResponseBodyKindNotStarted),
 			string(ChangeBuildStateResponseBodyKindStarted),
+			string(ChangeBuildStateResponseBodyKindMerged),
 		})
 	}
 }
@@ -16708,6 +16797,12 @@ func (u *ChangeBuildStateResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetStarted(v)
+	case string(ChangeBuildStateResponseBodyKindMerged):
+		var v *MergedChangeResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetMerged(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("state", "ChangeBuildStateResponseBody")
@@ -16715,6 +16810,7 @@ func (u *ChangeBuildStateResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("state", raw.Type, []any{
 			string(ChangeBuildStateResponseBodyKindNotStarted),
 			string(ChangeBuildStateResponseBodyKindStarted),
+			string(ChangeBuildStateResponseBodyKindMerged),
 		})
 	}
 	return nil
@@ -22667,6 +22763,12 @@ func NewProposeChangeResponseBody(res *highbay.ChangeCard) *ProposeChangeRespons
 	if res.UnverifiedApproval != nil {
 		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
 	}
+	if res.LastMerge != nil {
+		body.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(res.LastMerge)
+	}
+	if res.LandedApproval != nil {
+		body.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.LandedApproval)
+	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
 		for key, val := range res.DraftAnswers {
@@ -22783,6 +22885,12 @@ func NewReviseChangeResponseBody(res *highbay.ChangeCard) *ReviseChangeResponseB
 	}
 	if res.UnverifiedApproval != nil {
 		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
+	}
+	if res.LastMerge != nil {
+		body.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(res.LastMerge)
+	}
+	if res.LandedApproval != nil {
+		body.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.LandedApproval)
 	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
@@ -22901,6 +23009,12 @@ func NewConfirmIntentResponseBody(res *highbay.ChangeCard) *ConfirmIntentRespons
 	if res.UnverifiedApproval != nil {
 		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
 	}
+	if res.LastMerge != nil {
+		body.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(res.LastMerge)
+	}
+	if res.LandedApproval != nil {
+		body.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.LandedApproval)
+	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
 		for key, val := range res.DraftAnswers {
@@ -23018,6 +23132,12 @@ func NewGetChangeResponseBody(res *highbay.ChangeCard) *GetChangeResponseBody {
 	if res.UnverifiedApproval != nil {
 		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
 	}
+	if res.LastMerge != nil {
+		body.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(res.LastMerge)
+	}
+	if res.LandedApproval != nil {
+		body.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.LandedApproval)
+	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
 		for key, val := range res.DraftAnswers {
@@ -23134,6 +23254,12 @@ func NewDeclineRevisionResponseBody(res *highbay.ChangeCard) *DeclineRevisionRes
 	}
 	if res.UnverifiedApproval != nil {
 		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
+	}
+	if res.LastMerge != nil {
+		body.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(res.LastMerge)
+	}
+	if res.LandedApproval != nil {
+		body.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.LandedApproval)
 	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
@@ -23584,6 +23710,12 @@ func NewApproveMergeResponseBody(res *highbay.ChangeCard) *ApproveMergeResponseB
 	}
 	if res.UnverifiedApproval != nil {
 		body.UnverifiedApproval = marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(res.UnverifiedApproval)
+	}
+	if res.LastMerge != nil {
+		body.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(res.LastMerge)
+	}
+	if res.LandedApproval != nil {
+		body.LandedApproval = marshalHighbayPromotionApprovalToPromotionApprovalResponseBody(res.LandedApproval)
 	}
 	if res.DraftAnswers != nil {
 		body.DraftAnswers = make(map[string]string, len(res.DraftAnswers))
@@ -25112,6 +25244,15 @@ func NewDropBuildResponseBody(res *highbay.ChangeBuild) *DropBuildResponseBody {
 			u := body.Build
 			u.SetStarted((*StartedBuildResponseBody)(obj))
 			body.Build = u
+		case "merged":
+			actual, _ := res.Build.AsMerged()
+			var obj *MergedChangeResponseBody
+			if actual != nil {
+				obj = marshalHighbayMergedChangeToMergedChangeResponseBody(actual)
+			}
+			u := body.Build
+			u.SetMerged((*MergedChangeResponseBody)(obj))
+			body.Build = u
 		}
 	}
 	return body
@@ -25143,6 +25284,15 @@ func NewGetBuildResponseBody(res *highbay.ChangeBuild) *GetBuildResponseBody {
 			}
 			u := body.Build
 			u.SetStarted((*StartedBuildResponseBody)(obj))
+			body.Build = u
+		case "merged":
+			actual, _ := res.Build.AsMerged()
+			var obj *MergedChangeResponseBody
+			if actual != nil {
+				obj = marshalHighbayMergedChangeToMergedChangeResponseBody(actual)
+			}
+			u := body.Build
+			u.SetMerged((*MergedChangeResponseBody)(obj))
 			body.Build = u
 		}
 	}

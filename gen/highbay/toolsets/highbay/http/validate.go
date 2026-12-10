@@ -131,6 +131,16 @@ func ValidateApproveMergeResultTransport(body *ApproveMergeResultTransport) (err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.LastMerge != nil {
+		if err2 := ValidateMergedChangeTransport(body.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := ValidatePromotionApprovalTransport(body.LandedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ProposedRevision != nil {
 		if err2 := ValidateProposedRevisionTransport(body.ProposedRevision); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -439,6 +449,16 @@ func ValidateConfirmIntentResultTransport(body *ConfirmIntentResultTransport) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.LastMerge != nil {
+		if err2 := ValidateMergedChangeTransport(body.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := ValidatePromotionApprovalTransport(body.LandedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ProposedRevision != nil {
 		if err2 := ValidateProposedRevisionTransport(body.ProposedRevision); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -554,6 +574,16 @@ func ValidateDeclineRevisionResultTransport(body *DeclineRevisionResultTransport
 	}
 	if body.UnverifiedApproval != nil {
 		if err2 := ValidateUnverifiedApprovalTransport(body.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LastMerge != nil {
+		if err2 := ValidateMergedChangeTransport(body.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := ValidatePromotionApprovalTransport(body.LandedApproval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -747,6 +777,13 @@ func ValidateGetBuildResultTransport(body *GetBuildResultTransport) (err error) 
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "merged":
+				actual, _ := body.Build.AsMerged()
+				if actual != nil {
+					if err2 := ValidateMergedChangeTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -911,6 +948,16 @@ func ValidateGetChangeResultTransport(body *GetChangeResultTransport) (err error
 	}
 	if body.UnverifiedApproval != nil {
 		if err2 := ValidateUnverifiedApprovalTransport(body.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LastMerge != nil {
+		if err2 := ValidateMergedChangeTransport(body.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := ValidatePromotionApprovalTransport(body.LandedApproval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -1885,6 +1932,16 @@ func ValidateProposeChangeResultTransport(body *ProposeChangeResultTransport) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.LastMerge != nil {
+		if err2 := ValidateMergedChangeTransport(body.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := ValidatePromotionApprovalTransport(body.LandedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ProposedRevision != nil {
 		if err2 := ValidateProposedRevisionTransport(body.ProposedRevision); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -2576,6 +2633,16 @@ func ValidateReviseChangeResultTransport(body *ReviseChangeResultTransport) (err
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.LastMerge != nil {
+		if err2 := ValidateMergedChangeTransport(body.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.LandedApproval != nil {
+		if err2 := ValidatePromotionApprovalTransport(body.LandedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.ProposedRevision != nil {
 		if err2 := ValidateProposedRevisionTransport(body.ProposedRevision); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -3149,6 +3216,25 @@ func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "tests_failed" || *body.State == "setup_failed" || *body.State == "interrupted") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
+	}
+	return
+}
+
+// ValidateBranchCommitTransport runs the validations defined on BranchCommitTransport.
+func ValidateBranchCommitTransport(body *BranchCommitTransport) (err error) {
+	if body.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if body.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if body.Branch != nil {
+		if utf8.RuneCountInString(*body.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *body.Branch, utf8.RuneCountInString(*body.Branch), 1, true))
+		}
+	}
+	if body.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *body.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return
 }
@@ -4121,6 +4207,11 @@ func ValidateChangeSummaryTransport(body *ChangeSummaryTransport) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.LastMerge != nil {
+		if err2 := ValidateMergedChangeTransport(body.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.saved_at", *body.SavedAt, goa.FormatDateTime))
 	}
@@ -4760,6 +4851,54 @@ func ValidateLiveTargetStartingTransport(body *LiveTargetStartingTransport) (err
 	}
 	if body.Since != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.since", *body.Since, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateMergedChangeTransport runs the validations defined on MergedChangeTransport.
+func ValidateMergedChangeTransport(body *MergedChangeTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RequestRevision != nil {
+		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
+		}
+	}
+	if body.Summary != nil {
+		if utf8.RuneCountInString(*body.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *body.Summary, utf8.RuneCountInString(*body.Summary), 1, true))
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	if body.Landing != nil {
+		if err2 := ValidateBranchCommitTransport(body.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return
 }

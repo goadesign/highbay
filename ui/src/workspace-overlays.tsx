@@ -442,6 +442,7 @@ export function WorkspaceOverlays({
               content: (
                 <ModelsView
                   team={team}
+                  roleAttention={roleAttention}
                   options={agentsState.options}
                   draft={agentsState.modelDraft}
                   discoveryError={agentsState.optionsError}

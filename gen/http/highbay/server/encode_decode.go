@@ -11947,6 +11947,34 @@ func marshalHighbayUnverifiedApprovalToUnverifiedApprovalResponseBody(v *highbay
 	return res
 }
 
+// marshalHighbayMergedChangeToMergedChangeResponseBody builds a value of type
+// *MergedChangeResponseBody from a value of type *highbay.MergedChange.
+func marshalHighbayMergedChangeToMergedChangeResponseBody(v *highbay.MergedChange) *MergedChangeResponseBody {
+	res := &MergedChangeResponseBody{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+		Summary:         v.Summary,
+		TargetID:        string(v.TargetID),
+		RunID:           v.RunID,
+	}
+	if v.Landing != nil {
+		res.Landing = marshalHighbayBranchCommitToBranchCommitResponseBody(v.Landing)
+	}
+
+	return res
+}
+
+// marshalHighbayBranchCommitToBranchCommitResponseBody builds a value of type
+// *BranchCommitResponseBody from a value of type *highbay.BranchCommit.
+func marshalHighbayBranchCommitToBranchCommitResponseBody(v *highbay.BranchCommit) *BranchCommitResponseBody {
+	res := &BranchCommitResponseBody{
+		Branch:     v.Branch,
+		HeadCommit: v.HeadCommit,
+	}
+
+	return res
+}
+
 // marshalHighbayProposedRevisionToProposedRevisionResponseBody builds a value
 // of type *ProposedRevisionResponseBody from a value of type
 // *highbay.ProposedRevision.
@@ -13704,33 +13732,6 @@ func marshalHighbayBuildTargetToBuildTargetResponseBody(v *highbay.BuildTarget) 
 	return res
 }
 
-// marshalHighbayMergedChangeToMergedChangeResponseBody builds a value of type
-// *MergedChangeResponseBody from a value of type *highbay.MergedChange.
-func marshalHighbayMergedChangeToMergedChangeResponseBody(v *highbay.MergedChange) *MergedChangeResponseBody {
-	res := &MergedChangeResponseBody{
-		ChangeID: v.ChangeID,
-		Summary:  v.Summary,
-		TargetID: string(v.TargetID),
-		RunID:    v.RunID,
-	}
-	if v.Landing != nil {
-		res.Landing = marshalHighbayBranchCommitToBranchCommitResponseBody(v.Landing)
-	}
-
-	return res
-}
-
-// marshalHighbayBranchCommitToBranchCommitResponseBody builds a value of type
-// *BranchCommitResponseBody from a value of type *highbay.BranchCommit.
-func marshalHighbayBranchCommitToBranchCommitResponseBody(v *highbay.BranchCommit) *BranchCommitResponseBody {
-	res := &BranchCommitResponseBody{
-		Branch:     v.Branch,
-		HeadCommit: v.HeadCommit,
-	}
-
-	return res
-}
-
 // marshalHighbayWorkspaceAttentionToWorkspaceAttentionResponseBody builds a
 // value of type *WorkspaceAttentionResponseBody from a value of type
 // *highbay.WorkspaceAttention.
@@ -14503,6 +14504,9 @@ func marshalHighbayChangeSummaryToChangeSummaryResponseBody(v *highbay.ChangeSum
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = marshalHighbayVerificationRunSummaryToVerificationRunSummaryResponseBody(v.LatestVerification)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = marshalHighbayMergedChangeToMergedChangeResponseBody(v.LastMerge)
 	}
 
 	return res

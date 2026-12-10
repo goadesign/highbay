@@ -68,7 +68,7 @@ func TestAttachGuideFromItsOwnManagedTerminal(t *testing.T) {
 
 // TestAttachGuideFromOutsideForgetsEndedTerminals checks that a guide that
 // attaches from an editor is not shadowed by guide terminals whose program
-// ended, while a running one is left alone.
+// ended.
 func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	server, fakes := teamServer(t)
 	record, _ := server.currentTeam()
@@ -81,7 +81,6 @@ func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	}
 	fakes.core.add(hc.Terminal{Address: "ended-managed", State: hc.StateFinished, Labels: labels(true)})
 	fakes.core.add(hc.Terminal{Address: "ended-attached", State: hc.StateFinished, Labels: labels(false)})
-	fakes.core.add(hc.Terminal{Address: "running", State: hc.StateLive, Labels: labels(true)})
 
 	attached, err := server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
 	require.NoError(t, err)
@@ -91,9 +90,6 @@ func TestAttachGuideFromOutsideForgetsEndedTerminals(t *testing.T) {
 	theirs, found := fakes.core.record("ended-attached")
 	require.True(t, found, "the user's ended terminal is not removed")
 	assert.NotContains(t, theirs.Labels, labelRole, "it only stops standing for the guide")
-	running, found := fakes.core.record("running")
-	require.True(t, found)
-	assert.Equal(t, "guide", running.Labels[labelRole])
 	assert.Empty(t, fakes.core.kills)
 }
 

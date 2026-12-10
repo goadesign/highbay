@@ -461,8 +461,10 @@ func (fixture *verificationPageFixture) GetWorkspace(ctx context.Context) (*genh
 			run = fixture.earlier
 		}
 		workspace.Merged = []*genhighbay.MergedChange{{
-			ChangeID: run.ChangeID, TargetID: run.TargetID, RunID: run.RunID, Summary: run.Agreements[0].Summary,
-			Landing: &genhighbay.BranchCommit{Branch: fixture.merged.Branch, HeadCommit: fixture.merged.HeadCommit},
+			ChangeID: run.ChangeID, RequestRevision: run.RequestRevision, TargetID: run.TargetID, RunID: run.RunID,
+			Summary: run.Agreements[0].Summary, Landing: &genhighbay.BranchCommit{
+				Branch: fixture.merged.Branch, HeadCommit: fixture.merged.HeadCommit,
+			},
 		}}
 		return workspace, nil
 	}

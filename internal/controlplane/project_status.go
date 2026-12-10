@@ -6,8 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"slices"
-	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -145,11 +143,9 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 		}
 	}
 	if latest.card != nil && latest.proposed == nil {
-		agreement := buildAgreement{ChangeID: latest.card.ChangeID, RequestRevision: latest.agreedRevision()}
-		for _, finished := range slices.Backward(state.Finished) {
-			if target := finished.mergedTarget(); target != nil && slices.Contains(target.Agreements, agreement) {
-				return latest, nil, true, workCtx, nil
-			}
+		landing := state.mergedAgreements(nil)[latest.card.ChangeID].change(latest)
+		if landing != nil && landing.RequestRevision == latest.agreedRevision() {
+			return latest, nil, true, workCtx, nil
 		}
 	}
 	return latest, nil, false, workCtx, nil
@@ -217,37 +213,13 @@ func (c *ControlPlane) projectChangeStage(
 	}
 
 	if len(passed) > 0 {
-		merged, err := c.projectBuildMerged(ctx, passed)
+		merged, err := c.projectBuildMerge(ctx, passed)
 		if err != nil {
 			return "", "", err
 		}
-		if merged {
+		if merged != nil {
 			return "merged", "", nil
 		}
 	}
 	return stage, attention, nil
-}
-
-// projectBuildMerged checks the current branch against the eligible passes
-// accepted for the selected start. The workspace lock is released before
-// running Git, and one deadline bounds all read-only history queries.
-func (c *ControlPlane) projectBuildMerged(ctx context.Context, passed []verifyrun.Run) (bool, error) {
-	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-	defer cancel()
-	repo, _, err := resolveStarterRepo(work, c.currentWorkspaceDir())
-	if err != nil {
-		return false, err
-	}
-	head, err := runGitRead(work, repo, "rev-parse", "--verify", "HEAD^{commit}")
-	if err != nil {
-		return false, err
-	}
-	project := strings.TrimSpace(string(head))
-	for _, run := range passed {
-		merged, err := runTaken(work, repo, project, run)
-		if err != nil || merged {
-			return merged, err
-		}
-	}
-	return false, nil
 }

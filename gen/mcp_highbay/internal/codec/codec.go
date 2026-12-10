@@ -233,6 +233,36 @@ func ValidateApproveMergeResultAmbiguityQuestionTransport(value *ApproveMergeRes
 	return err
 }
 
+// ApproveMergeResultBranchCommitTransport stores JSON fields until they have been validated.
+type ApproveMergeResultBranchCommitTransport struct {
+	// Local Git branch name.
+	Branch *string `json:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit *string `json:"head_commit"`
+}
+
+// ValidateApproveMergeResultBranchCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultBranchCommitTransport(value *ApproveMergeResultBranchCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *value.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // ApproveMergeResultBuildTargetIDTransport stores JSON fields until they have been validated.
 type ApproveMergeResultBuildTargetIDTransport string
 
@@ -862,6 +892,73 @@ func ValidateApproveMergeResultEarlyAgreementReviewTransport(value *ApproveMerge
 			if err2 := ValidateApproveMergeResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ApproveMergeResultMergedChangeTransport stores JSON fields until they have been validated.
+type ApproveMergeResultMergedChangeTransport struct {
+	// Change Card identifier.
+	ChangeID *string `json:"change_id"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision *string `json:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary *string `json:"summary"`
+	// The target that landed.
+	TargetID *ApproveMergeResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run of the landed result.
+	RunID *string `json:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *ApproveMergeResultBranchCommitTransport `json:"landing,omitempty"`
+}
+
+// ValidateApproveMergeResultMergedChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultMergedChangeTransport(value *ApproveMergeResultMergedChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.Landing != nil {
+		if err2 := ValidateApproveMergeResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -1668,6 +1765,14 @@ type ApproveMergeResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *ApproveMergeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *ApproveMergeResultMergedChangeTransport `json:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *ApproveMergeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -1781,6 +1886,16 @@ func ValidateApproveMergeResultTransport(value *ApproveMergeResultTransport) (er
 	}
 	if value.UnverifiedApproval != nil {
 		if err2 := ValidateApproveMergeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateApproveMergeResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LandedApproval != nil {
+		if err2 := ValidateApproveMergeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -3011,6 +3126,36 @@ func ValidateConfirmIntentResultAmbiguityQuestionTransport(value *ConfirmIntentR
 	return err
 }
 
+// ConfirmIntentResultBranchCommitTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultBranchCommitTransport struct {
+	// Local Git branch name.
+	Branch *string `json:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit *string `json:"head_commit"`
+}
+
+// ValidateConfirmIntentResultBranchCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultBranchCommitTransport(value *ConfirmIntentResultBranchCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *value.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // ConfirmIntentResultBuildTargetIDTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultBuildTargetIDTransport string
 
@@ -3640,6 +3785,73 @@ func ValidateConfirmIntentResultEarlyAgreementReviewTransport(value *ConfirmInte
 			if err2 := ValidateConfirmIntentResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ConfirmIntentResultMergedChangeTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultMergedChangeTransport struct {
+	// Change Card identifier.
+	ChangeID *string `json:"change_id"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision *string `json:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary *string `json:"summary"`
+	// The target that landed.
+	TargetID *ConfirmIntentResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run of the landed result.
+	RunID *string `json:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *ConfirmIntentResultBranchCommitTransport `json:"landing,omitempty"`
+}
+
+// ValidateConfirmIntentResultMergedChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultMergedChangeTransport(value *ConfirmIntentResultMergedChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.Landing != nil {
+		if err2 := ValidateConfirmIntentResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -4446,6 +4658,14 @@ type ConfirmIntentResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *ConfirmIntentResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *ConfirmIntentResultMergedChangeTransport `json:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *ConfirmIntentResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -4559,6 +4779,16 @@ func ValidateConfirmIntentResultTransport(value *ConfirmIntentResultTransport) (
 	}
 	if value.UnverifiedApproval != nil {
 		if err2 := ValidateConfirmIntentResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateConfirmIntentResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LandedApproval != nil {
+		if err2 := ValidateConfirmIntentResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -4782,6 +5012,36 @@ func ValidateDeclineRevisionResultAmbiguityQuestionTransport(value *DeclineRevis
 	}
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	return err
+}
+
+// DeclineRevisionResultBranchCommitTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultBranchCommitTransport struct {
+	// Local Git branch name.
+	Branch *string `json:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit *string `json:"head_commit"`
+}
+
+// ValidateDeclineRevisionResultBranchCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultBranchCommitTransport(value *DeclineRevisionResultBranchCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *value.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -5415,6 +5675,73 @@ func ValidateDeclineRevisionResultEarlyAgreementReviewTransport(value *DeclineRe
 			if err2 := ValidateDeclineRevisionResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// DeclineRevisionResultMergedChangeTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultMergedChangeTransport struct {
+	// Change Card identifier.
+	ChangeID *string `json:"change_id"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision *string `json:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary *string `json:"summary"`
+	// The target that landed.
+	TargetID *DeclineRevisionResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run of the landed result.
+	RunID *string `json:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *DeclineRevisionResultBranchCommitTransport `json:"landing,omitempty"`
+}
+
+// ValidateDeclineRevisionResultMergedChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultMergedChangeTransport(value *DeclineRevisionResultMergedChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.Landing != nil {
+		if err2 := ValidateDeclineRevisionResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -6221,6 +6548,14 @@ type DeclineRevisionResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *DeclineRevisionResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *DeclineRevisionResultMergedChangeTransport `json:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *DeclineRevisionResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -6334,6 +6669,16 @@ func ValidateDeclineRevisionResultTransport(value *DeclineRevisionResultTranspor
 	}
 	if value.UnverifiedApproval != nil {
 		if err2 := ValidateDeclineRevisionResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateDeclineRevisionResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LandedApproval != nil {
+		if err2 := ValidateDeclineRevisionResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -7186,6 +7531,36 @@ func ValidateGetBuildResultAutoVerifyFailureTransport(value *GetBuildResultAutoV
 	return err
 }
 
+// GetBuildResultBranchCommitTransport stores JSON fields until they have been validated.
+type GetBuildResultBranchCommitTransport struct {
+	// Local Git branch name.
+	Branch *string `json:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit *string `json:"head_commit"`
+}
+
+// ValidateGetBuildResultBranchCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBranchCommitTransport(value *GetBuildResultBranchCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *value.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // GetBuildResultBuildAgreementTransport stores JSON fields until they have been validated.
 type GetBuildResultBuildAgreementTransport struct {
 	// Identifier of the Change Card.
@@ -8004,6 +8379,73 @@ func ValidateGetBuildResultEndedManagedWorkerTransport(value *GetBuildResultEnde
 	return err
 }
 
+// GetBuildResultMergedChangeTransport stores JSON fields until they have been validated.
+type GetBuildResultMergedChangeTransport struct {
+	// Change Card identifier.
+	ChangeID *string `json:"change_id"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision *string `json:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary *string `json:"summary"`
+	// The target that landed.
+	TargetID *GetBuildResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run of the landed result.
+	RunID *string `json:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *GetBuildResultBranchCommitTransport `json:"landing,omitempty"`
+}
+
+// ValidateGetBuildResultMergedChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultMergedChangeTransport(value *GetBuildResultMergedChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.Landing != nil {
+		if err2 := ValidateGetBuildResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
 // GetBuildResultOperatorEvaluatorTestsTransport stores JSON fields until they have been validated.
 type GetBuildResultOperatorEvaluatorTestsTransport struct {
 }
@@ -8792,8 +9234,9 @@ type GetBuildResultTransport struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop *bool `json:"drafted_before_drop"`
-	// not_started when the change has no usable build for the current test source;
-	// start a new build on the views page. Otherwise started with the usable build.
+	// started carries the usable open build. merged names the landed result for
+	// the current agreed revision after the build closes or when another change
+	// anchored that build. not_started means neither applies.
 	Build *GetBuildResultChangeBuildStateTransport `json:"build"`
 }
 
@@ -8821,6 +9264,13 @@ func ValidateGetBuildResultTransport(value *GetBuildResultTransport) (err error)
 				actual, _ := value.Build.AsStarted()
 				if actual != nil {
 					if err2 := ValidateGetBuildResultStartedBuildTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "merged":
+				actual, _ := value.Build.AsMerged()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultMergedChangeTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -9305,6 +9755,36 @@ func ValidateGetChangeResultAmbiguityQuestionTransport(value *GetChangeResultAmb
 	}
 	if value.Options == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	return err
+}
+
+// GetChangeResultBranchCommitTransport stores JSON fields until they have been validated.
+type GetChangeResultBranchCommitTransport struct {
+	// Local Git branch name.
+	Branch *string `json:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit *string `json:"head_commit"`
+}
+
+// ValidateGetChangeResultBranchCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultBranchCommitTransport(value *GetChangeResultBranchCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *value.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
 	return err
 }
@@ -9938,6 +10418,73 @@ func ValidateGetChangeResultEarlyAgreementReviewTransport(value *GetChangeResult
 			if err2 := ValidateGetChangeResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// GetChangeResultMergedChangeTransport stores JSON fields until they have been validated.
+type GetChangeResultMergedChangeTransport struct {
+	// Change Card identifier.
+	ChangeID *string `json:"change_id"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision *string `json:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary *string `json:"summary"`
+	// The target that landed.
+	TargetID *GetChangeResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run of the landed result.
+	RunID *string `json:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *GetChangeResultBranchCommitTransport `json:"landing,omitempty"`
+}
+
+// ValidateGetChangeResultMergedChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultMergedChangeTransport(value *GetChangeResultMergedChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.Landing != nil {
+		if err2 := ValidateGetChangeResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -10744,6 +11291,14 @@ type GetChangeResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *GetChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *GetChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *GetChangeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -10857,6 +11412,16 @@ func ValidateGetChangeResultTransport(value *GetChangeResultTransport) (err erro
 	}
 	if value.UnverifiedApproval != nil {
 		if err2 := ValidateGetChangeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateGetChangeResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LandedApproval != nil {
+		if err2 := ValidateGetChangeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -16600,6 +17165,36 @@ func ValidateListBuilderAssignmentsResultTransport(value *ListBuilderAssignments
 	return err
 }
 
+// ListChangesResultBranchCommitTransport stores JSON fields until they have been validated.
+type ListChangesResultBranchCommitTransport struct {
+	// Local Git branch name.
+	Branch *string `json:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit *string `json:"head_commit"`
+}
+
+// ValidateListChangesResultBranchCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultBranchCommitTransport(value *ListChangesResultBranchCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *value.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // ListChangesResultBriefDeliveryTransport stores JSON fields until they have been validated.
 type ListChangesResultBriefDeliveryTransport struct {
 	// Notification progress. Retry means the server could not confirm delivery.
@@ -16657,6 +17252,15 @@ func ValidateListChangesResultBriefDeliveryTransport(value *ListChangesResultBri
 	return err
 }
 
+// ListChangesResultBuildTargetIDTransport stores JSON fields until they have been validated.
+type ListChangesResultBuildTargetIDTransport string
+
+// ValidateListChangesResultBuildTargetIDTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultBuildTargetIDTransport(value ListChangesResultBuildTargetIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
 // ListChangesResultChangeSummaryTransport stores JSON fields until they have been validated.
 type ListChangesResultChangeSummaryTransport struct {
 	// Change Card identifier; get_change takes it.
@@ -16670,6 +17274,9 @@ type ListChangesResultChangeSummaryTransport struct {
 	// The Change Card's most recently accepted verification run; absent when none
 	// was started.
 	LatestVerification *ListChangesResultVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
+	// The most recent landed result for this change, if one exists. Its
+	// request_revision may precede the current request_revision.
+	LastMerge *ListChangesResultMergedChangeTransport `json:"last_merge,omitempty"`
 	// request_revision of the revision the guide proposed beside this confirmed
 	// change, while it waits for the user to adopt or decline it; absent
 	// otherwise. status and request_revision describe the revision in force.
@@ -16705,6 +17312,11 @@ func ValidateListChangesResultChangeSummaryTransport(value *ListChangesResultCha
 	}
 	if value.LatestVerification != nil {
 		if err2 := ValidateListChangesResultVerificationRunSummaryTransport(value.LatestVerification); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateListChangesResultMergedChangeTransport(value.LastMerge); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -16777,6 +17389,73 @@ func ValidateListChangesResultExistingServiceTransport(value *ListChangesResultE
 		}
 		if utf8.RuneCountInString(*value.PackageDir) > 4096 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 4096, false))
+		}
+	}
+	return err
+}
+
+// ListChangesResultMergedChangeTransport stores JSON fields until they have been validated.
+type ListChangesResultMergedChangeTransport struct {
+	// Change Card identifier.
+	ChangeID *string `json:"change_id"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision *string `json:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary *string `json:"summary"`
+	// The target that landed.
+	TargetID *ListChangesResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run of the landed result.
+	RunID *string `json:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *ListChangesResultBranchCommitTransport `json:"landing,omitempty"`
+}
+
+// ValidateListChangesResultMergedChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateListChangesResultMergedChangeTransport(value *ListChangesResultMergedChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.Landing != nil {
+		if err2 := ValidateListChangesResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -18698,6 +19377,36 @@ func ValidateProposeChangeResultAmbiguityQuestionTransport(value *ProposeChangeR
 	return err
 }
 
+// ProposeChangeResultBranchCommitTransport stores JSON fields until they have been validated.
+type ProposeChangeResultBranchCommitTransport struct {
+	// Local Git branch name.
+	Branch *string `json:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit *string `json:"head_commit"`
+}
+
+// ValidateProposeChangeResultBranchCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultBranchCommitTransport(value *ProposeChangeResultBranchCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *value.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // ProposeChangeResultBuildTargetIDTransport stores JSON fields until they have been validated.
 type ProposeChangeResultBuildTargetIDTransport string
 
@@ -19327,6 +20036,73 @@ func ValidateProposeChangeResultEarlyAgreementReviewTransport(value *ProposeChan
 			if err2 := ValidateProposeChangeResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ProposeChangeResultMergedChangeTransport stores JSON fields until they have been validated.
+type ProposeChangeResultMergedChangeTransport struct {
+	// Change Card identifier.
+	ChangeID *string `json:"change_id"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision *string `json:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary *string `json:"summary"`
+	// The target that landed.
+	TargetID *ProposeChangeResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run of the landed result.
+	RunID *string `json:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *ProposeChangeResultBranchCommitTransport `json:"landing,omitempty"`
+}
+
+// ValidateProposeChangeResultMergedChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultMergedChangeTransport(value *ProposeChangeResultMergedChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.Landing != nil {
+		if err2 := ValidateProposeChangeResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -20133,6 +20909,14 @@ type ProposeChangeResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *ProposeChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *ProposeChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *ProposeChangeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -20246,6 +21030,16 @@ func ValidateProposeChangeResultTransport(value *ProposeChangeResultTransport) (
 	}
 	if value.UnverifiedApproval != nil {
 		if err2 := ValidateProposeChangeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateProposeChangeResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LandedApproval != nil {
+		if err2 := ValidateProposeChangeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -23833,6 +24627,36 @@ func ValidateReviseChangeResultAmbiguityQuestionTransport(value *ReviseChangeRes
 	return err
 }
 
+// ReviseChangeResultBranchCommitTransport stores JSON fields until they have been validated.
+type ReviseChangeResultBranchCommitTransport struct {
+	// Local Git branch name.
+	Branch *string `json:"branch"`
+	// Full commit ID on that branch.
+	HeadCommit *string `json:"head_commit"`
+}
+
+// ValidateReviseChangeResultBranchCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultBranchCommitTransport(value *ReviseChangeResultBranchCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Branch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("branch", "body"))
+	}
+	if value.HeadCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("head_commit", "body"))
+	}
+	if value.Branch != nil {
+		if utf8.RuneCountInString(*value.Branch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.branch", *value.Branch, utf8.RuneCountInString(*value.Branch), 1, true))
+		}
+	}
+	if value.HeadCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.head_commit", *value.HeadCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // ReviseChangeResultBuildTargetIDTransport stores JSON fields until they have been validated.
 type ReviseChangeResultBuildTargetIDTransport string
 
@@ -24462,6 +25286,73 @@ func ValidateReviseChangeResultEarlyAgreementReviewTransport(value *ReviseChange
 			if err2 := ValidateReviseChangeResultSkepticFindingTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return err
+}
+
+// ReviseChangeResultMergedChangeTransport stores JSON fields until they have been validated.
+type ReviseChangeResultMergedChangeTransport struct {
+	// Change Card identifier.
+	ChangeID *string `json:"change_id"`
+	// Exact agreed revision included in the landed target.
+	RequestRevision *string `json:"request_revision"`
+	// Summary of the agreed change that landed.
+	Summary *string `json:"summary"`
+	// The target that landed.
+	TargetID *ReviseChangeResultBuildTargetIDTransport `json:"target_id"`
+	// Passed verification run of the landed result.
+	RunID *string `json:"run_id"`
+	// Exact branch and resulting commit when Highbay recorded the integration.
+	Landing *ReviseChangeResultBranchCommitTransport `json:"landing,omitempty"`
+}
+
+// ValidateReviseChangeResultMergedChangeTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultMergedChangeTransport(value *ReviseChangeResultMergedChangeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if value.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+	}
+	if value.RequestRevision != nil {
+		if utf8.RuneCountInString(*value.RequestRevision) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *value.RequestRevision, utf8.RuneCountInString(*value.RequestRevision), 1, true))
+		}
+	}
+	if value.Summary != nil {
+		if utf8.RuneCountInString(*value.Summary) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.summary", *value.Summary, utf8.RuneCountInString(*value.Summary), 1, true))
+		}
+	}
+	if value.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*value.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.RunID != nil {
+		if utf8.RuneCountInString(*value.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *value.RunID, utf8.RuneCountInString(*value.RunID), 1, true))
+		}
+	}
+	if value.Landing != nil {
+		if err2 := ValidateReviseChangeResultBranchCommitTransport(value.Landing); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -25268,6 +26159,14 @@ type ReviseChangeResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *ReviseChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
+	// The most recent landed result for this change, returned by get_change when
+	// available. Its request_revision can be older than the one in force.
+	LastMerge *ReviseChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
+	// The owner's recorded approval of the exact target and run in last_merge,
+	// returned by get_change when the change has that approval saved. This
+	// describes a past decision and grants no authorization for a new candidate or
+	// promotion.
+	LandedApproval *ReviseChangeResultPromotionApprovalTransport `json:"landed_approval,omitempty"`
 	// Answers the user chose on this revision and has not confirmed, keyed by
 	// ambiguity question ID, that the revision already implements: each is one of
 	// its question's options, and is that question's draft_option when it names
@@ -25381,6 +26280,16 @@ func ValidateReviseChangeResultTransport(value *ReviseChangeResultTransport) (er
 	}
 	if value.UnverifiedApproval != nil {
 		if err2 := ValidateReviseChangeResultUnverifiedApprovalTransport(value.UnverifiedApproval); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LastMerge != nil {
+		if err2 := ValidateReviseChangeResultMergedChangeTransport(value.LastMerge); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.LandedApproval != nil {
+		if err2 := ValidateReviseChangeResultPromotionApprovalTransport(value.LandedApproval); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -30207,6 +31116,7 @@ type GetBuildResultChangeBuildStateTransport struct {
 	kind       GetBuildResultChangeBuildStateTransportKind
 	NotStarted *GetBuildResultBuildNotStartedTransport
 	Started    *GetBuildResultStartedBuildTransport
+	Merged     *GetBuildResultMergedChangeTransport
 }
 
 // GetBuildResultChangeBuildStateTransportKind identifies the selected branch of GetBuildResultChangeBuildStateTransport.
@@ -30215,6 +31125,7 @@ type GetBuildResultChangeBuildStateTransportKind string
 const (
 	GetBuildResultChangeBuildStateTransportKindNotStarted GetBuildResultChangeBuildStateTransportKind = "not_started"
 	GetBuildResultChangeBuildStateTransportKindStarted    GetBuildResultChangeBuildStateTransportKind = "started"
+	GetBuildResultChangeBuildStateTransportKindMerged     GetBuildResultChangeBuildStateTransportKind = "merged"
 )
 
 // Kind returns the selected branch.
@@ -30260,6 +31171,25 @@ func (u *GetBuildResultChangeBuildStateTransport) SetStarted(value *GetBuildResu
 	u.Started = value
 }
 
+// NewGetBuildResultChangeBuildStateTransportMerged creates GetBuildResultChangeBuildStateTransport with its merged branch selected.
+func NewGetBuildResultChangeBuildStateTransportMerged(value *GetBuildResultMergedChangeTransport) GetBuildResultChangeBuildStateTransport {
+	return GetBuildResultChangeBuildStateTransport{kind: GetBuildResultChangeBuildStateTransportKindMerged, Merged: value}
+}
+
+// AsMerged returns the merged branch when it is selected.
+func (u GetBuildResultChangeBuildStateTransport) AsMerged() (_ *GetBuildResultMergedChangeTransport, ok bool) {
+	if u.kind != GetBuildResultChangeBuildStateTransportKindMerged {
+		return
+	}
+	return u.Merged, true
+}
+
+// SetMerged selects the merged branch.
+func (u *GetBuildResultChangeBuildStateTransport) SetMerged(value *GetBuildResultMergedChangeTransport) {
+	u.kind = GetBuildResultChangeBuildStateTransportKindMerged
+	u.Merged = value
+}
+
 // Validate checks that one complete branch is selected.
 func (u GetBuildResultChangeBuildStateTransport) Validate() error {
 	switch u.kind {
@@ -30273,10 +31203,15 @@ func (u GetBuildResultChangeBuildStateTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBuildResultChangeBuildStateTransport")
 		}
 		return nil
+	case GetBuildResultChangeBuildStateTransportKindMerged:
+		if u.Merged == nil {
+			return goa.MissingFieldError("value", "GetBuildResultChangeBuildStateTransport")
+		}
+		return nil
 	case "":
 		return goa.MissingFieldError("state", "GetBuildResultChangeBuildStateTransport")
 	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultChangeBuildStateTransportKindNotStarted), string(GetBuildResultChangeBuildStateTransportKindStarted)})
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetBuildResultChangeBuildStateTransportKindNotStarted), string(GetBuildResultChangeBuildStateTransportKindStarted), string(GetBuildResultChangeBuildStateTransportKindMerged)})
 	}
 }
 
@@ -30291,6 +31226,8 @@ func (u GetBuildResultChangeBuildStateTransport) MarshalJSON() ([]byte, error) {
 		value = u.NotStarted
 	case GetBuildResultChangeBuildStateTransportKindStarted:
 		value = u.Started
+	case GetBuildResultChangeBuildStateTransportKindMerged:
+		value = u.Merged
 	default:
 		return nil, fmt.Errorf("unexpected GetBuildResultChangeBuildStateTransport branch %q", u.kind)
 	}
@@ -36573,6 +37510,12 @@ func EncodeApproveMergeResult(in *highbay.ChangeCard) ([]byte, error) {
 		if in.UnverifiedApproval != nil {
 			body.UnverifiedApproval = encodeUnverifiedApprovalToApproveMergeResultUnverifiedApprovalTransport(in.UnverifiedApproval)
 		}
+		if in.LastMerge != nil {
+			body.LastMerge = encodeMergedChangeToApproveMergeResultMergedChangeTransport(in.LastMerge)
+		}
+		if in.LandedApproval != nil {
+			body.LandedApproval = encodePromotionApprovalToApproveMergeResultPromotionApprovalTransport3(in.LandedApproval)
+		}
 		if in.DraftAnswers != nil {
 			body.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
 			for key, val := range in.DraftAnswers {
@@ -36968,6 +37911,12 @@ func EncodeConfirmIntentResult(in *highbay.ChangeCard) ([]byte, error) {
 		if in.UnverifiedApproval != nil {
 			body.UnverifiedApproval = encodeUnverifiedApprovalToConfirmIntentResultUnverifiedApprovalTransport(in.UnverifiedApproval)
 		}
+		if in.LastMerge != nil {
+			body.LastMerge = encodeMergedChangeToConfirmIntentResultMergedChangeTransport(in.LastMerge)
+		}
+		if in.LandedApproval != nil {
+			body.LandedApproval = encodePromotionApprovalToConfirmIntentResultPromotionApprovalTransport3(in.LandedApproval)
+		}
 		if in.DraftAnswers != nil {
 			body.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
 			for key, val := range in.DraftAnswers {
@@ -37107,6 +38056,12 @@ func EncodeDeclineRevisionResult(in *highbay.ChangeCard) ([]byte, error) {
 		}
 		if in.UnverifiedApproval != nil {
 			body.UnverifiedApproval = encodeUnverifiedApprovalToDeclineRevisionResultUnverifiedApprovalTransport(in.UnverifiedApproval)
+		}
+		if in.LastMerge != nil {
+			body.LastMerge = encodeMergedChangeToDeclineRevisionResultMergedChangeTransport(in.LastMerge)
+		}
+		if in.LandedApproval != nil {
+			body.LandedApproval = encodePromotionApprovalToDeclineRevisionResultPromotionApprovalTransport3(in.LandedApproval)
 		}
 		if in.DraftAnswers != nil {
 			body.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -37411,6 +38366,15 @@ func EncodeGetBuildResult(in *highbay.ChangeBuild) ([]byte, error) {
 			u := buildValue
 			u.SetStarted((*GetBuildResultStartedBuildTransport)(obj))
 			buildValue = u
+		case "merged":
+			actual, _ := in.Build.AsMerged()
+			var obj *GetBuildResultMergedChangeTransport
+			if actual != nil {
+				obj = encodeMergedChangeToGetBuildResultMergedChangeTransport(actual)
+			}
+			u := buildValue
+			u.SetMerged((*GetBuildResultMergedChangeTransport)(obj))
+			buildValue = u
 		}
 		body.Build = &buildValue
 	}
@@ -37614,6 +38578,12 @@ func EncodeGetChangeResult(in *highbay.ChangeCard) ([]byte, error) {
 		}
 		if in.UnverifiedApproval != nil {
 			body.UnverifiedApproval = encodeUnverifiedApprovalToGetChangeResultUnverifiedApprovalTransport(in.UnverifiedApproval)
+		}
+		if in.LastMerge != nil {
+			body.LastMerge = encodeMergedChangeToGetChangeResultMergedChangeTransport(in.LastMerge)
+		}
+		if in.LandedApproval != nil {
+			body.LandedApproval = encodePromotionApprovalToGetChangeResultPromotionApprovalTransport3(in.LandedApproval)
 		}
 		if in.DraftAnswers != nil {
 			body.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -38667,6 +39637,12 @@ func EncodeProposeChangeResult(in *highbay.ChangeCard) ([]byte, error) {
 		if in.UnverifiedApproval != nil {
 			body.UnverifiedApproval = encodeUnverifiedApprovalToProposeChangeResultUnverifiedApprovalTransport(in.UnverifiedApproval)
 		}
+		if in.LastMerge != nil {
+			body.LastMerge = encodeMergedChangeToProposeChangeResultMergedChangeTransport(in.LastMerge)
+		}
+		if in.LandedApproval != nil {
+			body.LandedApproval = encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport3(in.LandedApproval)
+		}
 		if in.DraftAnswers != nil {
 			body.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
 			for key, val := range in.DraftAnswers {
@@ -39313,6 +40289,12 @@ func EncodeReviseChangeResult(in *highbay.ChangeCard) ([]byte, error) {
 		}
 		if in.UnverifiedApproval != nil {
 			body.UnverifiedApproval = encodeUnverifiedApprovalToReviseChangeResultUnverifiedApprovalTransport(in.UnverifiedApproval)
+		}
+		if in.LastMerge != nil {
+			body.LastMerge = encodeMergedChangeToReviseChangeResultMergedChangeTransport(in.LastMerge)
+		}
+		if in.LandedApproval != nil {
+			body.LandedApproval = encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport3(in.LandedApproval)
 		}
 		if in.DraftAnswers != nil {
 			body.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -40328,6 +41310,15 @@ func encodeAgentWrittenTestsToApproveMergeResultAgentWrittenTestsTransport2(v *h
 	return res
 }
 
+func encodeAgentWrittenTestsToApproveMergeResultAgentWrittenTestsTransport3(v *highbay.AgentWrittenTests) *ApproveMergeResultAgentWrittenTestsTransport {
+	res := &ApproveMergeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
 func encodeAgentWrittenTestsToConfirmIntentResultAgentWrittenTestsTransport(v *highbay.AgentWrittenTests) *ConfirmIntentResultAgentWrittenTestsTransport {
 	res := &ConfirmIntentResultAgentWrittenTestsTransport{
 		Commit: &v.Commit,
@@ -40338,6 +41329,15 @@ func encodeAgentWrittenTestsToConfirmIntentResultAgentWrittenTestsTransport(v *h
 }
 
 func encodeAgentWrittenTestsToConfirmIntentResultAgentWrittenTestsTransport2(v *highbay.AgentWrittenTests) *ConfirmIntentResultAgentWrittenTestsTransport {
+	res := &ConfirmIntentResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
+func encodeAgentWrittenTestsToConfirmIntentResultAgentWrittenTestsTransport3(v *highbay.AgentWrittenTests) *ConfirmIntentResultAgentWrittenTestsTransport {
 	res := &ConfirmIntentResultAgentWrittenTestsTransport{
 		Commit: &v.Commit,
 		Notice: &v.Notice,
@@ -40364,6 +41364,15 @@ func encodeAgentWrittenTestsToDeclineRevisionResultAgentWrittenTestsTransport2(v
 	return res
 }
 
+func encodeAgentWrittenTestsToDeclineRevisionResultAgentWrittenTestsTransport3(v *highbay.AgentWrittenTests) *DeclineRevisionResultAgentWrittenTestsTransport {
+	res := &DeclineRevisionResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
 func encodeAgentWrittenTestsToGetChangeResultAgentWrittenTestsTransport(v *highbay.AgentWrittenTests) *GetChangeResultAgentWrittenTestsTransport {
 	res := &GetChangeResultAgentWrittenTestsTransport{
 		Commit: &v.Commit,
@@ -40374,6 +41383,15 @@ func encodeAgentWrittenTestsToGetChangeResultAgentWrittenTestsTransport(v *highb
 }
 
 func encodeAgentWrittenTestsToGetChangeResultAgentWrittenTestsTransport2(v *highbay.AgentWrittenTests) *GetChangeResultAgentWrittenTestsTransport {
+	res := &GetChangeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
+func encodeAgentWrittenTestsToGetChangeResultAgentWrittenTestsTransport3(v *highbay.AgentWrittenTests) *GetChangeResultAgentWrittenTestsTransport {
 	res := &GetChangeResultAgentWrittenTestsTransport{
 		Commit: &v.Commit,
 		Notice: &v.Notice,
@@ -40410,6 +41428,15 @@ func encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport(v *h
 }
 
 func encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport2(v *highbay.AgentWrittenTests) *ProposeChangeResultAgentWrittenTestsTransport {
+	res := &ProposeChangeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
+func encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport3(v *highbay.AgentWrittenTests) *ProposeChangeResultAgentWrittenTestsTransport {
 	res := &ProposeChangeResultAgentWrittenTestsTransport{
 		Commit: &v.Commit,
 		Notice: &v.Notice,
@@ -40463,6 +41490,15 @@ func encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport2(v *h
 	return res
 }
 
+func encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport3(v *highbay.AgentWrittenTests) *ReviseChangeResultAgentWrittenTestsTransport {
+	res := &ReviseChangeResultAgentWrittenTestsTransport{
+		Commit: &v.Commit,
+		Notice: &v.Notice,
+	}
+
+	return res
+}
+
 func encodeAgentWrittenTestsToVerifyChangeResultAgentWrittenTestsTransport(v *highbay.AgentWrittenTests) *VerifyChangeResultAgentWrittenTestsTransport {
 	res := &VerifyChangeResultAgentWrittenTestsTransport{
 		Commit: &v.Commit,
@@ -40492,6 +41528,16 @@ func encodeAgreedChangeSummaryToApproveMergeResultAgreedChangeSummaryTransport2(
 	return res
 }
 
+func encodeAgreedChangeSummaryToApproveMergeResultAgreedChangeSummaryTransport3(v *highbay.AgreedChangeSummary) *ApproveMergeResultAgreedChangeSummaryTransport {
+	res := &ApproveMergeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeAgreedChangeSummaryToConfirmIntentResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *ConfirmIntentResultAgreedChangeSummaryTransport {
 	res := &ConfirmIntentResultAgreedChangeSummaryTransport{
 		Summary:         &v.Summary,
@@ -40503,6 +41549,16 @@ func encodeAgreedChangeSummaryToConfirmIntentResultAgreedChangeSummaryTransport(
 }
 
 func encodeAgreedChangeSummaryToConfirmIntentResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *ConfirmIntentResultAgreedChangeSummaryTransport {
+	res := &ConfirmIntentResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToConfirmIntentResultAgreedChangeSummaryTransport3(v *highbay.AgreedChangeSummary) *ConfirmIntentResultAgreedChangeSummaryTransport {
 	res := &ConfirmIntentResultAgreedChangeSummaryTransport{
 		Summary:         &v.Summary,
 		ChangeID:        &v.ChangeID,
@@ -40532,6 +41588,16 @@ func encodeAgreedChangeSummaryToDeclineRevisionResultAgreedChangeSummaryTranspor
 	return res
 }
 
+func encodeAgreedChangeSummaryToDeclineRevisionResultAgreedChangeSummaryTransport3(v *highbay.AgreedChangeSummary) *DeclineRevisionResultAgreedChangeSummaryTransport {
+	res := &DeclineRevisionResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
 func encodeAgreedChangeSummaryToGetChangeResultAgreedChangeSummaryTransport(v *highbay.AgreedChangeSummary) *GetChangeResultAgreedChangeSummaryTransport {
 	res := &GetChangeResultAgreedChangeSummaryTransport{
 		Summary:         &v.Summary,
@@ -40543,6 +41609,16 @@ func encodeAgreedChangeSummaryToGetChangeResultAgreedChangeSummaryTransport(v *h
 }
 
 func encodeAgreedChangeSummaryToGetChangeResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *GetChangeResultAgreedChangeSummaryTransport {
+	res := &GetChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToGetChangeResultAgreedChangeSummaryTransport3(v *highbay.AgreedChangeSummary) *GetChangeResultAgreedChangeSummaryTransport {
 	res := &GetChangeResultAgreedChangeSummaryTransport{
 		Summary:         &v.Summary,
 		ChangeID:        &v.ChangeID,
@@ -40583,6 +41659,16 @@ func encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport(
 }
 
 func encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *ProposeChangeResultAgreedChangeSummaryTransport {
+	res := &ProposeChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport3(v *highbay.AgreedChangeSummary) *ProposeChangeResultAgreedChangeSummaryTransport {
 	res := &ProposeChangeResultAgreedChangeSummaryTransport{
 		Summary:         &v.Summary,
 		ChangeID:        &v.ChangeID,
@@ -40633,6 +41719,16 @@ func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport(v
 }
 
 func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport2(v *highbay.AgreedChangeSummary) *ReviseChangeResultAgreedChangeSummaryTransport {
+	res := &ReviseChangeResultAgreedChangeSummaryTransport{
+		Summary:         &v.Summary,
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport3(v *highbay.AgreedChangeSummary) *ReviseChangeResultAgreedChangeSummaryTransport {
 	res := &ReviseChangeResultAgreedChangeSummaryTransport{
 		Summary:         &v.Summary,
 		ChangeID:        &v.ChangeID,
@@ -40898,6 +41994,78 @@ func encodeBaselineCheckToGetTestRepairAssignmentResultBaselineCheckTransport(v 
 	}
 	commit := GetTestRepairAssignmentResultRepositoryCommitTransport(v.Commit)
 	res.Commit = &commit
+
+	return res
+}
+
+func encodeBranchCommitToApproveMergeResultBranchCommitTransport(v *highbay.BranchCommit) *ApproveMergeResultBranchCommitTransport {
+	res := &ApproveMergeResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
+func encodeBranchCommitToConfirmIntentResultBranchCommitTransport(v *highbay.BranchCommit) *ConfirmIntentResultBranchCommitTransport {
+	res := &ConfirmIntentResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
+func encodeBranchCommitToDeclineRevisionResultBranchCommitTransport(v *highbay.BranchCommit) *DeclineRevisionResultBranchCommitTransport {
+	res := &DeclineRevisionResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
+func encodeBranchCommitToGetBuildResultBranchCommitTransport(v *highbay.BranchCommit) *GetBuildResultBranchCommitTransport {
+	res := &GetBuildResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
+func encodeBranchCommitToGetChangeResultBranchCommitTransport(v *highbay.BranchCommit) *GetChangeResultBranchCommitTransport {
+	res := &GetChangeResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
+func encodeBranchCommitToListChangesResultBranchCommitTransport(v *highbay.BranchCommit) *ListChangesResultBranchCommitTransport {
+	res := &ListChangesResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
+func encodeBranchCommitToProposeChangeResultBranchCommitTransport(v *highbay.BranchCommit) *ProposeChangeResultBranchCommitTransport {
+	res := &ProposeChangeResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
+
+	return res
+}
+
+func encodeBranchCommitToReviseChangeResultBranchCommitTransport(v *highbay.BranchCommit) *ReviseChangeResultBranchCommitTransport {
+	res := &ReviseChangeResultBranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
 
 	return res
 }
@@ -41722,6 +42890,9 @@ func encodeChangeSummaryToListChangesResultChangeSummaryTransport(v *highbay.Cha
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = encodeVerificationRunSummaryToListChangesResultVerificationRunSummaryTransport(v.LatestVerification)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = encodeMergedChangeToListChangesResultMergedChangeTransport(v.LastMerge)
 	}
 
 	return res
@@ -43924,6 +45095,134 @@ func encodeLiveTargetStartingToGetLiveTargetResultLiveTargetStartingTransport(v 
 	return res
 }
 
+func encodeMergedChangeToApproveMergeResultMergedChangeTransport(v *highbay.MergedChange) *ApproveMergeResultMergedChangeTransport {
+	res := &ApproveMergeResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := ApproveMergeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToApproveMergeResultBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
+func encodeMergedChangeToConfirmIntentResultMergedChangeTransport(v *highbay.MergedChange) *ConfirmIntentResultMergedChangeTransport {
+	res := &ConfirmIntentResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := ConfirmIntentResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToConfirmIntentResultBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
+func encodeMergedChangeToDeclineRevisionResultMergedChangeTransport(v *highbay.MergedChange) *DeclineRevisionResultMergedChangeTransport {
+	res := &DeclineRevisionResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := DeclineRevisionResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToDeclineRevisionResultBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
+func encodeMergedChangeToGetBuildResultMergedChangeTransport(v *highbay.MergedChange) *GetBuildResultMergedChangeTransport {
+	res := &GetBuildResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := GetBuildResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToGetBuildResultBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
+func encodeMergedChangeToGetChangeResultMergedChangeTransport(v *highbay.MergedChange) *GetChangeResultMergedChangeTransport {
+	res := &GetChangeResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := GetChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToGetChangeResultBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
+func encodeMergedChangeToListChangesResultMergedChangeTransport(v *highbay.MergedChange) *ListChangesResultMergedChangeTransport {
+	res := &ListChangesResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := ListChangesResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToListChangesResultBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
+func encodeMergedChangeToProposeChangeResultMergedChangeTransport(v *highbay.MergedChange) *ProposeChangeResultMergedChangeTransport {
+	res := &ProposeChangeResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := ProposeChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToProposeChangeResultBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
+func encodeMergedChangeToReviseChangeResultMergedChangeTransport(v *highbay.MergedChange) *ReviseChangeResultMergedChangeTransport {
+	res := &ReviseChangeResultMergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := ReviseChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToReviseChangeResultBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+
 func encodeModelConnectionToGetLiveTargetResultModelConnectionTransport(v *highbay.ModelConnection) *GetLiveTargetResultModelConnectionTransport {
 	res := &GetLiveTargetResultModelConnectionTransport{}
 	var connectionValue GetLiveTargetResultModelEndpointTransport
@@ -44018,6 +45317,12 @@ func encodeOperatorEvaluatorTestsToApproveMergeResultOperatorEvaluatorTestsTrans
 	return res
 }
 
+func encodeOperatorEvaluatorTestsToApproveMergeResultOperatorEvaluatorTestsTransport3(v *highbay.OperatorEvaluatorTests) *ApproveMergeResultOperatorEvaluatorTestsTransport {
+	res := &ApproveMergeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
 func encodeOperatorEvaluatorTestsToConfirmIntentResultOperatorEvaluatorTestsTransport(v *highbay.OperatorEvaluatorTests) *ConfirmIntentResultOperatorEvaluatorTestsTransport {
 	res := &ConfirmIntentResultOperatorEvaluatorTestsTransport{}
 
@@ -44030,6 +45335,12 @@ func encodeOperatorEvaluatorTestsToConfirmIntentResultOperatorEvaluatorTestsTran
 	return res
 }
 
+func encodeOperatorEvaluatorTestsToConfirmIntentResultOperatorEvaluatorTestsTransport3(v *highbay.OperatorEvaluatorTests) *ConfirmIntentResultOperatorEvaluatorTestsTransport {
+	res := &ConfirmIntentResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
 func encodeOperatorEvaluatorTestsToDeclineRevisionResultOperatorEvaluatorTestsTransport(v *highbay.OperatorEvaluatorTests) *DeclineRevisionResultOperatorEvaluatorTestsTransport {
 	res := &DeclineRevisionResultOperatorEvaluatorTestsTransport{}
 
@@ -44037,6 +45348,12 @@ func encodeOperatorEvaluatorTestsToDeclineRevisionResultOperatorEvaluatorTestsTr
 }
 
 func encodeOperatorEvaluatorTestsToDeclineRevisionResultOperatorEvaluatorTestsTransport2(v *highbay.OperatorEvaluatorTests) *DeclineRevisionResultOperatorEvaluatorTestsTransport {
+	res := &DeclineRevisionResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOperatorEvaluatorTestsToDeclineRevisionResultOperatorEvaluatorTestsTransport3(v *highbay.OperatorEvaluatorTests) *DeclineRevisionResultOperatorEvaluatorTestsTransport {
 	res := &DeclineRevisionResultOperatorEvaluatorTestsTransport{}
 
 	return res
@@ -44055,6 +45372,12 @@ func encodeOperatorEvaluatorTestsToGetChangeResultOperatorEvaluatorTestsTranspor
 }
 
 func encodeOperatorEvaluatorTestsToGetChangeResultOperatorEvaluatorTestsTransport2(v *highbay.OperatorEvaluatorTests) *GetChangeResultOperatorEvaluatorTestsTransport {
+	res := &GetChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOperatorEvaluatorTestsToGetChangeResultOperatorEvaluatorTestsTransport3(v *highbay.OperatorEvaluatorTests) *GetChangeResultOperatorEvaluatorTestsTransport {
 	res := &GetChangeResultOperatorEvaluatorTestsTransport{}
 
 	return res
@@ -44079,6 +45402,12 @@ func encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTran
 }
 
 func encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTransport2(v *highbay.OperatorEvaluatorTests) *ProposeChangeResultOperatorEvaluatorTestsTransport {
+	res := &ProposeChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTransport3(v *highbay.OperatorEvaluatorTests) *ProposeChangeResultOperatorEvaluatorTestsTransport {
 	res := &ProposeChangeResultOperatorEvaluatorTestsTransport{}
 
 	return res
@@ -44109,6 +45438,12 @@ func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTrans
 }
 
 func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport2(v *highbay.OperatorEvaluatorTests) *ReviseChangeResultOperatorEvaluatorTestsTransport {
+	res := &ReviseChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport3(v *highbay.OperatorEvaluatorTests) *ReviseChangeResultOperatorEvaluatorTestsTransport {
 	res := &ReviseChangeResultOperatorEvaluatorTestsTransport{}
 
 	return res
@@ -44253,6 +45588,59 @@ func encodePromotionApprovalToApproveMergeResultPromotionApprovalTransport2(v *h
 	return res
 }
 
+func encodePromotionApprovalToApproveMergeResultPromotionApprovalTransport3(v *highbay.PromotionApproval) *ApproveMergeResultPromotionApprovalTransport {
+	res := &ApproveMergeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ApproveMergeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ApproveMergeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToApproveMergeResultAgreedChangeSummaryTransport3(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ApproveMergeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ApproveMergeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToApproveMergeResultOperatorEvaluatorTestsTransport3(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ApproveMergeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ApproveMergeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToApproveMergeResultAgentWrittenTestsTransport3(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ApproveMergeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
 func encodePromotionApprovalToConfirmIntentResultPromotionApprovalTransport(v *highbay.PromotionApproval) *ConfirmIntentResultPromotionApprovalTransport {
 	res := &ConfirmIntentResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
@@ -44349,6 +45737,59 @@ func encodePromotionApprovalToConfirmIntentResultPromotionApprovalTransport2(v *
 		var obj *ConfirmIntentResultAgentWrittenTestsTransport
 		if actual != nil {
 			obj = encodeAgentWrittenTestsToConfirmIntentResultAgentWrittenTestsTransport2(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ConfirmIntentResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodePromotionApprovalToConfirmIntentResultPromotionApprovalTransport3(v *highbay.PromotionApproval) *ConfirmIntentResultPromotionApprovalTransport {
+	res := &ConfirmIntentResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ConfirmIntentResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ConfirmIntentResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToConfirmIntentResultAgreedChangeSummaryTransport3(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ConfirmIntentResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ConfirmIntentResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToConfirmIntentResultOperatorEvaluatorTestsTransport3(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ConfirmIntentResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ConfirmIntentResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToConfirmIntentResultAgentWrittenTestsTransport3(actual)
 		}
 		u := testSourceValue
 		u.SetWrittenTests((*ConfirmIntentResultAgentWrittenTestsTransport)(obj))
@@ -44465,6 +45906,59 @@ func encodePromotionApprovalToDeclineRevisionResultPromotionApprovalTransport2(v
 	return res
 }
 
+func encodePromotionApprovalToDeclineRevisionResultPromotionApprovalTransport3(v *highbay.PromotionApproval) *DeclineRevisionResultPromotionApprovalTransport {
+	res := &DeclineRevisionResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := DeclineRevisionResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*DeclineRevisionResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToDeclineRevisionResultAgreedChangeSummaryTransport3(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue DeclineRevisionResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *DeclineRevisionResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToDeclineRevisionResultOperatorEvaluatorTestsTransport3(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*DeclineRevisionResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *DeclineRevisionResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToDeclineRevisionResultAgentWrittenTestsTransport3(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*DeclineRevisionResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
 func encodePromotionApprovalToGetChangeResultPromotionApprovalTransport(v *highbay.PromotionApproval) *GetChangeResultPromotionApprovalTransport {
 	res := &GetChangeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
@@ -44571,6 +46065,59 @@ func encodePromotionApprovalToGetChangeResultPromotionApprovalTransport2(v *high
 	return res
 }
 
+func encodePromotionApprovalToGetChangeResultPromotionApprovalTransport3(v *highbay.PromotionApproval) *GetChangeResultPromotionApprovalTransport {
+	res := &GetChangeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := GetChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*GetChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToGetChangeResultAgreedChangeSummaryTransport3(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue GetChangeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *GetChangeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToGetChangeResultOperatorEvaluatorTestsTransport3(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*GetChangeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *GetChangeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToGetChangeResultAgentWrittenTestsTransport3(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*GetChangeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
 func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport(v *highbay.PromotionApproval) *ProposeChangeResultPromotionApprovalTransport {
 	res := &ProposeChangeResultPromotionApprovalTransport{
 		ApprovedBy:      &v.ApprovedBy,
@@ -44667,6 +46214,59 @@ func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport2(v *
 		var obj *ProposeChangeResultAgentWrittenTestsTransport
 		if actual != nil {
 			obj = encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport2(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ProposeChangeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodePromotionApprovalToProposeChangeResultPromotionApprovalTransport3(v *highbay.PromotionApproval) *ProposeChangeResultPromotionApprovalTransport {
+	res := &ProposeChangeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ProposeChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ProposeChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToProposeChangeResultAgreedChangeSummaryTransport3(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ProposeChangeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ProposeChangeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToProposeChangeResultOperatorEvaluatorTestsTransport3(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ProposeChangeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ProposeChangeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToProposeChangeResultAgentWrittenTestsTransport3(actual)
 		}
 		u := testSourceValue
 		u.SetWrittenTests((*ProposeChangeResultAgentWrittenTestsTransport)(obj))
@@ -44879,6 +46479,59 @@ func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport2(v *h
 		var obj *ReviseChangeResultAgentWrittenTestsTransport
 		if actual != nil {
 			obj = encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport2(actual)
+		}
+		u := testSourceValue
+		u.SetWrittenTests((*ReviseChangeResultAgentWrittenTestsTransport)(obj))
+		testSourceValue = u
+	}
+	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodePromotionApprovalToReviseChangeResultPromotionApprovalTransport3(v *highbay.PromotionApproval) *ReviseChangeResultPromotionApprovalTransport {
+	res := &ReviseChangeResultPromotionApprovalTransport{
+		ApprovedBy:      &v.ApprovedBy,
+		RunID:           &v.RunID,
+		ReportDigest:    &v.ReportDigest,
+		CandidateCommit: &v.CandidateCommit,
+		SuiteID:         &v.SuiteID,
+		SuiteCommit:     &v.SuiteCommit,
+		Environment:     &v.Environment,
+		ScenarioCount:   &v.ScenarioCount,
+	}
+	targetID := ReviseChangeResultBuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	res.Agreements = make([]*ReviseChangeResultAgreedChangeSummaryTransport, len(v.Agreements))
+	for i, val := range v.Agreements {
+		if val == nil {
+			res.Agreements[i] = nil
+			continue
+		}
+		res.Agreements[i] = encodeAgreedChangeSummaryToReviseChangeResultAgreedChangeSummaryTransport3(val)
+	}
+	res.Artifacts = make(map[string]string, len(v.Artifacts))
+	for key, val := range v.Artifacts {
+		tk := key
+		tv := val
+		res.Artifacts[tk] = tv
+	}
+	var testSourceValue ReviseChangeResultVerificationTestSourceTransport
+	switch string(v.TestSource.Kind()) {
+	case "evaluator":
+		actual, _ := v.TestSource.AsEvaluator()
+		var obj *ReviseChangeResultOperatorEvaluatorTestsTransport
+		if actual != nil {
+			obj = encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTransport3(actual)
+		}
+		u := testSourceValue
+		u.SetEvaluator((*ReviseChangeResultOperatorEvaluatorTestsTransport)(obj))
+		testSourceValue = u
+	case "written_tests":
+		actual, _ := v.TestSource.AsWrittenTests()
+		var obj *ReviseChangeResultAgentWrittenTestsTransport
+		if actual != nil {
+			obj = encodeAgentWrittenTestsToReviseChangeResultAgentWrittenTestsTransport3(actual)
 		}
 		u := testSourceValue
 		u.SetWrittenTests((*ReviseChangeResultAgentWrittenTestsTransport)(obj))
