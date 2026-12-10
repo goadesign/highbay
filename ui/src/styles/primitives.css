@@ -310,12 +310,6 @@ summary:focus-visible {
 /* Docked Team Room (DDD .hb-room / team-room.css) */
 #highbay-workspace-view:has(> .ui-dock) {
   --sticky-top: 0px;
-  --workspace-dock-h: 348px;
-  --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
-}
-
-#highbay-workspace-view:has(> .ui-dock[data-tab="models"]:not([data-expanded="true"])) {
-  --workspace-dock-h: min(520px, 60dvh);
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
 }
 
@@ -436,10 +430,6 @@ summary:focus-visible {
 }
 
 @media (max-width: 640px) {
-  #highbay-workspace-view:has(> .ui-dock) {
-    --workspace-dock-h: min(72dvh, 520px);
-    --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
-  }
   .ui-dock { block-size: min(72dvh, 520px); }
 }
 

@@ -6308,6 +6308,8 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     window: globalThis.window,
     document: globalThis.document,
     HTMLElement: globalThis.HTMLElement,
+    HTMLFormElement: globalThis.HTMLFormElement,
+    SVGElement: globalThis.SVGElement,
     Element: globalThis.Element,
     Node: globalThis.Node,
   };
@@ -6315,6 +6317,8 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     window: dom.window,
     document: dom.window.document,
     HTMLElement: dom.window.HTMLElement,
+    HTMLFormElement: dom.window.HTMLFormElement,
+    SVGElement: dom.window.SVGElement,
     Element: dom.window.Element,
     Node: dom.window.Node,
   });
@@ -7473,7 +7477,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   );
 });
 
-test("PR 9B wires resizable SplitPane across Contracts, Goa source, Design doc, and Overviews and publishes dock-aware sticky metrics", () => {
+test("PR 9B wires resizable SplitPane across Contracts, Goa source, Design doc, and Overviews and publishes dock-aware sticky metrics", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
@@ -7660,60 +7664,229 @@ test("PR 9B wires resizable SplitPane across Contracts, Goa source, Design doc, 
   assert.ok(inspectHtml.includes('aria-label="Resize flows and architecture panes"'),
     "Inspect Overview renders resizable SplitPane between flows and architecture");
 
-  // syncWorkspaceDockMetrics publishes live dock and visible stage heights on mount,
-  // reacts to ResizeObserver updates, ignores hidden main (height=0 when dock maximized),
-  // and cleans up custom properties on unmount.
+  // Mounted Dock + mounted SourceView JSDOM proofs (#5110 / #5112):
+  // 1) Dock wires syncWorkspaceDockMetrics on mount, updates on ResizeObserver,
+  //    preserves last measured height on a 0-height read, and cleans up on unmount.
+  // 2) SourceView keeps the same <pre> DOM node and scrollTop when an async outline
+  //    arrives (never remounting) and never steals deliberate focus outside .goa-source
+  //    on either outline arrival or deferred declaration resolution.
   const { JSDOM } = uiRequire("jsdom");
-  const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view'><header></header><main></main><aside id='dock'></aside></div></body></html>");
+  const ReactDOM = uiRequire("react-dom");
+  const { createRoot } = uiRequire("react-dom/client");
+  const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view'></div></body></html>", { url: "http://localhost/" });
   let observerCallback = null;
   let disconnected = false;
-  const observed = [];
+  let dockHeight = 348;
   class MockResizeObserver {
     constructor(cb) { observerCallback = cb; }
-    observe(el) { observed.push(el); }
+    observe() {}
     disconnect() { disconnected = true; }
   }
-  const { syncWorkspaceDockMetrics } = bundleModule("src/ui/dock.tsx", {
+  const origGetRect = dom.window.HTMLElement.prototype.getBoundingClientRect;
+  dom.window.scrollBy = () => {};
+  dom.window.HTMLElement.prototype.getBoundingClientRect = function mockRect() {
+    if (this.id === "highbay-agents") return { height: dockHeight, width: 1200, top: 0, left: 0, bottom: dockHeight, right: 1200 };
+    if (this.classList?.contains("goa-source-code")) return { height: 300, width: 700, top: 100, left: 0, bottom: 400, right: 700 };
+    const lineNum = Number(this.getAttribute?.("data-line"));
+    if (Number.isFinite(lineNum) && lineNum > 0) {
+      const top = 100 + (lineNum - 1) * 20;
+      return { height: 20, width: 600, top, left: 0, bottom: top + 20, right: 600 };
+    }
+    return origGetRect.call(this);
+  };
+  const prevGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    HTMLElement: globalThis.HTMLElement,
+    HTMLFormElement: globalThis.HTMLFormElement,
+    SVGElement: globalThis.SVGElement,
+    Element: globalThis.Element,
+    Node: globalThis.Node,
+    ResizeObserver: globalThis.ResizeObserver,
+    getComputedStyle: globalThis.getComputedStyle,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+  };
+  const rafQueue = [];
+  const mockRAF = (cb) => { rafQueue.push(cb); return rafQueue.length; };
+  const mockCancelRAF = () => {};
+  const flushRAF = () => {
+    while (rafQueue.length > 0) {
+      const fn = rafQueue.shift();
+      fn(0);
+    }
+  };
+  Object.assign(globalThis, {
     window: dom.window,
     document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    HTMLFormElement: dom.window.HTMLFormElement,
+    SVGElement: dom.window.SVGElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
     ResizeObserver: MockResizeObserver,
+    getComputedStyle: dom.window.getComputedStyle,
+    requestAnimationFrame: mockRAF,
+    cancelAnimationFrame: mockCancelRAF,
   });
-  const host = dom.window.document.getElementById("highbay-workspace-view");
-  const main = host.querySelector("main");
-  const dock = dom.window.document.getElementById("dock");
-  let dockHeight = 348;
-  let stageHeight = 496;
-  dock.getBoundingClientRect = () => ({ height: dockHeight });
-  main.getBoundingClientRect = () => ({ height: stageHeight });
+  let root = null;
+  try {
+    const domGlobals = {
+      window: dom.window,
+      document: dom.window.document,
+      HTMLElement: dom.window.HTMLElement,
+      Element: dom.window.Element,
+      Node: dom.window.Node,
+      AbortController,
+      ResizeObserver: MockResizeObserver,
+      getComputedStyle: dom.window.getComputedStyle,
+      requestAnimationFrame: mockRAF,
+      cancelAnimationFrame: mockCancelRAF,
+    };
+    const { Dock } = bundleModule("src/ui/dock.tsx", domGlobals);
+    const { SourceView: DomSourceView } = bundleModule("src/features/inspect/source-view.tsx", domGlobals);
+    const host = dom.window.document.getElementById("highbay-workspace-view");
+    root = createRoot(host);
 
-  const cleanup = syncWorkspaceDockMetrics(dock);
-  assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "348px",
-    "syncWorkspaceDockMetrics sets --workspace-dock-h on mount");
-  assert.equal(host.style.getPropertyValue("--stage-avail-h"), "496px",
-    "syncWorkspaceDockMetrics sets --stage-avail-h from main height on mount");
-  assert.equal(observed.length, 3, "observes dock, workspace host, and main stage");
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    // 1. Real mounted Dock writes, updates, preserves across 0-height, and removes --workspace-dock-h.
+    React.act(() => {
+      root.render(React.createElement(Dock, {
+        label: "Agents",
+        value: "channel",
+        tabs: [{ id: "channel", label: "Project channel", content: React.createElement("p", null, "Channel") }],
+        onChange: noop,
+        onClose: noop,
+      }));
+    });
+    assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "348px",
+      "mounted Dock publishes its measured height into --workspace-dock-h on the workspace host");
+    dockHeight = 460;
+    observerCallback();
+    assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "460px",
+      "mounted Dock updates --workspace-dock-h when ResizeObserver fires");
+    dockHeight = 0;
+    observerCallback();
+    assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "460px",
+      "zero-height measurement preserves the last measured --workspace-dock-h");
+    React.act(() => { root.render(null); });
+    assert.equal(disconnected, true, "unmounting Dock disconnects ResizeObserver");
+    assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "",
+      "unmounting Dock removes --workspace-dock-h from the workspace host");
 
-  dockHeight = 460;
-  stageHeight = 384;
-  observerCallback();
-  assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "460px",
-    "updates --workspace-dock-h after drag-resize");
-  assert.equal(host.style.getPropertyValue("--stage-avail-h"), "384px",
-    "updates --stage-avail-h after drag-resize");
+    // 2. Real mounted SourceView preserves <pre> scrollTop and external composer focus when outline loads.
+    const longSource = Array.from({ length: 90 }, (_, idx) => `// line ${idx + 1}`).join("\n");
+    const sourceSnapshot = {
+      ...baseSnapshot,
+      change_id: "chg-orders",
+      request_revision: "rev-1",
+      design_docs: {
+        ...baseSnapshot.design_docs,
+        source_files: { "design/orders.go": longSource },
+      },
+    };
+    let resolveIndex;
+    const deferredRequest = () => new Promise((resolve) => { resolveIndex = resolve; });
+    const channelTextarea = dom.window.document.createElement("textarea");
+    channelTextarea.id = "project-channel-draft";
+    dom.window.document.body.append(channelTextarea);
 
-  // When dock is maximized, main becomes display:none (height=0); keep prior --stage-avail-h.
-  stageHeight = 0;
-  observerCallback();
-  assert.equal(host.style.getPropertyValue("--stage-avail-h"), "384px",
-    "never overwrites --stage-avail-h with 0px while dock is maximized");
+    React.act(() => {
+      root.render(React.createElement(DomSourceView, {
+        snapshot: sourceSnapshot,
+        position: { kind: "source", file: "design/orders.go", line: 74 },
+        address: addr,
+        onNavigate: noop,
+        request: deferredRequest,
+        onRefresh: noop,
+      }));
+    });
+    const preBefore = host.querySelector("pre.goa-source-code");
+    assert.ok(preBefore !== null, "mounted SourceView renders code pane before outline loads");
+    Object.defineProperty(preBefore, "scrollHeight", { configurable: true, value: 1800 });
+    Object.defineProperty(preBefore, "clientHeight", { configurable: true, value: 300 });
+    Object.defineProperty(preBefore, "scrollWidth", { configurable: true, value: 600 });
+    Object.defineProperty(preBefore, "clientWidth", { configurable: true, value: 700 });
+    flushRAF();
+    const initialScrollTop = preBefore.scrollTop;
+    assert.ok(initialScrollTop > 1000, "initial line 74 jump scrolls code pane into upper view");
 
-  cleanup();
-  assert.equal(disconnected, true, "disconnects ResizeObserver on dock unmount");
-  assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "",
-    "removes --workspace-dock-h when dock closes");
-  assert.equal(host.style.getPropertyValue("--stage-avail-h"), "",
-    "removes --stage-avail-h when dock closes");
-  dom.window.close();
+    // User clicks into Project channel textarea and types while outline index is still in flight.
+    channelTextarea.focus();
+    assert.equal(dom.window.document.activeElement, channelTextarea);
+
+    await React.act(async () => {
+      resolveIndex({
+        ok: true,
+        result: {
+          target: { type: "revision", value: { change_id: "chg-orders", request_revision: "rev-1" } },
+          services: [{ name: "orders", definition: { file: "design/orders.go", line: 74, column: 1 }, methods: [] }],
+          types: [],
+          symbols: [],
+          references: [],
+        },
+      });
+    });
+    flushRAF();
+
+    assert.ok(host.querySelector(".goa-source-outline") !== null, "outline appears once source index resolves");
+    assert.ok(host.querySelector('[role="separator"]') !== null, "SplitPane renders resize handle once outline loads");
+    const preAfter = host.querySelector("pre.goa-source-code");
+    assert.equal(preAfter, preBefore,
+      "outline arrival keeps the exact <pre> DOM node mounted instead of remounting and resetting scroll");
+    assert.equal(preAfter.scrollTop, initialScrollTop,
+      "outline arrival preserves the exact scrollTop for line 74");
+    assert.equal(dom.window.document.activeElement, channelTextarea,
+      "outline arrival never steals focus from a live Project channel draft outside .goa-source");
+
+    // 3. Deferred declaration jump also scrolls into upper view without stealing external textarea focus.
+    let resolveDecl;
+    React.act(() => {
+      root.render(null);
+    });
+    channelTextarea.focus();
+    React.act(() => {
+      root.render(React.createElement(DomSourceView, {
+        snapshot: sourceSnapshot,
+        position: { kind: "source", declaration: { service: "orders" } },
+        address: addr,
+        onNavigate: noop,
+        request: () => new Promise((resolve) => { resolveDecl = resolve; }),
+        onRefresh: noop,
+      }));
+    });
+    await React.act(async () => {
+      resolveDecl({
+        ok: true,
+        result: {
+          target: { type: "revision", value: { change_id: "chg-orders", request_revision: "rev-1" } },
+          services: [{ name: "orders", definition: { file: "design/orders.go", line: 74, column: 1 }, methods: [] }],
+          types: [],
+          symbols: [],
+          references: [],
+        },
+      });
+    });
+    const declPre = host.querySelector("pre.goa-source-code");
+    Object.defineProperty(declPre, "scrollHeight", { configurable: true, value: 1800 });
+    Object.defineProperty(declPre, "clientHeight", { configurable: true, value: 300 });
+    Object.defineProperty(declPre, "scrollWidth", { configurable: true, value: 600 });
+    Object.defineProperty(declPre, "clientWidth", { configurable: true, value: 700 });
+    flushRAF();
+    assert.ok(declPre.scrollTop > 1000, "deferred declaration resolution scrolls line 74 into upper view");
+    assert.equal(dom.window.document.activeElement, channelTextarea,
+      "deferred declaration jump never steals focus from an active textarea outside .goa-source");
+  } finally {
+    if (root !== null) {
+      React.act(() => { root.unmount(); });
+    }
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    for (const [k, v] of Object.entries(prevGlobals)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+    dom.window.close();
+  }
 
   // Verify sticky rail stylesheets consume --sticky-top and --stage-avail-h rather than hardcoded 100dvh.
   for (const sheet of ["contracts.css", "design-doc.css", "overview.css", "goa-source.css"]) {

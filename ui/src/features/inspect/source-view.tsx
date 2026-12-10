@@ -108,7 +108,6 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
     if (searching) searchField.current?.focus();
   }, [searching]);
 
-  const hasOutline = outline.length > 0;
   useEffect(() => {
     if (line === undefined || file === undefined) {
       lastJump.current = undefined;
@@ -116,19 +115,27 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
       return;
     }
     if (searching || outlineOpen) return;
-    const marker = `${file}:${line}:${column ?? ""}:${hasOutline}`;
+    const marker = `${file}:${line}:${column ?? ""}`;
     const focus = code.current?.querySelector<HTMLElement>(`[data-line="${line}"]`);
     if (focus === undefined || focus === null || lastJump.current === marker) return;
     // The native dialog restores its previous focus as it closes. Focus
-    // the source after that restoration so search and outline jumps win.
+    // the source after that restoration so search and outline jumps win,
+    // without stealing a deliberate focus move outside the source viewer.
     const frame = requestAnimationFrame(() => {
       lastJump.current = marker;
-      focus.focus({ preventScroll: true });
+      const active = document.activeElement;
+      const focusedOutsideSource = active instanceof HTMLElement &&
+        active !== document.body &&
+        active !== document.documentElement &&
+        active.closest(".goa-source") === null;
+      if (!focusedOutsideSource) {
+        focus.focus({ preventScroll: true });
+      }
       const token = focus.querySelector<HTMLElement>('[data-selected-token="true"]');
       scrollSourceLineIntoUpperView(code.current, focus, token);
     });
     return () => cancelAnimationFrame(frame);
-  }, [file, line, column, text, searching, outlineOpen, hasOutline, jumpTick]);
+  }, [file, line, column, text, searching, outlineOpen, jumpTick]);
 
   const jump = ({ file, line, column }: GoSourceLocation): WorkspaceAddress =>
     address({ kind: "source", file, line, column });
@@ -239,14 +246,14 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
           maxRatio={0.4}
           label="Resize source outline and code panes"
           primary={
-            outline.length === 0 ? codePane : (
+            outline.length === 0 ? undefined : (
               <nav className="goa-source-outline" aria-label="In this file">
                 <h2>In this file</h2>
                 <SourceOutline items={outline} jump={jump} onNavigate={openLocation} />
               </nav>
             )
           }
-          secondary={outline.length === 0 ? undefined : codePane}
+          secondary={codePane}
         />
       </div>
       <ModalDialog id="goa-source-outline" title="In this file" open={outlineOpen} onClose={() => setOutlineOpen(false)}>

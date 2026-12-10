@@ -9,7 +9,7 @@ export interface SplitPaneProps {
   minRatio?: number;
   maxRatio?: number;
   label: string;
-  primary: React.ReactNode;
+  primary?: React.ReactNode;
   secondary?: React.ReactNode;
 }
 
@@ -38,6 +38,10 @@ export function SplitPane({
     setRatio(clamp(readStoredRatio(storageKey, defaultRatio)));
   }, [storageKey, defaultRatio, minRatio, maxRatio]);
 
+  const hasPrimary = primary !== undefined && primary !== null;
+  const hasSecondary = secondary !== undefined && secondary !== null;
+  const hasBoth = hasPrimary && hasSecondary;
+
   useIsomorphicLayoutEffect(() => {
     const node = containerRef.current;
     if (node === null) return;
@@ -45,7 +49,7 @@ export function SplitPane({
     const right = Math.max(1, 1000 - left);
     node.style.setProperty("--split-left", `${left}fr`);
     node.style.setProperty("--split-right", `${right}fr`);
-  }, [ratio, secondary]);
+  }, [ratio, hasBoth]);
 
   const commit = (next: number, persist: boolean) => {
     const clamped = clamp(next);
@@ -60,96 +64,94 @@ export function SplitPane({
     return (clientX - rect.left) / rect.width;
   };
 
-  if (secondary === undefined || secondary === null) {
-    return (
-      <div ref={containerRef} className="ui-split-pane" data-layout={layout} data-single="true">
-        {primary}
-      </div>
-    );
-  }
-
   const percent = Math.round(ratio * 100);
   const minPercent = Math.round(minRatio * 100);
   const maxPercent = Math.round(maxRatio * 100);
 
+  // Keep primary, handle, and secondary in fixed child slots so mounting or
+  // unmounting one optional pane (such as an async outline) never remounts its
+  // sibling or resets its scroll position.
   return (
     <div
       ref={containerRef}
       className="ui-split-pane"
       data-layout={layout}
-      data-dragging={dragging ? "true" : undefined}
+      data-single={hasBoth ? undefined : "true"}
+      data-dragging={hasBoth && dragging ? "true" : undefined}
     >
-      {primary}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={label}
-        aria-valuemin={minPercent}
-        aria-valuemax={maxPercent}
-        aria-valuenow={percent}
-        tabIndex={0}
-        className="ui-split-handle"
-        title="Drag to resize panes. Double-click to reset."
-        onPointerDown={(event) => {
-          if (event.button !== 0) return;
-          event.preventDefault();
-          setDragging(true);
-          event.currentTarget.setPointerCapture?.(event.pointerId);
-          const next = ratioFromClientX(event.clientX);
-          if (next !== undefined) commit(next, false);
-        }}
-        onPointerMove={(event) => {
-          if (!dragging) return;
-          const next = ratioFromClientX(event.clientX);
-          if (next !== undefined) commit(next, false);
-        }}
-        onPointerUp={(event) => {
-          if (!dragging) return;
-          setDragging(false);
-          if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
-            event.currentTarget.releasePointerCapture(event.pointerId);
-          }
-          writeStoredRatio(storageKey, ratioRef.current);
-        }}
-        onPointerCancel={() => {
-          if (!dragging) return;
-          setDragging(false);
-          writeStoredRatio(storageKey, ratioRef.current);
-        }}
-        onLostPointerCapture={() => {
-          if (!dragging) return;
-          setDragging(false);
-          writeStoredRatio(storageKey, ratioRef.current);
-        }}
-        onDoubleClick={() => commit(defaultRatio, true)}
-        onKeyDown={(event) => {
-          const step = event.shiftKey ? 0.1 : 0.03;
-          switch (event.key) {
-            case "ArrowLeft":
-              event.preventDefault();
-              commit(ratioRef.current - step, true);
-              break;
-            case "ArrowRight":
-              event.preventDefault();
-              commit(ratioRef.current + step, true);
-              break;
-            case "Home":
-              event.preventDefault();
-              commit(minRatio, true);
-              break;
-            case "End":
-              event.preventDefault();
-              commit(maxRatio, true);
-              break;
-            case "Enter":
-            case "0":
-              event.preventDefault();
-              commit(defaultRatio, true);
-              break;
-          }
-        }}
-      />
-      {secondary}
+      {hasPrimary ? primary : null}
+      {hasBoth ? (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={label}
+          aria-valuemin={minPercent}
+          aria-valuemax={maxPercent}
+          aria-valuenow={percent}
+          tabIndex={0}
+          className="ui-split-handle"
+          title="Drag to resize panes. Double-click to reset."
+          onPointerDown={(event) => {
+            if (event.button !== 0) return;
+            event.preventDefault();
+            setDragging(true);
+            event.currentTarget.setPointerCapture?.(event.pointerId);
+            const next = ratioFromClientX(event.clientX);
+            if (next !== undefined) commit(next, false);
+          }}
+          onPointerMove={(event) => {
+            if (!dragging) return;
+            const next = ratioFromClientX(event.clientX);
+            if (next !== undefined) commit(next, false);
+          }}
+          onPointerUp={(event) => {
+            if (!dragging) return;
+            setDragging(false);
+            if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+              event.currentTarget.releasePointerCapture(event.pointerId);
+            }
+            writeStoredRatio(storageKey, ratioRef.current);
+          }}
+          onPointerCancel={() => {
+            if (!dragging) return;
+            setDragging(false);
+            writeStoredRatio(storageKey, ratioRef.current);
+          }}
+          onLostPointerCapture={() => {
+            if (!dragging) return;
+            setDragging(false);
+            writeStoredRatio(storageKey, ratioRef.current);
+          }}
+          onDoubleClick={() => commit(defaultRatio, true)}
+          onKeyDown={(event) => {
+            const step = event.shiftKey ? 0.1 : 0.03;
+            switch (event.key) {
+              case "ArrowLeft":
+                event.preventDefault();
+                commit(ratioRef.current - step, true);
+                break;
+              case "ArrowRight":
+                event.preventDefault();
+                commit(ratioRef.current + step, true);
+                break;
+              case "Home":
+                event.preventDefault();
+                commit(minRatio, true);
+                break;
+              case "End":
+                event.preventDefault();
+                commit(maxRatio, true);
+                break;
+              case "Enter":
+              case "0":
+                event.preventDefault();
+                commit(defaultRatio, true);
+                break;
+            }
+          }}
+        />
+      ) : null}
+      {hasSecondary ? secondary : null}
     </div>
   );
 }
