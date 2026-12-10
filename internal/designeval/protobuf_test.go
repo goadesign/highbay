@@ -262,10 +262,12 @@ func verifyIncidentClients(t *testing.T, evaluator *Evaluator, redisExecutable s
 	require.NoError(t, target.Mkdir("proof", 0o750))
 	require.NoError(t, target.WriteFile("proof/clients_test.go", []byte(c4NativeConsumers), 0o600))
 	require.NoError(t, target.WriteFile("proof/pulse_test.go", []byte(c4NativePulseConsumer), 0o600))
+	// Resolve dependencies from the generated sources before the offline build.
+	tidyEnv := append(goEnv(), "GOCACHE="+testmodule.CompilerCache(t))
+	tidyC4Fixture(t, dir, tidyEnv)
 	compile := exec.CommandContext(t.Context(), "go", "test", "-mod=readonly", "-v", "-timeout=45s", "./services/...", "./proof")
 	compile.Dir = dir
-	compile.Env = append(goEnv(), "GOWORK=off", "GOPROXY=off", "GOCACHE="+testmodule.CompilerCache(t))
-	tidyC4Fixture(t, dir, compile.Env)
+	compile.Env = append(tidyEnv, "GOPROXY=off")
 	if redisExecutable != "" {
 		server, err := pulsedev.Start(t.Context(), redisExecutable, t.TempDir())
 		require.NoError(t, err)

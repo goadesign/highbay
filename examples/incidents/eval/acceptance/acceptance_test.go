@@ -35,9 +35,6 @@ import (
 )
 
 func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
-	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
-	defer cancel()
-
 	evalDir, err := os.Getwd()
 	require.NoError(t, err)
 	evalRoot := filepath.Dir(evalDir)
@@ -46,7 +43,7 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 	env := append(os.Environ(), "GOWORK=off")
 
 	// Build all three candidate binaries from the parent system module.
-	buildCandidates := exec.CommandContext(ctx, "go", "build", "-o", binDir,
+	buildCandidates := exec.CommandContext(t.Context(), "go", "build", "-o", binDir,
 		"./services/intake/cmd/intake",
 		"./services/correlator/cmd/correlator",
 		"./services/commander/cmd/commander",
@@ -58,11 +55,15 @@ func TestIncidentsAcceptanceSuiteAndLiveTarget(t *testing.T) {
 
 	// Build the generated evaluator binary.
 	evalBin := filepath.Join(binDir, "incidents-evals")
-	buildEval := exec.CommandContext(ctx, "go", "build", "-o", evalBin, "./gen/cmd/incidents-evals")
+	buildEval := exec.CommandContext(t.Context(), "go", "build", "-o", evalBin, "./gen/cmd/incidents-evals")
 	buildEval.Dir = evalRoot
 	buildEval.Env = env
 	out, err = buildEval.CombinedOutput()
 	require.NoError(t, err, "build evaluator binary: %s", out)
+
+	// Give the acceptance scenarios and live target their own execution budget.
+	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	defer cancel()
 
 	// 1. Verify --describe reports the suite contract without starting processes.
 	describeCmd := exec.CommandContext(ctx, evalBin, "--describe")
