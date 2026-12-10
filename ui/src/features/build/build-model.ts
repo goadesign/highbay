@@ -359,7 +359,7 @@ export function buildPipelineSteps(
   const blockedBuilderDetail = blockedBuilders.length === 0
     ? undefined
     : blockedBuilders.length < uncheckedRows.length
-      ? (blockedBuilders.length === 1 ? "1 service needs attention" : `${blockedBuilders.length} services need attention`)
+      ? (blockedBuilders.length === 1 ? "1 needs help" : `${blockedBuilders.length} need help`)
       : blockedBuilders[0];
   const servicesStep: BuildPipelineStep = {
     key: "services",

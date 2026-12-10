@@ -8272,8 +8272,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const partialServicesStep = partialBlockedPipeline.find((step) => step.key === "services");
   assert.deepEqual(
     JSON.parse(JSON.stringify(partialServicesStep)),
-    { key: "services", label: "Services", detail: "1 service needs attention", status: "attention" },
-    "Services phase reports partial service attention when one service stopped while another is building",
+    { key: "services", label: "Services", detail: "1 needs help", status: "attention" },
+    "Services phase reports concise partial attention without phone truncation when one service stopped while another is building",
   );
   const noDupCardHtml = renderToStaticMarkup(React.createElement(buildView.BuildView, {
     heading: "0 of 2 services checked",
