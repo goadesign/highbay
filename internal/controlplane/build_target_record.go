@@ -180,7 +180,7 @@ func (build buildFile) targetSetupAcceptsWork() bool {
 // targetProgress combines the saved target with the team's last observation.
 // The project owner can distinguish a paused build from a user-owned process
 // whose terminal the server can only observe.
-func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay.BuildTargetProgress {
+func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTargetProgress {
 	accepted := build.newestAcceptedTarget()
 	if accepted == nil {
 		return nil
@@ -189,7 +189,7 @@ func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay
 		Target: buildTargetResult(accepted), Paused: build.Paused,
 		Setup:                  &genhighbay.BuildTargetSetup{},
 		RunningAttachedWorkers: []*genhighbay.BuildWorker{},
-		UnavailableWorkers:     []*genhighbay.BuildWorker{},
+		WorkerBlockers:         []*genhighbay.BuildWorkerBlocker{},
 	}
 	if count := len(build.Targets); count > 0 && build.Targets[count-1].ID != accepted.ID {
 		progress.PreviousTarget = buildTargetResult(&build.Targets[count-1].buildTarget)
@@ -208,15 +208,21 @@ func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay
 	}
 	switch build.TargetSetup.State {
 	case "preparing":
+		progress.Phase = "preparing"
 		progress.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(&genhighbay.BuildSetupPreparing{Step: build.TargetSetup.Step})
 	case "stopped":
+		progress.Phase = "setup_blocked"
 		progress.Setup.Progress = genhighbay.NewBuildSetupStateStopped(&genhighbay.BuildSetupStateBranchStopped{
 			Step: build.TargetSetup.Step, Reason: build.TargetSetup.Reason,
 		})
 	case "ready":
+		progress.Phase = "implementing"
 		progress.Setup.Progress = genhighbay.NewBuildSetupStateReady(&genhighbay.BuildSetupReady{})
 	}
-	for _, role := range team.Roles {
+	if team.Snapshot == nil {
+		return progress
+	}
+	for _, role := range team.Snapshot.Roles {
 		if role.Role != "builder" && role.Role != "test_writer" {
 			continue
 		}
@@ -225,11 +231,28 @@ func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay
 			role.State != "ended" && role.State != "not_started" && role.State != "unknown" {
 			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)
 		}
-		if !build.Paused && build.TargetSetup.State == "ready" &&
-			(role.Assignment == "unread" || role.Assignment == "nothing_owed") &&
-			(role.State == "ended" || role.State == "not_started" || role.State == "error") {
-			progress.UnavailableWorkers = append(progress.UnavailableWorkers, worker)
+		if build.Paused || build.TargetSetup.State != "ready" ||
+			(role.Assignment != "unread" && role.Assignment != "nothing_owed") {
+			continue
 		}
+		var blocker genhighbay.BuildWorkerBlock
+		switch {
+		case team.EndedManagedWorkers[role.Handle]:
+			blocker = genhighbay.NewBuildWorkerBlockEndedManaged(&genhighbay.EndedManagedWorker{})
+		case role.HasTerminal && !role.TerminalManaged && (role.State == "needs_you" || role.State == "error"):
+			reason := role.Attention
+			if role.State == "error" {
+				reason = "error"
+			}
+			blocker = genhighbay.NewBuildWorkerBlockAttachedAttention(&genhighbay.BuildWorkerBlockBranchAttachedAttention{Reason: reason})
+		case role.State == "ended" || role.State == "not_started" || role.State == "error" || role.State == "unknown":
+			blocker = genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{})
+		default:
+			continue
+		}
+		progress.WorkerBlockers = append(progress.WorkerBlockers, &genhighbay.BuildWorkerBlocker{
+			Worker: worker, Blocker: blocker,
+		})
 	}
 	return progress
 }

@@ -84,10 +84,6 @@ func (c *ControlPlane) checkReadyAgreements(
 func (c *ControlPlane) addToOpenBuild(
 	ctx context.Context, team Team, principal Principal, targetID string, agreements []buildAgreement,
 ) (*genhighbay.BuildTargetProgress, error) {
-	observed, err := team.ReadTeam(ctx)
-	if err != nil {
-		return nil, genhighbay.MakeUnavailable(err)
-	}
 	accepted, finish, err := c.admitBuildStart(ctx)
 	if err != nil {
 		return nil, err
@@ -98,7 +94,7 @@ func (c *ControlPlane) addToOpenBuild(
 		return nil, err
 	}
 	go c.prepareAcceptedTargets(accepted, finish, team)
-	return saved.targetProgress(observed), nil
+	return saved.targetProgress(WorkspaceTeam{}), nil
 }
 
 // acceptAddedAgreements updates one project build record after checking both
@@ -109,7 +105,7 @@ func (c *ControlPlane) acceptAddedAgreements(
 	workspace := c.currentWorkspaceDir()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	saved, err := c.buildAtTarget(ctx, workspace, targetID)
+	saved, _, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildFile{}, err
 	}

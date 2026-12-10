@@ -148,18 +148,26 @@ func (c *ControlPlane) resumeInitialBuildTarget(ctx context.Context, team Team, 
 func (c *ControlPlane) readBuildTarget(
 	ctx context.Context, team Team, targetID string,
 ) (*genhighbay.BuildTargetProgress, error) {
-	observed, err := team.ReadTeam(ctx)
+	observed, err := team.ReadWorkspaceTeam(ctx)
 	if err != nil {
 		return nil, genhighbay.MakeUnavailable(err)
 	}
 	workspace := c.currentWorkspaceDir()
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	saved, err := c.buildAtTarget(ctx, workspace, targetID)
+	saved, runs, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return nil, err
 	}
-	return saved.targetProgress(observed), nil
+	record, found, err := c.cards.load(saved.ChangeID)
+	if err != nil {
+		return nil, genhighbay.MakeUnavailable(err)
+	}
+	if !found {
+		return nil, genhighbay.MakeUnavailable(errors.New("open build has no change card"))
+	}
+	reviewReady := passingTargetRun(saved, eligibleBuildRuns(saved, runs)) != nil
+	return c.targetProgress(saved, record, observed, runs, reviewReady)
 }
 
 // restartBuildSetup records the owner's retry before resuming preparation and
@@ -169,7 +177,7 @@ func (c *ControlPlane) restartBuildSetup(ctx context.Context, targetID string) (
 	workspace := c.currentWorkspaceDir()
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	saved, err := c.buildAtTarget(ctx, workspace, targetID)
+	saved, _, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildFile{}, "", err
 	}

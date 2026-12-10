@@ -2546,12 +2546,15 @@ type AddToBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2559,9 +2562,8 @@ type AddToBuildResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // PauseBuildResponseBody is the type of the "highbay" service "pause_build"
@@ -2574,12 +2576,15 @@ type PauseBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2587,9 +2592,8 @@ type PauseBuildResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // ResumeBuildResponseBody is the type of the "highbay" service "resume_build"
@@ -2602,12 +2606,15 @@ type ResumeBuildResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2615,9 +2622,8 @@ type ResumeBuildResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // FinishBuildSetupResponseBody is the type of the "highbay" service
@@ -2630,12 +2636,15 @@ type FinishBuildSetupResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2643,9 +2652,8 @@ type FinishBuildSetupResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // StartBuildWorkersResponseBody is the type of the "highbay" service
@@ -2658,12 +2666,15 @@ type StartBuildWorkersResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2671,9 +2682,8 @@ type StartBuildWorkersResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // SetAsideChangeResponseBody is the type of the "highbay" service
@@ -2804,12 +2814,15 @@ type RebuildFromScratchResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2817,9 +2830,8 @@ type RebuildFromScratchResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // VerifyBuildTargetResponseBody is the type of the "highbay" service
@@ -2887,12 +2899,15 @@ type RunChecksAgainResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -2900,9 +2915,8 @@ type RunChecksAgainResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // ReviewVerificationResponseBody is the type of the "highbay" service
@@ -12587,12 +12601,15 @@ type BuildTargetProgressResponseBody struct {
 	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
 	// The saved setup outcome for the newest target.
 	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
 	// Whether Highbay has paused build assignment and checks for the target.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
 	// User-owned worker sessions still observed running after a pause.
 	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
-	// Assigned workers observed unavailable after setup completed.
-	UnavailableWorkers []*BuildWorkerResponseBody `form:"unavailable_workers,omitempty" json:"unavailable_workers,omitempty" xml:"unavailable_workers,omitempty"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
@@ -12600,9 +12617,8 @@ type BuildTargetProgressResponseBody struct {
 	// assembled candidate; omitted once verification starts or before automatic
 	// verification runs.
 	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
-	// Most recently accepted verification run of this target, including its
-	// observed state.
-	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
 // BuildTargetSetupResponseBody is used to define fields on response body types.
@@ -12641,6 +12657,32 @@ type BuildWorkerResponseBody struct {
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
+// BuildWorkerBlockerResponseBody is used to define fields on response body
+// types.
+type BuildWorkerBlockerResponseBody struct {
+	// The worker and its assigned service, when it has one.
+	Worker *BuildWorkerResponseBody `form:"worker,omitempty" json:"worker,omitempty" xml:"worker,omitempty"`
+	// The observed condition that prevents this worker from continuing.
+	Blocker *BuildWorkerBlockResponseBody `form:"blocker,omitempty" json:"blocker,omitempty" xml:"blocker,omitempty"`
+}
+
+// EndedManagedWorkerResponseBody is used to define fields on response body
+// types.
+type EndedManagedWorkerResponseBody struct {
+}
+
+// BuildWorkerBlockAttachedAttentionResponseBody is used to define fields on
+// response body types.
+type BuildWorkerBlockAttachedAttentionResponseBody struct {
+	// The request or condition observed in the attached session.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// UnavailableBuildWorkerResponseBody is used to define fields on response body
+// types.
+type UnavailableBuildWorkerResponseBody struct {
+}
+
 // AutoVerifyFailureResponseBody is used to define fields on response body
 // types.
 type AutoVerifyFailureResponseBody struct {
@@ -12650,9 +12692,28 @@ type AutoVerifyFailureResponseBody struct {
 	FailedAt *string `form:"failed_at,omitempty" json:"failed_at,omitempty" xml:"failed_at,omitempty"`
 }
 
-// VerificationRunSummaryResponseBody is used to define fields on response body
+// BuildVerificationProgressResponseBody is used to define fields on response
+// body types.
+type BuildVerificationProgressResponseBody struct {
+	// The most recently accepted attempt for this target, including its observed
+	// state.
+	LatestAttempt *VerificationAttemptResponseBody `form:"latest_attempt,omitempty" json:"latest_attempt,omitempty" xml:"latest_attempt,omitempty"`
+	// The earlier failed attempt whose repair is being checked. Omitted when that
+	// attempt is still the newest or when the repaired inputs pass.
+	RepairAttempt *VerificationAttemptResponseBody `form:"repair_attempt,omitempty" json:"repair_attempt,omitempty" xml:"repair_attempt,omitempty"`
+}
+
+// VerificationAttemptResponseBody is used to define fields on response body
 // types.
-type VerificationRunSummaryResponseBody struct {
+type VerificationAttemptResponseBody struct {
+	// The attempt's one-based acceptance order within this numbered build,
+	// including earlier targets.
+	Number *int `form:"number,omitempty" json:"number,omitempty" xml:"number,omitempty"`
+	// The accepted target checked by this attempt.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// A bounded summary for a failed or unfinished attempt. Open the result for
+	// the full report.
+	FailureReasons []*VerificationFailureResponseBody `form:"failure_reasons,omitempty" json:"failure_reasons,omitempty" xml:"failure_reasons,omitempty"`
 	// Verification run identifier; get_verification takes it.
 	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
 	// running while the run builds or evaluates the candidate; passed or failed
@@ -12667,6 +12728,18 @@ type VerificationRunSummaryResponseBody struct {
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
+}
+
+// VerificationFailureResponseBody is used to define fields on response body
+// types.
+type VerificationFailureResponseBody struct {
+	// The reason this attempt could not pass or finish.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// Agreed flow checked by the failed scenario, when the run records an exact
+	// match.
+	FlowKey *string `form:"flow_key,omitempty" json:"flow_key,omitempty" xml:"flow_key,omitempty"`
+	// Agreed service checked by the failure, when the run records an exact match.
+	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
 }
 
 // WorkspaceAdoptionResponseBody is used to define fields on response body
@@ -12883,6 +12956,25 @@ type ChangeSummaryResponseBody struct {
 	ProposedRevision *string `form:"proposed_revision,omitempty" json:"proposed_revision,omitempty" xml:"proposed_revision,omitempty"`
 	// When the Change Card was last saved. It is not part of request_revision.
 	SavedAt *string `form:"saved_at,omitempty" json:"saved_at,omitempty" xml:"saved_at,omitempty"`
+}
+
+// VerificationRunSummaryResponseBody is used to define fields on response body
+// types.
+type VerificationRunSummaryResponseBody struct {
+	// Verification run identifier; get_verification takes it.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+	// running while the run builds or evaluates the candidate; passed or failed
+	// when its report's verdict is known; not_completed when it stopped without a
+	// report.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// Whether this run names the agreed request_revision and the tests selected
+	// now: the accepted test commit of the usable build in force, or the evaluator
+	// suite in the stored verification settings. For a Studio build, the run must
+	// also name the saved assembled commit and accepted target. It does not say
+	// whether the candidate working tree, deployment or approval is current.
+	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
+	// When the server accepted the verification run.
+	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.
@@ -16200,6 +16292,229 @@ func (u *BuildSetupStateResponseBody) UnmarshalJSON(data []byte) error {
 			string(BuildSetupStateResponseBodyKindPreparing),
 			string(BuildSetupStateResponseBodyKindReady),
 			string(BuildSetupStateResponseBodyKindStopped),
+		})
+	}
+	return nil
+}
+
+// BuildWorkerBlockResponseBody holds exactly one of its branch values.
+type BuildWorkerBlockResponseBody struct {
+	kind              BuildWorkerBlockResponseBodyKind
+	endedManaged      *EndedManagedWorkerResponseBody
+	attachedAttention *BuildWorkerBlockAttachedAttentionResponseBody
+	unavailable       *UnavailableBuildWorkerResponseBody
+}
+
+// BuildWorkerBlockResponseBodyKind records which BuildWorkerBlockResponseBody branch is selected.
+type BuildWorkerBlockResponseBodyKind string
+
+const (
+	// BuildWorkerBlockResponseBodyKindEndedManaged identifies the ended_managed branch.
+	BuildWorkerBlockResponseBodyKindEndedManaged BuildWorkerBlockResponseBodyKind = "ended_managed"
+	// BuildWorkerBlockResponseBodyKindAttachedAttention identifies the attached_attention branch.
+	BuildWorkerBlockResponseBodyKindAttachedAttention BuildWorkerBlockResponseBodyKind = "attached_attention"
+	// BuildWorkerBlockResponseBodyKindUnavailable identifies the unavailable branch.
+	BuildWorkerBlockResponseBodyKindUnavailable BuildWorkerBlockResponseBodyKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u BuildWorkerBlockResponseBody) Kind() BuildWorkerBlockResponseBodyKind {
+	return u.kind
+}
+
+// NewBuildWorkerBlockResponseBodyEndedManaged constructs BuildWorkerBlockResponseBody with the ended_managed branch set.
+func NewBuildWorkerBlockResponseBodyEndedManaged(v *EndedManagedWorkerResponseBody) BuildWorkerBlockResponseBody {
+	return BuildWorkerBlockResponseBody{
+		kind:         BuildWorkerBlockResponseBodyKindEndedManaged,
+		endedManaged: v,
+	}
+}
+
+// AsEndedManaged returns the value when the ended_managed branch is selected.
+func (u BuildWorkerBlockResponseBody) AsEndedManaged() (_ *EndedManagedWorkerResponseBody, ok bool) {
+	if u.kind != BuildWorkerBlockResponseBodyKindEndedManaged {
+		return
+	}
+	return u.endedManaged, true
+}
+
+// SetEndedManaged selects the ended_managed branch and stores v.
+func (u *BuildWorkerBlockResponseBody) SetEndedManaged(v *EndedManagedWorkerResponseBody) {
+	*u = BuildWorkerBlockResponseBody{
+		kind:         BuildWorkerBlockResponseBodyKindEndedManaged,
+		endedManaged: v,
+	}
+}
+
+// NewBuildWorkerBlockResponseBodyAttachedAttention constructs BuildWorkerBlockResponseBody with the attached_attention branch set.
+func NewBuildWorkerBlockResponseBodyAttachedAttention(v *BuildWorkerBlockAttachedAttentionResponseBody) BuildWorkerBlockResponseBody {
+	return BuildWorkerBlockResponseBody{
+		kind:              BuildWorkerBlockResponseBodyKindAttachedAttention,
+		attachedAttention: v,
+	}
+}
+
+// AsAttachedAttention returns the value when the attached_attention branch is selected.
+func (u BuildWorkerBlockResponseBody) AsAttachedAttention() (_ *BuildWorkerBlockAttachedAttentionResponseBody, ok bool) {
+	if u.kind != BuildWorkerBlockResponseBodyKindAttachedAttention {
+		return
+	}
+	return u.attachedAttention, true
+}
+
+// SetAttachedAttention selects the attached_attention branch and stores v.
+func (u *BuildWorkerBlockResponseBody) SetAttachedAttention(v *BuildWorkerBlockAttachedAttentionResponseBody) {
+	*u = BuildWorkerBlockResponseBody{
+		kind:              BuildWorkerBlockResponseBodyKindAttachedAttention,
+		attachedAttention: v,
+	}
+}
+
+// NewBuildWorkerBlockResponseBodyUnavailable constructs BuildWorkerBlockResponseBody with the unavailable branch set.
+func NewBuildWorkerBlockResponseBodyUnavailable(v *UnavailableBuildWorkerResponseBody) BuildWorkerBlockResponseBody {
+	return BuildWorkerBlockResponseBody{
+		kind:        BuildWorkerBlockResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u BuildWorkerBlockResponseBody) AsUnavailable() (_ *UnavailableBuildWorkerResponseBody, ok bool) {
+	if u.kind != BuildWorkerBlockResponseBodyKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *BuildWorkerBlockResponseBody) SetUnavailable(v *UnavailableBuildWorkerResponseBody) {
+	*u = BuildWorkerBlockResponseBody{
+		kind:        BuildWorkerBlockResponseBodyKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BuildWorkerBlockResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BuildWorkerBlockResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(BuildWorkerBlockResponseBodyKindEndedManaged),
+			string(BuildWorkerBlockResponseBodyKindAttachedAttention),
+			string(BuildWorkerBlockResponseBodyKindUnavailable),
+		})
+	case BuildWorkerBlockResponseBodyKindEndedManaged:
+		if u.endedManaged == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
+		}
+		return u.endedManaged, nil
+	case BuildWorkerBlockResponseBodyKindAttachedAttention:
+		if u.attachedAttention == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
+		}
+		return u.attachedAttention, nil
+	case BuildWorkerBlockResponseBodyKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(BuildWorkerBlockResponseBodyKindEndedManaged),
+			string(BuildWorkerBlockResponseBodyKindAttachedAttention),
+			string(BuildWorkerBlockResponseBodyKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u BuildWorkerBlockResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("BuildWorkerBlockResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *BuildWorkerBlockResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "BuildWorkerBlockResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(BuildWorkerBlockResponseBodyKindEndedManaged):
+		var v *EndedManagedWorkerResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetEndedManaged(v)
+	case string(BuildWorkerBlockResponseBodyKindAttachedAttention):
+		var v *BuildWorkerBlockAttachedAttentionResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAttachedAttention(v)
+	case string(BuildWorkerBlockResponseBodyKindUnavailable):
+		var v *UnavailableBuildWorkerResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "BuildWorkerBlockResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(BuildWorkerBlockResponseBodyKindEndedManaged),
+			string(BuildWorkerBlockResponseBodyKindAttachedAttention),
+			string(BuildWorkerBlockResponseBodyKindUnavailable),
 		})
 	}
 	return nil
@@ -30491,6 +30806,7 @@ func NewDeferProposalForbidden(body *DeferProposalForbiddenResponseBody) *goa.Se
 // endpoint result from a HTTP "OK" response.
 func NewAddToBuildBuildTargetProgressOK(body *AddToBuildResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
+		Phase:           *body.Phase,
 		Paused:          *body.Paused,
 		AssembledCommit: body.AssembledCommit,
 	}
@@ -30507,19 +30823,19 @@ func NewAddToBuildBuildTargetProgressOK(body *AddToBuildResponseBody) *highbay.B
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
-	v.UnavailableWorkers = make([]*highbay.BuildWorker, len(body.UnavailableWorkers))
-	for i, val := range body.UnavailableWorkers {
+	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
+	for i, val := range body.WorkerBlockers {
 		if val == nil {
-			v.UnavailableWorkers[i] = nil
+			v.WorkerBlockers[i] = nil
 			continue
 		}
-		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+		v.WorkerBlockers[i] = unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(val)
 	}
 	if body.AutoVerifyFailure != nil {
 		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
-	if body.LatestRun != nil {
-		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
+	if body.Verification != nil {
+		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
 
 	return v
@@ -30768,6 +31084,7 @@ func NewAddToBuildForbidden(body *AddToBuildForbiddenResponseBody) *goa.ServiceE
 // endpoint result from a HTTP "OK" response.
 func NewPauseBuildBuildTargetProgressOK(body *PauseBuildResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
+		Phase:           *body.Phase,
 		Paused:          *body.Paused,
 		AssembledCommit: body.AssembledCommit,
 	}
@@ -30784,19 +31101,19 @@ func NewPauseBuildBuildTargetProgressOK(body *PauseBuildResponseBody) *highbay.B
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
-	v.UnavailableWorkers = make([]*highbay.BuildWorker, len(body.UnavailableWorkers))
-	for i, val := range body.UnavailableWorkers {
+	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
+	for i, val := range body.WorkerBlockers {
 		if val == nil {
-			v.UnavailableWorkers[i] = nil
+			v.WorkerBlockers[i] = nil
 			continue
 		}
-		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+		v.WorkerBlockers[i] = unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(val)
 	}
 	if body.AutoVerifyFailure != nil {
 		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
-	if body.LatestRun != nil {
-		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
+	if body.Verification != nil {
+		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
 
 	return v
@@ -30850,6 +31167,7 @@ func NewPauseBuildTargetChanged(body *PauseBuildTargetChangedResponseBody) *high
 // "resume_build" endpoint result from a HTTP "OK" response.
 func NewResumeBuildBuildTargetProgressOK(body *ResumeBuildResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
+		Phase:           *body.Phase,
 		Paused:          *body.Paused,
 		AssembledCommit: body.AssembledCommit,
 	}
@@ -30866,19 +31184,19 @@ func NewResumeBuildBuildTargetProgressOK(body *ResumeBuildResponseBody) *highbay
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
-	v.UnavailableWorkers = make([]*highbay.BuildWorker, len(body.UnavailableWorkers))
-	for i, val := range body.UnavailableWorkers {
+	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
+	for i, val := range body.WorkerBlockers {
 		if val == nil {
-			v.UnavailableWorkers[i] = nil
+			v.WorkerBlockers[i] = nil
 			continue
 		}
-		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+		v.WorkerBlockers[i] = unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(val)
 	}
 	if body.AutoVerifyFailure != nil {
 		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
-	if body.LatestRun != nil {
-		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
+	if body.Verification != nil {
+		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
 
 	return v
@@ -30947,6 +31265,7 @@ func NewResumeBuildForbidden(body *ResumeBuildForbiddenResponseBody) *goa.Servic
 // "finish_build_setup" endpoint result from a HTTP "OK" response.
 func NewFinishBuildSetupBuildTargetProgressOK(body *FinishBuildSetupResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
+		Phase:           *body.Phase,
 		Paused:          *body.Paused,
 		AssembledCommit: body.AssembledCommit,
 	}
@@ -30963,19 +31282,19 @@ func NewFinishBuildSetupBuildTargetProgressOK(body *FinishBuildSetupResponseBody
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
-	v.UnavailableWorkers = make([]*highbay.BuildWorker, len(body.UnavailableWorkers))
-	for i, val := range body.UnavailableWorkers {
+	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
+	for i, val := range body.WorkerBlockers {
 		if val == nil {
-			v.UnavailableWorkers[i] = nil
+			v.WorkerBlockers[i] = nil
 			continue
 		}
-		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+		v.WorkerBlockers[i] = unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(val)
 	}
 	if body.AutoVerifyFailure != nil {
 		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
-	if body.LatestRun != nil {
-		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
+	if body.Verification != nil {
+		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
 
 	return v
@@ -31044,6 +31363,7 @@ func NewFinishBuildSetupForbidden(body *FinishBuildSetupForbiddenResponseBody) *
 // "start_build_workers" endpoint result from a HTTP "OK" response.
 func NewStartBuildWorkersBuildTargetProgressOK(body *StartBuildWorkersResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
+		Phase:           *body.Phase,
 		Paused:          *body.Paused,
 		AssembledCommit: body.AssembledCommit,
 	}
@@ -31060,19 +31380,19 @@ func NewStartBuildWorkersBuildTargetProgressOK(body *StartBuildWorkersResponseBo
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
-	v.UnavailableWorkers = make([]*highbay.BuildWorker, len(body.UnavailableWorkers))
-	for i, val := range body.UnavailableWorkers {
+	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
+	for i, val := range body.WorkerBlockers {
 		if val == nil {
-			v.UnavailableWorkers[i] = nil
+			v.WorkerBlockers[i] = nil
 			continue
 		}
-		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+		v.WorkerBlockers[i] = unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(val)
 	}
 	if body.AutoVerifyFailure != nil {
 		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
-	if body.LatestRun != nil {
-		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
+	if body.Verification != nil {
+		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
 
 	return v
@@ -31505,6 +31825,7 @@ func NewRestoreSetAsideChangeForbidden(body *RestoreSetAsideChangeForbiddenRespo
 // "rebuild_from_scratch" endpoint result from a HTTP "OK" response.
 func NewRebuildFromScratchBuildTargetProgressOK(body *RebuildFromScratchResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
+		Phase:           *body.Phase,
 		Paused:          *body.Paused,
 		AssembledCommit: body.AssembledCommit,
 	}
@@ -31521,19 +31842,19 @@ func NewRebuildFromScratchBuildTargetProgressOK(body *RebuildFromScratchResponse
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
-	v.UnavailableWorkers = make([]*highbay.BuildWorker, len(body.UnavailableWorkers))
-	for i, val := range body.UnavailableWorkers {
+	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
+	for i, val := range body.WorkerBlockers {
 		if val == nil {
-			v.UnavailableWorkers[i] = nil
+			v.WorkerBlockers[i] = nil
 			continue
 		}
-		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+		v.WorkerBlockers[i] = unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(val)
 	}
 	if body.AutoVerifyFailure != nil {
 		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
-	if body.LatestRun != nil {
-		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
+	if body.Verification != nil {
+		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
 
 	return v
@@ -31837,6 +32158,7 @@ func NewListTargetVerificationsForbidden(body *ListTargetVerificationsForbiddenR
 // "run_checks_again" endpoint result from a HTTP "OK" response.
 func NewRunChecksAgainBuildTargetProgressOK(body *RunChecksAgainResponseBody) *highbay.BuildTargetProgress {
 	v := &highbay.BuildTargetProgress{
+		Phase:           *body.Phase,
 		Paused:          *body.Paused,
 		AssembledCommit: body.AssembledCommit,
 	}
@@ -31853,19 +32175,19 @@ func NewRunChecksAgainBuildTargetProgressOK(body *RunChecksAgainResponseBody) *h
 		}
 		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
-	v.UnavailableWorkers = make([]*highbay.BuildWorker, len(body.UnavailableWorkers))
-	for i, val := range body.UnavailableWorkers {
+	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
+	for i, val := range body.WorkerBlockers {
 		if val == nil {
-			v.UnavailableWorkers[i] = nil
+			v.WorkerBlockers[i] = nil
 			continue
 		}
-		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+		v.WorkerBlockers[i] = unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(val)
 	}
 	if body.AutoVerifyFailure != nil {
 		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
-	if body.LatestRun != nil {
-		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
+	if body.Verification != nil {
+		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
 	}
 
 	return v
@@ -37423,14 +37745,17 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if body.Target != nil {
 		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
@@ -37447,6 +37772,11 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
@@ -37454,9 +37784,9 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := validateBuildWorkerResponseBody(e, "body.unavailable_workers[*]"); err2 != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, "body.worker_blockers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -37469,8 +37799,8 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -37486,14 +37816,17 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if body.Target != nil {
 		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
@@ -37510,6 +37843,11 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
@@ -37517,9 +37855,9 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := validateBuildWorkerResponseBody(e, "body.unavailable_workers[*]"); err2 != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, "body.worker_blockers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -37532,8 +37870,8 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -37549,14 +37887,17 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if body.Target != nil {
 		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
@@ -37573,6 +37914,11 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
@@ -37580,9 +37926,9 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := validateBuildWorkerResponseBody(e, "body.unavailable_workers[*]"); err2 != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, "body.worker_blockers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -37595,8 +37941,8 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -37612,14 +37958,17 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if body.Target != nil {
 		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
@@ -37636,6 +37985,11 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
@@ -37643,9 +37997,9 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := validateBuildWorkerResponseBody(e, "body.unavailable_workers[*]"); err2 != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, "body.worker_blockers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -37658,8 +38012,8 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -37675,14 +38029,17 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if body.Target != nil {
 		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
@@ -37699,6 +38056,11 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
@@ -37706,9 +38068,9 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := validateBuildWorkerResponseBody(e, "body.unavailable_workers[*]"); err2 != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, "body.worker_blockers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -37721,8 +38083,8 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -38024,14 +38386,17 @@ func ValidateRebuildFromScratchResponseBody(body *RebuildFromScratchResponseBody
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if body.Target != nil {
 		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
@@ -38048,6 +38413,11 @@ func ValidateRebuildFromScratchResponseBody(body *RebuildFromScratchResponseBody
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
@@ -38055,9 +38425,9 @@ func ValidateRebuildFromScratchResponseBody(body *RebuildFromScratchResponseBody
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := validateBuildWorkerResponseBody(e, "body.unavailable_workers[*]"); err2 != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, "body.worker_blockers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -38070,8 +38440,8 @@ func ValidateRebuildFromScratchResponseBody(body *RebuildFromScratchResponseBody
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -38224,14 +38594,17 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if body.Target != nil {
 		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
@@ -38248,6 +38621,11 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
@@ -38255,9 +38633,9 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := validateBuildWorkerResponseBody(e, "body.unavailable_workers[*]"); err2 != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, "body.worker_blockers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -38270,8 +38648,8 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -55243,14 +55621,17 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if body.Target != nil {
 		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
@@ -55267,6 +55648,11 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
@@ -55274,9 +55660,9 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := validateBuildWorkerResponseBody(e, "body.unavailable_workers[*]"); err2 != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, "body.worker_blockers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -55289,8 +55675,8 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -55306,14 +55692,17 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", path))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", path))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", path))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", path))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", path))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", path))
 	}
 	if body.Target != nil {
 		if err2 := validateBuildTargetResponseBody(body.Target, path+".target"); err2 != nil {
@@ -55330,6 +55719,11 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := validateBuildWorkerResponseBody(e, path+".running_attached_workers[*]"); err2 != nil {
@@ -55337,9 +55731,9 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := validateBuildWorkerResponseBody(e, path+".unavailable_workers[*]"); err2 != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, path+".worker_blockers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -55352,8 +55746,8 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, path+".latest_run"); err2 != nil {
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, path+".verification"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -55569,6 +55963,103 @@ func validateBuildWorkerResponseBody(body *BuildWorkerResponseBody, path string)
 	return
 }
 
+// ValidateBuildWorkerBlockerResponseBody runs the validations defined on
+// BuildWorkerBlocker
+func ValidateBuildWorkerBlockerResponseBody(body *BuildWorkerBlockerResponseBody) (err error) {
+	if body.Worker == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker", "body"))
+	}
+	if body.Blocker == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blocker", "body"))
+	}
+	if body.Worker != nil {
+		if err2 := validateBuildWorkerResponseBody(body.Worker, "body.worker"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Blocker != nil {
+
+		if err2 := body.Blocker.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Blocker.Kind()) {
+			case "attached_attention":
+				actual, _ := body.Blocker.AsAttachedAttention()
+				if actual != nil {
+					if err2 := validateBuildWorkerBlockAttachedAttentionResponseBody(actual, "body.blocker.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateBuildWorkerBlockerResponseBody checks BuildWorkerBlocker and reports
+// errors using the path supplied by its caller
+func validateBuildWorkerBlockerResponseBody(body *BuildWorkerBlockerResponseBody, path string) (err error) {
+	if body.Worker == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker", path))
+	}
+	if body.Blocker == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blocker", path))
+	}
+	if body.Worker != nil {
+		if err2 := validateBuildWorkerResponseBody(body.Worker, path+".worker"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Blocker != nil {
+
+		if err2 := body.Blocker.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Blocker.Kind()) {
+			case "attached_attention":
+				actual, _ := body.Blocker.AsAttachedAttention()
+				if actual != nil {
+					if err2 := validateBuildWorkerBlockAttachedAttentionResponseBody(actual, path+".blocker.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateBuildWorkerBlockAttachedAttentionResponseBody runs the validations
+// defined on BuildWorkerBlockAttached_attention
+func ValidateBuildWorkerBlockAttachedAttentionResponseBody(body *BuildWorkerBlockAttachedAttentionResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "silent" || *body.Reason == "unknown" || *body.Reason == "error") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
+		}
+	}
+	return
+}
+
+// validateBuildWorkerBlockAttachedAttentionResponseBody checks
+// BuildWorkerBlockAttached_attention and reports errors using the path
+// supplied by its caller
+func validateBuildWorkerBlockAttachedAttentionResponseBody(body *BuildWorkerBlockAttachedAttentionResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "silent" || *body.Reason == "unknown" || *body.Reason == "error") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
+		}
+	}
+	return
+}
+
 // ValidateAutoVerifyFailureResponseBody runs the validations defined on
 // AutoVerifyFailure
 func ValidateAutoVerifyFailureResponseBody(body *AutoVerifyFailureResponseBody) (err error) {
@@ -55615,9 +56106,57 @@ func validateAutoVerifyFailureResponseBody(body *AutoVerifyFailureResponseBody, 
 	return
 }
 
-// ValidateVerificationRunSummaryResponseBody runs the validations defined on
-// VerificationRunSummary
-func ValidateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody) (err error) {
+// ValidateBuildVerificationProgressResponseBody runs the validations defined
+// on BuildVerificationProgress
+func ValidateBuildVerificationProgressResponseBody(body *BuildVerificationProgressResponseBody) (err error) {
+	if body.LatestAttempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_attempt", "body"))
+	}
+	if body.LatestAttempt != nil {
+		if err2 := validateVerificationAttemptResponseBody(body.LatestAttempt, "body.latest_attempt"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepairAttempt != nil {
+		if err2 := validateVerificationAttemptResponseBody(body.RepairAttempt, "body.repair_attempt"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// validateBuildVerificationProgressResponseBody checks
+// BuildVerificationProgress and reports errors using the path supplied by its
+// caller
+func validateBuildVerificationProgressResponseBody(body *BuildVerificationProgressResponseBody, path string) (err error) {
+	if body.LatestAttempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_attempt", path))
+	}
+	if body.LatestAttempt != nil {
+		if err2 := validateVerificationAttemptResponseBody(body.LatestAttempt, path+".latest_attempt"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepairAttempt != nil {
+		if err2 := validateVerificationAttemptResponseBody(body.RepairAttempt, path+".repair_attempt"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateVerificationAttemptResponseBody runs the validations defined on
+// VerificationAttempt
+func ValidateVerificationAttemptResponseBody(body *VerificationAttemptResponseBody) (err error) {
+	if body.Number == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("number", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.FailureReasons == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_reasons", "body"))
+	}
 	if body.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
 	}
@@ -55630,6 +56169,24 @@ func ValidateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResp
 	if body.AcceptedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
 	}
+	if body.Number != nil {
+		if *body.Number < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.number", *body.Number, 1, true))
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.FailureReasons) > 3 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.failure_reasons", body.FailureReasons, len(body.FailureReasons), 3, false))
+	}
+	for _, e := range body.FailureReasons {
+		if e != nil {
+			if err2 := validateVerificationFailureResponseBody(e, "body.failure_reasons[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
@@ -55641,9 +56198,18 @@ func ValidateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResp
 	return
 }
 
-// validateVerificationRunSummaryResponseBody checks VerificationRunSummary and
+// validateVerificationAttemptResponseBody checks VerificationAttempt and
 // reports errors using the path supplied by its caller
-func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody, path string) (err error) {
+func validateVerificationAttemptResponseBody(body *VerificationAttemptResponseBody, path string) (err error) {
+	if body.Number == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("number", path))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.FailureReasons == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_reasons", path))
+	}
 	if body.RunID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
 	}
@@ -55656,6 +56222,24 @@ func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResp
 	if body.AcceptedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", path))
 	}
+	if body.Number != nil {
+		if *body.Number < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".number", *body.Number, 1, true))
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if len(body.FailureReasons) > 3 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".failure_reasons", body.FailureReasons, len(body.FailureReasons), 3, false))
+	}
+	for _, e := range body.FailureReasons {
+		if e != nil {
+			if err2 := validateVerificationFailureResponseBody(e, path+".failure_reasons[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
 	if body.State != nil {
 		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
@@ -55663,6 +56247,40 @@ func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResp
 	}
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateVerificationFailureResponseBody runs the validations defined on
+// VerificationFailure
+func ValidateVerificationFailureResponseBody(body *VerificationFailureResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 240 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 240, false))
+		}
+	}
+	return
+}
+
+// validateVerificationFailureResponseBody checks VerificationFailure and
+// reports errors using the path supplied by its caller
+func validateVerificationFailureResponseBody(body *VerificationFailureResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 240 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 240, false))
+		}
 	}
 	return
 }
@@ -56616,6 +57234,58 @@ func validateChangeSummaryResponseBody(body *ChangeSummaryResponseBody, path str
 	}
 	if body.SavedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".saved_at", *body.SavedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateVerificationRunSummaryResponseBody runs the validations defined on
+// VerificationRunSummary
+func ValidateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
+		}
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateVerificationRunSummaryResponseBody checks VerificationRunSummary and
+// reports errors using the path supplied by its caller
+func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResponseBody, path string) (err error) {
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", path))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", path))
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
+		}
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
 	return
 }

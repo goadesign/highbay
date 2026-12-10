@@ -285,20 +285,19 @@ func (o *teamObservation) workerTerminalsLocked(role teamRole) []observedTermina
 // roleState derives one role's public state at now. shell is the user's login
 // shell, which tells a running agent from a terminal back at its prompt.
 func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) *genhighbay.TeamRoleState {
-	state, _ := o.roleStateWithPending(now, role, shell)
+	state, _, _ := o.observeRole(now, role, shell)
 	return state
 }
 
-// roleStateWithPending derives one role's public state at now and reports
-// whether its exposed Activity is an in-flight Highbay operation, reading both
-// atomically under the observation lock.
-func (o *teamObservation) roleStateWithPending(
+// observeRole reads public role state, in-flight activity, and ended terminal
+// ownership together. It does not infer ownership for ambiguous terminals.
+func (o *teamObservation) observeRole(
 	now time.Time, role teamRole, shell string,
-) (*genhighbay.TeamRoleState, bool) {
+) (state *genhighbay.TeamRoleState, activityPending, endedManaged bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	terminals := o.workerTerminalsLocked(role)
-	state := &genhighbay.TeamRoleState{
+	state = &genhighbay.TeamRoleState{
 		Role:       role.Role,
 		Handle:     role.Handle,
 		State:      "unknown",
@@ -353,6 +352,8 @@ func (o *teamObservation) roleStateWithPending(
 		// The role's program ended. That outranks Chorus, which shows an
 		// agent as recently active for minutes after it is gone.
 		state.State = "ended"
+		endedManaged = workerRole(role.Role) && len(terminals) == 1 &&
+			terminals[0].State == hc.StateFinished && terminals[0].Labels[labelManaged] == "true"
 		for _, terminal := range terminals {
 			if terminalProgramFailed(terminal.Terminal) {
 				state.State = "error"
@@ -391,8 +392,7 @@ func (o *teamObservation) roleStateWithPending(
 			}
 		}
 	}
-	activityPending := step != nil && step.pending && state.Activity != nil
-	return state, activityPending
+	return state, step != nil && step.pending && state.Activity != nil, endedManaged
 }
 
 // readManagedLaunch reports the selection from the observed terminal. A terminal

@@ -27,8 +27,8 @@ const workersStep = "Start build workers from the Highbay page."
 // never started is a value, not_started.
 func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error) {
 	record, roles := s.currentTeam()
-	snapshot, _, err := s.readTeam(ctx, record, roles, s.team.observed.chorusView())
-	return snapshot, err
+	observed, err := s.readTeam(ctx, record, roles, s.team.observed.chorusView())
+	return observed.Snapshot, err
 }
 
 // ReadWorkspaceTeam pairs the role read with pending in-flight operation keys
@@ -37,14 +37,11 @@ func (s *Server) ReadTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error)
 func (s *Server) ReadWorkspaceTeam(ctx context.Context) (controlplane.WorkspaceTeam, error) {
 	record, roles := s.currentTeam()
 	view := s.team.observed.chorusView()
-	snapshot, pendingActivities, err := s.readTeam(ctx, record, roles, view)
+	result, err := s.readTeam(ctx, record, roles, view)
 	if err != nil {
 		return controlplane.WorkspaceTeam{}, err
 	}
-	result := controlplane.WorkspaceTeam{
-		Snapshot:          snapshot,
-		PendingActivities: pendingActivities,
-	}
+	snapshot := result.Snapshot
 	if view != nil {
 		for _, channel := range view.Channels {
 			if channel.Name == snapshot.Channel {
@@ -56,13 +53,13 @@ func (s *Server) ReadWorkspaceTeam(ctx context.Context) (controlplane.WorkspaceT
 	return result, nil
 }
 
-// readTeam builds the role snapshot and pending in-flight operation keys with
-// the observed history version requested by its caller.
+// readTeam builds role observations with the channel history version
+// requested by its caller.
 func (s *Server) readTeam(
 	ctx context.Context, record Record, roles []teamRole, view *genchorus.SwarmView,
-) (*genhighbay.TeamSnapshot, map[string]bool, error) {
+) (controlplane.WorkspaceTeam, error) {
 	if err := ctx.Err(); err != nil {
-		return nil, nil, err
+		return controlplane.WorkspaceTeam{}, err
 	}
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	result := &genhighbay.TeamSnapshot{
@@ -115,14 +112,20 @@ func (s *Server) readTeam(
 	}
 	now := s.now()
 	guideClient := s.team.observed.attachedGuideClient()
-	var pendingActivities map[string]bool
+	observed := controlplane.WorkspaceTeam{Snapshot: result}
 	for _, role := range roles {
-		state, activityPending := s.team.observed.roleStateWithPending(now, role, s.team.dependencies.Shell)
+		state, activityPending, endedManaged := s.team.observed.observeRole(now, role, s.team.dependencies.Shell)
 		if activityPending {
-			if pendingActivities == nil {
-				pendingActivities = make(map[string]bool)
+			if observed.PendingActivities == nil {
+				observed.PendingActivities = make(map[string]bool)
 			}
-			pendingActivities[controlplane.RoleActivityKey(role.Role, role.Handle)] = true
+			observed.PendingActivities[controlplane.RoleActivityKey(role.Role, role.Handle)] = true
+		}
+		if endedManaged {
+			if observed.EndedManagedWorkers == nil {
+				observed.EndedManagedWorkers = make(map[string]bool)
+			}
+			observed.EndedManagedWorkers[role.Handle] = true
 		}
 		state.Choice = result.SavedChoices[role.Role]
 		if role.Role == "guide" && guideClient != "" {
@@ -134,7 +137,7 @@ func (s *Server) readTeam(
 		}
 		result.Roles = append(result.Roles, state)
 	}
-	return result, pendingActivities, nil
+	return observed, nil
 }
 
 // SaveParallelBuilderLimit records the owner's future build limit. The

@@ -1,0 +1,167 @@
+// This file derives one build phase from saved setup and verification records.
+package controlplane
+
+import (
+	"slices"
+	"strings"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
+	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
+	suitecmd "github.com/goadesign/highbay/verify/suite"
+)
+
+// targetProgress uses the same run history that supplied the build disposition.
+// The saved setup, pause, and assignment are independent of any failed attempt.
+func (c *ControlPlane) targetProgress(
+	build buildFile, record storedChangeCard, team WorkspaceTeam, runs []verifyrun.Run, reviewReady bool,
+) (*genhighbay.BuildTargetProgress, error) {
+	progress := build.targetProgress(team)
+	if progress == nil || progress.Phase != "implementing" {
+		return progress, nil
+	}
+	var latest, repair *genhighbay.VerificationAttempt
+	var currentRunning, currentFailed bool
+	for i, run := range runs {
+		if run.Request.StoryContext.TargetID != string(progress.Target.ID) {
+			continue
+		}
+		current := c.verificationInputsCurrent(record, build, true, run.Request)
+		if current {
+			currentRunning = currentRunning || run.State.Kind == verifyrun.StateRunning
+			currentFailed = currentFailed || run.State.Kind == verifyrun.StateNotCompleted ||
+				(run.State.Kind == verifyrun.StateCompleted && !run.State.Report.Passed)
+		}
+		causedRepair := run.Request.RunID == build.LastRepairedRunID
+		if latest != nil && (!causedRepair || reviewReady) {
+			continue
+		}
+		attempt, err := buildVerificationAttempt(build, run, len(runs)-i, current)
+		if err != nil {
+			return nil, err
+		}
+		if latest == nil {
+			latest = attempt
+		}
+		if causedRepair {
+			repair = attempt
+		}
+	}
+	if latest != nil {
+		progress.Verification = &genhighbay.BuildVerificationProgress{LatestAttempt: latest}
+		if repair != nil && repair.RunID != latest.RunID {
+			progress.Verification.RepairAttempt = repair
+		}
+	}
+	switch {
+	case reviewReady:
+		progress.Phase = "review_ready"
+	case currentRunning:
+		progress.Phase = "verifying"
+	case progress.AutoVerifyFailure != nil:
+		progress.Phase = "verification_blocked"
+	case currentFailed && (repair == nil || repair.RunID != latest.RunID):
+		progress.Phase = "verification_failed"
+	case repair != nil:
+		progress.Phase = "repairing"
+	}
+	return progress, nil
+}
+
+// buildVerificationAttempt projects a saved attempt and the failure reasons the team can read.
+func buildVerificationAttempt(
+	build buildFile, run verifyrun.Run, number int, current bool,
+) (*genhighbay.VerificationAttempt, error) {
+	reasons, err := verificationFailureReasons(build, run)
+	if err != nil {
+		return nil, err
+	}
+	return &genhighbay.VerificationAttempt{
+		Number: number, RunID: run.Request.RunID, TargetID: genhighbay.BuildTargetID(run.Request.StoryContext.TargetID),
+		State: verificationRunOutcome(run.State), InputsCurrent: current, FailureReasons: reasons,
+		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
+	}, nil
+}
+
+// verificationFailureReasons limits the build summary to three visible reasons.
+// The saved result remains the source for all checks and their diagnostics.
+func verificationFailureReasons(build buildFile, run verifyrun.Run) ([]*genhighbay.VerificationFailure, error) {
+	const maxReasons = 3
+	reasons := make([]*genhighbay.VerificationFailure, 0, maxReasons)
+	switch run.State.Kind {
+	case verifyrun.StateNotCompleted:
+		return append(reasons, &genhighbay.VerificationFailure{Reason: conciseVerificationReason(run.State.Result.Summary)}), nil
+	case verifyrun.StateCompleted:
+		if run.State.Report.Passed {
+			return reasons, nil
+		}
+	default:
+		return reasons, nil
+	}
+	scenarios, _, err := designeval.StoryScenarios(run.Request.StoryContext.Stories)
+	if err != nil {
+		return nil, err
+	}
+	report := run.State.Report
+	if report.SuiteError != "" || (report.SuiteExit != suitecmd.ExitPassed && report.SuiteExit != suitecmd.ExitFailed) {
+		reasons = append(reasons, &genhighbay.VerificationFailure{Reason: "The test suite could not finish."})
+	}
+	hiddenFailure := false
+	for _, scenario := range report.ForBuilders().Scenarios {
+		if scenario.Outcome == verify.OutcomePassed {
+			continue
+		}
+		if scenario.Holdout {
+			hiddenFailure = true
+			continue
+		}
+		failure := &genhighbay.VerificationFailure{Reason: scenarioFailureReason(scenario)}
+		if i := slices.IndexFunc(scenarios, func(s designeval.StoryScenario) bool { return s.Scenario == scenario.ID }); i >= 0 {
+			failure.FlowKey = &scenarios[i].Key
+		}
+		if services := matchScenarioServicePaths(build.Slices, scenario); len(services) == 1 {
+			for service := range services {
+				if slices.Contains(run.Request.StoryContext.CheckedServices, service) {
+					failure.ServiceKey = &service
+				}
+			}
+		}
+		reasons = append(reasons, failure)
+		if len(reasons) == maxReasons {
+			return reasons, nil
+		}
+	}
+	if hiddenFailure {
+		reasons = append(reasons, &genhighbay.VerificationFailure{Reason: "A private acceptance test did not pass."})
+	}
+	return reasons, nil
+}
+
+// scenarioFailureReason names the first failed public check or the suite's safe error.
+func scenarioFailureReason(s verify.BuilderScenario) string {
+	switch {
+	case strings.TrimSpace(s.Error) != "":
+		return conciseVerificationReason(s.Error)
+	case s.Outcome == verify.OutcomeNotRun:
+		return "An acceptance test did not run."
+	case s.Outcome == verify.OutcomeHarnessError:
+		return "An acceptance test could not finish."
+	}
+	for _, check := range s.Checks {
+		if !check.Passed {
+			return conciseVerificationReason("Check failed: " + check.Name)
+		}
+	}
+	return "An acceptance test did not pass."
+}
+
+// conciseVerificationReason keeps detailed diagnostics in the full result.
+func conciseVerificationReason(reason string) string {
+	runes := []rune(strings.Join(strings.Fields(reason), " "))
+	if len(runes) > 240 {
+		return string(runes[:239]) + "…"
+	}
+	return string(runes)
+}

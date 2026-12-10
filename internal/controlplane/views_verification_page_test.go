@@ -128,7 +128,7 @@ func TestViewsPageKeepsSupersededApprovalReadable(t *testing.T) {
 	require.ErrorContains(t, err, "The branch moved")
 	fixture.earlier = original
 	fixture.current = pageVerification("newer-result", original.TargetID, original.Agreements, true)
-	fixture.target.LatestRun.RunID = fixture.current.RunID
+	fixture.target.Verification.LatestAttempt.RunID = fixture.current.RunID
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{"change": original.ChangeID, "earlier": original.RunID}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.earlier});
@@ -342,7 +342,8 @@ func TestViewsPageMergesTheExplicitEarlierResult(t *testing.T) {
 		Target: &earlierTarget, RunID: fixture.earlier.RunID, CandidateCommit: fixture.earlier.CandidateCommit,
 		ReportDigest: strings.Repeat("c", 64),
 	}
-	fixture.target.LatestRun.State = "failed"
+	fixture.target.Verification.LatestAttempt.State = "failed"
+	fixture.target.Phase = "verification_failed"
 	ps := startPageServer(t, fixture)
 	runPageScript(t, ps, map[string]any{
 		"change": failedRun.ChangeID, "run": failedRun.RunID, "earlier": fixture.earlier.RunID,
@@ -383,9 +384,7 @@ func newVerificationPageFixture(t *testing.T) *verificationPageFixture {
 	earlier := pageVerification("earlier-failure", target.Target.ID, summaries, false)
 	earlier.AcceptedAt = time.Unix(1, 0).UTC().Format(time.RFC3339)
 	target.AssembledCommit = &current.CandidateCommit
-	target.LatestRun = &genhighbay.VerificationRunSummary{
-		RunID: current.RunID, State: "passed", AcceptedAt: current.AcceptedAt, InputsCurrent: true,
-	}
+	setFixtureVerification(target, genhighbay.VerificationAttempt{RunID: current.RunID, State: "passed", AcceptedAt: current.AcceptedAt, InputsCurrent: true})
 	model := &genhighbay.ModelConnection{Connection: genhighbay.NewModelEndpointDirect(&genhighbay.ModelDirect{
 		Provider: "anthropic", ModelName: "test-model",
 	})}
@@ -518,9 +517,7 @@ func (fixture *verificationPageFixture) VerifyBuildTarget(
 	run.RunID = "fresh-check"
 	run.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{StartedAt: run.AcceptedAt})
 	progress := *fixture.target
-	progress.LatestRun = &genhighbay.VerificationRunSummary{
-		RunID: run.RunID, State: "running", InputsCurrent: true, AcceptedAt: run.AcceptedAt,
-	}
+	setFixtureVerification(&progress, genhighbay.VerificationAttempt{RunID: run.RunID, State: "running", InputsCurrent: true, AcceptedAt: run.AcceptedAt})
 	fixture.target, fixture.current = &progress, &run
 	return pageRunSummary(&run), nil
 }

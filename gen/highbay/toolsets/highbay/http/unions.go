@@ -883,6 +883,229 @@ func (u *BuildSetupState) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// BuildWorkerBlock holds exactly one of its branch values.
+type BuildWorkerBlock struct {
+	kind              BuildWorkerBlockKind
+	endedManaged      *EndedManagedWorkerTransport
+	attachedAttention *BuildWorkerBlockAttachedAttentionTransport
+	unavailable       *UnavailableBuildWorkerTransport
+}
+
+// BuildWorkerBlockKind records which BuildWorkerBlock branch is selected.
+type BuildWorkerBlockKind string
+
+const (
+	// BuildWorkerBlockKindEndedManaged identifies the ended_managed branch.
+	BuildWorkerBlockKindEndedManaged BuildWorkerBlockKind = "ended_managed"
+	// BuildWorkerBlockKindAttachedAttention identifies the attached_attention branch.
+	BuildWorkerBlockKindAttachedAttention BuildWorkerBlockKind = "attached_attention"
+	// BuildWorkerBlockKindUnavailable identifies the unavailable branch.
+	BuildWorkerBlockKindUnavailable BuildWorkerBlockKind = "unavailable"
+)
+
+// Kind returns the selected branch.
+func (u BuildWorkerBlock) Kind() BuildWorkerBlockKind {
+	return u.kind
+}
+
+// NewBuildWorkerBlockEndedManaged constructs BuildWorkerBlock with the ended_managed branch set.
+func NewBuildWorkerBlockEndedManaged(v *EndedManagedWorkerTransport) BuildWorkerBlock {
+	return BuildWorkerBlock{
+		kind:         BuildWorkerBlockKindEndedManaged,
+		endedManaged: v,
+	}
+}
+
+// AsEndedManaged returns the value when the ended_managed branch is selected.
+func (u BuildWorkerBlock) AsEndedManaged() (_ *EndedManagedWorkerTransport, ok bool) {
+	if u.kind != BuildWorkerBlockKindEndedManaged {
+		return
+	}
+	return u.endedManaged, true
+}
+
+// SetEndedManaged selects the ended_managed branch and stores v.
+func (u *BuildWorkerBlock) SetEndedManaged(v *EndedManagedWorkerTransport) {
+	*u = BuildWorkerBlock{
+		kind:         BuildWorkerBlockKindEndedManaged,
+		endedManaged: v,
+	}
+}
+
+// NewBuildWorkerBlockAttachedAttention constructs BuildWorkerBlock with the attached_attention branch set.
+func NewBuildWorkerBlockAttachedAttention(v *BuildWorkerBlockAttachedAttentionTransport) BuildWorkerBlock {
+	return BuildWorkerBlock{
+		kind:              BuildWorkerBlockKindAttachedAttention,
+		attachedAttention: v,
+	}
+}
+
+// AsAttachedAttention returns the value when the attached_attention branch is selected.
+func (u BuildWorkerBlock) AsAttachedAttention() (_ *BuildWorkerBlockAttachedAttentionTransport, ok bool) {
+	if u.kind != BuildWorkerBlockKindAttachedAttention {
+		return
+	}
+	return u.attachedAttention, true
+}
+
+// SetAttachedAttention selects the attached_attention branch and stores v.
+func (u *BuildWorkerBlock) SetAttachedAttention(v *BuildWorkerBlockAttachedAttentionTransport) {
+	*u = BuildWorkerBlock{
+		kind:              BuildWorkerBlockKindAttachedAttention,
+		attachedAttention: v,
+	}
+}
+
+// NewBuildWorkerBlockUnavailable constructs BuildWorkerBlock with the unavailable branch set.
+func NewBuildWorkerBlockUnavailable(v *UnavailableBuildWorkerTransport) BuildWorkerBlock {
+	return BuildWorkerBlock{
+		kind:        BuildWorkerBlockKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// AsUnavailable returns the value when the unavailable branch is selected.
+func (u BuildWorkerBlock) AsUnavailable() (_ *UnavailableBuildWorkerTransport, ok bool) {
+	if u.kind != BuildWorkerBlockKindUnavailable {
+		return
+	}
+	return u.unavailable, true
+}
+
+// SetUnavailable selects the unavailable branch and stores v.
+func (u *BuildWorkerBlock) SetUnavailable(v *UnavailableBuildWorkerTransport) {
+	*u = BuildWorkerBlock{
+		kind:        BuildWorkerBlockKindUnavailable,
+		unavailable: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BuildWorkerBlock) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BuildWorkerBlock) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(BuildWorkerBlockKindEndedManaged),
+			string(BuildWorkerBlockKindAttachedAttention),
+			string(BuildWorkerBlockKindUnavailable),
+		})
+	case BuildWorkerBlockKindEndedManaged:
+		if u.endedManaged == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
+		}
+		return u.endedManaged, nil
+	case BuildWorkerBlockKindAttachedAttention:
+		if u.attachedAttention == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
+		}
+		return u.attachedAttention, nil
+	case BuildWorkerBlockKindUnavailable:
+		if u.unavailable == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
+		}
+		return u.unavailable, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(BuildWorkerBlockKindEndedManaged),
+			string(BuildWorkerBlockKindAttachedAttention),
+			string(BuildWorkerBlockKindUnavailable),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u BuildWorkerBlock) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("BuildWorkerBlock branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "BuildWorkerBlock")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(BuildWorkerBlockKindEndedManaged):
+		var v *EndedManagedWorkerTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetEndedManaged(v)
+	case string(BuildWorkerBlockKindAttachedAttention):
+		var v *BuildWorkerBlockAttachedAttentionTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAttachedAttention(v)
+	case string(BuildWorkerBlockKindUnavailable):
+		var v *UnavailableBuildWorkerTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetUnavailable(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "BuildWorkerBlock")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(BuildWorkerBlockKindEndedManaged),
+			string(BuildWorkerBlockKindAttachedAttention),
+			string(BuildWorkerBlockKindUnavailable),
+		})
+	}
+	return nil
+}
+
 // ChangeBuildState holds exactly one of its branch values.
 type ChangeBuildState struct {
 	kind       ChangeBuildStateKind

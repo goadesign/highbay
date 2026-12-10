@@ -2332,12 +2332,15 @@ type (
 		PreviousTarget *BuildTargetTransport `json:"previous_target,omitempty"`
 		// The saved setup outcome for the newest target.
 		Setup *BuildTargetSetupTransport `json:"setup"`
+		// Work the build is doing or the next outcome the owner can act on. Pause is
+		// recorded independently.
+		Phase *string `json:"phase"`
 		// Whether Highbay has paused build assignment and checks for the target.
 		Paused *bool `json:"paused"`
 		// User-owned worker sessions still observed running after a pause.
 		RunningAttachedWorkers []*BuildWorkerTransport `json:"running_attached_workers"`
-		// Assigned workers observed unavailable after setup completed.
-		UnavailableWorkers []*BuildWorkerTransport `json:"unavailable_workers"`
+		// Assigned workers observed unable to continue after setup.
+		WorkerBlockers []*BuildWorkerBlockerTransport `json:"worker_blockers"`
 		// Exact candidate available for verification or trial when the target has
 		// assembled.
 		AssembledCommit *string `json:"assembled_commit,omitempty"`
@@ -2345,9 +2348,8 @@ type (
 		// assembled candidate; omitted once verification starts or before automatic
 		// verification runs.
 		AutoVerifyFailure *AutoVerifyFailureTransport `json:"auto_verify_failure,omitempty"`
-		// Most recently accepted verification run of this target, including its
-		// observed state.
-		LatestRun *VerificationRunSummaryTransport `json:"latest_run,omitempty"`
+		// Saved verification attempts when this target has been checked.
+		Verification *BuildVerificationProgressTransport `json:"verification,omitempty"`
 	}
 	// BuildTargetSetupTransport is the internal JSON transport type for BuildTargetSetupTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2371,6 +2373,36 @@ type (
 		ProjectCommit *string `json:"project_commit"`
 		// Project branch that supplied the commit, absent for a detached checkout.
 		ProjectBranch *string `json:"project_branch,omitempty"`
+	}
+	// BuildVerificationProgressTransport is the internal JSON transport type for BuildVerificationProgressTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildVerificationProgressTransport struct {
+		// The most recently accepted attempt for this target, including its observed
+		// state.
+		LatestAttempt *VerificationAttemptTransport `json:"latest_attempt"`
+		// The earlier failed attempt whose repair is being checked. Omitted when that
+		// attempt is still the newest or when the repaired inputs pass.
+		RepairAttempt *VerificationAttemptTransport `json:"repair_attempt,omitempty"`
+	}
+	// BuildWorkerBlockAttachedAttentionTransport is the internal JSON transport type for BuildWorkerBlockAttachedAttentionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildWorkerBlockAttachedAttentionTransport struct {
+		// The request or condition observed in the attached session.
+		Reason *string `json:"reason"`
+	}
+	// BuildWorkerBlockerTransport is the internal JSON transport type for BuildWorkerBlockerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	BuildWorkerBlockerTransport struct {
+		// The worker and its assigned service, when it has one.
+		Worker *BuildWorkerTransport `json:"worker"`
+		// The observed condition that prevents this worker from continuing.
+		Blocker *BuildWorkerBlock `json:"blocker"`
 	}
 	// BuildWorkerTransport is the internal JSON transport type for BuildWorkerTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2984,6 +3016,12 @@ type (
 		// Observations on that proposal received after agreement. An empty array with
 		// reported=true means the Skeptic submitted no findings.
 		LateFindings []*SkepticFindingTransport `json:"late_findings"`
+	}
+	// EndedManagedWorkerTransport is the internal JSON transport type for EndedManagedWorkerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	EndedManagedWorkerTransport struct {
 	}
 	// ExistingServiceTransport is the internal JSON transport type for ExistingServiceTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4690,6 +4728,12 @@ type (
 		// Steps firing concurrently at this rank.
 		Steps []*TraceStepCueTransport `json:"steps"`
 	}
+	// UnavailableBuildWorkerTransport is the internal JSON transport type for UnavailableBuildWorkerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	UnavailableBuildWorkerTransport struct {
+	}
 	// UnverifiedApprovalTransport is the internal JSON transport type for UnverifiedApprovalTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4700,6 +4744,34 @@ type (
 		// Explanation of why the recorded approval could not be verified against
 		// current release binaries and how to recover.
 		Reason *string `json:"reason"`
+	}
+	// VerificationAttemptTransport is the internal JSON transport type for VerificationAttemptTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationAttemptTransport struct {
+		// The attempt's one-based acceptance order within this numbered build,
+		// including earlier targets.
+		Number *int `json:"number"`
+		// The accepted target checked by this attempt.
+		TargetID *BuildTargetIDTransport `json:"target_id"`
+		// A bounded summary for a failed or unfinished attempt. Open the result for
+		// the full report.
+		FailureReasons []*VerificationFailureTransport `json:"failure_reasons"`
+		// Verification run identifier; get_verification takes it.
+		RunID *string `json:"run_id"`
+		// running while the run builds or evaluates the candidate; passed or failed
+		// when its report's verdict is known; not_completed when it stopped without a
+		// report.
+		State *string `json:"state"`
+		// Whether this run names the agreed request_revision and the tests selected
+		// now: the accepted test commit of the usable build in force, or the evaluator
+		// suite in the stored verification settings. For a Studio build, the run must
+		// also name the saved assembled commit and accepted target. It does not say
+		// whether the candidate working tree, deployment or approval is current.
+		InputsCurrent *bool `json:"inputs_current"`
+		// When the server accepted the verification run.
+		AcceptedAt *string `json:"accepted_at"`
 	}
 	// VerificationCheckTransport is the internal JSON transport type for VerificationCheckTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4740,6 +4812,19 @@ type (
 		NotRun *int `json:"not_run"`
 		// Scenarios that could not be evaluated.
 		HarnessError *int `json:"harness_error"`
+	}
+	// VerificationFailureTransport is the internal JSON transport type for VerificationFailureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationFailureTransport struct {
+		// The reason this attempt could not pass or finish.
+		Reason *string `json:"reason"`
+		// Agreed flow checked by the failed scenario, when the run records an exact
+		// match.
+		FlowKey *string `json:"flow_key,omitempty"`
+		// Agreed service checked by the failure, when the run records an exact match.
+		ServiceKey *string `json:"service_key,omitempty"`
 	}
 	// VerificationNotCompletedTransport is the internal JSON transport type for VerificationNotCompletedTransport.
 	// It lives in the toolset-local http package and is used only for JSON

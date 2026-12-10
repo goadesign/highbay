@@ -470,7 +470,7 @@ func (c *ControlPlane) startStudioBuild(
 	}
 	releaseTurns()
 	go c.prepareAcceptedTargets(accepted, takeFinish(), team)
-	return saved.targetProgress(observed), nil
+	return saved.targetProgress(WorkspaceTeam{}), nil
 }
 
 // agreedDesignMatchesCommit performs a fast Git-object comparison to refuse

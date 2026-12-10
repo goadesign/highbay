@@ -50,8 +50,25 @@ func viewsBuildTargetFixture(changeID, revision, summary, branch string) (*genhi
 			Agreements: []*genhighbay.BuildAgreement{{ChangeID: changeID, RequestRevision: revision}},
 		},
 		Setup:                  &genhighbay.BuildTargetSetup{Progress: genhighbay.NewBuildSetupStateReady(&genhighbay.BuildSetupReady{})},
-		RunningAttachedWorkers: []*genhighbay.BuildWorker{}, UnavailableWorkers: []*genhighbay.BuildWorker{},
+		Phase:                  "implementing",
+		RunningAttachedWorkers: []*genhighbay.BuildWorker{},
+		WorkerBlockers:         []*genhighbay.BuildWorkerBlocker{},
 	}, []*genhighbay.AgreedChangeSummary{{ChangeID: changeID, RequestRevision: revision, Summary: summary}}
+}
+
+// setFixtureVerification supplies a valid verification attempt and its phase to the browser.
+func setFixtureVerification(target *genhighbay.BuildTargetProgress, attempt genhighbay.VerificationAttempt) {
+	attempt.Number, attempt.TargetID = 1, target.Target.ID
+	attempt.FailureReasons = []*genhighbay.VerificationFailure{}
+	target.Verification = &genhighbay.BuildVerificationProgress{LatestAttempt: &attempt}
+	switch attempt.State {
+	case "running":
+		target.Phase = "verifying"
+	case "passed":
+		target.Phase = "review_ready"
+	default:
+		target.Phase = "verification_failed"
+	}
 }
 
 // ListTraces returns one observed operation with a new version after refresh.

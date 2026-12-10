@@ -200,7 +200,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const targetProgress = openBuild?.target_progress;
   const target = targetProgress?.target;
   const readyAgreements = workspace.ready_agreements;
-  const latestRun = targetProgress?.latest_run;
+  const latestRun = targetProgress?.verification?.latest_attempt;
   const assembledCommit = targetProgress?.assembled_commit;
   const agreementNames = new Intl.ListFormat("en");
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
@@ -424,7 +424,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const earlierRun = earlier === undefined ? undefined : history.runs.find(({ run_id }) => run_id === earlier.run_id);
     const approval = run.review.approval.state;
     const canRetry = approval === "recorded" && (
-      (run.run_id === latestRun?.run_id && run.target_id === target?.id) || run.run_id === earlier?.run_id
+      ((run.run_id === latestRun?.run_id || notice !== undefined) && run.target_id === target?.id) || run.run_id === earlier?.run_id
     );
     const canMerge = branch !== undefined && branchCommit !== undefined && completed !== undefined &&
       markedMerged === undefined && (canRetry || approval === "available");
@@ -721,7 +721,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       includes,
       waitingForProposals,
       onNavigate,
-      holdFirst: targetProgress?.latest_run?.state === "running",
+      holdFirst: targetProgress?.verification?.latest_attempt?.state === "running",
       onAgree: (early) => onAgreeProposal({ ...confirmation, waive_skeptic: early }, addTo, readyPredecessors, pendingPredecessors),
       onHold: target === undefined ? undefined : () => onAgreeProposal(confirmation, undefined, readyPredecessors, pendingPredecessors),
     };

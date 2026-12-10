@@ -122,6 +122,9 @@ type (
 		// exposed Activity is an in-flight Highbay operation that has not
 		// completed yet.
 		PendingActivities map[string]bool
+		// EndedManagedWorkers identifies each exact worker whose managed terminal
+		// ended and has no replacement in the same terminal observation.
+		EndedManagedWorkers map[string]bool
 		// ChannelRequests holds each retained unanswered request once.
 		ChannelRequests []*genhighbay.WorkspaceAgentRequest
 		// ChannelHistoryIncomplete indicates that older posts are unavailable.

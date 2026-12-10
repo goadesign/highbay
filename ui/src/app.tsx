@@ -736,11 +736,15 @@ export function bootstrapViewsPage() {
     }));
     const buildBusy = disabled || buildPending || proposalPending;
     const buildAddress = target === undefined ? { kind: "build" } as const : addressForBuildTarget(target.agreements);
-    const latestRun = targetProgress?.latest_run;
+    const latestRun = targetProgress?.verification?.latest_attempt;
+    const waitingResult = waiting.find(({ request }) => request.type === "verdict" && request.value.target_id === target?.id)?.request;
+    const resultRunID = waitingResult?.type === "verdict"
+      ? waitingResult.value.run_id
+      : latestRun?.state !== "running" ? latestRun?.run_id : undefined;
     const openTrial = companion.state.liveTrial;
     const buildVerdict: VerdictAddress | undefined =
-      openBuild !== undefined && latestRun !== undefined && latestRun.state !== "running"
-        ? { kind: "verdict", id: openBuild.change_id, runID: latestRun.run_id } : undefined;
+      openBuild !== undefined && resultRunID !== undefined
+        ? { kind: "verdict", id: openBuild.change_id, runID: resultRunID } : undefined;
     const heading = targetProgress === undefined || openBuild === undefined
       ? undefined : buildHeading(openBuild, targetProgress);
     const buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title));

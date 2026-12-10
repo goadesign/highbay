@@ -3437,14 +3437,17 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 	if body.Setup == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
 	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
 	if body.Paused == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
 	}
 	if body.RunningAttachedWorkers == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
 	}
-	if body.UnavailableWorkers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("unavailable_workers", "body"))
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
 	}
 	if body.Target != nil {
 		if err2 := ValidateBuildTargetTransport(body.Target); err2 != nil {
@@ -3461,6 +3464,11 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
 	for _, e := range body.RunningAttachedWorkers {
 		if e != nil {
 			if err2 := ValidateBuildWorkerTransport(e); err2 != nil {
@@ -3468,9 +3476,9 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 			}
 		}
 	}
-	for _, e := range body.UnavailableWorkers {
+	for _, e := range body.WorkerBlockers {
 		if e != nil {
-			if err2 := ValidateBuildWorkerTransport(e); err2 != nil {
+			if err2 := ValidateBuildWorkerBlockerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -3483,8 +3491,8 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if body.LatestRun != nil {
-		if err2 := ValidateVerificationRunSummaryTransport(body.LatestRun); err2 != nil {
+	if body.Verification != nil {
+		if err2 := ValidateBuildVerificationProgressTransport(body.Verification); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -3554,6 +3562,70 @@ func ValidateBuildTargetTransport(body *BuildTargetTransport) (err error) {
 		if utf8.RuneCountInString(*body.ProjectBranch) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.project_branch", *body.ProjectBranch, utf8.RuneCountInString(*body.ProjectBranch), 1, true))
 		}
+	}
+	return
+}
+
+// ValidateBuildVerificationProgressTransport runs the validations defined on BuildVerificationProgressTransport.
+func ValidateBuildVerificationProgressTransport(body *BuildVerificationProgressTransport) (err error) {
+	if body.LatestAttempt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("latest_attempt", "body"))
+	}
+	if body.LatestAttempt != nil {
+		if err2 := ValidateVerificationAttemptTransport(body.LatestAttempt); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.RepairAttempt != nil {
+		if err2 := ValidateVerificationAttemptTransport(body.RepairAttempt); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateBuildWorkerBlockAttachedAttentionTransport runs the validations defined on BuildWorkerBlockAttachedAttentionTransport.
+func ValidateBuildWorkerBlockAttachedAttentionTransport(body *BuildWorkerBlockAttachedAttentionTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "silent" || *body.Reason == "unknown" || *body.Reason == "error") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
+		}
+	}
+	return
+}
+
+// ValidateBuildWorkerBlockerTransport runs the validations defined on BuildWorkerBlockerTransport.
+func ValidateBuildWorkerBlockerTransport(body *BuildWorkerBlockerTransport) (err error) {
+	if body.Worker == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker", "body"))
+	}
+	if body.Blocker == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("blocker", "body"))
+	}
+	if body.Worker != nil {
+		if err2 := ValidateBuildWorkerTransport(body.Worker); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Blocker != nil {
+
+		if err2 := body.Blocker.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Blocker.Kind()) {
+			case "attached_attention":
+				actual, _ := body.Blocker.AsAttachedAttention()
+				if actual != nil {
+					if err2 := ValidateBuildWorkerBlockAttachedAttentionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -7582,6 +7654,58 @@ func ValidateUnverifiedApprovalTransport(body *UnverifiedApprovalTransport) (err
 	return
 }
 
+// ValidateVerificationAttemptTransport runs the validations defined on VerificationAttemptTransport.
+func ValidateVerificationAttemptTransport(body *VerificationAttemptTransport) (err error) {
+	if body.Number == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("number", "body"))
+	}
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.FailureReasons == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failure_reasons", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.InputsCurrent == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("inputs_current", "body"))
+	}
+	if body.AcceptedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("accepted_at", "body"))
+	}
+	if body.Number != nil {
+		if *body.Number < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.number", *body.Number, 1, true))
+		}
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", string(*body.TargetID), "^[0-9a-f]{32}$"))
+	}
+	if len(body.FailureReasons) > 3 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.failure_reasons", body.FailureReasons, len(body.FailureReasons), 3, false))
+	}
+	for _, e := range body.FailureReasons {
+		if e != nil {
+			if err2 := ValidateVerificationFailureTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.State != nil {
+		if !(*body.State == "running" || *body.State == "passed" || *body.State == "failed" || *body.State == "not_completed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"running", "passed", "failed", "not_completed"}))
+		}
+	}
+	if body.AcceptedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	return
+}
+
 // ValidateVerificationCheckTransport runs the validations defined on VerificationCheckTransport.
 func ValidateVerificationCheckTransport(body *VerificationCheckTransport) (err error) {
 	if body.Name == nil {
@@ -7628,6 +7752,22 @@ func ValidateVerificationCountsTransport(body *VerificationCountsTransport) (err
 	}
 	if body.HarnessError == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("harness_error", "body"))
+	}
+	return
+}
+
+// ValidateVerificationFailureTransport runs the validations defined on VerificationFailureTransport.
+func ValidateVerificationFailureTransport(body *VerificationFailureTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 240 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 240, false))
+		}
 	}
 	return
 }

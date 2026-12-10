@@ -128,19 +128,83 @@ var AutoVerifyFailure = Type("AutoVerifyFailure", func() {
 	Required("reason", "failed_at")
 })
 
+// EndedManagedWorker identifies a session the owner can restart.
+var EndedManagedWorker = Type("EndedManagedWorker", func() {
+	Description("The session Highbay started for this worker ended. The owner can start the worker again.")
+})
+
+// UnavailableBuildWorker identifies a worker whose session cannot be recovered automatically.
+var UnavailableBuildWorker = Type("UnavailableBuildWorker", func() {
+	Description("An assigned worker could not continue and Highbay could not establish an ended managed session or a specific attached session needing attention.")
+})
+
+// BuildWorkerBlocker reports a worker that cannot carry out its current assignment.
+var BuildWorkerBlocker = Type("BuildWorkerBlocker", func() {
+	Description("An assigned worker that needs an owner action before its work can continue.")
+	Attribute("worker", BuildWorker, "The worker and its assigned service, when it has one.")
+	OneOf("blocker", "The observed condition that prevents this worker from continuing.", func() {
+		TypeName("BuildWorkerBlock")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("ended_managed", EndedManagedWorker)
+		Attribute("attached_attention", func() {
+			Description("A session the owner attached needs attention. The worker's handle identifies the session to open.")
+			Attribute("reason", String, "The request or condition observed in the attached session.", func() {
+				Enum("auth", "permission", "question", "silent", "unknown", "error")
+			})
+			Required("reason")
+		})
+		Attribute("unavailable", UnavailableBuildWorker)
+	})
+	Required("worker", "blocker")
+})
+
+// VerificationFailure summarizes a check failure in the build's repair view.
+var VerificationFailure = Type("VerificationFailure", func() {
+	Description("A concise explanation safe to share with the team. Hidden test names and diagnostics never appear.")
+	Attribute("reason", String, "The reason this attempt could not pass or finish.", func() {
+		MinLength(1)
+		MaxLength(240)
+	})
+	Attribute("flow_key", String, "Agreed flow checked by the failed scenario, when the run records an exact match.")
+	Attribute("service_key", String, "Agreed service checked by the failure, when the run records an exact match.")
+	Required("reason")
+})
+
+// VerificationAttempt identifies a saved attempt within its numbered build.
+var VerificationAttempt = Type("VerificationAttempt", func() {
+	Description("The outcome of one attempt, with an ordinal that stays the same after later attempts.")
+	Extend(VerificationRunSummary)
+	Attribute("number", Int, "The attempt's one-based acceptance order within this numbered build, including earlier targets.", func() { Minimum(1) })
+	Attribute("target_id", BuildTargetID, "The accepted target checked by this attempt.")
+	Attribute("failure_reasons", ArrayOf(VerificationFailure), "A bounded summary for a failed or unfinished attempt. Open the result for the full report.", func() { MaxLength(3) })
+	Required("number", "target_id", "failure_reasons")
+})
+
+// BuildVerificationProgress keeps the result that caused a repair available while work continues.
+var BuildVerificationProgress = Type("BuildVerificationProgress", func() {
+	Description("The newest attempt for this target and, during repair or a rerun, any earlier attempt that caused the repair.")
+	Attribute("latest_attempt", VerificationAttempt, "The most recently accepted attempt for this target, including its observed state.")
+	Attribute("repair_attempt", VerificationAttempt, "The earlier failed attempt whose repair is being checked. Omitted when that attempt is still the newest or when the repaired inputs pass.")
+	Required("latest_attempt")
+})
+
 // BuildTargetProgress reports an open build's membership and saved controls.
 var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Description("The newest accepted target and the current state of its build. A worker still on an earlier target keeps its copy until its own next step.")
 	Attribute("target", BuildTarget, "Newest accepted target, including one whose setup is still underway.")
 	Attribute("previous_target", BuildTarget, "Earlier published target when workers are still on it while the newest target is prepared.")
 	Attribute("setup", BuildTargetSetup, "The saved setup outcome for the newest target.")
+	Attribute("phase", String, "Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.", func() {
+		Enum("preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready")
+	})
 	Attribute("paused", Boolean, "Whether Highbay has paused build assignment and checks for the target.")
 	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")
-	Attribute("unavailable_workers", ArrayOf(BuildWorker), "Assigned workers observed unavailable after setup completed.")
+	Attribute("worker_blockers", ArrayOf(BuildWorkerBlocker), "Assigned workers observed unable to continue after setup.")
 	Attribute("assembled_commit", String, "Exact candidate available for verification or trial when the target has assembled.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
 	Attribute("auto_verify_failure", AutoVerifyFailure, "Saved failure when automatic verification could not start on the current assembled candidate; omitted once verification starts or before automatic verification runs.")
-	Attribute("latest_run", VerificationRunSummary, "Most recently accepted verification run of this target, including its observed state.")
-	Required("target", "setup", "paused", "running_attached_workers", "unavailable_workers")
+	Attribute("verification", BuildVerificationProgress, "Saved verification attempts when this target has been checked.")
+	Required("target", "setup", "phase", "paused", "running_attached_workers", "worker_blockers")
 })
 
 // VerifiedBuildTarget links a saved target to its eligible passing proof.

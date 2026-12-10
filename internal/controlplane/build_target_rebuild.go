@@ -86,7 +86,7 @@ func (c *ControlPlane) saveFreshBuild(
 ) (buildFile, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current, err := c.buildAtTarget(ctx, workspace, targetID)
+	current, _, err := c.buildAtTarget(ctx, workspace, targetID)
 	if err != nil {
 		return buildFile{}, err
 	}
@@ -132,7 +132,7 @@ func (c *ControlPlane) saveFreshBuild(
 func (c *ControlPlane) discardRebuiltCopies(ctx context.Context, saved buildFile, workspace, repo string) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	current, err := c.buildAtTarget(ctx, workspace, saved.AttemptID)
+	current, _, err := c.buildAtTarget(ctx, workspace, saved.AttemptID)
 	if err != nil || !current.ReplaceCopies {
 		return err
 	}

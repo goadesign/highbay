@@ -3232,12 +3232,8 @@ paths:
                                         auto_verify_failure:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
-                                        latest_run:
-                                            accepted_at: "1988-10-07T19:35:02Z"
-                                            inputs_current: true
-                                            run_id: Odit quia.
-                                            state: failed
                                         paused: false
+                                        phase: verification_blocked
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -3277,13 +3273,60 @@ paths:
                                             id: 592dfbd056af2253afdd30b581624d0a
                                             project_branch: o
                                             project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                        unavailable_workers:
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
+                                        verification:
+                                            latest_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                            repair_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                        worker_blockers:
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
                                     total_slices: 1545303823755286295
                                 preparing_agreements:
                                     - change_id: "0"
@@ -4018,12 +4061,8 @@ paths:
                                         auto_verify_failure:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
-                                        latest_run:
-                                            accepted_at: "1988-10-07T19:35:02Z"
-                                            inputs_current: true
-                                            run_id: Odit quia.
-                                            state: failed
                                         paused: false
+                                        phase: verification_blocked
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -4063,13 +4102,60 @@ paths:
                                             id: 592dfbd056af2253afdd30b581624d0a
                                             project_branch: o
                                             project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                        unavailable_workers:
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
+                                        verification:
+                                            latest_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                            repair_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                        worker_blockers:
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
                                     total_slices: 1545303823755286295
                                 preparing_agreements:
                                     - change_id: "0"
@@ -4579,12 +4665,8 @@ paths:
                                 auto_verify_failure:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
-                                latest_run:
-                                    accepted_at: "1988-10-07T19:35:02Z"
-                                    inputs_current: true
-                                    run_id: Odit quia.
-                                    state: failed
                                 paused: true
+                                phase: preparing
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -4618,19 +4700,54 @@ paths:
                                     id: 592dfbd056af2253afdd30b581624d0a
                                     project_branch: o
                                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                unavailable_workers:
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
+                                verification:
+                                    latest_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    repair_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                worker_blockers:
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -4851,12 +4968,8 @@ paths:
                                 auto_verify_failure:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
-                                latest_run:
-                                    accepted_at: "1988-10-07T19:35:02Z"
-                                    inputs_current: true
-                                    run_id: Odit quia.
-                                    state: failed
                                 paused: true
+                                phase: setup_blocked
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -4896,19 +5009,54 @@ paths:
                                     id: 592dfbd056af2253afdd30b581624d0a
                                     project_branch: o
                                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                unavailable_workers:
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
+                                verification:
+                                    latest_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    repair_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                worker_blockers:
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -4991,12 +5139,8 @@ paths:
                                 auto_verify_failure:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
-                                latest_run:
-                                    accepted_at: "1988-10-07T19:35:02Z"
-                                    inputs_current: true
-                                    run_id: Odit quia.
-                                    state: failed
                                 paused: true
+                                phase: verification_blocked
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -5033,19 +5177,54 @@ paths:
                                     id: 592dfbd056af2253afdd30b581624d0a
                                     project_branch: o
                                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                unavailable_workers:
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
+                                verification:
+                                    latest_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    repair_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                worker_blockers:
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -5135,12 +5314,8 @@ paths:
                                 auto_verify_failure:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
-                                latest_run:
-                                    accepted_at: "1988-10-07T19:35:02Z"
-                                    inputs_current: true
-                                    run_id: Odit quia.
-                                    state: failed
                                 paused: true
+                                phase: implementing
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -5174,13 +5349,60 @@ paths:
                                     id: 592dfbd056af2253afdd30b581624d0a
                                     project_branch: o
                                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                unavailable_workers:
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
+                                verification:
+                                    latest_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    repair_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                worker_blockers:
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -5257,12 +5479,8 @@ paths:
                                 auto_verify_failure:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
-                                latest_run:
-                                    accepted_at: "1988-10-07T19:35:02Z"
-                                    inputs_current: true
-                                    run_id: Odit quia.
-                                    state: failed
                                 paused: true
+                                phase: setup_blocked
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -5296,13 +5514,66 @@ paths:
                                     id: 592dfbd056af2253afdd30b581624d0a
                                     project_branch: o
                                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                unavailable_workers:
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
+                                verification:
+                                    latest_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    repair_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                worker_blockers:
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -5392,12 +5663,8 @@ paths:
                                 auto_verify_failure:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
-                                latest_run:
-                                    accepted_at: "1988-10-07T19:35:02Z"
-                                    inputs_current: true
-                                    run_id: Odit quia.
-                                    state: failed
                                 paused: true
+                                phase: implementing
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -5434,16 +5701,66 @@ paths:
                                     id: 592dfbd056af2253afdd30b581624d0a
                                     project_branch: o
                                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                unavailable_workers:
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
+                                verification:
+                                    latest_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    repair_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                worker_blockers:
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -5533,12 +5850,8 @@ paths:
                                 auto_verify_failure:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
-                                latest_run:
-                                    accepted_at: "1988-10-07T19:35:02Z"
-                                    inputs_current: true
-                                    run_id: Odit quia.
-                                    state: failed
                                 paused: false
+                                phase: review_ready
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -5575,13 +5888,60 @@ paths:
                                     id: 592dfbd056af2253afdd30b581624d0a
                                     project_branch: o
                                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                unavailable_workers:
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
+                                verification:
+                                    latest_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    repair_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                worker_blockers:
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -10081,12 +10441,8 @@ paths:
                                         auto_verify_failure:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
-                                        latest_run:
-                                            accepted_at: "1988-10-07T19:35:02Z"
-                                            inputs_current: true
-                                            run_id: Odit quia.
-                                            state: failed
                                         paused: false
+                                        phase: verification_blocked
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -10126,13 +10482,60 @@ paths:
                                             id: 592dfbd056af2253afdd30b581624d0a
                                             project_branch: o
                                             project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                        unavailable_workers:
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
+                                        verification:
+                                            latest_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                            repair_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                        worker_blockers:
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
                                     test_writer:
                                         read: true
                                         report: 7498361613065533755
@@ -13988,12 +14391,8 @@ paths:
                                         auto_verify_failure:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
-                                        latest_run:
-                                            accepted_at: "1988-10-07T19:35:02Z"
-                                            inputs_current: true
-                                            run_id: Odit quia.
-                                            state: failed
                                         paused: false
+                                        phase: verification_blocked
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -14033,13 +14432,60 @@ paths:
                                             id: 592dfbd056af2253afdd30b581624d0a
                                             project_branch: o
                                             project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                        unavailable_workers:
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
+                                        verification:
+                                            latest_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                            repair_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                        worker_blockers:
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
                                     total_slices: 1545303823755286295
                                 preparing_agreements:
                                     - change_id: "0"
@@ -45460,12 +45906,8 @@ paths:
                                         auto_verify_failure:
                                             failed_at: "1991-02-13T07:56:09Z"
                                             reason: f
-                                        latest_run:
-                                            accepted_at: "1988-10-07T19:35:02Z"
-                                            inputs_current: true
-                                            run_id: Odit quia.
-                                            state: failed
                                         paused: false
+                                        phase: verification_blocked
                                         previous_target:
                                             agreements:
                                                 - change_id: "0"
@@ -45505,13 +45947,60 @@ paths:
                                             id: 592dfbd056af2253afdd30b581624d0a
                                             project_branch: o
                                             project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                        unavailable_workers:
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
-                                            - handle: z
-                                              role: test_writer
-                                              service_key: p
+                                        verification:
+                                            latest_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                            repair_attempt:
+                                                accepted_at: "1999-02-10T21:46:09Z"
+                                                failure_reasons:
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                                      reason: "7"
+                                                      service_key: Delectus quod sint unde.
+                                                inputs_current: false
+                                                number: 2546302960570297433
+                                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                                state: passed
+                                                target_id: 592dfbd056af2253afdd30b581624d0a
+                                        worker_blockers:
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
+                                            - blocker:
+                                                kind: unavailable
+                                              worker:
+                                                handle: z
+                                                role: test_writer
+                                                service_key: p
                                     total_slices: 1545303823755286295
                                 preparing_agreements:
                                     - change_id: "0"
@@ -50513,12 +51002,23 @@ components:
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
                 auto_verify_failure:
                     $ref: '#/components/schemas/AutoVerifyFailure'
-                latest_run:
-                    $ref: '#/components/schemas/VerificationRunSummary'
                 paused:
                     type: boolean
                     description: Whether Highbay has paused build assignment and checks for the target.
                     example: false
+                phase:
+                    type: string
+                    description: Work the build is doing or the next outcome the owner can act on. Pause is recorded independently.
+                    example: verification_blocked
+                    enum:
+                        - preparing
+                        - setup_blocked
+                        - implementing
+                        - verifying
+                        - verification_blocked
+                        - verification_failed
+                        - repairing
+                        - review_ready
                 previous_target:
                     $ref: '#/components/schemas/BuildTarget'
                 running_attached_workers:
@@ -50543,30 +51043,40 @@ components:
                     $ref: '#/components/schemas/BuildTargetSetup'
                 target:
                     $ref: '#/components/schemas/BuildTarget'
-                unavailable_workers:
+                verification:
+                    $ref: '#/components/schemas/BuildVerificationProgress'
+                worker_blockers:
                     type: array
                     items:
-                        $ref: '#/components/schemas/BuildWorker'
-                    description: Assigned workers observed unavailable after setup completed.
+                        $ref: '#/components/schemas/BuildWorkerBlocker'
+                    description: Assigned workers observed unable to continue after setup.
                     example:
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
             description: The newest accepted target and the current state of its build. A worker still on an earlier target keeps its copy until its own next step.
             example:
                 assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                 auto_verify_failure:
                     failed_at: "1991-02-13T07:56:09Z"
                     reason: f
-                latest_run:
-                    accepted_at: "1988-10-07T19:35:02Z"
-                    inputs_current: true
-                    run_id: Odit quia.
-                    state: failed
                 paused: false
+                phase: verification_blocked
                 previous_target:
                     agreements:
                         - change_id: "0"
@@ -50606,19 +51116,67 @@ components:
                     id: 592dfbd056af2253afdd30b581624d0a
                     project_branch: o
                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                unavailable_workers:
-                    - handle: z
-                      role: test_writer
-                      service_key: p
-                    - handle: z
-                      role: test_writer
-                      service_key: p
+                verification:
+                    latest_attempt:
+                        accepted_at: "1999-02-10T21:46:09Z"
+                        failure_reasons:
+                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                              reason: "7"
+                              service_key: Delectus quod sint unde.
+                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                              reason: "7"
+                              service_key: Delectus quod sint unde.
+                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                              reason: "7"
+                              service_key: Delectus quod sint unde.
+                        inputs_current: false
+                        number: 2546302960570297433
+                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                        state: passed
+                        target_id: 592dfbd056af2253afdd30b581624d0a
+                    repair_attempt:
+                        accepted_at: "1999-02-10T21:46:09Z"
+                        failure_reasons:
+                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                              reason: "7"
+                              service_key: Delectus quod sint unde.
+                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                              reason: "7"
+                              service_key: Delectus quod sint unde.
+                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                              reason: "7"
+                              service_key: Delectus quod sint unde.
+                        inputs_current: false
+                        number: 2546302960570297433
+                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                        state: passed
+                        target_id: 592dfbd056af2253afdd30b581624d0a
+                worker_blockers:
+                    - blocker:
+                        kind: unavailable
+                      worker:
+                        handle: z
+                        role: test_writer
+                        service_key: p
+                    - blocker:
+                        kind: unavailable
+                      worker:
+                        handle: z
+                        role: test_writer
+                        service_key: p
+                    - blocker:
+                        kind: unavailable
+                      worker:
+                        handle: z
+                        role: test_writer
+                        service_key: p
             required:
                 - target
                 - setup
+                - phase
                 - paused
                 - running_attached_workers
-                - unavailable_workers
+                - worker_blockers
         BuildTargetSetup:
             type: object
             properties:
@@ -50910,6 +51468,51 @@ components:
                         source: evaluator
             required:
                 - runs
+        BuildVerificationProgress:
+            type: object
+            properties:
+                latest_attempt:
+                    $ref: '#/components/schemas/VerificationAttempt'
+                repair_attempt:
+                    $ref: '#/components/schemas/VerificationAttempt'
+            description: The newest attempt for this target and, during repair or a rerun, any earlier attempt that caused the repair.
+            example:
+                latest_attempt:
+                    accepted_at: "1999-02-10T21:46:09Z"
+                    failure_reasons:
+                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                          reason: "7"
+                          service_key: Delectus quod sint unde.
+                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                          reason: "7"
+                          service_key: Delectus quod sint unde.
+                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                          reason: "7"
+                          service_key: Delectus quod sint unde.
+                    inputs_current: false
+                    number: 2546302960570297433
+                    run_id: Accusamus labore nesciunt placeat vero ut iure.
+                    state: passed
+                    target_id: 592dfbd056af2253afdd30b581624d0a
+                repair_attempt:
+                    accepted_at: "1999-02-10T21:46:09Z"
+                    failure_reasons:
+                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                          reason: "7"
+                          service_key: Delectus quod sint unde.
+                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                          reason: "7"
+                          service_key: Delectus quod sint unde.
+                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                          reason: "7"
+                          service_key: Delectus quod sint unde.
+                    inputs_current: false
+                    number: 2546302960570297433
+                    run_id: Accusamus labore nesciunt placeat vero ut iure.
+                    state: passed
+                    target_id: 592dfbd056af2253afdd30b581624d0a
+            required:
+                - latest_attempt
         BuildWorker:
             type: object
             properties:
@@ -50940,6 +51543,69 @@ components:
             required:
                 - role
                 - handle
+        BuildWorkerBlocker:
+            type: object
+            properties:
+                blocker:
+                    type: object
+                    description: The observed condition that prevents this worker from continuing.
+                    example:
+                        kind: unavailable
+                    anyOf:
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - ended_managed
+                          example: {}
+                          required:
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - attached_attention
+                            reason:
+                                type: string
+                                description: The request or condition observed in the attached session.
+                                example: auth
+                                enum:
+                                    - auth
+                                    - permission
+                                    - question
+                                    - silent
+                                    - unknown
+                                    - error
+                          description: A session the owner attached needs attention. The worker's handle identifies the session to open.
+                          example:
+                            reason: auth
+                          required:
+                            - reason
+                            - kind
+                        - type: object
+                          properties:
+                            kind:
+                                type: string
+                                enum:
+                                    - unavailable
+                          example: {}
+                          required:
+                            - kind
+                worker:
+                    $ref: '#/components/schemas/BuildWorker'
+            description: An assigned worker that needs an owner action before its work can continue.
+            example:
+                blocker:
+                    kind: unavailable
+                worker:
+                    handle: z
+                    role: test_writer
+                    service_key: p
+            required:
+                - worker
+                - blocker
         BuilderAssignment:
             type: object
             properties:
@@ -52574,12 +53240,8 @@ components:
                                 auto_verify_failure:
                                     failed_at: "1991-02-13T07:56:09Z"
                                     reason: f
-                                latest_run:
-                                    accepted_at: "1988-10-07T19:35:02Z"
-                                    inputs_current: true
-                                    run_id: Odit quia.
-                                    state: failed
                                 paused: false
+                                phase: verification_blocked
                                 previous_target:
                                     agreements:
                                         - change_id: "0"
@@ -52619,13 +53281,60 @@ components:
                                     id: 592dfbd056af2253afdd30b581624d0a
                                     project_branch: o
                                     project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                                unavailable_workers:
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
-                                    - handle: z
-                                      role: test_writer
-                                      service_key: p
+                                verification:
+                                    latest_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                    repair_attempt:
+                                        accepted_at: "1999-02-10T21:46:09Z"
+                                        failure_reasons:
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                            - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                              reason: "7"
+                                              service_key: Delectus quod sint unde.
+                                        inputs_current: false
+                                        number: 2546302960570297433
+                                        run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                        state: passed
+                                        target_id: 592dfbd056af2253afdd30b581624d0a
+                                worker_blockers:
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
+                                    - blocker:
+                                        kind: unavailable
+                                      worker:
+                                        handle: z
+                                        role: test_writer
+                                        service_key: p
                             test_writer:
                                 read: true
                                 report: 7498361613065533755
@@ -61484,12 +62193,8 @@ components:
                         auto_verify_failure:
                             failed_at: "1991-02-13T07:56:09Z"
                             reason: f
-                        latest_run:
-                            accepted_at: "1988-10-07T19:35:02Z"
-                            inputs_current: true
-                            run_id: Odit quia.
-                            state: failed
                         paused: false
+                        phase: verification_blocked
                         previous_target:
                             agreements:
                                 - change_id: "0"
@@ -61529,13 +62234,60 @@ components:
                             id: 592dfbd056af2253afdd30b581624d0a
                             project_branch: o
                             project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                        unavailable_workers:
-                            - handle: z
-                              role: test_writer
-                              service_key: p
-                            - handle: z
-                              role: test_writer
-                              service_key: p
+                        verification:
+                            latest_attempt:
+                                accepted_at: "1999-02-10T21:46:09Z"
+                                failure_reasons:
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                inputs_current: false
+                                number: 2546302960570297433
+                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                state: passed
+                                target_id: 592dfbd056af2253afdd30b581624d0a
+                            repair_attempt:
+                                accepted_at: "1999-02-10T21:46:09Z"
+                                failure_reasons:
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                inputs_current: false
+                                number: 2546302960570297433
+                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                state: passed
+                                target_id: 592dfbd056af2253afdd30b581624d0a
+                        worker_blockers:
+                            - blocker:
+                                kind: unavailable
+                              worker:
+                                handle: z
+                                role: test_writer
+                                service_key: p
+                            - blocker:
+                                kind: unavailable
+                              worker:
+                                handle: z
+                                role: test_writer
+                                service_key: p
+                            - blocker:
+                                kind: unavailable
+                              worker:
+                                handle: z
+                                role: test_writer
+                                service_key: p
                     test_writer:
                         read: true
                         report: 7498361613065533755
@@ -67974,12 +68726,8 @@ components:
                     auto_verify_failure:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
-                    latest_run:
-                        accepted_at: "1988-10-07T19:35:02Z"
-                        inputs_current: true
-                        run_id: Odit quia.
-                        state: failed
                     paused: false
+                    phase: verification_blocked
                     previous_target:
                         agreements:
                             - change_id: "0"
@@ -68019,13 +68767,60 @@ components:
                         id: 592dfbd056af2253afdd30b581624d0a
                         project_branch: o
                         project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                    unavailable_workers:
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
+                    verification:
+                        latest_attempt:
+                            accepted_at: "1999-02-10T21:46:09Z"
+                            failure_reasons:
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                            inputs_current: false
+                            number: 2546302960570297433
+                            run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            state: passed
+                            target_id: 592dfbd056af2253afdd30b581624d0a
+                        repair_attempt:
+                            accepted_at: "1999-02-10T21:46:09Z"
+                            failure_reasons:
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                            inputs_current: false
+                            number: 2546302960570297433
+                            run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            state: passed
+                            target_id: 592dfbd056af2253afdd30b581624d0a
+                    worker_blockers:
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
                 test_writer:
                     read: true
                     report: 7498361613065533755
@@ -91726,6 +92521,81 @@ components:
             required:
                 - name
                 - cause
+        VerificationAttempt:
+            type: object
+            properties:
+                accepted_at:
+                    type: string
+                    description: When the server accepted the verification run.
+                    example: "1999-02-10T21:46:09Z"
+                    format: date-time
+                failure_reasons:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/VerificationFailure'
+                    description: A bounded summary for a failed or unfinished attempt. Open the result for the full report.
+                    example:
+                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                          reason: "7"
+                          service_key: Delectus quod sint unde.
+                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                          reason: "7"
+                          service_key: Delectus quod sint unde.
+                        - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                          reason: "7"
+                          service_key: Delectus quod sint unde.
+                    maxItems: 3
+                inputs_current:
+                    type: boolean
+                    description: 'Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.'
+                    example: false
+                number:
+                    type: integer
+                    description: The attempt's one-based acceptance order within this numbered build, including earlier targets.
+                    example: 2546302960570297433
+                    format: int64
+                    minimum: 1
+                run_id:
+                    type: string
+                    description: Verification run identifier; get_verification takes it.
+                    example: Accusamus labore nesciunt placeat vero ut iure.
+                state:
+                    type: string
+                    description: running while the run builds or evaluates the candidate; passed or failed when its report's verdict is known; not_completed when it stopped without a report.
+                    example: passed
+                    enum:
+                        - running
+                        - passed
+                        - failed
+                        - not_completed
+                target_id:
+                    $ref: '#/components/schemas/BuildTargetID'
+            description: The outcome of one attempt, with an ordinal that stays the same after later attempts.
+            example:
+                accepted_at: "1999-02-10T21:46:09Z"
+                failure_reasons:
+                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                      reason: "7"
+                      service_key: Delectus quod sint unde.
+                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                      reason: "7"
+                      service_key: Delectus quod sint unde.
+                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                      reason: "7"
+                      service_key: Delectus quod sint unde.
+                inputs_current: false
+                number: 2546302960570297433
+                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                state: passed
+                target_id: 592dfbd056af2253afdd30b581624d0a
+            required:
+                - number
+                - target_id
+                - failure_reasons
+                - run_id
+                - state
+                - inputs_current
+                - accepted_at
         VerificationCheck:
             type: object
             properties:
@@ -91854,6 +92724,30 @@ components:
                 - failed
                 - not_run
                 - harness_error
+        VerificationFailure:
+            type: object
+            properties:
+                flow_key:
+                    type: string
+                    description: Agreed flow checked by the failed scenario, when the run records an exact match.
+                    example: Qui sit molestiae est eaque cupiditate labore.
+                reason:
+                    type: string
+                    description: The reason this attempt could not pass or finish.
+                    example: "7"
+                    minLength: 1
+                    maxLength: 240
+                service_key:
+                    type: string
+                    description: Agreed service checked by the failure, when the run records an exact match.
+                    example: Delectus quod sint unde.
+            description: A concise explanation safe to share with the team. Hidden test names and diagnostics never appear.
+            example:
+                flow_key: Qui sit molestiae est eaque cupiditate labore.
+                reason: "7"
+                service_key: Delectus quod sint unde.
+            required:
+                - reason
         VerificationListResult:
             type: object
             properties:
@@ -97988,12 +98882,8 @@ components:
                     auto_verify_failure:
                         failed_at: "1991-02-13T07:56:09Z"
                         reason: f
-                    latest_run:
-                        accepted_at: "1988-10-07T19:35:02Z"
-                        inputs_current: true
-                        run_id: Odit quia.
-                        state: failed
                     paused: false
+                    phase: verification_blocked
                     previous_target:
                         agreements:
                             - change_id: "0"
@@ -98033,13 +98923,60 @@ components:
                         id: 592dfbd056af2253afdd30b581624d0a
                         project_branch: o
                         project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                    unavailable_workers:
-                        - handle: z
-                          role: test_writer
-                          service_key: p
-                        - handle: z
-                          role: test_writer
-                          service_key: p
+                    verification:
+                        latest_attempt:
+                            accepted_at: "1999-02-10T21:46:09Z"
+                            failure_reasons:
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                            inputs_current: false
+                            number: 2546302960570297433
+                            run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            state: passed
+                            target_id: 592dfbd056af2253afdd30b581624d0a
+                        repair_attempt:
+                            accepted_at: "1999-02-10T21:46:09Z"
+                            failure_reasons:
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                            inputs_current: false
+                            number: 2546302960570297433
+                            run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            state: passed
+                            target_id: 592dfbd056af2253afdd30b581624d0a
+                    worker_blockers:
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
                 total_slices: 1545303823755286295
             required:
                 - change_id
@@ -98645,12 +99582,8 @@ components:
                         auto_verify_failure:
                             failed_at: "1991-02-13T07:56:09Z"
                             reason: f
-                        latest_run:
-                            accepted_at: "1988-10-07T19:35:02Z"
-                            inputs_current: true
-                            run_id: Odit quia.
-                            state: failed
                         paused: false
+                        phase: verification_blocked
                         previous_target:
                             agreements:
                                 - change_id: "0"
@@ -98690,13 +99623,60 @@ components:
                             id: 592dfbd056af2253afdd30b581624d0a
                             project_branch: o
                             project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
-                        unavailable_workers:
-                            - handle: z
-                              role: test_writer
-                              service_key: p
-                            - handle: z
-                              role: test_writer
-                              service_key: p
+                        verification:
+                            latest_attempt:
+                                accepted_at: "1999-02-10T21:46:09Z"
+                                failure_reasons:
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                inputs_current: false
+                                number: 2546302960570297433
+                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                state: passed
+                                target_id: 592dfbd056af2253afdd30b581624d0a
+                            repair_attempt:
+                                accepted_at: "1999-02-10T21:46:09Z"
+                                failure_reasons:
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                inputs_current: false
+                                number: 2546302960570297433
+                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                state: passed
+                                target_id: 592dfbd056af2253afdd30b581624d0a
+                        worker_blockers:
+                            - blocker:
+                                kind: unavailable
+                              worker:
+                                handle: z
+                                role: test_writer
+                                service_key: p
+                            - blocker:
+                                kind: unavailable
+                              worker:
+                                handle: z
+                                role: test_writer
+                                service_key: p
+                            - blocker:
+                                kind: unavailable
+                              worker:
+                                handle: z
+                                role: test_writer
+                                service_key: p
                     total_slices: 1545303823755286295
                 preparing_agreements:
                     - change_id: "0"
