@@ -3,6 +3,7 @@
 package controlplane
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -98,12 +99,20 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				wantStatus:      "The Builder needs your attention.",
 			},
 			{
-				name: "silent with nothing_owed stays quiet",
-				role: &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "silent", Assignment: "nothing_owed"},
+				name:            "silent with nothing_owed needs user",
+				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "silent", Assignment: "nothing_owed"},
+				wantKind:        "silent",
+				wantBlockerKind: "needs_attention",
+				wantReason:      "silent",
+				wantStatus:      "The Builder needs your attention.",
 			},
 			{
 				name: "silent with no_work stays quiet",
 				role: &genhighbay.TeamRoleState{Role: "test_writer", Handle: "t1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "silent", Assignment: "no_work"},
+			},
+			{
+				name: "silent with unknown assignment stays quiet",
+				role: &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "silent", Assignment: "unknown"},
 			},
 			{
 				name:            "error with active assignment needs recovery",
@@ -235,7 +244,7 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		assert.Equal(t, "The Architect needs your attention.", statusOwed.Attention)
 	})
 
-	t.Run("skeptic silent surfaces only with unread assignment", func(t *testing.T) {
+	t.Run("skeptic silent surfaces for unread and nothing_owed assignments", func(t *testing.T) {
 		t.Parallel()
 		skeptic := &genhighbay.TeamRoleState{
 			Role: "skeptic", Handle: "skeptic-1", HasTerminal: true, TerminalManaged: true,
@@ -253,16 +262,42 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 		require.NoError(t, err)
 		assert.Empty(t, statusIdle.Attention)
 
-		skeptic.Assignment = "unread"
-		wsUnread, err := cp.GetWorkspace(userCtx)
+		for _, assignment := range []string{"unread", "nothing_owed"} {
+			skeptic.Assignment = assignment
+			wsActive, err := cp.GetWorkspace(userCtx)
+			require.NoError(t, err)
+			require.Len(t, wsActive.Waiting, 1, "assignment %s must surface silent Skeptic", assignment)
+			req, ok := wsActive.Waiting[0].Request.AsAgent()
+			require.True(t, ok)
+			assert.Equal(t, "silent", req.Kind)
+			statusActive, err := cp.ProjectStatus(t.Context())
+			require.NoError(t, err)
+			assert.Equal(t, "The Skeptic needs your attention.", statusActive.Attention)
+		}
+	})
+
+	t.Run("project status survives an unrelated damaged change card", func(t *testing.T) {
+		t.Parallel()
+		role := &genhighbay.TeamRoleState{
+			Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true,
+			State: "needs_you", Attention: "unknown", Assignment: "nothing_owed",
+		}
+		team := WorkspaceTeam{
+			Snapshot: &genhighbay.TeamSnapshot{
+				Team:  "test-project",
+				Roles: []*genhighbay.TeamRoleState{role},
+			},
+		}
+		cp, rec, _, _ := newOpenBuildControlPlane(t, false, team)
+		unrelated := saveStatusProposal(t, cp, owner, "unrelated-damaged")
+		require.NoError(t, os.WriteFile(cp.cards.path(unrelated.ChangeID), []byte("{"), 0o600))
+
+		status, err := cp.ProjectStatus(t.Context())
 		require.NoError(t, err)
-		require.Len(t, wsUnread.Waiting, 1)
-		req, ok := wsUnread.Waiting[0].Request.AsAgent()
-		require.True(t, ok)
-		assert.Equal(t, "silent", req.Kind)
-		statusUnread, err := cp.ProjectStatus(t.Context())
-		require.NoError(t, err)
-		assert.Equal(t, "The Skeptic needs your attention.", statusUnread.Attention)
+		require.NoError(t, genproject.ValidateProjectStatusValue(status))
+		assert.Equal(t, "build", status.Stage)
+		assert.Equal(t, rec.card.ChangeID, status.ChangeID)
+		assert.Equal(t, "The Builder needs your attention.", status.Attention)
 	})
 
 	t.Run("unknown blocked worker during failed verification surfaces across all endpoints", func(t *testing.T) {

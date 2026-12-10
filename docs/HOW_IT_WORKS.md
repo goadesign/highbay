@@ -285,7 +285,7 @@ verification suite, that suite supplies its scenarios. See
 **Pause** stops the workers Highbay started and keeps their work. If a worker
 is still running in your own terminal, Highbay shows it so you can stop it
 there. **Resume** continues from the saved work. If setup stopped halfway,
-**Finish setup** retries the same accepted target.
+**Retry build setup** retries the same accepted target.
 
 When a worker Highbay started ends while it still has an unread assignment,
 Highbay automatically tries once to resume it for that assignment and keeps

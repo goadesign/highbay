@@ -126,8 +126,8 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		buildPaused:       state.target != nil && state.target.Paused,
 		activeTargetID:    activeTargetID,
 		restartingWorkers: state.workspaceTeam.RestartingWorkers,
-		architectOwesWork: architectOwesWorkFromWorkspace(list.Designing, state.migration, state.records),
-		helperOwesWork:    helperRolesOweWorkFromWorkspace(state.testRepair, state.migration),
+		architectOwesWork: architectOwesWork(state.pendingBriefs, state.records),
+		helperOwesWork:    helperRolesOweWork(state.testRepair != nil && state.testRepair.State == "working", state.pendingBriefs),
 	}
 	for _, role := range overview.Team.Roles {
 		kind, summary, ok := workspaceRoleAttention(role, attentionCtx)

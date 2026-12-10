@@ -1560,9 +1560,9 @@ in that proposal, a Design update needing attention, an agent request
 revision. Agent requests use `kind` values `auth`, `permission`, `question`,
 `unknown` (an agent reporting a blocked terminal without a specific prompt
 kind), `silent` (an agent that has not reported status after startup while
-owing work — an unread assignment for a Builder, Tester, or Skeptic, pending
-design work for the Architect, or an active repair/cleanup), `error` (a failed
-session that still owes active work), and `message` (an unanswered Project
+owing work — an active assignment (`unread` or `nothing_owed`) for a Builder,
+Tester, or Skeptic, pending design work for the Architect, or an active
+repair/cleanup), `error` (a failed session that still owes active work), and `message` (an unanswered Project
 channel post beginning with `@You`, cleared when the owner replies or chooses
 **Got it**). Automatically restarting workers and paused build workers stay
 quiet across `get_workspace`, `BuildTargetProgress`, and `ProjectStatus`. When
@@ -3241,7 +3241,7 @@ the tests.
 
 **Limits and recovery.** Initial setup and preparing required tests each have
 a five-minute limit and continue if the page closes. When a build has already
-been saved, **Finish setup** retries incomplete preparation on that target.
+been saved, **Retry build setup** retries incomplete preparation on that target.
 If setup is ready and an assigned terminal is unavailable, **Start the
 agents** retries launching workers. Existing copies stay where they are until
 the worker reads its assignment. The next test report prepares any required

@@ -70,12 +70,13 @@ func roleNeedsUserInput(role *genhighbay.TeamRoleState, ctx roleAttentionContext
 }
 
 // roleOwesSilentWork reports whether a silent role currently owes work to the
-// project owner (an unread assignment for Builder/Tester/Skeptic, pending design
-// work for Architect, or an active repair/cleanup for helper roles).
+// project owner (an active unread or nothing_owed assignment for
+// Builder/Tester/Skeptic, pending design work for Architect, or an active
+// repair/cleanup for helper roles).
 func roleOwesSilentWork(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bool {
 	switch role.Role {
 	case "builder", "test_writer", "skeptic":
-		return role.Assignment == "unread"
+		return role.Assignment == "unread" || role.Assignment == "nothing_owed"
 	case "guide":
 		return ctx.architectOwesWork
 	case "test_repair", "legacy_cleanup":
@@ -206,55 +207,20 @@ func projectRoleErrorAttention(role string) string {
 	}
 }
 
-// briefDeliveryWaitingForArchitect reports whether a saved brief's delivery
-// state means the Architect has been asked to draft a proposal or open a migration.
-func briefDeliveryWaitingForArchitect(deliveryState string, hasDelivery, architectRead, migrationNotified bool) bool {
-	if architectRead || migrationNotified || !hasDelivery {
-		return true
-	}
-	return deliveryState == "sent" || deliveryState == "sending"
-}
-
-// architectOwesWorkFromWorkspace reports whether the Architect currently owes
-// work based on the workspace overview's pending briefs, migration state, and cards.
-func architectOwesWorkFromWorkspace(
-	designing []*genhighbay.DesigningChange,
-	migration *genhighbay.RepositoryMigration,
-	records []storedChangeCard,
-) bool {
-	if migration != nil && migration.State == "waiting_for_architect" {
-		return true
-	}
-	for _, brief := range designing {
-		if brief == nil {
-			continue
-		}
-		state := ""
-		if brief.Delivery != nil {
-			state = brief.Delivery.State
-		}
-		if briefDeliveryWaitingForArchitect(state, brief.Delivery != nil, brief.ArchitectReadAt != nil, false) {
+// architectOwesWork reports whether the Architect currently owes work based on
+// persisted unevaluated briefs and owned Change Cards. Both GetWorkspace and
+// ProjectStatus call this single owner over the same saved records.
+func architectOwesWork(briefs []briefRecord, records []storedChangeCard) bool {
+	for _, brief := range briefs {
+		if brief.ArchitectReadAt != nil || brief.Delivery == nil {
 			return true
 		}
-	}
-	return architectOwesCardWork(records)
-}
-
-// architectOwesWorkFromStore reports whether the Architect currently owes work
-// based on persisted unevaluated briefs and owned Change Cards.
-func architectOwesWorkFromStore(briefs []briefRecord, records []storedChangeCard) bool {
-	for _, brief := range briefs {
-		state := ""
-		migrationNotified := false
-		if brief.Delivery != nil {
-			state = brief.Delivery.State
-			if brief.Delivery.Migration != nil &&
-				(brief.Delivery.Migration.Notice == "sent" || brief.Delivery.Migration.Notice == "sending") &&
-				!migrationChangeOpened(migrationChangeID(brief), briefs, records) {
-				migrationNotified = true
-			}
+		if brief.Delivery.State == "sent" || brief.Delivery.State == "sending" {
+			return true
 		}
-		if briefDeliveryWaitingForArchitect(state, brief.Delivery != nil, brief.ArchitectReadAt != nil, migrationNotified) {
+		if brief.Delivery.Migration != nil &&
+			(brief.Delivery.Migration.Notice == "sent" || brief.Delivery.Migration.Notice == "sending") &&
+			!migrationChangeOpened(migrationChangeID(brief), briefs, records) {
 			return true
 		}
 	}
@@ -307,50 +273,23 @@ func architectOwesCardWork(records []storedChangeCard) bool {
 	return false
 }
 
-// hasOpenSkepticFollowup reports whether findings contain an open defect or an
-// unlinked decision requirement that the Architect owes addressing.
+// hasOpenSkepticFollowup reports whether findings contain any observation that
+// requires Architect follow-up.
 func hasOpenSkepticFollowup(findings []*genhighbay.SkepticFinding) bool {
 	for _, finding := range findings {
-		if finding == nil {
-			continue
-		}
-		needsLink := finding.Kind == "needs_decision" && !finding.StaleTarget &&
-			finding.AddressedByDecisionKey == nil
-		if openDefect(finding) || needsLink {
+		if skepticFindingNeedsFollowup(finding) {
 			return true
 		}
 	}
 	return false
 }
 
-// helperRolesOweWorkFromWorkspace reports which one-off repository helper roles
-// (test_repair, legacy_cleanup) currently owe active worker progress.
-func helperRolesOweWorkFromWorkspace(
-	repair *genhighbay.TestRepair,
-	migration *genhighbay.RepositoryMigration,
-) map[string]bool {
+// helperRolesOweWork reports which one-off repository helper roles
+// (test_repair, legacy_cleanup) currently owe active worker progress from the
+// saved repair state and persisted briefs.
+func helperRolesOweWork(testRepairWorking bool, briefs []briefRecord) map[string]bool {
 	var owed map[string]bool
-	if repair != nil && repair.State == "working" {
-		owed = map[string]bool{"test_repair": true}
-	}
-	if migration != nil && migration.Cleanup != nil && migration.Cleanup.State == "working" {
-		if owed == nil {
-			owed = make(map[string]bool, 1)
-		}
-		owed["legacy_cleanup"] = true
-	}
-	return owed
-}
-
-// helperRolesOweWorkFromStore reports which one-off repository helper roles
-// currently owe active worker progress from persisted store records.
-func helperRolesOweWorkFromStore(
-	repair testRepairRecord,
-	hasRepair bool,
-	briefs []briefRecord,
-) map[string]bool {
-	var owed map[string]bool
-	if hasRepair && repair.State == "working" {
+	if testRepairWorking {
 		owed = map[string]bool{"test_repair": true}
 	}
 	for _, brief := range briefs {

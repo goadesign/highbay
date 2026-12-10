@@ -27,7 +27,7 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 		snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
 			{Role: "test_repair", Handle: handle, State: "needs_you", Attention: "permission", Assignment: "no_work", HasTerminal: true},
 			{Role: "guide", Handle: "architect", State: "error", Attention: "none", Assignment: "no_work"},
-			{Role: "builder", Handle: "builder-1", State: "needs_you", Attention: "silent", Assignment: "nothing_owed", HasTerminal: true},
+			{Role: "builder", Handle: "builder-idle", State: "needs_you", Attention: "silent", Assignment: "no_work", HasTerminal: true},
 			{Role: "builder", Handle: "builder-settled", State: "error", Attention: "none", Assignment: "no_work"},
 			{Role: "test_writer", Handle: "tester-settled", State: "error", Attention: "none", Assignment: "no_work"},
 			{Role: "skeptic", Handle: "skeptic-settled", State: "error", Attention: "none", Assignment: "no_work"},

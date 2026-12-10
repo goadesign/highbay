@@ -92,7 +92,7 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 	if err != nil {
 		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 	}
-	records, err := c.cards.all()
+	records, unreadable, err := c.cards.scan()
 	if err != nil {
 		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 	}
@@ -102,7 +102,7 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 			ownedRecords = append(ownedRecords, record)
 		}
 	}
-	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, records, nil)
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, records, unreadable)
 	if err != nil {
 		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 	}
@@ -111,8 +111,8 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 		return storedChangeCard{}, nil, false, roleAttentionContext{}, err
 	}
 	workCtx := roleAttentionContext{
-		architectOwesWork: architectOwesWorkFromStore(briefs.pending, ownedRecords),
-		helperOwesWork:    helperRolesOweWorkFromStore(repair, hasRepair, briefs.pending),
+		architectOwesWork: architectOwesWork(briefs.pending, ownedRecords),
+		helperOwesWork:    helperRolesOweWork(hasRepair && repair.State == "working", briefs.pending),
 	}
 	if build := state.Current; build != nil {
 		active, err := c.activeBuildFound(*build, true)

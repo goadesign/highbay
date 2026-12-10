@@ -27,6 +27,7 @@ import (
 type projectChanges struct {
 	list               *genhighbay.ChangeList
 	records            []storedChangeCard
+	pendingBriefs      []briefRecord
 	held               *genhighbay.StartedBuild
 	heldID             string
 	target             *genhighbay.BuildTargetProgress
@@ -484,7 +485,7 @@ func (c *ControlPlane) readProjectChanges(
 		OpenBuild:         openBuild,
 	}
 	return &projectChanges{
-		list: list, records: records, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
+		list: list, records: records, pendingBriefs: briefs.pending, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
 		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
 		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
 		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyRefreshState: story.State,

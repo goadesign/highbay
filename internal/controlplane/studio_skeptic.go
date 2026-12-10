@@ -135,6 +135,17 @@ func recordRevisionOrder(order []string, rev string) []string {
 	return append(out, rev)
 }
 
+// skepticFindingNeedsFollowup reports whether finding still requires the
+// Architect to repair an open defect or link a Decision.
+func skepticFindingNeedsFollowup(finding *genhighbay.SkepticFinding) bool {
+	if finding == nil {
+		return false
+	}
+	needsLink := finding.Kind == "needs_decision" && !finding.StaleTarget &&
+		finding.AddressedByDecisionKey == nil
+	return openDefect(finding) || needsLink
+}
+
 // appendSkepticFollowupNotices identifies defects to repair and findings that
 // need the Architect to link a Decision. The original observation or most
 // recent failed recheck identifies the work across proposal changes.
@@ -144,12 +155,7 @@ func appendSkepticFollowupNotices(
 	findings []*genhighbay.SkepticFinding,
 ) ([]AssignmentGeneration, error) {
 	for _, finding := range findings {
-		if finding == nil {
-			continue
-		}
-		needsLink := finding.Kind == "needs_decision" && !finding.StaleTarget &&
-			finding.AddressedByDecisionKey == nil
-		if !openDefect(finding) && !needsLink {
+		if !skepticFindingNeedsFollowup(finding) {
 			continue
 		}
 		revision := finding.ReviewedRevision
