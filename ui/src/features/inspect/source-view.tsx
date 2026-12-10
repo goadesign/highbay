@@ -124,11 +124,10 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
     const frame = requestAnimationFrame(() => {
       lastJump.current = marker;
       const active = document.activeElement;
-      const focusedOutsideSource = active instanceof HTMLElement &&
-        active !== document.body &&
-        active !== document.documentElement &&
-        active.closest(".goa-source") === null;
-      if (!focusedOutsideSource) {
+      const userEditingElsewhere = active instanceof HTMLElement &&
+        active.closest(".goa-source") === null &&
+        active.closest(".ui-dock, dialog[open], input, textarea, [contenteditable='true']") !== null;
+      if (!userEditingElsewhere) {
         focus.focus({ preventScroll: true });
       }
       const token = focus.querySelector<HTMLElement>('[data-selected-token="true"]');

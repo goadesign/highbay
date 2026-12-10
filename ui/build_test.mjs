@@ -7813,7 +7813,7 @@ test("PR 9B wires resizable SplitPane across Contracts, Goa source, Design doc, 
 
     // User clicks into Project channel textarea and types while outline index is still in flight.
     channelTextarea.focus();
-    assert.equal(dom.window.document.activeElement, channelTextarea);
+    assert.ok(dom.window.document.activeElement === channelTextarea, "channel textarea holds initial focus");
 
     await React.act(async () => {
       resolveIndex({
@@ -7832,11 +7832,11 @@ test("PR 9B wires resizable SplitPane across Contracts, Goa source, Design doc, 
     assert.ok(host.querySelector(".goa-source-outline") !== null, "outline appears once source index resolves");
     assert.ok(host.querySelector('[role="separator"]') !== null, "SplitPane renders resize handle once outline loads");
     const preAfter = host.querySelector("pre.goa-source-code");
-    assert.equal(preAfter, preBefore,
+    assert.ok(preAfter === preBefore,
       "outline arrival keeps the exact <pre> DOM node mounted instead of remounting and resetting scroll");
     assert.equal(preAfter.scrollTop, initialScrollTop,
       "outline arrival preserves the exact scrollTop for line 74");
-    assert.equal(dom.window.document.activeElement, channelTextarea,
+    assert.ok(dom.window.document.activeElement === channelTextarea,
       "outline arrival never steals focus from a live Project channel draft outside .goa-source");
 
     // 3. Deferred declaration jump also scrolls into upper view without stealing external textarea focus.
@@ -7874,8 +7874,27 @@ test("PR 9B wires resizable SplitPane across Contracts, Goa source, Design doc, 
     Object.defineProperty(declPre, "clientWidth", { configurable: true, value: 700 });
     flushRAF();
     assert.ok(declPre.scrollTop > 1000, "deferred declaration resolution scrolls line 74 into upper view");
-    assert.equal(dom.window.document.activeElement, channelTextarea,
+    assert.ok(dom.window.document.activeElement === channelTextarea,
       "deferred declaration jump never steals focus from an active textarea outside .goa-source");
+
+    // 4. An explicit cross-file jump still focuses its target line even when an external navigation button was last focused.
+    const navButton = dom.window.document.createElement("button");
+    navButton.textContent = "Nav";
+    dom.window.document.body.append(navButton);
+    navButton.focus();
+    React.act(() => {
+      root.render(React.createElement(DomSourceView, {
+        snapshot: sourceSnapshot,
+        position: { kind: "source", file: "design/orders.go", line: 12 },
+        address: addr,
+        onNavigate: noop,
+        request: async () => ({ ok: false, status: 500 }),
+        onRefresh: noop,
+      }));
+    });
+    flushRAF();
+    assert.equal(dom.window.document.activeElement?.getAttribute("data-line"), "12",
+      "cross-file source jump still focuses its exact target line when focus was on a navigation button");
   } finally {
     if (root !== null) {
       React.act(() => { root.unmount(); });
