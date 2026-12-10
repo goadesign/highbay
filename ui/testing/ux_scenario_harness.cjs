@@ -329,10 +329,44 @@ async function uxRequest(origin, method, endpoint, body) {
   }
   const resp = await fetch(origin + endpoint, init);
   const text = await resp.text();
-  if (!resp.ok) {
-    throw new Error(method + " " + endpoint + " failed (" + resp.status + "): " + text);
+  let parsed = null;
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = null;
+    }
   }
-  return text ? JSON.parse(text) : {};
+  if (!resp.ok) {
+    const detail = parsed && typeof parsed.error === "string" ? parsed.error : text;
+    const err = new Error(method + " " + endpoint + " failed (" + resp.status + "): " + detail);
+    err.status = resp.status;
+    err.awaitingInput = Boolean(parsed && parsed.awaiting_input === true);
+    throw err;
+  }
+  return parsed !== null ? parsed : {};
+}
+
+// advanceStep advances one scenario milestone. When the server answers 409
+// with awaiting_input=true (for example while an asynchronous browser click or
+// server auto-resume finishes writing), it retries until timeoutMs and then
+// fails with that exact message. Any other error fails immediately.
+async function advanceStep(origin, contextLabel, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  for (;;) {
+    try {
+      return await uxRequest(origin, "POST", "/__ux/step");
+    } catch (err) {
+      if (err && err.status === 409 && err.awaitingInput === true) {
+        if (Date.now() >= deadline) {
+          throw new Error(`timed out waiting for pending action during ${contextLabel}: ${err.message}`);
+        }
+        await sleep(150);
+        continue;
+      }
+      throw err;
+    }
+  }
 }
 
 // collectMetrics inspects the live rendered DOM in Chromium and returns objective
@@ -1158,17 +1192,37 @@ async function probeDraftPreservation(tab, stepFn) {
       };
     })()`
   );
-  // Close the dock cleanly so subsequent Build filmstrips show the unobstructed stage.
-  await evaluate(
+  // Close the Agents/Project channel dock cleanly and fail loudly if it stays
+  // open so subsequent Build transitions measure the unobstructed stage.
+  const closedClicked = await evaluate(
     tab,
     `(() => {
-      const close = Array.from(document.querySelectorAll("button[aria-label], button")).find((el) =>
-        /close|hide/i.test((el.getAttribute("aria-label") || el.textContent || "").trim()) &&
-        el.closest(".workspace-dock, .dock, [role='dialog']")
-      );
-      if (close) close.click();
+      const close =
+        document.querySelector("#highbay-dock-close") ||
+        Array.from(document.querySelectorAll(".ui-dock button[aria-label], .ui-dock button")).find((el) =>
+          /close|hide/i.test((el.getAttribute("aria-label") || el.textContent || "").trim())
+        );
+      if (!close) return false;
+      close.click();
+      return true;
     })()`
   );
+  if (!closedClicked) {
+    throw new Error("draft preservation probe could not find Close button on .ui-dock");
+  }
+  const dockClosed = await until(
+    tab,
+    `(() => {
+      const dock = document.querySelector(".ui-dock");
+      if (!dock) return true;
+      const r = dock.getBoundingClientRect();
+      return r.width === 0 || r.height === 0;
+    })()`,
+    5000
+  );
+  if (dockClosed.timed_out) {
+    throw new Error("draft preservation probe failed to close .ui-dock");
+  }
   await waitForPaint(tab);
   return { nextState, probe: { exercised: typed, ...after } };
 }
@@ -1303,13 +1357,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     // 3. Advance the real server milestone and synchronize via Highbay's real wait_for_changes digest barrier.
     if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
       const res = await probeDraftPreservation(tab, async () => {
-        await uxRequest(origin, "POST", "/__ux/step");
+        await advanceStep(origin, `${scenarioName}/workers-finish`);
         return waitForRenderedVersion(tab, origin, `${scenarioName}/workers-finish`);
       });
       state = res.nextState;
       draftPreservation = res.probe;
     } else {
-      const stepped = await uxRequest(origin, "POST", "/__ux/step");
+      const stepped = await advanceStep(origin, `${scenarioName}/after-${state.step_name}`);
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
     }
 

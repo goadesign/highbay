@@ -382,14 +382,10 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26.0.0
-          cache: npm
-          cache-dependency-path: ui/package-lock.json
       - name: Require the hosted browser
         run: |
           google-chrome --version </dev/null
           echo "HIGHBAY_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
-      - name: Install the page's build tools
-        run: npm ci --prefix ui --no-audit --no-fund </dev/null
       - name: Run the zero-LLM UX scenarios in Chromium
         run: |
           go test -race -count=1 -timeout 10m -json -tags browser \

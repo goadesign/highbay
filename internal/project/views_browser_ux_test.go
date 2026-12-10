@@ -267,9 +267,11 @@ func TestUXScenariosInBrowser(t *testing.T) {
 		}
 	}
 
+	initialState, err := player.Current(ctx)
+	require.NoError(t, err)
 	input := uxHarnessInput{
 		DevTools:         browser.DevTools(),
-		Origin:           player.Current().Origin,
+		Origin:           initialState.Origin,
 		Scenarios:        scenarios,
 		CaptureDirectory: os.Getenv("HIGHBAY_UX_CAPTURE_DIR"),
 		Viewports:        viewports,

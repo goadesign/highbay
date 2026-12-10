@@ -145,7 +145,7 @@ func control(ctx context.Context, player *uxplayer.Player, command string) error
 	case "reset", "scenario":
 		state, err = player.Switch(ctx, strings.TrimSpace(rest))
 	case "state":
-		state = player.Current()
+		state, err = player.Current(ctx)
 	case "link":
 		var link string
 		link, err = player.Link(ctx)

@@ -81,13 +81,13 @@ func New(ctx context.Context, config Config, name string) (*Player, error) {
 	return p, nil
 }
 
-// Current returns the progress of the active scenario.
-func (p *Player) Current() State {
+// Current returns the progress and current workspace version of the active scenario.
+func (p *Player) Current(ctx context.Context) (State, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	ctx, cancel := context.WithTimeout(p.lifetime, 5*time.Second)
+	scope, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
-	return p.current.snapshot(ctx)
+	return p.current.snapshot(scope)
 }
 
 // Advance drives one step, or reports the browser interaction it still needs.
@@ -111,9 +111,9 @@ func (p *Player) Switch(ctx context.Context, name string) (State, error) {
 		name = p.current.run.name
 	}
 	if err := p.replace(ctx, name); err != nil {
-		return p.current.snapshot(ctx), err
+		return State{}, err
 	}
-	return p.current.snapshot(ctx), nil
+	return p.current.snapshot(ctx)
 }
 
 // Link issues one browser sign-in through the project's session owner.
@@ -201,12 +201,13 @@ func (p *Player) serveControl(ctx context.Context, w http.ResponseWriter, r *htt
 	var err error
 	switch r.Method + " " + r.URL.Path {
 	case "GET /__ux/state":
-		response = ws.snapshot(ctx)
+		response, err = ws.snapshot(ctx)
 	case "POST /__ux/step":
 		response, err = ws.advance(ctx)
 	case "POST /__ux/reset":
-		err = p.replace(ctx, ws.run.name)
-		response = p.current.snapshot(ctx)
+		if err = p.replace(ctx, ws.run.name); err == nil {
+			response, err = p.current.snapshot(ctx)
+		}
 	case "POST /__ux/scenario":
 		var selection struct {
 			Name string `json:"name"`
@@ -225,8 +226,9 @@ func (p *Player) serveControl(ctx context.Context, w http.ResponseWriter, r *htt
 			http.Error(w, "unknown scenario", http.StatusBadRequest)
 			return
 		}
-		err = p.replace(ctx, selection.Name)
-		response = p.current.snapshot(ctx)
+		if err = p.replace(ctx, selection.Name); err == nil {
+			response, err = p.current.snapshot(ctx)
+		}
 	case "POST /__ux/link":
 		var link string
 		link, err = ws.link(ctx)
@@ -238,7 +240,7 @@ func (p *Player) serveControl(ctx context.Context, w http.ResponseWriter, r *htt
 		return
 	}
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusConflict)
+		writeControlError(w, r.Method == http.MethodGet, err)
 		return
 	}
 	body, err := json.Marshal(response)
@@ -252,36 +254,61 @@ func (p *Player) serveControl(ctx context.Context, w http.ResponseWriter, r *htt
 	}
 }
 
+// writeControlError encodes scenario control errors as JSON, marking
+// retryable waiting-for-browser-input responses with awaiting_input=true so
+// automated harnesses never match on error text.
+func writeControlError(w http.ResponseWriter, readOnly bool, err error) {
+	status := http.StatusConflict
+	awaiting := errors.Is(err, errAwaitInput)
+	if readOnly && !awaiting {
+		status = http.StatusInternalServerError
+	}
+	body, marshalErr := json.Marshal(struct {
+		Error         string `json:"error"`
+		AwaitingInput bool   `json:"awaiting_input,omitempty"`
+	}{
+		Error:         err.Error(),
+		AwaitingInput: awaiting,
+	})
+	if marshalErr != nil {
+		http.Error(w, err.Error(), status)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	if _, writeErr := w.Write(body); writeErr != nil {
+		return
+	}
+}
+
 // snapshot reads the agreed browser-harness state and current workspace
 // digest from the active project server.
-func (ws *workspace) snapshot(ctx context.Context) State {
+func (ws *workspace) snapshot(ctx context.Context) (State, error) {
 	run := ws.run
 	names := make([]string, len(run.steps))
 	for i, current := range run.steps {
 		names[i] = current.name
 	}
-	var version string
-	if ctx != nil {
-		if view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil); err == nil {
-			version = view.Version
-		}
+	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return State{}, fmt.Errorf("read workspace version: %w", err)
 	}
 	return State{
-		Scenario: run.name, Origin: ws.state.Origin(), WorkspaceVersion: version,
+		Scenario: run.name, Origin: ws.state.Origin(), WorkspaceVersion: view.Version,
 		StepIndex: run.index, StepName: names[run.index], Steps: names,
 		Done: run.index == len(names)-1, Summary: run.summary,
 		ChangeID: run.changeID, WakeLog: ws.team.Observations(),
-	}
+	}, nil
 }
 
 // advance records one successful transition and refuses to replay a failed mutation.
 func (ws *workspace) advance(ctx context.Context) (State, error) {
 	run := &ws.run
 	if run.failure != nil {
-		return ws.snapshot(ctx), run.failure
+		return State{}, run.failure
 	}
 	if run.index == len(run.steps)-1 {
-		return ws.snapshot(ctx), nil
+		return ws.snapshot(ctx)
 	}
 	next := run.steps[run.index+1]
 	if err := next.run(ctx, ws); err != nil {
@@ -289,10 +316,10 @@ func (ws *workspace) advance(ctx context.Context) (State, error) {
 		if !errors.Is(err, errAwaitInput) {
 			run.failure = err
 		}
-		return ws.snapshot(ctx), err
+		return State{}, err
 	}
 	run.index++
-	return ws.snapshot(ctx), nil
+	return ws.snapshot(ctx)
 }
 
 // link returns the unmodified, one-use address issued by the project server.
