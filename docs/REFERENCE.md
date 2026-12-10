@@ -4097,36 +4097,37 @@ three services.
 
 ### Repository checks
 
-The [CI workflow](../.github/workflows/ci.yml) runs 15 Linux jobs on every
+The [CI workflow](../.github/workflows/ci.yml) runs the Linux checks on every
 pull request. It executes complete ordinary tests, without `-short`, plus
 product linking, every added build profile and generated-contract checks.
-[Integration](../.github/workflows/integration.yml) adds one macOS job on pull
-requests into `main`, exercising native process and filesystem
-contracts. Pushes to `main` run the complete
-pipeline: all 14 macOS ordinary jobs, the Linux checks, tagged journeys,
-browser/Herdr suites and Docker checks. Nightly runs at 07:17 UTC and manual
-full runs execute that same pipeline.
+[Integration](../.github/workflows/integration.yml) adds macOS process and
+filesystem checks to pull requests. Pushes to `main` run those native checks
+and the native verifier alongside the Linux checks, tagged journeys, real
+browser and Herdr suites, and Docker checks. Nightly runs at 07:17 UTC add the
+complete macOS ordinary suite and run the portable tagged suites on macOS too.
 
 | Linux PR owner | Work |
 | --- | --- |
-| Eleven root groups | Two complementary control-plane page groups; two complementary groups of other control-plane tests; selected compiler tests from the test writer and design evaluator, plus each package's remaining tests; the Story-table generator CLI test and its complement; other packages outside/inside the concurrency-owner list. |
+| Root test groups | Control-plane page, lifecycle, build and review groups; selected compiler and generated service tests; the Story-table generator CLI test; and the complementary package groups. |
+| Root test coverage | Checks Go's actual test lists to ensure that each test, example and fuzz target in a sharded package has one owner. |
 | Story and Incidents evaluator | All ordinary tests of the Story module and of the Incidents system test module (`examples/incidents/eval`), selecting each module's own Go toolchain. |
 | Incidents | All ordinary tests of the Incidents system module with its module toolchain. |
 | Build profiles | Ordinary product linking, then build and full vet for `e2e`, `scaffold`, `herdr`, `browser` and `e2e,docker`. The combined Docker profile includes its container tests; `docker` alone adds none. |
 | Generated contracts | Formatting, concurrency-owner checks, TypeScript, root and target-prompt Goa regeneration, `highbay gen` of both Incidents modules, page consistency and Node consumer tests. |
 
 [The root selector](../.github/scripts/test-root.sh) owns the complete Linux
-partitions and the full macOS push/nightly/manual partitions. New roots, examples and
-fuzz seeds belong to complementary groups. [The native selector](../.github/scripts/test-native.sh)
-owns the macOS integration PR cases: process groups and signals, executable and descriptor
-identity, physical paths and aliases, permissions, atomic rename, locks, staging,
-and project-server start/stop. Its package owners and exact names keep portable
-rendering, design, Story, test-writing and prompt logic on Linux for PRs; full
-macOS push/nightly/manual execution still covers them. When a native boundary gains or
-renames a test, update that selector in the same change. New packages retain an
-owner in the complete suites, including packages without tests. Project page tests stay with the project package; control-plane page
-names belong only to the page groups. The other plain packages run in a
-group apart from the concurrency owners, which keep race instrumentation.
+partitions and the full macOS nightly and manual native partitions. New roots,
+examples and fuzz targets land in the complementary groups. [The native
+selector](../.github/scripts/test-native.sh) owns the macOS PR and push checks
+for process groups, signals, executable and descriptor identity, physical paths,
+permissions, atomic rename, locks, staging, and project-server start and stop.
+Pushes also verify the pinned macOS protobuf tools by downloading them,
+generating mixed HTTP and gRPC code, and compiling the result. When a native
+boundary gains or renames a test, update its selector in the same change.
+New packages retain an owner in the complete suites, including packages
+without tests. Project page tests stay with the project package. Control-plane
+page tests belong to the page group. Packages recorded as concurrency owners
+keep race instrumentation in their own group.
 Every command uses `-count=1` and full vet. No job reruns the
 same ordinary roots under an added tag.
 
@@ -4138,25 +4139,21 @@ packages. Explicit Bash pipeline failure handling (`shell: bash`) preserves the
 test command's own exit status alongside the guard. Compiler-input preparation
 intentionally compiles with no test execution and does not use this guard.
 
-The integration workflow reuses the Linux workflow on pushes, nightly and
-manual runs; integration PRs already receive those Linux jobs from their PR
-workflow. The selected native macOS job runs before integration, including
-Darwin-selected process, filesystem-alias and browser-opener behavior. Complete native root groups,
-both nested-module jobs, generated checks and browser-profile vet run on pushes,
-nightly and on manual full runs. Those events run only the complete native
-owners, keeping execution separate from the selected PR job.
+Integration reuses the Linux workflow on pushes, nightly runs and manual CI runs.
+The selected macOS checks and the tagged suites start independently of cache
+publication. On nightly and manual native runs, the complete macOS ordinary
+jobs keep their own scope, including the Story and Incidents modules, generated
+checks and browser-profile vet. Parent and reused-workflow concurrency groups
+are distinct. A manual run of one suite can finish alongside a separate suite.
 
-The trusted native compiler producers run only outside pull requests. Native
-integration PR checks use restored archives directly; they do not wait for a
-producer skipped by that event. Push/nightly/manual consumers wait for successful
-producers. Parent and reused-workflow concurrency groups are distinct, so the
-Linux workflow cannot cancel its integration caller.
-
-One **Full / compiler-inputs** job per operating system prepares and publishes
-module and compiler archives without running tests. Outside pull requests,
-full-root groups wait for these producers, then restore their inputs; PR checks
-remain independent read-only consumers. A missing module or compiler archive
-triggers preparation of the committed and synthetic test-module closures (including
+One [compiler-input job](../.github/workflows/compiler-inputs.yml) per operating
+system prepares and publishes module and compiler archives. A push that changes
+the inputs starts a separate cache preparation run. Nightly checks and the
+`cache` selector can also prepare archives. A warm manual native run prepares
+the macOS archive for its ordinary jobs. A cold run gives its test jobs empty
+module and compiler caches.
+A missing module or compiler archive triggers preparation of the committed and
+synthetic test-module closures (including
 `sum.golang.org` verification tiles via `go mod tidy` without an initial `go.sum`)
 for the ordinary partitions (`internal/testmodule` callers in `internal/testwriter`,
 `cmd/highbay`, `internal/designeval`, `internal/diff`, and `internal/controlplane`;
@@ -4166,20 +4163,17 @@ the declared race/plain compilation,
 CGO-free product dependencies and pinned Goa generator, then compiles Story,
 Incidents and the Incidents test module with their own dependency versions and
 plain/race selections, including the tagged acceptance tests. Only trusted non-pull-request
-runs publish missing archives. A later test failure or timeout does not
-invalidate these compiler inputs or prevent their reuse; checks still run
-in their existing jobs. Producers have a separate 20-minute backstop; the full
-root jobs keep their 30-minute backstop and package alarms. Preparation and
-tests each have their own job budget. These bounds are not measured
-completion times. The archive version changes when this declared closure
+runs publish missing archives. A later test failure has no effect on compiler
+archives. Preparation and tests each have their own job budget. The archive
+version changes when this declared closure
 changes; an immutable archive cannot gain missing inputs after an exact hit.
 No arbitrary first-finishing shard can save an incomplete common
 closure. Archive keys include the exact Go toolchain, operating system and
 architecture, module inputs, starter templates and published fixture versions;
 compiler keys also include the hosted OS image family and race profile. Module
-archives remain separate from compiled-package archives. Base-branch pushes
-populate archives that pull requests can restore; private project state and
-credentials are never cached.
+archives remain separate from compiled-package archives. Producers populate
+archives that later PR and push checks can restore. Private
+project state and credentials are never cached.
 
 The producer's macOS and Linux dependency lists contain only standard-library
 native inputs: `net`, `os/user`, `runtime/cgo` and the race runtime. The
@@ -4212,8 +4206,8 @@ measurements justify a change. Verification's orchestration package has no
 production concurrency; its supervisor, candidate and suite owners retain
 race coverage.
 
-The five-minute warm target includes setup, restore, tests and scheduling
-rather than test output alone. The full-root 20-minute package alarms and
+The five-minute warm target starts when GitHub creates the workflow run. It
+includes runner allocation, setup, archive restores and tests. The full-root 20-minute package alarms and
 30-minute job bounds remain cold/hang backstops; generated checks retain their
 five-minute bound and profile compilation its ten-minute bound. These are
 execution limits, not measured completion times. Cold measurements and warm
@@ -4226,14 +4220,11 @@ To run one full-root group locally:
 CI=true bash .github/scripts/test-root.sh cli-first </dev/null
 ```
 
-The **Full / docker-check** job stays in the integration workflow on trusted
-pushes, nightly and manual runs. On Ubuntu with its Docker engine, it runs the
-intact dependency-repair journey through one server, the three-service Studio
-journey (`TestStudioThreeServiceJourney`), then the container owner's
-`TestContainerEngineEndToEnd` and `TestLocalEngineContainerLifecycleFacts`.
-It keeps `-tags=e2e,docker`, race instrumentation, the dependency-repair
-journey's 40-minute package alarm, the Studio journey's 25-minute alarm, the
-container owner's 20-minute alarm and the 50-minute job backstop. Pull requests do not execute this job automatically. To run the
+The [Docker checks](../.github/workflows/integration.yml) run three independent
+jobs on Ubuntu for trusted pushes, nightly and manual Docker runs. They verify
+dependency repair through one server, the three-service Studio journey, and
+the container owner's execution and lifecycle contracts. Each keeps
+`-tags=e2e,docker`, race instrumentation and its own package alarm. To run the
 journey locally with a running Docker engine:
 
 ```sh
@@ -4279,27 +4270,27 @@ Replace the versions above with the new root requirements and commit the
 updated module files and checksums. Run both tests with fetching disabled to
 check the actual evaluators against the updated inputs.
 
-All tagged full suites run on integration-branch pushes, nightly at 07:17 UTC
-and on a manual **Run workflow** request (`CI=true gh workflow run integration.yml --ref <branch> </dev/null`).
-Manual dispatch requires `integration.yml` to exist on the repository's default
-branch, even when `--ref` names another branch. Scheduled runs also require the
-workflow on that branch and execute its latest commit. Until then, full coverage
-comes from an integration-branch push or a rerun of that push run.
-This runs the verifier, generation, starter, journey and Incidents acceptance
-suites alongside complete native ordinary coverage. Once manual
-dispatch is available, it can check a candidate head before merging. Tagged jobs
-select only their named roots: ordinary CLI, verifier and scaffold tests belong to the full
-root partitions, and ordinary acceptance tests belong to the ordinary
-Incidents evaluator owner. The separate journey job, on Ubuntu with Docker and
-Temporal, owns the whole-project journey and the stored-evaluator Studio
-journey (`TestStudioStoredEvaluatorJourney`); the verifier retains its macOS and
-Linux profiles. The workflow lists
-each selected set explicitly, so adding a build tag does not rerun ordinary
-tests in another job. **Full / generation** uses a
-60-minute package alarm and a 70-minute job backstop for the suite's project
-compilations on slow runners, including cold builds. The job limit also
-covers setup and downloads. These are execution bounds, not measured
-completion times or a reduction in compilation work.
+The [Integration workflow](../.github/workflows/integration.yml) runs the
+push checks when you choose **Run workflow** with the default `all` suite.
+Choose a named suite to rerun its jobs. The `native` suite runs the complete
+macOS checks. Choose `cache` to prepare compiler archives. Add `cold=true`
+to a test run to start with empty Go caches:
+
+```sh
+gh workflow run integration.yml --ref <branch> -f suite=protobuf -f cold=true </dev/null
+```
+
+Manual dispatch requires `integration.yml` on the repository's default
+branch. The scheduled run checks that branch's latest commit. On a failure,
+it opens or updates the **Nightly Integration failure** issue with the failed
+jobs and the run link. A passing nightly closes the issue.
+
+Tagged jobs select named tests. Ordinary CLI, verifier and scaffold tests
+belong to the root partitions, and ordinary acceptance tests belong to the
+Incidents evaluator group. Separate Ubuntu jobs with Docker and Temporal
+run the whole-project journey and the stored-evaluator Studio journey. The
+verifier runs on macOS and Linux. The package alarm starts when Go launches the
+tests. The job limit also covers setup, archive downloads and compilation.
 Passing ordinary checks or compiling tagged files does not prove the tagged
 paths that build and execute candidate code. Changes to candidate execution
 or starter generation need the applicable full suite. On macOS, all four

@@ -4,20 +4,24 @@
 set -euo pipefail
 exec </dev/null
 
-if [ "$#" -ne 1 ]; then
-  echo 'usage: test-root.sh group' >&2
-  exit 1
-fi
 cd "$(cd "$(dirname "$0")/../.." && pwd)"
 
 pages='^TestViewsPage'
-first_controlplane='^Test(GenerateCodeRequestRejectsLegacyTarget|ProjectCompilerCacheOutlivesEvaluators|StudioSliceGenerateCodeRefreshesExternalMocksOnly|CheckProjectLifecycle|UpdateDependenciesLifecycle|BuilderCopyCheckPublishesOnlyInItsCopy|BuilderCopyCheckTurnCoversCleanup|BuilderCheckVerdictStaysWithTheCheckedBuild|CheckOperationsRecoveryAndRetainedOwner|CheckOperationsConcurrentIsolation|CheckHelperFinishesTheOperationWhenItsServerIsKilled|OwnerRecordIsWrittenBeforeEachStep|CanceledCreateIsAnsweredAndItsContainerRemoved|CheckHelperSpansJoinTheServerTrace|UnansweredCreateKeepsItsPendingRecord|ModuleDownloadKeepsDiagnosticsOutOfSpans|CheckHelperWithoutASpecMakesNoDockerCall|ConfirmRemovedNeedsAListingThatShowsItGone|MergeChangeRollsBackSecondGitFailure|MergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree|StudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal|StudioDecisionStateMachineAndStaleRefreshBanner|MergedBuildReplayStartsFresh|StudioRepositoryHeadAndBaselineLayoutWrite|OlderPassedRunCanEstablishMerged|StudioBuildFiveServicesFourWorkersBaseGenAndRecovery|OneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears|StudioStarterPlanMultiBinaryAndContractGate|StudioSnapshotChangesAcrossLifecycle|BuildAndTeamStartSurfaceBoundedPolicyRefusal)$'
+first_controlplane='^Test(StudioSliceGenerateCodeRefreshesExternalMocksOnly|CheckProjectLifecycle|UpdateDependenciesLifecycle|BuilderCopyCheckPublishesOnlyInItsCopy|BuilderCopyCheckTurnCoversCleanup|BuilderCheckVerdictStaysWithTheCheckedBuild|CheckOperationsRecoveryAndRetainedOwner|CheckOperationsConcurrentIsolation|CheckHelperFinishesTheOperationWhenItsServerIsKilled|OwnerRecordIsWrittenBeforeEachStep|CanceledCreateIsAnsweredAndItsContainerRemoved|CheckHelperSpansJoinTheServerTrace|UnansweredCreateKeepsItsPendingRecord|ModuleDownloadKeepsDiagnosticsOutOfSpans|CheckHelperWithoutASpecMakesNoDockerCall|ConfirmRemovedNeedsAListingThatShowsItGone|MergeChangeRollsBackSecondGitFailure|MergeChangeRefusesGitAttributeCommandsBeforeReadingTheWorktree|StudioBuildFiveServicesFourWorkersBaseGenAndRecovery|StudioStarterPlanMultiBinaryAndContractGate)$'
+parallel_controlplane='^Test(GenerateCodeRequestRejectsLegacyTarget|ProjectCompilerCacheOutlivesEvaluators|StudioBuildSmallChangeTesterOnlyAndZeroDiffRefusal|StudioDecisionStateMachineAndStaleRefreshBanner|MergedBuildReplayStartsFresh|StudioRepositoryHeadAndBaselineLayoutWrite|OlderPassedRunCanEstablishMerged|OneBuildPassRemainsReadableAfterItsBranchMovesOrDisappears|StudioSnapshotChangesAcrossLifecycle|BuildAndTeamStartSurfaceBoundedPolicyRefusal)$'
+controlplane_build='^Test(StudioBuild|StudioDrop|CheckProject|StartBuild|FinishBuild|AddBuild|BuildTarget|BuildWorker)'
+controlplane_review='^Test((Test)?Repair|CheckFailures|OwnWords|DesignUpdates|DecisionAnswer|StudioDependency|StudioSlice|RepositoryBrief)'
+selected_controlplane="$pages|$first_controlplane|$parallel_controlplane"
 first_compiler='^Test(CheckJudgesTheWorkingCopy|EvaluationAndGenerationUseTheExplicitParent)$'
+generated_services='^Test(GenerateC4HTTPClient|GeneratedC4Evaluator|IncidentsV2SeedEvaluatesEndToEnd)$'
 first_cli='^TestGenKeepsTheStoryTablesTests$'
-run=.
-skip=
-packages=()
-case "$1" in
+
+# Use the same selectors in execution and the shard ownership check.
+select_group() {
+  run=.
+  skip=
+  packages=()
+  case "$1" in
   pages)
     run=$pages
     packages=(./internal/controlplane)
@@ -26,8 +30,22 @@ case "$1" in
     run=$first_controlplane
     packages=(./internal/controlplane)
     ;;
+  controlplane-parallel)
+    run=$parallel_controlplane
+    packages=(./internal/controlplane)
+    ;;
+  controlplane-build)
+    run=$controlplane_build
+    skip=$selected_controlplane
+    packages=(./internal/controlplane)
+    ;;
+  controlplane-review)
+    run=$controlplane_review
+    skip="$selected_controlplane|$controlplane_build"
+    packages=(./internal/controlplane)
+    ;;
   controlplane-remaining)
-    skip="$pages|$first_controlplane"
+    skip="$selected_controlplane|$controlplane_build|$controlplane_review"
     packages=(./internal/controlplane)
     ;;
   compiler-first)
@@ -38,8 +56,13 @@ case "$1" in
     skip=$first_compiler
     packages=(./internal/testwriter)
     ;;
-  designeval)
+  designeval-services)
+    run=$generated_services
     skip=$first_compiler
+    packages=(./internal/designeval)
+    ;;
+  designeval)
+    skip="$first_compiler|$generated_services"
     packages=(./internal/designeval)
     ;;
   cli-first)
@@ -71,9 +94,66 @@ case "$1" in
     ;;
   *)
     echo "Unknown root group: $1" >&2
-    exit 1
+    return 1
     ;;
-esac
+  esac
+}
 
+# Check Go's actual test catalog for packages split across explicit shards.
+# Other packages already have one owner in the plain or race package group.
+check_shards() {
+  local package group candidate listed test count i total=0
+  local groups matches excludes
+  for package in ./internal/controlplane ./internal/testwriter ./internal/designeval ./cmd/highbay; do
+    groups=()
+    matches=()
+    excludes=()
+    for group in pages controlplane-first controlplane-parallel controlplane-build \
+      controlplane-review controlplane-remaining compiler-first testwriter-remaining \
+      designeval-services designeval cli-first cli-remaining; do
+      select_group "$group"
+      for candidate in "${packages[@]}"; do
+        if [ "$candidate" = "$package" ]; then
+          groups+=("$group")
+          matches+=("$run")
+          excludes+=("$skip")
+        fi
+      done
+    done
+    listed=$(bash .github/scripts/go-test.sh -vet=off -list . -- "$package")
+    while IFS= read -r test; do
+      if [[ ! $test =~ ^(Test|Example|Fuzz)[[:alnum:]_]*$ ]]; then
+        continue
+      fi
+      count=0
+      for ((i = 0; i < ${#groups[@]}; i++)); do
+        if [[ $test =~ ${matches[i]} ]] &&
+          { [ -z "${excludes[i]}" ] || [[ ! $test =~ ${excludes[i]} ]]; }; then
+          count=$((count + 1))
+        fi
+      done
+      if [ "$count" -ne 1 ]; then
+        printf '%s %s has %d shard owners\n' "$package" "$test" "$count" >&2
+        return 1
+      fi
+      total=$((total + 1))
+    done <<< "$listed"
+  done
+  if [ "$total" -eq 0 ]; then
+    echo 'no named tests found in the sharded packages' >&2
+    return 1
+  fi
+  printf 'Verified one shard owner for each of %d tests, examples and fuzz targets\n' "$total"
+}
+
+if [ "$#" -ne 1 ]; then
+  echo 'usage: test-root.sh group | --check-shards' >&2
+  exit 1
+fi
+if [ "$1" = --check-shards ]; then
+  check_shards
+  exit
+fi
+select_group "$1"
 exec bash .github/scripts/go-test.sh -vet=all -count=1 -timeout 20m -json \
   -run "$run" -skip "$skip" -- "${packages[@]}"

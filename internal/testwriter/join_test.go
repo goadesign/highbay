@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -483,7 +482,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		// with the lock's path and recovery step without deleting the lock.
 		require.NoError(t, os.Remove(lockPath))
 		outcome, facts, err = wc.join(t.Context(), BuilderRole, 2, b2, "exports", joinHooks{
-			beforeSwitch: func() error {
+			beforeSwitch: func(context.CancelFunc) error {
 				writeFiles(t, wc.gitDir, map[string]string{"index.lock": "acquired mid-join\n"})
 				return nil
 			},
@@ -495,20 +494,18 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 			"If no git command is running in your working folder, delete "+lockPath+", then call get_builder_assignment again.")
 		assert.FileExists(t, lockPath)
 
-		// 5. After a timeout-killed write, a leftover index.lock stays on disk
-		// (Highbay never deletes index.lock) and the next Join refuses with the
-		// lock's recovery step.
+		// 5. Interrupt the write after planting its lock. The next Join
+		// refuses with the recovery step and leaves the lock in place.
 		require.NoError(t, os.Remove(lockPath))
 		_, _, err = wc.join(t.Context(), BuilderRole, 2, b2, "exports", joinHooks{
-			writeTimeout: 500 * time.Millisecond,
-			beforeSwitch: func() error {
+			beforeSwitch: func(cancelWrite context.CancelFunc) error {
 				writeFiles(t, wc.gitDir, map[string]string{"index.lock": ""})
-				time.Sleep(600 * time.Millisecond)
+				cancelWrite()
 				return nil
 			},
 		})
-		require.Error(t, err)
-		assert.FileExists(t, lockPath, "Highbay never deletes index.lock after a timeout")
+		require.ErrorIs(t, err, context.Canceled)
+		assert.FileExists(t, lockPath, "Highbay never deletes index.lock after an interrupted write")
 
 		outcome, facts, err = wc.Join(t.Context(), BuilderRole, 2, b2, "exports")
 		require.NoError(t, err)
@@ -532,7 +529,7 @@ func TestJoinRecoversFromInterruptedSteps(t *testing.T) {
 		writeFiles(t, wc.Dir(), map[string]string{"big/f015.txt": ""})
 		ctx, cancel := context.WithCancel(t.Context())
 		outcome, facts, err = wc.join(ctx, BuilderRole, 2, b2, "exports", joinHooks{
-			beforeSwitch: func() error {
+			beforeSwitch: func(context.CancelFunc) error {
 				cancel()
 				return nil
 			},
@@ -676,7 +673,7 @@ func TestJoinRefusesAndHandlesConcurrentEdit(t *testing.T) {
 	// R1: a file changes after the leftover commit and before git switch -c.
 	writeFiles(t, wc.Dir(), map[string]string{"svc/b.go": "package svc // leftover on build-3\n"})
 	outcome, facts, err = wc.join(t.Context(), BuilderRole, 4, b2, "billing", joinHooks{
-		beforeSwitch: func() error {
+		beforeSwitch: func(context.CancelFunc) error {
 			writeFiles(t, wc.Dir(), map[string]string{"svc/b.go": "package svc // late edit during join\n"})
 			return nil
 		},

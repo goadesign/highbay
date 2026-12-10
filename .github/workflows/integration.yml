@@ -1,5 +1,5 @@
 # Native integration coverage complements the Linux PR workflow.
-# Integration pushes execute every suite; PRs keep native boundary coverage.
+# Nightly runs also execute the complete portable suites on macOS.
 name: Integration
 
 on:
@@ -10,6 +10,29 @@ on:
   schedule:
     - cron: '17 7 * * *'
   workflow_dispatch:
+    inputs:
+      suite:
+        description: Integration checks to run
+        type: choice
+        default: all
+        options:
+          - all
+          - ci
+          - native
+          - cache
+          - browser
+          - opt-in
+          - docker-check
+          - journey
+          - verifier
+          - starter
+          - generation
+          - protobuf
+          - incidents-acceptance
+          - pulse-redis
+      cold:
+        description: Run tests with empty Go module and build caches
+        type: boolean
 
 permissions:
   contents: read
@@ -19,82 +42,37 @@ defaults:
     shell: bash
 
 concurrency:
-  group: native-ci-${{ github.ref }}-${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+  group: native-ci-${{ github.ref }}-${{ github.event_name }}-${{ inputs.suite || 'default' }}
   cancel-in-progress: true
 
 env:
   CI: "true"
-  TEMPORAL_CLI_VERSION: 1.7.2
-  TEMPORAL_CLI_SHA256: 561ac68bdb6c16c8e8cbbd49f12578218ff1776007c3f3ae0d0196c8c9a73e79
-  TEMPORAL_CLI_LINUX_AMD64_SHA256: e2f548af84e820b7d71f25fc6461a4e6a1ab7cdb6a80fde3c375641b0772375b
 
 jobs:
   compiler-inputs:
-    name: Full / compiler-inputs (${{ matrix.os }})
-    if: github.event_name != 'pull_request'
-    runs-on: ${{ matrix.os }}
-    # Temporary stopgap across cold compilation plus both archive saves on
-    # macos-latest (which reached the 20m job wall-clock bound right after the
-    # final compile step before saving either archive); follow up by recording
-    # hosted phase/save timings and trimming redundant cold work.
-    timeout-minutes: 35
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, ubuntu-latest]
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: go
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: ./.github/actions/go-cache
-        id: compiler-cache
-        with:
-          go-version: ${{ steps.go.outputs.go-version }}
-      - name: Prepare the complete native compiler closure on a cold producer
-        if: steps.compiler-cache.outputs.build-hit != 'true' || steps.compiler-cache.outputs.modules-hit != 'true'
-        run: |
-          go run ./.github/scripts/modprime </dev/null
-          bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -count=1 -run '^$' -- ./... </dev/null
-          CGO_ENABLED=0 go build -trimpath -buildvcs=false ./... </dev/null
-          go build -o "$RUNNER_TEMP/goa-cache-primer" goa.design/goa/v3/cmd/goa </dev/null
-          # Nested modules select their own dependency versions and test
-          # profiles. Root ./... never visits these compilation closures.
-          for module in story examples/incidents examples/incidents/eval; do
-            (
-              cd "$module"
-              bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -run '^$' -- ./... </dev/null
-            )
-          done
-          # The scheduled acceptance owner adds files under its e2e tag.
-          go -C examples/incidents/eval test -race -count=1 -run '^$' -tags=e2e ./acceptance </dev/null
-      - name: Save the prepared module archive
-        if: steps.compiler-cache.outputs.modules-hit != 'true'
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ${{ steps.compiler-cache.outputs.modules-dir }}
-          key: ${{ steps.compiler-cache.outputs.modules-key }}
-      - name: Save the prepared compiler archive
-        if: steps.compiler-cache.outputs.build-hit != 'true'
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ${{ steps.compiler-cache.outputs.build-dir }}
-          key: ${{ steps.compiler-cache.outputs.build-key }}
-
+    name: Full / compiler-inputs
+    if: >-
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && (inputs.suite == 'cache' || (inputs.suite == 'native' && !inputs.cold)))
+    uses: ./.github/workflows/compiler-inputs.yml
+    with:
+      native-only: ${{ inputs.suite == 'native' }}
 
   linux-checks:
     name: Linux checks
-    if: github.event_name != 'pull_request'
-    needs: compiler-inputs
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && (inputs.suite == 'all' || inputs.suite == 'ci'))
     uses: ./.github/workflows/ci.yml
+    with:
+      cold: ${{ inputs.cold == true }}
 
   native-platform:
     name: macOS / process and filesystem contracts
     runs-on: macos-latest
-    needs: compiler-inputs
-    if: ${{ !cancelled() && github.event_name == 'pull_request' }}
+    if: >-
+      github.event_name == 'pull_request' || github.event_name == 'push' ||
+      (github.event_name == 'workflow_dispatch' && inputs.suite == 'all')
     # This remains a cold/hang backstop; warm execution is measured separately.
     timeout-minutes: 30
     steps:
@@ -107,6 +85,7 @@ jobs:
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
       - name: Prefetch fixed compiler fixture inputs
         run: |
           GOWORK=off go mod download </dev/null
@@ -116,18 +95,27 @@ jobs:
           GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
       - name: Run the native process and filesystem contracts
         run: bash .github/scripts/test-native.sh </dev/null
+      - name: Verify the pinned macOS protobuf toolchain
+        if: github.event_name != 'pull_request'
+        env:
+          HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS: "1"
+        # The parent downloads and verifies the tools, generates mixed
+        # HTTP/gRPC code and compiles the result. Linux runs the client journeys.
+        run: |
+          go test -race -count=1 -timeout 5m -json -run '^TestGenerateFinalizesGRPC$/^$' ./internal/designeval </dev/null \
+            | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
 
   native-root:
     name: macOS / root-${{ matrix.group }}
     runs-on: macos-latest
     # Existing full-root bounds remain cold/hang backstops, not timing claims.
     needs: compiler-inputs
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.compiler-inputs.result == 'success' }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite == 'native')) && (needs.compiler-inputs.result == 'success' || inputs.cold) }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        group: [pages, controlplane-first, controlplane-remaining, compiler-first, testwriter-remaining, designeval, cli-first, cli-remaining, other-plain, other-concurrency]
+        group: [pages, controlplane-first, controlplane-parallel, controlplane-build, controlplane-review, controlplane-remaining, compiler-first, testwriter-remaining, designeval-services, designeval, cli-first, cli-remaining, other-plain, other-concurrency]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -138,6 +126,7 @@ jobs:
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
       # The pages groups run controlplane page tests. The other-concurrency
       # group runs project page tests.
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
@@ -154,12 +143,12 @@ jobs:
           matrix.group == 'other-concurrency'
         run: npm ci --prefix ui --no-audit --no-fund </dev/null
       - name: Prefetch fixed compiler fixture inputs
-        if: matrix.group == 'controlplane-first' || matrix.group == 'controlplane-remaining' || matrix.group == 'other-concurrency'
+        if: startsWith(matrix.group, 'controlplane-') || matrix.group == 'other-concurrency'
         env:
           ROOT_GROUP: ${{ matrix.group }}
         run: |
           GOWORK=off go mod download </dev/null
-          if [ "$ROOT_GROUP" = controlplane-first ] || [ "$ROOT_GROUP" = controlplane-remaining ]; then
+          if [[ "$ROOT_GROUP" == controlplane-* ]]; then
             GOWORK=off go -C internal/testmodule/testdata/goa-goaai-dsl mod download all </dev/null
             GOWORK=off go -C internal/testmodule/testdata/goa-goaai-evaluator mod download all </dev/null
           else
@@ -177,7 +166,7 @@ jobs:
     name: macOS / Story and Incidents evaluator
     runs-on: macos-latest
     needs: compiler-inputs
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.compiler-inputs.result == 'success' }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite == 'native')) && (needs.compiler-inputs.result == 'success' || inputs.cold) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -189,6 +178,7 @@ jobs:
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.story-go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
       - name: Run all Story tests
         working-directory: story
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 3m -json -- ./... </dev/null
@@ -205,7 +195,7 @@ jobs:
     name: macOS / Incidents
     runs-on: macos-latest
     needs: compiler-inputs
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.compiler-inputs.result == 'success' }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite == 'native')) && (needs.compiler-inputs.result == 'success' || inputs.cold) }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -217,6 +207,7 @@ jobs:
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
       - name: Run all ordinary Incidents tests
         working-directory: examples/incidents
         run: bash "$GITHUB_WORKSPACE/.github/scripts/go-test.sh" -vet=all -count=1 -timeout 20m -json -- ./... </dev/null
@@ -225,7 +216,7 @@ jobs:
     name: macOS / generated contracts
     runs-on: macos-latest
     needs: compiler-inputs
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && needs.compiler-inputs.result == 'success' }}
+    if: ${{ !cancelled() && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.suite == 'native')) && (needs.compiler-inputs.result == 'success' || inputs.cold) }}
     # A cold/hang backstop like the other macOS jobs, not a timing claim. The
     # 5m bound this job had was the Linux PR job's: warm, macos-latest spends
     # about 2m restoring the compiler inputs (three times Linux) and 2m
@@ -244,6 +235,7 @@ jobs:
         id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26.0.0
@@ -290,43 +282,45 @@ jobs:
         run: go vet -tags browser ./internal/project </dev/null
 
   docker-check:
-    name: Full / docker-check
-    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
-    # Includes cold compilation, image/module downloads and the eight checks/repairs.
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: go
-        with:
-          go-version-file: go.mod
-          cache: false
-      - uses: ./.github/actions/go-cache
-        id: compiler-cache
-        with:
-          go-version: ${{ steps.go.outputs.go-version }}
-      - name: Check the Docker engine
-        run: docker version
-      - name: Run the dependency-repair journey
-        run: |
-          go test -race -count=1 -timeout 40m -json -tags=e2e,docker -run '^TestCheckProjectRepairsDependenciesOnOneServer$' ./cmd/highbay </dev/null \
-            | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
-      - name: Run the three-service Studio journey
-        run: |
-          go test -race -count=1 -timeout 25m -json -tags=e2e,docker -run '^TestStudioThreeServiceJourney$' ./cmd/highbay </dev/null \
-            | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
-      - name: Run the container owner's execution and lifecycle contracts
-        # These tagged roots exercise the real engine, not the check helper's
-        # stand-ins. The journey above ensures their pinned image is available.
-        run: |
-          go test -race -count=1 -timeout 20m -json -tags=e2e,docker \
-            -run '^(TestContainerEngineEndToEnd|TestLocalEngineContainerLifecycleFacts)$' ./verify/candidate </dev/null \
-              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+    name: Full / docker-check (${{ matrix.check.name }})
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","docker-check"]'), inputs.suite))
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - name: dependency repair
+            packages: ./cmd/highbay
+            tests: '^TestCheckProjectRepairsDependenciesOnOneServer$'
+            test-timeout: 40m
+            job-timeout: 50
+          - name: three-service Studio
+            packages: ./cmd/highbay
+            tests: '^TestStudioThreeServiceJourney$'
+            test-timeout: 25m
+            job-timeout: 30
+          - name: container lifecycle
+            packages: ./verify/candidate
+            # The end-to-end test pulls the pinned image for the lifecycle test.
+            tests: '^Test(ContainerEngineEndToEnd|LocalEngineContainerLifecycleFacts)$'
+            test-timeout: 20m
+            job-timeout: 25
+    uses: ./.github/workflows/integration-go.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      runner: ubuntu-latest
+      packages: ${{ matrix.check.packages }}
+      tests: ${{ matrix.check.tests }}
+      tags: e2e,docker
+      test-timeout: ${{ matrix.check.test-timeout }}
+      job-timeout: ${{ matrix.check.job-timeout }}
+      docker: true
 
 
   browser:
     name: Full / browser (Linux)
+    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","browser"]'), inputs.suite)
     runs-on: ubuntu-latest
     # Runs the real-Chrome layout, overlap, contrast, focus, and session checks
     # on every pull request as well as pushes and scheduled runs.
@@ -343,6 +337,7 @@ jobs:
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26.0.0
@@ -365,6 +360,7 @@ jobs:
 
   ux-scenarios:
     name: Full / ux-scenarios (Linux)
+    if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","browser"]'), inputs.suite)
     runs-on: ubuntu-latest
     # Runs the zero-LLM real-server Chromium UX scenario suite separately from
     # Full / browser so each job stays well inside its time budget.
@@ -379,6 +375,7 @@ jobs:
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 26.0.0
@@ -394,7 +391,9 @@ jobs:
 
   opt-in:
     name: Full / opt-in (Linux)
-    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","opt-in"]'), inputs.suite))
     runs-on: ubuntu-latest
     # Headless Herdr lifetimes need the pinned native core binary.
     timeout-minutes: 15
@@ -408,6 +407,7 @@ jobs:
       - uses: ./.github/actions/go-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
+          cold: ${{ inputs.cold == true }}
       - name: Install the pinned headless Herdr Core
         run: |
           herdr_archive="$RUNNER_TEMP/herdr-core-linux-x86_64.tar.gz"
@@ -430,127 +430,231 @@ jobs:
               | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
 
 
-  full:
-    name: Full / ${{ matrix.suite }}
-    if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: ${{ matrix.os || 'macos-latest' }}
-    # Package alarms exclude compilation and setup; job limits remain backstops.
-    timeout-minutes: ${{ matrix.job_timeout }}
+  verifier:
+    name: Full / verifier (${{ matrix.os }})
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","verifier","native"]'), inputs.suite))
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - suite: verifier
-            module: .
-            args: -tags=e2e -run '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedModuleReplacements)$' ./internal/verify
-            test_timeout: 20m
-            job_timeout: 25
-          - suite: verifier-linux
-            os: ubuntu-latest
-            module: .
-            args: -tags=e2e -run '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedModuleReplacements)$' ./internal/verify
-            test_timeout: 20m
-            job_timeout: 25
-          - suite: generation
-            module: .
-            # Ordinary CLI tests belong to full-root; journey owns its tagged root.
-            args: -tags=e2e -run '^Test(GenMatchesGoaGenByteForByte|GenOnAFreshStarterChangesNothingAndKeepsModulesApart|HighbayInitBlankProjectCommitsAndRegeneratesUnchanged|IncidentsLiveCopyAppliesADraftThroughTheProjectServer|ProjectBuildCacheNativeLifecycle)$' ./cmd/highbay
-            test_timeout: 60m
-            job_timeout: 70
-          - suite: protobuf
-            module: .
-            # Owns the real pinned download and the gRPC and agent evaluator journeys.
-            args: -run '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$' ./internal/designeval ./verify/suite
-            test_timeout: 5m
-            job_timeout: 10
-          - suite: pulse-redis
-            os: ubuntu-latest
-            module: .
-            # Owns real Stream reclaim and Pool dispatch against native Redis.
-            args: -tags=e2e -run '^TestPulse(StreamReclaimsAndAcknowledges|PoolDispatchesAndStopsJob)$' ./internal/pulsedev
-            test_timeout: 2m
-            job_timeout: 8
-          - suite: journey
-            os: ubuntu-latest
-            module: .
-            # Three changes through the project server and its team, plus the
-            # stored-evaluator Studio journey. Studio slice checks use Docker,
-            # and starter agent evaluation uses Temporal.
-            args: -tags=e2e,docker -run '^Test(WholeJourneyThroughTheProjectServer|StudioStoredEvaluatorJourney)$' ./cmd/highbay
-            test_timeout: 40m
-            job_timeout: 50
-          - suite: starter
-            module: .
-            args: -tags=scaffold -run '^Test(StarterLiveTargetAppliesADraftToTheNextModelRequest|InitSendsRegisteredPromptReferences|InitBuildsForNamesThatCollideWithTemplatesOrGo|InitCreatesAProjectWhoseSuitePasses)$' ./internal/scaffold
-            test_timeout: 60m
-            job_timeout: 65
-          - suite: incidents-acceptance
-            module: examples/incidents/eval
-            args: -tags=e2e -run '^TestIncidentsAcceptanceSuiteAndLiveTarget$' ./acceptance
-            test_timeout: 10m
-            job_timeout: 15
-    defaults:
-      run:
-        shell: bash
-        working-directory: ${{ matrix.module }}
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || '["ubuntu-latest","macos-latest"]') }}
+    uses: ./.github/workflows/integration-go.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      runner: ${{ matrix.os }}
+      packages: ./internal/verify
+      tests: '^Test(RunVerifiesTheIncidentsReference|RunGivesWrittenTestsOnlyTheirRunsEnvironment|PrepareUsesCommittedModuleReplacements)$'
+      tags: e2e
+      test-timeout: 20m
+      job-timeout: 25
+      # The verifier owns no concurrent production logic. Its supervisors
+      # and candidate execution retain race coverage in their owning tests.
+      race: false
+      temporal: true
+      redis: true
+
+  generation:
+    name: Full / generation (${{ matrix.check.name }}, ${{ matrix.os }})
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","generation","native"]'), inputs.suite))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        check:
+          - name: CLI generation
+            tests: '^Test(GenMatchesGoaGenByteForByte|GenOnAFreshStarterChangesNothingAndKeepsModulesApart|HighbayInitBlankProjectCommitsAndRegeneratesUnchanged|IncidentsLiveCopyAppliesADraftThroughTheProjectServer)$'
+            infrastructure: true
+          - name: build cache lifecycle
+            tests: '^TestProjectBuildCacheNativeLifecycle$'
+            infrastructure: false
+    uses: ./.github/workflows/integration-go.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      runner: ${{ matrix.os }}
+      packages: ./cmd/highbay
+      tests: ${{ matrix.check.tests }}
+      tags: e2e
+      test-timeout: 60m
+      job-timeout: 70
+      temporal: ${{ matrix.check.infrastructure }}
+      redis: ${{ matrix.check.infrastructure }}
+
+  protobuf:
+    name: Full / protobuf (${{ matrix.os }})
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","protobuf","native"]'), inputs.suite))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+    uses: ./.github/workflows/integration-go.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      runner: ${{ matrix.os }}
+      packages: ./internal/designeval ./verify/suite
+      tests: '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$'
+      test-timeout: 5m
+      job-timeout: 10
+      temporal: true
+      redis: true
+      protobuf-tools: true
+
+  pulse-redis:
+    name: Full / pulse-redis
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","pulse-redis"]'), inputs.suite))
+    uses: ./.github/workflows/integration-go.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      runner: ubuntu-latest
+      packages: ./internal/pulsedev
+      tests: '^TestPulse(StreamReclaimsAndAcknowledges|PoolDispatchesAndStopsJob)$'
+      tags: e2e
+      test-timeout: 2m
+      job-timeout: 8
+      redis: true
+
+  journey:
+    name: Full / journey (${{ matrix.check.name }})
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","journey"]'), inputs.suite))
+    strategy:
+      fail-fast: false
+      matrix:
+        check:
+          - name: whole project
+            tests: '^TestWholeJourneyThroughTheProjectServer$'
+          - name: stored evaluator
+            tests: '^TestStudioStoredEvaluatorJourney$'
+    uses: ./.github/workflows/integration-go.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      runner: ubuntu-latest
+      packages: ./cmd/highbay
+      tests: ${{ matrix.check.tests }}
+      tags: e2e,docker
+      test-timeout: 40m
+      job-timeout: 50
+      docker: true
+      temporal: true
+
+  starter:
+    name: Full / starter (${{ matrix.check.name }}, ${{ matrix.os }})
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","starter","native"]'), inputs.suite))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        check:
+          - name: deployed prompt
+            tests: '^TestStarterLiveTargetAppliesADraftToTheNextModelRequest$'
+          - name: generated suite
+            tests: '^TestInitCreatesAProjectWhoseSuitePasses$'
+          - name: names and prompt references
+            tests: '^Test(InitSendsRegisteredPromptReferences|InitBuildsForNamesThatCollideWithTemplatesOrGo)$'
+    uses: ./.github/workflows/integration-go.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      runner: ${{ matrix.os }}
+      packages: ./internal/scaffold
+      tests: ${{ matrix.check.tests }}
+      tags: scaffold
+      test-timeout: 60m
+      job-timeout: 65
+      temporal: true
+
+  incidents-acceptance:
+    name: Full / incidents-acceptance (${{ matrix.os }})
+    if: >-
+      github.event_name == 'push' || github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","incidents-acceptance","native"]'), inputs.suite))
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+    uses: ./.github/workflows/integration-go.yml
+    with:
+      cold: ${{ inputs.cold == true }}
+      runner: ${{ matrix.os }}
+      module: examples/incidents/eval
+      packages: ./acceptance
+      tests: '^TestIncidentsAcceptanceSuiteAndLiveTarget$'
+      tags: e2e
+      test-timeout: 10m
+      job-timeout: 15
+      temporal: true
+      redis: true
+
+  nightly-alert:
+    name: Report nightly Integration health
+    if: ${{ github.event_name == 'schedule' && !cancelled() }}
+    needs:
+      - compiler-inputs
+      - linux-checks
+      - native-root
+      - native-small-modules
+      - native-incidents
+      - native-generated
+      - docker-check
+      - browser
+      - ux-scenarios
+      - opt-in
+      - verifier
+      - generation
+      - protobuf
+      - pulse-redis
+      - journey
+      - starter
+      - incidents-acceptance
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      issues: write
     steps:
-      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
-        id: go
-        with:
-          go-version-file: ${{ matrix.module }}/go.mod
-          cache: false
-      - uses: ./.github/actions/go-cache
-        id: compiler-cache
-        with:
-          go-version: ${{ steps.go.outputs.go-version }}
-      - name: Check the Docker engine
-        if: matrix.suite == 'journey'
-        run: docker version
-      - name: Install the Temporal CLI
-        # The generation and journey suites run starter/Incidents Temporal flows too.
-        if: matrix.suite == 'verifier' || matrix.suite == 'verifier-linux' || matrix.suite == 'generation' || matrix.suite == 'protobuf' || matrix.suite == 'journey' || matrix.suite == 'starter' || matrix.suite == 'incidents-acceptance'
-        run: |
-          if [ "${RUNNER_OS}" = "Linux" ]; then
-            archive="temporal_cli_${TEMPORAL_CLI_VERSION}_linux_amd64.tar.gz"
-            sha256="${TEMPORAL_CLI_LINUX_AMD64_SHA256}"
-          else
-            archive="temporal_cli_${TEMPORAL_CLI_VERSION}_darwin_arm64.tar.gz"
-            sha256="${TEMPORAL_CLI_SHA256}"
-          fi
-          curl -fsSL -o "$RUNNER_TEMP/$archive" \
-            "https://github.com/temporalio/cli/releases/download/v${TEMPORAL_CLI_VERSION}/$archive"
-          echo "${sha256}  $RUNNER_TEMP/$archive" | shasum -a 256 -c -
-          mkdir -p "$RUNNER_TEMP/bin"
-          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/bin" temporal
-          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
-      - name: Install Redis on Linux
-        if: matrix.suite == 'pulse-redis' || matrix.suite == 'verifier-linux'
-        run: |
-          sudo apt-get update </dev/null
-          sudo apt-get install -y redis-server </dev/null
-      - name: Install Redis on macOS
-        if: matrix.suite == 'protobuf' || matrix.suite == 'verifier' || matrix.suite == 'generation' || matrix.suite == 'incidents-acceptance'
-        run: brew list --versions redis </dev/null || brew install redis </dev/null
-      - name: Run the full suite
+      - name: Update the nightly failure issue
         env:
-          SUITE: ${{ matrix.suite }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          GH_PROMPT_DISABLED: "1"
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}/attempts/${{ github.run_attempt }}
+          FAILED: ${{ contains(needs.*.result, 'failure') }}
         run: |
-          case "$SUITE" in
-            protobuf)
-              export HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS=1
-              go test -race -count=1 -timeout ${{ matrix.test_timeout }} -json ${{ matrix.args }} </dev/null \
-                | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
-              ;;
-            verifier|verifier-linux)
-              # The verifier owns no production goroutines, sync or channels;
-              # its supervising and candidate packages retain race coverage.
-              go test -count=1 -timeout ${{ matrix.test_timeout }} -json ${{ matrix.args }} </dev/null \
-                | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
-              ;;
-            *)
-              # Preserve E2E race coverage until paired warm measurements exist.
-              go test -race -count=1 -timeout ${{ matrix.test_timeout }} -json ${{ matrix.args }} </dev/null \
-                | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
-              ;;
-          esac
+          exec </dev/null
+          title='Nightly Integration failure'
+          issue=$(gh issue list --state all --search 'in:title "Nightly Integration failure"' --json number,state,title \
+            --jq 'map(select(.title == "Nightly Integration failure")) | if length > 1 then error("More than one nightly failure issue") else .[0] // {} end')
+          number=$(jq -r '.number // empty' <<< "$issue")
+          state=$(jq -r '.state // empty' <<< "$issue")
+          body=$(mktemp "$RUNNER_TEMP/highbay-nightly.XXXXXXXX")
+          trap 'rm -f -- "$body"' EXIT
+
+          if [ "$FAILED" = true ]; then
+            failed_jobs=$(gh api --paginate \
+              "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" \
+              --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | "- " + .name')
+            {
+              printf '[Nightly Integration failed](%s).\n\n' "$RUN_URL"
+              printf '%s\n' "${failed_jobs:-GitHub did not list the failed jobs.}"
+            } > "$body"
+            if [ -z "$number" ]; then
+              gh issue create --title "$title" --body-file "$body"
+            else
+              if [ "$state" = CLOSED ]; then
+                gh issue reopen "$number"
+              fi
+              gh issue comment "$number" --body-file "$body"
+            fi
+          elif [ "$state" = OPEN ]; then
+            printf '[Nightly Integration passed](%s).\n' "$RUN_URL" > "$body"
+            gh issue comment "$number" --body-file "$body"
+            gh issue close "$number"
+          fi

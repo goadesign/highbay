@@ -4,6 +4,9 @@ inputs:
   go-version:
     description: Exact toolchain selected by setup-go.
     required: true
+  cold:
+    description: Give this job empty Go caches and skip both archive restores.
+    default: 'false'
 outputs:
   modules-hit:
     description: Whether the module archive was restored.
@@ -33,13 +36,22 @@ runs:
       id: paths
       shell: bash
       working-directory: ${{ github.workspace }}
+      env:
+        COLD: ${{ inputs.cold }}
       run: |
         exec </dev/null
         build="$RUNNER_TEMP/highbay-go-build"
         mkdir -p "$build"
         chmod 700 "$build"
         echo "build=$build" >> "$GITHUB_OUTPUT"
-        echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+        if [ "$COLD" = true ]; then
+          modules="$RUNNER_TEMP/highbay-go-mod"
+          mkdir -m 700 "$modules"
+          echo "GOMODCACHE=$modules" >> "$GITHUB_ENV"
+        else
+          modules=$(go env GOMODCACHE)
+        fi
+        echo "modules=$modules" >> "$GITHUB_OUTPUT"
         # This closure's native dependencies are Go's standard library and
         # race runtime. ImageOS bounds the system ABI; Go keys compiler changes.
         # Weekly image builds coexist and must be able to restore this family.
@@ -53,12 +65,14 @@ runs:
         echo "HIGHBAY_TEST_BUILD_CACHE=$build" >> "$GITHUB_ENV"
     - name: Restore modules
       id: module-reader
+      if: inputs.cold != 'true'
       uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: ${{ steps.paths.outputs.modules }}
         key: highbay-go-v4-modules-${{ runner.os }}-${{ runner.arch }}-${{ inputs.go-version }}-${{ hashFiles('**/go.mod', '**/go.sum', 'internal/scaffold/templates/**') }}-${{ steps.paths.outputs.versions }}
     - name: Restore compiled packages
       id: build-reader
+      if: inputs.cold != 'true'
       uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
       with:
         path: ${{ steps.paths.outputs.build }}

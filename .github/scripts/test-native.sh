@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Run the native process and filesystem contracts on integration PRs.
-# Full native ordinary coverage has its separate push/nightly/manual owners.
+# Run the native process and filesystem contracts on integration PRs and pushes.
+# The complete native test groups run nightly and on manual native runs.
 set -euo pipefail
 exec </dev/null
 
