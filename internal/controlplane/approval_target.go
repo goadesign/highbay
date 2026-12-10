@@ -94,7 +94,9 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 	case storedVerification:
 		selected := verifier.cfg.Plan
 		if plan.SuiteCommit != selected.SuiteCommit {
-			return refuseStaleApprovalSuite(verify.TestsEvaluator, plan.SuiteCommit, selected.SuiteCommit, plan.RequestRevision)
+			return refuseStaleApprovalSuite(
+				build.StudioBuild, verify.TestsEvaluator, plan.SuiteCommit, selected.SuiteCommit, plan.RequestRevision,
+			)
 		}
 		if plan.Tests != verify.TestsEvaluator || plan.SuiteRepo != selected.SuiteRepo ||
 			plan.SuiteModule != selected.SuiteModule || plan.SuiteCommand != selected.SuiteCommand {
@@ -115,7 +117,9 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 				return refuseApprovalTestsNotAccepted(build.TestWriter)
 			}
 			if plan.SuiteCommit != build.TestWriter.Commit {
-				return refuseStaleApprovalSuite(verify.TestsWritten, plan.SuiteCommit, build.TestWriter.Commit, plan.RequestRevision)
+				return refuseStaleApprovalSuite(
+					build.StudioBuild, verify.TestsWritten, plan.SuiteCommit, build.TestWriter.Commit, plan.RequestRevision,
+				)
 			}
 			if build.StudioBuild && plan.BaseCommit != build.testsBaseCommit() {
 				return genhighbay.MakeUnprocessable(errors.New("The tests were accepted for another generated base. Verify the current target again."))
@@ -127,20 +131,23 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 	return nil
 }
 
-// refuseStaleApprovalSuite tells the owner which tests a passing run must use
-// when the selected run or its report names an older suite.
+// refuseStaleApprovalSuite names the current tests and how verification starts
+// when the run selected for approval or its report names an older suite.
 func refuseStaleApprovalSuite(
-	source verify.TestsSource, reportCommit, currentCommit, revision string,
+	studio bool, source verify.TestsSource, reportCommit, currentCommit, revision string,
 ) error {
+	var current string
 	if source == verify.TestsEvaluator {
-		return genhighbay.MakeUnprocessable(fmt.Errorf(
-			"The verification used tests at %s. This project's configured suite is at %s. Approve the passing verification for the configured tests.",
-			reportCommit, currentCommit,
-		))
+		current = fmt.Sprintf("This project's configured suite is at %s.", currentCommit)
+	} else {
+		current = fmt.Sprintf("The tests accepted for revision %s are at %s.", revision, currentCommit)
+	}
+	step := "Ask the Builder to verify again. Approve that run once it passes."
+	if studio {
+		step = "Highbay starts verification when the current build is ready. Approve that run once it passes."
 	}
 	return genhighbay.MakeUnprocessable(fmt.Errorf(
-		"The verification used tests at %s. The tests accepted for revision %s are at %s. Approve the passing verification for the accepted tests.",
-		reportCommit, revision, currentCommit,
+		"The verification used tests at %s. %s %s", reportCommit, current, step,
 	))
 }
 

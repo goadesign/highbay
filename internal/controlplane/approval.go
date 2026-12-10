@@ -338,7 +338,9 @@ func (c *ControlPlane) checkApprovalReport(
 		return approvalChecks{}, fmt.Errorf("promotion target returned report %s for digest %s", report.Digest, p.ReportDigest)
 	}
 	if report.Binding.SuiteCommit != testsCommit {
-		return approvalChecks{}, refuseStaleApprovalSuite(source, report.Binding.SuiteCommit, testsCommit, p.RequestRevision)
+		return approvalChecks{}, refuseStaleApprovalSuite(
+			build.StudioBuild, source, report.Binding.SuiteCommit, testsCommit, p.RequestRevision,
+		)
 	}
 	expectedArtifacts := report.Binding.Artifacts
 	recordedArtifacts := map[string]string{}

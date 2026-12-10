@@ -798,7 +798,7 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	case "unprocessable":
 		assert.Contains(t, refused.Message, "The verification used tests at "+j.testsCommit)
 		assert.Contains(t, refused.Message, accepted.Commit, "the refusal names the accepted tests")
-		assert.Contains(t, refused.Message, "Approve the passing verification for the accepted tests")
+		assert.Contains(t, refused.Message, "Highbay starts verification when the current build is ready.")
 	default:
 		t.Fatalf("unexpected refusal of the earlier run: %s: %s", refused.Name, refused.Message)
 	}
