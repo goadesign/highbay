@@ -145,33 +145,22 @@ var (
 	}
 )
 
-// verifyLaterTests follows what a builder does once later tests are accepted
-// after a pass: its assignment is listed again and names the later tests'
-// commit, it verifies the same commit again, and the run passes with those
-// tests. The change list shows the new run as current, the build reads passed
-// with the later tests' commit to merge, the builder has no work left, and
-// the user approves the new run. From here the journey's passed run and tests
-// commit are the ones this approval names.
+// verifyLaterTests observes the server verify the same candidate with the
+// later suite. The change list shows the new run as current, the build names
+// the later tests to merge, and the user approves that run.
 func (j *wholeJourney) verifyLaterTests(t *testing.T) {
-	ctx := stepContext(t, journeyQuickWait)
-	work := j.builderWork(t, ctx)
-	require.Len(t, work, 1, "a pass with tests no longer selected leaves the builder its assignment")
-	assert.Equal(t, j.changeID, work[0].ChangeID)
-	later, ok := j.readBuilderAssignment(t, ctx, j.changeID).WrittenTests.AsAccepted()
-	require.True(t, ok, "the builder's assignment names accepted tests")
-	require.NotEqual(t, j.testsCommit, later.Commit, "the assignment names the later tests")
-	assert.Equal(t, later.Commit, j.testsBranch(t, 1))
-
 	earlier := j.passed
-	run := j.passRun(t, stepContext(t, journeyOwnerWait), earlier.CandidateCommit, later.Commit)
-	assert.NotEqual(t, earlier.RunID, run.RunID, "verifying again starts a new run")
-	ctx = stepContext(t, journeyQuickWait)
+	run := j.passAutomaticRun(t, stepContext(t, journeyOwnerWait))
+	assert.NotEqual(t, earlier.RunID, run.RunID, "the later suite starts a new run")
+	assert.Equal(t, earlier.CandidateCommit, run.CandidateCommit)
+	require.NotEqual(t, earlier.SuiteCommit, run.SuiteCommit)
+	ctx := stepContext(t, journeyQuickWait)
 	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
 		assert.Equal(t, &genhighbay.VerificationRunSummary{
 			RunID: run.RunID, State: "passed", InputsCurrent: true, AcceptedAt: run.AcceptedAt,
 		}, latest, "the %s sees the new run passed, for the tests selected now", who)
 	}
-	j.passed, j.testsCommit = run, later.Commit
+	j.passed = run
 	j.assertPassedTaking(t, ctx)
 	assert.Empty(t, j.builderWork(t, ctx), "the new pass is current, so the builder has no work left")
 	j.approvePassedRun(t)

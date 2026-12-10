@@ -515,7 +515,7 @@ func TestApproveMergeRecordsApprovalOnlyForTheCheckedRevision(t *testing.T) {
 		{"chosen suite commit differs from report", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, _ *genhighbay.ChangeCard) string {
 			cp.verifier.(storedVerification).cfg.Plan.SuiteCommit = "suite-2"
 			return target.report.Digest
-		}, "the report ran the tests at suite-1; this project's stored verification settings name the suite at suite-2: the builder verifies the candidate again; then approve that run", false, http.StatusUnprocessableEntity},
+		}, "The verification used tests at suite-1. This project's configured suite is at suite-2. Ask the Builder to verify again. Approve that run once it passes.", false, http.StatusUnprocessableEntity},
 		{"report did not pass", aliceCtx, "alice-token", func(cp *ControlPlane, target *promotionTargetStub, card *genhighbay.ChangeCard) string {
 			target.report = failingReport(t, card.RequestRevision, commit, spec)
 			seeded[cp] = approveTargetFixture(t, cp, target.report)
@@ -639,7 +639,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "unprocessable",
 			wantHTTPStatus: http.StatusUnprocessableEntity,
 			wantStep: func(revision string) string {
-				return "the report ran the tests at " + commitU + "; the tests accepted for revision " + revision + " are at " + commitT + ": the builder verifies the candidate again; then approve that run"
+				return "The verification used tests at " + commitU + ". The tests accepted for revision " + revision + " are at " + commitT + ". Ask the Builder to verify again. Approve that run once it passes."
 			},
 		},
 		{
@@ -710,7 +710,7 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 			wantRefusal:    "unprocessable",
 			wantHTTPStatus: http.StatusUnprocessableEntity,
 			wantStep: func(string) string {
-				return "the report ran the tests at " + commitU + "; this project's stored verification settings name the suite at " + commitT + ": the builder verifies the candidate again; then approve that run"
+				return "The verification used tests at " + commitU + ". This project's configured suite is at " + commitT + ". Ask the Builder to verify again. Approve that run once it passes."
 			},
 		},
 	}
@@ -828,6 +828,38 @@ func TestApproveMergeChecksTheChosenTestsCommit(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// TestStudioApprovalNamesAutomaticVerificationForStaleSuite checks that an
+// owner refused for outdated tests gets the Studio recovery step.
+func TestStudioApprovalNamesAutomaticVerificationForStaleSuite(t *testing.T) {
+	t.Parallel()
+	const earlier, selected = "earlier-suite", "selected-suite"
+	build := buildFile{
+		StudioBuild: true,
+		TestWriter:  testWriterAssignment{State: testsAccepted, Commit: selected},
+	}
+	for _, tc := range []struct {
+		name     string
+		verifier verifier
+		source   verify.TestsSource
+	}{
+		{"accepted tests", writtenTestVerification{}, verify.TestsWritten},
+		{"configured tests", storedVerification{cfg: &VerificationConfig{
+			Plan: verify.Plan{SuiteCommit: selected},
+		}}, verify.TestsEvaluator},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cp := &ControlPlane{verifier: tc.verifier}
+			err := cp.checkApprovalTestBinding(build, publishedBuildTarget{}, true, verify.Plan{
+				Tests: tc.source, SuiteCommit: earlier, RequestRevision: "agreed-revision",
+			})
+			require.ErrorContains(t, err, "Highbay starts verification when the current build is ready. Approve that run once it passes.")
+			assert.Equal(t, "unprocessable", goaErrorName(err))
+			assert.ErrorContains(t, err, earlier)
+			assert.ErrorContains(t, err, selected)
+		})
 	}
 }
 

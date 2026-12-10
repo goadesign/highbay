@@ -32,11 +32,11 @@ func TestWholeJourneyThroughTheProjectServer(t *testing.T) {
 		{"a change outside the test module is sent back to the test writer", j.sendBackOutsideChange},
 		{"tests without the required hook are sent back with the compiler's finding", j.sendBackMissingHook},
 		{"the fixed tests are accepted and recorded on the tests branch", j.acceptTests},
-		{"the builder's commit passes the accepted tests", j.verifyAcceptedTests},
+		{"the server verifies the checked candidate and the accepted tests", j.verifyAcceptedTests},
 		{"the user approves the passing run on the page", j.approvePassedRun},
 		{"a later acceptance leaves the run passed but not current and its approval not shown",
 			j.acceptLaterTests},
-		{"the builder verifies again with the later tests and the user approves that run",
+		{"the server verifies with the later tests and the user approves that run",
 			j.verifyLaterTests},
 		{"a second change agreed while the build is open is refused its build", j.refuseSecondBuild},
 		{"the user merges the passed run's commits and the build reads merged", j.mergePassedRun},
@@ -54,7 +54,7 @@ func TestWholeJourneyThroughTheProjectServer(t *testing.T) {
 }
 
 // checkWholeJourneySlice implements the price and checks its clean commit
-// through Docker. The Builder passes the resulting assembly to VerifyChange.
+// through Docker. The resulting assembly is the candidate Highbay verifies.
 func (j *wholeJourney) checkWholeJourneySlice(t *testing.T) {
 	replaceOnce(t, filepath.Join(j.builderFolder, journeyServicePath),
 		journeyCookiePrice, journeyCookiePrice+journeySconePrice)
