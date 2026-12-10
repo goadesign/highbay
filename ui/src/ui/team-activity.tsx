@@ -10,8 +10,8 @@ import {
   splitProseMentions,
 } from "../domain/conversation";
 import {
-  ROLE_TITLES, SENDER_INITIALS, formatMessageSender, formatRelativeTime, formatSenderName, messageSenderInitial,
-  roleNeedsUserInput,
+  ROLE_TITLES, SENDER_INITIALS, formatMessageSender, formatRelativeTime, formatSenderName,
+  isConfigurableAgentRole, messageSenderInitial, roleNeedsRecovery,
 } from "../domain/roles";
 import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
 import { Icon } from "./icon";
@@ -79,48 +79,97 @@ export function renderProseWithMentions(
 export interface StageAttentionBannerProps {
   roles: readonly TeamRoleState[];
   offline?: boolean;
+  disabled?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
+  restartingHandle?: string | null;
+  restartErrorHandle?: string | null;
+  restartErrorMessage?: string | null;
   onOpenTerminal: (role: TeamRoleState) => void;
   onFocusAgent?: (role: TeamRoleState) => void;
+  onRestartRole?: (role: TeamRoleState) => void;
 }
 
-// StageAttentionBanner surfaces roles with a verified owed terminal prompt
-// (permission, auth, or question — matching GetWorkspace's exact owed-action
-// rule) at the top of the current stage while the server connection is live.
+// StageAttentionBanner is the single stage recovery owner for roles matching
+// GetWorkspace's owed-action rule: verified terminal prompts (permission, auth,
+// question) and crashed error sessions while the server connection is live.
 export function StageAttentionBanner({
   roles,
   offline = false,
+  disabled = false,
   serviceTitles,
   singleServiceKey,
+  restartingHandle = null,
+  restartErrorHandle = null,
+  restartErrorMessage = null,
   onOpenTerminal,
   onFocusAgent,
+  onRestartRole,
 }: StageAttentionBannerProps) {
   if (offline) return null;
-  const blocked = roles.filter(roleNeedsUserInput);
+  const blocked = roles.filter(roleNeedsRecovery);
   if (blocked.length === 0) return null;
 
   return (
     <aside className="stage-attention-stack" role="region" aria-label="Agents waiting for you">
       {blocked.map((role) => {
         const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-        const fallbackDetail = role.attention === "permission"
-          ? `${name} is waiting for permission in its terminal.`
-          : role.attention === "auth"
-            ? `${name} needs sign-in in its terminal.`
-            : role.attention === "question"
-              ? `${name} asked a clarifying question in its terminal.`
-              : `${name} is paused waiting for your input in its terminal.`;
+        const isError = role.state === "error";
+        const canRestart = isError && isConfigurableAgentRole(role.role) && role.terminal_managed &&
+          onRestartRole !== undefined;
+        const restarting = restartingHandle === role.handle;
+        const restartError = restartErrorHandle === role.handle ? restartErrorMessage : null;
+        const fallbackDetail = isError
+          ? canRestart
+            ? `${name} stopped unexpectedly. Restart it to continue without opening a terminal.`
+            : !role.terminal_managed
+              ? `${name} stopped with an error in your session.`
+              : `${name} stopped with an error.`
+          : role.attention === "permission"
+            ? `${name} is waiting for permission in its terminal.`
+            : role.attention === "auth"
+              ? `${name} needs sign-in in its terminal.`
+              : role.attention === "question"
+                ? `${name} is waiting for an answer in its terminal.`
+                : `${name} is paused waiting for your input in its terminal.`;
         const detail = role.activity !== undefined && role.activity !== "" ? role.activity : fallbackDetail;
         return (
           <div key={role.handle} className="stage-attention-banner" role="status">
             <RoleAvatar role={role.role} />
             <div className="stage-attention-copy">
-              <strong>{name} needs your input</strong>
+              <strong>{isError ? `${name} stopped with an error` : `${name} needs your input`}</strong>
               <p>{detail}</p>
+              {restartError === null || restartError === undefined ? null : (
+                <p className="workspace-error" role="alert">{restartError}</p>
+              )}
             </div>
             <div className="stage-attention-actions">
-              {role.has_terminal ? (
+              {isError ? (
+                canRestart ? (
+                  <>
+                    <Button
+                      variant="primary"
+                      disabled={disabled || restartingHandle !== null}
+                      onClick={() => onRestartRole(role)}
+                    >
+                      {restarting ? `Restarting ${name}…` : `Restart ${name}`}
+                    </Button>
+                    {onFocusAgent === undefined ? null : (
+                      <Button variant="secondary" onClick={() => onFocusAgent(role)}>
+                        Open channel
+                      </Button>
+                    )}
+                  </>
+                ) : onFocusAgent !== undefined ? (
+                  <Button variant="primary" onClick={() => onFocusAgent(role)}>
+                    Open Project channel
+                  </Button>
+                ) : role.has_terminal ? (
+                  <Button variant="primary" onClick={() => onOpenTerminal(role)}>
+                    {`Open ${name} terminal`}
+                  </Button>
+                ) : null
+              ) : role.has_terminal ? (
                 <Button variant="primary" onClick={() => onOpenTerminal(role)}>
                   {`Open ${name} terminal`}
                 </Button>

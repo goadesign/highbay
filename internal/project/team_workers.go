@@ -574,7 +574,7 @@ func (s *Server) startRole(
 		labels[labelLaunchEffort] = *choice.Thinking
 	}
 	s.team.observed.clearWorkerActivity(role)
-	_, err = client.Run(ctx, hc.RunRequest{
+	created, err := client.Run(ctx, hc.RunRequest{
 		Argv:          argv,
 		Cwd:           role.Folder,
 		Env:           s.team.dependencies.AgentEnv,
@@ -589,6 +589,16 @@ func (s *Server) startRole(
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
 	if role.Role == "guide" {
+		if created.Address != "" {
+			if _, regErr := s.registerAgent(role.Handle, agentRecord{
+				Role: role.Role, Folder: role.Folder, Terminal: created.Address,
+			}); regErr != nil {
+				if removeErr := s.removeTerminal(ctx, client, created); removeErr != nil {
+					regErr = errors.Join(regErr, removeErr)
+				}
+				return userTeamError(stateUnavailable(ctx, "register_guide", regErr))
+			}
+		}
 		s.team.observed.guideBegan(choice.Client)
 	}
 	return nil

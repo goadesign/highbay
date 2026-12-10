@@ -278,8 +278,9 @@ export function messageDeliveryStatus(
         return { phase: "waking", sent, agent, queuedCount, readByAgent: false };
       case "needs_you":
         return { phase: roleNeedsUserInput(agent) ? "blocked" : "delivering", sent, agent, queuedCount, readByAgent: false };
-      case "ended":
       case "error":
+        return { phase: "blocked", sent, agent, queuedCount, readByAgent: false };
+      case "ended":
       case "not_started":
         return { phase: "offline", sent, agent, queuedCount, readByAgent: false };
       default:
@@ -292,6 +293,8 @@ export function messageDeliveryStatus(
       return { phase: "working", sent, agent, queuedCount, currentWork, readByAgent: true };
     case "needs_you":
       return { phase: roleNeedsUserInput(agent) ? "blocked" : "read", sent, agent, queuedCount, readByAgent: true };
+    case "error":
+      return { phase: "blocked", sent, agent, queuedCount, readByAgent: true };
     default:
       return { phase: "read", sent, agent, queuedCount, readByAgent: true };
   }

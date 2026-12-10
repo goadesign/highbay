@@ -3,10 +3,9 @@
 // worker rows across the stage banner or channel heartbeat footer.
 import React from "react";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
-import { roleNeedsUserInput } from "./domain/roles";
 import {
-  agreementKey, buildPipelineSteps, buildPreparationSteps, buildServices, buildStageWorkers,
-  buildWorkerName, builderRoleForSlice, scopedBlockedRoleDetail,
+  activeAutoVerifyFailure, agreementKey, buildPipelineSteps, buildPreparationSteps, buildServices,
+  buildStageWorkers, buildWorkerName, builderRoleForSlice, scopedBlockedRoleDetail,
 } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildChannelActivity, BuildTestFindings, BuildView, type BuildAgreementRow,
@@ -106,6 +105,7 @@ export function WorkspaceBuildStage({
   const attachedWorkers = targetProgress.running_attached_workers.map(buildWorkerName);
   const unavailableWorkers = !paused && setup.progress.state === "ready" ? unavailable_workers.map(buildWorkerName) : [];
   const unavailableNames = new Intl.ListFormat("en").format(unavailableWorkers);
+  const autoVerifyFailure = activeAutoVerifyFailure(targetProgress);
   const recovery = missingAgreementTitle ? {
     reason: "Highbay could not read all saved agreement titles.",
     action: "Retry reading agreements",
@@ -118,6 +118,10 @@ export function WorkspaceBuildStage({
     reason: `${unavailableNames} ${unavailableWorkers.length === 1 ? "is" : "are"} unavailable.`,
     action: "Start the agents",
     recover: () => onUpdateBuild({ operation: "start_build_workers", payload: { target_id: activeTarget.id } }),
+  } : autoVerifyFailure !== undefined ? {
+    reason: `Automatic verification could not start: ${autoVerifyFailure.reason}`,
+    action: "Run verification now",
+    recover: () => onUpdateBuild({ operation: "verify_build_target", payload: { target_id: activeTarget.id } }),
   } : undefined;
 
   const evaluation = buildDesign?.targetID === activeTarget.id ? buildDesign.snapshot : undefined;
@@ -191,7 +195,6 @@ export function WorkspaceBuildStage({
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
       onFocusAgent={(role) => agents.focusAgentInChannel(role, undefined, team.recent_messages)}
-      onOpenTerminal={agents.openTerminal}
       busy={buildBusy}
       verdict={buildVerdict}
       onTry={assembledCommit === undefined ? undefined : () => companion.openLiveTrial({
@@ -231,9 +234,6 @@ export function WorkspaceBuildStage({
             if (testerRole !== undefined) agents.focusAgentInChannel(testerRole, undefined, team.recent_messages);
             else agents.openChannel();
           }}
-          onOpenTester={testerRole?.has_terminal && (roleNeedsUserInput(testerRole) || testerRole.state === "error")
-            ? () => agents.openTerminal(testerRole)
-            : undefined}
         />
       ) : undefined}
       controls={{

@@ -531,6 +531,7 @@ export interface WorkspaceStageBannerProps {
   openBuild?: WorkspaceOverview["open_build"];
   showBuild?: boolean;
   disconnected: boolean;
+  disabled?: boolean;
   agents: AgentsController;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
@@ -540,7 +541,7 @@ export interface WorkspaceStageBannerProps {
 // unanswered agent callout, and live report_progress checklist cards.
 export function WorkspaceStageBanner({
   address, stage, team, waiting, readyProposals, changeID, openBuild, showBuild = false,
-  disconnected, agents, serviceTitles, singleServiceKey,
+  disconnected, disabled = false, agents, serviceTitles, singleServiceKey,
 }: WorkspaceStageBannerProps) {
   if (address.kind === "needs-you") return null;
   const unansweredMatch = agents.unansweredForYouWithContext(team, waiting);
@@ -561,12 +562,16 @@ export function WorkspaceStageBanner({
       changeID={changeID}
       changeIDs={buildChangeIDs}
       offline={disconnected}
+      disabled={disabled}
       showWorkCard={workMode !== "hidden"}
       compactWorkCard={workMode === "compact"}
       attentionMessage={showYouCallout ? unansweredMatch?.message : undefined}
       attentionQuotedParent={showYouCallout ? unansweredMatch?.quotedParent : undefined}
       sendingReply={agents.state.sendingCalloutReply}
       replyError={agents.state.calloutReplyError}
+      restartingHandle={agents.state.restartingHandle ?? null}
+      restartErrorHandle={agents.state.restartErrorHandle ?? null}
+      restartErrorMessage={agents.state.restartErrorMessage ?? null}
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
       onQuickReply={(message, text) => agents.sendQuickReply(message, text, team.roles)}
@@ -582,6 +587,7 @@ export function WorkspaceStageBanner({
       }}
       onFocusAgent={(role, messageID) => agents.focusAgentInChannel(role, messageID, team.recent_messages)}
       onOpenTerminal={agents.openTerminal}
+      onRestartRole={agents.restartTerminal === undefined ? undefined : (role) => void agents.restartTerminal(role)}
     />
   );
 }

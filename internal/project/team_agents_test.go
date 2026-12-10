@@ -496,6 +496,49 @@ func TestAttachGuide(t *testing.T) {
 	})
 }
 
+func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
+	server, fakes := teamServer(t)
+	fixtureAssignments(server, false)
+	record, _ := server.currentTeam()
+	handle := teamName("guide", record.ID)
+
+	// Starting a managed guide persists its herdr-core terminal address on disk.
+	_, err := server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
+		"guide": {Client: "claude", Program: "/bin/claude"},
+	})
+	require.NoError(t, err)
+	require.Len(t, fakes.core.runs, 1)
+	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t1"}, server.state.Record.Agents[handle])
+
+	reopened, err := Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, "t1", reopened.Record.Agents[handle].Terminal)
+
+	// Restarting the managed guide updates the persisted terminal to the new address.
+	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t2"}, server.state.Record.Agents[handle])
+
+	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, "t2", reopened.Record.Agents[handle].Terminal)
+
+	// Attaching an interactive guide clears the managed guide terminal on disk.
+	_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	require.NoError(t, err)
+	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory}, server.state.Record.Agents[handle])
+
+	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Empty(t, reopened.Record.Agents[handle].Terminal)
+
+	// validateAgent rejects Terminal on non-guide roles and invalid terminal identifiers.
+	assert.NoError(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t-12"}))
+	assert.Error(t, validateAgent("builder-1", agentRecord{Role: "builder", Folder: record.Directory, Terminal: "t-12"}))
+	assert.Error(t, validateAgent("skeptic-1", agentRecord{Role: "skeptic", Folder: record.Directory, Terminal: "t-12"}))
+	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "bad term"}))
+	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "bad\nterm"}))
+}
+
 // TestEnsureSkepticAndDistinctFamilySelection verifies that EnsureSkeptic
 // registers the read-only skeptic in the project folder, prefers a distinct
 // client family from the saved guide choice (falling back to the sole installed

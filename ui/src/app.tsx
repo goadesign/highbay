@@ -8,7 +8,7 @@ import type { PausableBuild, SetAsideSelection } from "./features/build/build-vi
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import { Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
-import { activeCrewFaces, roleNeedsUserInput } from "./domain/roles";
+import { activeCrewFaces, roleNeedsRecovery } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -755,7 +755,7 @@ export function bootstrapViewsPage() {
     const disconnected = sessionStatus === "ended" || reconnecting;
     const unansweredYouMatch = agents.unansweredForYouWithContext(team, waiting);
     const unansweredYouMessage = unansweredYouMatch?.message;
-    const hasBlockedRole = !disconnected && team.roles.some(roleNeedsUserInput);
+    const hasBlockedRole = !disconnected && team.roles.some(roleNeedsRecovery);
     const workMode = stageWorkCardMode({
       address, stage, openBuild, showBuild, waiting, readyProposals: workspace.ready_proposals, changeID: current ?? openBuild?.change_id,
     });
@@ -820,7 +820,7 @@ export function bootstrapViewsPage() {
           <WorkspaceStageBanner
             address={address} stage={stage} team={team} waiting={waiting}
             readyProposals={workspace.ready_proposals} changeID={current ?? openBuild?.change_id}
-            openBuild={openBuild} showBuild={showBuild} disconnected={disconnected}
+            openBuild={openBuild} showBuild={showBuild} disconnected={disconnected} disabled={disabled}
             agents={agents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           />
         }>

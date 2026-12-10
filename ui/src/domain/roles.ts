@@ -25,6 +25,13 @@ export function roleNeedsUserInput(role: Pick<TeamRoleState, "state" | "attentio
     (role.attention === "permission" || role.attention === "auth" || role.attention === "question");
 }
 
+// roleNeedsRecovery matches GetWorkspace's full owed-action rule: verified
+// terminal prompts (permission, sign-in, clarifying question) plus crashed
+// error sessions surface for recovery while silent observation stays quiet.
+export function roleNeedsRecovery(role: Pick<TeamRoleState, "state" | "attention">): boolean {
+  return roleNeedsUserInput(role) || role.state === "error";
+}
+
 // roleMatchesChangeScope is the single scope predicate shared by AgentWorkCard,
 // stageWorkRoleHandles, BuildWorkerInline, buildStageWorkers, buildPipelineSteps,
 // and buildBarStatus so work lines, pulses, timers, and attention blockers stay

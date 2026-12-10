@@ -25,7 +25,9 @@ import (
 	mcpruntime "goa.design/goa-ai/runtime/mcp"
 	"goa.design/goa/v3/jsonrpc"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genprojecthttp "github.com/goadesign/highbay/gen/http/project/server"
+	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
 	"github.com/goadesign/highbay/internal/project"
@@ -1011,4 +1013,153 @@ func TestStdioLineageInspectorAttachPayload(t *testing.T) {
 		require.NotNil(t, payload.Client)
 		assert.Equal(t, "codex", *payload.Client)
 	})
+}
+
+func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *testing.T) {
+	isolateServeWorkspace(t)
+	workspace, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	subdir := filepath.Join(workspace, "nested")
+	require.NoError(t, os.MkdirAll(subdir, 0o755))
+	state, err := fixtureProjectState(workspace)
+	require.NoError(t, err)
+	localBuild, err := project.BuildIdentity()
+	require.NoError(t, err)
+	runningBuild := strings.Repeat("c", 64)
+	require.NotEqual(t, localBuild, runningBuild)
+
+	// Mark the running server as another Highbay build and tag its MCP catalog
+	// so offline local discovery cannot pass as discovery from this server.
+	management := startStdioProjectServer(t, state, func(handler http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			recorder := httptest.NewRecorder()
+			handler.ServeHTTP(recorder, r)
+			body := recorder.Body.Bytes()
+			if recorder.Code == http.StatusOK {
+				switch r.URL.Path {
+				case genprojecthttp.IdentityProjectPath():
+					body = bytes.Replace(body, []byte(localBuild), []byte(runningBuild), 1)
+				case "/mcp":
+					body = bytes.ReplaceAll(body, []byte(`"name":"highbay"`), []byte(`"name":"running-highbay"`))
+					body = bytes.ReplaceAll(body, []byte(`"description":"`), []byte(`"description":"Running Highbay: `))
+				}
+			}
+			for key, values := range recorder.Header() {
+				w.Header()[key] = values
+			}
+			w.Header().Del("Content-Length")
+			w.WriteHeader(recorder.Code)
+			_, writeErr := w.Write(body)
+			assert.NoError(t, writeErr)
+		})
+	})
+
+	// Launch a managed guide through the real StartAgents path so project.json
+	// records its managed herdr-core terminal address ("t1").
+	_, err = management.StartAgents(t.Context(), map[string]*genhighbay.RoleAgentChoice{
+		"guide": {Client: "codex", Program: "/fixture/codex"},
+	})
+	require.NoError(t, err)
+
+	runtime := testProjectRuntime()
+	runtime.preflight = func(bool) error { return nil }
+	directLineage := stdioLineageInspector{
+		selfPID:  func() int { return 900 },
+		selfPPID: func() int { return 800 },
+		parentProcess: func(_ context.Context, pid int) (int, string, error) {
+			switch pid {
+			case 900:
+				return 800, "/opt/highbay/bin/highbay stdio", nil
+			case 800:
+				return 700, "codex", nil
+			default:
+				return 1, "-zsh", nil
+			}
+		},
+	}
+	daemonLineage := stdioLineageInspector{
+		selfPID:  func() int { return 900 },
+		selfPPID: func() int { return 800 },
+		parentProcess: func(_ context.Context, pid int) (int, string, error) {
+			switch pid {
+			case 900:
+				return 800, "/opt/highbay/bin/highbay stdio", nil
+			case 800:
+				return 1, "/usr/local/bin/codex app-server --managed-daemon", nil
+			default:
+				return 0, "", os.ErrNotExist
+			}
+		},
+	}
+
+	legacyHandshake := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"codex","version":"1"}}}`
+	for _, protocol := range []struct {
+		version, handshake string
+	}{
+		{mcpruntime.LegacyProtocolVersion, legacyHandshake},
+		{mcpruntime.ProtocolVersion, stdioRequest(1, "server/discover", "", mcpruntime.ProtocolVersion)},
+	} {
+		t.Run("managed_guide_relays_discovery_and_calls/"+protocol.version, func(t *testing.T) {
+			session, sessErr := newStdioSessionWithLineage(runtime, subdir, "t1", io.Discard, directLineage)
+			require.NoError(t, sessErr)
+			assert.Nil(t, session.guideDiscovery, "registered managed guide must not serve offline discovery")
+
+			handshake := runStdioFrames(t, session, protocol.handshake)["1"]
+			require.Nil(t, handshake.Error, string(handshake.Result))
+			assert.Contains(t, string(handshake.Result), "running-highbay")
+			assert.Contains(t, string(handshake.Result), protocol.version)
+
+			results := runStdioFrames(t, session,
+				stdioRequest(2, "tools/list", "", protocol.version),
+				stdioRequest(3, "resources/list", "", protocol.version),
+				stdioRequest(4, "tools/call", `"name":"list_changes","arguments":{}`, protocol.version),
+			)
+			for _, id := range []string{"2", "3", "4"} {
+				require.Nil(t, results[id].Error, id)
+			}
+			assert.Contains(t, string(results["2"].Result), "Running Highbay: ")
+			assert.Contains(t, toolNames(t, results["2"].Result), "list_changes")
+			assert.Contains(t, string(results["3"].Result), "Running Highbay: ")
+			assert.Contains(t, string(results["4"].Result), "changes")
+		})
+	}
+
+	// Interactive guides (empty terminal, different terminal, or codex app-server
+	// inheriting the managed terminal ID) keep offline discovery and strict errOtherBuild.
+	for _, tc := range []struct {
+		name     string
+		terminal string
+		lineage  stdioLineageInspector
+	}{
+		{name: "no_terminal", terminal: "", lineage: directLineage},
+		{name: "unrecorded_terminal", terminal: "t-other", lineage: directLineage},
+		{name: "codex_app_server_inherited_terminal", terminal: "t1", lineage: daemonLineage},
+	} {
+		t.Run("interactive_guide_preserves_errOtherBuild/"+tc.name, func(t *testing.T) {
+			session, sessErr := newStdioSessionWithLineage(runtime, workspace, tc.terminal, io.Discard, tc.lineage)
+			require.NoError(t, sessErr)
+			assert.NotNil(t, session.guideDiscovery, "interactive guide must preserve offline discovery")
+
+			results := runStdioFrames(t, session,
+				legacyHandshake,
+				stdioRequest(2, "tools/list", "", mcpruntime.LegacyProtocolVersion),
+				stdioCall(3, "list_changes"),
+			)
+			require.Nil(t, results["1"].Error)
+			assert.NotContains(t, string(results["1"].Result), "running-highbay", "offline discovery must answer before binding")
+			require.Nil(t, results["2"].Error)
+			assert.NotContains(t, string(results["2"].Result), "Running Highbay: ")
+			require.NotNil(t, results["3"].Error)
+			assert.Contains(t, results["3"].Error.Message, errOtherBuild.Error())
+		})
+	}
+
+	// Once an interactive AttachGuide clears the managed guide terminal, a
+	// managed-guide bind attempt for the retired terminal is refused cleanly.
+	_, err = projectClient(state).AttachGuide(t.Context(), &genproject.AttachGuidePayload{})
+	require.NoError(t, err)
+	assert.False(t, managedGuideRegistered(runtime, workspace, "t1"), "interactive AttachGuide must clear managed guide terminal")
+	_, err = bindStdioManagedGuide(t.Context(), runtime, workspace, "t1")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "no longer registered")
 }

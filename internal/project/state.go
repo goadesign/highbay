@@ -19,6 +19,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -65,6 +66,7 @@ type (
 		Role       string `json:"role"`
 		Folder     string `json:"folder"`
 		ServiceKey string `json:"service_key,omitempty"`
+		Terminal   string `json:"terminal,omitempty"`
 	}
 	// Lock serializes CLI starts until an answering server owns the existing store lock.
 	Lock struct {
@@ -824,7 +826,23 @@ func validateAgent(actor string, agent agentRecord) error {
 	if agent.ServiceKey != "" && (agent.Role != "builder" || !validTeamName(agent.ServiceKey)) {
 		return errors.New("agent service_key is valid only for builder workers")
 	}
+	if agent.Terminal != "" && (agent.Role != "guide" || !validTerminalAddress(agent.Terminal)) {
+		return errors.New("agent terminal is valid only for a managed guide")
+	}
 	return nil
+}
+
+// validTerminalAddress checks a persisted herdr-core terminal identifier.
+func validTerminalAddress(terminal string) bool {
+	if terminal == "" || len(terminal) > 256 {
+		return false
+	}
+	for _, r := range terminal {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // validAgentRole recognizes the coding roles that Highbay registers.

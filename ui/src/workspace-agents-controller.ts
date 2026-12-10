@@ -81,6 +81,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     },
     terminalAutoFocus: false,
     restartRole: false,
+    restartingHandle: null as string | null,
+    restartErrorHandle: null as string | null,
+    restartErrorMessage: null as string | null,
     terminalRevision: 0,
     terminalError: null as string | null,
   };
@@ -91,6 +94,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.channelReading = { firstVisibleID: null, following: true, scrollTop: 0 };
     state.readConversationVersion = undefined;
     state.channelReadError = null;
+    state.restartingHandle = null;
+    state.restartErrorHandle = null;
+    state.restartErrorMessage = null;
   }
 
   function rememberChannelReading(position: ChannelReadingPosition) {
@@ -507,18 +513,30 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   async function restartTerminal(role: TeamRoleState, choice?: RoleAgentChoice) {
-    if (!isConfigurableAgentRole(role.role)) return;
+    if (!isConfigurableAgentRole(role.role) || state.restartRole || !host.canAct()) return;
     const roleKind = role.role;
     state.restartRole = true;
+    state.restartingHandle = role.handle;
     state.terminalError = null;
+    if (state.restartErrorHandle === role.handle) {
+      state.restartErrorHandle = null;
+      state.restartErrorMessage = null;
+    }
     host.render();
     const out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key, choice });
     state.restartRole = false;
+    state.restartingHandle = null;
     if (out.ok) {
       state.terminalRevision++;
+      state.restartErrorHandle = null;
+      state.restartErrorMessage = null;
       if (state.modelDraft[roleKind] === choice) delete state.modelDraft[roleKind];
-    } else if (state.tab === "models") state.teamActionError = out.message;
-    else state.terminalError = out.message;
+    } else {
+      state.restartErrorHandle = role.handle;
+      state.restartErrorMessage = out.message;
+      if (state.open && state.tab === "models") state.teamActionError = out.message;
+      else if (state.open && state.tab === "terminals") state.terminalError = out.message;
+    }
     host.render();
     void host.refresh();
   }

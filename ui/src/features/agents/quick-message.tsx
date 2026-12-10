@@ -7,7 +7,7 @@ import {
   contextualQuickPrompts, decodeRecipient, encodeRecipient,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
-import { formatSenderName } from "../../domain/roles";
+import { formatSenderName, roleNeedsUserInput } from "../../domain/roles";
 import type { TeamRoleState } from "../../types";
 import { Button, Icon, LinkButton, RoleAvatar, Select, Textarea, type SelectOption } from "../../ui";
 
@@ -59,9 +59,19 @@ export function DeliveryStatusLine({
       detail = currentWork;
       break;
     case "blocked":
-      summary = tracker.readByAgent
-        ? `Read by ${name} · Needs your input in terminal`
-        : `${countPrefix} · ${name} is paused on a terminal prompt`;
+      if (agent.state === "error") {
+        summary = tracker.readByAgent
+          ? `Read by ${name} · Stopped with an error`
+          : `${countPrefix} · ${name} stopped with an error`;
+      } else if (roleNeedsUserInput(agent)) {
+        summary = tracker.readByAgent
+          ? `Read by ${name} · Waiting for you in terminal`
+          : `${countPrefix} · ${name} is paused on a terminal prompt`;
+      } else {
+        summary = tracker.readByAgent
+          ? `Read by ${name} · Quiet — check Project channel`
+          : `${countPrefix} · ${name} is quiet`;
+      }
       break;
     case "offline":
       summary = `${countPrefix} · ${name} is offline`;

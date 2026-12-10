@@ -171,6 +171,17 @@ export function scopedBlockedRoleDetail(
   return undefined;
 }
 
+// activeAutoVerifyFailure returns the persisted auto-verification start error
+// when the target is ready, unpaused, and has no running or passing verification.
+export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined) {
+  if (target === undefined || target.paused || target.setup.progress.state !== "ready") return undefined;
+  const latestRun = target.latest_run;
+  if (latestRun?.state === "running" || (latestRun?.inputs_current === true && latestRun.state === "passed")) {
+    return undefined;
+  }
+  return target.auto_verify_failure;
+}
+
 // buildBarStatus computes the top-bar build pill label and tone from the same
 // scoped blocked-worker rule as the Build screen. Active verification always
 // takes precedence; unrelated roles or already-accepted workers never trigger
@@ -190,6 +201,9 @@ export function buildBarStatus(
   const building = !targetProgress.paused && targetProgress.setup.progress.state !== "stopped";
   if (!building || (latestRun?.state === "passed" && latestRun.inputs_current)) {
     return undefined;
+  }
+  if (activeAutoVerifyFailure(targetProgress) !== undefined) {
+    return { label: "Build needs attention", attention: true };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
   const currentDetails = saved?.state === "started" && saved.target_progress?.target.id === targetProgress.target.id
@@ -343,8 +357,10 @@ export function buildPipelineSteps(
   const latestRun = target.latest_run;
   const verifyPassed = latestRun?.inputs_current === true && latestRun.state === "passed";
   const verifyRunning = latestRun?.state === "running";
-  const verifyAttention = latestRun?.inputs_current === true &&
+  const verifyRunAttention = latestRun?.inputs_current === true &&
     (latestRun.state === "failed" || latestRun.state === "not_completed");
+  const autoVerifyFailed = activeAutoVerifyFailure(target) !== undefined;
+  const verifyAttention = verifyRunAttention || autoVerifyFailed;
   steps.push({
     key: "verify",
     label: "Verify",
@@ -352,9 +368,11 @@ export function buildPipelineSteps(
       ? "Passed"
       : verifyRunning
         ? "Running"
-        : verifyAttention
+        : verifyRunAttention
           ? latestRun?.state === "failed" ? "Failed" : "Did not finish"
-          : "Waiting",
+          : autoVerifyFailed
+            ? "Could not start"
+            : "Waiting",
     status: verifyPassed
       ? "done"
       : verifyRunning
@@ -418,6 +436,7 @@ export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgre
     if (latestRun.state === "failed") return "Verification failed";
     if (latestRun.state === "not_completed") return "Verification did not finish";
   }
+  if (activeAutoVerifyFailure(target) !== undefined) return "Verification could not start";
   if (open.total_slices === undefined || open.checked_slices === undefined) return "Build in progress";
   if (open.total_slices === 1) return open.checked_slices === 1 ? "Service checked" : "Building the service";
   return `${open.checked_slices} of ${open.total_slices} services checked`;
