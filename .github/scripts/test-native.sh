@@ -4,12 +4,22 @@
 set -euo pipefail
 exec </dev/null
 
-if [ "$#" -ne 0 ]; then
-  echo 'usage: test-native.sh' >&2
+group=${1-all}
+if [ "$#" -gt 1 ] || [[ ! "$group" =~ ^(all|resources|server|cli)$ ]]; then
+  echo 'usage: test-native.sh [all|resources|server|cli]' >&2
   exit 1
 fi
 repository=$(cd "$(dirname "$0")/../.." && pwd)
 cd "$repository"
+
+# Run each block in its named group and include every block in a local full run.
+run_group() {
+  local owner=$1
+  shift
+  if [ "$group" = all ] || [ "$group" = "$owner" ]; then
+    "$@"
+  fi
+}
 
 # Keep instrumentation with the existing owner and reject an empty test batch.
 run_tests() {
@@ -31,7 +41,7 @@ run_selected() {
 
 # These complete resource owners exercise Darwin syscalls, executable files,
 # process groups, signals, descriptor paths, atomic rename and private storage.
-run_tests . \
+run_group resources run_tests . \
   ./internal/abspath \
   ./internal/renameat \
   ./internal/procgroup \
@@ -42,7 +52,7 @@ run_tests . \
   ./verify/suite
 
 # Descriptor-relative copy/publication, aliases, locks, durability and live/helper lifetime.
-run_selected ./internal/controlplane \
+run_group server run_selected ./internal/controlplane \
   TestOpenEntryHandlesRegularFileDirectorySymlinkAndFIFO \
   TestCopyGrantExcludesProtectedDirectoryAliases \
   TestCopyEntryDecidesProtectedAliasWhenItOpensTheEntry \
@@ -93,7 +103,7 @@ run_selected ./internal/controlplane \
   TestCheckModuleCacheAdmission
 
 # Project process start/attach/stop, signal survival, private paths and native command launch.
-run_selected ./cmd/highbay \
+run_group cli run_selected ./cmd/highbay \
   TestCommandErrorsNeverIncludeArguments \
   TestConfigureServeWorkspaceBindsTheNamedProject \
   TestConfigureServeWorkspaceKeepsHistoryAcrossSpellingsOfTheWorkspace \
@@ -151,7 +161,7 @@ run_selected ./cmd/highbay \
   TestCheckModuleCacheFixtureCleanup
 
 # Stored physical paths, private ownership/mode, start locks and roster folder identity.
-run_selected ./internal/project \
+run_group server run_selected ./internal/project \
   TestBrokenStateNamesPathAndStep \
   TestInitializeNamesClosedStateFolder \
   TestInspectProjectsAndTeamName \
@@ -165,7 +175,7 @@ run_selected ./internal/project \
   TestWorkspaceMountAvailability
 
 # Repository/worktree path confinement and the owned command/output boundary.
-run_selected ./internal/verify \
+run_group server run_selected ./internal/verify \
   TestCheckoutRecordsTheExactCommitInEitherObjectFormat \
   TestPrepareBuildsExplicitModulesWithGoWorkOff \
   TestPrepareBuildFetchesModulesWhateverGitEnvironmentItInherits \
@@ -178,7 +188,7 @@ run_selected ./internal/verify \
   TestWorkspaceBoundaryRootsPreservesCancellation
 
 # Protected staging, directory identity/permissions and process-safe cleanup.
-run_selected ./internal/scaffold \
+run_group cli run_selected ./internal/scaffold \
   TestInitKeepsStagingWhenProcessesMayStillRun \
   TestInitLeavesNothingWhenAStepFails \
   TestInitNeverReplacesADirectoryCreatedMeanwhile \

@@ -86,6 +86,7 @@ func TestCheckProjectRepairsDependenciesOnOneServer(t *testing.T) {
 	require.NoError(t, err)
 	// A test executable has no released module version in its build info.
 	opts.HighbayVersion = starterHighbayVersion
+	opts.BuildCacheDir = testmodule.CompilerCache(t)
 	team := &workflowTeamFixture{}
 	opts.Team = &controlplane.TeamBinding{Owner: "operator@example.com", Service: team}
 	cp, err := newControlPlaneFixture(opts)
