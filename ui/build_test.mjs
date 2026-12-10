@@ -7477,7 +7477,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   );
 });
 
-test("PR 9B wires resizable SplitPane across Contracts, Goa source, Design doc, and Overviews and publishes dock-aware sticky metrics", async () => {
+test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and dock publishes sticky metrics", async () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
