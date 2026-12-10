@@ -66,8 +66,8 @@ type projectRuntime struct {
 	// argument, as syscall.Exec does. It returns only when that failed.
 	replaceProcess func(program string, argv, env []string) error
 	// evalBuildCacheDir optionally overrides the operator-private Go build cache
-	// for local evaluator commands in test runtimes; empty selects the operator's
-	// shared private build-cache directory beside designeval-work.
+	// for local evaluator commands and project servers in test runtimes.
+	// Empty selects the operator's shared private compiler cache.
 	evalBuildCacheDir string
 }
 
@@ -508,6 +508,9 @@ func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverH
 	opts, err := projectServeOptions(state, os.Environ())
 	if err != nil {
 		return nil, err
+	}
+	if runtime.evalBuildCacheDir != "" {
+		opts.BuildCacheDir = runtime.evalBuildCacheDir
 	}
 	opts.TracerProvider = provider
 	if opts.Model, err = handoff.modelState(); err != nil {

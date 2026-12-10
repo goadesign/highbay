@@ -68,13 +68,17 @@ jobs:
       cold: ${{ inputs.cold == true }}
 
   native-platform:
-    name: macOS / process and filesystem contracts
+    name: macOS / native-${{ matrix.group }}
     runs-on: macos-latest
     if: >-
       github.event_name == 'pull_request' || github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' && inputs.suite == 'all')
     # This remains a cold/hang backstop; warm execution is measured separately.
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [resources, server, cli]
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
       - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
@@ -94,9 +98,11 @@ jobs:
           GOWORK=off go -C internal/project/testdata/story-fixture mod download all </dev/null
           GOWORK=off go -C internal/project/testdata/story-evaluator mod download all </dev/null
       - name: Run the native process and filesystem contracts
-        run: bash .github/scripts/test-native.sh </dev/null
+        env:
+          NATIVE_GROUP: ${{ matrix.group }}
+        run: bash .github/scripts/test-native.sh "$NATIVE_GROUP" </dev/null
       - name: Verify the pinned macOS protobuf toolchain
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && matrix.group == 'resources'
         env:
           HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS: "1"
         # The parent downloads and verifies the tools, generates mixed
@@ -309,7 +315,7 @@ jobs:
     uses: ./.github/workflows/integration-go.yml
     with:
       cold: ${{ inputs.cold == true }}
-      runner: ubuntu-latest
+      runner: ubuntu-24.04
       packages: ${{ matrix.check.packages }}
       tests: ${{ matrix.check.tests }}
       tags: e2e,docker
@@ -321,7 +327,7 @@ jobs:
   browser:
     name: Full / browser (Linux)
     if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","browser"]'), inputs.suite)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Runs the real-Chrome layout, overlap, contrast, focus, and session checks
     # on every pull request as well as pushes and scheduled runs.
     timeout-minutes: 10
@@ -361,7 +367,7 @@ jobs:
   ux-scenarios:
     name: Full / ux-scenarios (Linux)
     if: github.event_name != 'workflow_dispatch' || contains(fromJSON('["all","browser"]'), inputs.suite)
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Runs the zero-LLM real-server Chromium UX scenario suite separately from
     # Full / browser so each job stays well inside its time budget.
     timeout-minutes: 15
@@ -394,7 +400,7 @@ jobs:
     if: >-
       github.event_name == 'push' || github.event_name == 'schedule' ||
       (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","opt-in"]'), inputs.suite))
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     # Headless Herdr lifetimes need the pinned native core binary.
     timeout-minutes: 15
     steps:
@@ -438,7 +444,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || '["ubuntu-latest","macos-latest"]') }}
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || '["ubuntu-24.04","macos-latest"]') }}
     uses: ./.github/workflows/integration-go.yml
     with:
       cold: ${{ inputs.cold == true }}
@@ -462,7 +468,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
         check:
           - name: CLI generation
             tests: '^Test(GenMatchesGoaGenByteForByte|GenOnAFreshStarterChangesNothingAndKeepsModulesApart|HighbayInitBlankProjectCommitsAndRegeneratesUnchanged|IncidentsLiveCopyAppliesADraftThroughTheProjectServer)$'
@@ -490,15 +496,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
     uses: ./.github/workflows/integration-go.yml
     with:
       cold: ${{ inputs.cold == true }}
       runner: ${{ matrix.os }}
       packages: ./internal/designeval ./verify/suite
       tests: '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$'
-      test-timeout: 5m
-      job-timeout: 10
+      # A cold macOS dispatch compiles the generated evaluator and services
+      # from scratch inside the test on a three-core runner.
+      test-timeout: ${{ inputs.cold && matrix.os == 'macos-latest' && '15m' || '5m' }}
+      job-timeout: ${{ inputs.cold && matrix.os == 'macos-latest' && 20 || 10 }}
       temporal: true
       redis: true
       protobuf-tools: true
@@ -511,7 +519,7 @@ jobs:
     uses: ./.github/workflows/integration-go.yml
     with:
       cold: ${{ inputs.cold == true }}
-      runner: ubuntu-latest
+      runner: ubuntu-24.04
       packages: ./internal/pulsedev
       tests: '^TestPulse(StreamReclaimsAndAcknowledges|PoolDispatchesAndStopsJob)$'
       tags: e2e
@@ -535,7 +543,7 @@ jobs:
     uses: ./.github/workflows/integration-go.yml
     with:
       cold: ${{ inputs.cold == true }}
-      runner: ubuntu-latest
+      runner: ubuntu-24.04
       packages: ./cmd/highbay
       tests: ${{ matrix.check.tests }}
       tags: e2e,docker
@@ -552,7 +560,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
         check:
           - name: deployed prompt
             tests: '^TestStarterLiveTargetAppliesADraftToTheNextModelRequest$'
@@ -579,7 +587,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-latest","macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(inputs.suite == 'native' && '["macos-latest"]' || github.event_name == 'schedule' && '["ubuntu-24.04","macos-latest"]' || '["ubuntu-24.04"]') }}
     uses: ./.github/workflows/integration-go.yml
     with:
       cold: ${{ inputs.cold == true }}
@@ -614,7 +622,7 @@ jobs:
       - journey
       - starter
       - incidents-acceptance
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       actions: read

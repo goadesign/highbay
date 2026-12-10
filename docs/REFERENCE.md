@@ -4105,6 +4105,9 @@ filesystem checks to pull requests. Pushes to `main` run those native checks
 and the native verifier alongside the Linux checks, tagged journeys, real
 browser and Herdr suites, and Docker checks. Nightly runs at 07:17 UTC add the
 complete macOS ordinary suite and run the portable tagged suites on macOS too.
+Linux checks and their compiler archive producer use the Ubuntu 24.04 runner
+image so that package installation and compiler artifacts share the same
+operating system version.
 
 | Linux PR owner | Work |
 | --- | --- |
@@ -4118,9 +4121,11 @@ complete macOS ordinary suite and run the portable tagged suites on macOS too.
 [The root selector](../.github/scripts/test-root.sh) owns the complete Linux
 partitions and the full macOS nightly and manual native partitions. New roots,
 examples and fuzz targets land in the complementary groups. [The native
-selector](../.github/scripts/test-native.sh) owns the macOS PR and push checks
-for process groups, signals, executable and descriptor identity, physical paths,
-permissions, atomic rename, locks, staging, and project-server start and stop.
+selector](../.github/scripts/test-native.sh) owns three parallel macOS PR and
+push jobs for resource packages, project server contracts, and CLI contracts.
+They cover process groups, signals, executable and descriptor identity, physical
+paths, permissions, atomic rename, locks, staging, and project-server start and
+stop. Run the selector without an argument to execute all three groups locally.
 Pushes also verify the pinned macOS protobuf tools by downloading them,
 generating mixed HTTP and gRPC code, and compiling the result. When a native
 boundary gains or renames a test, update its selector in the same change.
