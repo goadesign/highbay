@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 
 	deploycontroller "github.com/goadesign/highbay/examples/incidents/eval/gen/deploy_controller"
 	goahttp "goa.design/goa/v3/http"
@@ -24,6 +25,9 @@ import (
 // endpoint
 func (c *Client) BuildExecuteRollbackRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ExecuteRollbackDeployControllerPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("deploy_controller", "execute_rollback", u.String(), err)
@@ -126,6 +130,9 @@ func DecodeExecuteRollbackResponse(decoder func(*http.Response) goahttp.Decoder,
 // endpoint
 func (c *Client) BuildPinFeatureFlagRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: PinFeatureFlagDeployControllerPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("deploy_controller", "pin_feature_flag", u.String(), err)
