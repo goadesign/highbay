@@ -95,7 +95,7 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 		selected := verifier.cfg.Plan
 		if plan.SuiteCommit != selected.SuiteCommit {
 			return genhighbay.MakeUnprocessable(fmt.Errorf(
-				"the report ran the tests at %s; this project's stored verification settings name the suite at %s: the builder verifies the candidate again; then approve that run",
+				"the report ran the tests at %s. This project's configured suite is at %s. Approve the passing verification for the configured tests.",
 				plan.SuiteCommit, selected.SuiteCommit,
 			))
 		}
@@ -119,7 +119,7 @@ func (c *ControlPlane) checkApprovalTestBinding(build buildFile, target publishe
 			}
 			if plan.SuiteCommit != build.TestWriter.Commit {
 				return genhighbay.MakeUnprocessable(fmt.Errorf(
-					"the report ran the tests at %s; the tests accepted for revision %s are at %s: the builder verifies the candidate again; then approve that run",
+					"the report ran the tests at %s. The tests accepted for revision %s are at %s. Approve the passing verification for the accepted tests.",
 					plan.SuiteCommit, plan.RequestRevision, build.TestWriter.Commit,
 				))
 			}
