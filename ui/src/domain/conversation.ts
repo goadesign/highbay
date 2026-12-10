@@ -114,9 +114,20 @@ export function rewriteTeamMentions(
     .join("");
 }
 
-// messageAddressesYou reports whether an agent message directly mentions or messages the user.
+// stripLeadingYouMention removes a redundant leading "@You" addressing prefix
+// from rendered prose when the surrounding header already states that the
+// message is addressed to the owner (stage callouts and quoted reply links).
+// Mid-sentence mentions and standalone "@You" messages remain intact.
+export function stripLeadingYouMention(prose: string): string {
+  const stripped = prose.replace(/^\s*@you(?:[:,]\s*|\s+)(?=\S)/i, "");
+  return stripped === "" ? prose : stripped;
+}
+
+// messageAddressesYou reports whether a project agent message directly mentions or messages the user.
 export function messageAddressesYou(message: TeamMessage): boolean {
-  if (message.sender_role === "you" || message.sender_role === "service") return false;
+  if (message.sender_role === "you" || message.sender_role === "service" || message.sender_role === "peer") {
+    return false;
+  }
   if (message.target.startsWith("@")) return true;
   if (message.mentions.some((mention) => mention.role === "you")) return true;
   return /(?:^|[^a-zA-Z0-9_-])@you\b/i.test(message.text);
@@ -144,7 +155,7 @@ export function latestUnansweredMessageForYouWithContext(
   for (let index = messages.length - 1; index >= 0; index--) {
     const item = messages[index];
     if (item.sender_role === "you") return undefined;
-    if (item.sender_role === "service") continue;
+    if (item.sender_role === "service" || item.sender_role === "peer") continue;
     const parent = item.reply_to === undefined ? undefined : byTargetSeq.get(`${item.target}:${item.reply_to}`);
     const repliesToUser = parent?.sender_role === "you";
     if (messageAddressesYou(item) || repliesToUser) {

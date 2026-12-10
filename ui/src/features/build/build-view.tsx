@@ -354,6 +354,7 @@ function BuildWorkerInline({
             <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>{label}</LinkButton>
           )}
           {modelBadge === undefined ? null : <span className="build-worker-model">{modelBadge}</span>}
+          {working && !role.terminal_managed ? <span className="agent-work-external">in your session</span> : null}
           {working || work?.stageLabel !== undefined || timing !== "" ? (
             <span className="build-worker-live">
               {working ? <span className="agent-work-dot" data-pulse={animate || undefined} aria-hidden="true" /> : null}
@@ -361,7 +362,6 @@ function BuildWorkerInline({
               {timing === "" ? null : <time className="agent-work-age">{timing}</time>}
             </span>
           ) : null}
-          {working && !role.terminal_managed ? <span className="agent-work-external">in your session</span> : null}
         </div>
       </div>
       {blockedNote !== undefined ? (

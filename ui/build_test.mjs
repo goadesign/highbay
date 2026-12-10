@@ -2877,14 +2877,15 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
   }));
 
   assert.equal(channelHtml.includes("Teammate"), false, "ProjectChannel must never render Teammate");
-  assert.ok(channelHtml.includes('aria-label="Agent terminals"'), "ProjectChannel keeps the terminal chooser available");
+  assert.equal(channelHtml.includes('aria-label="Agent terminals"'), false,
+    "ProjectChannel must not duplicate the Terminals tab with an Agent terminals dropdown");
   assert.ok(channelHtml.includes('aria-label="Builder actions"'), "Active Builder byline exposes the role-context actions menu");
   assert.equal(channelHtml.includes('aria-label="Reply to Builder · Billing"'), false,
     "Historical Builder message must not be relabeled with the slot's later Billing slice");
   assert.ok(channelHtml.includes('aria-label="Reply to Builder"'));
   assert.ok(channelHtml.includes('aria-label="Reply to @helper-ops"'));
   assert.ok(channelHtml.includes('data-initial="H"'));
-  assert.ok(channelHtml.includes("@helper-ops · Checking the queue status."), "Reply quote shows @handle for peer");
+  assert.ok(channelHtml.replace(/<[^>]+>/g, "").includes("@helper-ops · Checking the queue status."), "Reply quote shows @handle for peer");
   assert.ok(channelHtml.includes("Replying to @helper-ops"), "Reply banner shows @handle for peer");
   assert.ok(channelHtml.includes("Legacy cleanup"), "Retired legacy_cleanup worker keeps its server-attributed role");
 
@@ -8974,4 +8975,435 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "embedded CSS styles top-bar Agents live pulse");
   assert.ok(/\.workspace-run-pip\[data-pulse=(?:"true"|true)\]/.test(css),
     "embedded CSS styles top-bar Build run pip pulse");
+});
+
+test("Project channel auto-follow, clean question callouts, unified server attention, and top-bar micro-craft", () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const bundleModule = (entry, globals = {}) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      Intl,
+      Date,
+      navigator: { platform: "MacIntel" },
+      ...globals,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+  const rolesMod = bundleModule("src/domain/roles.ts");
+  const convMod = bundleModule("src/domain/conversation.ts");
+  const teamMod = bundleModule("src/ui/team-activity.tsx");
+  const workMod = bundleModule("src/ui/agent-work-card.tsx");
+  const buildViewMod = bundleModule("src/features/build/build-view.tsx");
+  const barMod = bundleModule("src/ui/workspace-bar.tsx");
+
+  // 1. formatRelativeTime never prints "0 min ago" between 45s and 59s.
+  const now = 1_700_000_120_000;
+  assert.equal(rolesMod.formatRelativeTime(now, now), "just now");
+  assert.equal(rolesMod.formatRelativeTime(now - 44_000, now), "just now");
+  assert.equal(rolesMod.formatRelativeTime(now - 45_000, now), "just now");
+  assert.equal(rolesMod.formatRelativeTime(now - 59_000, now), "just now");
+  assert.equal(rolesMod.formatRelativeTime(now - 60_000, now), "1 min ago");
+  assert.equal(rolesMod.formatRelativeTime(now - 120_000, now), "2 min ago");
+
+  // 2. Multi-builder crew avatar badge formats as B×3 rather than "B 3".
+  const makeBuilder = (idx, svc) => ({
+    role: "builder", handle: `builder-${idx}`, service_key: svc,
+    state: "working", attention: "none", assignment: "nothing_owed",
+    has_terminal: true, terminal_managed: true,
+  });
+  const faces = rolesMod.activeCrewFaces([
+    makeBuilder(1, "catalog"),
+    makeBuilder(2, "loans"),
+    makeBuilder(3, "notices"),
+  ]);
+  assert.deepEqual(Array.from(faces, (f) => f.initial), ["B×3"],
+    "multiple active builders render with × multiplier rather than a space");
+  assert.deepEqual(Array.from(rolesMod.activeCrewFaces([makeBuilder(1, "catalog")]), (f) => f.initial), ["B"]);
+
+  // 3. Server-driven Agents attention dot never contradicts empty Waiting, and peer messages never address You.
+  const peerMsg = {
+    id: "#proj:9", seq: 9, target: "#proj", sender: "guide-lookalike-2", sender_role: "peer",
+    text: "@You Should the reminder name the branch library?", mentions: [{ handle: "you", role: "you" }],
+    sent_at_ms: now,
+  };
+  assert.equal(convMod.messageAddressesYou(peerMsg), false,
+    "unbound external peer messages must not trigger agent @You detection");
+  assert.equal(convMod.latestUnansweredMessageForYou([peerMsg], null), undefined,
+    "unbound external peer messages must not surface as unanswered agent questions");
+  assert.equal(rolesMod.hasAgentAttentionWaiting([]), false,
+    "empty server waiting list keeps Agents attention dot off");
+  assert.equal(
+    rolesMod.hasAgentAttentionWaiting([
+      { request: { type: "proposal", value: { change_id: "chg-1", request_revision: "r1", summary: "Review" } } },
+    ]),
+    false,
+    "non-agent waiting requests do not light up the Agents attention dot",
+  );
+  const msgWaiting = [
+    { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", message_id: "m1", summary: "Question" } } },
+  ];
+  assert.equal(rolesMod.hasAgentAttentionWaiting(msgWaiting), true,
+    "server agent message request lights up Agents attention dot");
+  assert.equal(rolesMod.hasAgentAttentionWaiting(msgWaiting, undefined, (id) => id === "m1"), false,
+    "already-replied server message clears Agents attention dot optimistically");
+  const errWaiting = [
+    { request: { type: "agent", value: { kind: "error", role: "builder", handle: "builder-1", summary: "Failed" } } },
+  ];
+  assert.equal(rolesMod.hasAgentAttentionWaiting(errWaiting), true);
+  assert.equal(rolesMod.hasAgentAttentionWaiting(errWaiting, new Set(["builder-1"])), false,
+    "settled errored builder does not light up Agents attention dot");
+
+  // 4. Desktop WorkspaceBar marks open dock with data-open="true" for caret rotation.
+  const openBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
+    project: "Shop", reviewCount: 0, statusUnknown: false, disconnected: false,
+    address: { kind: "project" }, showAgents: true, agentsOpen: true, agentsAttention: false,
+    onAgents: () => {}, onNavigate: () => {}, onNewChange: () => {}, onSupport: () => {}, onReference: () => {},
+  }));
+  assert.ok(openBarHtml.includes('id="highbay-agents-toggle"') && openBarHtml.includes('data-open="true"'),
+    "open Agents toggle exposes data-open=true so the caret rotates upward");
+
+  // 5. stripLeadingYouMention removes leading addressing prefixes without altering mid-sentence text.
+  assert.equal(
+    convMod.stripLeadingYouMention("@You Should reservations expire at closing time?"),
+    "Should reservations expire at closing time?",
+  );
+  assert.equal(convMod.stripLeadingYouMention("@you, confirm timeout."), "confirm timeout.");
+  assert.equal(convMod.stripLeadingYouMention("@You: check logs"), "check logs");
+  assert.equal(
+    convMod.stripLeadingYouMention("Please confirm with @You before merging."),
+    "Please confirm with @You before merging.",
+  );
+  assert.equal(convMod.stripLeadingYouMention("@YourTeam check this"), "@YourTeam check this");
+  assert.equal(convMod.stripLeadingYouMention("@You"), "@You");
+
+  // 6. Clean Question Callout: strips leading @You, omits redundant header Reply when inline reply is open,
+  //    drops ambiguous "Got it" on direct questions, and preserves "Got it" on non-question updates.
+  const guideRole = {
+    role: "guide", handle: "guide-1", state: "waiting", attention: "none", assignment: "nothing_owed",
+    has_terminal: true, terminal_managed: true,
+  };
+  const questionMsg = {
+    id: "#proj:1", seq: 1, target: "#proj", sender: "guide-1", sender_role: "guide",
+    text: "@You Should reservations expire at closing time or after 24 hours?",
+    mentions: [{ handle: "you", role: "you" }], sent_at_ms: now,
+  };
+  const questionHtml = renderToStaticMarkup(React.createElement(teamMod.AgentMessageCallout, {
+    message: questionMsg,
+    roles: [guideRole],
+    onQuickReply: async () => true,
+    onReply: () => {},
+    onDismiss: () => {},
+  }));
+  assert.equal(questionHtml.includes("@You"), false, "Question callout strips leading @You prefix");
+  assert.ok(questionHtml.includes("Should reservations expire at closing time or after 24 hours?"));
+  assert.equal(questionHtml.includes(">Reply<"), false,
+    "Question callout with inline input omits redundant header Reply button");
+  assert.equal(questionHtml.includes(">Got it<"), false,
+    "Direct question callout omits ambiguous Got it button");
+  assert.ok(questionHtml.includes('class="agent-you-reply"'), "Question callout keeps inline reply form");
+
+  const infoMsg = {
+    ...questionMsg, id: "#proj:2", seq: 2,
+    text: "@You Updated the reservation retention policy.",
+  };
+  const infoHtml = renderToStaticMarkup(React.createElement(teamMod.AgentMessageCallout, {
+    message: infoMsg,
+    roles: [guideRole],
+    onQuickReply: async () => true,
+    onReply: () => {},
+    onDismiss: () => {},
+  }));
+  assert.equal(infoHtml.includes("@You"), false, "Informational callout strips leading @You prefix");
+  assert.equal(infoHtml.includes(">Reply<"), false, "Informational callout with inline reply omits header Reply");
+  assert.ok(infoHtml.includes(">Got it<"), "Non-question informational callout keeps Got it acknowledgement");
+
+  const noInlineHtml = renderToStaticMarkup(React.createElement(teamMod.AgentMessageCallout, {
+    message: questionMsg,
+    roles: [guideRole],
+    onReply: () => {},
+    onDismiss: () => {},
+  }));
+  assert.ok(noInlineHtml.includes(">Reply<"), "Callout without inline reply keeps header Reply button");
+
+  // 7. "in your session" sits with role metadata before stage/dot/timestamp in all 3 surfaces.
+  const externalRole = {
+    role: "builder", handle: "builder-ext", service_key: "catalog",
+    state: "working", attention: "none", assignment: "nothing_owed",
+    has_terminal: true, terminal_managed: false, attached_client: "codex",
+    progress: { stage: "building", headline: "Writing service handler", updated_at: new Date(now).toISOString() },
+  };
+  const fullWorkHtml = renderToStaticMarkup(React.createElement(workMod.AgentWorkCard, {
+    roles: [externalRole], offline: false,
+  }));
+  assert.ok(
+    fullWorkHtml.indexOf("in your session") > -1 &&
+    fullWorkHtml.indexOf("in your session") < fullWorkHtml.indexOf('class="agent-work-age"'),
+    "Full AgentWorkCard places 'in your session' before timestamp",
+  );
+  const compactWorkHtml = renderToStaticMarkup(React.createElement(workMod.AgentWorkCard, {
+    roles: [externalRole], compact: true, offline: false,
+  }));
+  assert.ok(
+    compactWorkHtml.indexOf("in your session") > -1 &&
+    compactWorkHtml.indexOf("in your session") < compactWorkHtml.indexOf('class="agent-work-dot"'),
+    "Compact AgentWorkCard places 'in your session' with role name before dot and timestamp",
+  );
+  const buildCardHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
+    heading: "0 of 1 services checked",
+    services: [{
+      id: "catalog", title: "Catalog", detail: "Being built", checked: false,
+      active: true, conflicts: [], builder: externalRole,
+    }],
+    included: [], waiting: [], proposals: [], onNavigate: () => {}, busy: false,
+  }));
+  assert.ok(
+    buildCardHtml.indexOf("in your session") > -1 &&
+    buildCardHtml.indexOf("in your session") < buildCardHtml.indexOf('class="build-worker-live"'),
+    "BuildWorkerInline places 'in your session' with role/model metadata before live dot and timestamp",
+  );
+
+  // 8. Real mounted JSDOM ProjectChannel: explicit recipient, stripped @You quote,
+  //    no bogus Jump to latest on short feed, floating Jump to latest when scrolled up,
+  //    and re-anchoring auto-follow + scrolling new reply into view on send.
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
+  const prevGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    HTMLElement: globalThis.HTMLElement,
+    HTMLFormElement: globalThis.HTMLFormElement,
+    HTMLTextAreaElement: globalThis.HTMLTextAreaElement,
+    SVGElement: globalThis.SVGElement,
+    Element: globalThis.Element,
+    Node: globalThis.Node,
+    getComputedStyle: globalThis.getComputedStyle,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+    ResizeObserver: globalThis.ResizeObserver,
+  };
+  const rafQueue = [];
+  const mockRAF = (cb) => { rafQueue.push(cb); return rafQueue.length; };
+  const flushRAF = () => { while (rafQueue.length > 0) rafQueue.shift()(0); };
+  dom.window.requestAnimationFrame = mockRAF;
+  dom.window.cancelAnimationFrame = () => {};
+  class MockRO { observe() {} disconnect() {} }
+  const domGlobals = {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    HTMLFormElement: dom.window.HTMLFormElement,
+    HTMLTextAreaElement: dom.window.HTMLTextAreaElement,
+    SVGElement: dom.window.SVGElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    getComputedStyle: dom.window.getComputedStyle,
+    requestAnimationFrame: mockRAF,
+    cancelAnimationFrame: () => {},
+    ResizeObserver: MockRO,
+  };
+  Object.assign(globalThis, domGlobals);
+  let root = null;
+  try {
+    const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx", domGlobals);
+    const host = dom.window.document.getElementById("root");
+    root = createRoot(host);
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+    const longMessages = Array.from({ length: 24 }, (_, i) => ({
+      id: `#proj:${i + 1}`, seq: i + 1, target: "#proj",
+      sender: i === 0 ? "guide-1" : "you",
+      sender_role: i === 0 ? "guide" : "you",
+      text: i === 0 ? "@You Should reservations expire at closing time?" : `Update ${i + 1}`,
+      mentions: i === 0 ? [{ handle: "you", role: "you" }] : [],
+      reply_to: i === 23 ? 1 : undefined,
+      sent_at_ms: now + i * 1000,
+    }));
+    // Quote test message: message 24 replies to message 5 which has leading @You.
+    longMessages[4] = {
+      id: "#proj:5", seq: 5, target: "#proj", sender: "guide-1", sender_role: "guide",
+      text: "@You Confirm the retention window?", mentions: [{ handle: "you", role: "you" }],
+      sent_at_ms: now + 5000,
+    };
+    longMessages[23] = {
+      ...longMessages[23], reply_to: 5,
+    };
+
+    let sends = 0;
+    let currentMessages = longMessages.slice(0, 2);
+    const makeProps = (overrides = {}) => ({
+      active: true,
+      conversation: { team: "proj", channel: "#proj", chorus_status: "connected", messages: currentMessages },
+      team: {
+        team: "proj", channel: "#proj", chorus_status: "connected",
+        roles: [guideRole], recent_messages: currentMessages,
+        saved_choices: {}, dismissed_notices: [], max_parallel_builders: 1,
+      },
+      words: "Expire after 24 hours.",
+      files: [],
+      recipient: { to: "team" },
+      focusSeq: 0,
+      readingPosition: { firstVisibleID: null, seenID: undefined, scrollTop: 0, following: true, hasOffscreenLatest: false },
+      onRememberReading: () => {},
+      busy: false,
+      disabled: false,
+      message: null,
+      readError: null,
+      replyTo: undefined,
+      onReply: () => {},
+      onRecipient: () => {},
+      onRefresh: () => {},
+      onTerminal: () => {},
+      onWords: () => {},
+      onFiles: () => {},
+      onSend: () => { sends++; },
+      ...overrides,
+    });
+
+    // Short feed (fits completely in 360px): focusing msg #1 does NOT show Jump to latest.
+    React.act(() => { root.render(React.createElement(ProjectChannel, makeProps())); });
+    const pane = host.querySelector(".workspace-transcript");
+    let scrollHeightVal = 120;
+    Object.defineProperty(pane, "scrollHeight", { configurable: true, get: () => scrollHeightVal });
+    Object.defineProperty(pane, "clientHeight", { configurable: true, get: () => 360 });
+    React.act(() => {
+      root.render(React.createElement(ProjectChannel, makeProps({ focusMessageID: "#proj:1", focusMessageSeq: 1 })));
+      flushRAF();
+    });
+    assert.equal(host.querySelector(".channel-jump") === null, true,
+      "focusing a message when all messages fit on screen must not show Jump to latest");
+    assert.equal(host.querySelector('button[aria-label="Agent terminals"]') === null, true,
+      "ProjectChannel omits duplicate Agent terminals dropdown");
+    assert.ok(host.querySelector(".channel-recipient-select")?.textContent?.includes("To: Architect · Project channel"),
+      "recipient picker labels default channel routing as To: Architect · Project channel");
+
+    // Long feed: scrolling up reveals Jump to latest; sending a reply re-anchors auto-follow & scrolls to bottom.
+    currentMessages = longMessages;
+    scrollHeightVal = 960;
+    React.act(() => {
+      root.render(React.createElement(ProjectChannel, makeProps()));
+    });
+    // Quote of #proj:5 strips leading @You prefix.
+    const quoteText = host.querySelector(".channel-quote")?.textContent ?? "";
+    assert.ok(quoteText.includes("Architect") && quoteText.includes("Confirm the retention window?"),
+      `quoted reply renders sender and prose: ${quoteText}`);
+    assert.equal(quoteText.includes("@You"), false, "quoted reply strips leading @You prefix");
+
+    React.act(() => {
+      pane.scrollTop = 80;
+      pane.dispatchEvent(new dom.window.Event("scroll"));
+    });
+    assert.ok(host.querySelector(".channel-jump button"),
+      "scrolling up with offscreen messages shows floating Jump to latest pill");
+
+    // Submitting reply re-anchors following=true, hides Jump to latest, and scrolls new message into view!
+    const form = host.querySelector(".workspace-channel-compose");
+    React.act(() => {
+      form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
+    });
+    assert.equal(sends, 1, "submitting composer calls onSend");
+    assert.equal(host.querySelector(".channel-jump") === null, true,
+      "sending a reply immediately hides Jump to latest and re-anchors auto-follow");
+
+    currentMessages = [
+      ...longMessages,
+      {
+        id: "#proj:25", seq: 25, target: "#proj", sender: "you", sender_role: "you",
+        text: "Expire after 24 hours.", mentions: [], sent_at_ms: now + 30_000,
+      },
+    ];
+    scrollHeightVal = 1040;
+    React.act(() => {
+      root.render(React.createElement(ProjectChannel, makeProps({
+        words: "",
+        deliveryTracker: {
+          phase: "delivering", sent: currentMessages.at(-1), agent: guideRole, queuedCount: 1, readByAgent: false,
+        },
+      })));
+    });
+    assert.equal(pane.scrollTop, 1040,
+      "sending a reply scrolls the user's new message into view even after delivery status mounts");
+
+    // Switching away while scrolled up keeps place, then an external quick-reply
+    // (incrementing readingPosition.followSeq) re-anchors auto-follow before returning.
+    React.act(() => {
+      pane.scrollTop = 40;
+      pane.dispatchEvent(new dom.window.Event("scroll"));
+    });
+    assert.ok(host.querySelector(".channel-jump button"), "scrolling up again shows Jump to latest");
+    React.act(() => {
+      root.render(React.createElement(ProjectChannel, makeProps({ active: false })));
+    });
+    React.act(() => {
+      root.render(React.createElement(ProjectChannel, makeProps({
+        active: false,
+        readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
+      })));
+    });
+    React.act(() => {
+      root.render(React.createElement(ProjectChannel, makeProps({
+        active: true,
+        readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
+      })));
+    });
+    assert.equal(host.querySelector(".channel-jump") === null, true,
+      "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
+    assert.equal(pane.scrollTop, 1040,
+      "returning to ProjectChannel after an external send scrolls to the latest message");
+  } finally {
+    if (root !== null) React.act(() => { root.render(null); });
+    Object.assign(globalThis, prevGlobals);
+    dom.window.close();
+  }
+
+  // 9. Compiled views.html CSS enforces dock separation, desktop feed height, bottom-center Jump pill,
+  //    unpinched callout accent bar, clean quote links, caret rotation, and accessible Send keycaps.
+  const html = fs.readFileSync(path.join(dirname, "..", "internal", "controlplane", "views.html"), "utf8");
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
+  assert.ok(/\.ui-dock\{[^}]*border-block-start:1px solid var\(--border-strong\)/.test(css),
+    "dock uses strong top border for clear dark-mode separation");
+  assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\]:not\(\[data-expanded=(?:"true"|true)\]\)\{block-size:min\(504px,58dvh\)\}/.test(css),
+    "desktop Project channel dock reserves enough height for >= 70% feed viewport");
+  assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\] \.ui-dock-content\{padding-block:var\(--s1\) var\(--s3\)\}/.test(css),
+    "channel dock content overrides padding-block only so mobile <=520px keeps 12px inline padding");
+  assert.ok(/\.workspace-channel-compose\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css) &&
+    /\.channel-compose-bar\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css),
+    "channel composer grids constrain tracks with minmax(0, 1fr)");
+  assert.ok(/\.channel-jump\{[^}]*position:absolute[^}]*inset-block-end:[^}]*inset-inline-start:50%[^}]*transform:translateX?\(-50%\)/.test(css),
+    "Jump to latest floats at bottom-center of the transcript");
+  assert.ok(/\.agent-you-callout::?before\{[^}]*inline-size:3px[^}]*background:var\(--accent\)/.test(css),
+    "Question callout uses clipped ::before accent stripe instead of pinched inset shadow");
+  assert.equal(/\.agent-you-callout\{[^}]*inset 3px 0 0/.test(css), false,
+    "Question callout no longer uses pinched inset 3px 0 0 box-shadow");
+  assert.ok(/\.channel-quote \.ui-link-button\{[^}]*text-decoration:none/.test(css),
+    "Quoted reply link removes broken underline clipping before ellipsis");
+  assert.ok(/\.workspace-crew\[data-open=(?:"true"|true)\] \.icon\{transform:rotate\(180deg\)\}/.test(css),
+    "Open Agents button flips its caret upward");
+  assert.ok(/\.channel-send-hint kbd\{[^}]*currentColor/.test(css),
+    "Send shortcut keycap derives contrast from currentColor for light/dark WCAG AA");
+  assert.equal(/\.channel-send-hint\{[^}]*opacity:\s*0\.85/.test(css), false,
+    "Send shortcut hint does not dim below WCAG AA contrast");
 });

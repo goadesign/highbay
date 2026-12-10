@@ -1320,45 +1320,36 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     await evaluate(tab, `(${channelBtnExpr}).click(), true`);
     await until(tab, "document.querySelector('#highbay-agents [role=tab][aria-selected=true]')?.textContent === 'Project channel'");
-    const terminalItem = (name) => `Array.from(document.querySelectorAll('[role="menuitem"]')).find((item) =>
+    if (await evaluate(tab, `document.querySelector('button[aria-label="Agent terminals"]') !== null`)) {
+      throw new Error("Project channel rendered a duplicate Agent terminals dropdown");
+    }
+    const rosterItem = (name) => `Array.from(document.querySelectorAll('.terminal-roster button')).find((item) =>
       item.textContent.trim() === ${JSON.stringify(name)})`;
-    async function openTerminalChoices() {
-      const bothTerminals = `!!(${terminalItem("Architect")}) && !!(${terminalItem("Skeptic")})`;
+    const switcherItem = (name) => `Array.from(document.querySelectorAll('.terminal-switcher button')).find((item) =>
+      item.textContent.trim() === ${JSON.stringify(name)})`;
+    async function openTerminalsTab() {
+      const bothTerminals = `!!(${rosterItem("Architect")}) && !!(${rosterItem("Skeptic")})`;
       if (await evaluate(tab, bothTerminals)) return;
-      const trigger = await until(tab, `(() => {
-        const menu = document.querySelector('button[aria-label="Agent terminals"]');
-        if (!menu) return null;
-        const { left, top, width, height } = menu.getBoundingClientRect();
-        const x = left + width / 2, y = top + height / 2;
-        return menu.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
-      })()`);
-      if (trigger.timed_out) throw new Error("The channel did not show its Agent terminals button");
-      for (const type of ["mousePressed", "mouseReleased"]) {
-        await tab.dt.send("Input.dispatchMouseEvent", {
-          ...trigger.value, type, button: "left", clickCount: 1,
-        }, tab.sessionId);
-      }
+      await evaluate(tab, `Array.from(document.querySelectorAll('#highbay-agents [role=tab]')).find((item) =>
+        item.textContent === "Terminals").focus(), true`);
       if ((await until(tab, bothTerminals)).timed_out) {
         const state = await evaluate(tab, `({
-          items: Array.from(document.querySelectorAll('[role="menuitem"]'), (item) => item.textContent.trim()),
-          expanded: document.querySelector('button[aria-label="Agent terminals"]')?.getAttribute("aria-expanded"),
-          hit: document.elementFromPoint(${trigger.value.x}, ${trigger.value.y})?.outerHTML.slice(0, 150),
-          width: window.innerWidth,
+          items: Array.from(document.querySelectorAll('.terminal-roster button'), (item) => item.textContent.trim()),
+          selected: document.querySelector('#highbay-agents [role=tab][aria-selected="true"]')?.textContent,
         })`);
-        throw new Error("The terminal menu did not list both agents: " + JSON.stringify(state));
+        throw new Error("The Terminals tab did not list both agents: " + JSON.stringify(state));
       }
     }
-    // Viewport changes can dismiss the menu. Open it for each capture and selection.
-    await captureBriefScreens(tab, input.capture_directory, "project-channel-terminals", openTerminalChoices);
-    await openTerminalChoices();
-    await evaluate(tab, `(${terminalItem("Skeptic")}).click(), true`);
+    await captureBriefScreens(tab, input.capture_directory, "project-channel-terminals", openTerminalsTab);
+    await openTerminalsTab();
+    await evaluate(tab, `(${rosterItem("Skeptic")}).click(), true`);
     if ((await until(tab, `document.querySelector('.workspace-terminal[aria-label="Skeptic terminal"]') !== null`)).timed_out) {
-      throw new Error("The Skeptic menu item did not open the Skeptic's terminal");
+      throw new Error("The Skeptic roster item did not open the Skeptic's terminal");
     }
-    await evaluate(tab, `Array.from(document.querySelectorAll('#highbay-agents [role=tab]')).find((item) =>
-      item.textContent === "Project channel").focus(), true`);
-    await openTerminalChoices();
-    await evaluate(tab, `(${terminalItem("Architect")}).click(), true`);
+    if ((await until(tab, `!!(${switcherItem("Architect")})`)).timed_out) {
+      throw new Error("The terminal switcher did not list the Architect");
+    }
+    await evaluate(tab, `(${switcherItem("Architect")}).click(), true`);
     const terminal = await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null &&
       document.querySelector('#highbay-dock-close') !== null && document.querySelector('#highbay-terminal-close') === null &&
       document.querySelector('.highbay-terminal-pane-label .terminal-escape-hint') !== null`);
@@ -1412,10 +1403,10 @@ async function runFirstBriefScenario(dt, input, facts) {
     }
     await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
     await until(tab, "document.querySelector('#highbay-agents [role=tab][aria-selected=true]')?.textContent === 'Project channel'");
-    await openTerminalChoices();
-    await evaluate(tab, `(${terminalItem("Architect")}).click(), true`);
+    await openTerminalsTab();
+    await evaluate(tab, `(${rosterItem("Architect")}).click(), true`);
     if ((await until(tab, `document.querySelector('.workspace-terminal[aria-label="Architect terminal"]') !== null`)).timed_out) {
-      throw new Error("Selecting Architect from the Agents terminal menu did not switch from Project channel to the Architect terminal");
+      throw new Error("Selecting Architect from the Terminals tab did not switch from Project channel to the Architect terminal");
     }
     await captureBriefScreens(tab, input.capture_directory, "brief-architect-terminal");
     await evaluate(tab, `document.querySelector('[aria-label="Close Agents"]').click(), true`);

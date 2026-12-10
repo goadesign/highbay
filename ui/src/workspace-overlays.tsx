@@ -392,6 +392,7 @@ export function WorkspaceOverlays({
                   onRefresh={agents.forceChannelRefresh}
                   replyTo={agentsState.channelDraft.replyTo}
                   onReply={agents.setChannelReply}
+                  onReplyMessage={(entry) => agents.replyToMessage(entry, team.roles)}
                   recipient={agentsState.channelDraft.recipient}
                   onRecipient={agents.setChannelRecipient}
                   onFiles={agents.setChannelFiles}

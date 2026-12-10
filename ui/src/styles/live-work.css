@@ -320,7 +320,8 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
 .delivery-status[data-in-channel="true"] {
   inline-size: min(100%, 840px);
   margin: 0 auto;
-  padding: 6px 12px;
+  padding: 5px 10px;
+  font-size: 12px;
   flex: none;
 }
 
