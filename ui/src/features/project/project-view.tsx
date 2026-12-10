@@ -2,7 +2,7 @@
 import React from "react";
 import { Badge, Button, Icon, LinkButton, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
-import { ROLE_TITLES } from "../../domain/roles";
+import { canRestartErroredRole, formatSenderName } from "../../domain/roles";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type { StudioSnapshot, TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceAttention } from "../../types";
 
@@ -176,14 +176,25 @@ function ProjectChangeRow({ change, state, verdictRunID, onNavigate }: {
 
 // NeedsYou renders the same saved requests the workspace bar counts.
 export function NeedsYou({
-  projectName, workspace, activeBuild, disconnected, onNavigate, onOpenAgent, onOpenChannel, onRetry,
+  projectName, workspace, activeBuild, disconnected, disabled = false,
+  serviceTitles, singleServiceKey, restartingHandle = null, restartErrorHandle = null,
+  restartErrorMessage = null, onNavigate, onOpenAgent, onFocusAgent, onRestartAgent,
+  onOpenChannel, onRetry,
 }: {
   projectName: string;
   workspace: WorkspaceOverview;
   activeBuild?: { title: string; address: WorkspaceAddress; progress: string };
   disconnected: boolean;
+  disabled?: boolean;
+  serviceTitles?: ReadonlyMap<string, string>;
+  singleServiceKey?: string;
+  restartingHandle?: string | null;
+  restartErrorHandle?: string | null;
+  restartErrorMessage?: string | null;
   onNavigate: (address: WorkspaceAddress) => void;
   onOpenAgent: (role: TeamRoleState) => void;
+  onFocusAgent?: (role: TeamRoleState) => void;
+  onRestartAgent?: (role: TeamRoleState) => void;
   onOpenChannel: (messageID?: string) => void;
   onRetry: () => void;
 }) {
@@ -223,49 +234,93 @@ export function NeedsYou({
       ) : null}
       {count > 0 ? (
         <ul className="workspace-rows workspace-waiting">
-          {waiting.map(({ request }) => request.type === "agent" ? (
-            <li key={request.value.message_id ?? request.value.handle}>
-              <LinkButton onClick={() => {
-                const role = workspace.team.roles.find((item) => item.handle === request.value.handle);
-                if (request.value.kind === "message") onOpenChannel(request.value.message_id);
-                else if (role === undefined) onOpenChannel();
-                else onOpenAgent(role);
-              }}>
-                <Badge variant="warning">{agentRequestLabels[request.value.kind]}</Badge>
-                <strong>{ROLE_TITLES[request.value.role]}{request.value.service_key === undefined
-                  ? null : " · " + request.value.service_key}</strong>
-                <span className="workspace-request-detail">{request.value.summary}</span>
-                <Icon name="chevron" />
-              </LinkButton>
-            </li>
-          ) : (
-            <li key={waitingKey(request)}>
-              <WorkspaceLink address={request.type === "verdict"
-                ? { kind: "verdict", id: request.value.change_id, runID: request.value.run_id }
-                : request.type === "design_update" ? {
-                  kind: "change", id: request.value.change_id,
-                  proposal: { revision: request.value.request_revision, design: { kind: "document", update: request.value.update_id } },
-                }
-                : {
-                  kind: "change", id: request.value.change_id,
-                  proposal: {
-                    revision: request.value.request_revision,
-                    decision: request.type === "question" ? request.value.decision_key : undefined,
-                  },
-                }} onNavigate={onNavigate}>
-                <Badge variant={request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : "success"}>
-                  {request.type === "design_update" ? "Design update" :
-                    request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design"}
-                </Badge>
-                <strong>{request.value.summary}</strong>
-                <span className="workspace-request-detail">
-                  {request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt :
-                    request.type === "verdict" ? "Verification passed" : "Ready to agree."}
-                </span>
-                <Icon name="chevron" />
-              </WorkspaceLink>
-            </li>
-          ))}
+          {waiting.map(({ request }) => {
+            if (request.type === "agent") {
+              const role = workspace.team.roles.find((item) => item.handle === request.value.handle);
+              const name = formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey);
+              const key = `agent:${request.value.kind}:${request.value.message_id ?? request.value.handle}`;
+              const canRestart = request.value.kind === "error" && role !== undefined &&
+                canRestartErroredRole(role) && onRestartAgent !== undefined;
+              if (canRestart) {
+                const restarting = restartingHandle === role.handle;
+                const restartError = restartErrorHandle === role.handle ? restartErrorMessage : null;
+                const detail = role.activity !== undefined && role.activity !== "" ? role.activity : request.value.summary;
+                return (
+                  <li key={key} className="workspace-waiting-action-row">
+                    <div className="workspace-waiting-copy">
+                      <Badge variant="warning">{agentRequestLabels.error}</Badge>
+                      <strong>{name}</strong>
+                      <span className="workspace-request-detail">{detail}</span>
+                      {restartError === null || restartError === undefined ? null : (
+                        <p className="workspace-error workspace-waiting-error" role="alert">{restartError}</p>
+                      )}
+                    </div>
+                    <div className="workspace-waiting-actions">
+                      <Button
+                        variant="primary"
+                        disabled={disabled || disconnected || restartingHandle !== null}
+                        onClick={() => onRestartAgent(role)}
+                      >
+                        {restarting ? `Restarting ${name}…` : `Restart ${name}`}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        onClick={() => onFocusAgent !== undefined ? onFocusAgent(role) : onOpenChannel()}
+                      >
+                        Open channel
+                      </Button>
+                    </div>
+                  </li>
+                );
+              }
+              return (
+                <li key={key}>
+                  <LinkButton onClick={() => {
+                    if (request.value.kind === "message") onOpenChannel(request.value.message_id);
+                    else if (request.value.kind === "error") {
+                      if (role !== undefined && onFocusAgent !== undefined) onFocusAgent(role);
+                      else onOpenChannel();
+                    } else if (role !== undefined && role.has_terminal) onOpenAgent(role);
+                    else if (role !== undefined && onFocusAgent !== undefined) onFocusAgent(role);
+                    else onOpenChannel();
+                  }}>
+                    <Badge variant="warning">{agentRequestLabels[request.value.kind]}</Badge>
+                    <strong>{name}</strong>
+                    <span className="workspace-request-detail">{request.value.summary}</span>
+                    <Icon name="chevron" />
+                  </LinkButton>
+                </li>
+              );
+            }
+            return (
+              <li key={waitingKey(request)}>
+                <WorkspaceLink address={request.type === "verdict"
+                  ? { kind: "verdict", id: request.value.change_id, runID: request.value.run_id }
+                  : request.type === "design_update" ? {
+                    kind: "change", id: request.value.change_id,
+                    proposal: { revision: request.value.request_revision, design: { kind: "document", update: request.value.update_id } },
+                  }
+                  : {
+                    kind: "change", id: request.value.change_id,
+                    proposal: {
+                      revision: request.value.request_revision,
+                      decision: request.type === "question" ? request.value.decision_key : undefined,
+                    },
+                  }} onNavigate={onNavigate}>
+                  <Badge variant={request.type === "design_update" ? "warning" : request.type === "question" ? "accent" : "success"}>
+                    {request.type === "design_update" ? "Design update" :
+                      request.type === "question" ? "Question" : request.type === "verdict" ? "Validate" : "Design"}
+                  </Badge>
+                  <strong>{request.value.summary}</strong>
+                  <span className="workspace-request-detail">
+                    {request.type === "design_update" ? "Needs your decision" : request.type === "question" ? request.value.prompt :
+                      request.type === "verdict" ? "Verification passed" : "Ready to agree."}
+                  </span>
+                  <Icon name="chevron" />
+                </WorkspaceLink>
+              </li>
+            );
+          })}
         </ul>
       ) : null}
       <UnreadableChanges changes={unreadable} onNavigate={onNavigate} onRetry={onRetry} />

@@ -1174,10 +1174,17 @@ func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
 		require.NoError(t, listErr)
 		assert.Empty(t, listed.Assignments)
 
-		// Restarting with the persisted failure preserves it until the owner starts verification.
+		// Restarting with the persisted failure preserves it until the owner starts
+		// verification, and an explicit reconcile pass starts zero runs while
+		// AutoVerifyFailure still matches AssembledCommit.
 		require.NoError(t, cp.Close())
 		cp2 := openServer(t, runsDir, []string{"/bin/sh", "-c", "exit 0", "sh"})
 		defer func() { assert.NoError(t, cp2.Close()) }()
+
+		cp2.reconcileAutoVerification(t.Context())
+		runsWhileFailed, listErr := verifyrun.List(runsDir, studioOwner, card.ChangeID)
+		require.NoError(t, listErr)
+		assert.Empty(t, runsWhileFailed, "reconcile must not auto-retry while AutoVerifyFailure matches AssembledCommit")
 
 		buildAfterRestart, getErr := cp2.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
 		require.NoError(t, getErr)
@@ -1385,7 +1392,10 @@ func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
 			},
 		)
 		require.NoError(t, repErr)
-		waitForNamedTests(t, rCP, c1.ChangeID, genhighbay.WrittenTestProgressKindAccepted)
+		require.Eventually(t, func() bool {
+			build := mustStartedBuild(t, rCP, asCaller("alice@example.com", CallerUser), c1.ChangeID)
+			return build.TestWriter.Tests.Kind() == genhighbay.WrittenTestProgressKindAccepted
+		}, 30*time.Second, 25*time.Millisecond, "judgeReport must accept carried tests")
 
 		assert.Equal(t, base1, checkedBase, "judgeReport must carry highbay/tests-1 onto base1 before Check")
 		assert.Equal(t, "package eval\n\nconst CarriedByJudgeReport = true\n", carriedAtCheck)

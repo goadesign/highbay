@@ -52,6 +52,19 @@ func defaultStdioLineageInspector() stdioLineageInspector {
 	}
 }
 
+// effectiveTerminal returns terminal when non-empty and not inherited from a
+// shared `codex app-server` daemon.
+func (i stdioLineageInspector) effectiveTerminal(ctx context.Context, terminal string) string {
+	if terminal == "" {
+		return ""
+	}
+	_, daemonSpawner := i.inspectLineage(ctx)
+	if daemonSpawner {
+		return ""
+	}
+	return terminal
+}
+
 // attachPayload builds the guide attachment payload from the observed process tree.
 // When `codex app-server` is an ancestor, its inherited HC_TERMINAL_ID and
 // ancestor chain belong to the shared daemon rather than a proven requesting
@@ -59,6 +72,26 @@ func defaultStdioLineageInspector() stdioLineageInspector {
 func (i stdioLineageInspector) attachPayload(
 	ctx context.Context, terminal, client string,
 ) *genproject.AttachGuidePayload {
+	ancestors, daemonSpawner := i.inspectLineage(ctx)
+	payload := &genproject.AttachGuidePayload{}
+	if client != "" {
+		payload.Client = &client
+	}
+	if daemonSpawner {
+		return payload
+	}
+	if terminal != "" {
+		payload.HcTerminalID = &terminal
+	}
+	if len(ancestors) > 0 {
+		payload.AncestorPids = ancestors[:min(len(ancestors), maxAttachAncestorPIDs)]
+	}
+	return payload
+}
+
+// inspectLineage walks the process ancestor chain up to maxStdioAncestorHops
+// and reports whether a shared `codex app-server` daemon is an ancestor.
+func (i stdioLineageInspector) inspectLineage(ctx context.Context) ([]int, bool) {
 	inspectCtx, cancel := context.WithTimeout(ctx, stdioLineageTimeout)
 	defer cancel()
 
@@ -88,21 +121,7 @@ func (i stdioLineageInspector) attachPayload(
 		}
 		pid = ppid
 	}
-
-	payload := &genproject.AttachGuidePayload{}
-	if client != "" {
-		payload.Client = &client
-	}
-	if daemonSpawner {
-		return payload
-	}
-	if terminal != "" {
-		payload.HcTerminalID = &terminal
-	}
-	if len(ancestors) > 0 {
-		payload.AncestorPids = ancestors[:min(len(ancestors), maxAttachAncestorPIDs)]
-	}
-	return payload
+	return ancestors, daemonSpawner
 }
 
 // isCodexManagedDaemon reports whether command-line text invokes `codex app-server`.

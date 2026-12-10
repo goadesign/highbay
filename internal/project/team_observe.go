@@ -190,6 +190,21 @@ func (o *teamObservation) terminalsLost() {
 	o.terminals, o.terminalsKnown = nil, false
 }
 
+// hasLiveManagedGuideTerminal reports whether address is currently observed as
+// a live Highbay-managed guide terminal belonging to project.
+func (o *teamObservation) hasLiveManagedGuideTerminal(address, project string) bool {
+	o.mu.RLock()
+	defer o.mu.RUnlock()
+	if !o.terminalsKnown || address == "" {
+		return false
+	}
+	terminal, ok := o.terminals[address]
+	return ok && terminal.State == hc.StateLive &&
+		terminal.Labels[labelProject] == project &&
+		terminal.Labels[labelRole] == "guide" &&
+		terminal.Labels[labelManaged] == "true"
+}
+
 // chorusRead records the outcome of a Chorus read. A nil view leaves prior
 // facts intact.
 func (o *teamObservation) chorusRead(view *genchorus.SwarmView, connected bool) {

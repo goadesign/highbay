@@ -1,0 +1,296 @@
+// This file resolves `highbay stdio` caller roles and binds interactive guides,
+// Highbay-managed guides, and build/adoption workers to the project server.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/goadesign/highbay/internal/abspath"
+	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/modelsettings"
+	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/testwriter"
+)
+
+// stdioWorkerRole reports the worker role whose working copy holds the
+// physical folder dir, and that copy's folder name: the innermost
+// .highbay-build (or .highbay-build-1..4) component makes a builder,
+// .highbay-tests a test writer, and .highbay-skeptic a read-only skeptic.
+// Any other folder is a guide's. A worker never becomes a guide, even when no
+// project owns its copy.
+func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
+	parts := strings.Split(filepath.ToSlash(dir), "/")
+	for i := len(parts) - 1; i >= 0; i-- {
+		switch {
+		case controlplane.IsLegacyCleanupFolder(parts[i]):
+			return controlplane.CallerLegacyCleanup, parts[i]
+		case controlplane.IsTestRepairFolder(parts[i]):
+			return controlplane.CallerTestRepair, parts[i]
+		case testwriter.IsBuilderFolder(parts[i]):
+			return controlplane.CallerBuilder, parts[i]
+		case parts[i] == testwriter.TestsRole.Folder:
+			return controlplane.CallerTestWriter, parts[i]
+		case parts[i] == project.SkepticFolder:
+			return controlplane.CallerSkeptic, parts[i]
+		}
+	}
+	return controlplane.CallerGuide, ""
+}
+
+// bindStdioGuide starts or attaches to the project server of the physical
+// folder dir (the nearest project at or above it, else a new one for dir),
+// hands it this process's model provider settings, attaches the agent as the
+// project's guide (labeling its herdr-core terminal when it runs in one) and
+// returns a relay with the guide's credential.
+func bindStdioGuide(
+	ctx context.Context, runtime projectRuntime, dir, terminal, client string, diagnostics io.Writer,
+) (*stdioRelay, error) {
+	return bindStdioGuideWithLineage(ctx, runtime, dir, terminal, client, diagnostics, defaultStdioLineageInspector())
+}
+
+// bindStdioGuideWithLineage is bindStdioGuide using an explicit process lineage
+// inspector for testing and session consistency.
+func bindStdioGuideWithLineage(
+	ctx context.Context, runtime projectRuntime, dir, terminal, client string, diagnostics io.Writer,
+	lineage stdioLineageInspector,
+) (*stdioRelay, error) {
+	if err := runtime.preflight(false); err != nil {
+		return nil, err
+	}
+	state, err := runtime.admitAndDiscover(ctx, dir)
+	if err != nil {
+		return nil, err
+	}
+	management, created, err := runtime.attachProject(ctx, state, nil)
+	if created {
+		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
+	}
+	if err != nil {
+		return nil, err
+	}
+	if err := handOverModelSettings(ctx, state, modelsettings.Select(os.Environ()), diagnostics); err != nil {
+		return nil, err
+	}
+	payload := lineage.attachPayload(ctx, terminal, client)
+	attached, err := management.AttachGuide(ctx, payload)
+	if err != nil {
+		return nil, fmt.Errorf("attach this agent as the project's guide: %w", err)
+	}
+	credential, err := state.AgentCredential(attached.Handle)
+	if err != nil {
+		return nil, fmt.Errorf("read the guide's credential: %w", err)
+	}
+	return newStdioRelay(state, credential), nil
+}
+
+// discoverRunningStdioProject resolves the nearest initialized project for dir
+// without creating state, verifies its card store lock is held, and confirms
+// the answering server owns that project (accepting any build).
+func discoverRunningStdioProject(
+	ctx context.Context, runtime projectRuntime, dir string, missingErr error,
+) (*project.State, error) {
+	root, err := runtime.operatorRootCandidate(dir)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateOperatorPrivateDir(root); errors.Is(err, os.ErrNotExist) {
+		return nil, missingErr
+	} else if err != nil {
+		return nil, fmt.Errorf("read operator storage root %s: %w", root, err)
+	}
+	state, err := project.Discover(root, dir)
+	if err != nil {
+		return nil, err
+	}
+	if state.Record.ID == "" {
+		return nil, missingErr
+	}
+	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
+	if err != nil {
+		return nil, err
+	}
+	if !inUse {
+		return nil, errStdioServerStopped
+	}
+	if _, err := confirmProject(ctx, state, projectClient(state)); err != nil {
+		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
+	}
+	return state, nil
+}
+
+// managedGuideRegistered reports read-only whether terminal matches the
+// persisted managed guide terminal for the nearest running project above dir,
+// waiting briefly for any in-flight managed guide launch to finish persisting
+// its terminal address. It creates no directories and starts no server.
+func managedGuideRegistered(ctx context.Context, runtime projectRuntime, dir, terminal string) bool {
+	if terminal == "" {
+		return false
+	}
+	root, err := runtime.operatorRootCandidate(dir)
+	if err != nil {
+		return false
+	}
+	if err := validateOperatorPrivateDir(root); err != nil {
+		return false
+	}
+	state, err := project.Discover(root, dir)
+	if err != nil || state.Record.ID == "" {
+		return false
+	}
+	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
+	if err != nil || !inUse {
+		return false
+	}
+	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := state.WaitForGuideLaunch(waitCtx); err != nil {
+		return false
+	}
+	state, err = project.Discover(root, dir)
+	if err != nil || state.Record.ID == "" {
+		return false
+	}
+	_, ok, err := findManagedGuideHandle(state, dir, terminal)
+	return err == nil && ok
+}
+
+// findManagedGuideHandle returns the registered guide handle when state records
+// terminal as the managed guide terminal and dir lies within its working folder.
+func findManagedGuideHandle(state *project.State, dir, terminal string) (string, bool, error) {
+	if terminal == "" {
+		return "", false, nil
+	}
+	for handle, agent := range state.Record.Agents {
+		if agent.Role != string(controlplane.CallerGuide) || agent.Terminal != terminal {
+			continue
+		}
+		within, err := stdioWithin(agent.Folder, dir)
+		if err != nil {
+			return "", false, err
+		}
+		if within {
+			return handle, true, nil
+		}
+	}
+	return "", false, nil
+}
+
+// bindStdioManagedGuide connects a Highbay-managed guide session directly to
+// the project's running server with its registered credential so both discovery
+// and tool calls use that running server even after an on-disk binary upgrade.
+func bindStdioManagedGuide(
+	ctx context.Context, runtime projectRuntime, dir, terminal string,
+) (*stdioRelay, error) {
+	notRegistered := errors.New("this managed Architect session is no longer registered for this project; ask the user to reopen or restart the Architect")
+	state, err := discoverRunningStdioProject(ctx, runtime, dir, notRegistered)
+	if err != nil {
+		return nil, err
+	}
+	handle, found, err := findManagedGuideHandle(state, dir, terminal)
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return nil, notRegistered
+	}
+	credential, err := state.AgentCredential(handle)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, notRegistered
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the guide's credential: %w", err)
+	}
+	return newStdioRelay(state, credential), nil
+}
+
+// bindStdioWorker finds the project whose working copy named folder holds
+// dir and returns a relay with the registered agent's credential. Builders
+// and testers can also connect from an ancestor of their registered folder
+// inside the same worktree if it leads to exactly one registration for their role.
+// The worker uses the running project's protocol and catalog, which can
+// come from a different build. A stopped server or a missing registration
+// is an error the agent reports to the user.
+func bindStdioWorker(
+	ctx context.Context, runtime projectRuntime, dir string, role controlplane.CallerKind, folder string,
+) (*stdioRelay, error) {
+	noProject := fmt.Errorf("this %s folder belongs to no Highbay project; work only in the folder your assignment names", folder)
+	state, err := discoverRunningStdioProject(ctx, runtime, dir, noProject)
+	if err != nil {
+		return nil, err
+	}
+	var registered, matching []string
+	for handle, agent := range state.Record.Agents {
+		if agent.Role != string(role) {
+			continue
+		}
+		registered = append(registered, handle)
+		within, err := stdioWithin(agent.Folder, dir)
+		if err != nil {
+			return nil, err
+		}
+		if within {
+			matching = append(matching, handle)
+		}
+	}
+	if len(matching) == 0 && len(registered) > 0 &&
+		(role == controlplane.CallerBuilder || role == controlplane.CallerTestWriter) {
+		worktreeRoot := filepath.Join(state.Record.Directory, folder)
+		inWorktree, err := stdioWithin(worktreeRoot, dir)
+		if err != nil {
+			return nil, err
+		}
+		if !inWorktree {
+			return nil, noProject
+		}
+		for _, handle := range registered {
+			within, err := stdioWithin(dir, state.Record.Agents[handle].Folder)
+			if err != nil {
+				return nil, err
+			}
+			if within {
+				matching = append(matching, handle)
+			}
+		}
+	}
+	switch {
+	case len(registered) == 0:
+		return nil, fmt.Errorf("this project has no registered %s; ask the user to start the build's agents from the views page", role)
+	case len(matching) != 1:
+		return nil, fmt.Errorf("this folder is not the working folder of this project's %s; work only in the folder your assignment names", role)
+	}
+	handle := matching[0]
+	credential, err := state.AgentCredential(handle)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("the project's %s has no credential yet; ask the user to start the build's agents from the views page", role)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("read the %s credential: %w", role, err)
+	}
+	return newStdioRelay(state, credential), nil
+}
+
+// stdioWithin reports whether dir is in root's physical subtree; a missing
+// root holds nothing.
+func stdioWithin(root, dir string) (bool, error) {
+	within, err := abspath.Within(root, dir)
+	if errors.Is(err, os.ErrNotExist) {
+		return false, nil
+	}
+	return within, err
+}
+
+// newStdioRelay connects to state's server as the agent holding credential,
+// with the management transport's proxy and redirect refusal but no overall
+// timeout: the request's context ends it.
+func newStdioRelay(state *project.State, credential string) *stdioRelay {
+	client := projectHTTPClient()
+	client.Timeout = 0
+	return &stdioRelay{endpoint: state.Origin() + "/mcp", credential: credential, http: client}
+}

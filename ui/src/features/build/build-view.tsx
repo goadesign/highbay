@@ -3,7 +3,7 @@ import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
-  formatElapsedDuration, formatRelativeTime, formatRoleModelBadge, formatSenderName, roleNeedsUserInput,
+  formatElapsedDuration, formatRelativeTime, formatRoleModelBadge, formatSenderName, roleNeedsRecovery,
 } from "../../domain/roles";
 import type { TeamMessage, TeamRoleState } from "../../types";
 import type { BuildPipelineStep, BuildSetupStepRow, BuildTesterStatus } from "./build-model";
@@ -89,7 +89,6 @@ interface BuildViewProps {
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onFocusAgent?: (role: TeamRoleState) => void;
-  onOpenTerminal?: (role: TeamRoleState) => void;
   verdict?: WorkspaceAddress;
   onAddWaiting?: () => void;
   activity?: React.ReactNode;
@@ -129,13 +128,12 @@ export function BuildStartRefused({ reason, busy, agreedDesign, onRetry, onAskAr
 }
 
 // BuildTestFindings presents the problems Highbay found in the build's submitted tests.
-export function BuildTestFindings({ findings, error, busy, onRetry, onMessageTester, onOpenTester }: {
+export function BuildTestFindings({ findings, error, busy, onRetry, onMessageTester }: {
   findings: readonly string[];
   error?: string;
   busy: boolean;
   onRetry: () => void;
   onMessageTester?: () => void;
-  onOpenTester?: () => void;
 }) {
   return <section className="build-test-findings" aria-label="Test findings">
     <h2>Test check findings</h2>
@@ -143,14 +141,9 @@ export function BuildTestFindings({ findings, error, busy, onRetry, onMessageTes
       <p role="alert">{error}</p>
       <Button variant="secondary" disabled={busy} onClick={onRetry}>Retry reading test findings</Button>
     </>}
-    {onMessageTester === undefined && onOpenTester === undefined ? null : (
+    {onMessageTester === undefined ? null : (
       <div className="workspace-actions">
-        {onMessageTester === undefined ? null : (
-          <Button variant="secondary" disabled={busy} onClick={onMessageTester}>Message Tester</Button>
-        )}
-        {onOpenTester === undefined ? null : (
-          <Button variant="ghost" disabled={busy} onClick={onOpenTester}>Open terminal</Button>
-        )}
+        <Button variant="secondary" disabled={busy} onClick={onMessageTester}>Message Tester</Button>
       </div>
     )}
   </section>;
@@ -301,22 +294,40 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 
 // BuildWorkerInline renders a single-precedence live agent row inside a service
 // or acceptance-test card. Clicking the agent name focuses its latest post in
-// Project channel; raw terminal recovery surfaces only on genuine blocks.
+// Project channel; StageAttentionBanner owns stage recovery actions so buttons
+// never duplicate across cards.
 function BuildWorkerInline({
-  role, workChangeIDs, nowMs, offline, serviceTitles, singleServiceKey, onFocusAgent, onOpenTerminal,
+  role, settled = false, badgeDetail, workChangeIDs, nowMs, offline, serviceTitles, singleServiceKey, onFocusAgent,
 }: {
   role: TeamRoleState;
+  settled?: boolean;
+  badgeDetail?: string;
   workChangeIDs?: ReadonlySet<string>;
   nowMs: number;
   offline: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onFocusAgent?: (role: TeamRoleState) => void;
-  onOpenTerminal?: (role: TeamRoleState) => void;
 }) {
   const inScope = roleMatchesChangeScope(role, undefined, workChangeIDs);
   const work = resolveScopedRoleLiveWork(role, undefined, workChangeIDs);
-  const needsUser = !offline && inScope && roleNeedsUserInput(role);
+  const needsRecovery = !settled && !offline && inScope && roleNeedsRecovery(role);
+  const errorActivity = role.state === "error" ? role.activity?.trim() : undefined;
+  const blockedNote = !needsRecovery
+    ? undefined
+    : role.state === "error"
+      ? (errorActivity !== undefined && errorActivity !== ""
+          ? errorActivity
+          : badgeDetail === "Stopped with error"
+            ? undefined
+            : "Stopped with an error.")
+      : role.attention === "permission"
+        ? "Waiting for permission in terminal."
+        : role.attention === "auth"
+          ? "Waiting for sign-in in terminal."
+          : role.attention === "question"
+            ? "Waiting for an answer in terminal."
+            : "Needs your input in terminal.";
   const working = inScope && role.state === "working";
   const animate = !offline && working && role.terminal_managed;
   const label = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
@@ -350,18 +361,11 @@ function BuildWorkerInline({
           {working && !role.terminal_managed ? <span className="agent-work-external">in your session</span> : null}
         </div>
       </div>
-      {needsUser ? (
+      {blockedNote !== undefined ? (
         <div className="build-worker-blocked" role="status">
-          <span>
-            {role.attention === "permission" ? "Waiting for permission."
-              : role.attention === "auth" ? "Waiting for sign-in."
-                : "Asked a clarifying question."}
-          </span>
-          {role.has_terminal && onOpenTerminal !== undefined ? (
-            <Button variant="secondary" onClick={() => onOpenTerminal(role)}>Open terminal</Button>
-          ) : null}
+          <span>{blockedNote}</span>
         </div>
-      ) : work === undefined ? null : (
+      ) : needsRecovery || work === undefined ? null : (
         <div className="build-worker-body">
           <RoleLiveWorkBody work={work} />
         </div>
@@ -375,7 +379,7 @@ function BuildWorkerInline({
 export function BuildView({
   heading, pipelineSteps = [], preparationSteps = [], services, testerStatus, testerRole, workChangeIDs,
   verificationRunning = false, verificationStartedAt, included, waiting, proposals, onNavigate,
-  offline = false, serviceTitles, singleServiceKey, onFocusAgent, onOpenTerminal,
+  offline = false, serviceTitles, singleServiceKey, onFocusAgent,
   verdict, onAddWaiting, activity, onTry, agreedDesign, testFeedback, notice, recovery, controls, busy,
 }: BuildViewProps) {
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
@@ -513,13 +517,14 @@ export function BuildView({
                 {builder === undefined ? null : (
                   <BuildWorkerInline
                     role={builder}
+                    settled={checked}
+                    badgeDetail={detail}
                     workChangeIDs={workChangeIDs}
                     nowMs={nowMs}
                     offline={offline}
                     serviceTitles={serviceTitles}
                     singleServiceKey={singleServiceKey}
                     onFocusAgent={onFocusAgent}
-                    onOpenTerminal={onOpenTerminal}
                   />
                 )}
                 {conflicts.length === 0 ? null : <ul aria-label="Conflicting files">
@@ -549,13 +554,14 @@ export function BuildView({
             {testerRole === undefined ? null : (
               <BuildWorkerInline
                 role={testerRole}
+                settled={testerStatus.ready}
+                badgeDetail={testerStatus.label}
                 workChangeIDs={workChangeIDs}
                 nowMs={nowMs}
                 offline={offline}
                 serviceTitles={serviceTitles}
                 singleServiceKey={singleServiceKey}
                 onFocusAgent={onFocusAgent}
-                onOpenTerminal={onOpenTerminal}
               />
             )}
           </section>

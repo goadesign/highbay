@@ -2,12 +2,13 @@
 // this computer starts, registered once by `highbay setup -global`. It speaks
 // newline-delimited JSON-RPC 2.0 on stdin and stdout.
 //
-// The agent's working folder determines its role. An unbound guide gets
-// discovery from the installed MCP catalog. Its first tool call or resource
+// The agent's working folder determines its role. An interactive guide gets
+// discovery from the installed MCP catalog; its first tool call or resource
 // read starts or attaches to the project's server, hands over this shell's
-// model settings, and attaches the guide. A worker connects to the running
-// server with its registered credential before discovery, so that server
-// supplies the protocol and catalog as well as handling calls.
+// model settings, and attaches the guide. A worker or Highbay-managed guide
+// connects to the running server with its registered credential before
+// discovery, so that server supplies the protocol and catalog as well as
+// handling calls.
 package main
 
 import (
@@ -24,7 +25,6 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -40,9 +40,6 @@ import (
 	genmcp "github.com/goadesign/highbay/gen/mcp_highbay"
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
-	"github.com/goadesign/highbay/internal/modelsettings"
-	"github.com/goadesign/highbay/internal/project"
-	"github.com/goadesign/highbay/internal/testwriter"
 )
 
 type (
@@ -52,8 +49,14 @@ type (
 	stdioSession struct {
 		// role is derived from the working folder.
 		role controlplane.CallerKind
-		// guideDiscovery answers discovery for a guide before it binds.
+		// guideDiscovery answers discovery for an interactive guide before it binds.
 		guideDiscovery http.Handler
+		// checkManagedGuide reports on demand whether this session's terminal
+		// matches the running project's persisted managed guide terminal.
+		checkManagedGuide func(ctx context.Context) bool
+		// bindManaged connects a registered Highbay-managed guide directly to
+		// the running server across on-disk binary upgrades.
+		bindManaged func(ctx context.Context) (*stdioRelay, error)
 		// bind returns a relay to the project server for role, given the MCP
 		// client name the agent reported in initialize ("" when unknown).
 		bind func(ctx context.Context, client string) (*stdioRelay, error)
@@ -61,10 +64,13 @@ type (
 		// and one guide attachment. Offline guide discovery and requests
 		// that already have a relay proceed independently.
 		binding sync.Mutex
-		// mu guards client and relay.
+		// mu guards client, managed, and relay.
 		mu sync.Mutex
 		// client is the coding-agent client named by initialize's clientInfo.
 		client string
+		// managed remembers that this session bound as a managed guide so a
+		// reconnect after 401 or ECONNREFUSED stays on bindManaged.
+		managed bool
 		// relay is the bound server connection, nil until the first bind.
 		relay *stdioRelay
 	}
@@ -169,9 +175,17 @@ func runStdio(args []string, in io.Reader, out, diagnostics io.Writer, runtime p
 }
 
 // newStdioSession derives the agent's role from the physical folder cwd and
-// prepares its binding and, for a guide, offline discovery without creating
-// any project state.
+// prepares its binding and, for an interactive guide, offline discovery without
+// creating any project state.
 func newStdioSession(runtime projectRuntime, cwd, terminal string, diagnostics io.Writer) (*stdioSession, error) {
+	return newStdioSessionWithLineage(runtime, cwd, terminal, diagnostics, defaultStdioLineageInspector())
+}
+
+// newStdioSessionWithLineage prepares a stdioSession using lineage to validate
+// whether an inherited HC_TERMINAL_ID belongs to a Highbay-managed guide terminal.
+func newStdioSessionWithLineage(
+	runtime projectRuntime, cwd, terminal string, diagnostics io.Writer, lineage stdioLineageInspector,
+) (*stdioSession, error) {
 	physical, err := abspath.Eval(cwd)
 	if err != nil {
 		return nil, fmt.Errorf("resolve the working folder: %w", err)
@@ -180,8 +194,19 @@ func newStdioSession(runtime projectRuntime, cwd, terminal string, diagnostics i
 	session := &stdioSession{role: role}
 	if role == controlplane.CallerGuide {
 		session.guideDiscovery = newStdioGuideDiscovery()
+		if terminal != "" {
+			session.checkManagedGuide = func(ctx context.Context) bool {
+				if !managedGuideRegistered(ctx, runtime, physical, terminal) {
+					return false
+				}
+				return lineage.effectiveTerminal(ctx, terminal) != ""
+			}
+			session.bindManaged = func(ctx context.Context) (*stdioRelay, error) {
+				return bindStdioManagedGuide(ctx, runtime, physical, terminal)
+			}
+		}
 		session.bind = func(ctx context.Context, client string) (*stdioRelay, error) {
-			return bindStdioGuide(ctx, runtime, physical, terminal, client, diagnostics)
+			return bindStdioGuideWithLineage(ctx, runtime, physical, terminal, client, diagnostics, lineage)
 		}
 	} else {
 		session.bind = func(ctx context.Context, _ string) (*stdioRelay, error) {
@@ -189,31 +214,6 @@ func newStdioSession(runtime projectRuntime, cwd, terminal string, diagnostics i
 		}
 	}
 	return session, nil
-}
-
-// stdioWorkerRole reports the worker role whose working copy holds the
-// physical folder dir, and that copy's folder name: the innermost
-// .highbay-build (or .highbay-build-1..4) component makes a builder,
-// .highbay-tests a test writer, and .highbay-skeptic a read-only skeptic.
-// Any other folder is a guide's. A worker never becomes a guide, even when no
-// project owns its copy.
-func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
-	parts := strings.Split(filepath.ToSlash(dir), "/")
-	for i := len(parts) - 1; i >= 0; i-- {
-		switch {
-		case controlplane.IsLegacyCleanupFolder(parts[i]):
-			return controlplane.CallerLegacyCleanup, parts[i]
-		case controlplane.IsTestRepairFolder(parts[i]):
-			return controlplane.CallerTestRepair, parts[i]
-		case testwriter.IsBuilderFolder(parts[i]):
-			return controlplane.CallerBuilder, parts[i]
-		case parts[i] == testwriter.TestsRole.Folder:
-			return controlplane.CallerTestWriter, parts[i]
-		case parts[i] == project.SkepticFolder:
-			return controlplane.CallerSkeptic, parts[i]
-		}
-	}
-	return controlplane.CallerGuide, ""
 }
 
 // newStdioGuideDiscovery mounts the generated catalog for guides before they
@@ -249,156 +249,12 @@ func newStdioGuideDiscovery() http.Handler {
 	return mux
 }
 
-// bindStdioGuide starts or attaches to the project server of the physical
-// folder dir (the nearest project at or above it, else a new one for dir),
-// hands it this process's model provider settings, attaches the agent as the
-// project's guide (labeling its herdr-core terminal when it runs in one) and
-// returns a relay with the guide's credential.
-func bindStdioGuide(
-	ctx context.Context, runtime projectRuntime, dir, terminal, client string, diagnostics io.Writer,
-) (*stdioRelay, error) {
-	if err := runtime.preflight(false); err != nil {
-		return nil, err
-	}
-	state, err := runtime.admitAndDiscover(ctx, dir)
-	if err != nil {
-		return nil, err
-	}
-	management, created, err := runtime.attachProject(ctx, state, nil)
-	if created {
-		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := handOverModelSettings(ctx, state, modelsettings.Select(os.Environ()), diagnostics); err != nil {
-		return nil, err
-	}
-	payload := buildAttachGuidePayload(ctx, terminal, client)
-	attached, err := management.AttachGuide(ctx, payload)
-	if err != nil {
-		return nil, fmt.Errorf("attach this agent as the project's guide: %w", err)
-	}
-	credential, err := state.AgentCredential(attached.Handle)
-	if err != nil {
-		return nil, fmt.Errorf("read the guide's credential: %w", err)
-	}
-	return newStdioRelay(state, credential), nil
-}
-
-// bindStdioWorker finds the project whose working copy named folder holds
-// dir and returns a relay with the registered agent's credential. Builders
-// and testers can also connect from an ancestor of their registered folder
-// inside the same worktree if it leads to exactly one registration for their role.
-// The worker uses the running project's protocol and catalog, which can
-// come from a different build. A stopped server or a missing registration
-// is an error the agent reports to the user.
-func bindStdioWorker(
-	ctx context.Context, runtime projectRuntime, dir string, role controlplane.CallerKind, folder string,
-) (*stdioRelay, error) {
-	noProject := fmt.Errorf("this %s folder belongs to no Highbay project; work only in the folder your assignment names", folder)
-	root, err := runtime.operatorRootCandidate(dir)
-	if err != nil {
-		return nil, err
-	}
-	if err := validateOperatorPrivateDir(root); errors.Is(err, os.ErrNotExist) {
-		return nil, noProject
-	} else if err != nil {
-		return nil, fmt.Errorf("read operator storage root %s: %w", root, err)
-	}
-	state, err := project.Discover(root, dir)
-	if err != nil {
-		return nil, err
-	}
-	if state.Record.ID == "" {
-		return nil, noProject
-	}
-	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
-	if err != nil {
-		return nil, err
-	}
-	if !inUse {
-		return nil, errStdioServerStopped
-	}
-	if _, err := confirmProject(ctx, state, projectClient(state)); err != nil {
-		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
-	}
-	var registered, matching []string
-	for handle, agent := range state.Record.Agents {
-		if agent.Role != string(role) {
-			continue
-		}
-		registered = append(registered, handle)
-		within, err := stdioWithin(agent.Folder, dir)
-		if err != nil {
-			return nil, err
-		}
-		if within {
-			matching = append(matching, handle)
-		}
-	}
-	if len(matching) == 0 && len(registered) > 0 &&
-		(role == controlplane.CallerBuilder || role == controlplane.CallerTestWriter) {
-		worktreeRoot := filepath.Join(state.Record.Directory, folder)
-		inWorktree, err := stdioWithin(worktreeRoot, dir)
-		if err != nil {
-			return nil, err
-		}
-		if !inWorktree {
-			return nil, noProject
-		}
-		for _, handle := range registered {
-			within, err := stdioWithin(dir, state.Record.Agents[handle].Folder)
-			if err != nil {
-				return nil, err
-			}
-			if within {
-				matching = append(matching, handle)
-			}
-		}
-	}
-	switch {
-	case len(registered) == 0:
-		return nil, fmt.Errorf("this project has no registered %s; ask the user to start the build's agents from the views page", role)
-	case len(matching) != 1:
-		return nil, fmt.Errorf("this folder is not the working folder of this project's %s; work only in the folder your assignment names", role)
-	}
-	handle := matching[0]
-	credential, err := state.AgentCredential(handle)
-	if errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("the project's %s has no credential yet; ask the user to start the build's agents from the views page", role)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("read the %s credential: %w", role, err)
-	}
-	return newStdioRelay(state, credential), nil
-}
-
-// stdioWithin reports whether dir is in root's physical subtree; a missing
-// root holds nothing.
-func stdioWithin(root, dir string) (bool, error) {
-	within, err := abspath.Within(root, dir)
-	if errors.Is(err, os.ErrNotExist) {
-		return false, nil
-	}
-	return within, err
-}
-
-// newStdioRelay connects to state's server as the agent holding credential,
-// with the management transport's proxy and redirect refusal but no overall
-// timeout: the request's context ends it.
-func newStdioRelay(state *project.State, credential string) *stdioRelay {
-	client := projectHTTPClient()
-	client.Timeout = 0
-	return &stdioRelay{endpoint: state.Origin() + "/mcp", credential: credential, http: client}
-}
-
-// dispatch answers one JSON-RPC request. A worker binds before its first
-// request. A guide binds on its first call or resource read and uses the
-// offline catalog until then. A bound session relays every request. If the
-// server rejects the credential or refuses the connection, the session
-// binds again and sends the request once more. It reports other failures
-// to avoid repeating an operation that may already have run.
+// dispatch answers one JSON-RPC request. A worker or Highbay-managed guide
+// binds before its first request. An interactive guide binds on its first call
+// or resource read and uses the offline catalog until then. A bound session
+// relays every request. If the server rejects the credential or refuses the
+// connection, the session binds again and sends the request once more. It
+// reports other failures to avoid repeating an operation that may already have run.
 func (s *stdioSession) dispatch(
 	ctx context.Context, payload []byte, raw *jsonrpc.RawRequest, notify func([]byte),
 ) ([]byte, error) {
@@ -409,14 +265,19 @@ func (s *stdioSession) dispatch(
 	if method == "initialize" {
 		s.recordClient(raw.Params)
 	}
-	relay := s.currentRelay()
-	if s.role == controlplane.CallerGuide && relay == nil && method != "tools/call" && method != "resources/read" {
-		return serveStdioDiscovery(ctx, s.guideDiscovery, payload, raw)
+	relay, wasManaged := s.relayAndManaged()
+	managed := wasManaged
+	if relay == nil && s.guideDiscovery != nil {
+		if managed || (s.checkManagedGuide != nil && s.checkManagedGuide(ctx)) {
+			managed = true
+		} else if method != "tools/call" && method != "resources/read" {
+			return serveStdioDiscovery(ctx, s.guideDiscovery, payload, raw)
+		}
 	}
 	for attempt := 0; ; attempt++ {
 		if relay == nil {
 			var err error
-			if relay, err = s.bindRelay(ctx); err != nil {
+			if relay, err = s.bindRelay(ctx, managed); err != nil {
 				return stdioErrorResponse(raw, err), nil
 			}
 		}
@@ -467,25 +328,42 @@ func (s *stdioSession) currentRelay() *stdioRelay {
 	return s.relay
 }
 
+// relayAndManaged returns the bound relay and whether this session has already
+// bound as a managed guide.
+func (s *stdioSession) relayAndManaged() (*stdioRelay, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.relay, s.managed
+}
+
 // bindRelay binds the session once at a time: concurrent first calls share
 // one start and one guide attachment.
-func (s *stdioSession) bindRelay(ctx context.Context) (*stdioRelay, error) {
+func (s *stdioSession) bindRelay(ctx context.Context, managed bool) (*stdioRelay, error) {
 	s.binding.Lock()
 	defer s.binding.Unlock()
 	s.mu.Lock()
-	relay, client := s.relay, s.client
+	relay, client, wasManaged := s.relay, s.client, s.managed
 	s.mu.Unlock()
 	if relay != nil {
 		return relay, nil
 	}
 	bindCtx, cancel := context.WithTimeout(ctx, stdioBindTimeout)
 	defer cancel()
-	relay, err := s.bind(bindCtx, client)
+	useManaged := (managed || wasManaged) && s.bindManaged != nil
+	var err error
+	if useManaged {
+		relay, err = s.bindManaged(bindCtx)
+	} else {
+		relay, err = s.bind(bindCtx, client)
+	}
 	if err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	s.relay = relay
+	if useManaged {
+		s.managed = true
+	}
 	s.mu.Unlock()
 	return relay, nil
 }

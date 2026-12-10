@@ -545,7 +545,7 @@ func (s *Server) startableRole(
 // server restart.
 func (s *Server) startRole(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
-) error {
+) (err error) {
 	if role.Role == "skeptic" {
 		if err := ensurePrivateSkepticFolder(role.Folder); err != nil {
 			return userTeamError(stateUnavailable(ctx, "skeptic_folder", err))
@@ -573,8 +573,19 @@ func (s *Server) startRole(
 	if choice.Thinking != nil {
 		labels[labelLaunchEffort] = *choice.Thinking
 	}
+	if role.Role == "guide" {
+		guideLock, lockErr := s.state.LockGuideLaunch(ctx)
+		if lockErr != nil {
+			return userTeamError(stateUnavailable(ctx, "register_guide", lockErr))
+		}
+		defer func() {
+			if closeErr := guideLock.Close(); closeErr != nil && err == nil {
+				err = userTeamError(stateUnavailable(ctx, "register_guide", closeErr))
+			}
+		}()
+	}
 	s.team.observed.clearWorkerActivity(role)
-	_, err = client.Run(ctx, hc.RunRequest{
+	created, err := client.Run(ctx, hc.RunRequest{
 		Argv:          argv,
 		Cwd:           role.Folder,
 		Env:           s.team.dependencies.AgentEnv,
@@ -589,6 +600,16 @@ func (s *Server) startRole(
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
 	if role.Role == "guide" {
+		if created.Address != "" {
+			if _, regErr := s.registerAgent(role.Handle, agentRecord{
+				Role: role.Role, Folder: role.Folder, Terminal: created.Address,
+			}); regErr != nil {
+				if removeErr := s.removeTerminal(ctx, client, created); removeErr != nil {
+					regErr = errors.Join(regErr, removeErr)
+				}
+				return userTeamError(stateUnavailable(ctx, "register_guide", regErr))
+			}
+		}
 		s.team.observed.guideBegan(choice.Client)
 	}
 	return nil
@@ -716,8 +737,60 @@ func (s *Server) removeManagedWorkerTerminals(
 		}
 		removed++
 	}
-	if role.Role == "guide" && removed > 0 {
-		s.team.observed.guideEnded(s.now())
+	if role.Role == "guide" {
+		if err := s.clearManagedGuideTerminal(""); err != nil {
+			return err
+		}
+		if removed > 0 {
+			s.team.observed.guideEnded(s.now())
+		}
+	}
+	return nil
+}
+
+// persistedManagedGuideTerminal returns the currently persisted managed guide
+// terminal address from s.state.Record, or "" when none is recorded.
+func (s *Server) persistedManagedGuideTerminal() string {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	for _, agent := range s.state.Record.Agents {
+		if agent.Role == "guide" && agent.Terminal != "" {
+			return agent.Terminal
+		}
+	}
+	return ""
+}
+
+// clearManagedGuideTerminal clears the persisted managed guide terminal from
+// s.state.Record and project.json (matching terminal, or any guide terminal
+// when terminal == ""). It writes nothing when no matching terminal is saved.
+func (s *Server) clearManagedGuideTerminal(terminal string) error {
+	s.state.mu.Lock()
+	defer s.state.mu.Unlock()
+	var (
+		changed  bool
+		previous = make(map[string]agentRecord)
+	)
+	for handle, agent := range s.state.Record.Agents {
+		if agent.Role != "guide" || agent.Terminal == "" {
+			continue
+		}
+		if terminal != "" && agent.Terminal != terminal {
+			continue
+		}
+		previous[handle] = agent
+		agent.Terminal = ""
+		s.state.Record.Agents[handle] = agent
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	if err := s.state.save(); err != nil {
+		for handle, agent := range previous {
+			s.state.Record.Agents[handle] = agent
+		}
+		return s.recordWriteFailure(err)
 	}
 	return nil
 }

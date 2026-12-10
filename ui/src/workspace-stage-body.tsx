@@ -240,8 +240,16 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         workspace={workspace}
         activeBuild={heading === undefined ? undefined : { title: buildTitle, address: buildAddress, progress: heading }}
         disconnected={disconnected}
+        disabled={disabled}
+        serviceTitles={serviceTitles}
+        singleServiceKey={singleServiceKey}
+        restartingHandle={agentsState.restartingHandle}
+        restartErrorHandle={agentsState.restartErrorHandle}
+        restartErrorMessage={agentsState.restartErrorMessage}
         onNavigate={onNavigate}
         onOpenAgent={agents.openTerminal}
+        onFocusAgent={(role) => agents.focusAgentInChannel(role, undefined, team.recent_messages)}
+        onRestartAgent={(role) => void agents.restartTerminal(role)}
         onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
         onRetry={onRefresh}
       />

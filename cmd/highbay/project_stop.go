@@ -170,8 +170,11 @@ func stopProjectAgents(
 ) (ended []hc.Terminal, err error) {
 	idle, err := controlplane.WithIdleCardStore(state.CardsDir(), func() (err error) {
 		client, err := dial(ctx)
-		if err != nil || client == nil {
+		if err != nil {
 			return err
+		}
+		if client == nil {
+			return state.ClearManagedGuideTerminal("")
 		}
 		defer func() { err = errors.Join(err, client.Close()) }()
 		listCtx, cancel := context.WithTimeout(ctx, companionProbeTimeout)
@@ -191,8 +194,13 @@ func stopProjectAgents(
 			if err != nil {
 				return err
 			}
+			if term.Labels["highbay.role"] == "guide" {
+				if clearErr := state.ClearManagedGuideTerminal(term.Address); clearErr != nil {
+					return clearErr
+				}
+			}
 		}
-		return nil
+		return state.ClearManagedGuideTerminal("")
 	})
 	if err != nil {
 		return ended, err

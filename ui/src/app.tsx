@@ -3,12 +3,12 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { agreementKey, buildBarStatus, buildHeading } from "./features/build/build-model";
+import { agreementKey, buildBarStatus, buildHeading, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import { Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
-import { activeCrewFaces, roleNeedsUserInput } from "./domain/roles";
+import { activeCrewFaces, roleNeedsRecovery } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -364,6 +364,7 @@ export function bootstrapViewsPage() {
     }
     if (controller.signal.aborted) return false;
     workspace = latest;
+    agents.reconcileRoles(latest.team.roles);
     reconnecting = false;
     readError = null;
     documentDrafts.resume();
@@ -755,7 +756,9 @@ export function bootstrapViewsPage() {
     const disconnected = sessionStatus === "ended" || reconnecting;
     const unansweredYouMatch = agents.unansweredForYouWithContext(team, waiting);
     const unansweredYouMessage = unansweredYouMatch?.message;
-    const hasBlockedRole = !disconnected && team.roles.some(roleNeedsUserInput);
+    const settledWorkers = showBuild ? settledBuildWorkerHandles(targetProgress, buildDetails, team.roles) : undefined;
+    const hasBlockedRole = !disconnected && team.roles.some((role) =>
+      !(role.state === "error" && settledWorkers?.has(role.handle)) && roleNeedsRecovery(role));
     const workMode = stageWorkCardMode({
       address, stage, openBuild, showBuild, waiting, readyProposals: workspace.ready_proposals, changeID: current ?? openBuild?.change_id,
     });
@@ -820,7 +823,8 @@ export function bootstrapViewsPage() {
           <WorkspaceStageBanner
             address={address} stage={stage} team={team} waiting={waiting}
             readyProposals={workspace.ready_proposals} changeID={current ?? openBuild?.change_id}
-            openBuild={openBuild} showBuild={showBuild} disconnected={disconnected}
+            openBuild={openBuild} showBuild={showBuild} settledWorkerHandles={settledWorkers}
+            disconnected={disconnected} disabled={disabled}
             agents={agents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           />
         }>

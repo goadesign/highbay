@@ -4,7 +4,7 @@
 // liveness; unmanaged or offline sessions stay motionless without fake progress.
 import React, { useEffect, useState } from "react";
 import {
-  formatElapsedDuration, formatRelativeTime, formatSenderName, roleMatchesChangeScope, roleNeedsUserInput,
+  formatElapsedDuration, formatRelativeTime, formatSenderName, roleMatchesChangeScope, roleNeedsRecovery,
 } from "../domain/roles";
 export { roleMatchesChangeScope };
 import type { ProgressStep, TeamMessage, TeamRoleState } from "../types";
@@ -293,15 +293,20 @@ export function AgentWorkCard({
 export interface StageLiveRegionProps {
   stage: "project" | "discover" | "design" | "build" | "validate";
   roles: readonly TeamRoleState[];
+  settledWorkerHandles?: ReadonlySet<string>;
   changeID?: string;
   changeIDs?: ReadonlySet<string>;
   offline?: boolean;
+  disabled?: boolean;
   showWorkCard?: boolean;
   compactWorkCard?: boolean;
   attentionMessage?: TeamMessage;
   attentionQuotedParent?: TeamMessage;
   sendingReply?: boolean;
   replyError?: string | null;
+  restartingHandle?: string | null;
+  restartErrorHandle?: string | null;
+  restartErrorMessage?: string | null;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onQuickReply?: (message: TeamMessage, text: string) => Promise<boolean>;
@@ -311,6 +316,7 @@ export interface StageLiveRegionProps {
   onDismissMessage: (messageID: string) => void;
   onFocusAgent: (role: TeamRoleState, messageID?: string) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
+  onRestartRole?: (role: TeamRoleState) => void;
 }
 
 const STAGE_WORK_ROLES: Readonly<Record<StageLiveRegionProps["stage"], readonly TeamRoleState["role"][]>> = {
@@ -327,15 +333,20 @@ const STAGE_WORK_ROLES: Readonly<Record<StageLiveRegionProps["stage"], readonly 
 export function StageLiveRegion({
   stage,
   roles,
+  settledWorkerHandles,
   changeID,
   changeIDs,
   offline = false,
+  disabled = false,
   showWorkCard = true,
   compactWorkCard = false,
   attentionMessage,
   attentionQuotedParent,
   sendingReply = false,
   replyError = null,
+  restartingHandle = null,
+  restartErrorHandle = null,
+  restartErrorMessage = null,
   serviceTitles,
   singleServiceKey,
   onQuickReply,
@@ -345,10 +356,12 @@ export function StageLiveRegion({
   onDismissMessage,
   onFocusAgent,
   onOpenTerminal,
+  onRestartRole,
 }: StageLiveRegionProps) {
   const allowed = STAGE_WORK_ROLES[stage];
   const stageRoles = roles.filter((role) => allowed.includes(role.role));
-  const hasBlocked = !offline && roles.some(roleNeedsUserInput);
+  const hasBlocked = !offline && roles.some((role) =>
+    !(role.state === "error" && settledWorkerHandles?.has(role.handle)) && roleNeedsRecovery(role));
   const hasWork = showWorkCard && activeStageWorkRoles(stageRoles, changeID, changeIDs).length > 0;
   if (!hasBlocked && attentionMessage === undefined && !hasWork) return null;
 
@@ -356,11 +369,17 @@ export function StageLiveRegion({
     <div className="stage-live-region">
       <StageAttentionBanner
         roles={roles}
+        settledWorkerHandles={settledWorkerHandles}
         offline={offline}
+        disabled={disabled}
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
+        restartingHandle={restartingHandle}
+        restartErrorHandle={restartErrorHandle}
+        restartErrorMessage={restartErrorMessage}
         onOpenTerminal={onOpenTerminal}
         onFocusAgent={(role) => onFocusAgent(role)}
+        onRestartRole={onRestartRole}
       />
       {attentionMessage === undefined ? null : (
         <AgentMessageCallout

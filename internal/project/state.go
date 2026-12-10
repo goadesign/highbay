@@ -19,6 +19,7 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode"
 
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -65,6 +66,7 @@ type (
 		Role       string `json:"role"`
 		Folder     string `json:"folder"`
 		ServiceKey string `json:"service_key,omitempty"`
+		Terminal   string `json:"terminal,omitempty"`
 	}
 	// Lock serializes CLI starts until an answering server owns the existing store lock.
 	Lock struct {
@@ -295,6 +297,94 @@ func (s *State) StartLock(ctx context.Context) (*Lock, error) {
 // Close releases a start lock after the server has answered or the attempt has failed.
 func (l *Lock) Close() error {
 	return errors.Join(syscall.Flock(int(l.file.Fd()), syscall.LOCK_UN), l.file.Close())
+}
+
+// LockGuideLaunch serializes a managed guide's terminal launch and terminal-ID
+// persistence against early-starting `highbay stdio` children in the same project.
+func (s *State) LockGuideLaunch(ctx context.Context) (*Lock, error) {
+	if err := privateDirectory(s.Dir); err != nil {
+		return nil, stateFolderError(s.Dir, err)
+	}
+	path := filepath.Join(s.Dir, "guide-launch.lock")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return nil, stateFolderError(s.Dir, err)
+	}
+	for {
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
+			return &Lock{file: f}, nil
+		} else if !errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, errors.Join(err, f.Close())
+		}
+		select {
+		case <-ctx.Done():
+			return nil, errors.Join(ctx.Err(), f.Close())
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+}
+
+// WaitForGuideLaunch waits until any in-flight managed guide launch finishes
+// persisting its terminal address in project.json. It never creates files.
+func (s *State) WaitForGuideLaunch(ctx context.Context) (err error) {
+	path := filepath.Join(s.Dir, "guide-launch.lock")
+	f, openErr := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	if errors.Is(openErr, os.ErrNotExist) {
+		return nil
+	}
+	if openErr != nil {
+		return openErr
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	for {
+		if lockErr := syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB); lockErr == nil {
+			return syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+		} else if !errors.Is(lockErr, syscall.EWOULDBLOCK) {
+			return lockErr
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+}
+
+// ClearManagedGuideTerminal clears the persisted managed guide terminal in
+// project.json (matching terminal, or any guide terminal when terminal == "").
+// It reloads project.json before writing so CLI stop/down/upgrade paths never
+// clobber fields saved by the server before shutdown.
+func (s *State) ClearManagedGuideTerminal(terminal string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := filepath.Join(s.Dir, "project.json")
+	var disk Record
+	if err := readJSON(path, &disk); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	changed := false
+	for handle, agent := range disk.Agents {
+		if agent.Role != "guide" || agent.Terminal == "" {
+			continue
+		}
+		if terminal != "" && agent.Terminal != terminal {
+			continue
+		}
+		agent.Terminal = ""
+		disk.Agents[handle] = agent
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	if err := writeJSON(path, disk); err != nil {
+		return err
+	}
+	s.Record = disk
+	return nil
 }
 
 // Initialize creates the owner and fixed port once under StartLock.
@@ -824,7 +914,23 @@ func validateAgent(actor string, agent agentRecord) error {
 	if agent.ServiceKey != "" && (agent.Role != "builder" || !validTeamName(agent.ServiceKey)) {
 		return errors.New("agent service_key is valid only for builder workers")
 	}
+	if agent.Terminal != "" && (agent.Role != "guide" || !validTerminalAddress(agent.Terminal)) {
+		return errors.New("agent terminal is valid only for a managed guide")
+	}
 	return nil
+}
+
+// validTerminalAddress checks a persisted herdr-core terminal identifier.
+func validTerminalAddress(terminal string) bool {
+	if terminal == "" || len(terminal) > 256 {
+		return false
+	}
+	for _, r := range terminal {
+		if unicode.IsControl(r) || unicode.IsSpace(r) {
+			return false
+		}
+	}
+	return true
 }
 
 // validAgentRole recognizes the coding roles that Highbay registers.

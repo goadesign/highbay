@@ -189,8 +189,46 @@ func (s *Server) subscribeTerminals(ctx context.Context, project string, changed
 	}
 	return client.SubscribeEvents(ctx, map[string]string{labelProject: project}, func(update hc.StreamUpdate) {
 		s.team.observed.applyTerminals(update, project)
+		s.reconcileObservedGuideTerminal(ctx, update, project)
 		signalChange(changed)
 	})
+}
+
+// reconcileObservedGuideTerminal clears a persisted managed guide terminal when
+// herdr-core reports that terminal finished, removed, lost, relabeled away from
+// managed guide, or absent/non-live on a fresh snapshot while no team operation
+// is mid-flight.
+func (s *Server) reconcileObservedGuideTerminal(ctx context.Context, update hc.StreamUpdate, project string) {
+	switch update := update.(type) {
+	case hc.Event:
+		switch change := update.Change.(type) {
+		case hc.Finished, hc.Removed, hc.Lost:
+			if err := s.clearManagedGuideTerminal(update.Terminal); err != nil {
+				teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
+			}
+		case hc.LabelsChanged:
+			if change.Labels[labelProject] != project || change.Labels[labelRole] != "guide" || change.Labels[labelManaged] != "true" {
+				if err := s.clearManagedGuideTerminal(update.Terminal); err != nil {
+					teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
+				}
+			}
+		}
+	case hc.Snapshot, hc.Missed:
+		persisted := s.persistedManagedGuideTerminal()
+		if persisted == "" || s.team.observed.hasLiveManagedGuideTerminal(persisted, project) {
+			return
+		}
+		if !s.team.TryLock() {
+			return
+		}
+		defer s.team.Unlock()
+		persisted = s.persistedManagedGuideTerminal()
+		if persisted != "" && !s.team.observed.hasLiveManagedGuideTerminal(persisted, project) {
+			if err := s.clearManagedGuideTerminal(persisted); err != nil {
+				teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
+			}
+		}
+	}
 }
 
 // followChorus reads the project's swarm from Chorus, waiting for each

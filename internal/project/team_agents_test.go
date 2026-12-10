@@ -496,6 +496,111 @@ func TestAttachGuide(t *testing.T) {
 	})
 }
 
+func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
+	server, fakes := teamServer(t)
+	fixtureAssignments(server, false)
+	record, _ := server.currentTeam()
+	handle := teamName("guide", record.ID)
+
+	// Starting a managed guide persists its herdr-core terminal address on disk.
+	_, err := server.StartAgents(userContext(server.state), map[string]*genhighbay.RoleAgentChoice{
+		"guide": {Client: "claude", Program: "/bin/claude"},
+	})
+	require.NoError(t, err)
+	require.Len(t, fakes.core.runs, 1)
+	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t1"}, server.state.Record.Agents[handle])
+
+	reopened, err := Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, "t1", reopened.Record.Agents[handle].Terminal)
+
+	// Restarting the managed guide updates the persisted terminal to the new address.
+	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t2"}, server.state.Record.Agents[handle])
+
+	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, "t2", reopened.Record.Agents[handle].Terminal)
+
+	// A managed guide self-attaching inside its own managed terminal preserves
+	// its persisted Terminal instead of wiping it.
+	managedID := "t2"
+	_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{HcTerminalID: &managedID})
+	require.NoError(t, err)
+	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t2"}, server.state.Record.Agents[handle])
+	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Equal(t, "t2", reopened.Record.Agents[handle].Terminal)
+
+	// Attaching an interactive guide clears the managed guide terminal on disk.
+	_, err = server.AttachGuide(teamContext(server.state), &genproject.AttachGuidePayload{})
+	require.NoError(t, err)
+	assert.Equal(t, agentRecord{Role: "guide", Folder: record.Directory}, server.state.Record.Agents[handle])
+
+	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Empty(t, reopened.Record.Agents[handle].Terminal)
+
+	// A failed RestartRole clears the retired managed guide terminal so stale
+	// addresses cannot survive after removeManagedWorkerTerminals removes it.
+	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	assert.Equal(t, "t3", server.state.Record.Agents[handle].Terminal)
+	fakes.core.mu.Lock()
+	fakes.core.runErr = errors.New("launch refused")
+	fakes.core.mu.Unlock()
+	require.Error(t, server.RestartRole(userContext(server.state), "guide", nil))
+	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
+	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Empty(t, reopened.Record.Agents[handle].Terminal)
+	fakes.core.mu.Lock()
+	fakes.core.runErr = nil
+	fakes.core.mu.Unlock()
+
+	// Terminal stream reconciliation clears the persisted guide terminal on
+	// Finished, LabelsChanged (removing managed label), and Snapshot (absent).
+	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	assert.Equal(t, "t4", server.state.Record.Agents[handle].Terminal)
+	server.reconcileObservedGuideTerminal(t.Context(), hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
+	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
+
+	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	assert.Equal(t, "t5", server.state.Record.Agents[handle].Terminal)
+	server.reconcileObservedGuideTerminal(t.Context(), hc.Event{
+		Terminal: "t5",
+		Change:   hc.LabelsChanged{Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}},
+	}, record.ID)
+	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
+
+	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	assert.Equal(t, "t6", server.state.Record.Agents[handle].Terminal)
+	server.team.observed.applyTerminals(hc.Snapshot{Terminals: nil}, record.ID)
+	server.reconcileObservedGuideTerminal(t.Context(), hc.Snapshot{Terminals: nil}, record.ID)
+	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
+
+	// ClearManagedGuideTerminal reloads project.json before writing so CLI stop
+	// paths never clobber fields saved by the server after Discover.
+	stale, err := Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	require.NoError(t, server.RestartRole(userContext(server.state), "guide", &genhighbay.RoleAgentChoice{
+		Client: "codex", Program: "/bin/codex",
+	}))
+	assert.Equal(t, "t7", server.state.Record.Agents[handle].Terminal)
+	require.NoError(t, stale.ClearManagedGuideTerminal("t7"))
+	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	assert.Empty(t, reopened.Record.Agents[handle].Terminal)
+	assert.Equal(t, server.state.Record.SavedChoices, reopened.Record.SavedChoices,
+		"ClearManagedGuideTerminal must preserve fields saved after Discover")
+
+	// validateAgent rejects Terminal on non-guide roles and invalid terminal identifiers.
+	assert.NoError(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t-12"}))
+	assert.Error(t, validateAgent("builder-1", agentRecord{Role: "builder", Folder: record.Directory, Terminal: "t-12"}))
+	assert.Error(t, validateAgent("skeptic-1", agentRecord{Role: "skeptic", Folder: record.Directory, Terminal: "t-12"}))
+	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "bad term"}))
+	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "bad\nterm"}))
+}
+
 // TestEnsureSkepticAndDistinctFamilySelection verifies that EnsureSkeptic
 // registers the read-only skeptic in the project folder, prefers a distinct
 // client family from the saved guide choice (falling back to the sole installed

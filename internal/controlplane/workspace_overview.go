@@ -120,7 +120,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		case "question":
 			summary = "Question for you"
 		default:
-			if role.State != "error" {
+			if !roleOwesErrorRecovery(role) {
 				continue
 			}
 			kind, summary = "error", "Agent session failed"
@@ -140,6 +140,21 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		overview.ChannelHistoryIncomplete = new(true)
 	}
 	return overview
+}
+
+// roleOwesErrorRecovery reports whether an errored role still owns active work
+// and therefore needs user recovery. Settled assignment-bearing workers
+// (builder, test_writer, skeptic with assignment=="no_work") do not owe recovery.
+func roleOwesErrorRecovery(role *genhighbay.TeamRoleState) bool {
+	if role.State != "error" {
+		return false
+	}
+	switch role.Role {
+	case "builder", "test_writer", "skeptic":
+		return role.Assignment != "no_work"
+	default:
+		return true
+	}
 }
 
 // projectMergedChanges projects exact landed agreements in change-list order.

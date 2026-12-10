@@ -1,5 +1,7 @@
 // Build presentation reads one accepted target and the checks recorded for it.
-import { ROLE_TITLES, describeRoleAttention, roleMatchesChangeScope, roleNeedsUserInput } from "../../domain/roles";
+import {
+  ROLE_TITLES, describeRoleAttention, roleMatchesChangeScope, roleNeedsUserInput, roleOwesErrorRecovery,
+} from "../../domain/roles";
 import type {
   BuildAgreement, BuilderSliceProgress, BuildTargetProgress, BuildWorker, ChangeBuild, TeamRoleState,
   WorkspaceOpenBuild,
@@ -166,9 +168,65 @@ export function scopedBlockedRoleDetail(
   buildChangeIDs: ReadonlySet<string>,
 ): string | undefined {
   if (role === undefined || !roleMatchesChangeScope(role, undefined, buildChangeIDs)) return undefined;
-  if (role.state === "error") return "Stopped with error";
+  if (roleOwesErrorRecovery(role)) return "Stopped with error";
   if (roleNeedsUserInput(role)) return describeRoleAttention(role.attention);
   return undefined;
+}
+
+// settledBuildWorkerHandles returns Builder or Tester handles whose work on the
+// active build is already settled (every slice for that Builder is checked with
+// no conflicts/updates and no unassigned slices remain, or acceptance tests are
+// accepted/not_used). Keeps StageAttentionBanner and top-bar attention aligned
+// with BuildView even before an assignment refresh transitions to "no_work".
+export function settledBuildWorkerHandles(
+  target: BuildTargetProgress | undefined,
+  saved: ChangeBuild["build"] | null,
+  roles: readonly TeamRoleState[],
+): ReadonlySet<string> {
+  const settled = new Set<string>();
+  if (target === undefined || saved?.state !== "started" || saved.target_progress?.target.id !== target.target.id) {
+    return settled;
+  }
+  const slices = saved.slices ?? [];
+  const unresolvedHandles = new Set<string>();
+  const checkedHandles = new Set<string>();
+  let hasUnassignedUnchecked = false;
+  for (const slice of slices) {
+    const isChecked = slice.state === "checked" && slice.conflict_paths.length === 0 && slice.update_state === undefined;
+    const builder = builderRoleForSlice(roles, { id: slice.service_key, workerHandle: slice.worker_handle }, slices.length);
+    if (isChecked) {
+      if (builder !== undefined) checkedHandles.add(builder.handle);
+    } else if (builder !== undefined) {
+      unresolvedHandles.add(builder.handle);
+    } else {
+      hasUnassignedUnchecked = true;
+    }
+  }
+  if (!hasUnassignedUnchecked) {
+    for (const handle of checkedHandles) {
+      if (!unresolvedHandles.has(handle)) settled.add(handle);
+    }
+  }
+  if (saved.test_writer.tests.state === "accepted" || saved.test_writer.tests.state === "not_used") {
+    const buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id));
+    for (const role of roles) {
+      if (role.role === "test_writer" && roleMatchesChangeScope(role, undefined, buildChangeIDs)) {
+        settled.add(role.handle);
+      }
+    }
+  }
+  return settled;
+}
+
+// activeAutoVerifyFailure returns the persisted auto-verification start error
+// when the target is ready, unpaused, and has no running or current verification.
+export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined) {
+  if (target === undefined || target.paused || target.setup.progress.state !== "ready") return undefined;
+  const latestRun = target.latest_run;
+  if (latestRun?.state === "running" || latestRun?.inputs_current === true) {
+    return undefined;
+  }
+  return target.auto_verify_failure;
 }
 
 // buildBarStatus computes the top-bar build pill label and tone from the same
@@ -190,6 +248,9 @@ export function buildBarStatus(
   const building = !targetProgress.paused && targetProgress.setup.progress.state !== "stopped";
   if (!building || (latestRun?.state === "passed" && latestRun.inputs_current)) {
     return undefined;
+  }
+  if (activeAutoVerifyFailure(targetProgress) !== undefined) {
+    return { label: "Build needs attention", attention: true };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
   const currentDetails = saved?.state === "started" && saved.target_progress?.target.id === targetProgress.target.id
@@ -289,12 +350,17 @@ export function buildPipelineSteps(
     : open.checked_slices;
   const hasServiceAttention = slices.some((slice) => slice.state === "needs_changes" || slice.conflict_paths.length > 0);
   const allServicesChecked = totalSlices !== undefined && totalSlices > 0 && checkedSlices === totalSlices && !hasServiceAttention;
-  const blockedBuilderDetail = !allServicesChecked && !target.paused
-    ? workers?.services
-        ?.filter((row) => !row.checked)
+  const uncheckedRows = workers?.services?.filter((row) => !row.checked) ?? [];
+  const blockedBuilders = !allServicesChecked && !target.paused
+    ? uncheckedRows
         .map((row) => scopedBlockedRoleDetail(row.builder, buildChangeIDs))
-        .find((item) => item !== undefined)
-    : undefined;
+        .filter((item): item is string => item !== undefined)
+    : [];
+  const blockedBuilderDetail = blockedBuilders.length === 0
+    ? undefined
+    : blockedBuilders.length < uncheckedRows.length
+      ? (blockedBuilders.length === 1 ? "1 needs help" : `${blockedBuilders.length} need help`)
+      : blockedBuilders[0];
   const servicesStep: BuildPipelineStep = {
     key: "services",
     label: totalSlices === 1 ? "Service" : "Services",
@@ -343,8 +409,10 @@ export function buildPipelineSteps(
   const latestRun = target.latest_run;
   const verifyPassed = latestRun?.inputs_current === true && latestRun.state === "passed";
   const verifyRunning = latestRun?.state === "running";
-  const verifyAttention = latestRun?.inputs_current === true &&
+  const verifyRunAttention = latestRun?.inputs_current === true &&
     (latestRun.state === "failed" || latestRun.state === "not_completed");
+  const autoVerifyFailed = activeAutoVerifyFailure(target) !== undefined;
+  const verifyAttention = verifyRunAttention || autoVerifyFailed;
   steps.push({
     key: "verify",
     label: "Verify",
@@ -352,9 +420,11 @@ export function buildPipelineSteps(
       ? "Passed"
       : verifyRunning
         ? "Running"
-        : verifyAttention
+        : verifyRunAttention
           ? latestRun?.state === "failed" ? "Failed" : "Did not finish"
-          : "Waiting",
+          : autoVerifyFailed
+            ? "Could not start"
+            : "Waiting",
     status: verifyPassed
       ? "done"
       : verifyRunning
@@ -418,6 +488,7 @@ export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgre
     if (latestRun.state === "failed") return "Verification failed";
     if (latestRun.state === "not_completed") return "Verification did not finish";
   }
+  if (activeAutoVerifyFailure(target) !== undefined) return "Verification could not start";
   if (open.total_slices === undefined || open.checked_slices === undefined) return "Build in progress";
   if (open.total_slices === 1) return open.checked_slices === 1 ? "Service checked" : "Building the service";
   return `${open.checked_slices} of ${open.total_slices} services checked`;
