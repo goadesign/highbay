@@ -363,6 +363,35 @@ jobs:
             -run "$BROWSER_TESTS" ./internal/project </dev/null \
               | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
 
+  ux-scenarios:
+    name: Full / ux-scenarios (Linux)
+    runs-on: ubuntu-latest
+    # Runs the zero-LLM real-server Chromium UX scenario suite separately from
+    # Full / browser so each job stays well inside its time budget.
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+        id: go
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: ./.github/actions/go-cache
+        with:
+          go-version: ${{ steps.go.outputs.go-version }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 26.0.0
+      - name: Require the hosted browser
+        run: |
+          google-chrome --version </dev/null
+          echo "HIGHBAY_TEST_BROWSER=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Run the zero-LLM UX scenarios in Chromium
+        run: |
+          go test -race -count=1 -timeout 10m -json -tags browser \
+            -run '^TestUXScenariosInBrowser$' ./internal/project </dev/null \
+              | go run "$GITHUB_WORKSPACE/.github/scripts/testcheck/main.go"
+
   opt-in:
     name: Full / opt-in (Linux)
     if: github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'

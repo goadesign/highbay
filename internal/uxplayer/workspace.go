@@ -1,0 +1,258 @@
+// This file opens a real Highbay project with isolated fixture storage and
+// substitutes only the external agent, terminal, and execution dependencies.
+package uxplayer
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/client"
+	genprojecthttp "github.com/goadesign/highbay/gen/http/project/client"
+	genproject "github.com/goadesign/highbay/gen/project"
+	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/project"
+	"github.com/goadesign/highbay/internal/uxplayer/teamfixture"
+	"github.com/goadesign/highbay/verify/candidate"
+	goahttp "goa.design/goa/v3/http"
+)
+
+type (
+	// Config names the test-owned directories and executable used by one player.
+	Config struct {
+		// Root owns scratch projects and is outside their Git repositories.
+		Root string
+		// Source contains the checkout's Go modules used by the fixture.
+		Source string
+		// BuildCache is shared by this run's Go design evaluations.
+		BuildCache string
+		// Executable runs the fixture check and verification subprocesses.
+		Executable string
+	}
+
+	// workspace owns one scenario's HTTP server, project, and current script.
+	workspace struct {
+		dir         string
+		state       *project.State
+		project     *project.Server
+		plane       *controlplane.ControlPlane
+		team        *teamfixture.Team
+		owner       string
+		user        *genhighbayhttp.Client
+		guide       *genhighbayhttp.Client
+		guideHandle string
+		listener    net.Listener
+		cancel      context.CancelFunc
+		finished    chan error
+		run         scenarioRun
+	}
+
+	// requestAuth adds the same browser origin or agent credential as its real caller.
+	requestAuth struct {
+		bearer string
+		origin string
+	}
+)
+
+// openWorkspace initializes the project using its normal state owner and
+// starts the actual views and service handlers. Setup and each later mutation
+// touch only this allocated workspace.
+func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, err error) {
+	stepList, ok := scenarios[name]
+	if !ok {
+		return nil, fmt.Errorf("unknown scenario %q", name)
+	}
+	root, err := os.MkdirTemp(p.config.Root, "scenario-")
+	if err != nil {
+		return nil, err
+	}
+	dir := filepath.Join(root, "project")
+	operator := filepath.Join(root, "operator")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		return nil, err
+	}
+	if err := os.Mkdir(operator, 0o700); err != nil {
+		return nil, err
+	}
+	if err := prepareRepository(ctx, p.config.Source, dir, name, p.config.BuildCache); err != nil {
+		return nil, fmt.Errorf("prepare fixture: %w", err)
+	}
+	state, err := project.Discover(operator, dir)
+	if err != nil {
+		return nil, err
+	}
+	owner := fmt.Sprintf("uid:%d", os.Geteuid())
+	start, err := state.StartLock(ctx)
+	if err != nil {
+		return nil, err
+	}
+	_, err = state.Initialize(owner)
+	if err := errors.Join(err, start.Close()); err != nil {
+		return nil, err
+	}
+	life, cancel := context.WithCancel(p.lifetime)
+	defer func() {
+		if err != nil {
+			cancel()
+		}
+	}()
+	team := teamfixture.New()
+	server, err := project.NewServer(state, cancel, team.Dependencies(life))
+	if err != nil {
+		return nil, err
+	}
+	opts := controlplane.Options{
+		CardsDir: state.CardsDir(), WorkspaceDir: dir,
+		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
+		Team:             &controlplane.TeamBinding{Owner: owner, Service: server},
+		Checker:          candidate.NewContainerRunner(),
+		CheckHelper:      checkCommand(p.config.Executable),
+		CheckTimeout:     30 * time.Second,
+		BuildCacheDir:    p.config.BuildCache,
+		RunsDir:          filepath.Join(root, "runs"),
+		WrittenTestRuns: &controlplane.WrittenTestRuns{
+			ReportDir: filepath.Join(root, "reports"), Command: []string{p.config.Executable},
+			Timeout: 75 * time.Second,
+		},
+		Stopping: life,
+	}
+	plane, err := controlplane.New(opts)
+	if err != nil {
+		return nil, errors.Join(err, server.Close())
+	}
+	planeInUse := false
+	defer func() {
+		if err != nil && !planeInUse {
+			err = errors.Join(err, plane.Close())
+		}
+	}()
+	server.BindStatusReader(plane.ProjectStatus)
+	server.BindShutdownWork(plane.StopWhileIdle)
+	listener, err := net.Listen("tcp", state.Address())
+	if err != nil {
+		return nil, fmt.Errorf("listen on fixture loopback address: %w", err)
+	}
+	ws := &workspace{
+		dir: dir, state: state, owner: owner, project: server, plane: plane, team: team,
+		cancel: cancel, listener: listener, finished: make(chan error, 1),
+		run: scenarioRun{name: name, steps: stepList},
+	}
+	app := http.NewServeMux()
+	app.Handle("GET /views", controlplane.ViewsPage())
+	app.Handle("/", controlplane.NewHTTPHandler(plane, server.Authenticate))
+	httpServer := &http.Server{
+		Handler: p.routes(ws, server.Handler(app)), ReadHeaderTimeout: 5 * time.Second,
+	}
+	planeInUse = true
+	go ws.serve(life, httpServer)
+	// The scripted user takes the browser's normal one-use exchange path.
+	// It does not consume the separate link printed for the person.
+	if err := ws.connectCallers(ctx); err != nil {
+		cancel()
+		return nil, errors.Join(err, <-ws.finished)
+	}
+	return ws, nil
+}
+
+// serve drains browser requests and stops the real control plane before it
+// announces that this fixture can be removed.
+func (ws *workspace) serve(life context.Context, server *http.Server) {
+	served := make(chan error, 1)
+	go func() { served <- server.Serve(ws.listener) }()
+	var serveErr error
+	select {
+	case <-life.Done():
+	case serveErr = <-served:
+		ws.cancel()
+	}
+	drain, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	shutdownErr := server.Shutdown(drain)
+	if shutdownErr != nil {
+		shutdownErr = errors.Join(shutdownErr, server.Close())
+	}
+	ws.finished <- errors.Join(serveErr, shutdownErr, ws.plane.Close())
+}
+
+// connectCallers attaches the scripted Architect and creates a separate
+// authenticated user client to drive steps that precede a browser assertion.
+func (ws *workspace) connectCallers(ctx context.Context) error {
+	management := ws.management(ctx)
+	attached, err := ws.project.AttachGuide(management, &genproject.AttachGuidePayload{})
+	if err != nil {
+		return fmt.Errorf("attach scripted Architect: %w", err)
+	}
+	ws.guideHandle = attached.Handle
+	ws.guide, err = ws.agentClient(attached.Handle)
+	if err != nil {
+		return err
+	}
+	link, err := ws.project.BrowserLink(management)
+	if err != nil {
+		return err
+	}
+	page := genprojecthttp.NewClient("http", ws.state.Address(),
+		requestAuth{origin: ws.state.Origin()}, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
+	session, err := invoke[genproject.BrowserSession](ctx, page.ExchangeBrowserLink(),
+		&genproject.ExchangeBrowserLinkPayload{Link: strings.TrimPrefix(link.URL, ws.state.Origin()+"/views#link=")})
+	if err != nil {
+		return fmt.Errorf("exchange fixture link: %w", err)
+	}
+	ws.user = ws.apiClient(requestAuth{origin: ws.state.Origin(), bearer: session.Session})
+	return nil
+}
+
+// management identifies the local test owner to the real project server.
+func (ws *workspace) management(ctx context.Context) context.Context {
+	return controlplane.WithPrincipal(ctx, controlplane.Principal{
+		ID: ws.owner, CallerID: "management", Kind: controlplane.CallerManagement,
+	})
+}
+
+// agentClient reads the current credential from its project owner.
+func (ws *workspace) agentClient(handle string) (*genhighbayhttp.Client, error) {
+	credential, err := ws.state.AgentCredential(handle)
+	if err != nil {
+		return nil, fmt.Errorf("read scripted agent credential: %w", err)
+	}
+	return ws.apiClient(requestAuth{bearer: credential}), nil
+}
+
+// apiClient uses the generated transport for all workspace API calls.
+func (ws *workspace) apiClient(auth requestAuth) *genhighbayhttp.Client {
+	return genhighbayhttp.NewClient("http", ws.state.Address(), auth,
+		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
+}
+
+// Do adds a credential or same-origin page headers to a generated request.
+func (auth requestAuth) Do(req *http.Request) (*http.Response, error) {
+	if auth.bearer != "" {
+		req.Header.Set("Authorization", "Bearer "+auth.bearer)
+	}
+	if auth.origin != "" {
+		req.Header.Set("Origin", auth.origin)
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+	}
+	return http.DefaultClient.Do(req)
+}
+
+// invoke unwraps a generated endpoint's typed result.
+func invoke[T any](
+	ctx context.Context, endpoint func(context.Context, any) (any, error), payload any,
+) (*T, error) {
+	result, err := endpoint(ctx, payload)
+	if err != nil {
+		return nil, err
+	}
+	value, ok := result.(*T)
+	if !ok {
+		return nil, fmt.Errorf("unexpected scenario result type %T", result)
+	}
+	return value, nil
+}

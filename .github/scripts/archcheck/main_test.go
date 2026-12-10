@@ -39,6 +39,13 @@ var AgreementPlacement = Type("AgreementPlacement", func() {
 import genhighbay "github.com/goadesign/highbay/gen/highbay"
 type View = genhighbay.TeamSnapshot
 `)
+		write(t, root, "internal/project/views_browser_ux_test.go", `package project
+import _ "github.com/goadesign/highbay/internal/uxplayer"
+`)
+		write(t, root, "internal/uxplayer/cmd/uxpreview/main.go", `package main
+import _ "github.com/goadesign/highbay/internal/uxplayer"
+func main() {}
+`)
 		if err := checkDir(root); err != nil {
 			t.Fatalf("expected clean tree to pass, got %v", err)
 		}
@@ -91,6 +98,18 @@ type View = genhighbay.TeamSnapshot
 			rel:  "internal/project/bloated.go",
 			src:  "package project\n" + strings.Repeat("// line\n", 1005),
 			want: `exceeds 1000-line handwritten Go ceiling`,
+		},
+		{
+			name: "production code importing internal/uxplayer",
+			rel:  "cmd/highbay/bad.go",
+			src:  `package main` + "\n" + `import _ "github.com/goadesign/highbay/internal/uxplayer"` + "\n",
+			want: `production code must not import development harness "github.com/goadesign/highbay/internal/uxplayer"`,
+		},
+		{
+			name: "internal production package importing internal/uxplayer",
+			rel:  "internal/project/bad.go",
+			src:  `package project` + "\n" + `import _ "github.com/goadesign/highbay/internal/uxplayer"` + "\n",
+			want: `production code must not import development harness "github.com/goadesign/highbay/internal/uxplayer"`,
 		},
 	}
 

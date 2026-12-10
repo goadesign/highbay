@@ -25,6 +25,10 @@ const (
 	// launch services and evaluator suites from the Studio C4 design.
 	StudioHighbayVersion = "v0.0.0-20261203012238-3b14587740ab"
 
+	// UXPreviewHighbayVersion pins the runtime dependencies of the example
+	// services and their acceptance suite to the release under UX review.
+	UXPreviewHighbayVersion = "v0.3.0"
+
 	// CompleteSourcesGoaVersion is the first goa.design/goa/v3 version
 	// with generator.CompleteSources.
 	CompleteSourcesGoaVersion = "v3.35.1-0.20261103205041-35e789e8f9b1"

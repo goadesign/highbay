@@ -107,6 +107,7 @@ func checkDir(root string) error {
 		checkGeneratedImports(fset, file, &findings)
 		if !isTest {
 			checkLineBudget(rel, raw, &findings)
+			checkNoUXPlayerImports(rel, fset, file, &findings)
 			if strings.HasPrefix(rel, "design/") {
 				collectGoaMethodPrefixes(file, methodPrefixes)
 				designFiles = append(designFiles, designUnit{fset: fset, file: file})
@@ -159,6 +160,28 @@ func checkGeneratedImports(fset *token.FileSet, file *ast.File, findings *[]erro
 			pos := fset.Position(spec.Pos())
 			*findings = append(*findings, fmt.Errorf(
 				"%s:%d: alias generated package %q with a gen* prefix",
+				pos.Filename, pos.Line, importPath,
+			))
+		}
+	}
+}
+
+// checkNoUXPlayerImports forbids non-test production code outside
+// internal/uxplayer from importing the development UX scenario player.
+func checkNoUXPlayerImports(rel string, fset *token.FileSet, file *ast.File, findings *[]error) {
+	if strings.HasPrefix(rel, "internal/uxplayer/") {
+		return
+	}
+	for _, spec := range file.Imports {
+		importPath, err := strconv.Unquote(spec.Path.Value)
+		if err != nil {
+			continue
+		}
+		if importPath == "github.com/goadesign/highbay/internal/uxplayer" ||
+			strings.HasPrefix(importPath, "github.com/goadesign/highbay/internal/uxplayer/") {
+			pos := fset.Position(spec.Pos())
+			*findings = append(*findings, fmt.Errorf(
+				"%s:%d: production code must not import development harness %q",
 				pos.Filename, pos.Line, importPath,
 			))
 		}

@@ -36,14 +36,21 @@ happening, whether they need to do anything, and what they can do if they want t
 4. **The system resolves what it can.** Handle stale reads, conflicts, retries,
    and reconnects without the person, truthfully. Only a decision requiring
    human judgment reaches the screen.
-5. **Live state is true.** Working, needs you, done, and can't tell come strictly
-   from state Highbay observes — never from model claims of readiness or
-   blockers. Anything that can go stale shows its age. Nothing spins without
-   fresh evidence, and non-working states (`needs_you`, `waiting`, `ended`,
-   `error`) clear stale working labels immediately.
-6. **Show the work, not a spinner.** Progress is the result growing: Flows
-   appearing, checks passing, plus plain-English work updates where the result
-   will appear. Never show fake percentages or time estimates.
+5. **Live state is true and spatially stable.** Working, needs you, done, and
+   can't tell come strictly from state Highbay observes — never from model
+   claims of readiness or blockers. Anything that can go stale shows its age.
+   Nothing spins or pulses without fresh evidence, and non-working states
+   (`needs_you`, `waiting`, `ended`, `error`) clear active working motion
+   immediately. Keep the last accepted checklist for the current assignment
+   visible across momentary turn pauses until the assignment finishes or is
+   replaced, and keep each live status in one authoritative place inside a fixed
+   frame so live updates never jump layout anchors (`CLS = 0`) or silently erase
+   an active failure while recovery runs.
+6. **Show the work, calmly — no stopwatches.** Progress is the result growing:
+   Flows appearing, checks passing, and plain-English updates inside a fixed
+   frame. Never show fake percentages, time estimates, or ticking 1-second
+   elapsed stopwatches in active status chrome; reserve duration formatting for
+   completed run details or genuine stall thresholds.
 7. **Interrupt only for what blocks.** Keep three distinct levels: **Needs
    you** (one prominent action, always in the same place), **For your
    information** (quiet, next to the content, gone once no longer true), and
@@ -63,17 +70,34 @@ happening, whether they need to do anything, and what they can do if they want t
 12. **Steering is always one step away.** From anywhere, the person can message
     the team, open an agent terminal when needed, or pause active work.
     Engineering depth is available on demand and never in the way.
-13. **Silence at rest; no hidden inline expanders.** Omit zero counts and
-    `"nothing found"` lines unless the user opened that record expecting a
-    result. Never hide existing content behind a control that unfolds it in
-    place; show it, or open it in its own place with a labeled action. An inline
-    action that starts an edit or answers a question under its subject is not
-    hiding content and stays where it is.
-14. **Each rule has a check.** Browser and UI tests assert that active work
-    names what is underway while settled views stay quiet, nothing styled as
-    an error lacks an actionable recovery, and a newer server revision
-    updates live readers in place while preserving focused editors and unsent
-    drafts. Review blocks on any violation.
+13. **Silence at rest, proportional diagrams, and scale discipline.** Omit zero
+    counts and `"nothing found"` lines unless the user opened that record
+    expecting a result. Never hide existing content behind a control that
+    unfolds it in place; show it, or open it in its own place with a labeled
+    action (an inline action that starts an edit or answers a question under
+    its subject is not hiding content and stays where it is). Keep embedded
+    diagram typography fixed regardless of step count, omit redundant diagram
+    boxes for single-participant linear sequences, never flatten child branches
+    or examples into a top-level index, and verify outlines and pickers at both
+    minimal (`1–2` items) and realistic (`15+` items) scale with zero raw IDs
+    or clipped inputs.
+14. **Each rule has a check.** Browser and UI tests run the real server through
+    the zero-LLM UX scenario player (`TestUXScenariosInBrowser`, CI job
+    `Full / ux-scenarios`), asserting scenario completion, zero CSP/console
+    errors, zero horizontal overflow on desktop (`1440×900`) and phone
+    (`390×844`), and preserved focus and unsent drafts across live updates,
+    while recording transition CLS/anchor, per-worker checklist and failure
+    continuity, stopwatch, raw-identifier, diagram-typography, and clipped-input
+    metrics (enforced via `HIGHBAY_UX_STRICT=1` as each redesign wave lands)
+    and capturing desktop/phone filmstrips in light and dark themes (geometry
+    is measured in one theme across desktop and phone). Review blocks on any
+    violation.
+
+To review the real UI interactively without LLMs or Docker, run:
+`go run ./internal/uxplayer/cmd/uxpreview --scenario <name> --open`
+(`build-turn-pause`, `verify-repair-recovery`, `identity-wake-spoof`,
+`design-scale-reading`; commands: `step`, `state`, `reset`, `scenario <name>`,
+`link`, `quit`).
 
 ## Source ownership
 
