@@ -13,10 +13,11 @@ var StudioArea = Type("StudioArea", func() {
 	Description("Domain responsibility Area grouping causal Flow steps, optionally placed inside a C4 service container.")
 	Attribute("key", String, "Stable Area identifier.", func() { MinLength(1) })
 	Attribute("title", String, "Plain-English Area title.", func() { MinLength(1) })
+	Attribute("story", String, "Enclosing Story name.", func() { MinLength(1) })
 	Attribute("description", String, "Optional explanation of the Area's responsibility.")
 	Attribute("container_key", String, "C4 service container key hosting this Area; absent while unassigned in an early draft.")
 	Attribute("owned_state", ArrayOf(String), "Durable tables, state records, or stores owned exclusively by this Area.")
-	Required("key", "title", "owned_state")
+	Required("key", "title", "story", "owned_state")
 })
 
 // StudioFlowCall names a Goa service method or MCP tool invoked by a Flow step.
@@ -168,6 +169,7 @@ var StudioFlow = Type("StudioFlow", func() {
 	Description("Causal domain Flow rendered in the Flows swimlane view and compiled into TraceTicks and E2E tests.")
 	Attribute("key", String, "Stable Flow key.", func() { MinLength(1) })
 	Attribute("title", String, "Human-facing Flow title.")
+	Attribute("story", String, "Enclosing Story name.", func() { MinLength(1) })
 	Attribute("description", String, "Optional summary of the Flow.")
 	Attribute("diagram_view_key", String, "Exact Model dynamic view for the trunk path when at least one step is bound to the model.", func() { MinLength(1) })
 	Attribute("complete", Boolean, "True when every trunk and branch path has a reachable outcome from the trunk Trigger.")
@@ -175,7 +177,7 @@ var StudioFlow = Type("StudioFlow", func() {
 	Attribute("branches", ArrayOf(StudioFlowBranch), "Declared alternate/failure branches.")
 	Attribute("examples", ArrayOf(StudioFlowExample), "Concrete per-flow Examples.")
 	Attribute("decisions", ArrayOf(StudioDecision), "Flow- and step-anchored Decisions.")
-	Required("key", "title", "complete", "steps", "branches", "examples", "decisions")
+	Required("key", "title", "story", "complete", "steps", "branches", "examples", "decisions")
 })
 
 // TraceStepCue describes one simultaneously active step at a single TraceTick.

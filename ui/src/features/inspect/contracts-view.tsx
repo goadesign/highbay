@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { Badge, Button, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import type {
-  StudioContractType, StudioContractValue, StudioMethod, StudioPulsePool, StudioPulseStream,
+  StudioArea, StudioContractType, StudioContractValue, StudioMethod, StudioPulsePool, StudioPulseStream,
   StudioServiceContract, StudioSnapshot,
 } from "../../types";
 import {
@@ -397,7 +397,7 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
                 {service.area_keys.length === 0 ? null : (
                   <div>
                     <dt>Areas</dt>
-                    <dd>{service.area_keys.map((key) => snapshot.areas.find((a) => a.key === key)?.title ?? key).join(", ")}</dd>
+                    <dd>{formatServiceAreas(service.area_keys, snapshot.areas).join(", ")}</dd>
                   </div>
                 )}
               </dl>
@@ -752,6 +752,34 @@ function PoolContract({ pool, selectedJob, snapshot, address, onNavigate }: Cont
       </section>
     </div>
   );
+}
+
+// formatServiceAreas keeps distinct Area titles clean and disambiguates
+// same-title Areas belonging to different Stories by appending their Story name.
+export function formatServiceAreas(
+  areaKeys: readonly string[],
+  areas: readonly StudioArea[],
+): string[] {
+  const byKey = new Map<string, StudioArea>();
+  for (const area of areas) byKey.set(area.key, area);
+  const resolved = areaKeys.map((key) => ({ key, area: byKey.get(key) }));
+  const storiesByTitle = new Map<string, Set<string>>();
+  for (const item of resolved) {
+    if (item.area === undefined) continue;
+    let stories = storiesByTitle.get(item.area.title);
+    if (stories === undefined) {
+      stories = new Set<string>();
+      storiesByTitle.set(item.area.title, stories);
+    }
+    stories.add(item.area.story);
+  }
+  return resolved.map(({ key, area }) => {
+    if (area === undefined) return key;
+    if ((storiesByTitle.get(area.title)?.size ?? 0) > 1) {
+      return `${area.title} (${area.story})`;
+    }
+    return area.title;
+  });
 }
 
 // ServiceRecords lists named types, clients, events, jobs, agents, and agent tools cleanly.

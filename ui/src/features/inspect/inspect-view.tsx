@@ -66,8 +66,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
   const overviewAddress: WorkspaceAddress = subject === undefined
     ? { kind: "project-design", design: { kind: "overview" } }
     : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } };
-  const selectedFlow = position.kind === "overview" ? snapshot.flows.find((flow) => flow.key === position.flowKey) : undefined;
-  const overviewViewKey = selectedFlow === undefined ? snapshot.proposal_view_key ?? snapshot.services_views[0]?.view_key : snapshot.services_views[0]?.view_key;
+  const overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key;
   return (
     <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
       {subject === undefined ? (
@@ -204,11 +203,14 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
     ? undefined
     : snapshot.flows.find((flow) => flow.key === position.flowKey);
   const highlightedFlowPath = highlightedFlow === undefined ? undefined : designPath(highlightedFlow, snapshot.trace_ticks);
-  const effectiveHighlighted = highlighted ?? (
+  const candidateHighlighted = highlighted ?? (
     highlightedFlow === undefined || highlightedFlowPath === undefined
       ? undefined
       : highlightedPath(highlightedFlow, highlightedFlowPath.ticks)
   );
+  const effectiveHighlighted = candidateHighlighted !== undefined && candidateHighlighted.size > 0
+    ? candidateHighlighted
+    : undefined;
 
   return (
     <>
@@ -281,7 +283,7 @@ function InspectArchitecture({ snapshot, position, address, onNavigate, highligh
           )}
         </div>
       )}
-      {highlightedFlow === undefined ? null : (
+      {highlightedFlow === undefined || effectiveHighlighted === undefined ? null : (
         <div className="arch-flow-banner" role="status">
           <span>Highlighting flow <strong>{highlightedFlow.title}</strong></span>
           <div className="workspace-actions">

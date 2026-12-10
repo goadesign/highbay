@@ -209,12 +209,14 @@ func collectStudioDiffEntries(
 				summary: summarizeStudioFlow(flow),
 				fingerprint: jsonFingerprint(struct {
 					Title       string                         `json:"title"`
+					Story       string                         `json:"story"`
 					Description *string                        `json:"description,omitempty"`
 					Complete    bool                           `json:"complete"`
 					Steps       []*genhighbay.StudioFlowStep   `json:"steps"`
 					Branches    []*genhighbay.StudioFlowBranch `json:"branches"`
 				}{
 					Title:       flow.Title,
+					Story:       flow.Story,
 					Description: flow.Description,
 					Complete:    flow.Complete,
 					Steps:       flow.Steps,

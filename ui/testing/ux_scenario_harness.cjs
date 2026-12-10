@@ -1416,17 +1416,6 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       );
       await setViewportAndTheme(tab, viewports[0], themes[0]);
       await waitForPaint(tab);
-      const beforeZoom = await evaluate(
-        tab,
-        `(() => {
-          const stage = document.querySelector(".ui-design-diagram-stage");
-          const drawing = stage?.querySelector("svg g.zoom");
-          if (!stage || !drawing) return null;
-          const sr = stage.getBoundingClientRect();
-          const dr = drawing.getBoundingClientRect();
-          return { stageCx: sr.left + sr.width / 2, drawCx: dr.left + dr.width / 2 };
-        })()`
-      );
       for (let i = 0; i < 6; i++) {
         await evaluate(tab, `document.querySelector(".ui-design-diagram-stage .mdl-zoom-in")?.click(), true`);
       }
@@ -1557,6 +1546,23 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
         phone_scroll_probe: phoneScrollProbe,
       };
     }
+    let storyHeadings = null;
+    let outlineLevels = null;
+    if (item.key === "overview" || item.key === "design_doc") {
+      await setViewportAndTheme(tab, viewports[0], themes[0]);
+      await waitForPaint(tab);
+      const selector = item.key === "overview" ? ".fl-group-head" : ".doc-paper h2:not(.doc-h1)";
+      storyHeadings = await evaluate(
+        tab,
+        `Array.from(document.querySelectorAll(${JSON.stringify(selector)})).map((el) => (el.textContent || "").trim()).filter(Boolean)`
+      );
+      if (item.key === "design_doc") {
+        outlineLevels = await evaluate(
+          tab,
+          `Array.from(new Set(Array.from(document.querySelectorAll(".doc-outline-item")).map((el) => el.dataset.level || ""))).filter(Boolean)`
+        );
+      }
+    }
     await waitForPaint(tab);
     const { viewportMetrics, captures } = await measureAndCaptureViewports(
       tab,
@@ -1573,6 +1579,8 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
       captures,
       source_rail_check: sourceRailCheck || undefined,
       resize_zoom_check: resizeZoomCheck || undefined,
+      story_headings: storyHeadings || undefined,
+      outline_levels: outlineLevels || undefined,
     });
     if (item.key === "overview") {
       // Also open a multi-service flow inside All flows so its sequence diagram,

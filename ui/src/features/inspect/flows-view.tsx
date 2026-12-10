@@ -56,6 +56,17 @@ export function FlowsView({
     }
     return byFlow;
   }, [snapshot.decisions, snapshot.decision_answers]);
+  const storyNames = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const flow of snapshot.flows) {
+      if (seen.has(flow.story)) continue;
+      seen.add(flow.story);
+      list.push(flow.story);
+    }
+    return list;
+  }, [snapshot.flows]);
+  const hasMultipleStories = storyNames.length > 1;
   const multiViews = useMemo(
     () => multiParticipantSequenceViews(snapshot.model_json),
     [snapshot.model_json],
@@ -80,6 +91,7 @@ export function FlowsView({
     if (term === "") return snapshot.flows;
     return snapshot.flows.filter((flow) => {
       if (flow.title.toLowerCase().includes(term)) return true;
+      if (flow.story.toLowerCase().includes(term)) return true;
       if (flow.description?.toLowerCase().includes(term)) return true;
       if (flow.steps.some((step) => step.summary.toLowerCase().includes(term))) return true;
       if (flow.branches.some((branch) => formatBranchLabel(branch.label).toLowerCase().includes(term))) return true;
@@ -105,11 +117,33 @@ export function FlowsView({
     [activeFlow],
   );
 
-  const mobileFlowOptions = matchingFlows.map((flow) => {
+  const matchingGroups = useMemo(() => {
+    if (!hasMultipleStories) return [{ story: "", flows: matchingFlows }];
+    const byStory = new Map<string, StudioFlow[]>();
+    const order: string[] = [];
+    for (const flow of matchingFlows) {
+      let list = byStory.get(flow.story);
+      if (list === undefined) {
+        list = [];
+        byStory.set(flow.story, list);
+        order.push(flow.story);
+      }
+      list.push(flow);
+    }
+    return order.map((story) => ({ story, flows: byStory.get(story) ?? [] }));
+  }, [hasMultipleStories, matchingFlows]);
+
+  const orderedMatchingFlows = hasMultipleStories
+    ? matchingGroups.flatMap((group) => group.flows)
+    : matchingFlows;
+  const mobileFlowOptions = orderedMatchingFlows.map((flow) => {
     const openCount = openQuestionsByFlow.get(flow.key)?.length ?? 0;
+    const prefix = hasMultipleStories ? `${flow.story} · ` : "";
     return {
       value: flow.key,
-      label: openCount > 0 ? `${flow.title} · ${openCount} ${openCount === 1 ? "question" : "questions"}` : flow.title,
+      label: openCount > 0
+        ? `${prefix}${flow.title} · ${openCount} ${openCount === 1 ? "question" : "questions"}`
+        : `${prefix}${flow.title}`,
     };
   });
   const activeQuestions = activeFlow === undefined ? [] : openQuestionsByFlow.get(activeFlow.key) ?? [];
@@ -126,6 +160,36 @@ export function FlowsView({
       id: subject.changeID,
       proposal: { revision: subject.revision, decision: decisionKey },
     });
+
+  const renderFlowItem = (flow: StudioFlow) => {
+    const services = flowServices(flow);
+    const openCount = openQuestionsByFlow.get(flow.key)?.length ?? 0;
+    const metaParts = [
+      ...services.map((svc) => svc.title),
+      ...(flow.branches.length > 0
+        ? [`${flow.branches.length} ${flow.branches.length === 1 ? "branch" : "branches"}`]
+        : []),
+    ];
+    return (
+      <li key={flow.key} className="fl-item" data-has-questions={openCount > 0 || undefined}>
+        <WorkspaceLink
+          address={address({ kind: "overview", flowKey: flow.key })}
+          current={activeFlow?.key === flow.key}
+          onNavigate={onNavigate}
+        >
+          <span className="fl-item-row">
+            <span className="fl-item-title">{flow.title}</span>
+            {openCount === 0 ? null : (
+              <Badge variant="accent">{openCount === 1 ? "1 question" : `${openCount} questions`}</Badge>
+            )}
+          </span>
+          {metaParts.length === 0 ? null : (
+            <span className="fl-item-meta">{metaParts.join(" · ")}</span>
+          )}
+        </WorkspaceLink>
+      </li>
+    );
+  };
 
   return (
     <div className="fl-body">
@@ -160,38 +224,17 @@ export function FlowsView({
               <h2>Flows</h2>
               <span className="fl-rail-count">{matchingFlows.length}</span>
             </div>
-            {nothingMatched ? <p className="fl-none">No matching flow.</p> : (
-              <ul className="fl-list">
-                {matchingFlows.map((flow) => {
-                  const services = flowServices(flow);
-                  const openCount = openQuestionsByFlow.get(flow.key)?.length ?? 0;
-                  const metaParts = [
-                    ...services.map((svc) => svc.title),
-                    ...(flow.branches.length > 0
-                      ? [`${flow.branches.length} ${flow.branches.length === 1 ? "branch" : "branches"}`]
-                      : []),
-                  ];
-                  return (
-                    <li key={flow.key} className="fl-item" data-has-questions={openCount > 0 || undefined}>
-                      <WorkspaceLink
-                        address={address({ kind: "overview", flowKey: flow.key })}
-                        current={activeFlow?.key === flow.key}
-                        onNavigate={onNavigate}
-                      >
-                        <span className="fl-item-row">
-                          <span className="fl-item-title">{flow.title}</span>
-                          {openCount === 0 ? null : (
-                            <Badge variant="accent">{openCount === 1 ? "1 question" : `${openCount} questions`}</Badge>
-                          )}
-                        </span>
-                        {metaParts.length === 0 ? null : (
-                          <span className="fl-item-meta">{metaParts.join(" · ")}</span>
-                        )}
-                      </WorkspaceLink>
-                    </li>
-                  );
-                })}
-              </ul>
+            {nothingMatched ? <p className="fl-none">No matching flow.</p> : hasMultipleStories ? (
+              <div className="fl-groups">
+                {matchingGroups.map((group) => (
+                  <section key={group.story} className="fl-group" aria-label={group.story}>
+                    <h3 className="fl-group-head">{group.story}</h3>
+                    <ul className="fl-list">{group.flows.map(renderFlowItem)}</ul>
+                  </section>
+                ))}
+              </div>
+            ) : (
+              <ul className="fl-list">{matchingFlows.map(renderFlowItem)}</ul>
             )}
           </aside>
         }
@@ -242,6 +285,9 @@ export function FlowsView({
               <p>This flow is unavailable in the selected design.</p>
             ) : (
               <div className="fl-detail">
+                {hasMultipleStories ? (
+                  <p className="fl-story">{activeFlow.story}</p>
+                ) : null}
                 <div className="fl-head">
                   <h2>{activeFlow.title}</h2>
                   <div className="fl-actions">

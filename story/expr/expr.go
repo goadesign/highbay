@@ -215,6 +215,9 @@ func (s *StoryExpr) EvalName() string {
 // evaluator names or generated Go symbols.
 func (s *StoryExpr) Validate() error {
 	var verr eval.ValidationErrors
+	if strings.TrimSpace(s.Name) == "" {
+		verr.Add(s, "Story name must not be empty")
+	}
 	actors := make(map[string]struct{}, len(s.Actors))
 	for _, actor := range s.Actors {
 		validateKey(&verr, actor, actor.Key, actors)

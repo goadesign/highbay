@@ -248,6 +248,17 @@ func TestInvalidRelationships(t *testing.T) {
 	assert.ErrorContains(t, err, `actor "a" is not declared in Story "Second"`)
 }
 
+func TestBlankStoryNameIsRejected(t *testing.T) {
+	for _, name := range []string{"", "   ", "\t\n"} {
+		err := evaluate(t, func() {
+			Story(name, func() {
+				Actor("member", "Member")
+			})
+		})
+		assert.ErrorContains(t, err, "Story name must not be empty", "blank Story name %q must fail validation", name)
+	}
+}
+
 func TestWrongDSLContexts(t *testing.T) {
 	tests := []struct {
 		name string

@@ -21,7 +21,7 @@ export interface FlowStepLaneProps {
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
-// modelActorNames reads person id -> display name from evaluated Model JSON.
+// modelActorNames reads person id and key -> display name from evaluated Model JSON.
 function modelActorNames(modelJSON: string | undefined): ReadonlyMap<string, string> {
   const names = new Map<string, string>();
   if (typeof modelJSON !== "string" || modelJSON.trim() === "") return names;
@@ -39,10 +39,12 @@ function modelActorNames(modelJSON: string | undefined): ReadonlyMap<string, str
   for (const person of people) {
     if (typeof person !== "object" || person === null || Array.isArray(person)) continue;
     const id = "id" in person ? person.id : undefined;
+    const key = "key" in person ? person.key : undefined;
     const name = "name" in person ? person.name : undefined;
-    if (typeof id === "string" && typeof name === "string" && name.trim() !== "") {
-      names.set(id, name.trim());
-    }
+    if (typeof name !== "string" || name.trim() === "") continue;
+    const displayName = name.trim();
+    if (typeof id === "string" && id !== "") names.set(id, displayName);
+    if (typeof key === "string" && key !== "") names.set(key, displayName);
   }
   return names;
 }
@@ -90,11 +92,15 @@ export function FlowStepLane({
     const showStepBranch = step.branch_label !== undefined &&
       step.branch_label !== path?.branch &&
       step.branch_label !== previousBranch;
-    const rawActor = step.actor_key !== undefined
-      ? actorNames.get(step.actor_key) ?? step.actor_key
-      : step.by_agent;
-    const formattedActor = rawActor === undefined ? "" : formatBranchLabel(rawActor);
-    const actorName = formattedActor === "" ? undefined : formattedActor[0].toUpperCase() + formattedActor.slice(1);
+    const resolvedActor = step.actor_key === undefined ? undefined : actorNames.get(step.actor_key);
+    let actorName: string | undefined;
+    if (resolvedActor !== undefined) {
+      actorName = resolvedActor;
+    } else {
+      const fallback = step.actor_key ?? step.by_agent;
+      const formatted = fallback === undefined ? "" : formatBranchLabel(fallback);
+      actorName = formatted === "" ? undefined : formatted[0].toUpperCase() + formatted.slice(1);
+    }
     const stageLabels = [
       ...(step.kind === "trigger" ? ["Start"] : step.kind === "reaction" ? ["Reaction"] : []),
       ...(step.is_outcome ? ["Outcome"] : []),

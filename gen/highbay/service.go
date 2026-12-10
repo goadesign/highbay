@@ -4306,6 +4306,8 @@ type StudioArea struct {
 	Key string
 	// Plain-English Area title.
 	Title string
+	// Enclosing Story name.
+	Story string
 	// Optional explanation of the Area's responsibility.
 	Description *string
 	// C4 service container key hosting this Area; absent while unassigned in an
@@ -4585,6 +4587,8 @@ type StudioFlow struct {
 	Key string
 	// Human-facing Flow title.
 	Title string
+	// Enclosing Story name.
+	Story string
 	// Optional summary of the Flow.
 	Description *string
 	// Exact Model dynamic view for the trunk path when at least one step is bound
@@ -15453,6 +15457,8 @@ type jsonStudioAreaTransport struct {
 	Key *string `json:"key"`
 	// Plain-English Area title.
 	Title *string `json:"title"`
+	// Enclosing Story name.
+	Story *string `json:"story"`
 	// Optional explanation of the Area's responsibility.
 	Description *string `json:"description,omitempty"`
 	// C4 service container key hosting this Area; absent while unassigned in an
@@ -15473,6 +15479,9 @@ func validatejsonStudioAreaTransport(value *jsonStudioAreaTransport) (err error)
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
+	if value.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
 	if value.OwnedState == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("owned_state", "body"))
 	}
@@ -15484,6 +15493,11 @@ func validatejsonStudioAreaTransport(value *jsonStudioAreaTransport) (err error)
 	if value.Title != nil {
 		if utf8.RuneCountInString(*value.Title) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Story != nil {
+		if utf8.RuneCountInString(*value.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.story", *value.Story, utf8.RuneCountInString(*value.Story), 1, true))
 		}
 	}
 	return err
@@ -16560,6 +16574,8 @@ type jsonStudioFlowTransport struct {
 	Key *string `json:"key"`
 	// Human-facing Flow title.
 	Title *string `json:"title"`
+	// Enclosing Story name.
+	Story *string `json:"story"`
 	// Optional summary of the Flow.
 	Description *string `json:"description,omitempty"`
 	// Exact Model dynamic view for the trunk path when at least one step is bound
@@ -16589,6 +16605,9 @@ func validatejsonStudioFlowTransport(value *jsonStudioFlowTransport) (err error)
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
+	if value.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
 	if value.Complete == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("complete", "body"))
 	}
@@ -16607,6 +16626,11 @@ func validatejsonStudioFlowTransport(value *jsonStudioFlowTransport) (err error)
 	if value.Key != nil {
 		if utf8.RuneCountInString(*value.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.Story != nil {
+		if utf8.RuneCountInString(*value.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.story", *value.Story, utf8.RuneCountInString(*value.Story), 1, true))
 		}
 	}
 	if value.DiagramViewKey != nil {
@@ -25705,6 +25729,9 @@ func validateStudioAreaOriginal(value *StudioArea) (err error) {
 	if utf8.RuneCountInString(value.Title) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.title", value.Title, utf8.RuneCountInString(value.Title), 1, true))
 	}
+	if utf8.RuneCountInString(value.Story) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.story", value.Story, utf8.RuneCountInString(value.Story), 1, true))
+	}
 	return err
 }
 
@@ -25961,6 +25988,9 @@ func validateStudioFlowOriginal(value *StudioFlow) (err error) {
 	}
 	if utf8.RuneCountInString(value.Key) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", value.Key, utf8.RuneCountInString(value.Key), 1, true))
+	}
+	if utf8.RuneCountInString(value.Story) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.story", value.Story, utf8.RuneCountInString(value.Story), 1, true))
 	}
 	if value.DiagramViewKey != nil {
 		if utf8.RuneCountInString(*value.DiagramViewKey) < 1 {
@@ -55891,6 +55921,7 @@ func EncodeStudioArea(in *StudioArea) ([]byte, error) {
 		body = &jsonStudioAreaTransport{
 			Key:          &in.Key,
 			Title:        &in.Title,
+			Story:        &in.Story,
 			Description:  in.Description,
 			ContainerKey: in.ContainerKey,
 		}
@@ -55929,6 +55960,7 @@ func ValidateStudioAreaValue(in *StudioArea) error {
 		body = &jsonStudioAreaTransport{
 			Key:          &in.Key,
 			Title:        &in.Title,
+			Story:        &in.Story,
 			Description:  in.Description,
 			ContainerKey: in.ContainerKey,
 		}
@@ -55971,6 +56003,7 @@ func DecodeStudioArea(data []byte) (out *StudioArea, err error) {
 		out = &StudioArea{
 			Key:          *body.Key,
 			Title:        *body.Title,
+			Story:        *body.Story,
 			Description:  body.Description,
 			ContainerKey: body.ContainerKey,
 		}
@@ -57844,6 +57877,7 @@ func EncodeStudioFlow(in *StudioFlow) ([]byte, error) {
 		body = &jsonStudioFlowTransport{
 			Key:            &in.Key,
 			Title:          &in.Title,
+			Story:          &in.Story,
 			Description:    in.Description,
 			DiagramViewKey: in.DiagramViewKey,
 			Complete:       &in.Complete,
@@ -57911,6 +57945,7 @@ func ValidateStudioFlowValue(in *StudioFlow) error {
 		body = &jsonStudioFlowTransport{
 			Key:            &in.Key,
 			Title:          &in.Title,
+			Story:          &in.Story,
 			Description:    in.Description,
 			DiagramViewKey: in.DiagramViewKey,
 			Complete:       &in.Complete,
@@ -57982,6 +58017,7 @@ func DecodeStudioFlow(data []byte) (out *StudioFlow, err error) {
 		out = &StudioFlow{
 			Key:            *body.Key,
 			Title:          *body.Title,
+			Story:          *body.Story,
 			Description:    body.Description,
 			DiagramViewKey: body.DiagramViewKey,
 			Complete:       *body.Complete,
@@ -73017,6 +73053,7 @@ func decodeStudioAreaTransportToStudioArea(v *jsonStudioAreaTransport) *StudioAr
 	res := &StudioArea{
 		Key:          *v.Key,
 		Title:        *v.Title,
+		Story:        *v.Story,
 		Description:  v.Description,
 		ContainerKey: v.ContainerKey,
 	}
@@ -73459,6 +73496,7 @@ func decodeStudioFlowTransportToStudioFlow(v *jsonStudioFlowTransport) *StudioFl
 	res := &StudioFlow{
 		Key:            *v.Key,
 		Title:          *v.Title,
+		Story:          *v.Story,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       *v.Complete,
@@ -77924,6 +77962,7 @@ func encodeStudioAreaToStudioAreaTransport(v *StudioArea) *jsonStudioAreaTranspo
 	res := &jsonStudioAreaTransport{
 		Key:          &v.Key,
 		Title:        &v.Title,
+		Story:        &v.Story,
 		Description:  v.Description,
 		ContainerKey: v.ContainerKey,
 	}
@@ -79160,6 +79199,7 @@ func encodeStudioFlowToStudioFlowTransport(v *StudioFlow) *jsonStudioFlowTranspo
 	res := &jsonStudioFlowTransport{
 		Key:            &v.Key,
 		Title:          &v.Title,
+		Story:          &v.Story,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       &v.Complete,
@@ -97891,6 +97931,13 @@ func validateStudioAreaJSONValue(path string, value any, description string) err
 			); err != nil {
 				return err
 			}
+		case "story":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Story name.",
+			); err != nil {
+				return err
+			}
 		case "title":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -97904,6 +97951,7 @@ func validateStudioAreaJSONValue(path string, value any, description string) err
 				"description",
 				"key",
 				"owned_state",
+				"story",
 				"title",
 			})
 		}
@@ -99509,6 +99557,13 @@ func validateStudioFlowJSONValue(path string, value any, description string) err
 			); err != nil {
 				return err
 			}
+		case "story":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Story name.",
+			); err != nil {
+				return err
+			}
 		case "title":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -99526,6 +99581,7 @@ func validateStudioFlowJSONValue(path string, value any, description string) err
 				"examples",
 				"key",
 				"steps",
+				"story",
 				"title",
 			})
 		}
@@ -116825,6 +116881,9 @@ func checkStudioAreaStudioAreaValue(in *StudioArea, field string, active map[any
 		if !utf8.ValidString(string(in.Title)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
 		}
+		if !utf8.ValidString(string(in.Story)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "story", false))
+		}
 		if in.Description != nil {
 			if !utf8.ValidString(string(*in.Description)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "description", false))
@@ -117611,6 +117670,9 @@ func checkStudioFlowStudioFlowValue(in *StudioFlow, field string, active map[any
 		}
 		if !utf8.ValidString(string(in.Title)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "title", false))
+		}
+		if !utf8.ValidString(string(in.Story)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "story", false))
 		}
 		if in.Description != nil {
 			if !utf8.ValidString(string(*in.Description)) {

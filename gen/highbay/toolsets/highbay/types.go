@@ -3106,6 +3106,8 @@ type (
 		Key string
 		// Plain-English Area title.
 		Title string
+		// Enclosing Story name.
+		Story string
 		// Optional explanation of the Area's responsibility.
 		Description *string
 		// C4 service container key hosting this Area; absent while unassigned in an
@@ -3354,6 +3356,8 @@ type (
 		Key string
 		// Human-facing Flow title.
 		Title string
+		// Enclosing Story name.
+		Story string
 		// Optional summary of the Flow.
 		Description *string
 		// Exact Model dynamic view for the trunk path when at least one step is bound

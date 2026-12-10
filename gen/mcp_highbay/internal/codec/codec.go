@@ -12346,6 +12346,8 @@ type GetStudioSnapshotResultStudioAreaTransport struct {
 	Key *string `json:"key"`
 	// Plain-English Area title.
 	Title *string `json:"title"`
+	// Enclosing Story name.
+	Story *string `json:"story"`
 	// Optional explanation of the Area's responsibility.
 	Description *string `json:"description,omitempty"`
 	// C4 service container key hosting this Area; absent while unassigned in an
@@ -12366,6 +12368,9 @@ func ValidateGetStudioSnapshotResultStudioAreaTransport(value *GetStudioSnapshot
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
+	if value.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
 	if value.OwnedState == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("owned_state", "body"))
 	}
@@ -12377,6 +12382,11 @@ func ValidateGetStudioSnapshotResultStudioAreaTransport(value *GetStudioSnapshot
 	if value.Title != nil {
 		if utf8.RuneCountInString(*value.Title) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+	}
+	if value.Story != nil {
+		if utf8.RuneCountInString(*value.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.story", *value.Story, utf8.RuneCountInString(*value.Story), 1, true))
 		}
 	}
 	return err
@@ -13453,6 +13463,8 @@ type GetStudioSnapshotResultStudioFlowTransport struct {
 	Key *string `json:"key"`
 	// Human-facing Flow title.
 	Title *string `json:"title"`
+	// Enclosing Story name.
+	Story *string `json:"story"`
 	// Optional summary of the Flow.
 	Description *string `json:"description,omitempty"`
 	// Exact Model dynamic view for the trunk path when at least one step is bound
@@ -13482,6 +13494,9 @@ func ValidateGetStudioSnapshotResultStudioFlowTransport(value *GetStudioSnapshot
 	if value.Title == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
 	}
+	if value.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
 	if value.Complete == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("complete", "body"))
 	}
@@ -13500,6 +13515,11 @@ func ValidateGetStudioSnapshotResultStudioFlowTransport(value *GetStudioSnapshot
 	if value.Key != nil {
 		if utf8.RuneCountInString(*value.Key) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.Story != nil {
+		if utf8.RuneCountInString(*value.Story) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.story", *value.Story, utf8.RuneCountInString(*value.Story), 1, true))
 		}
 	}
 	if value.DiagramViewKey != nil {
@@ -48750,6 +48770,7 @@ func encodeStudioAreaToGetStudioSnapshotResultStudioAreaTransport(v *highbay.Stu
 	res := &GetStudioSnapshotResultStudioAreaTransport{
 		Key:          &v.Key,
 		Title:        &v.Title,
+		Story:        &v.Story,
 		Description:  v.Description,
 		ContainerKey: v.ContainerKey,
 	}
@@ -50670,6 +50691,7 @@ func encodeStudioFlowToGetStudioSnapshotResultStudioFlowTransport(v *highbay.Stu
 	res := &GetStudioSnapshotResultStudioFlowTransport{
 		Key:            &v.Key,
 		Title:          &v.Title,
+		Story:          &v.Story,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       &v.Complete,

@@ -63,6 +63,7 @@ func TestComputeStudioChangesBeforeAfterDetailsAndMarkdownExcerpts(t *testing.T)
 			Flows: []*genhighbay.StudioFlow{{
 				Key:      "f1",
 				Title:    "Flow 1",
+				Story:    "Incident response",
 				Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{{
 					Key:                  "s1",
@@ -232,6 +233,7 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 		Flows: []*genhighbay.StudioFlow{{
 			Key:      "f1",
 			Title:    "Flow 1",
+			Story:    "Incident response",
 			Complete: true,
 			Steps: []*genhighbay.StudioFlowStep{
 				{
@@ -305,6 +307,7 @@ func TestComputeStudioChangesBeforeAfterAdversarialSchemasTrustAndWindowing(t *t
 		Flows: []*genhighbay.StudioFlow{{
 			Key:      "f1",
 			Title:    "Flow 1",
+			Story:    "Incident response",
 			Complete: true,
 			Steps: []*genhighbay.StudioFlowStep{
 				{

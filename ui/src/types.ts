@@ -823,6 +823,7 @@ export interface StudioArea {
   description?: string;
   key: string;
   owned_state: string[];
+  story: string;
   title: string;
 }
 
@@ -972,6 +973,7 @@ export interface StudioFlow {
   examples: StudioFlowExample[];
   key: string;
   steps: StudioFlowStep[];
+  story: string;
   title: string;
 }
 
@@ -7218,6 +7220,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "key",
       "title",
+      "story",
       "owned_state"
     ],
     "properties": {
@@ -7235,6 +7238,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "type": "string"
         }
+      },
+      "story": {
+        "type": "string"
       },
       "title": {
         "type": "string"
@@ -7783,6 +7789,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "key",
       "title",
+      "story",
       "complete",
       "steps",
       "branches",
@@ -7825,6 +7832,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/StudioFlowStep"
         }
+      },
+      "story": {
+        "type": "string"
       },
       "title": {
         "type": "string"

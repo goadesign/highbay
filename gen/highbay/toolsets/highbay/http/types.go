@@ -3784,6 +3784,8 @@ type (
 		Key *string `json:"key"`
 		// Plain-English Area title.
 		Title *string `json:"title"`
+		// Enclosing Story name.
+		Story *string `json:"story"`
 		// Optional explanation of the Area's responsibility.
 		Description *string `json:"description,omitempty"`
 		// C4 service container key hosting this Area; absent while unassigned in an
@@ -4194,6 +4196,8 @@ type (
 		Key *string `json:"key"`
 		// Human-facing Flow title.
 		Title *string `json:"title"`
+		// Enclosing Story name.
+		Story *string `json:"story"`
 		// Optional summary of the Flow.
 		Description *string `json:"description,omitempty"`
 		// Exact Model dynamic view for the trunk path when at least one step is bound

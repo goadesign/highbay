@@ -132,14 +132,26 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
     </React.Fragment>
   );
 
-  let currentTopHeading: string | undefined;
+  let currentH2: string | undefined;
+  let currentH3: string | undefined;
   const renderDocHeading = (label: string, level: number, key: string, content: React.ReactNode, partStart: number, offset: number) => {
     const base = headingID(label);
     let id = base;
     for (let suffix = 1; headings.some((heading) => heading.id === id); suffix++) id = `${base}-${suffix}`;
-    if (level === 2) currentTopHeading = label;
-    else if (level <= 1) currentTopHeading = undefined;
-    headings.push({ id, label, level, parentLabel: level >= 3 ? currentTopHeading : undefined, partStart, offset });
+    let parentLabel: string | undefined;
+    if (level <= 1) {
+      currentH2 = undefined;
+      currentH3 = undefined;
+    } else if (level === 2) {
+      currentH2 = label;
+      currentH3 = undefined;
+    } else if (level === 3) {
+      parentLabel = currentH2;
+      currentH3 = label;
+    } else {
+      parentLabel = currentH3 ?? currentH2;
+    }
+    headings.push({ id, label, level, parentLabel, partStart, offset });
     if (level === 1) {
       return <h2 className="doc-h1" id={sectionID(id)} key={key} tabIndex={-1}>{content}</h2>;
     }
@@ -402,7 +414,7 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
                   ? `${heading.parentLabel} · ${heading.label}`
                   : heading.label;
                 return (
-                  <div key={heading.id} className="doc-outline-item" data-level={heading.level >= 3 ? "sub" : "top"}>
+                  <div key={heading.id} className="doc-outline-item" data-level={heading.level <= 2 ? "top" : heading.level === 3 ? "sub" : "detail"}>
                     <WorkspaceLink address={view(file, heading.id, position.format)}
                       current={heading.id === position.section}
                       title={heading.parentLabel === undefined ? heading.label : `${heading.parentLabel} · ${heading.label}`}
@@ -551,7 +563,11 @@ export function flowDocumentMarkdown(flows: readonly StudioFlow[], modelJSON = "
   const picture = (title: string, viewKey?: string) => viewKey === undefined || !multiViews.has(viewKey) ? [] : [
     `![${oneLine(title).replaceAll("[", "\\[").replaceAll("]", "\\]")}](diagrams/${viewKey}.svg)`,
   ];
-  const sections = flows.flatMap((flow) => {
+  const distinctStories = new Set(flows.map((flow) => oneLine(flow.story)));
+  const groupByStory = distinctStories.size > 1;
+  const flowHeading = groupByStory ? "### " : "## ";
+  const subHeading = groupByStory ? "#### " : "### ";
+  const renderFlow = (flow: StudioFlow): string[] => {
     const steps = new Map(flow.steps.map((step) => [step.key, step]));
     const shownSteps = (keys: readonly string[]) => keys.flatMap((key, index) => {
       const step = steps.get(key);
@@ -560,25 +576,46 @@ export function flowDocumentMarkdown(flows: readonly StudioFlow[], modelJSON = "
       ];
     }).join("\n");
     return [
-      "## " + oneLine(flow.title),
+      flowHeading + oneLine(flow.title),
       flow.description ?? "",
       ...picture(flow.title, flow.diagram_view_key),
       shownSteps(flow.steps.filter((step) => step.branch_label === undefined).map((step) => step.key)),
       ...flow.branches.flatMap((branch) => {
         const label = oneLine(formatBranchLabel(branch.label));
         return [
-          "### " + label,
+          subHeading + label,
           ...picture(label, branch.diagram_view_key),
           shownSteps(branch.step_keys),
         ];
       }),
       ...flow.examples.flatMap((example) => [
-        "### " + oneLine(example.title),
+        subHeading + oneLine(example.title),
         oneLine(example.input),
         "**Expected outcome** " + oneLine(example.expect),
       ]),
     ];
-  });
+  };
+  let sections: string[];
+  if (groupByStory) {
+    const byStory = new Map<string, StudioFlow[]>();
+    const order: string[] = [];
+    for (const flow of flows) {
+      const story = oneLine(flow.story);
+      let list = byStory.get(story);
+      if (list === undefined) {
+        list = [];
+        byStory.set(story, list);
+        order.push(story);
+      }
+      list.push(flow);
+    }
+    sections = order.flatMap((story) => [
+      "## " + story,
+      ...(byStory.get(story) ?? []).flatMap(renderFlow),
+    ]);
+  } else {
+    sections = flows.flatMap(renderFlow);
+  }
   return ["# Flows", "<!-- highbay:generated flows -->", ...sections.filter(Boolean), "<!-- /highbay:generated -->"].join("\n\n") + "\n";
 }
 

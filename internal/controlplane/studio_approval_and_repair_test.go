@@ -160,14 +160,14 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 		Flows: []*genhighbay.StudioFlow{
 			{
-				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
+				Key: "intake-accepts-alert", Title: "Intake accepts alert", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true},
 				},
 			},
 			{
-				Key: "intake-fans-out", Title: "Intake fans out alert", Complete: true,
+				Key: "intake-fans-out", Title: "Intake fans out alert", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{
@@ -180,7 +180,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				},
 			},
 			{
-				Key: "unbound-flow", Title: "Unbound flow", Complete: true,
+				Key: "unbound-flow", Title: "Unbound flow", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{Key: "done", Kind: "happens", AreaKey: strPtr("missing_area"), IsOutcome: true},
@@ -428,7 +428,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 		Flows: []*genhighbay.StudioFlow{
 			{
-				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
+				Key: "intake-accepts-alert", Title: "Intake accepts alert", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{Key: "accepted", Kind: "happens", AreaKey: strPtr("intake_area"), IsOutcome: true},
@@ -474,7 +474,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 		},
 		Flows: []*genhighbay.StudioFlow{
 			{
-				Key: "intake-accepts-alert", Title: "Intake accepts alert", Complete: true,
+				Key: "intake-accepts-alert", Title: "Intake accepts alert", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{
@@ -484,7 +484,7 @@ func TestStudioMixedPublicFailureRepairRouting(t *testing.T) {
 				},
 			},
 			{
-				Key: "unbound-flow", Title: "Unbound call", Complete: true,
+				Key: "unbound-flow", Title: "Unbound call", Story: "Incident triage", Complete: true,
 				Steps: []*genhighbay.StudioFlowStep{
 					{Key: "send", Kind: "trigger", ActorKey: strPtr("caller")},
 					{

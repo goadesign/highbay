@@ -51281,6 +51281,11 @@ definitions:
                 example:
                     - Tempora hic quaerat.
                     - Sit tenetur minus et voluptatem.
+            story:
+                type: string
+                description: Enclosing Story name.
+                example: j
+                minLength: 1
             title:
                 type: string
                 description: Plain-English Area title.
@@ -51294,10 +51299,12 @@ definitions:
             owned_state:
                 - Tempora hic quaerat.
                 - Sit tenetur minus et voluptatem.
+            story: j
             title: "8"
         required:
             - key
             - title
+            - story
             - owned_state
     StudioChange:
         title: StudioChange
@@ -52743,6 +52750,11 @@ definitions:
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
                       when: Fuga rerum eius id incidunt et.
+            story:
+                type: string
+                description: Enclosing Story name.
+                example: yro
+                minLength: 1
             title:
                 type: string
                 description: Human-facing Flow title.
@@ -53220,10 +53232,12 @@ definitions:
                   sees: Molestiae aspernatur.
                   summary: Ipsa ut incidunt ut.
                   when: Fuga rerum eius id incidunt et.
+            story: yro
             title: Ex corrupti.
         required:
             - key
             - title
+            - story
             - complete
             - steps
             - branches
@@ -55573,6 +55587,7 @@ definitions:
                       owned_state:
                         - Tempora hic quaerat.
                         - Sit tenetur minus et voluptatem.
+                      story: j
                       title: "8"
                     - container_key: Autem placeat nemo omnis repellendus distinctio.
                       description: Hic cum fugiat ut voluptas soluta natus.
@@ -55580,6 +55595,7 @@ definitions:
                       owned_state:
                         - Tempora hic quaerat.
                         - Sit tenetur minus et voluptatem.
+                      story: j
                       title: "8"
             base_commit:
                 type: string
@@ -56335,6 +56351,7 @@ definitions:
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
                           when: Fuga rerum eius id incidunt et.
+                      story: yro
                       title: Ex corrupti.
                     - branches:
                         - diagram_view_key: 1r6
@@ -56807,6 +56824,7 @@ definitions:
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
                           when: Fuga rerum eius id incidunt et.
+                      story: yro
                       title: Ex corrupti.
                     - branches:
                         - diagram_view_key: 1r6
@@ -57279,6 +57297,7 @@ definitions:
                           sees: Molestiae aspernatur.
                           summary: Ipsa ut incidunt ut.
                           when: Fuga rerum eius id incidunt et.
+                      story: yro
                       title: Ex corrupti.
             head_commit:
                 type: string
@@ -58690,6 +58709,7 @@ definitions:
                   owned_state:
                     - Tempora hic quaerat.
                     - Sit tenetur minus et voluptatem.
+                  story: j
                   title: "8"
                 - container_key: Autem placeat nemo omnis repellendus distinctio.
                   description: Hic cum fugiat ut voluptas soluta natus.
@@ -58697,6 +58717,7 @@ definitions:
                   owned_state:
                     - Tempora hic quaerat.
                     - Sit tenetur minus et voluptatem.
+                  story: j
                   title: "8"
             base_commit: e9f99b4f5bdf6e95c4e4130f6b9ce92731603a2d
             based_on:
@@ -59422,6 +59443,7 @@ definitions:
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
                       when: Fuga rerum eius id incidunt et.
+                  story: yro
                   title: Ex corrupti.
                 - branches:
                     - diagram_view_key: 1r6
@@ -59894,6 +59916,7 @@ definitions:
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
                       when: Fuga rerum eius id incidunt et.
+                  story: yro
                   title: Ex corrupti.
                 - branches:
                     - diagram_view_key: 1r6
@@ -60366,6 +60389,7 @@ definitions:
                       sees: Molestiae aspernatur.
                       summary: Ipsa ut incidunt ut.
                       when: Fuga rerum eius id incidunt et.
+                  story: yro
                   title: Ex corrupti.
             head_commit: Iure est et praesentium ipsam aut adipisci.
             head_verified: false

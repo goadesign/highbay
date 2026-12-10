@@ -153,6 +153,8 @@ type (
 		Captures        []string                `json:"captures"`
 		SourceRailCheck *uxSourceRailCheck      `json:"source_rail_check,omitempty"`
 		ResizeZoomCheck *uxResizeZoomCheck      `json:"resize_zoom_check,omitempty"`
+		StoryHeadings   []string                `json:"story_headings,omitempty"`
+		OutlineLevels   []string                `json:"outline_levels,omitempty"`
 	}
 
 	// uxSourceRailCheck records desktop Goa source docked rail and default file state.
@@ -510,9 +512,16 @@ func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 		}
 		switch tab.Tab {
 		case "overview":
+			assert.Equal(t, []string{"Catalog discovery", "Member loans", "Member notifications"}, tab.StoryHeadings,
+				"%s/overview must group flows under their enclosing Story headings", sc.Scenario)
 			for vpName, m := range tab.ViewportMetrics {
 				assert.Empty(t, m.Diagrams, "%s/overview (%s) single-service default flow must omit redundant diagram box", sc.Scenario, vpName)
 			}
+		case "design_doc":
+			assert.Equal(t, []string{"Catalog discovery", "Member loans", "Member notifications"}, tab.StoryHeadings,
+				"%s/design_doc flows.md must group flows under their enclosing Story headings", sc.Scenario)
+			assert.Equal(t, []string{"top", "sub", "detail"}, tab.OutlineLevels,
+				"%s/design_doc flows.md outline must differentiate Story (top), Flow (sub), and Branch/Example (detail) levels", sc.Scenario)
 		case "overview_multi":
 			for vpName, m := range tab.ViewportMetrics {
 				assert.NotEmpty(t, m.Diagrams, "%s/overview_multi (%s) multi-service flow must render its sequence diagram", sc.Scenario, vpName)

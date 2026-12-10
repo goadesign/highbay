@@ -14551,6 +14551,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Description: "Plain-English Area title.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("areas"), tools.DynamicField{}, tools.FixedField("story")},
+		JSONType:    "string",
+		Description: "Enclosing Story name.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("areas"), tools.DynamicField{}, tools.FixedField("description")},
 		JSONType:    "string",
 		Description: "Optional explanation of the Area's responsibility.",
@@ -14589,6 +14594,11 @@ var getStudioSnapshotResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("title")},
 		JSONType:    "string",
 		Description: "Human-facing Flow title.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("story")},
+		JSONType:    "string",
+		Description: "Enclosing Story name.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("flows"), tools.DynamicField{}, tools.FixedField("description")},
@@ -55649,6 +55659,13 @@ func validateGetStudioSnapshotResultStudioAreaTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "story":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Story name.",
+			); err != nil {
+				return err
+			}
 		case "title":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -55662,6 +55679,7 @@ func validateGetStudioSnapshotResultStudioAreaTransportJSONValue(path string, va
 				"description",
 				"key",
 				"owned_state",
+				"story",
 				"title",
 			})
 		}
@@ -56361,6 +56379,13 @@ func validateGetStudioSnapshotResultStudioFlowTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "story":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Enclosing Story name.",
+			); err != nil {
+				return err
+			}
 		case "title":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -56378,6 +56403,7 @@ func validateGetStudioSnapshotResultStudioFlowTransportJSONValue(path string, va
 				"examples",
 				"key",
 				"steps",
+				"story",
 				"title",
 			})
 		}
@@ -63336,6 +63362,7 @@ func decodeStudioAreaTransportToStudioArea(v *toolhttp.StudioAreaTransport) *Stu
 	res := &StudioArea{
 		Key:          *v.Key,
 		Title:        *v.Title,
+		Story:        *v.Story,
 		Description:  v.Description,
 		ContainerKey: v.ContainerKey,
 	}
@@ -63350,6 +63377,7 @@ func decodeStudioFlowTransportToStudioFlow(v *toolhttp.StudioFlowTransport) *Stu
 	res := &StudioFlow{
 		Key:            *v.Key,
 		Title:          *v.Title,
+		Story:          *v.Story,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       *v.Complete,
@@ -64206,6 +64234,7 @@ func encodeStudioAreaToStudioAreaTransport(v *StudioArea) *toolhttp.StudioAreaTr
 	res := &toolhttp.StudioAreaTransport{
 		Key:          &v.Key,
 		Title:        &v.Title,
+		Story:        &v.Story,
 		Description:  v.Description,
 		ContainerKey: v.ContainerKey,
 	}
@@ -64220,6 +64249,7 @@ func encodeStudioFlowToStudioFlowTransport(v *StudioFlow) *toolhttp.StudioFlowTr
 	res := &toolhttp.StudioFlowTransport{
 		Key:            &v.Key,
 		Title:          &v.Title,
+		Story:          &v.Story,
 		Description:    v.Description,
 		DiagramViewKey: v.DiagramViewKey,
 		Complete:       &v.Complete,

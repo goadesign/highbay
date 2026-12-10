@@ -10,6 +10,7 @@ const studioStorySource = `package main
 import (
 	"fmt"
 	"slices"
+	"strings"
 
 	storyexpr "github.com/goadesign/highbay/story/expr"
 	"github.com/goadesign/highbay/story/pulse"
@@ -24,12 +25,12 @@ type (
 		PulsePools []studioPool
 	}
 	studioArea struct {
-		Key, Title string
+		Key, Title, Story string
 		Description, ContainerKey *string
 		OwnedState []string
 	}
 	studioFlow struct {
-		Key, Title string
+		Key, Title, Story string
 		Description *string
 		Complete bool
 		Steps []studioStep
@@ -98,14 +99,18 @@ type (
 func snapshotStoryLayer() (studioStoryLayer, error) {
 	layer := studioStoryLayer{}
 	for _, story := range storyexpr.Root.Stories {
+		storyName := strings.TrimSpace(story.Name)
+		if storyName == "" {
+			return layer, fmt.Errorf("Story name must not be empty")
+		}
 		for _, area := range story.Areas {
 			layer.Areas = append(layer.Areas, studioArea{
-				Key: area.Key, Title: area.Title, Description: studioText(area.Description),
+				Key: area.Key, Title: area.Title, Story: storyName, Description: studioText(area.Description),
 				ContainerKey: studioText(area.ContainerKey), OwnedState: append([]string{}, area.OwnedState...),
 			})
 		}
 		for _, flow := range story.Flows {
-			layer.Flows = append(layer.Flows, snapshotStudioFlow(flow))
+			layer.Flows = append(layer.Flows, snapshotStudioFlow(storyName, flow))
 		}
 	}
 	for _, stream := range pulse.Root.Streams {
@@ -165,9 +170,9 @@ func studioSummaryStepKind(step *storyexpr.StepExpr) string {
 	}
 }
 
-func snapshotStudioFlow(flow *storyexpr.FlowExpr) studioFlow {
+func snapshotStudioFlow(storyName string, flow *storyexpr.FlowExpr) studioFlow {
 	item := studioFlow{
-		Key: flow.Key, Title: flow.Title, Description: studioText(flow.Description), Complete: flow.Complete(),
+		Key: flow.Key, Title: flow.Title, Story: storyName, Description: studioText(flow.Description), Complete: flow.Complete(),
 		Steps: []studioStep{}, Branches: []studioBranch{}, Examples: []studioExample{}, Decisions: []studioDecision{},
 	}
 	for _, decision := range flow.Decisions {
