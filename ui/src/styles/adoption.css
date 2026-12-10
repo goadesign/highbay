@@ -72,20 +72,11 @@
   list-style: none;
 }
 
-.adoption-notes-disclosure {
-  display: grid;
-  gap: var(--s2);
-}
-
-.adoption-notes-disclosure > summary {
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 550;
+.adoption-findings[data-quiet] .adoption-finding {
+  padding-inline: 0;
+  border: none;
+  background: transparent;
   color: var(--muted);
-}
-
-.adoption-notes-disclosure > summary:hover {
-  color: var(--text);
 }
 
 .adoption-finding {

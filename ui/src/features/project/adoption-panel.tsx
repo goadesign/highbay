@@ -65,6 +65,7 @@ export function AdoptionPanel({
         ? `Check commit ${commitShort}`
         : "Check baseline tests";
   const canViewOutput = baseline !== undefined && baseline.state !== "running" && baseline.op_id !== "";
+  const quietNotes = placement === "below" && findings.every((finding) => finding.severity === "info");
 
   return (
     <section
@@ -85,40 +86,21 @@ export function AdoptionPanel({
       </header>
 
       {findings.length > 0 ? (
-        placement === "below" && findings.every((finding) => finding.severity === "info") ? (
-          <details className="adoption-notes-disclosure">
-            <summary>Repository notes ({findings.length})</summary>
-            <ul className="adoption-findings" aria-label="Repository findings">
-              {findings.map((finding) => {
-                const badge = findingBadge(finding.severity);
-                return (
-                  <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
-                    <div className="adoption-finding-head">
-                      <Badge variant={badge.variant}>{badge.label}</Badge>
-                      <strong>{finding.title}</strong>
-                    </div>
-                    <p className="adoption-finding-detail">{finding.detail}</p>
-                  </li>
-                );
-              })}
-            </ul>
-          </details>
-        ) : (
-          <ul className="adoption-findings" aria-label="Repository findings">
-            {findings.map((finding) => {
-              const badge = findingBadge(finding.severity);
-              return (
-                <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
-                  <div className="adoption-finding-head">
-                    <Badge variant={badge.variant}>{badge.label}</Badge>
-                    <strong>{finding.title}</strong>
-                  </div>
-                  <p className="adoption-finding-detail">{finding.detail}</p>
-                </li>
-              );
-            })}
-          </ul>
-        )
+        <ul className="adoption-findings" aria-label={quietNotes ? "Repository notes" : "Repository findings"}
+          data-quiet={quietNotes || undefined}>
+          {findings.map((finding) => {
+            const badge = findingBadge(finding.severity);
+            return (
+              <li key={finding.code} className="adoption-finding" data-severity={finding.severity}>
+                <div className="adoption-finding-head">
+                  {quietNotes ? null : <Badge variant={badge.variant}>{badge.label}</Badge>}
+                  <strong>{finding.title}</strong>
+                </div>
+                <p className="adoption-finding-detail">{finding.detail}</p>
+              </li>
+            );
+          })}
+        </ul>
       ) : null}
 
       {showBaseline && summary !== null ? (

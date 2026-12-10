@@ -1,6 +1,6 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
 import type { QuestionDraft } from "./ui";
-import { agreementKey } from "./features/build/build-model";
+import { agreementKey, openBuildIncludesChange } from "./features/build/build-model";
 import { workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DesignUpdate,
@@ -371,11 +371,7 @@ export function showsOpenBuild(
 ): boolean {
   if (address.kind === "build") return true;
   if (address.kind !== "change" || address.discover === true || address.proposal !== undefined) return false;
-  const target = openBuild?.target_progress?.target;
-  if (target !== undefined) {
-    return target.agreements.some((item) => item.change_id === address.id);
-  }
-  return openBuild?.change_id === address.id;
+  return openBuildIncludesChange(openBuild, address.id);
 }
 
 // workspaceStageFor derives the four-step journey badge shown in the top bar.

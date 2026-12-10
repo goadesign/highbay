@@ -8,7 +8,7 @@ import {
 } from "./domain/roles";
 import {
   activeAutoVerifyFailure, agreementKey, buildPreparationSteps, buildServices,
-  buildStageWorkers, buildWorkerName, builderRoleForSlice, describeWorkerBlocker,
+  buildStageWorkers, buildWorkerName, builderRoleForSlice, describeWorkerAttention, describeWorkerBlocker,
   workerBlockerForService, workerBlockerForTester,
 } from "./features/build/build-model";
 import {
@@ -140,18 +140,9 @@ export function WorkspaceBuildStage({
         const kind = roleAttentionKind(role, roleAttention);
         if (kind === undefined || kind === "error") return [];
         const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-        const detail = kind === "permission"
-          ? `${name} is waiting for permission in its terminal.`
-          : kind === "auth"
-            ? `${name} is waiting for sign-in in its terminal.`
-            : kind === "question"
-              ? `${name} is waiting for your answer in its terminal.`
-              : kind === "silent"
-                ? `${name} is not responding in its terminal.`
-                : `${name} needs your input in its terminal.`;
         return [{
           key: `${role.role}:${role.service_key ?? ""}:${role.handle}`,
-          message: detail,
+          message: describeWorkerAttention(name, kind),
           role,
         }];
       });
@@ -285,6 +276,7 @@ export function WorkspaceBuildStage({
       agreedDesign={included.length === 1 ? (
         <AgreedBuildDesign
           flows={agreedFlows}
+          allFlows={designAddress({ kind: "overview" })}
           onNavigate={onNavigate}
           walk={{ kind: "change", id: openBuild.change_id, proposal: { revision: openBuild.request_revision, saved: true, walk: { kind: "scope" } } }}
           document={designAddress({ kind: "document" })}

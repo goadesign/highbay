@@ -89,7 +89,7 @@ export interface ProjectTabsHeaderProps {
 export function ProjectTabsHeader({
   projectName, activeTab, hasCurrentDesign, onNavigate,
 }: ProjectTabsHeaderProps) {
-  if (!hasCurrentDesign) return null;
+  if (!hasCurrentDesign) return <h1 className="highbay-visually-hidden">{projectName}</h1>;
   return (
     <div className="project-header-band">
       <header className="project-head">

@@ -454,28 +454,9 @@
   color: var(--muted);
 }
 .trial-model { padding-block-start: var(--s4); border-block-start: 1px solid var(--border); }
-.trial-model-summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-  cursor: pointer;
-  list-style: none;
+.trial-model-heading {
   font: 600 14.5px/1.3 var(--font);
   color: var(--text);
-}
-.trial-model-summary::-webkit-details-marker { display: none; }
-.trial-model-summary::before {
-  content: "▸";
-  color: var(--muted);
-  margin-inline-end: 6px;
-}
-.trial-model[open] > .trial-model-summary::before { content: "▾"; }
-.trial-model-state {
-  margin-inline-start: auto;
-  font: 450 12.5px/1.3 var(--font);
-  color: var(--muted);
 }
 .trial-model-body {
   display: grid;

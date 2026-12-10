@@ -157,16 +157,16 @@ export function BuildTestFindings({ findings, error, busy, onRetry, onMessageTes
 }
 
 // AgreedBuildDesign opens flows and notes at the exact design the build implements,
-// grouping by Story when multiple Stories are present and collapsing long flow lists.
-export function AgreedBuildDesign({ flows, walk, document, onNavigate }: {
+// grouping a short preview by Story and linking to the complete flow index.
+export function AgreedBuildDesign({ flows, allFlows, walk, document, onNavigate }: {
   flows: readonly { id: string; story?: string; title: string; address: WorkspaceAddress }[];
+  allFlows: WorkspaceAddress;
   walk: WorkspaceAddress;
   document: WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const limit = 5;
-  const visibleFlows = expanded || flows.length <= limit ? flows : flows.slice(0, limit);
+  const visibleFlows = flows.slice(0, limit);
   const storySet = new Set(flows.map((flow) => flow.story).filter((story): story is string => story !== undefined && story !== ""));
   const groupByStory = storySet.size > 1;
   const storyGroups: { story: string; items: typeof visibleFlows }[] = [];
@@ -203,9 +203,9 @@ export function AgreedBuildDesign({ flows, walk, document, onNavigate }: {
       </li>)}</ul>
     )}
     {flows.length > limit ? (
-      <Button variant="ghost" onClick={() => setExpanded(!expanded)}>
-        {expanded ? "Show fewer flows" : `Show all ${flows.length} flows`}
-      </Button>
+      <WorkspaceLink variant="quiet" address={allFlows} onNavigate={onNavigate}>
+        All {flows.length} flows <Icon name="arrow" />
+      </WorkspaceLink>
     ) : null}
     <div className="agreed-design-links">
       <WorkspaceLink variant="accent" address={walk} onNavigate={onNavigate}>Walk the agreed design <Icon name="arrow" /></WorkspaceLink>

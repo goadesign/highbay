@@ -224,13 +224,9 @@ function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure 
   const currentLabel = current === undefined ? undefined : current.kind === "none" ? "No model configured"
     : current.kind === "gateway" ? current.gateway_addr : `${formatProviderName(current.provider)} · ${current.model_name}`;
   const valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "";
-  const defaultOpen = saved.kind !== "none" || (current !== undefined && current.kind !== "none") || draft !== null;
   return (
-    <details className="trial-model" open={defaultOpen}>
-      <summary className="trial-model-summary">
-        <span>Model for agents in your app</span>
-        <span className="trial-model-state">{savedLabel}</span>
-      </summary>
+    <section className="trial-model" aria-label="Model for agents in your app">
+      <h3 className="trial-model-heading">Model for agents in your app</h3>
       <div className="trial-model-body">
         {current === undefined ? null : current.kind === "none"
           ? <p>Not configured — agents inside the running app cannot answer until a model is set.</p>
@@ -316,6 +312,6 @@ function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure 
           </Button>
         </form>
       </div>
-    </details>
+    </section>
   );
 }

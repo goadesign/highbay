@@ -1,7 +1,6 @@
 // FlowStepLane renders a horizontal flow step lane with actor, Start/Outcome,
 // owning service contract badges, assumption markers, open decision links, and optional inline correction.
 import React, { useMemo } from "react";
-import { openDecisionsByFlowForOwner } from "../domain/decisions";
 import { designPath } from "../domain/design-path";
 import type { WorkspaceAddress } from "../domain/journey";
 import { formatBranchLabel } from "../domain/roles";
@@ -15,6 +14,7 @@ export interface FlowStepLaneProps {
   snapshot: StudioSnapshot;
   heading: React.ReactNode;
   showSummary?: boolean;
+  openDecisionKeys?: ReadonlySet<string>;
   contractAddress: (serviceKey: string) => WorkspaceAddress;
   questionAddress?: (decisionKey: string) => WorkspaceAddress;
   correction?: { label: string; expanded?: boolean; disabled: boolean; onClick: () => void };
@@ -52,13 +52,10 @@ function modelActorNames(modelJSON: string | undefined): ReadonlyMap<string, str
 
 // FlowStepLane shares one flow-card layout across Proposal preview and Inspect overview.
 export function FlowStepLane({
-  flow, snapshot, heading, showSummary = true, contractAddress, questionAddress, correction, request, onNavigate,
+  flow, snapshot, heading, showSummary = true, openDecisionKeys, contractAddress, questionAddress, correction, request, onNavigate,
 }: FlowStepLaneProps) {
   const actorNames = useMemo(() => modelActorNames(snapshot.model_json), [snapshot.model_json]);
-  const questions = useMemo(
-    () => openDecisionsByFlowForOwner(snapshot).get(flow.key) ?? [],
-    [snapshot.subject_kind, snapshot.flows, snapshot.decisions, snapshot.decision_answers, flow.key],
-  );
+  const questions = snapshot.decisions.filter((item) => item.flow_key === flow.key && openDecisionKeys?.has(item.key));
   const stepsByKey = new Map(flow.steps.map((step) => [step.key, step]));
   const path = designPath(flow, snapshot.trace_ticks);
   const trace = path?.ticks ?? [];

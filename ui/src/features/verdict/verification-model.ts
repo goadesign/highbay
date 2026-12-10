@@ -22,6 +22,7 @@ interface VerifiedScenario {
 
 interface VerificationFlow {
   key: string;
+  flowKey?: string;
   story?: string;
   title: string;
   address?: WorkspaceAddress;
@@ -29,11 +30,11 @@ interface VerificationFlow {
   scenarios: VerifiedScenario[];
 }
 
-export interface OtherFlowsVerificationSummary {
-  total: number;
-  passed: number;
-  failed: number;
-  title?: string;
+interface AdditionalVerificationSummary {
+  kind: "unchanged" | "unmapped";
+  title: string;
+  status: "passed" | "failed" | "incomplete";
+  summary: string;
 }
 
 const outcomeTitles: Record<VerificationScenario["outcome"], string> = {
@@ -127,7 +128,7 @@ export function verificationFlows(run: VerificationReviewResult): VerificationFl
     let group = byFlow.get(key);
     if (group === undefined) {
       group = {
-        key, story: flow === undefined ? undefined : test?.story, title: flow?.title ?? "Tests",
+        key, flowKey: flow?.key, story: flow === undefined ? undefined : test?.story, title: flow?.title ?? "Tests",
         address: flow === undefined ? undefined : {
           kind: "change", id: run.change_id, proposal: {
             revision: run.request_revision, saved: true, design: { kind: "overview", flowKey: flow.key },
@@ -293,41 +294,36 @@ export function verificationEarlierFailures(
   });
 }
 
-// verificationOtherFlowsSummary counts reported tests that belong to existing
-// (unchanged) flows rather than the agreed changed flows so Validate totals
-// always reconcile with the displayed rows.
-export function verificationOtherFlowsSummary(
-  run: VerificationReviewResult,
-): OtherFlowsVerificationSummary | undefined {
-  if (run.state.type !== "completed") return undefined;
-  const { story_context: story } = run.review;
-  if (story.state !== "recorded" || story.mapping.state !== "mapped" || story.changed_flow_keys.length === 0) {
-    return undefined;
+// verificationAdditionalTests summarizes the report rows outside the agreed
+// changed flows, keeping unmapped tests separate from mapped existing flows.
+export function verificationAdditionalTests(
+  changedFlowKeys: readonly string[],
+  groups: readonly VerificationFlow[],
+): AdditionalVerificationSummary[] {
+  const changedKeys = new Set(changedFlowKeys);
+  const unchanged = groups.filter(({ flowKey }) => flowKey !== undefined && !changedKeys.has(flowKey));
+  const unmapped = groups.find(({ flowKey }) => flowKey === undefined);
+  const summaries: AdditionalVerificationSummary[] = [];
+  if (unchanged.length > 0) {
+    const title = unchanged.length === 1 ? unchanged[0].title : "Existing flows";
+    summaries.push(summarizeAdditionalTests("unchanged", title, unchanged.flatMap(({ scenarios }) => scenarios)));
   }
-  const changedKeys = new Set(story.changed_flow_keys);
-  const agreedScenarios = new Set(
-    story.mapping.required_tests
-      .filter((item) => changedKeys.has(item.flow_key))
-      .map((item) => item.scenario),
-  );
-  let passed = 0;
-  let failed = 0;
-  const titles = new Set<string>();
-  const testsByScenario = new Map(story.mapping.required_tests.map((item) => [item.scenario, item]));
-  for (const scenario of run.state.value.report.scenarios) {
-    if (agreedScenarios.has(scenario.id)) continue;
-    if (scenario.outcome === "passed") passed++;
-    else failed++;
-    const mapped = testsByScenario.get(scenario.id);
-    const flowTitle = mapped === undefined
-      ? undefined
-      : story.stories.find(({ name }) => name === mapped.story)
-          ?.flows.find(({ key }) => key === mapped.flow_key)?.title;
-    if (flowTitle !== undefined && flowTitle !== "") titles.add(flowTitle);
-  }
-  const total = passed + failed;
-  if (total === 0) return undefined;
-  return titles.size === 1
-    ? { total, passed, failed, title: Array.from(titles)[0] }
-    : { total, passed, failed };
+  if (unmapped !== undefined) summaries.push(summarizeAdditionalTests("unmapped", "Other tests", unmapped.scenarios));
+  return summaries;
+}
+
+// summarizeAdditionalTests preserves the recorded outcome for every reported case.
+function summarizeAdditionalTests(
+  kind: AdditionalVerificationSummary["kind"], title: string, scenarios: VerifiedScenario[],
+): AdditionalVerificationSummary {
+  const counts: Record<VerificationScenario["outcome"], number> = { passed: 0, failed: 0, not_run: 0, harness_error: 0 };
+  for (const { scenario } of scenarios) counts[scenario.outcome]++;
+  const status = counts.failed > 0 ? "failed" : counts.passed === scenarios.length ? "passed" : "incomplete";
+  const summary = [
+    [counts.passed, "passed"],
+    [counts.failed, "failed"],
+    [counts.not_run, "did not run"],
+    [counts.harness_error, "could not run"],
+  ].flatMap(([count, label]) => count === 0 ? [] : [`${count} ${count === 1 ? "test" : "tests"} ${label}`]).join(" · ");
+  return { kind, title, status, summary };
 }

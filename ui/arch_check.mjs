@@ -148,9 +148,8 @@ function checkTypeScript(file, source, classes, docs, errors) {
   };
   const importerIsUI = file.startsWith("ui/");
   const readsDesignDocs = /\b(?:design_docs|markdown_files)\b/.test(source);
-  if (file !== "domain/decisions.ts" && file !== "features/proposal/proposal-view.tsx" &&
-    /decision_answers\s*\.\s*filter\([\s\S]{0,120}\.status\s*===/.test(source)) {
-    errors.push(`${file}: use openDecisionsByFlowForOwner/isDecisionResolvedForOwner from domain/decisions.ts instead of inline decision_answers status filtering`);
+  if (/\bdecision_answers\s*\.\s*filter\([\s\S]{0,160}\.status\b/.test(source)) {
+    errors.push(`${file}: read open questions from workspace.waiting instead of filtering decision_answers by status`);
   }
   if (!["domain/launch-choices.ts", "ui/agent-work-card.tsx"].includes(file) &&
     /\.state\s*===\s*"needs_you"/.test(source)) {
@@ -219,6 +218,7 @@ function checkTypeScript(file, source, classes, docs, errors) {
     if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(ast);
       if (tag === "select") report(node, "use Radix Select in src/ui instead of native <select>");
+      else if (tag === "details") report(node, "show content directly or link to its own view instead of <details>");
       else if (feature && controls.has(tag)) report(node, `render ${tag} through a shared control`);
       let hasClassName = false;
       let isFileInput = false;

@@ -2,10 +2,9 @@
 // alongside one focused flow's steps, humanized branches, concrete examples,
 // and a sequence diagram only when the flow spans multiple services or actors.
 import React, { useMemo, useState } from "react";
-import { openDecisionsByFlowForOwner } from "../../domain/decisions";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
-import type { StudioFlow, StudioSnapshot } from "../../types";
+import type { StudioDecision, StudioFlow, StudioSnapshot } from "../../types";
 import { Badge, DesignDiagram, FlowStepLane, Icon, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import { multiParticipantSequenceViews } from "./design-document";
 
@@ -13,6 +12,7 @@ export interface FlowsViewProps {
   snapshot: StudioSnapshot;
   selectedFlowKey?: string;
   subject?: { title: string; changeID: string; revision: string; saved?: true };
+  openDecisionKeys?: ReadonlySet<string>;
   saved?: true;
   overviewViewKey?: string;
   address: (design: DesignPosition) => WorkspaceAddress;
@@ -23,6 +23,7 @@ export function FlowsView({
   snapshot,
   selectedFlowKey,
   subject,
+  openDecisionKeys,
   saved,
   overviewViewKey,
   address,
@@ -42,10 +43,16 @@ export function FlowsView({
     }
     return map;
   }, [snapshot.service_contracts]);
-  const openQuestionsByFlow = useMemo(
-    () => openDecisionsByFlowForOwner(snapshot),
-    [snapshot.subject_kind, snapshot.flows, snapshot.decisions, snapshot.decision_answers],
-  );
+  const openQuestionsByFlow = useMemo(() => {
+    const byFlow = new Map<string, StudioDecision[]>();
+    for (const decision of snapshot.decisions) {
+      if (decision.flow_key === undefined || !openDecisionKeys?.has(decision.key)) continue;
+      const questions = byFlow.get(decision.flow_key);
+      if (questions === undefined) byFlow.set(decision.flow_key, [decision]);
+      else questions.push(decision);
+    }
+    return byFlow;
+  }, [snapshot.decisions, openDecisionKeys]);
   const storyNames = useMemo(() => {
     const seen = new Set<string>();
     const list: string[] = [];
@@ -351,6 +358,7 @@ export function FlowsView({
                     snapshot={snapshot}
                     heading="Main path"
                     showSummary={false}
+                    openDecisionKeys={openDecisionKeys}
                     contractAddress={contractAddress}
                     questionAddress={questionAddress}
                     onNavigate={onNavigate}

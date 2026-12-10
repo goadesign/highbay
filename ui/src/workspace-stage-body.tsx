@@ -334,6 +334,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         agreedDesign={
           <AgreedBuildDesign
             flows={[]}
+            allFlows={{ ...agreedPosition, proposal: { revision, saved: true, design: { kind: "overview" } } }}
             onNavigate={onNavigate}
             walk={{ ...agreedPosition, proposal: { revision, saved: true, walk: { kind: "scope" } } }}
             document={{ ...agreedPosition, proposal: { revision, saved: true, design: { kind: "document" } } }}
@@ -763,6 +764,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           request={request} onRefresh={onRefresh}
           snapshot={design.snapshot}
           position={address.proposal.design}
+          openDecisionKeys={address.proposal.saved ? undefined : questionsToAnswer}
           onNavigate={(nextAddress) => onNavigate(nextAddress, selected)}
           documentEditing={documentEditing}
           documentHistory={historyButton}

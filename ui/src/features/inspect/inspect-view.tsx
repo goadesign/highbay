@@ -20,6 +20,7 @@ interface InspectViewProps {
   onRefresh: () => void;
   position: DesignPosition;
   subject: { title: string; changeID: string; revision: string; saved?: true; latestRevision?: string } | undefined;
+  openDecisionKeys?: ReadonlySet<string>;
   layout?: LayoutEditor;
   onNavigate: (address: WorkspaceAddress) => void;
   onQuestion?: (position: Extract<DesignPosition, { kind: "document" | "contracts" }>, subject: string) => void;
@@ -45,7 +46,7 @@ const changeLabels: Record<StudioChange["change"], { label: string; variant: "su
 };
 
 // InspectView keeps project links and proposal links tied to their separate evaluated designs.
-export function InspectView({ snapshot, request, onRefresh, position, subject, layout, onNavigate, onQuestion,
+export function InspectView({ snapshot, request, onRefresh, position, subject, openDecisionKeys, layout, onNavigate, onQuestion,
   documentEditing, documentHistory, notice, historical, exportAgreed }: InspectViewProps) {
   const saved = historical ? true : subject?.saved;
   const address = (design: DesignPosition): WorkspaceAddress => subject === undefined
@@ -147,6 +148,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
           snapshot={snapshot}
           selectedFlowKey={position.flowKey}
           subject={subject}
+          openDecisionKeys={openDecisionKeys}
           saved={saved}
           overviewViewKey={overviewViewKey}
           address={address}

@@ -316,6 +316,8 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     [feature, "const view = <button />;", /render button through a shared control/],
     [feature, "const view = <main />;", /render main through a shared control/],
     ["src/ui/bad_select.tsx", "export const Bad = () => <select />;", /use Radix Select in src\/ui/],
+    ["src/ui/bad_details.tsx", "export const Bad = () => <details><summary>More</summary></details>;", /link to its own view instead of <details>/],
+    [feature, 'const pending = snapshot.decision_answers.filter((answer) => answer.status === "draft");', /read open questions from workspace\.waiting/],
     ["src/ui/bad_textarea.tsx", "export const Bad = () => <textarea />;", /declare a static className/],
     [feature, 'const view = <Button className="panel" />;', /choose a typed variant/],
     [feature, 'const view = <div style={{ display: "grid" }} />;', /instead of inline styles/],
@@ -902,7 +904,10 @@ test("Discover views derive manual actions strictly from server brief.action and
         dirty: false,
         module_path: "example.com/orders",
         main_packages: ["cmd/orders"],
-        findings: [{ code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one." }],
+        findings: [
+          { code: "no_serving_entrypoint", severity: "warning", title: "No serving entry point found", detail: "Pick one." },
+          { code: "repository_note", severity: "info", title: "Existing service", detail: "Highbay found a Go module." },
+        ],
       },
       next: "run_baseline",
     },
@@ -918,6 +923,9 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(compactPanelHtml.includes("No serving entry point found"), false, "inline picker must prevent duplicate service notice");
   assert.equal(compactPanelHtml.includes("Baseline needed"), false, "baseline row already shows the single status badge");
   assert.ok(compactPanelHtml.includes("Not checked"));
+  assert.match(compactPanelHtml, /aria-label="Repository notes" data-quiet="true"/);
+  assert.match(compactPanelHtml, /Highbay found a Go module\./);
+  assert.doesNotMatch(compactPanelHtml, /<details/);
 
   const embeddedPickerHtml = renderToStaticMarkup(React.createElement(ServiceChoiceSection, {
     mainPackages: ["cmd/orders"],
@@ -9905,6 +9913,7 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     "Current design (repository_head) never shows phantom open proposal question badges");
   const flowsProposalHtml = renderToStaticMarkup(React.createElement(flowsMod.FlowsView, {
     snapshot: { ...baseSnapshot, subject_kind: "proposal" },
+    openDecisionKeys: new Set(["d1"]),
     selectedFlowKey: "f1",
     overviewViewKey: "services",
     address: addr,
@@ -10529,6 +10538,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     onNavigate: () => {},
   }));
   assert.equal(tabsOffHtml.includes("Current design"), false, "ProjectTabsHeader hides Current design tab before committed design exists");
+  assert.match(tabsOffHtml, /<h1 class="highbay-visually-hidden">Shop<\/h1>/);
   const tabsOnHtml = renderToStaticMarkup(React.createElement(ProjectTabsHeader, {
     projectName: "Shop",
     activeTab: "design",
@@ -10832,6 +10842,8 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   }));
   assert.ok(tryTabHtml.includes('id="live-trial-panel"') && tryTabHtml.includes("Ask a Builder to start it") && tryTabHtml.includes('value="gpt-5"'),
     "Validate Try it live tab renders LiveTrialPanel inline and restores preserved draft state");
+  assert.match(tryTabHtml, /<h3 class="trial-model-heading">Model for agents in your app<\/h3>/);
+  assert.doesNotMatch(tryTabHtml, /<details/);
   const { createCompanionController } = bundleModule("src/workspace-companion-controller.ts");
   let configureCalls = 0;
   const companion = createCompanionController({
@@ -11041,53 +11053,57 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     return mod.exports;
   };
 
-  // 1. openDecisionsByFlowForOwner matches server agreement rules across proposal & Current design.
-  const { openDecisionsByFlowForOwner } = bundleModule("src/domain/decisions.ts");
+  // 1. The shared flow card shows only questions requested in workspace.waiting.
+  const { FlowStepLane } = bundleModule("src/ui/flow-lane.tsx");
+  const flow = { key: "f_done", branches: [], examples: [], steps: [
+    { key: "s1", summary: "Inspect the catalog", after: [], assumptions: [] },
+  ] };
   const decisionSnap = {
-    subject_kind: "proposal",
-    flows: [
-      { key: "f_done", complete: true },
-      { key: "f_draft", complete: false },
-    ],
+    flows: [flow],
+    trace_ticks: [],
+    model_json: "{}",
+    areas: [],
+    service_contracts: [],
+    skeptic_findings: [],
     decisions: [
-      { key: "d_open", flow_key: "f_done", prompt: "Still open?" },
-      { key: "d_pending", flow_key: "f_done", prompt: "Waiting on Architect?" },
-      { key: "d_old", flow_key: "f_done", prompt: "Superseded?" },
-      { key: "d_new", flow_key: "f_done", prompt: "Replacement confirmed?" },
-      { key: "d_draft_ans", flow_key: "f_done", prompt: "Draft answer?" },
-      { key: "d_incomplete", flow_key: "f_draft", prompt: "Incomplete flow?" },
+      { key: "d_open", flow_key: "f_done", step_key: "s1", prompt: "Still open?" },
+      { key: "d_draft_ans", flow_key: "f_done", step_key: "s1", prompt: "Draft answer?" },
     ],
     decision_answers: [
-      { decision_key: "d_pending", status: "pending_architect" },
-      { decision_key: "d_old", status: "superseded", superseded_by: "d_new" },
-      { decision_key: "d_new", status: "confirmed" },
       { decision_key: "d_draft_ans", status: "draft" },
     ],
   };
-  const proposalOpen = openDecisionsByFlowForOwner(decisionSnap);
-  assert.deepEqual(
-    Array.from((proposalOpen.get("f_done") ?? []).map((d) => d.key)),
-    ["d_open", "d_draft_ans"],
-    "excludes pending_architect, confirmed superseding chains, and incomplete flows while keeping unanswered and draft decisions open",
-  );
-  assert.equal(proposalOpen.has("f_draft"), false, "incomplete flows do not count as open proposal questions");
-  assert.equal(
-    openDecisionsByFlowForOwner({ ...decisionSnap, subject_kind: "repository_head" }).size,
-    0,
-    "committed Current design never shows phantom open questions",
-  );
+  const renderFlowQuestions = (openDecisionKeys) => renderToStaticMarkup(React.createElement(FlowStepLane, {
+    flow, snapshot: decisionSnap, heading: "Catalog", openDecisionKeys,
+    contractAddress: () => ({ kind: "project" }), onNavigate: () => {},
+  }));
+  const questionHtml = renderFlowQuestions(new Set(["d_open"]));
+  assert.match(questionHtml, /Still open\?/);
+  assert.doesNotMatch(questionHtml, /Draft answer\?/);
+  assert.doesNotMatch(renderFlowQuestions(undefined), /Still open\?|Draft answer\?/,
+    "historical and committed flow cards receive no open question requests");
 
-  // 2. ChangeHeader marks Build with warning (never green check) when buildAttention is true.
+  // 2. ChangeHeader reflects only blockers for its own open build.
   const { ChangeHeader } = bundleModule("src/ui/workspace-bar.tsx");
-  const failedStepperHtml = renderToStaticMarkup(React.createElement(ChangeHeader, {
-    stage: "Validate",
-    buildAttention: true,
+  const { buildStageStatus, buildBarStatus, buildServices } = bundleModule("src/features/build/build-model.ts");
+  const progress = {
+    target: { id: "tgt-1", agreements: [{ change_id: "chg-1" }, { change_id: "chg-2" }] },
+    paused: false, setup: { progress: { state: "ready" } }, worker_blockers: [],
+  };
+  const stepper = (stage, changeID, phase, patch) => renderToStaticMarkup(React.createElement(ChangeHeader, {
+    stage, build: buildStageStatus({ change_id: "chg-1", target_progress: { ...progress, phase, ...patch } }, changeID),
     onNavigate: () => {},
   }));
-  assert.ok(failedStepperHtml.includes('data-attention="true"') && !failedStepperHtml.includes('data-done="true" data-attention="true"'),
-    "ChangeHeader flags Build with attention instead of a green completion check while verification is failed or repairing");
+  assert.match(stepper("Validate", "chg-2", "verification_blocked"), /<li data-attention="true">.*?Build<\/li>/);
+  assert.doesNotMatch(stepper("Design", "other", "verification_blocked"), /data-attention="true"/);
+  assert.match(stepper("Validate", "chg-1", "verification_failed"), /<li>Build<\/li>/,
+    "a run being repaired receives neither a warning nor a completion check");
+  assert.match(stepper("Validate", "chg-1", "review_ready"), /<li data-done="true">(?:(?!<\/li>).)*Build<\/li>/);
+  const auto_verify_failure = { message: "Could not start verification" };
+  assert.match(stepper("Validate", "chg-1", "waiting", { auto_verify_failure }), /data-attention="true"/);
+  assert.doesNotMatch(stepper("Validate", "chg-1", "waiting", { auto_verify_failure, paused: true }), /data-attention="true"/);
 
-  // 3. AgreedBuildDesign groups multi-Story flows under Story headings and collapses long lists.
+  // 3. AgreedBuildDesign groups a short preview by Story and links to the full saved design.
   const { AgreedBuildDesign } = bundleModule("src/features/build/build-view.tsx");
   const multiStoryFlows = [
     { id: "f1", story: "Catalog discovery", title: "See whether a book is available to reserve", address: { kind: "project" } },
@@ -11099,18 +11115,18 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   ];
   const agreedHtml = renderToStaticMarkup(React.createElement(AgreedBuildDesign, {
     flows: multiStoryFlows,
+    allFlows: { kind: "change", id: "chg-1", proposal: { revision: "rev-1", saved: true, design: { kind: "overview" } } },
     walk: { kind: "project" },
     document: { kind: "project" },
     onNavigate: () => {},
   }));
   assert.ok(agreedHtml.includes("Catalog discovery") && agreedHtml.includes("Member loans") && agreedHtml.includes("Member notices"),
     "AgreedBuildDesign groups multi-Story flows under their enclosing Story names");
-  assert.ok(agreedHtml.includes("Show all 6 flows") && !agreedHtml.includes("Expire hold"),
-    "AgreedBuildDesign collapses long agreed-flow lists behind a disclosure button");
+  assert.match(agreedHtml, /href="\/views\?change=chg-1&amp;revision=rev-1&amp;version=saved&amp;view=overview"[^>]*>All 6 flows/);
+  assert.doesNotMatch(agreedHtml, /Expire hold|Show all/);
 
-  // 4. verificationFlows sets saved:true, verificationOtherFlowsSummary reconciles unchanged tests,
-  //    and failed VerdictView promotes Open current build above the fold on mobile.
-  const { verificationFlows, verificationOtherFlowsSummary } = bundleModule("src/features/verdict/verification-model.ts");
+  // 4. Validate pins links to the saved revision and preserves each report outcome.
+  const { verificationFlows } = bundleModule("src/features/verdict/verification-model.ts");
   const { VerdictView } = bundleModule("src/features/verdict/verdict-view.tsx");
   const sampleRun = {
     run_id: "run-9",
@@ -11130,12 +11146,15 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
         report: {
           passed: false,
           report_digest: "sha256:abc",
-          counts: { required: 4, passed: 1, failed: 3, not_run: 0, harness_error: 0 },
+          counts: { required: 7, passed: 1, failed: 3, not_run: 1, harness_error: 2 },
           scenarios: [
-            { id: "catalog_flow_1", outcome: "passed" },
+            { id: "catalog_flow_1", outcome: "not_run" },
+            { id: "catalog_flow_1_retry", outcome: "harness_error" },
             { id: "catalog_flow_2", outcome: "failed", error: "Expected Available" },
             { id: "loans_flow_2", outcome: "failed", error: "Expected Available" },
             { id: "notices_flow_2", outcome: "failed", error: "Expected Available" },
+            { id: "extra_check", outcome: "passed" },
+            { id: "private_check", outcome: "harness_error" },
           ],
         },
       },
@@ -11156,6 +11175,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
           state: "mapped",
           required_tests: [
             { scenario: "catalog_flow_1", story: "Catalog discovery", flow_key: "search", touching_agreements: [] },
+            { scenario: "catalog_flow_1_retry", story: "Catalog discovery", flow_key: "search", touching_agreements: [] },
             { scenario: "catalog_flow_2", story: "Catalog discovery", flow_key: "avail_catalog", touching_agreements: [] },
             { scenario: "loans_flow_2", story: "Member loans", flow_key: "avail_loans", touching_agreements: [] },
             { scenario: "notices_flow_2", story: "Member notices", flow_key: "avail_notices", touching_agreements: [] },
@@ -11166,10 +11186,8 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     },
   };
   const flows = verificationFlows(sampleRun);
-  assert.ok(flows.every((g) => g.address?.proposal?.saved === true),
+  assert.ok(flows.filter((g) => g.flowKey !== undefined).every((g) => g.address?.proposal?.saved === true),
     "verificationFlows pins verified flow links with saved: true");
-  assert.deepEqual(JSON.parse(JSON.stringify(verificationOtherFlowsSummary(sampleRun))), { total: 1, passed: 1, failed: 0, title: "Search the catalog" },
-    "verificationOtherFlowsSummary counts existing-flow tests and resolves single unchanged flow title");
 
   const failedOverviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
     address: { kind: "verdict", id: "chg-9", runID: "run-9" },
@@ -11182,8 +11200,9 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   }));
   assert.equal(failedOverviewHtml.includes('data-primary-decision="true"'), false,
     "failed VerdictView keeps failing Agreed flows ahead of passive rail boilerplate on narrow screens");
-  assert.ok(failedOverviewHtml.includes("Search the catalog") && failedOverviewHtml.includes("Unchanged") && failedOverviewHtml.includes("1 test passed"),
-    "failed VerdictView reconciles unchanged flow tests using the real flow title");
+  assert.match(failedOverviewHtml, /Search the catalog.*?Unchanged.*?1 test did not run · 1 test could not run/);
+  assert.match(failedOverviewHtml, /Other tests.*?1 test passed · 1 test could not run/);
+  assert.doesNotMatch(failedOverviewHtml, /private_check/, "other tests go into the summary without exposing raw IDs here");
   assert.ok(failedOverviewHtml.includes('data-tone="danger"'),
     "failed flows use red danger icons rather than amber human-attention warning icons");
 
@@ -11198,12 +11217,11 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     "Evidence & runs renders Story names and structured outcome badges alongside muted technical IDs");
   assert.equal(evidenceHtml.includes("Scenario passed"), false,
     "Evidence & runs omits redundant Scenario passed boilerplate");
-  assert.ok(evidenceHtml.indexOf("catalog_flow_1") < evidenceHtml.indexOf(">Passed<"),
+  assert.match(evidenceHtml, /class="evidence-case-id">catalog_flow_1<\/code>(?:(?!<\/li>).)*>Did not run<\/span>/,
     "Evidence & runs orders technical ID before the flush-right status badge");
 
   // 5. buildServices surfaces active needs_attention on checked slices, buildBarStatus handles setup_blocked,
   //    and workspaceStageAddressesFor keeps Validate clickable on merged changes.
-  const { buildBarStatus, buildServices } = bundleModule("src/features/build/build-model.ts");
   const { workspaceStageAddressesFor } = bundleModule("src/workspace-route.ts");
   const blockedSliceRows = buildServices(
     {

@@ -3,7 +3,7 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { agreementKey, buildBarStatus, buildHasStageAttention, buildHeading, settledBuildWorkerHandles } from "./features/build/build-model";
+import { agreementKey, buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
@@ -757,7 +757,7 @@ export function bootstrapViewsPage() {
       };
       render();
     } : undefined;
-    const buildStageAttention = buildHasStageAttention(targetProgress);
+    const buildStep = buildStageStatus(openBuild, current);
     const stageAddresses = workspaceStageAddressesFor(address, {
       showBuild, openBuild, waiting: workspace.waiting, merged: workspace.merged, verdict, buildAddress, buildVerdict,
       selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_proposals, current),
@@ -802,7 +802,7 @@ export function bootstrapViewsPage() {
           <ChangeHeader
             stage={stage}
             stageAddresses={stageAddresses}
-            buildAttention={buildStageAttention}
+            build={buildStep}
             merged={mergedSubject}
             onNavigate={navigate}
           />

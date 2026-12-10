@@ -125,20 +125,28 @@ export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: 
     case "unavailable":
       return `${name} is unavailable.`;
     case "needs_attention":
-      switch (item.blocker.reason) {
-        case "permission":
-          return `${name} is waiting for permission in its terminal.`;
-        case "auth":
-          return `${name} is waiting for sign-in in its terminal.`;
-        case "question":
-          return `${name} is waiting for your answer in its terminal.`;
-        case "silent":
-          return `${name} is not responding in its terminal.`;
-        case "error":
-          return `${name} stopped with an error in its terminal.`;
-        default:
-          return `${name} needs your input in its terminal.`;
-      }
+      return describeWorkerAttention(name, item.blocker.reason);
+  }
+}
+
+// describeWorkerAttention gives both assigned and finished workers the same terminal guidance.
+export function describeWorkerAttention(
+  name: string,
+  reason: Extract<BuildWorkerBlocker["blocker"], { kind: "needs_attention" }>["reason"],
+): string {
+  switch (reason) {
+    case "permission":
+      return `${name} is waiting for permission in its terminal.`;
+    case "auth":
+      return `${name} is waiting for sign-in in its terminal.`;
+    case "question":
+      return `${name} is waiting for your answer in its terminal.`;
+    case "silent":
+      return `${name} is not responding in its terminal.`;
+    case "error":
+      return `${name} stopped with an error in its terminal.`;
+    case "unknown":
+      return `${name} needs your input in its terminal.`;
   }
 }
 
@@ -314,15 +322,25 @@ export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined)
   return target.auto_verify_failure;
 }
 
-// buildHasStageAttention reports whether the active build currently needs
-// recovery or repair so ChangeHeader never marks Build with a green check.
+// buildHasStageAttention reports whether a person must act on the active build.
 export function buildHasStageAttention(targetProgress: BuildTargetProgress | undefined): boolean {
   if (targetProgress === undefined || targetProgress.paused) return false;
-  return targetProgress.phase === "verification_failed" ||
-    targetProgress.phase === "verification_blocked" ||
-    targetProgress.phase === "repairing" ||
-    targetProgress.phase === "setup_blocked" ||
-    targetProgress.worker_blockers.length > 0;
+  return targetProgress.phase === "verification_blocked" || targetProgress.phase === "setup_blocked" ||
+    targetProgress.worker_blockers.length > 0 || activeAutoVerifyFailure(targetProgress) !== undefined;
+}
+
+// openBuildIncludesChange checks the accepted build target, including secondary changes.
+export function openBuildIncludesChange(openBuild: WorkspaceOpenBuild | undefined, changeID: string | null): boolean {
+  const agreements = openBuild?.target_progress?.target.agreements;
+  return agreements === undefined ? openBuild?.change_id === changeID :
+    agreements.some((item) => item.change_id === changeID);
+}
+
+// buildStageStatus describes the Build step for a change in the open build.
+export function buildStageStatus(openBuild: WorkspaceOpenBuild | undefined, changeID: string | null) {
+  if (!openBuildIncludesChange(openBuild, changeID)) return undefined;
+  const progress = openBuild?.target_progress;
+  return { complete: progress?.phase === "review_ready", attention: buildHasStageAttention(progress) };
 }
 
 // buildBarStatus computes the top-bar build pill label, tone, and live-pulse
@@ -343,7 +361,7 @@ export function buildBarStatus(
   if (targetProgress.paused || phase === "review_ready") {
     return undefined;
   }
-  if (phase === "setup_blocked" || phase === "verification_blocked" || activeAutoVerifyFailure(targetProgress) !== undefined) {
+  if (buildHasStageAttention(targetProgress)) {
     return { label: "Build needs attention", attention: true, pulse: false };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
@@ -366,9 +384,6 @@ export function buildBarStatus(
     if (slices.length === 0) return !allSlicesCheckedSummary;
     return role.service_key === undefined || unresolvedBuilderKeys.has(role.service_key);
   });
-  if (targetProgress.setup.progress.state === "ready" && targetProgress.worker_blockers.length > 0) {
-    return { label: "Build needs attention", attention: true, pulse: false };
-  }
   const hasLiveManagedWorker = relevantWorkers.some((role) => role.terminal_managed && roleHasLiveWork(role));
   const checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported";
   const pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;

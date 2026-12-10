@@ -428,7 +428,14 @@ function listedChanges(count) {
 
 async function runSessionAndSecurityScenario(dt, input, facts) {
   const views = await openTab(dt);
-  await setViewport(views, 1280, 820, false);
+  const setDesktop = () => setViewport(views, 1280, 820);
+  const captureSessionScreens = async (name) => {
+    if (!input.capture_directory) return;
+    await captureBriefScreens(views, input.capture_directory, name);
+    // Reference's toolbar button is available at desktop widths.
+    await setDesktop();
+  };
+  await setDesktop();
   await navigate(views, input.origin + "/views#link=" + input.link);
 
   const listed = await until(views, listedChanges(input.change_ids.length));
@@ -511,7 +518,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   if (waiting.timed_out || Number(needsYou) !== input.change_ids.length) {
     throw new Error("Needs you did not show the same requests as the workspace count");
   }
-  await captureBriefScreens(views, input.capture_directory, "needs-you");
+  await captureSessionScreens("needs-you");
   await evaluate(views, "document.querySelector('.workspace-where a').click(), true");
 
   // The project options menu must open and dismiss using a real keyboard.
@@ -534,14 +541,14 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   const reference = await until(views,
     "document.querySelector('#workspace-reference[open]')?.textContent.includes('Event Storming') && document.querySelectorAll('.workspace-reference section').length === 4");
   if (reference.timed_out) throw new Error("Reference did not open with the design and agent guidance");
-  await captureBriefScreens(views, input.capture_directory, "reference");
+  await captureSessionScreens("reference");
   const referenceSupport = "document.querySelector('#workspace-reference .highbay-modal-footer button')";
   const backInReference = `!document.querySelector('#workspace-support[open]') &&
     document.querySelector('#workspace-reference[open]') && document.activeElement === (${referenceSupport})`;
   await evaluate(views, `(${referenceSupport}).focus(), (${referenceSupport}).click(), true`);
   const support = await until(views, "document.querySelector('#workspace-support[open]') !== null");
   if (support.timed_out) throw new Error("Support info did not open from Reference");
-  await captureBriefScreens(views, input.capture_directory, "support-from-reference");
+  await captureSessionScreens("support-from-reference");
   await views.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
   }, views.sessionId);

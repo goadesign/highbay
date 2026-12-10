@@ -153,23 +153,25 @@ export function WorkspaceBar({
 export interface ChangeHeaderProps {
   stage: WorkspaceBarStage;
   stageAddresses?: Partial<Record<WorkspaceBarStage, WorkspaceAddress>>;
-  buildAttention?: boolean;
+  build?: { complete: boolean; attention: boolean };
   merged?: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
 // ChangeHeader renders the change-scoped Discover → Design → Build → Validate
 // stepper directly beneath the invariant global top bar.
-export function ChangeHeader({ stage, stageAddresses, buildAttention = false, merged = false, onNavigate }: ChangeHeaderProps) {
+export function ChangeHeader({ stage, stageAddresses, build, merged = false, onNavigate }: ChangeHeaderProps) {
   const stageIndex = stages.indexOf(stage);
   return (
     <div className="change-header">
       <ol className="workspace-journey" aria-label="Change stages">
         {stages.map((step, index) => {
           const current = step === stage;
-          const attention = step === "Build" && buildAttention && !merged;
+          const buildStep = step === "Build" && !merged ? build : undefined;
+          const attention = buildStep?.attention === true;
           const showAttentionIcon = attention && index < stageIndex;
-          const done = !attention && (index < stageIndex || (merged && step === "Validate"));
+          const done = !attention && buildStep?.complete !== false &&
+            (index < stageIndex || (merged && step === "Validate"));
           const target = stageAddresses?.[step];
           return (
             <li
