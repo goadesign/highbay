@@ -358,7 +358,7 @@ func (c *ControlPlane) readProjectChanges(
 			return nil, err
 		}
 		team = workspaceTeam.Snapshot
-		retireSettledDesignWork(team, records)
+		retireSettledDesignWork(team, workspaceTeam.PendingActivities, records)
 	}
 	baselineLayoutVer, err := c.baselineLayoutVersionDigest()
 	if err != nil {

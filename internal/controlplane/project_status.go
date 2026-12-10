@@ -33,11 +33,12 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			return nil, err
 		}
 	}
-	team, err := c.team.Service.ReadTeam(ctx)
+	wt, err := c.team.Service.ReadWorkspaceTeam(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("read project team: %w", err)
 	}
-	c.retireSettledDesignWorkForRoles(team)
+	team := wt.Snapshot
+	c.retireSettledDesignWorkForRoles(ctx, team, wt.PendingActivities)
 
 	status := &genproject.ProjectStatus{
 		ProjectName: filepath.Base(c.initialWorkspaceRoot),

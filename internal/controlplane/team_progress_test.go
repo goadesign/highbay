@@ -4,12 +4,17 @@
 package controlplane
 
 import (
+	"context"
+	"os"
 	"testing"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel/codes"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	goa "goa.design/goa/v3/pkg"
 )
 
@@ -433,6 +438,45 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 		assert.Equal(t, "Investigating follow-up checkout amendment", guide.Progress.Headline)
 	}, nil)
 
+	// 4b. An in-flight revise_change operation on the already-confirmed card
+	//     stays visible across GetWorkspace, GetTeam, and ProjectStatus before
+	//     the new proposal revision is saved, while a completed design checklist
+	//     on that same settled card remains retired. Once the operation completes
+	//     without opening a new proposal, the completed activity retires.
+	_, err = cp.ReportProgress(guideCtx, &genhighbay.ReportProgressPayload{
+		ChangeID: &agreedCard.ChangeID,
+		Stage:    "reviewing",
+		Headline: "Old completed checklist on confirmed card",
+		Steps:    doneChecklist(),
+	})
+	require.NoError(t, err)
+	finishRevise := cp.beginOperationActivity(guidePrincipal, "revise_change", &genhighbay.ReviseChangePayload{
+		ChangeID: agreedCard.ChangeID,
+	})
+	require.NotNil(t, finishRevise)
+	assertAllAPIs(func(label string, snap *genhighbay.TeamSnapshot) {
+		guide := roleByName(snap, "guide")
+		assert.Nil(t, guide.Progress, "%s: completed checklist stays retired during in-flight revise_change", label)
+		require.NotNil(t, guide.Activity, "%s: in-flight revise_change activity stays visible on confirmed card", label)
+		assert.Equal(t, "Revising the proposal", *guide.Activity)
+		require.NotNil(t, guide.ActiveChangeID, "%s: in-flight revise_change keeps active_change_id", label)
+		assert.Equal(t, agreedCard.ChangeID, *guide.ActiveChangeID)
+	}, func(guideAct, guideChg, _, _ *string) {
+		require.NotNil(t, guideAct, "ProjectStatus preserves in-flight revise_change activity")
+		assert.Equal(t, "Revising the proposal", *guideAct)
+		require.NotNil(t, guideChg, "ProjectStatus preserves in-flight revise_change change_id")
+		assert.Equal(t, agreedCard.ChangeID, *guideChg)
+	})
+	finishRevise(nil, true)
+	assertAllAPIs(func(label string, snap *genhighbay.TeamSnapshot) {
+		guide := roleByName(snap, "guide")
+		assert.Nil(t, guide.Activity, "%s: completed revise_change activity retires while card remains settled", label)
+		assert.Nil(t, guide.ActiveChangeID, "%s: completed revise_change clears active_change_id while settled", label)
+	}, func(guideAct, guideChg, _, _ *string) {
+		assert.Nil(t, guideAct, "ProjectStatus retires completed revise_change activity while settled")
+		assert.Nil(t, guideChg, "ProjectStatus clears completed revise_change change_id while settled")
+	})
+
 	// 5. An in-flight early-agreement Skeptic review keeps Skeptic's completed
 	//    checklist and activity visible while running, then retires both once
 	//    ReportDigest lands. Architect remains retired throughout.
@@ -607,6 +651,61 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 			assert.Equal(t, tc.headline, guide.Progress.Headline)
 		}, nil)
 	}
+}
+
+// TestRetireSettledDesignWorkRecordsUnreadableCardSpan verifies that GetTeam
+// records an OpenTelemetry error span when a Change Card file referenced by an
+// Architect progress report cannot be read, while still returning the live
+// team snapshot (matching GetWorkspace's unreadable-card isolation).
+func TestRetireSettledDesignWorkRecordsUnreadableCardSpan(t *testing.T) {
+	t.Parallel()
+	exporter := tracetest.NewInMemoryExporter()
+	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	owner := "alice@example.com"
+	guideHandle := "guide-corrupt-1"
+	team := &teamServiceFixture{
+		snapshot: genhighbay.TeamSnapshot{
+			Team:         "shop",
+			Channel:      "#shop",
+			ChorusStatus: "connected",
+			Roles: []*genhighbay.TeamRoleState{
+				{Role: "guide", Handle: guideHandle, State: "working", Attention: "none", Assignment: "no_work", HasTerminal: true, TerminalManaged: true},
+			},
+		},
+	}
+	cp := newControlPlane(t, Options{
+		WorkspaceDir:   newShopModule(t, nil),
+		Team:           &TeamBinding{Owner: owner, Service: team},
+		TracerProvider: provider,
+	})
+	card := saveProposedCardFixture(t, cp, owner, "chg-corrupt",
+		"Corrupt card fixture", refundAnalysis("Corrupt card fixture"))
+	guideCtx := WithPrincipal(t.Context(), Principal{ID: owner, CallerID: guideHandle, Kind: CallerGuide})
+	_, err := cp.ReportProgress(guideCtx, &genhighbay.ReportProgressPayload{
+		ChangeID: &card.ChangeID,
+		Stage:    "reviewing",
+		Headline: "Ready for confirmation",
+		Steps:    []*genhighbay.ProgressStep{{Title: "Draft proposal", Status: "done"}},
+	})
+	require.NoError(t, err)
+
+	require.NoError(t, os.WriteFile(cp.cards.path(card.ChangeID), []byte("{corrupt"), 0o600))
+
+	userCtx := asCaller(owner, CallerUser)
+	tm, err := cp.GetTeam(userCtx)
+	require.NoError(t, err, "GetTeam stays available when one Change Card file is damaged")
+	require.Len(t, tm.Roles, 1)
+	require.NotNil(t, tm.Roles[0].Progress)
+
+	var foundErrSpan bool
+	for _, sp := range exporter.GetSpans() {
+		if sp.Name == "highbay.controlplane.read_settled_design_card" && sp.Status.Code == codes.Error && len(sp.Events) > 0 {
+			foundErrSpan = true
+			break
+		}
+	}
+	assert.True(t, foundErrSpan, "unreadable Change Card during team retirement must record an error span")
 }
 
 func ptr[T any](v T) *T { return &v }

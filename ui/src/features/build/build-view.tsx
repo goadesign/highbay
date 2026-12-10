@@ -413,7 +413,7 @@ export function BuildView({
               <li
                 key={step.key}
                 data-status={step.status}
-                data-animated={step.status === "active" && !offline || undefined}
+                data-animated={step.status === "active" && step.pulse && !offline || undefined}
                 aria-current={step.status === "active" ? "step" : undefined}
               >
                 <span className="build-prep-mark" aria-hidden="true">

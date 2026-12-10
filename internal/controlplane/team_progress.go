@@ -11,6 +11,9 @@ import (
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 )
 
 // ReportProgress publishes the calling agent's live work headline and ordered
@@ -190,12 +193,16 @@ func roleHasOpenDesign(role string, record storedChangeCard) bool {
 
 // retireSettledDesignWork clears completed Architect and Skeptic pre-agreement
 // design progress checklists (discovering/designing/reviewing with every step
-// done) and settled design operation labels from a freshly read TeamSnapshot
-// once the bound Change Card has no open design or review work for that role.
-// Unfinished checklists, plain headline-only reports, verification/build work,
-// newer proposals, pending design updates, in-flight early-agreement Skeptic
+// done) and completed settled design operation labels from a freshly read
+// TeamSnapshot once the bound Change Card has no open design or review work
+// for that role. In-flight operations listed in pendingActivities (such as a
+// running revise_change call on an already-confirmed card), unfinished
+// checklists, plain headline-only reports, verification/build work, newer
+// proposals, pending design updates, in-flight early-agreement Skeptic
 // reviews, other active changes, pending briefs, and unbound work stay visible.
-func retireSettledDesignWork(snapshot *genhighbay.TeamSnapshot, records []storedChangeCard) {
+func retireSettledDesignWork(
+	snapshot *genhighbay.TeamSnapshot, pendingActivities map[string]bool, records []storedChangeCard,
+) {
 	if snapshot == nil || len(records) == 0 {
 		return
 	}
@@ -220,7 +227,9 @@ func retireSettledDesignWork(snapshot *genhighbay.TeamSnapshot, records []stored
 				role.Progress = nil
 			}
 		}
-		if role.ActiveChangeID != nil && role.Activity != nil {
+		if role.ActiveChangeID != nil &&
+			role.Activity != nil &&
+			!pendingActivities[RoleActivityKey(role.Role, role.Handle)] {
 			if record, ok := byID[*role.ActiveChangeID]; ok && !roleHasOpenDesign(role.Role, record) {
 				role.Activity = nil
 				role.ActivitySince = nil
@@ -233,7 +242,12 @@ func retireSettledDesignWork(snapshot *genhighbay.TeamSnapshot, records []stored
 // retireSettledDesignWorkForRoles applies retireSettledDesignWork for GetTeam
 // and ProjectStatus by loading only the distinct change IDs currently bound to
 // Architect or Skeptic roles instead of scanning the entire card store.
-func (c *ControlPlane) retireSettledDesignWorkForRoles(snapshot *genhighbay.TeamSnapshot) {
+// Unreadable card errors are recorded on OpenTelemetry spans without failing
+// the whole team read, matching GetWorkspace's unreadable-card isolation so
+// live team controls stay available when one Change Card file is damaged.
+func (c *ControlPlane) retireSettledDesignWorkForRoles(
+	ctx context.Context, snapshot *genhighbay.TeamSnapshot, pendingActivities map[string]bool,
+) {
 	if snapshot == nil {
 		return
 	}
@@ -250,7 +264,9 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(snapshot *genhighbay.Team
 				ids = append(ids, id)
 			}
 		}
-		if role.ActiveChangeID != nil && role.Activity != nil {
+		if role.ActiveChangeID != nil &&
+			role.Activity != nil &&
+			!pendingActivities[RoleActivityKey(role.Role, role.Handle)] {
 			if id := *role.ActiveChangeID; id != "" && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
@@ -259,14 +275,33 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(snapshot *genhighbay.Team
 	if len(ids) == 0 {
 		return
 	}
+	type cardReadFailure struct {
+		changeID string
+		err      error
+	}
+	var readFailures []cardReadFailure
 	c.mu.RLock()
 	records := make([]storedChangeCard, 0, len(ids))
 	for _, id := range ids {
 		record, exists, err := c.cards.load(id)
-		if err == nil && exists && record.owner == c.team.Owner {
+		if err != nil {
+			readFailures = append(readFailures, cardReadFailure{changeID: id, err: err})
+			continue
+		}
+		if exists && record.owner == c.team.Owner {
 			records = append(records, record)
 		}
 	}
 	c.mu.RUnlock()
-	retireSettledDesignWork(snapshot, records)
+	for _, failure := range readFailures {
+		_, span := c.tracer("highbay/controlplane").Start(
+			ctx,
+			"highbay.controlplane.read_settled_design_card",
+			trace.WithAttributes(attribute.String("highbay.change_id", failure.changeID)),
+		)
+		span.RecordError(failure.err)
+		span.SetStatus(codes.Error, "read change card for team design status")
+		span.End()
+	}
+	retireSettledDesignWork(snapshot, pendingActivities, records)
 }

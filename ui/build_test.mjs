@@ -8036,7 +8036,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const verifyStep = failedPipeline.find((step) => step.key === "verify");
   assert.deepEqual(
     JSON.parse(JSON.stringify(verifyStep)),
-    { key: "verify", label: "Verify", detail: "Could not start", status: "attention" },
+    { key: "verify", label: "Verify", detail: "Could not start", status: "attention", pulse: false },
   );
   assert.equal(buildModel.buildHeading(openBuild, failedAutoVerifyTarget), "Verification could not start");
 
@@ -8278,7 +8278,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const partialServicesStep = partialBlockedPipeline.find((step) => step.key === "services");
   assert.deepEqual(
     JSON.parse(JSON.stringify(partialServicesStep)),
-    { key: "services", label: "Services", detail: "1 needs help", status: "attention" },
+    { key: "services", label: "Services", detail: "1 needs help", status: "attention", pulse: false },
     "Services phase reports concise partial attention without phone truncation when one service stopped while another is building",
   );
   const noDupCardHtml = renderToStaticMarkup(React.createElement(buildView.BuildView, {
@@ -8888,6 +8888,73 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   }));
   assert.ok(activeWorkerHtml.includes('class="agent-work-dot" data-pulse="true"'),
     "Active unchecked managed service row pulses its worker dot");
+
+  // 5b. BuildView pipeline steps pulse only during active server-owned work
+  //     (Prepare, submitted-test check, Verify) or when a managed in-scope
+  //     Builder/Tester is actively working — staying motionless while waiting
+  //     for the first worker or with attached-only external workers.
+  const idleWaitingSteps = buildModelMod.buildPipelineSteps(openBuild, readyTarget, startedBuild, true, {
+    services: [{ checked: false, builder: undefined }],
+    testerRole: undefined,
+    roles: [],
+  });
+  assert.equal(idleWaitingSteps.find((s) => s.key === "services")?.status, "active");
+  assert.equal(idleWaitingSteps.find((s) => s.key === "services")?.pulse, false,
+    "Service pipeline dot must stay motionless while waiting for its first worker");
+  assert.equal(idleWaitingSteps.find((s) => s.key === "tests")?.pulse, false,
+    "Tests pipeline dot must stay motionless while waiting for its Tester");
+  const idlePipelineHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
+    ...prepBase,
+    preparationSteps: [],
+    pipelineSteps: idleWaitingSteps,
+    offline: false,
+  }));
+  assert.equal(idlePipelineHtml.includes('data-animated="true"'), false,
+    "BuildView must not animate pipeline steps while waiting for workers");
+
+  const attachedPipelineSteps = buildModelMod.buildPipelineSteps(openBuild, readyTarget, startedBuild, true, {
+    services: [{ checked: false, builder: attachedBuilder }],
+    testerRole: { ...attachedBuilder, role: "test_writer", handle: "tester-attached", service_key: undefined },
+    roles: [attachedBuilder],
+  });
+  assert.equal(attachedPipelineSteps.find((s) => s.key === "services")?.pulse, false,
+    "Attached external Builder keeps Service pipeline dot motionless");
+  assert.equal(attachedPipelineSteps.find((s) => s.key === "tests")?.pulse, false,
+    "Attached external Tester keeps Tests pipeline dot motionless");
+
+  const activePipelineSteps = buildModelMod.buildPipelineSteps(openBuild, readyTarget, startedBuild, true, {
+    services: [{ checked: false, builder: managedBuilder }],
+    testerRole: { ...managedBuilder, role: "test_writer", handle: "tester-1", service_key: undefined },
+    roles: [managedBuilder],
+  });
+  assert.equal(activePipelineSteps.find((s) => s.key === "services")?.pulse, true,
+    "Active managed Builder pulses Service pipeline dot");
+  assert.equal(activePipelineSteps.find((s) => s.key === "tests")?.pulse, true,
+    "Active managed Tester pulses Tests pipeline dot");
+  const activePipelineHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
+    ...prepBase,
+    preparationSteps: [],
+    pipelineSteps: activePipelineSteps,
+    offline: false,
+  }));
+  assert.ok(activePipelineHtml.includes('data-status="active" data-animated="true"'),
+    "BuildView animates pipeline steps with active managed workers");
+
+  const reportedTestsSteps = buildModelMod.buildPipelineSteps(
+    openBuild, readyTarget, { ...startedBuild, test_writer: { tests: { state: "reported" } } }, true,
+    { services: [{ checked: false, builder: undefined }], roles: [] },
+  );
+  assert.equal(reportedTestsSteps.find((s) => s.key === "tests")?.pulse, true,
+    "Server-owned submitted-test checking pulses Tests pipeline dot");
+  const preparingSteps = buildModelMod.buildPipelineSteps(openBuild, preparingTarget, null, false, { roles: [] });
+  assert.equal(preparingSteps.find((s) => s.key === "prepare")?.pulse, true,
+    "Server-owned Prepare phase pulses Prepare pipeline dot");
+  const verifyingSteps = buildModelMod.buildPipelineSteps(
+    openBuild, { ...readyTarget, latest_run: { run_id: "r1", state: "running", inputs_current: true } }, startedBuild, false,
+    { roles: [] },
+  );
+  assert.equal(verifyingSteps.find((s) => s.key === "verify")?.pulse, true,
+    "Server-owned Verify phase pulses Verify pipeline dot");
 
   // 6. Embedded views.html <style> uses GPU-composited beacon keyframes with zero box-shadow keyframes
   //    and honors prefers-reduced-motion across all pulsing indicators.

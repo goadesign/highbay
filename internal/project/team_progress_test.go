@@ -232,3 +232,34 @@ func TestIdleBuilderKeepsSiblingProgress(t *testing.T) {
 	observed.clearWorkerActivity(idle)
 	assert.Equal(t, fallback, observed.roleState(now, sibling, "").Progress)
 }
+
+// TestReadWorkspaceTeamReportsPendingActivityState verifies that
+// ReadWorkspaceTeam surfaces in-flight Highbay operations in PendingActivities
+// atomically with the role snapshot and clears the pending marker once the
+// operation completes.
+func TestReadWorkspaceTeamReportsPendingActivityState(t *testing.T) {
+	t.Parallel()
+	server, _ := teamServer(t)
+	_, err := registerTestAgent(server, "guide-123", "guide", t.TempDir())
+	require.NoError(t, err)
+	server.team.observed.replaceTerminals([]hc.Terminal{{
+		Address:  "t-guide",
+		State:    hc.StateLive,
+		Reported: true,
+		Labels:   map[string]string{labelRole: "guide", "chorus.handle": "guide-123", labelManaged: "true"},
+		Status:   &hc.Status{State: "working"},
+	}})
+
+	finish := server.RecordRoleActivity("guide", "guide-123", "chg-1", "Revising the proposal", nil)
+	require.NotNil(t, finish)
+
+	wt, err := server.ReadWorkspaceTeam(t.Context())
+	require.NoError(t, err)
+	key := controlplane.RoleActivityKey("guide", "guide-123")
+	assert.True(t, wt.PendingActivities[key], "in-flight operation must be flagged pending on ReadWorkspaceTeam")
+
+	finish(true, "", "")
+	wt, err = server.ReadWorkspaceTeam(t.Context())
+	require.NoError(t, err)
+	assert.False(t, wt.PendingActivities[key], "completed operation must clear its pending marker on ReadWorkspaceTeam")
+}

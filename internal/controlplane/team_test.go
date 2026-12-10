@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -32,6 +33,7 @@ import (
 type teamServiceFixture struct {
 	mu                       sync.Mutex
 	snapshot                 genhighbay.TeamSnapshot
+	pendingActivities        map[string]bool
 	channelRequests          []*genhighbay.WorkspaceAgentRequest
 	channelHistoryIncomplete bool
 	// conversation is what ReadConversation returns; an empty team, channel or
@@ -133,12 +135,19 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 	return &copy, nil
 }
 
-// ReadWorkspaceTeam reads the same team and the fixture's channel requests.
+// ReadWorkspaceTeam reads the same team, pending activities, and channel requests.
 func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTeam, error) {
 	snapshot, err := f.ReadTeam(ctx)
+	f.mu.Lock()
+	pending := maps.Clone(f.pendingActivities)
+	requests := f.channelRequests
+	incomplete := f.channelHistoryIncomplete
+	f.mu.Unlock()
 	return WorkspaceTeam{
-		Snapshot: snapshot, ChannelRequests: f.channelRequests,
-		ChannelHistoryIncomplete: f.channelHistoryIncomplete,
+		Snapshot:                 snapshot,
+		PendingActivities:        pending,
+		ChannelRequests:          requests,
+		ChannelHistoryIncomplete: incomplete,
 	}, err
 }
 
@@ -520,10 +529,16 @@ func (f *teamServiceFixture) RecordRoleActivity(role, callerID, changeID, activi
 			next.Activity = &activity
 			roles[i] = &next
 			f.snapshot.Roles = roles
+			key := RoleActivityKey(state.Role, state.Handle)
+			if f.pendingActivities == nil {
+				f.pendingActivities = make(map[string]bool)
+			}
+			f.pendingActivities[key] = true
 			return func(accepted bool, savedChangeID, completedActivity string) {
 				f.mu.Lock()
 				defer f.mu.Unlock()
 				if i < len(f.snapshot.Roles) && f.snapshot.Roles[i] == &next {
+					delete(f.pendingActivities, key)
 					roles := slices.Clone(f.snapshot.Roles)
 					if accepted {
 						saved := next

@@ -180,6 +180,7 @@ export function WorkspaceBuildStage({
       pipelineSteps={buildPipelineSteps(openBuild, targetProgress, currentDetails, usesTester, {
         services,
         testerRole,
+        roles: team.roles,
       })}
       preparationSteps={buildPreparationSteps(targetProgress)}
       services={services}

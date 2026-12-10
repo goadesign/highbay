@@ -285,6 +285,16 @@ func (o *teamObservation) workerTerminalsLocked(role teamRole) []observedTermina
 // roleState derives one role's public state at now. shell is the user's login
 // shell, which tells a running agent from a terminal back at its prompt.
 func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) *genhighbay.TeamRoleState {
+	state, _ := o.roleStateWithPending(now, role, shell)
+	return state
+}
+
+// roleStateWithPending derives one role's public state at now and reports
+// whether its exposed Activity is an in-flight Highbay operation, reading both
+// atomically under the observation lock.
+func (o *teamObservation) roleStateWithPending(
+	now time.Time, role teamRole, shell string,
+) (*genhighbay.TeamRoleState, bool) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	terminals := o.workerTerminalsLocked(role)
@@ -380,7 +390,8 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 			}
 		}
 	}
-	return state
+	activityPending := step != nil && step.pending && state.Activity != nil
+	return state, activityPending
 }
 
 // readManagedLaunch reports the selection from the observed terminal. A terminal
