@@ -1557,17 +1557,21 @@ Returns required `version`, `team`, `designing`, `ready_proposals`,
 Each request in `waiting` identifies a saved proposal, an unanswered question
 in that proposal, a Design update needing attention, an agent request
 (`WorkspaceAgentRequest`), or a passed verification of the open build's agreed
-revision. Agent requests use `kind` values `auth`, `permission`, `question`,
-`unknown` (an agent reporting a blocked terminal without a specific prompt
-kind), `silent` (an agent that has not reported status after startup while
-owing work — an active assignment (`unread` or `nothing_owed`) for a Builder,
-Tester, or Skeptic, pending design work for the Architect, or an active
-repair/cleanup), `error` (a failed session that still owes active work), and `message` (an unanswered Project
-channel post beginning with `@You`, cleared when the owner replies or chooses
-**Got it**). Automatically restarting workers and paused build workers stay
-quiet across `get_workspace`, `BuildTargetProgress`, and `ProjectStatus`. When
-Chorus no longer supplies the full history, `channel_history_incomplete`
-indicates that older requests may be unavailable.
+revision. Agent requests use `kind` values `auth`, `permission`, `question`
+(always surfaced unless suppressed, including for a finished worker asked to
+start a live target on **Try it live**), `unknown` (a blocked terminal without
+a specific prompt kind — always surfaced for the Architect and helper roles,
+and for Builders, Testers, and Skeptics while their assignment is `unread` or
+`nothing_owed`), `silent` (an agent that has not reported status after startup
+while owing work — an active assignment (`unread` or `nothing_owed`) for a
+Builder, Tester, or Skeptic, pending design work for the Architect, or an
+active repair/cleanup), `error` (a failed session that still owes active work),
+and `message` (an unanswered Project channel post beginning with `@You`,
+cleared when the owner replies or chooses **Got it**). Automatically restarting
+workers and paused build workers stay quiet across `get_workspace`,
+`BuildTargetProgress`, and `ProjectStatus`. When Chorus no longer supplies the
+full history, `channel_history_incomplete` indicates that older requests may be
+unavailable.
 If a card or pending brief cannot be read, the response includes a warning in
 `unreadable` alongside readable changes and requests. The warning identifies
 the change when a readable matching brief proves it belongs to the project

@@ -49,16 +49,28 @@ func roleSuppressed(role *genhighbay.TeamRoleState, ctx roleAttentionContext) bo
 // returns the canonical attention kind ("auth", "permission", "question",
 // "unknown", or "silent").
 //
-// Explicit terminal prompts (auth, permission, question, and unknown blocked
-// states) always surface unless suppressed. Silent terminals (started with no
-// status reported after the startup window) surface only when the role owes work.
+// Explicit terminal prompts ("auth", "permission", "question") always surface
+// on GetWorkspace and ProjectStatus unless suppressed—even for a finished
+// worker (assignment == "no_work"), such as a Builder the owner asked to start
+// a live target on Try it live. BuildTargetProgress.WorkerBlockers intentionally
+// excludes no_work workers because the open build is no longer waiting on them.
+//
+// An unspecified blocked terminal ("unknown") surfaces for the Architect and
+// helper roles, and for assignment-bearing workers (builder, test_writer,
+// skeptic) only while their assignment is active ("unread" or "nothing_owed").
+// Silent terminals ("silent") surface only when the role currently owes work.
 func roleNeedsUserInput(role *genhighbay.TeamRoleState, ctx roleAttentionContext) (string, bool) {
 	if roleSuppressed(role, ctx) || role.State != "needs_you" {
 		return "", false
 	}
 	switch role.Attention {
-	case "auth", "permission", "question", "unknown":
+	case "auth", "permission", "question":
 		return role.Attention, true
+	case "unknown":
+		if roleOwesUnknownBlock(role) {
+			return "unknown", true
+		}
+		return "", false
 	case "silent":
 		if roleOwesSilentWork(role, ctx) {
 			return "silent", true
@@ -66,6 +78,19 @@ func roleNeedsUserInput(role *genhighbay.TeamRoleState, ctx roleAttentionContext
 		return "", false
 	default:
 		return "", false
+	}
+}
+
+// roleOwesUnknownBlock reports whether an unspecified blocked terminal needs
+// the user. Assignment-bearing workers only need attention while they have an
+// active assignment ("unread" or "nothing_owed"); Architect and helper roles
+// always surface.
+func roleOwesUnknownBlock(role *genhighbay.TeamRoleState) bool {
+	switch role.Role {
+	case "builder", "test_writer", "skeptic":
+		return role.Assignment == "unread" || role.Assignment == "nothing_owed"
+	default:
+		return true
 	}
 }
 

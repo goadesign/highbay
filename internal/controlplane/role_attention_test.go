@@ -75,6 +75,13 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				wantStatus:      "The Builder needs your attention.",
 			},
 			{
+				name:            "permission with no_work reaches workspace and status but stays out of worker_blockers",
+				role:            &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "permission", Assignment: "no_work"},
+				wantKind:        "permission",
+				wantBlockerKind: "",
+				wantStatus:      "The Builder needs your attention.",
+			},
+			{
 				name:            "question needs user",
 				role:            &genhighbay.TeamRoleState{Role: "test_writer", Handle: "t1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "question", Assignment: "unread"},
 				wantKind:        "question",
@@ -89,6 +96,10 @@ func TestRoleAttentionConsistentAcrossAllEndpoints(t *testing.T) {
 				wantBlockerKind: "needs_attention",
 				wantReason:      "unknown",
 				wantStatus:      "The Builder needs your attention.",
+			},
+			{
+				name: "unknown blocked with no_work stays quiet",
+				role: &genhighbay.TeamRoleState{Role: "builder", Handle: "b1", HasTerminal: true, TerminalManaged: true, State: "needs_you", Attention: "unknown", Assignment: "no_work"},
 			},
 			{
 				name:            "silent with unread assignment needs user",

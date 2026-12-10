@@ -435,10 +435,16 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				require.NotNil(t, sc.ValidateAction)
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")
 				assert.Len(t, sc.DesignTabs, 5, "must visit failed_result, validate_try, validate_evidence, project_home, and project_current_design")
-				blocked := uxMilestone(t, sc, "builder-ended")
-				needsYouBlocked, hasNeedsYouBlocked := blocked.Metrics.Anchors["needs_you"]
-				assert.True(t, hasNeedsYouBlocked, "Needs you must appear while the Loans Builder is blocked")
-				assert.Contains(t, needsYouBlocked.Text, "1", "Needs you must show count 1 while the Loans Builder is blocked")
+				ended := uxMilestone(t, sc, "builder-ended")
+				_, hasNeedsYouEnded := ended.Metrics.Anchors["needs_you"]
+				assert.False(t, hasNeedsYouEnded, "Needs you must stay hidden while the Loans Builder has no active assignment")
+				testsAccepted := uxMilestone(t, sc, "tests-accepted")
+				_, hasNeedsYouTests := testsAccepted.Metrics.Anchors["needs_you"]
+				assert.False(t, hasNeedsYouTests, "Needs you must stay hidden before verification reopens the Loans slice")
+				failed := uxMilestone(t, sc, "verification-failed")
+				needsYouFailed, hasNeedsYouFailed := failed.Metrics.Anchors["needs_you"]
+				assert.True(t, hasNeedsYouFailed, "Needs you must appear once failed verification reopens the blocked Loans Builder")
+				assert.Contains(t, needsYouFailed.Text, "1", "Needs you must show count 1 when the Loans Builder blocks repair")
 				restarted := uxMilestone(t, sc, "repair-awaiting-worker")
 				assert.Empty(t, restarted.Metrics.RecoveryButton, "the managed Builder resumes without a click")
 				needsYouRepair, hasNeedsYouRepair := restarted.Metrics.Anchors["needs_you"]
