@@ -2,7 +2,7 @@
 // named type using DDD's rail-and-pane layout (assets/contracts.css).
 import React, { useState } from "react";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
-import { Badge, Button, Select, TextInput, WorkspaceLink } from "../../ui";
+import { Badge, Button, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import type {
   StudioContractType, StudioContractValue, StudioMethod, StudioPulsePool, StudioPulseStream,
   StudioServiceContract, StudioSnapshot,
@@ -129,7 +129,15 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
 
   return (
     <div className="ct-body">
-      <aside className="ct-rail" aria-label="Services">
+      <SplitPane
+        storageKey="highbay:contracts-split"
+        layout="content"
+        defaultRatio={0.22}
+        minRatio={0.14}
+        maxRatio={0.42}
+        label="Resize contracts list and detail panes"
+        primary={
+          <aside className="ct-rail" aria-label="Services">
         <div className="ct-find-wrap">
           <TextInput
             type="search"
@@ -278,9 +286,10 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
             </ul>
           </section>
         )}
-      </aside>
-
-      <section className="ct-pane" aria-label="Selected contract">
+          </aside>
+        }
+        secondary={
+          <section className="ct-pane" aria-label="Selected contract">
         {hasAnyContracts ? (
           <div className="ct-pick">
             <label className="ct-pick-row">
@@ -426,7 +435,9 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
             />
           </div>
         )}
-      </section>
+          </section>
+        }
+      />
     </div>
   );
 }

@@ -36,15 +36,11 @@
 }
 
 .proposal-preview {
-  display: grid;
-  grid-template-columns: minmax(0, 56fr) minmax(0, 44fr);
-  gap: clamp(20px, 2.6vw, 38px);
-  align-items: start;
   padding: 20px clamp(16px, 3vw, 40px) 72px;
 }
 
-.proposal-preview:not(:has(> .overview-pane)) {
-  grid-template-columns: minmax(0, 760px);
+.proposal-preview:not(:has(.overview-pane)) .walk-ready-main {
+  max-inline-size: 760px;
 }
 
 .walk-ready-main {
@@ -162,10 +158,18 @@
 
 .overview-pane {
   position: sticky;
-  inset-block-start: calc(var(--topbar-h) + 16px);
+  inset-block-start: calc(var(--sticky-top) + 16px);
+  max-block-size: calc(var(--stage-avail-h) - 32px);
+  overflow-y: auto;
+  scrollbar-width: thin;
   display: grid;
   gap: 10px;
   min-inline-size: 0;
+}
+
+.overview-pane .ui-design-diagram:not([data-maximized="true"]) .ui-design-diagram-stage[data-embedded="true"] {
+  min-block-size: 180px;
+  max-block-size: clamp(180px, calc(var(--stage-avail-h) - 130px), 480px);
 }
 
 .overview-pane-head {
@@ -342,10 +346,8 @@
 }
 
 .inspect-reading[data-flows="true"] {
-  grid-template-columns: minmax(0, 58fr) minmax(0, 42fr);
-  gap: clamp(16px, 2.4vw, 34px);
+  display: block;
   padding: 20px clamp(16px, 3vw, 40px) 48px;
-  align-items: start;
 }
 
 .inspect-list,
@@ -546,13 +548,11 @@
   background: var(--surface-2);
 }
 
-@media (max-width: 1080px) {
-  .proposal-preview,
-  .inspect-reading[data-flows="true"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
+@media (max-width: 900px) {
   .overview-pane {
     position: static;
+    max-block-size: none;
+    overflow: visible;
   }
 }
 
@@ -560,6 +560,9 @@
   .inspect-header, .inspect-list, .inspect-record { padding: var(--s4); }
   .inspect-heading { grid-template-columns: minmax(0, 1fr); }
   .inspect-reading { grid-template-columns: minmax(0, 1fr); }
+  .inspect-reading[data-flows="true"] { padding: var(--s4); }
+  .inspect-reading[data-flows="true"] .inspect-list,
+  .inspect-reading[data-flows="true"] .inspect-record { padding: 0; }
   .inspect-list { border-inline-end: 0; border-block-end: 1px solid var(--border); }
   .change-diff > div { grid-template-columns: minmax(0, 1fr); }
   .overview-step { inline-size: 146px; }

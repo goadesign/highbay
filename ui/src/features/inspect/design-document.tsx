@@ -4,7 +4,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { documentLines, documentParts, firstChangedCharacter, generatedParts, relativeDocumentPath } from "../../domain/document-text";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
-import { Button, Icon, Select, Textarea, TextInput, WorkspaceLink, createDesignMarkdownResolvers, renderMessageMarkdown } from "../../ui";
+import { Button, Icon, Select, SplitPane, Textarea, TextInput, WorkspaceLink, createDesignMarkdownResolvers, renderMessageMarkdown } from "../../ui";
 import type { StudioFlow, StudioSnapshot } from "../../types";
 import { DesignParagraph, type DocumentReference } from "./design-paragraph";
 
@@ -274,7 +274,15 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
 
   return (
     <div className="doc-stage">
-      <nav className="doc-nav" aria-label="Design documents">
+      <SplitPane
+        storageKey="highbay:doc-split"
+        layout="content"
+        defaultRatio={0.22}
+        minRatio={0.14}
+        maxRatio={0.38}
+        label="Resize design document navigation and reading panes"
+        primary={
+          <nav className="doc-nav" aria-label="Design documents">
         {firstDocument === undefined ? null : (
           <WorkspaceLink address={view(firstDocument)} current={firstDocument === file} onNavigate={onNavigate}>
             {firstDocument === generatedFlowsPath ? "Flows" : "System"}
@@ -349,8 +357,10 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
             </div>
           </div>
         ) : null}
-      </nav>
-      <article className="doc-paper" aria-label="Selected design document" ref={article}>
+          </nav>
+        }
+        secondary={
+          <article className="doc-paper" aria-label="Selected design document" ref={article}>
         <div className="doc-filebar">
           <div className="doc-filebar-info">
             {file === undefined ? null : (
@@ -420,7 +430,9 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
               })}>Add section</Button>
             </div>
           )}
-      </article>
+          </article>
+        }
+      />
     </div>
   );
 }

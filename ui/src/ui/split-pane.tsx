@@ -4,6 +4,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 export interface SplitPaneProps {
   storageKey: string;
+  layout?: "full" | "content" | "workbench";
   defaultRatio?: number;
   minRatio?: number;
   maxRatio?: number;
@@ -18,6 +19,7 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 // and stacks into a single column at mobile widths (<= 900px) via CSS.
 export function SplitPane({
   storageKey,
+  layout = "full",
   defaultRatio = 0.44,
   minRatio = 0.24,
   maxRatio = 0.76,
@@ -60,7 +62,7 @@ export function SplitPane({
 
   if (secondary === undefined || secondary === null) {
     return (
-      <div ref={containerRef} className="ui-split-pane" data-single="true">
+      <div ref={containerRef} className="ui-split-pane" data-layout={layout} data-single="true">
         {primary}
       </div>
     );
@@ -74,6 +76,7 @@ export function SplitPane({
     <div
       ref={containerRef}
       className="ui-split-pane"
+      data-layout={layout}
       data-dragging={dragging ? "true" : undefined}
     >
       {primary}
