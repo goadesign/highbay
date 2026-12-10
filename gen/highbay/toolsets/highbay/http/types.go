@@ -2138,6 +2138,16 @@ type (
 		// Absolute path to the saved file.
 		Path *string `json:"path"`
 	}
+	// AutoVerifyFailureTransport is the internal JSON transport type for AutoVerifyFailureTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	AutoVerifyFailureTransport struct {
+		// Plain-English reason automatic verification could not start.
+		Reason *string `json:"reason"`
+		// UTC time when automatic verification failed to start.
+		FailedAt *string `json:"failed_at"`
+	}
 	// BaselineCheckTransport is the internal JSON transport type for BaselineCheckTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2331,6 +2341,10 @@ type (
 		// Exact candidate available for verification or trial when the target has
 		// assembled.
 		AssembledCommit *string `json:"assembled_commit,omitempty"`
+		// Saved failure when automatic verification could not start on the current
+		// assembled candidate; omitted once verification starts or before automatic
+		// verification runs.
+		AutoVerifyFailure *AutoVerifyFailureTransport `json:"auto_verify_failure,omitempty"`
 		// Most recently accepted verification run of this target, including its
 		// observed state.
 		LatestRun *VerificationRunSummaryTransport `json:"latest_run,omitempty"`

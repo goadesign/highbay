@@ -3228,6 +3228,9 @@ paths:
                                     started_at: "2015-06-17T02:56:48Z"
                                     target_progress:
                                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                                        auto_verify_failure:
+                                            failed_at: "1991-02-13T07:56:09Z"
+                                            reason: f
                                         latest_run:
                                             accepted_at: "1988-10-07T19:35:02Z"
                                             inputs_current: true
@@ -4011,6 +4014,9 @@ paths:
                                     started_at: "2015-06-17T02:56:48Z"
                                     target_progress:
                                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                                        auto_verify_failure:
+                                            failed_at: "1991-02-13T07:56:09Z"
+                                            reason: f
                                         latest_run:
                                             accepted_at: "1988-10-07T19:35:02Z"
                                             inputs_current: true
@@ -4569,6 +4575,9 @@ paths:
                                 $ref: '#/components/schemas/BuildTargetProgress'
                             example:
                                 assembled_commit: 17ee206ea2af2f478b2f018049a249d1a5f1ba2d
+                                auto_verify_failure:
+                                    failed_at: "1991-02-13T07:56:09Z"
+                                    reason: f
                                 latest_run:
                                     accepted_at: "1988-10-07T19:35:02Z"
                                     inputs_current: true
@@ -4838,6 +4847,9 @@ paths:
                                 $ref: '#/components/schemas/BuildTargetProgress'
                             example:
                                 assembled_commit: 78035ebbe0bac808da30e71a877f23a22c7125c4e117c3fd112c054a639071a3
+                                auto_verify_failure:
+                                    failed_at: "1991-02-13T07:56:09Z"
+                                    reason: f
                                 latest_run:
                                     accepted_at: "1988-10-07T19:35:02Z"
                                     inputs_current: true
@@ -4975,6 +4987,9 @@ paths:
                                 $ref: '#/components/schemas/BuildTargetProgress'
                             example:
                                 assembled_commit: 994ee8c51201cc8297f759248992576425418b3e
+                                auto_verify_failure:
+                                    failed_at: "1991-02-13T07:56:09Z"
+                                    reason: f
                                 latest_run:
                                     accepted_at: "1988-10-07T19:35:02Z"
                                     inputs_current: true
@@ -5116,6 +5131,9 @@ paths:
                                 $ref: '#/components/schemas/BuildTargetProgress'
                             example:
                                 assembled_commit: 7a5d4b152509487688f9e6ca18598c9d428d0ea4
+                                auto_verify_failure:
+                                    failed_at: "1991-02-13T07:56:09Z"
+                                    reason: f
                                 latest_run:
                                     accepted_at: "1988-10-07T19:35:02Z"
                                     inputs_current: true
@@ -5235,6 +5253,9 @@ paths:
                                 $ref: '#/components/schemas/BuildTargetProgress'
                             example:
                                 assembled_commit: 74957930c4ced5fad689032dd7e018281b2b7fb0
+                                auto_verify_failure:
+                                    failed_at: "1991-02-13T07:56:09Z"
+                                    reason: f
                                 latest_run:
                                     accepted_at: "1988-10-07T19:35:02Z"
                                     inputs_current: true
@@ -5367,6 +5388,9 @@ paths:
                                 $ref: '#/components/schemas/BuildTargetProgress'
                             example:
                                 assembled_commit: 2235376265dfae97998b4d5a0ca57f90cfbad889684743c6c536bb5d0c9d419c
+                                auto_verify_failure:
+                                    failed_at: "1991-02-13T07:56:09Z"
+                                    reason: f
                                 latest_run:
                                     accepted_at: "1988-10-07T19:35:02Z"
                                     inputs_current: true
@@ -5505,6 +5529,9 @@ paths:
                                 $ref: '#/components/schemas/BuildTargetProgress'
                             example:
                                 assembled_commit: db633bad50c274be447c0183a95ad42090ed5363
+                                auto_verify_failure:
+                                    failed_at: "1991-02-13T07:56:09Z"
+                                    reason: f
                                 latest_run:
                                     accepted_at: "1988-10-07T19:35:02Z"
                                     inputs_current: true
@@ -10050,6 +10077,9 @@ paths:
                                         state: dropped
                                     target_progress:
                                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                                        auto_verify_failure:
+                                            failed_at: "1991-02-13T07:56:09Z"
+                                            reason: f
                                         latest_run:
                                             accepted_at: "1988-10-07T19:35:02Z"
                                             inputs_current: true
@@ -13954,6 +13984,9 @@ paths:
                                     started_at: "2015-06-17T02:56:48Z"
                                     target_progress:
                                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                                        auto_verify_failure:
+                                            failed_at: "1991-02-13T07:56:09Z"
+                                            reason: f
                                         latest_run:
                                             accepted_at: "1988-10-07T19:35:02Z"
                                             inputs_current: true
@@ -45423,6 +45456,9 @@ paths:
                                     started_at: "2015-06-17T02:56:48Z"
                                     target_progress:
                                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                                        auto_verify_failure:
+                                            failed_at: "1991-02-13T07:56:09Z"
+                                            reason: f
                                         latest_run:
                                             accepted_at: "1988-10-07T19:35:02Z"
                                             inputs_current: true
@@ -49929,6 +49965,27 @@ components:
                 - has_terminal
         AttachRoleTerminalStreamingBody:
             $ref: '#/components/schemas/TerminalClientFrame'
+        AutoVerifyFailure:
+            type: object
+            properties:
+                failed_at:
+                    type: string
+                    description: UTC time when automatic verification failed to start.
+                    example: "1991-02-13T07:56:09Z"
+                    format: date-time
+                reason:
+                    type: string
+                    description: Plain-English reason automatic verification could not start.
+                    example: f
+                    minLength: 1
+                    maxLength: 1024
+            description: Saved reason and timestamp from the last automatic verification start that failed on the current assembled candidate. Cleared when verification starts or the candidate changes.
+            example:
+                failed_at: "1991-02-13T07:56:09Z"
+                reason: f
+            required:
+                - reason
+                - failed_at
         BaselineCheck:
             type: object
             properties:
@@ -50466,6 +50523,8 @@ components:
                     description: Exact candidate available for verification or trial when the target has assembled.
                     example: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
                     pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                auto_verify_failure:
+                    $ref: '#/components/schemas/AutoVerifyFailure'
                 latest_run:
                     $ref: '#/components/schemas/VerificationRunSummary'
                 paused:
@@ -50511,6 +50570,9 @@ components:
             description: The newest accepted target and the current state of its build. A worker still on an earlier target keeps its copy until its own next step.
             example:
                 assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                auto_verify_failure:
+                    failed_at: "1991-02-13T07:56:09Z"
+                    reason: f
                 latest_run:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
@@ -52530,6 +52592,9 @@ components:
                                     source: evaluator
                             target_progress:
                                 assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                                auto_verify_failure:
+                                    failed_at: "1991-02-13T07:56:09Z"
+                                    reason: f
                                 latest_run:
                                     accepted_at: "1988-10-07T19:35:02Z"
                                     inputs_current: true
@@ -61481,6 +61546,9 @@ components:
                         state: dropped
                     target_progress:
                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                        auto_verify_failure:
+                            failed_at: "1991-02-13T07:56:09Z"
+                            reason: f
                         latest_run:
                             accepted_at: "1988-10-07T19:35:02Z"
                             inputs_current: true
@@ -68010,6 +68078,9 @@ components:
                     state: dropped
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                    auto_verify_failure:
+                        failed_at: "1991-02-13T07:56:09Z"
+                        reason: f
                     latest_run:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
@@ -98067,6 +98138,9 @@ components:
                 started_at: "2015-06-17T02:56:48Z"
                 target_progress:
                     assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                    auto_verify_failure:
+                        failed_at: "1991-02-13T07:56:09Z"
+                        reason: f
                     latest_run:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
@@ -98721,6 +98795,9 @@ components:
                     started_at: "2015-06-17T02:56:48Z"
                     target_progress:
                         assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                        auto_verify_failure:
+                            failed_at: "1991-02-13T07:56:09Z"
+                            reason: f
                         latest_run:
                             accepted_at: "1988-10-07T19:35:02Z"
                             inputs_current: true

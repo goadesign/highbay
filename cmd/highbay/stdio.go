@@ -2,17 +2,12 @@
 // this computer starts, registered once by `highbay setup -global`. It speaks
 // newline-delimited JSON-RPC 2.0 on stdin and stdout.
 //
-// The folder the agent runs in decides who it is. Inside a project's
-// builder working copy (.highbay-build) it is that project's builder; inside
-// the test writer's (.highbay-tests) it is the test writer; anywhere else it
-// is a guide. Until the agent calls a tool or reads a resource, stdio
-// answers initialize, ping and the tool and resource lists itself from the
-// generated MCP catalog, creating no state and starting no process. The
-// first tool call binds the session: a guide starts or attaches to the
-// folder's project server, hands over this shell's model settings and
-// attaches as the project's guide; a worker only reads the credential the
-// running server registered for it. Every later request is relayed to the
-// server's /mcp with that agent's credential.
+// The agent's working folder determines its role. An unbound guide gets
+// discovery from the installed MCP catalog. Its first tool call or resource
+// read starts or attaches to the project's server, hands over this shell's
+// model settings, and attaches the guide. A worker connects to the running
+// server with its registered credential before discovery, so that server
+// supplies the protocol and catalog as well as handling calls.
 package main
 
 import (
@@ -52,20 +47,19 @@ import (
 
 type (
 	// stdioSession is one coding agent's connection. Its role is fixed when
-	// stdio starts; its relay is set by the first tool call or resource read
-	// and replaced when the server stops accepting it.
+	// stdio starts. Its relay is set on the first request that needs the
+	// running project and replaced when the server stops accepting it.
 	stdioSession struct {
-		// role is guide, builder or test_writer, derived from the folder.
+		// role is derived from the working folder.
 		role controlplane.CallerKind
-		// discovery answers initialize, ping and the catalogs for role
-		// without a server.
-		discovery http.Handler
+		// guideDiscovery answers discovery for a guide before it binds.
+		guideDiscovery http.Handler
 		// bind returns a relay to the project server for role, given the MCP
 		// client name the agent reported in initialize ("" when unknown).
 		bind func(ctx context.Context, client string) (*stdioRelay, error)
 		// binding serializes binds so concurrent first calls share one start
-		// and one guide attachment. It is held while the server starts, so
-		// discovery and relayed requests never wait on it.
+		// and one guide attachment. Offline guide discovery and requests
+		// that already have a relay proceed independently.
 		binding sync.Mutex
 		// mu guards client and relay.
 		mu sync.Mutex
@@ -175,16 +169,17 @@ func runStdio(args []string, in io.Reader, out, diagnostics io.Writer, runtime p
 }
 
 // newStdioSession derives the agent's role from the physical folder cwd and
-// prepares its offline catalog and binding. It reads nothing else and
-// creates nothing.
+// prepares its binding and, for a guide, offline discovery without creating
+// any project state.
 func newStdioSession(runtime projectRuntime, cwd, terminal string, diagnostics io.Writer) (*stdioSession, error) {
 	physical, err := abspath.Eval(cwd)
 	if err != nil {
 		return nil, fmt.Errorf("resolve the working folder: %w", err)
 	}
 	role, folder := stdioWorkerRole(physical)
-	session := &stdioSession{role: role, discovery: newStdioDiscovery(role)}
+	session := &stdioSession{role: role}
 	if role == controlplane.CallerGuide {
+		session.guideDiscovery = newStdioGuideDiscovery()
 		session.bind = func(ctx context.Context, client string) (*stdioRelay, error) {
 			return bindStdioGuide(ctx, runtime, physical, terminal, client, diagnostics)
 		}
@@ -221,11 +216,9 @@ func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
 	return controlplane.CallerGuide, ""
 }
 
-// newStdioDiscovery mounts the generated MCP server over a catalog-only
-// adapter, keeping the tools and resources role may call, exactly as the
-// project server filters them. Only discovery methods reach it; a tool call
-// or resource read is always relayed.
-func newStdioDiscovery(role controlplane.CallerKind) http.Handler {
+// newStdioGuideDiscovery mounts the generated catalog for guides before they
+// attach. It uses the same role policy as the project server.
+func newStdioGuideDiscovery() http.Handler {
 	endpoints := genmcp.NewEndpoints(genmcp.NewMCPAdapter(&genhighbay.Endpoints{}, nil))
 	tools := endpoints.ToolsList
 	endpoints.ToolsList = func(ctx context.Context, req any) (any, error) {
@@ -235,7 +228,7 @@ func newStdioDiscovery(role controlplane.CallerKind) http.Handler {
 		}
 		catalog := result.(*genmcp.ToolsListResult)
 		catalog.Tools = slices.DeleteFunc(catalog.Tools, func(tool *genmcp.ToolInfo) bool {
-			return !controlplane.OperationAllowed(role, tool.Name)
+			return !controlplane.OperationAllowed(controlplane.CallerGuide, tool.Name)
 		})
 		return catalog, nil
 	}
@@ -247,7 +240,7 @@ func newStdioDiscovery(role controlplane.CallerKind) http.Handler {
 		}
 		catalog := result.(*genmcp.ResourcesListResult)
 		catalog.Resources = slices.DeleteFunc(catalog.Resources, func(resource *genmcp.ResourceInfo) bool {
-			return !controlplane.OperationAllowed(role, resource.Name)
+			return !controlplane.OperationAllowed(controlplane.CallerGuide, resource.Name)
 		})
 		return catalog, nil
 	}
@@ -298,9 +291,9 @@ func bindStdioGuide(
 // role there: the one whose registered working folder holds dir, or, in the
 // project folder's own copy, the only agent with role. A project created in
 // a child folder keeps its copies there, which only the registration names.
-// It never starts a server, never hands over model settings and never
-// attaches a guide: a stopped server or a missing registration is an error
-// the agent reports to the user.
+// The worker uses the running project's protocol and catalog, which can
+// come from a different build. A stopped server or a missing registration
+// is an error the agent reports to the user.
 func bindStdioWorker(
 	ctx context.Context, runtime projectRuntime, dir string, role controlplane.CallerKind, folder string,
 ) (*stdioRelay, error) {
@@ -328,12 +321,8 @@ func bindStdioWorker(
 	if !inUse {
 		return nil, errStdioServerStopped
 	}
-	identity, err := confirmProject(ctx, state, projectClient(state))
-	if err != nil {
+	if _, err := confirmProject(ctx, state, projectClient(state)); err != nil {
 		return nil, fmt.Errorf("%s: %w", projectHolder(state), err)
-	}
-	if err := confirmBuild(identity); err != nil {
-		return nil, err
 	}
 	var registered, holding []string
 	for handle, agent := range state.Record.Agents {
@@ -397,13 +386,12 @@ func newStdioRelay(state *project.State, credential string) *stdioRelay {
 	return &stdioRelay{endpoint: state.Origin() + "/mcp", credential: credential, http: client}
 }
 
-// dispatch answers one JSON-RPC request. A tool call or resource read binds
-// the session first; before that, every other request is answered from the
-// offline catalog, and after it every request is relayed. When the server
-// certainly did not run the request, because it refused the credential or
-// no server accepted the connection, the session binds again and sends it
-// once more; any other failure is reported, so a tool that changes state is
-// never sent twice.
+// dispatch answers one JSON-RPC request. A worker binds before its first
+// request. A guide binds on its first call or resource read and uses the
+// offline catalog until then. A bound session relays every request. If the
+// server rejects the credential or refuses the connection, the session
+// binds again and sends the request once more. It reports other failures
+// to avoid repeating an operation that may already have run.
 func (s *stdioSession) dispatch(
 	ctx context.Context, payload []byte, raw *jsonrpc.RawRequest, notify func([]byte),
 ) ([]byte, error) {
@@ -415,8 +403,8 @@ func (s *stdioSession) dispatch(
 		s.recordClient(raw.Params)
 	}
 	relay := s.currentRelay()
-	if relay == nil && method != "tools/call" && method != "resources/read" {
-		return serveStdioDiscovery(ctx, s.discovery, payload, raw)
+	if s.role == controlplane.CallerGuide && relay == nil && method != "tools/call" && method != "resources/read" {
+		return serveStdioDiscovery(ctx, s.guideDiscovery, payload, raw)
 	}
 	for attempt := 0; ; attempt++ {
 		if relay == nil {

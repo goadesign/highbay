@@ -80,6 +80,11 @@ export interface ArchitectureElementRef {
 
 export type AttachRoleTerminalStreamingBody = TerminalClientFrame;
 
+export interface AutoVerifyFailure {
+  failed_at: string;
+  reason: string;
+}
+
 export interface BaselineCheck {
   commit: string;
   message?: string;
@@ -155,6 +160,7 @@ export interface BuildTargetChanged {
 
 export interface BuildTargetProgress {
   assembled_commit?: string;
+  auto_verify_failure?: AutoVerifyFailure;
   latest_run?: VerificationRunSummary;
   paused: boolean;
   previous_target?: BuildTarget;
@@ -2986,6 +2992,23 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "AttachRoleTerminalStreamingBody": {
     "$ref": "#/$defs/TerminalClientFrame"
   },
+  "AutoVerifyFailure": {
+    "type": "object",
+    "required": [
+      "reason",
+      "failed_at"
+    ],
+    "properties": {
+      "failed_at": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "reason": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "BaselineCheck": {
     "type": "object",
     "required": [
@@ -3343,6 +3366,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "properties": {
       "assembled_commit": {
         "type": "string"
+      },
+      "auto_verify_failure": {
+        "$ref": "#/$defs/AutoVerifyFailure"
       },
       "latest_run": {
         "$ref": "#/$defs/VerificationRunSummary"

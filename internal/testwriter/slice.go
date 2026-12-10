@@ -446,10 +446,12 @@ func (w WorkingCopy) JoinSlice(
 }
 
 // RebaseSliceOntoBase moves w's checked-out sliceBranch from oldBase onto
-// newBase when w has zero uncommitted or untracked files and no Git operation
-// or index lock. Commit replay runs in Git's object store first, so a dirty
-// working tree or a content conflict leaves w's files, index, and branch ref
-// completely untouched.
+// newBase when w has no active Git operation or index lock. Builder copies
+// must be clean; Tester copies preserve disjoint uncommitted authored files
+// under eval/ in place via Git's two-tree merge while refreshing generated test
+// outputs. Commit replay runs in Git's object store first, so a disallowed dirty
+// path, overlapping base edit, or content conflict leaves w's authored files,
+// index, and branch ref completely untouched.
 func (w WorkingCopy) RebaseSliceOntoBase(
 	ctx context.Context, role Role, sliceBranch, oldBase, newBase string,
 ) (SliceRebaseOutcome, string, CopyFacts, error) {
@@ -471,22 +473,31 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}
+	projectRel, err := filepath.Rel(w.dir, w.project)
+	if err != nil {
+		return 0, "", CopyFacts{}, err
+	}
+	cleanPrefix := cleanRepoPrefix(projectRel)
+	var testerAuthored []string
+	if facts.UncommittedCount > 0 && role == TestsRole {
+		var hasDisallowed bool
+		testerAuthored, _, hasDisallowed, err = w.classifyTesterUncommitted(ctx, cleanPrefix)
+		if err != nil {
+			return 0, "", CopyFacts{}, err
+		}
+		if hasDisallowed {
+			return SliceRebaseDirty, "", facts, nil
+		}
+	}
 	alreadyOnNew, err := isAncestor(ctx, w.dir, newBase, oldHead)
 	if err != nil {
 		return 0, "", CopyFacts{}, err
 	}
 	if alreadyOnNew {
-		if facts.UncommittedCount > 0 {
-			return SliceRebaseDirty, "", facts, nil
-		}
 		return SliceRebased, oldHead, facts, nil
 	}
-	projectRel, err := filepath.Rel(w.dir, w.project)
-	if err != nil {
-		return 0, "", CopyFacts{}, err
-	}
 	_, service, _ := ParseSliceBranch(sliceBranch)
-	generated := generatedReplay{prefix: cleanRepoPrefix(projectRel), service: service, tester: role == TestsRole}
+	generated := generatedReplay{prefix: cleanPrefix, service: service, tester: role == TestsRole}
 	newTip, conflict, err := transplantOntoBase(ctx, w.dir, oldBase, newBase, oldHead, generated)
 	if err != nil {
 		return 0, "", CopyFacts{}, err
@@ -494,6 +505,9 @@ func (w WorkingCopy) RebaseSliceOntoBase(
 	if len(conflict) > 0 {
 		facts.ConflictPaths = conflict
 		return SliceRebaseConflict, "", facts, nil
+	}
+	if len(testerAuthored) > 0 {
+		return w.rebaseTesterWithAuthoredWork(ctx, cleanPrefix, sliceBranch, oldHead, newTip, testerAuthored)
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), copyWriteTimeout)
 	defer cancel()

@@ -669,21 +669,28 @@ func (c *ControlPlane) commitStudioCandidateAssembly(
 		return fmt.Errorf("assemble Studio candidate after slice %s passed (call check_project again): %w", svc, pubErr)
 	}
 	latest.AssembledCommit = assembled
+	latest.AutoVerifyFailure = nil
 	latest.Builder.LastCheckPassed = &passedTrue
 	latest.Builder.LastCheckAt = &now
-	if ready.slot != verifierBuilderSlot(latest) {
-		latest.Builder.Read = false
-	}
+	autoVerify := readyForAutoVerification(latest, c.storedEvaluator())
 	if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
 		c.mu.Unlock()
 		return saveErr
 	}
 	c.mu.Unlock()
 
-	check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-		" Verified slice %s at %s and assembled candidate commit %s on %s.",
-		svc, checkedCommit[:12], assembled[:12], testwriter.BuilderRole.Branch(latest.Number),
-	)
+	if autoVerify {
+		c.scheduleAutoVerification()
+		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+			" Verified slice %s at %s and assembled candidate commit %s on %s. Highbay will start verification now — wait on chorus watch for any repair assignment.",
+			svc, checkedCommit[:12], assembled[:12], testwriter.BuilderRole.Branch(latest.Number),
+		)
+	} else {
+		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
+			" Verified slice %s at %s and assembled candidate commit %s on %s. Highbay will start verification automatically once the Tester's tests are accepted — wait on chorus watch for any repair assignment.",
+			svc, checkedCommit[:12], assembled[:12], testwriter.BuilderRole.Branch(latest.Number),
+		)
+	}
 	return nil
 }
 

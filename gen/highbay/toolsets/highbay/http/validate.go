@@ -3106,6 +3106,28 @@ func ValidateArchitectBriefFileTransport(body *ArchitectBriefFileTransport) (err
 	return
 }
 
+// ValidateAutoVerifyFailureTransport runs the validations defined on AutoVerifyFailureTransport.
+func ValidateAutoVerifyFailureTransport(body *AutoVerifyFailureTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1024, false))
+		}
+	}
+	if body.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *body.FailedAt, goa.FormatDateTime))
+	}
+	return
+}
+
 // ValidateBaselineCheckTransport runs the validations defined on BaselineCheckTransport.
 func ValidateBaselineCheckTransport(body *BaselineCheckTransport) (err error) {
 	if body.OpID == nil {
@@ -3455,6 +3477,11 @@ func ValidateBuildTargetProgressTransport(body *BuildTargetProgressTransport) (e
 	}
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := ValidateAutoVerifyFailureTransport(body.AutoVerifyFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.LatestRun != nil {
 		if err2 := ValidateVerificationRunSummaryTransport(body.LatestRun); err2 != nil {

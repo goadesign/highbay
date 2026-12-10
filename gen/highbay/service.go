@@ -1106,6 +1106,16 @@ type AttachRoleTerminalPayload struct {
 	Observe bool
 }
 
+// Saved reason and timestamp from the last automatic verification start that
+// failed on the current assembled candidate. Cleared when verification starts
+// or the candidate changes.
+type AutoVerifyFailure struct {
+	// Plain-English reason automatic verification could not start.
+	Reason string
+	// UTC time when automatic verification failed to start.
+	FailedAt string
+}
+
 // BaselineCheck is the result type of the highbay service run_baseline_check
 // method.
 type BaselineCheck struct {
@@ -1369,6 +1379,10 @@ type BuildTargetProgress struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailure
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummary
@@ -7216,6 +7230,39 @@ func validatejsonArchitecturePreviewResultTransport(value *jsonArchitecturePrevi
 	return err
 }
 
+// jsonAutoVerifyFailureTransport stores JSON fields until they have been validated.
+type jsonAutoVerifyFailureTransport struct {
+	// Plain-English reason automatic verification could not start.
+	Reason *string `json:"reason"`
+	// UTC time when automatic verification failed to start.
+	FailedAt *string `json:"failed_at"`
+}
+
+// validatejsonAutoVerifyFailureTransport checks decoded JSON before it becomes a service value.
+func validatejsonAutoVerifyFailureTransport(value *jsonAutoVerifyFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1024, false))
+		}
+	}
+	if value.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // jsonBaselineCheckTransport stores JSON fields until they have been validated.
 type jsonBaselineCheckTransport struct {
 	// Server-issued operation ID. Use it to open the check's recorded output.
@@ -7894,6 +7941,10 @@ type jsonBuildTargetProgressTransport struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `json:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *jsonAutoVerifyFailureTransport `json:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *jsonVerificationRunSummaryTransport `json:"latest_run,omitempty"`
@@ -7950,6 +8001,11 @@ func validatejsonBuildTargetProgressTransport(value *jsonBuildTargetProgressTran
 	}
 	if value.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *value.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.AutoVerifyFailure != nil {
+		if err2 := validatejsonAutoVerifyFailureTransport(value.AutoVerifyFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.LatestRun != nil {
 		if err2 := validatejsonVerificationRunSummaryTransport(value.LatestRun); err2 != nil {
@@ -21940,6 +21996,18 @@ func validateToolInputBindingOriginal(value *ToolInputBinding) (err error) {
 	return err
 }
 
+// validateAutoVerifyFailureOriginal checks the original typed value before JSON conversion.
+func validateAutoVerifyFailureOriginal(value *AutoVerifyFailure) (err error) {
+	if utf8.RuneCountInString(value.Reason) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 1, true))
+	}
+	if utf8.RuneCountInString(value.Reason) > 1024 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.reason", value.Reason, utf8.RuneCountInString(value.Reason), 1024, false))
+	}
+	err = goa.MergeErrors(err, goa.ValidateFormat("value.failed_at", value.FailedAt, goa.FormatDateTime))
+	return err
+}
+
 // validateBegunChangeOriginal checks the original typed value before JSON conversion.
 func validateBegunChangeOriginal(value *BegunChange) (err error) {
 	if value.Adoption != nil {
@@ -22199,6 +22267,11 @@ func validateBuildTargetProgressOriginal(value *BuildTargetProgress) (err error)
 	}
 	if value.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("value.assembled_commit", *value.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureOriginal(value.AutoVerifyFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryOriginal(value.LatestRun); err2 != nil {
@@ -34515,6 +34588,92 @@ func DecodeArchitecturePreviewResult(data []byte) (out *ArchitecturePreviewResul
 	return out, nil
 }
 
+// EncodeAutoVerifyFailure turns a service value into JSON using the field names in the Goa design.
+func EncodeAutoVerifyFailure(in *AutoVerifyFailure) ([]byte, error) {
+	if err := checkAutoVerifyFailureValue(in); err != nil {
+		return nil, fmt.Errorf("encode AutoVerifyFailure JSON: %w", err)
+	}
+	if err := validateAutoVerifyFailureOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate AutoVerifyFailure value: %w", err)
+	}
+	var body *jsonAutoVerifyFailureTransport
+	{
+		body = &jsonAutoVerifyFailureTransport{
+			Reason:   &in.Reason,
+			FailedAt: &in.FailedAt,
+		}
+	}
+	if err := validatejsonAutoVerifyFailureTransport(body); err != nil {
+		return nil, fmt.Errorf("validate AutoVerifyFailure JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode AutoVerifyFailure JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateAutoVerifyFailureValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateAutoVerifyFailureValue(in *AutoVerifyFailure) error {
+	if err := checkAutoVerifyFailureValue(in); err != nil {
+		return fmt.Errorf("validate AutoVerifyFailure value: %w", err)
+	}
+	if err := validateAutoVerifyFailureOriginal(in); err != nil {
+		return fmt.Errorf("validate AutoVerifyFailure value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "AutoVerifyFailure")
+	}
+
+	var body *jsonAutoVerifyFailureTransport
+	{
+		body = &jsonAutoVerifyFailureTransport{
+			Reason:   &in.Reason,
+			FailedAt: &in.FailedAt,
+		}
+	}
+	if err := validatejsonAutoVerifyFailureTransport(body); err != nil {
+		return fmt.Errorf("validate AutoVerifyFailure value: %w", err)
+	}
+	return nil
+}
+
+// DecodeAutoVerifyFailure checks JSON field names from the Goa design and returns a service value.
+func DecodeAutoVerifyFailure(data []byte) (out *AutoVerifyFailure, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode AutoVerifyFailure JSON: %w", err)
+	}
+	if err := validateAutoVerifyFailureJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode AutoVerifyFailure JSON: %w", err)
+	}
+	var body *jsonAutoVerifyFailureTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode AutoVerifyFailure JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode AutoVerifyFailure JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode AutoVerifyFailure JSON after first value: %w", err)
+	}
+	if err := validatejsonAutoVerifyFailureTransport(body); err != nil {
+		return out, fmt.Errorf("validate AutoVerifyFailure JSON: %w", err)
+	}
+	{
+		out = &AutoVerifyFailure{
+			Reason:   *body.Reason,
+			FailedAt: *body.FailedAt,
+		}
+	}
+	return out, nil
+}
+
 // EncodeBaselineCheck turns a service value into JSON using the field names in the Goa design.
 func EncodeBaselineCheck(in *BaselineCheck) ([]byte, error) {
 	if err := checkBaselineCheckValue(in); err != nil {
@@ -36681,6 +36840,9 @@ func EncodeBuildTargetProgress(in *BuildTargetProgress) ([]byte, error) {
 			}
 			body.UnavailableWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 		}
+		if in.AutoVerifyFailure != nil {
+			body.AutoVerifyFailure = encodeAutoVerifyFailureToAutoVerifyFailureTransport(in.AutoVerifyFailure)
+		}
 		if in.LatestRun != nil {
 			body.LatestRun = encodeVerificationRunSummaryToVerificationRunSummaryTransport(in.LatestRun)
 		}
@@ -36736,6 +36898,9 @@ func ValidateBuildTargetProgressValue(in *BuildTargetProgress) error {
 				continue
 			}
 			body.UnavailableWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+		}
+		if in.AutoVerifyFailure != nil {
+			body.AutoVerifyFailure = encodeAutoVerifyFailureToAutoVerifyFailureTransport(in.AutoVerifyFailure)
 		}
 		if in.LatestRun != nil {
 			body.LatestRun = encodeVerificationRunSummaryToVerificationRunSummaryTransport(in.LatestRun)
@@ -36796,6 +36961,9 @@ func DecodeBuildTargetProgress(data []byte) (out *BuildTargetProgress, err error
 				continue
 			}
 			out.UnavailableWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
+		}
+		if body.AutoVerifyFailure != nil {
+			out.AutoVerifyFailure = decodeAutoVerifyFailureTransportToAutoVerifyFailure(body.AutoVerifyFailure)
 		}
 		if body.LatestRun != nil {
 			out.LatestRun = decodeVerificationRunSummaryTransportToVerificationRunSummary(body.LatestRun)
@@ -69325,6 +69493,15 @@ func decodeArchitectureElementRefTransportToArchitectureElementRef(v *jsonArchit
 	return res
 }
 
+func decodeAutoVerifyFailureTransportToAutoVerifyFailure(v *jsonAutoVerifyFailureTransport) *AutoVerifyFailure {
+	res := &AutoVerifyFailure{
+		Reason:   *v.Reason,
+		FailedAt: *v.FailedAt,
+	}
+
+	return res
+}
+
 func decodeBaselineCheckTransportToBaselineCheck(v *jsonBaselineCheckTransport) *BaselineCheck {
 	res := &BaselineCheck{
 		OpID:       *v.OpID,
@@ -69561,6 +69738,9 @@ func decodeBuildTargetProgressTransportToBuildTargetProgress(v *jsonBuildTargetP
 			continue
 		}
 		res.UnavailableWorkers[i] = decodeBuildWorkerTransportToBuildWorker(val)
+	}
+	if v.AutoVerifyFailure != nil {
+		res.AutoVerifyFailure = decodeAutoVerifyFailureTransportToAutoVerifyFailure(v.AutoVerifyFailure)
 	}
 	if v.LatestRun != nil {
 		res.LatestRun = decodeVerificationRunSummaryTransportToVerificationRunSummary(v.LatestRun)
@@ -73391,6 +73571,15 @@ func encodeArchitectureElementRefToArchitectureElementRefTransport(v *Architectu
 	return res
 }
 
+func encodeAutoVerifyFailureToAutoVerifyFailureTransport(v *AutoVerifyFailure) *jsonAutoVerifyFailureTransport {
+	res := &jsonAutoVerifyFailureTransport{
+		Reason:   &v.Reason,
+		FailedAt: &v.FailedAt,
+	}
+
+	return res
+}
+
 func encodeBaselineCheckToBaselineCheckTransport(v *BaselineCheck) *jsonBaselineCheckTransport {
 	res := &jsonBaselineCheckTransport{
 		OpID:       &v.OpID,
@@ -73734,6 +73923,9 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport(v *BuildTargetProgr
 		}
 		res.UnavailableWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
 	}
+	if v.AutoVerifyFailure != nil {
+		res.AutoVerifyFailure = encodeAutoVerifyFailureToAutoVerifyFailureTransport(v.AutoVerifyFailure)
+	}
 	if v.LatestRun != nil {
 		res.LatestRun = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestRun)
 	}
@@ -73766,6 +73958,9 @@ func encodeBuildTargetProgressToBuildTargetProgressTransport2(v *BuildTargetProg
 			continue
 		}
 		res.UnavailableWorkers[i] = encodeBuildWorkerToBuildWorkerTransport(val)
+	}
+	if v.AutoVerifyFailure != nil {
+		res.AutoVerifyFailure = encodeAutoVerifyFailureToAutoVerifyFailureTransport(v.AutoVerifyFailure)
 	}
 	if v.LatestRun != nil {
 		res.LatestRun = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestRun)
@@ -81094,6 +81289,50 @@ func validateArchitecturePreviewResultJSONValue3(path string, value any, descrip
 	return nil
 }
 
+// validateAutoVerifyFailureJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateAutoVerifyFailureJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "failed_at":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "UTC time when automatic verification failed to start.",
+			); err != nil {
+				return err
+			}
+		case "reason":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Plain-English reason automatic verification could not start.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"failed_at",
+				"reason",
+			})
+		}
+	}
+	return nil
+}
+
 // validateBegunChangeJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateBegunChangeJSONValue(path string, value any, description string) error {
 	field := path
@@ -82115,6 +82354,13 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "auto_verify_failure":
+			if err := validateAutoVerifyFailureJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved failure when automatic verification could not start on the current assembled candidate; omitted once verification starts or before automatic verification runs.",
+			); err != nil {
+				return err
+			}
 		case "latest_run":
 			if err := validateBuildTargetProgressJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -82167,6 +82413,7 @@ func validateBuildTargetProgressJSONValue(path string, value any, description st
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"assembled_commit",
+				"auto_verify_failure",
 				"latest_run",
 				"paused",
 				"previous_target",
@@ -106147,6 +106394,39 @@ func checkArchitecturePreviewResultToolInputBindingValue(in *ToolInputBinding, f
 	return nil
 }
 
+// checkAutoVerifyFailureValue checks text and cycles before conversion.
+func checkAutoVerifyFailureValue(in *AutoVerifyFailure) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkAutoVerifyFailureAutoVerifyFailureValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkAutoVerifyFailureAutoVerifyFailureValue checks one generated value on the active path.
+func checkAutoVerifyFailureAutoVerifyFailureValue(in *AutoVerifyFailure, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Reason)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "reason", false))
+		}
+		if !utf8.ValidString(string(in.FailedAt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "failed_at", false))
+		}
+	}
+	return nil
+}
+
 // checkBaselineCheckValue checks text and cycles before conversion.
 func checkBaselineCheckValue(in *BaselineCheck) error {
 	if in == nil {
@@ -106911,6 +107191,9 @@ func checkBuildTargetProgressBuildTargetProgressValue(in *BuildTargetProgress, f
 			if !utf8.ValidString(string(*in.AssembledCommit)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "assembled_commit", false))
 			}
+		}
+		if err := checkAutoVerifyFailureAutoVerifyFailureValue(in.AutoVerifyFailure, generatedJSONChildPath(field, "auto_verify_failure", false), active); err != nil {
+			return err
 		}
 		if err := checkBuildTargetProgressVerificationRunSummaryValue(in.LatestRun, generatedJSONChildPath(field, "latest_run", false), active); err != nil {
 			return err

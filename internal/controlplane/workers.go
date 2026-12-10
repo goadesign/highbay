@@ -258,6 +258,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 			shquote.Quote(folder),
 		)), "open test-writer copy")
 	}
+	carried := false
 	if hasCopy {
 		outcome, facts, joinErr := wc.Join(
 			work, testwriter.TestsRole, owned.file.Number, owned.file.testsBaseCommit(), owned.file.ChangeID,
@@ -277,8 +278,10 @@ func (c *ControlPlane) GetTestWriterAssignment(
 				testwriter.TestsRole, owned.file.ChangeID, testwriter.TestsRole.Branch(owned.file.Number), joined, facts, "get_test_writer_assignment",
 			), "join test-writer copy")
 		}
-		if err := carryTesterWork(work, wc, repo, owned.file); err != nil {
-			return nil, recordBuildError(span, err, "carry tests to the build target")
+		var carryErr error
+		carried, carryErr = carryTesterWork(work, wc, repo, owned.file)
+		if carryErr != nil {
+			return nil, recordBuildError(span, carryErr, "carry tests to the build target")
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
 			return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
@@ -314,7 +317,7 @@ func (c *ControlPlane) GetTestWriterAssignment(
 		), "read assignment")
 	}
 	marking := !held.file.TestWriter.Read
-	shouldPrepare := marking && held.file.TestWriter.State == testsAssigned
+	shouldPrepare := (marking || carried) && held.file.TestWriter.State == testsAssigned
 	held.file.TestWriter.Read = true
 	if marking {
 		if err := c.cards.saveOpenBuild(held.file); err != nil {
