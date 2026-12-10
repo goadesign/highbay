@@ -457,7 +457,7 @@ summary:focus-visible {
 }
 
 .ui-dock[data-tab="channel"] .ui-dock-content {
-  padding: var(--s1) var(--s6) var(--s3);
+  padding-block: var(--s1) var(--s3);
 }
 
 .ui-dock[data-tab="terminals"] .ui-dock-content {

@@ -36,6 +36,7 @@ export interface ChannelReadingPosition {
   scrollTop: number;
   following: boolean;
   hasOffscreenLatest?: boolean;
+  followSeq?: number;
 }
 
 export interface AgentsControllerHost {
@@ -163,12 +164,26 @@ export function createAgentsController(host: AgentsControllerHost) {
     });
   }
 
+  function resetChannelReadingToLatest(seenID: string) {
+    state.channelReading = {
+      firstVisibleID: null,
+      seenID,
+      scrollTop: state.channelReading.scrollTop,
+      following: true,
+      hasOffscreenLatest: false,
+      followSeq: (state.channelReading.followSeq ?? 0) + 1,
+    };
+  }
+
+  function hasAcceptedReply(message: TeamMessage): boolean {
+    return state.acceptedMessages.some((item) =>
+      item.target === message.target && item.sender_role === "you" && item.reply_to === message.seq);
+  }
+
   function isMessageReplied(team: TeamSnapshot, messageID: string): boolean {
     const messages = mergedMessages(team);
     const message = messages.find((item) => item.id === messageID);
-    if (message === undefined) return false;
-    return state.acceptedMessages.some((item) =>
-      item.target === message.target && item.sender_role === "you" && item.reply_to === message.seq);
+    return message !== undefined && hasAcceptedReply(message);
   }
 
   function unansweredForYouWithContext(
@@ -178,7 +193,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     for (const { request } of waiting) {
       if (request.type !== "agent" || request.value.kind !== "message") continue;
       const message = messages.find((item) => item.id === request.value.message_id);
-      if (message === undefined || isMessageReplied(team, message.id)) continue;
+      if (message === undefined || hasAcceptedReply(message)) continue;
       const quotedParent = messages.find((item) => item.target === message.target &&
         item.seq === message.reply_to && item.sender_role === "you");
       return { message, quotedParent, needsAcknowledgement: true };
@@ -304,6 +319,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       });
       if (result.ok) {
         rememberAcceptedMessage(result.result);
+        resetChannelReadingToLatest(result.result.id);
         state.dismissedYouID = message.id;
         saveStoredValue(dismissedYouMessageKey, message.id);
         void host.refresh();
@@ -497,13 +513,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       });
       if (result.ok) {
         rememberAcceptedMessage(result.result);
-        state.channelReading = {
-          firstVisibleID: null,
-          seenID: result.result.id,
-          scrollTop: state.channelReading.scrollTop,
-          following: true,
-          hasOffscreenLatest: false,
-        };
+        resetChannelReadingToLatest(result.result.id);
         // Sending clears the submitted content even if the person chose a new reply.
         const remainingFiles = state.channelFiles.filter((file) => !files.includes(file));
         if (state.channelDraft === draft) discardDrafts();

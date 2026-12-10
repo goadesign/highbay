@@ -180,6 +180,7 @@
 .workspace-channel-compose {
   flex: none;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
@@ -260,6 +261,7 @@
 
 .channel-compose-bar {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s1);
   padding: 6px 8px;
   border-radius: var(--r-md);

@@ -9346,6 +9346,33 @@ test("Project channel auto-follow, clean question callouts, unified server atten
     });
     assert.equal(pane.scrollTop, 1040,
       "sending a reply scrolls the user's new message into view even after delivery status mounts");
+
+    // Switching away while scrolled up keeps place, then an external quick-reply
+    // (incrementing readingPosition.followSeq) re-anchors auto-follow before returning.
+    React.act(() => {
+      pane.scrollTop = 40;
+      pane.dispatchEvent(new dom.window.Event("scroll"));
+    });
+    assert.ok(host.querySelector(".channel-jump button"), "scrolling up again shows Jump to latest");
+    React.act(() => {
+      root.render(React.createElement(ProjectChannel, makeProps({ active: false })));
+    });
+    React.act(() => {
+      root.render(React.createElement(ProjectChannel, makeProps({
+        active: false,
+        readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
+      })));
+    });
+    React.act(() => {
+      root.render(React.createElement(ProjectChannel, makeProps({
+        active: true,
+        readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
+      })));
+    });
+    assert.equal(host.querySelector(".channel-jump") === null, true,
+      "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
+    assert.equal(pane.scrollTop, 1040,
+      "returning to ProjectChannel after an external send scrolls to the latest message");
   } finally {
     if (root !== null) React.act(() => { root.render(null); });
     Object.assign(globalThis, prevGlobals);
@@ -9360,6 +9387,11 @@ test("Project channel auto-follow, clean question callouts, unified server atten
     "dock uses strong top border for clear dark-mode separation");
   assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\]:not\(\[data-expanded=(?:"true"|true)\]\)\{block-size:min\(504px,58dvh\)\}/.test(css),
     "desktop Project channel dock reserves enough height for >= 70% feed viewport");
+  assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\] \.ui-dock-content\{padding-block:var\(--s1\) var\(--s3\)\}/.test(css),
+    "channel dock content overrides padding-block only so mobile <=520px keeps 12px inline padding");
+  assert.ok(/\.workspace-channel-compose\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css) &&
+    /\.channel-compose-bar\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css),
+    "channel composer grids constrain tracks with minmax(0, 1fr)");
   assert.ok(/\.channel-jump\{[^}]*position:absolute[^}]*inset-block-end:[^}]*inset-inline-start:50%[^}]*transform:translateX?\(-50%\)/.test(css),
     "Jump to latest floats at bottom-center of the transcript");
   assert.ok(/\.agent-you-callout::?before\{[^}]*inline-size:3px[^}]*background:var\(--accent\)/.test(css),

@@ -97,6 +97,7 @@ export function ProjectChannel({
   const focusedSeq = useRef(0);
   const focusedMsgSeq = useRef(0);
   const sendSeq = useRef(0);
+  const followSeqRef = useRef(readingPosition.followSeq ?? 0);
   const scroller = useRef<HTMLDivElement>(null);
   const remembered = useRef(readingPosition);
   const earlierHeight = useRef<number | null>(null);
@@ -179,6 +180,28 @@ export function ProjectChannel({
   }, [onRememberReading]);
 
   useLayoutEffect(() => {
+    const nextFollowSeq = readingPosition.followSeq ?? 0;
+    if (nextFollowSeq <= followSeqRef.current) return;
+    followSeqRef.current = nextFollowSeq;
+    sendSeq.current++;
+    setHighlightedID(null);
+    setFollowing(true);
+    setHasOffscreenLatest(false);
+    setFirstVisibleID(null);
+    setSeenID(readingPosition.seenID ?? latest);
+    const pane = scroller.current;
+    if (active && pane !== null) pane.scrollTop = pane.scrollHeight;
+    remembered.current = {
+      firstVisibleID: null,
+      seenID: readingPosition.seenID ?? latest,
+      scrollTop: pane?.scrollTop ?? readingPosition.scrollTop,
+      following: true,
+      hasOffscreenLatest: false,
+      followSeq: nextFollowSeq,
+    };
+  }, [active, latest, readingPosition]);
+
+  useLayoutEffect(() => {
     const pane = scroller.current;
     if (active && pane !== null && !remembered.current.following) pane.scrollTop = remembered.current.scrollTop;
   }, [active]);
@@ -216,6 +239,7 @@ export function ProjectChannel({
       scrollTop: pane.scrollTop,
       following,
       hasOffscreenLatest: following ? false : nextOffscreen,
+      followSeq: followSeqRef.current,
     };
   }, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, seenID, start]);
 
@@ -326,6 +350,7 @@ export function ProjectChannel({
       scrollTop: pane?.scrollTop ?? 0,
       following: true,
       hasOffscreenLatest: false,
+      followSeq: followSeqRef.current,
     };
     if (focusLatest && latest !== undefined) {
       window.requestAnimationFrame(() => {
@@ -365,7 +390,9 @@ export function ProjectChannel({
     remembered.current.following = false;
     if (index < start) setFirstVisibleID(target.id);
     setHighlightedID(target.id);
+    const startedSendSeq = sendSeq.current;
     window.requestAnimationFrame(() => {
+      if (sendSeq.current !== startedSendSeq) return;
       const el = document.getElementById("channel-message-" + target.id);
       const container = scroller.current;
       if (el !== null) {
@@ -381,7 +408,6 @@ export function ProjectChannel({
         remembered.current.scrollTop = container.scrollTop;
       }
     });
-    window.setTimeout(() => setHighlightedID((cur) => cur === target.id ? null : cur), 2200);
   }
 
   const showJumpToLatest = !following && (hasOffscreenLatest || unseen > 0);
