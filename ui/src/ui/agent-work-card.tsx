@@ -235,13 +235,13 @@ export function AgentWorkCard({
               ) : (
                 <strong>{title}</strong>
               )}
+              {!role.terminal_managed ? (
+                <span className="agent-work-external">in your session</span>
+              ) : null}
               <span className="agent-work-dot" data-pulse={animate || undefined} aria-hidden="true" />
               <span className="agent-work-chip-copy">{work.headline}</span>
               {stepCounter === "" ? null : <span className="agent-work-stage">{stepCounter}</span>}
               {timing === "" ? null : <time className="agent-work-age">{timing}</time>}
-              {!role.terminal_managed ? (
-                <span className="agent-work-external">in your session</span>
-              ) : null}
             </div>
           );
         })}
@@ -272,14 +272,14 @@ export function AgentWorkCard({
                 ) : (
                   <strong>{title}</strong>
                 )}
+                {!role.terminal_managed ? (
+                  <span className="agent-work-external">in your session</span>
+                ) : null}
                 {work.stageLabel === undefined ? null : (
                   <span className="agent-work-stage">{work.stageLabel}</span>
                 )}
                 <span className="agent-work-dot" data-pulse={animate || undefined} aria-hidden="true" />
                 {timing === "" ? null : <time className="agent-work-age">{timing}</time>}
-                {!role.terminal_managed ? (
-                  <span className="agent-work-external">in your session</span>
-                ) : null}
               </div>
             </div>
             <RoleLiveWorkBody work={work} />

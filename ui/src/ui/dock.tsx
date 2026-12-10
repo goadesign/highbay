@@ -56,7 +56,11 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
   const [expanded, setExpanded] = useState(false);
   const [height, setHeight] = useState<number>();
   const maxHeight = () => Math.max(180, Math.floor(window.innerHeight * 0.78));
-  const defaultHeight = value === "models" ? Math.min(maxHeight(), 520) : Math.min(maxHeight(), 348);
+  const defaultHeight = value === "models"
+    ? Math.min(maxHeight(), 520)
+    : value === "channel"
+      ? Math.min(maxHeight(), 504)
+      : Math.min(maxHeight(), 348);
   const resize = (pixels: number) => setHeight(Math.min(maxHeight(), Math.max(180, pixels)));
   useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current), []);
 

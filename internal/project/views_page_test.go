@@ -513,18 +513,19 @@ func TestViewsPageDetectsExternalUpdateAndScopesRoleRestart(t *testing.T) {
   await until(() => visibleTab.$(".workspace-bar"), "visible tab did not finish initial load");
   expect(visibleTab.sent("POST", "/team/roles/builder/terminal-ticket").length === 0, "a terminal opened without an explicit user action");
   Array.from(visibleTab.$$(".workspace-nav button")).find((button) => button.textContent === "Agents").click();
-  const terminals = await until(() => visibleTab.$('button[aria-label="Agent terminals"]'), "the terminal menu was unavailable");
-  terminals.focus();
-  terminals.dispatchEvent(new visibleTab.win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-  const builder = await until(() => visibleTab.$$('[role="menuitem"]').find((item) => item.textContent.trim() === "Builder"),
-    "the project channel did not offer the Builder terminal");
+  const dockTab = (name) => visibleTab.$$("#highbay-agents [role=tab]").find((entry) => entry.textContent === name);
+  await until(() => dockTab("Terminals"), "the Terminals dock tab was unavailable");
+  expect(!visibleTab.$('button[aria-label="Agent terminals"]'), "Project channel must not duplicate the Terminals tab");
+  dockTab("Terminals").focus();
+  await until(() => dockTab("Terminals").getAttribute("aria-selected") === "true", "the Terminals tab did not open");
+  const builder = await until(() => visibleTab.$$(".terminal-roster button").find((item) => item.textContent.trim() === "Builder"),
+    "the Terminals tab did not offer the Builder terminal");
   builder.click();
   const builderTickets = () => visibleTab.sent("POST", "/team/roles/builder/terminal-ticket");
   await until(() => builderTickets().length === 1 && builderTickets()[0].status === 201,
     "the server did not issue a terminal ticket for the selected Builder");
   expect(visibleTab.sent("POST", "/team/roles/guide/terminal-ticket").length === 0, "opening the Builder requested the Architect");
   const builderPane = visibleTab.$(".workspace-terminal");
-  const dockTab = (name) => visibleTab.$$("#highbay-agents [role=tab]").find((entry) => entry.textContent === name);
   dockTab("Project channel").focus();
   await until(() => dockTab("Project channel").getAttribute("aria-selected") === "true", "the channel tab did not open");
   expect(builderPane.isConnected && builderPane.closest("[role=tabpanel]").hidden, "tab switching unmounted the selected terminal");

@@ -7,7 +7,8 @@ import {
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import {
-  channelMessageContent, decodeRecipient, encodeRecipient, rewriteTeamMentions,
+  channelMessageContent, decodeRecipient, encodeRecipient, replyRecipientForMessage,
+  rewriteTeamMentions, stripLeadingYouMention,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
 import {
@@ -48,6 +49,7 @@ interface ProjectChannelProps {
   readError: string | null;
   replyTo: number | undefined;
   onReply: (seq: number | undefined) => void;
+  onReplyMessage?: (message: TeamMessage) => void;
   onRecipient: (recipient: ChannelRecipientTarget) => void;
   onRefresh: () => void;
   onTerminal: (role: TeamRoleState) => void;
@@ -58,23 +60,33 @@ interface ProjectChannelProps {
   onSend: () => void;
 }
 
+function isPaneScrolledUp(pane: HTMLElement): boolean {
+  return pane.scrollHeight - pane.clientHeight - pane.scrollTop >= 24;
+}
+
+function hasLayoutMetrics(pane: HTMLElement): boolean {
+  return pane.scrollHeight > 0 || pane.clientHeight > 0;
+}
+
 // ProjectChannel keeps channel context attached to messages, supports @mention
 // autocomplete and Cmd/Ctrl+Enter sending, and opens terminals from their agents.
 export function ProjectChannel({
   active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
   focusMessageID, focusMessageSeq = 0, deliveryTracker, offline = false,
   readingPosition, onRememberReading, busy, disabled,
-  message, readError, replyTo, onReply, onRecipient, onRefresh, onTerminal, onMentionRole, onStartRole,
+  message, readError, replyTo, onReply, onReplyMessage, onRecipient, onRefresh, onTerminal, onMentionRole, onStartRole,
   onWords, onFiles, onSend,
 }: ProjectChannelProps) {
   const mentionListID = useId();
   const roles = team?.roles ?? [];
-  const terminals = roles.filter((role) => role.has_terminal);
   const allMessages = conversation?.messages.filter((item) => item.sender_role !== "service") ?? [];
   const showAudience = conversation !== null && allMessages.length === 0 && readError === null;
   const [firstVisibleID, setFirstVisibleID] = useState(readingPosition.firstVisibleID);
   const [seenID, setSeenID] = useState(readingPosition.seenID);
   const [following, setFollowing] = useState(readingPosition.following);
+  const [hasOffscreenLatest, setHasOffscreenLatest] = useState(
+    readingPosition.hasOffscreenLatest ?? !readingPosition.following,
+  );
   const [fileError, setFileError] = useState<string | null>(null);
   const [caret, setCaret] = useState(words.length);
   const [activeMention, setActiveMention] = useState(0);
@@ -84,6 +96,7 @@ export function ProjectChannel({
   const composer = useRef<HTMLTextAreaElement>(null);
   const focusedSeq = useRef(0);
   const focusedMsgSeq = useRef(0);
+  const sendSeq = useRef(0);
   const scroller = useRef<HTMLDivElement>(null);
   const remembered = useRef(readingPosition);
   const earlierHeight = useRef<number | null>(null);
@@ -130,7 +143,9 @@ export function ProjectChannel({
     if (targetEl === null || pane === null) return;
     focusedMsgSeq.current = focusMessageSeq;
     setHighlightedID(focusMessageID);
+    const startedSendSeq = sendSeq.current;
     const scrollToTarget = () => {
+      if (sendSeq.current !== startedSendSeq) return;
       const el = document.getElementById("channel-message-" + focusMessageID);
       const container = scroller.current;
       if (el !== null && container !== null) {
@@ -138,13 +153,18 @@ export function ProjectChannel({
         const itemRect = el.getBoundingClientRect();
         const delta = itemRect.top - paneRect.top - Math.max(0, (container.clientHeight - itemRect.height) / 2);
         container.scrollTop = Math.max(0, container.scrollTop + delta);
-        remembered.current.following = false;
+        const offscreen = hasLayoutMetrics(container) ? isPaneScrolledUp(container) : false;
+        setFollowing(!offscreen);
+        setHasOffscreenLatest(offscreen);
+        remembered.current.following = !offscreen;
+        remembered.current.hasOffscreenLatest = offscreen;
         remembered.current.scrollTop = container.scrollTop;
         el.focus({ preventScroll: true });
       }
     };
     scrollToTarget();
-    window.requestAnimationFrame(scrollToTarget);
+    const frame = window.requestAnimationFrame(scrollToTarget);
+    return () => window.cancelAnimationFrame(frame);
   }, [active, conversation, firstVisibleID, focusMessageID, focusMessageSeq]);
 
   useEffect(() => {
@@ -163,33 +183,74 @@ export function ProjectChannel({
     if (active && pane !== null && !remembered.current.following) pane.scrollTop = remembered.current.scrollTop;
   }, [active]);
 
+  const deliveryPhase = deliveryTracker?.phase;
+  const messageCount = allMessages.length;
+
   useLayoutEffect(() => {
     const pane = scroller.current;
     if (!active || pane === null) return;
+    let nextOffscreen = hasOffscreenLatest;
     if (earlierHeight.current !== null) {
       pane.scrollTop += pane.scrollHeight - earlierHeight.current;
       earlierHeight.current = null;
+      if (hasLayoutMetrics(pane)) {
+        nextOffscreen = isPaneScrolledUp(pane);
+        setHasOffscreenLatest(nextOffscreen);
+      }
     } else if (following && remembered.current.following) {
       pane.scrollTop = pane.scrollHeight;
       setSeenID(latest);
+      if (hasOffscreenLatest) {
+        nextOffscreen = false;
+        setHasOffscreenLatest(false);
+      }
+    } else if (hasLayoutMetrics(pane)) {
+      nextOffscreen = isPaneScrolledUp(pane);
+      if (nextOffscreen !== hasOffscreenLatest) {
+        setHasOffscreenLatest(nextOffscreen);
+      }
     }
-    remembered.current = { firstVisibleID, seenID: following ? latest : seenID, scrollTop: pane.scrollTop, following };
-  }, [active, firstVisibleID, following, latest, seenID, start]);
+    remembered.current = {
+      firstVisibleID,
+      seenID: following ? latest : seenID,
+      scrollTop: pane.scrollTop,
+      following,
+      hasOffscreenLatest: following ? false : nextOffscreen,
+    };
+  }, [active, deliveryPhase, firstVisibleID, following, hasOffscreenLatest, latest, messageCount, seenID, start]);
+
+  useEffect(() => {
+    const pane = scroller.current;
+    if (!active || pane === null || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => {
+      if (remembered.current.following) {
+        pane.scrollTop = pane.scrollHeight;
+        remembered.current.scrollTop = pane.scrollTop;
+        remembered.current.hasOffscreenLatest = false;
+      } else if (hasLayoutMetrics(pane)) {
+        const offscreen = isPaneScrolledUp(pane);
+        remembered.current.hasOffscreenLatest = offscreen;
+        setHasOffscreenLatest(offscreen);
+      }
+    });
+    observer.observe(pane);
+    return () => observer.disconnect();
+  }, [active]);
 
   // Build recipient picker options and @mention autocomplete candidates from live team state.
   const recipientOptions: SelectOption[] = [
-    { value: "team", label: "Architect by default", detail: "Notify the Architect unless you mention another agent" },
-    { value: "guide", label: "Architect", detail: "Always notify the Architect" },
-    { value: "skeptic", label: "Skeptic", detail: "Independent design review" },
+    { value: "team", label: "To: Architect · Project channel", detail: "Notify the Architect unless you mention another agent" },
+    { value: "guide", label: "To: Architect", detail: "Always notify the Architect" },
+    { value: "skeptic", label: "To: Skeptic", detail: "Independent design review" },
     ...builders.map((builder) => {
       const display = formatSenderName("builder", builder.service_key, serviceTitles, singleServiceKey);
       const value = builders.length === 1 && builder.service_key === undefined
         ? "builder"
         : builder.service_key === undefined ? "builder" : `builder:${builder.service_key}`;
-      return { value, label: display, detail: "Implements the service" };
+      return { value, label: `To: ${display}`, detail: "Implements the service" };
     }),
-    ...(tester === undefined ? [] : [{ value: "test_writer", label: "Tester", detail: "Writes verification tests" }]),
-    { value: "all", label: "Everyone", detail: "Notify every active agent" },
+    ...(tester === undefined ? [] : [{ value: "test_writer", label: "To: Tester", detail: "Writes verification tests" }]),
+    { value: "all", label: "To: Everyone", detail: "Notify every active agent" },
   ];
 
   const allCandidates: MentionCandidate[] = [
@@ -252,8 +313,40 @@ export function ProjectChannel({
     });
   }
 
+  function jumpToLatest(focusLatest: boolean) {
+    const pane = scroller.current;
+    if (pane !== null) pane.scrollTop = pane.scrollHeight;
+    setFollowing(true);
+    setHasOffscreenLatest(false);
+    setSeenID(latest);
+    setFirstVisibleID(null);
+    remembered.current = {
+      firstVisibleID: null,
+      seenID: latest,
+      scrollTop: pane?.scrollTop ?? 0,
+      following: true,
+      hasOffscreenLatest: false,
+    };
+    if (focusLatest && latest !== undefined) {
+      window.requestAnimationFrame(() => {
+        document.getElementById("channel-message-" + latest)?.focus({ preventScroll: true });
+      });
+    }
+  }
+
+  function submitMessage() {
+    if (!canSend) return;
+    sendSeq.current++;
+    setHighlightedID(null);
+    jumpToLatest(false);
+    onSend();
+  }
+
   function showEarlier() {
     setFollowing(false);
+    setHasOffscreenLatest(true);
+    remembered.current.following = false;
+    remembered.current.hasOffscreenLatest = true;
     earlierHeight.current = scroller.current?.scrollHeight ?? null;
     const nextStart = Math.max(0, start - 20);
     const target = allMessages[nextStart];
@@ -269,152 +362,153 @@ export function ProjectChannel({
   function showReplyTarget(target: TeamMessage) {
     const index = allMessages.findIndex((item) => item.id === target.id);
     setFollowing(false);
+    remembered.current.following = false;
     if (index < start) setFirstVisibleID(target.id);
     setHighlightedID(target.id);
     window.requestAnimationFrame(() => {
       const el = document.getElementById("channel-message-" + target.id);
+      const container = scroller.current;
       if (el !== null) {
         el.scrollIntoView({ block: "center" });
         el.focus({ preventScroll: true });
+      }
+      if (container !== null && hasLayoutMetrics(container)) {
+        const offscreen = isPaneScrolledUp(container);
+        setFollowing(!offscreen);
+        setHasOffscreenLatest(offscreen);
+        remembered.current.following = !offscreen;
+        remembered.current.hasOffscreenLatest = offscreen;
+        remembered.current.scrollTop = container.scrollTop;
       }
     });
     window.setTimeout(() => setHighlightedID((cur) => cur === target.id ? null : cur), 2200);
   }
 
+  const showJumpToLatest = !following && (hasOffscreenLatest || unseen > 0);
+
   return (
     <div className="workspace-channel">
-      {terminals.length === 0 && following && !showAudience ? null : (
-        <div className="channel-tools">
-          {showAudience ? <p className="channel-audience">Messages are visible to the project team.</p> : null}
-          {following ? null : (
-            <div className="channel-jump">
-              <Button variant="ghost" onClick={() => {
-                const pane = scroller.current;
-                if (pane !== null) pane.scrollTop = pane.scrollHeight;
-                setFollowing(true);
-                setSeenID(latest);
-                setFirstVisibleID(null);
-                if (latest !== undefined) {
-                  window.requestAnimationFrame(() => {
-                    document.getElementById("channel-message-" + latest)?.focus({ preventScroll: true });
-                  });
-                }
-              }}>
-                Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
-              </Button>
-            </div>
-          )}
-          {terminals.length === 0 ? null : (
-            <DropdownMenu
-              label="Agent terminals"
-              trigger={<>Agent terminals <Icon name="caret" /></>}
-              onClosed={() => {
-                const selected = pendingMenuAction.current;
-                pendingMenuAction.current = undefined;
-                selected?.();
-              }}
-            >
-              {terminals.map((role) => (
-                <DropdownItem key={role.handle} onSelect={() => { pendingMenuAction.current = () => onTerminal(role); }}>
-                  <RoleAvatar role={role.role} />
-                  {formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey)}
-                </DropdownItem>
-              ))}
-            </DropdownMenu>
-          )}
-        </div>
-      )}
       {readError === null ? null : (
         <div className="channel-offline" role="status">
           {readError} <Button variant="ghost" onClick={onRefresh}>Retry</Button>
         </div>
       )}
-      <div className="workspace-transcript" ref={scroller} tabIndex={0} aria-label="Channel messages"
-        onScroll={(event) => {
-          const pane = event.currentTarget;
-          const atLatest = pane.scrollHeight - pane.clientHeight - pane.scrollTop < 24;
-          remembered.current.scrollTop = pane.scrollTop;
-          setFollowing(atLatest);
-          if (atLatest) setSeenID(latest);
-          else if (firstVisibleID === null) setFirstVisibleID(allMessages[start]?.id ?? null);
-        }}>
-        {start > 0 ? <div className="channel-earlier"><Button variant="ghost" onClick={showEarlier}>Load earlier messages</Button></div> : null}
-        <ol className="workspace-messages">
-          {allMessages.slice(start).map((entry) => {
-            const agent = entry.sender_role === "peer" ? undefined : roleBySender.get(entry.sender);
-            const sender = formatMessageSender(entry);
-            const parent = messagesByID.get(entry.target + ":" + entry.reply_to);
-            const content = channelMessageContent(entry.text);
-            const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
-            return (
-              <li
-                key={entry.id}
-                id={"channel-message-" + entry.id}
-                className="channel-line"
-                tabIndex={-1}
-                data-highlighted={highlightedID === entry.id || undefined}
-              >
-                <RoleAvatar role={entry.sender_role} initial={messageSenderInitial(entry)} />
-                <div className="channel-message">
-                  <div className="channel-message-head">
-                    <div className="channel-from">
-                      {agent !== undefined && (onMentionRole !== undefined || agent.has_terminal) ? (
-                        <DropdownMenu
-                          label={`${sender} actions`}
-                          trigger={<span className="channel-sender-trigger">{sender}</span>}
-                          onClosed={() => {
-                            const selected = pendingMenuAction.current;
-                            pendingMenuAction.current = undefined;
-                            selected?.();
-                          }}
-                        >
-                          {onMentionRole === undefined ? null : (
-                            <DropdownItem onSelect={() => { pendingMenuAction.current = () => onMentionRole(agent); }}>
-                              Mention {sender} in channel
-                            </DropdownItem>
-                          )}
-                          {agent.has_terminal ? (
-                            <DropdownItem onSelect={() => { pendingMenuAction.current = () => onTerminal(agent); }}>
-                              Open {sender} terminal
-                            </DropdownItem>
-                          ) : null}
-                        </DropdownMenu>
-                      ) : <strong>{sender}</strong>}
+      <div className="workspace-transcript-stage">
+        <div className="workspace-transcript" ref={scroller} tabIndex={0} aria-label="Channel messages"
+          onScroll={(event) => {
+            const pane = event.currentTarget;
+            const offscreen = isPaneScrolledUp(pane);
+            const atLatest = !offscreen;
+            remembered.current.scrollTop = pane.scrollTop;
+            remembered.current.following = atLatest;
+            remembered.current.hasOffscreenLatest = offscreen;
+            setFollowing(atLatest);
+            setHasOffscreenLatest(offscreen);
+            if (atLatest) setSeenID(latest);
+            else if (firstVisibleID === null) setFirstVisibleID(allMessages[start]?.id ?? null);
+          }}>
+          {showAudience ? <p className="channel-audience">Messages are visible to the project team.</p> : null}
+          {start > 0 ? <div className="channel-earlier"><Button variant="ghost" onClick={showEarlier}>Load earlier messages</Button></div> : null}
+          <ol className="workspace-messages">
+            {allMessages.slice(start).map((entry) => {
+              const agent = entry.sender_role === "peer" ? undefined : roleBySender.get(entry.sender);
+              const sender = formatMessageSender(entry);
+              const parent = messagesByID.get(entry.target + ":" + entry.reply_to);
+              const content = channelMessageContent(entry.text);
+              const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
+              const canChannelReply = entry.target === conversation?.channel;
+              const canDirectReply = !canChannelReply && onReplyMessage !== undefined &&
+                replyRecipientForMessage(entry, roles) !== undefined;
+              const parentPreview = parent === undefined
+                ? ""
+                : stripLeadingYouMention(
+                    rewriteTeamMentions(
+                      channelMessageContent(parent.text).prose,
+                      parent.mentions,
+                      serviceTitles,
+                      singleServiceKey,
+                    ),
+                  ).replace(/\s*\n+\s*/g, " ").trim() || "Attachment";
+              return (
+                <li
+                  key={entry.id}
+                  id={"channel-message-" + entry.id}
+                  className="channel-line"
+                  tabIndex={-1}
+                  data-highlighted={highlightedID === entry.id || undefined}
+                >
+                  <RoleAvatar role={entry.sender_role} initial={messageSenderInitial(entry)} />
+                  <div className="channel-message">
+                    <div className="channel-message-head">
+                      <div className="channel-from">
+                        {agent !== undefined && (onMentionRole !== undefined || agent.has_terminal) ? (
+                          <DropdownMenu
+                            label={`${sender} actions`}
+                            trigger={<span className="channel-sender-trigger">{sender}</span>}
+                            onClosed={() => {
+                              const selected = pendingMenuAction.current;
+                              pendingMenuAction.current = undefined;
+                              selected?.();
+                            }}
+                          >
+                            {onMentionRole === undefined ? null : (
+                              <DropdownItem onSelect={() => { pendingMenuAction.current = () => onMentionRole(agent); }}>
+                                Mention {sender} in channel
+                              </DropdownItem>
+                            )}
+                            {agent.has_terminal ? (
+                              <DropdownItem onSelect={() => { pendingMenuAction.current = () => onTerminal(agent); }}>
+                                Open {sender} terminal
+                              </DropdownItem>
+                            ) : null}
+                          </DropdownMenu>
+                        ) : <strong>{sender}</strong>}
+                      </div>
+                      {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
+                        {formatRelativeTime(entry.sent_at_ms)}
+                      </time> : null}
+                      {canChannelReply || canDirectReply ? (
+                        <span className="channel-reply-action">
+                          <Button variant="ghost" onClick={() => {
+                            if (canChannelReply) onReply(entry.seq);
+                            else onReplyMessage?.(entry);
+                            composer.current?.focus();
+                          }} aria-label={`Reply to ${sender}`}>Reply</Button>
+                        </span>
+                      ) : null}
                     </div>
-                    {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
-                      {formatRelativeTime(entry.sent_at_ms)}
-                    </time> : null}
-                    {entry.target === conversation?.channel ? (
-                      <span className="channel-reply-action">
-                        <Button variant="ghost" disabled={busy} onClick={() => {
-                          onReply(entry.seq);
-                          composer.current?.focus();
-                        }} aria-label={`Reply to ${sender}`}>Reply</Button>
-                      </span>
-                    ) : null}
+                    <div className="channel-body">
+                      {entry.reply_to === undefined ? null : parent === undefined ? (
+                        <p className="channel-quote">Reply to an earlier message</p>
+                      ) : (
+                        <div className="channel-quote"><LinkButton variant="text" onClick={() => showReplyTarget(parent)}>
+                          <span className="channel-quote-sender">{formatMessageSender(parent)}</span>
+                          {" · "}
+                          {parentPreview}
+                        </LinkButton></div>
+                      )}
+                      {prose === "" ? null : renderMessageMarkdown(prose)}
+                      {content.files.length === 0 ? null : (
+                        <ul className="channel-attachments" aria-label="Attached files">
+                          {content.files.map((file, index) => (
+                            <li key={index} title={file.mediaType}>{file.name} · {file.size}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
                   </div>
-                  <div className="channel-body">
-                    {entry.reply_to === undefined ? null : parent === undefined ? (
-                      <p className="channel-quote">Reply to an earlier message</p>
-                    ) : (
-                      <div className="channel-quote"><LinkButton variant="text" onClick={() => showReplyTarget(parent)}>
-                        {formatMessageSender(parent)} · {rewriteTeamMentions(channelMessageContent(parent.text).prose, parent.mentions, serviceTitles, singleServiceKey) || "Attachment"}
-                      </LinkButton></div>
-                    )}
-                    {prose === "" ? null : renderMessageMarkdown(prose)}
-                    {content.files.length === 0 ? null : (
-                      <ul className="channel-attachments" aria-label="Attached files">
-                        {content.files.map((file, index) => (
-                          <li key={index} title={file.mediaType}>{file.name} · {file.size}</li>
-                        ))}
-                      </ul>
-                    )}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+        {showJumpToLatest ? (
+          <div className="channel-jump">
+            <Button variant="secondary" onClick={() => jumpToLatest(true)}>
+              Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
+            </Button>
+          </div>
+        ) : null}
       </div>
       {deliveryTracker === undefined ? null : (
         <DeliveryStatusLine
@@ -426,7 +520,7 @@ export function ProjectChannel({
           inChannel
         />
       )}
-      <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); if (canSend) onSend(); }}>
+      <form className="workspace-channel-compose" onSubmit={(event) => { event.preventDefault(); submitMessage(); }}>
         {replyTo === undefined ? null : (
           <div className="channel-reply-draft">
             <span>Replying to {reply === undefined ? "an earlier message" : formatMessageSender(reply)}</span>
@@ -481,7 +575,7 @@ export function ProjectChannel({
                 if (event.nativeEvent.isComposing) return;
                 if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
                   event.preventDefault();
-                  if (canSend) onSend();
+                  submitMessage();
                   return;
                 }
                 if (selectedMentionIndex < 0) return;

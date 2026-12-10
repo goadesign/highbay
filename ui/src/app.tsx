@@ -8,7 +8,7 @@ import type { PausableBuild, SetAsideSelection } from "./features/build/build-vi
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import { Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
-import { activeCrewFaces, hasLiveManagedWork, roleNeedsRecovery } from "./domain/roles";
+import { activeCrewFaces, hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -757,8 +757,11 @@ export function bootstrapViewsPage() {
     const unansweredYouMatch = agents.unansweredForYouWithContext(team, waiting);
     const unansweredYouMessage = unansweredYouMatch?.message;
     const settledWorkers = showBuild ? settledBuildWorkerHandles(targetProgress, buildDetails, team.roles) : undefined;
-    const hasBlockedRole = !disconnected && team.roles.some((role) =>
-      !(role.state === "error" && settledWorkers?.has(role.handle)) && roleNeedsRecovery(role));
+    const agentsAttention = !disconnected && hasAgentAttentionWaiting(
+      waiting,
+      settledWorkers,
+      (messageID) => agents.isMessageReplied(team, messageID),
+    );
     const workMode = stageWorkCardMode({
       address, stage, openBuild, showBuild, waiting, readyProposals: workspace.ready_proposals, changeID: current ?? openBuild?.change_id,
     });
@@ -766,7 +769,7 @@ export function bootstrapViewsPage() {
       address, workMode, channelOpen: agents.state.open && agents.state.tab === "channel", match: unansweredYouMatch,
     });
     const baseTitle = subject !== undefined ? `${subject} · ${session.project_name} · Highbay` : `${session.project_name} · Highbay`;
-    document.title = document.hidden && (unansweredYouMessage !== undefined || hasBlockedRole)
+    document.title = document.hidden && agentsAttention
       ? `(1) ${baseTitle}`
       : baseTitle;
 
@@ -783,8 +786,8 @@ export function bootstrapViewsPage() {
             showBuild, openBuild, waiting: workspace.waiting, verdict, buildAddress, buildVerdict,
             selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_proposals, current),
           })}
-          showAgents={projectHasChanges || hasActiveAgent || agents.state.open || unansweredYouMessage !== undefined || hasBlockedRole}
-          agentsAttention={unansweredYouMessage !== undefined || hasBlockedRole}
+          showAgents={projectHasChanges || hasActiveAgent || agents.state.open || agentsAttention || unansweredYouMessage !== undefined}
+          agentsAttention={agentsAttention}
           agentsWorking={!disconnected && hasLiveManagedWork(team.roles)}
           activeFaces={activeCrewFaces(team.roles)}
           buildStatus={barBuild?.label}

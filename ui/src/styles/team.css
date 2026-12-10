@@ -8,7 +8,7 @@
   margin: 0;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .workspace-channel p {
@@ -16,31 +16,17 @@
   overflow-wrap: break-word;
 }
 
-.channel-tools,
+.channel-audience,
 .workspace-messages,
 .workspace-channel-compose {
   inline-size: min(100%, 840px);
   margin-inline: auto;
 }
 
-.channel-tools {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--s2);
-}
-
-.channel-tools .channel-audience {
-  margin-inline-end: auto;
+.channel-audience {
+  padding-block: var(--s3);
   color: var(--muted);
   font-size: 13px;
-}
-
-.channel-tools > .workspace-link {
-  min-block-size: 32px;
-  gap: var(--s1);
-  font-weight: 550;
 }
 
 .channel-offline,
@@ -54,6 +40,14 @@
 
 .model-install {
   margin-block-start: var(--s3);
+}
+
+.workspace-transcript-stage {
+  position: relative;
+  flex: 1;
+  min-block-size: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .workspace-transcript {
@@ -155,7 +149,31 @@
 }
 
 .channel-jump {
-  margin-inline-end: auto;
+  position: absolute;
+  inset-block-end: var(--s3);
+  inset-inline-start: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  pointer-events: none;
+}
+
+.channel-jump .ui-button {
+  pointer-events: auto;
+  min-block-size: 32px;
+  padding-inline: 14px;
+  border-radius: var(--r-pill);
+  border-color: var(--accent-border);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+
+.channel-jump .ui-button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
 }
 
 /* The composer keeps the editable message above its delivery controls. */
@@ -243,7 +261,7 @@
 .channel-compose-bar {
   display: grid;
   gap: var(--s1);
-  padding: var(--s2);
+  padding: 6px 8px;
   border-radius: var(--r-md);
   border: 1px solid var(--border-strong);
   background: var(--bg);
@@ -262,7 +280,13 @@
   gap: var(--s1);
 }
 
+.channel-recipient-select {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
 .channel-recipient-select .ui-select {
+  max-inline-size: 100%;
   border-radius: var(--r-pill);
   background: var(--surface-2);
   border-color: var(--border);
@@ -275,9 +299,9 @@
   inline-size: 100%;
   min-inline-size: 0;
   field-sizing: content;
-  min-block-size: 34px;
+  min-block-size: 28px;
   max-block-size: 7em;
-  padding: 5px 4px;
+  padding: 3px 4px;
   background: transparent;
   color: var(--text);
   border: 0;
@@ -297,7 +321,7 @@
   margin-inline-start: auto;
 }
 .workspace-channel-compose-actions .ui-button[data-variant="primary"] {
-  min-block-size: 34px;
+  min-block-size: 32px;
   padding-inline: 12px;
   font-size: 13.5px;
 }
@@ -305,17 +329,18 @@
 .channel-send-hint {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
   margin-inline-start: 2px;
-  opacity: 0.85;
   font-size: 11px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .channel-send-hint kbd {
-  padding: 1px 4px;
+  padding: 1px 5px;
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
   border-radius: 4px;
-  background: color-mix(in srgb, var(--accent-text) 16%, transparent);
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  color: inherit;
   font-family: var(--font);
   font-size: 10.5px;
   line-height: 1.2;
@@ -335,9 +360,27 @@
 .channel-quote .ui-link-button {
   display: block;
   max-width: 100%;
+  min-block-size: 0;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: none;
   white-space: nowrap;
   text-overflow: ellipsis;
   overflow: hidden;
+}
+
+.channel-quote .ui-link-button:hover:not(:disabled) {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.channel-quote-sender {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.channel-quote .ui-link-button:hover:not(:disabled) .channel-quote-sender {
+  color: var(--accent);
 }
 
 .channel-attachments {

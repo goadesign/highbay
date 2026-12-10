@@ -3,7 +3,7 @@
 // role avatar badges, and short scannable titles without exposing internal
 // handles, channels, or revision digests.
 
-import type { TeamMessage, TeamRoleState, WorkspaceChange } from "../types";
+import type { TeamMessage, TeamRoleState, WorkspaceAttention, WorkspaceChange } from "../types";
 
 // AgentRole identifies a role on the Highbay project team.
 export type AgentRole = TeamRoleState["role"];
@@ -106,6 +106,32 @@ export function roleHasLiveWork(role: TeamRoleState): boolean {
   return role.assignment !== "no_work";
 }
 
+// hasAgentAttentionWaiting reports whether server GetWorkspace.Waiting holds
+// an active agent request (permission/auth/question prompt, active role error
+// not already settled, or unanswered agent message). Driving the top-bar
+// Agents attention dot from server waiting guarantees it never contradicts
+// "Nothing needs you."
+export function hasAgentAttentionWaiting(
+  waiting: readonly WorkspaceAttention[],
+  settledWorkerHandles?: ReadonlySet<string>,
+  isMessageAnswered?: (messageID: string) => boolean,
+): boolean {
+  return waiting.some(({ request }) => {
+    if (request.type !== "agent") return false;
+    if (request.value.kind === "error" && settledWorkerHandles?.has(request.value.handle)) {
+      return false;
+    }
+    if (
+      request.value.kind === "message" &&
+      request.value.message_id !== undefined &&
+      isMessageAnswered?.(request.value.message_id) === true
+    ) {
+      return false;
+    }
+    return true;
+  });
+}
+
 // hasLiveManagedWork reports whether any Highbay-managed agent has active live
 // work, driving the top-bar Agents pulsating beacon.
 export function hasLiveManagedWork(roles: readonly TeamRoleState[]): boolean {
@@ -173,7 +199,7 @@ export interface RoleChipPresentation {
 }
 
 // activeCrewFaces summarizes currently working or attention-needing team roles
-// for the workspace bar's Agents toggle pill (for example A, S, B 2, T).
+// for the workspace bar's Agents toggle pill (for example A, S, B×2, T).
 export function activeCrewFaces(roles: readonly TeamRoleState[]): CrewFace[] {
   const active = roles.filter((role) => role.state === "needs_you" || roleHasLiveWork(role));
   const faces: CrewFace[] = [];
@@ -184,7 +210,7 @@ export function activeCrewFaces(roles: readonly TeamRoleState[]): CrewFace[] {
     faces.push({
       key: kind,
       role: kind,
-      initial: matching.length > 1 ? `${base} ${matching.length}` : base,
+      initial: matching.length > 1 ? `${base}×${matching.length}` : base,
     });
   }
   return faces;
@@ -238,7 +264,7 @@ export function messageSenderInitial(
 export function formatRelativeTime(sentAtMs: number, nowMs = Date.now()): string {
   if (!Number.isFinite(sentAtMs) || sentAtMs <= 0) return "";
   const seconds = Math.max(0, Math.floor((nowMs - sentAtMs) / 1000));
-  if (seconds < 45) return "just now";
+  if (seconds < 60) return "just now";
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
