@@ -38,13 +38,14 @@ happening, whether they need to do anything, and what they can do if they want t
    human judgment reaches the screen.
 5. **Live state is true and spatially stable.** Working, needs you, done, and
    can't tell come strictly from state Highbay observes — never from model
-   claims of readiness or blockers. Nothing spins or pulses without fresh
-   evidence, and non-working states (`needs_you`, `waiting`, `ended`, `error`)
-   clear active working motion immediately. Keep the last accepted checklist
-   for the current assignment visible across momentary turn pauses until the
-   assignment finishes or is replaced, and keep each live status in one
-   authoritative place inside a fixed frame so live updates never jump layout
-   anchors (`CLS = 0`) or silently erase an active failure while recovery runs.
+   claims of readiness or blockers. Anything that can go stale shows its age.
+   Nothing spins or pulses without fresh evidence, and non-working states
+   (`needs_you`, `waiting`, `ended`, `error`) clear active working motion
+   immediately. Keep the last accepted checklist for the current assignment
+   visible across momentary turn pauses until the assignment finishes or is
+   replaced, and keep each live status in one authoritative place inside a fixed
+   frame so live updates never jump layout anchors (`CLS = 0`) or silently erase
+   an active failure while recovery runs.
 6. **Show the work, calmly — no stopwatches.** Progress is the result growing:
    Flows appearing, checks passing, and plain-English updates inside a fixed
    frame. Never show fake percentages, time estimates, or ticking 1-second
@@ -81,13 +82,22 @@ happening, whether they need to do anything, and what they can do if they want t
     minimal (`1–2` items) and realistic (`15+` items) scale with zero raw IDs
     or clipped inputs.
 14. **Each rule has a check.** Browser and UI tests run the real server through
-    the zero-LLM UX scenario player across live multi-step transitions
-    (`1440×900` and `390×844`, light and dark) and assert anchor-rectangle
-    layout stability (`CLS = 0`), monotonic checklist and failure visibility,
-    preserved focus/scroll/selection/drafts across live updates, zero ticking
-    stopwatches in active chrome, zero leaked handles or `snake_case` branch
-    IDs, proportional diagram typography, zero clipped inputs, and actionable
-    recovery on every error. Review blocks on any violation.
+    the zero-LLM UX scenario player (`TestUXScenariosInBrowser`, CI job
+    `Full / ux-scenarios`), asserting scenario completion, zero CSP/console
+    errors, zero horizontal overflow on desktop (`1440×900`) and phone
+    (`390×844`), and preserved focus and unsent drafts across live updates,
+    while recording transition CLS/anchor, per-worker checklist and failure
+    continuity, stopwatch, raw-identifier, diagram-typography, and clipped-input
+    metrics (enforced via `HIGHBAY_UX_STRICT=1` as each redesign wave lands)
+    and capturing desktop/phone filmstrips in light and dark themes (geometry
+    is measured in one theme across desktop and phone). Review blocks on any
+    violation.
+
+To review the real UI interactively without LLMs or Docker, run:
+`go run ./internal/uxplayer/cmd/uxpreview --scenario <name> --open`
+(`build-turn-pause`, `verify-repair-recovery`, `identity-wake-spoof`,
+`design-scale-reading`; commands: `step`, `state`, `reset`, `scenario <name>`,
+`link`, `quit`).
 
 ## Source ownership
 

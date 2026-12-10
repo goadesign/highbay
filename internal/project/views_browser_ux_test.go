@@ -2,10 +2,11 @@
 
 // This file runs Highbay's four scripted zero-LLM UX scenarios against the real
 // project server, control plane, design evaluator, and embedded /views bundle in
-// Chromium. Wave 0 asserts scenario completion, CSP cleanliness, zero uncaught
-// page errors, and emits structured transition-stability, checklist-continuity,
-// calm-time, plumbing, diagram-typography, and input-geometry metrics plus
-// optional desktop/phone light/dark filmstrips (HIGHBAY_UX_CAPTURE_DIR).
+// Chromium. Wave 0 enforces scenario completion, real live-update rendering
+// (via wait_for_changes digest synchronization), zero CSP/console/exception
+// errors, zero horizontal overflow across desktop and phone, and preserved
+// focus and unsent drafts across live updates. Strict UX redesign assertions
+// (HIGHBAY_UX_STRICT=1) are promoted to unconditional assertions in Waves 1-3.
 package project_test
 
 import (
@@ -100,50 +101,69 @@ type (
 
 	// uxValidateAction records navigating to Validate and clicking Approve and merge.
 	uxValidateAction struct {
-		OpenedVia     string         `json:"opened_via"`
-		MergeButton   string         `json:"merge_button"`
-		MergedClicked bool           `json:"merged_clicked"`
-		Metrics       uxDOMMetrics   `json:"metrics"`
-		Captures      []string       `json:"captures"`
+		OpenedVia       string                  `json:"opened_via"`
+		MergeButton     string                  `json:"merge_button"`
+		MergedClicked   bool                    `json:"merged_clicked"`
+		Metrics         uxDOMMetrics            `json:"metrics"`
+		ViewportMetrics map[string]uxDOMMetrics `json:"viewport_metrics"`
+		Captures        []string                `json:"captures"`
+	}
+
+	// uxVanishedWorker identifies an unsettled worker whose checklist shrank or vanished.
+	uxVanishedWorker struct {
+		Worker      string `json:"worker"`
+		BeforeCount int    `json:"before_count"`
+		AfterCount  int    `json:"after_count"`
 	}
 
 	// uxStepReport records one scenario milestone's transition measurements and captures.
 	uxStepReport struct {
-		StepIndex         int             `json:"step_index"`
-		StepName          string          `json:"step_name"`
-		Phase             string          `json:"phase"`
-		Summary           string          `json:"summary"`
-		CLSDelta          float64         `json:"cls_delta"`
-		AnchorDeltas      []uxAnchorDelta `json:"anchor_deltas"`
-		ChecklistVanished bool            `json:"checklist_vanished"`
-		FailureVanished   bool            `json:"failure_vanished"`
-		TickedOver1s      bool            `json:"ticked_over_1s"`
-		BeforeCapture     string          `json:"before_capture,omitempty"`
-		Metrics           uxDOMMetrics    `json:"metrics"`
-		Captures          []string        `json:"captures"`
+		StepIndex         int                     `json:"step_index"`
+		StepName          string                  `json:"step_name"`
+		Phase             string                  `json:"phase"`
+		Summary           string                  `json:"summary"`
+		WorkspaceVersion  string                  `json:"workspace_version"`
+		RouteChanged      bool                    `json:"route_changed"`
+		CLSDelta          float64                 `json:"cls_delta"`
+		AnchorDeltas      []uxAnchorDelta         `json:"anchor_deltas"`
+		ChecklistVanished bool                    `json:"checklist_vanished"`
+		VanishedWorkers   []uxVanishedWorker      `json:"vanished_workers"`
+		FailureVanished   bool                    `json:"failure_vanished"`
+		TickedOver1s      bool                    `json:"ticked_over_1s"`
+		BeforeCapture     string                  `json:"before_capture,omitempty"`
+		AfterCapture      string                  `json:"after_capture,omitempty"`
+		Metrics           uxDOMMetrics            `json:"metrics"`
+		ViewportMetrics   map[string]uxDOMMetrics `json:"viewport_metrics"`
+		Captures          []string                `json:"captures"`
 	}
 
-	// uxAnchorDelta measures layout drift on one structural page anchor across a live update.
+	// uxAnchorDelta measures layout drift or disappearance on one structural page anchor.
 	uxAnchorDelta struct {
 		Anchor       string `json:"anchor"`
+		Disappeared  bool   `json:"disappeared"`
 		BeforeTop    int    `json:"before_top"`
 		AfterTop     int    `json:"after_top"`
 		DeltaY       int    `json:"delta_y"`
+		BeforeLeft   int    `json:"before_left"`
+		AfterLeft    int    `json:"after_left"`
+		DeltaX       int    `json:"delta_x"`
 		BeforeHeight int    `json:"before_height"`
 		AfterHeight  int    `json:"after_height"`
 		DeltaHeight  int    `json:"delta_height"`
 	}
 
-	// uxTabReport records metrics and captures for one explored Design/Validate view.
+	// uxTabReport records metrics and captures for one explored Design/Validate/Project view.
 	uxTabReport struct {
-		Tab      string       `json:"tab"`
-		Metrics  uxDOMMetrics `json:"metrics"`
-		Captures []string     `json:"captures"`
+		Tab             string                  `json:"tab"`
+		Metrics         uxDOMMetrics            `json:"metrics"`
+		ViewportMetrics map[string]uxDOMMetrics `json:"viewport_metrics"`
+		Captures        []string                `json:"captures"`
 	}
 
-	// uxDOMMetrics holds live browser DOM and geometry observations at one milestone.
+	// uxDOMMetrics holds live browser DOM and geometry observations at one viewport.
 	uxDOMMetrics struct {
 		URL              string            `json:"url"`
+		Route            string            `json:"route"`
 		Title            string            `json:"title"`
 		ViewportWidth    int               `json:"viewport_width"`
 		ScrollWidth      int               `json:"scroll_width"`
@@ -182,8 +202,9 @@ type (
 )
 
 // TestUXScenariosInBrowser drives all four scripted zero-LLM UX scenarios
-// against a real Highbay project server in Chromium and records transition
-// stability, continuity, plumbing, and layout metrics (plus optional filmstrips).
+// against a real Highbay project server in Chromium and verifies live rendering,
+// CSP cleanliness, zero horizontal overflow across viewports, and focus/draft
+// preservation across live updates.
 func TestUXScenariosInBrowser(t *testing.T) {
 	executable := project.FindTestBrowser(t)
 	node, err := exec.LookPath("node")
@@ -219,7 +240,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 		scenarios = strings.Split(only, ",")
 	}
 
-	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer cancel()
 	player, err := uxplayer.New(ctx, uxplayer.Config{
 		Root:       t.TempDir(),
@@ -278,6 +299,34 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			assert.Empty(t, sc.ConsoleErrors, "console errors in %s", sc.Scenario)
 			assert.NotEmpty(t, sc.Steps, "scenario %s must execute milestones", sc.Scenario)
 
+			// Assert invariants that already pass on the current workspace.
+			for _, st := range sc.Steps {
+				for vpName, m := range st.ViewportMetrics {
+					assert.Equal(t, 0, m.OverflowPx, "%s/%s (%s) horizontal overflow", sc.Scenario, st.StepName, vpName)
+				}
+			}
+			for _, tab := range sc.DesignTabs {
+				for vpName, m := range tab.ViewportMetrics {
+					assert.Equal(t, 0, m.OverflowPx, "%s/%s (%s) horizontal overflow", sc.Scenario, tab.Tab, vpName)
+				}
+			}
+			switch sc.Scenario {
+			case "build-turn-pause":
+				require.NotNil(t, sc.DraftPreservation)
+				assert.True(t, sc.DraftPreservation.Exercised, "draft preservation probe must run")
+				assert.True(t, sc.DraftPreservation.DraftPreserved, "unsent draft must survive a live server update")
+				assert.True(t, sc.DraftPreservation.FocusPreserved, "composer focus must survive a live server update")
+			case "identity-wake-spoof":
+				require.NotNil(t, sc.ReplyAction)
+				assert.True(t, sc.ReplyAction.Sent, "Architect question reply must be sent via the UI")
+			case "verify-repair-recovery":
+				require.NotNil(t, sc.ValidateAction)
+				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")
+				assert.Len(t, sc.DesignTabs, 2, "must visit both failed_result and merged project_home")
+			case "design-scale-reading":
+				assert.Len(t, sc.DesignTabs, 5, "must visit all five Design Studio tabs")
+			}
+
 			logScenarioAudit(t, sc)
 			if strict {
 				assertStrictUXInvariants(t, sc)
@@ -287,7 +336,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 }
 
 // logScenarioAudit prints a concise per-scenario summary of layout stability,
-// continuity, calm-time, plumbing, and diagram metrics for human and CI review.
+// per-worker checklist continuity, calm-time, plumbing, and clipped-input metrics.
 func logScenarioAudit(t *testing.T, sc uxScenarioReport) {
 	t.Helper()
 	var maxCLS float64
@@ -303,38 +352,45 @@ func logScenarioAudit(t *testing.T, sc uxScenarioReport) {
 			vanishedFailures++
 		}
 		stopwatches += len(st.Metrics.StopwatchMatches)
-		rawHandles += len(st.Metrics.RawHandles)
-		rawSnakes += len(st.Metrics.RawSnakeBranches)
-		clipped += len(st.Metrics.ClippedInputs)
+		for _, m := range st.ViewportMetrics {
+			rawHandles += len(m.RawHandles)
+			rawSnakes += len(m.RawSnakeBranches)
+			clipped += len(m.ClippedInputs)
+		}
 	}
 	for _, tab := range sc.DesignTabs {
-		rawHandles += len(tab.Metrics.RawHandles)
-		rawSnakes += len(tab.Metrics.RawSnakeBranches)
-		clipped += len(tab.Metrics.ClippedInputs)
+		for _, m := range tab.ViewportMetrics {
+			rawHandles += len(m.RawHandles)
+			rawSnakes += len(m.RawSnakeBranches)
+			clipped += len(m.ClippedInputs)
+		}
 	}
 	t.Logf("%s: steps=%d maxCLS=%.4f vanishedChecklists=%d vanishedFailures=%d stopwatches=%d rawHandles=%d rawSnakeBranches=%d clippedInputs=%d wakeEvents=%d",
 		sc.Scenario, sc.TotalSteps, maxCLS, vanishedSteps, vanishedFailures, stopwatches, rawHandles, rawSnakes, clipped, len(sc.WakeLog))
 }
 
-// assertStrictUXInvariants enforces the Wave 1–3 target UX gates (enabled locally
-// via HIGHBAY_UX_STRICT=1 against v0.3.0 to prove every check fails red first,
-// and promoted to unconditional assertions in each Wave 1–3 PR).
+// assertStrictUXInvariants enforces the Wave 1-3 target UX gates (enabled
+// locally via HIGHBAY_UX_STRICT=1 to verify each check fails red against v0.3.0
+// before its fixing Wave PR promotes it to an unconditional assertion).
 func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
 	t.Helper()
 	for _, st := range sc.Steps {
-		assert.Equal(t, 0, st.Metrics.OverflowPx, "%s/%s horizontal overflow", sc.Scenario, st.StepName)
-		assert.False(t, st.ChecklistVanished, "%s/%s checklist vanished across live update", sc.Scenario, st.StepName)
+		assert.False(t, st.ChecklistVanished, "%s/%s worker checklist vanished: %+v", sc.Scenario, st.StepName, st.VanishedWorkers)
 		assert.False(t, st.FailureVanished, "%s/%s verification failure vanished during repair", sc.Scenario, st.StepName)
 		assert.Empty(t, st.Metrics.StopwatchMatches, "%s/%s active stopwatch timers in chrome", sc.Scenario, st.StepName)
 		assert.False(t, st.TickedOver1s, "%s/%s status text ticked over 1s", sc.Scenario, st.StepName)
-		assert.Empty(t, st.Metrics.RawHandles, "%s/%s leaked raw agent handles", sc.Scenario, st.StepName)
-		assert.Empty(t, st.Metrics.RawAtTokens, "%s/%s leaked raw @service/@flow tokens", sc.Scenario, st.StepName)
-		assert.Empty(t, st.Metrics.RawSnakeBranches, "%s/%s leaked snake_case branch IDs", sc.Scenario, st.StepName)
-		assert.Empty(t, st.Metrics.ClippedInputs, "%s/%s clipped text inputs", sc.Scenario, st.StepName)
-		if st.Phase == "transition" {
+		for vpName, m := range st.ViewportMetrics {
+			assert.Empty(t, m.RawHandles, "%s/%s (%s) leaked raw agent handles", sc.Scenario, st.StepName, vpName)
+			assert.Empty(t, m.RawAtTokens, "%s/%s (%s) leaked raw @service/@flow tokens", sc.Scenario, st.StepName, vpName)
+			assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) leaked snake_case branch IDs", sc.Scenario, st.StepName, vpName)
+			assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped text inputs", sc.Scenario, st.StepName, vpName)
+		}
+		if st.Phase == "transition" && !st.RouteChanged {
 			assert.LessOrEqual(t, st.CLSDelta, 0.01, "%s/%s layout shift CLS %.4f", sc.Scenario, st.StepName, st.CLSDelta)
 			for _, delta := range st.AnchorDeltas {
-				assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY)
+				assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
+				assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY)
+				assert.LessOrEqual(t, absInt(delta.DeltaX), 4, "%s/%s anchor %s shifted horizontally %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaX)
 			}
 		}
 	}
@@ -342,14 +398,15 @@ func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
 		assert.False(t, sc.RecoveryAction.Clicked, "ended managed Builder must auto-resume without manual Start click")
 	}
 	for _, tab := range sc.DesignTabs {
-		assert.Equal(t, 0, tab.Metrics.OverflowPx, "%s/%s horizontal overflow", sc.Scenario, tab.Tab)
-		assert.Empty(t, tab.Metrics.RawHandles, "%s/%s raw handles", sc.Scenario, tab.Tab)
-		assert.Empty(t, tab.Metrics.RawAtTokens, "%s/%s raw @service/@flow tokens", sc.Scenario, tab.Tab)
-		assert.Empty(t, tab.Metrics.RawSnakeBranches, "%s/%s raw snake_case branches", sc.Scenario, tab.Tab)
-		assert.Empty(t, tab.Metrics.ClippedInputs, "%s/%s clipped inputs", sc.Scenario, tab.Tab)
-		assert.Equal(t, 0, tab.Metrics.OpenDiagramLinks, "%s/%s redundant Open diagram links", sc.Scenario, tab.Tab)
-		for _, diag := range tab.Metrics.Diagrams {
-			assert.LessOrEqual(t, diag.MaxFontPx, 17.5, "%s/%s diagram font %.1fpx oversized", sc.Scenario, tab.Tab, diag.MaxFontPx)
+		for vpName, m := range tab.ViewportMetrics {
+			assert.Empty(t, m.RawHandles, "%s/%s (%s) raw handles", sc.Scenario, tab.Tab, vpName)
+			assert.Empty(t, m.RawAtTokens, "%s/%s (%s) raw @service/@flow tokens", sc.Scenario, tab.Tab, vpName)
+			assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) raw snake_case branches", sc.Scenario, tab.Tab, vpName)
+			assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped inputs", sc.Scenario, tab.Tab, vpName)
+			assert.Equal(t, 0, m.OpenDiagramLinks, "%s/%s (%s) redundant Open diagram links", sc.Scenario, tab.Tab, vpName)
+			for _, diag := range m.Diagrams {
+				assert.LessOrEqual(t, diag.MaxFontPx, 17.5, "%s/%s (%s) diagram font %.1fpx oversized", sc.Scenario, tab.Tab, vpName, diag.MaxFontPx)
+			}
 		}
 	}
 }

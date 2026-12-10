@@ -1,9 +1,11 @@
 // ux_scenario_harness.cjs drives a real Chromium-family browser through the
 // DevTools protocol against a live Highbay uxplayer server. It steps through
-// scripted real-server scenarios, captures before/after transition filmstrips
-// across desktop and mobile viewports in both light and dark themes, and records
-// mechanical UX invariants (layout stability/CLS, checklist and failure
-// continuity, calm time, zero leaked plumbing, diagram scale, and input geometry).
+// scripted real-server scenarios, synchronizes every unchanged-route update to
+// Highbay's real wait_for_changes digest barrier (failing loudly if the page
+// stops applying updates), measures desktop and phone geometry in light theme,
+// captures light/dark filmstrips across viewports, and records layout-stability
+// (CLS + horizontal/vertical/missing anchor diffs), per-worker checklist
+// continuity, calm-time, leaked-plumbing, diagram-scale, and CSP facts.
 // Requires Node 22+ built-in WebSocket and fetch; zero npm dependencies.
 "use strict";
 
@@ -160,9 +162,9 @@ async function openTab(dt) {
     sessionId,
     console: [],
     exceptions: [],
-    pendingPaths: new Map(),
-    workspaceOverviewDone: 0,
-    buildOrChangeDone: 0,
+    lastWaitSince: "",
+    allCSPViolations: [],
+    seenCSPKeys: new Set(),
   };
   dt.on((message) => {
     if (message.sessionId !== sessionId) {
@@ -171,24 +173,15 @@ async function openTab(dt) {
     if (message.method === "Network.requestWillBeSent") {
       try {
         const u = new URL(message.params.request.url);
-        tab.pendingPaths.set(message.params.requestId, u.pathname);
+        if (u.pathname === "/change-updates") {
+          const since = u.searchParams.get("since") || "";
+          if (since) {
+            tab.lastWaitSince = since;
+          }
+        }
       } catch {
         // Non-HTTP URL.
       }
-      return;
-    }
-    if (message.method === "Network.loadingFinished") {
-      const p = tab.pendingPaths.get(message.params.requestId);
-      tab.pendingPaths.delete(message.params.requestId);
-      if (p === "/workspace/overview") {
-        tab.workspaceOverviewDone++;
-      } else if (p && (p.startsWith("/builds/") || p.startsWith("/changes/") || p.startsWith("/studio/"))) {
-        tab.buildOrChangeDone++;
-      }
-      return;
-    }
-    if (message.method === "Network.loadingFailed") {
-      tab.pendingPaths.delete(message.params.requestId);
       return;
     }
     if (message.method === "Runtime.consoleAPICalled" && message.params.type === "error") {
@@ -209,29 +202,18 @@ async function openTab(dt) {
   return tab;
 }
 
-// waitForWorkspaceRefresh waits for the browser's live WaitForChanges loop to
-// complete at least one fresh GET /workspace/overview response (plus a short
-// settle window for any follow-up build/change read and React paint).
-async function waitForWorkspaceRefresh(tab, beforeCount, timeoutMs = 8000) {
-  const deadline = Date.now() + timeoutMs;
-  while (tab.workspaceOverviewDone <= beforeCount && Date.now() < deadline) {
-    await sleep(40);
-  }
-  // Allow any chained GetBuild / GetChange / GetConversation fetch triggered by
-  // the new overview version to finish and paint.
-  const followBefore = tab.buildOrChangeDone;
-  const followDeadline = Date.now() + 400;
-  while (tab.buildOrChangeDone === followBefore && Date.now() < followDeadline) {
-    await sleep(40);
-  }
-  await evaluate(tab, "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
-}
-
 async function closeTab(tab) {
   await tab.dt.send("Target.closeTarget", { targetId: tab.targetId });
 }
 
 async function navigate(tab, url) {
+  // Drain any CSP violations accumulated on the outgoing document before loading.
+  try {
+    await drainCSPViolations(tab);
+  } catch {
+    // Initial about:blank may not have collector installed yet.
+  }
+  tab.lastWaitSince = "";
   const loaded = tab.dt.waitForEvent(
     (message) => message.sessionId === tab.sessionId && message.method === "Page.loadEventFired",
     "loading " + url
@@ -276,6 +258,48 @@ async function until(tab, expression, timeoutMs = STEP_TIMEOUT_MS) {
   }
 }
 
+async function waitForPaint(tab) {
+  await evaluate(tab, "new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
+}
+
+async function drainCSPViolations(tab) {
+  const current = await evaluate(tab, "(window.__highbayViolations || []).slice()");
+  for (const v of current || []) {
+    const key = JSON.stringify(v);
+    if (!tab.seenCSPKeys.has(key)) {
+      tab.seenCSPKeys.add(key);
+      tab.allCSPViolations.push(v);
+    }
+  }
+  return current || [];
+}
+
+// waitForRenderedVersion blocks until Highbay's follow() loop starts
+// GET /change-updates?since=<digest> matching the server's current
+// workspace_version (proving refresh() awaited conversation/build/findings and
+// called render()), then waits two animation frames for browser paint.
+// Fails loudly on timeout so a broken live-update loop cannot pass silently.
+async function waitForRenderedVersion(tab, origin, contextLabel, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  let latestState = null;
+  for (;;) {
+    latestState = await uxRequest(origin, "GET", "/__ux/state");
+    const serverVersion = latestState.workspace_version || "";
+    if (serverVersion !== "" && tab.lastWaitSince === serverVersion) {
+      await waitForPaint(tab);
+      return latestState;
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `timed out waiting for page to render workspace version during ${contextLabel}: ` +
+          `server workspace_version=${JSON.stringify(serverVersion)}, ` +
+          `page latest wait_for_changes since=${JSON.stringify(tab.lastWaitSince)}`
+      );
+    }
+    await sleep(60);
+  }
+}
+
 async function setViewportAndTheme(tab, viewport, theme) {
   await tab.dt.send(
     "Emulation.setDeviceMetricsOverride",
@@ -287,7 +311,7 @@ async function setViewportAndTheme(tab, viewport, theme) {
     { features: [{ name: "prefers-color-scheme", value: theme }] },
     tab.sessionId
   );
-  await sleep(90);
+  await waitForPaint(tab);
 }
 
 async function capturePNG(tab, filePath) {
@@ -312,9 +336,10 @@ async function uxRequest(origin, method, endpoint, body) {
 }
 
 // collectMetrics inspects the live rendered DOM in Chromium and returns objective
-// geometry, checklist, failure, stopwatch, plumbing, diagram, and overflow facts.
+// geometry, per-worker checklist, failure, stopwatch, plumbing, diagram, and CSP facts.
 async function collectMetrics(tab) {
-  return evaluate(
+  const cspNow = await drainCSPViolations(tab);
+  const measured = await evaluate(
     tab,
     `(() => {
       const visible = (el) => {
@@ -326,8 +351,10 @@ async function collectMetrics(tab) {
       };
       const clean = (s) => String(s || "").replace(/\\s+/g, " ").trim();
 
-      // Anchor rectangles for key structural regions to detect vertical layout jumps.
+      // Anchor rectangles for key structural regions to detect vertical, horizontal,
+      // and disappeared-anchor layout jumps across live updates.
       const anchorSelectors = [
+        { key: "stage_stepper", selector: ".workspace-journey, [aria-label='Change stages'], [aria-label='Stages']" },
         { key: "stage_heading", selector: "main h1, .stage-lead h1, .workspace-stage h1" },
         { key: "build_pipeline", selector: ".build-pipeline, .build-stages, .build-list" },
         { key: "build_services", selector: ".build-services, .build-list" },
@@ -351,7 +378,23 @@ async function collectMetrics(tab) {
         }
       }
 
-      // Live checklist step items currently rendered.
+      // Per-worker live checklist step counts keyed by card heading so settled
+      // roles leaving the build do not create false positives for active workers.
+      const checklistsByWorker = {};
+      const workerContainers = Array.from(
+        document.querySelectorAll(".build-services > li, section[aria-label='Acceptance tests'], .agent-work-card, [data-build-row]")
+      ).filter(visible);
+      for (let i = 0; i < workerContainers.length; i++) {
+        const card = workerContainers[i];
+        const headingEl = card.querySelector(".build-worker-card-head strong, .agent-work-title strong, h2, h3, strong");
+        const key = clean(headingEl ? headingEl.textContent : "") || ("worker-" + i);
+        const settled = card.getAttribute("data-checked") === "true" || card.getAttribute("data-settled") === "true";
+        const steps = Array.from(card.querySelectorAll(".agent-work-steps li, [data-work-step]"))
+          .filter(visible)
+          .map((el) => ({ status: el.getAttribute("data-status") || "", text: clean(el.textContent) }));
+        checklistsByWorker[key] = { count: steps.length, settled, steps };
+      }
+
       const stepEls = Array.from(document.querySelectorAll(".agent-work-steps li, [data-work-step]")).filter(visible);
       const checklistSteps = stepEls.map((el) => ({
         status: el.getAttribute("data-status") || "",
@@ -361,11 +404,11 @@ async function collectMetrics(tab) {
       // Visible failure notices or verification-failed banners.
       const bodyText = clean(document.body ? document.body.innerText : "");
       const failureNotices = Array.from(
-        document.querySelectorAll("[role='alert'], .ui-alert, .build-verify-card, .verify-card, .stage-banner, h1, h2, h3, p")
+        document.querySelectorAll("[role='alert'], .ui-alert, .build-worker-card, .stage-banner, h1, h2, h3, p")
       )
         .filter(visible)
         .map((el) => clean(el.textContent))
-        .filter((t) => /verification failed|did not pass|failed|unavailable|not running/i.test(t) && t.length <= 240);
+        .filter((t) => /verification failed|did not pass|tests failed|unavailable|not running/i.test(t) && t.length <= 240);
       const uniqueFailures = Array.from(new Set(failureNotices)).slice(0, 12);
 
       // Ticking 1-second stopwatch patterns inside active status chrome.
@@ -375,13 +418,12 @@ async function collectMetrics(tab) {
         )
       ).filter(visible);
       const statusText = statusEls.map((el) => clean(el.innerText)).join(" | ");
-      const stopwatchMatches = Array.from(
-        new Set(statusText.match(/\\b(?:\\d+m\\s+)?\\d+s\\b/g) || [])
-      );
+      const stopwatchMatches = Array.from(new Set(statusText.match(/\\b(?:\\d+m\\s+)?\\d+s\\b/g) || []));
 
-      // Leaked internal plumbing: raw Chorus handles, unresolved @service:/@flow:, raw snake_case branch labels.
+      // Leaked internal plumbing: raw Chorus handles (including test_writer), unresolved
+      // @service:/@flow: tokens, and raw snake_case branch labels outside code blocks.
       const rawHandles = Array.from(
-        new Set(bodyText.match(/@(?:guide|builder|skeptic|test-writer)-[a-z0-9-]+/gi) || [])
+        new Set(bodyText.match(/@(?:guide|builder|skeptic|test[_-]writer)-[a-z0-9-]+/gi) || [])
       );
       const rawAtTokens = Array.from(
         new Set(bodyText.match(/@(?:service|flow|method|type):[a-z0-9_./-]+/gi) || [])
@@ -403,7 +445,7 @@ async function collectMetrics(tab) {
         }
       }
 
-      // Clipped text inputs/textareas (e.g. Find a section input clipped at top/sides).
+      // Clipped text inputs/textareas (e.g., Find a section input clipped on phone or desktop).
       const clippedInputs = [];
       for (const input of Array.from(document.querySelectorAll("input:not([type='hidden']), textarea")).filter(visible)) {
         const r = input.getBoundingClientRect();
@@ -445,7 +487,6 @@ async function collectMetrics(tab) {
         for (const t of texts) {
           const box = t.getBoundingClientRect();
           const st = getComputedStyle(t);
-          // Scale computed SVG font size by the effective CTM so zoomed SVGs report true screen px.
           let effectivePx = parseFloat(st.fontSize) || 0;
           try {
             const ctm = t.getScreenCTM();
@@ -478,6 +519,7 @@ async function collectMetrics(tab) {
 
       return {
         url: location.href,
+        route: location.pathname + location.search,
         title: document.title,
         viewport_width: document.documentElement.clientWidth,
         scroll_width: document.documentElement.scrollWidth,
@@ -487,6 +529,7 @@ async function collectMetrics(tab) {
         anchors,
         checklist_count: checklistSteps.length,
         checklist_steps: checklistSteps,
+        checklists_by_worker: checklistsByWorker,
         failure_notices: uniqueFailures,
         stopwatch_matches: stopwatchMatches,
         status_snapshot: statusText.slice(0, 400),
@@ -497,26 +540,49 @@ async function collectMetrics(tab) {
         diagrams,
         outline_count: outlineCount,
         open_diagram_links: openDiagramLinks,
-        csp_violations: (window.__highbayViolations || []).slice(),
       };
     })()`
   );
+  measured.csp_violations = cspNow;
+  return measured;
 }
 
-// diffAnchors compares visible anchor rects before and after a live update.
+// diffAnchors compares visible anchor rects before and after an unchanged-route
+// live update, reporting vertical jumps, horizontal jumps (e.g., stepper drift),
+// height shifts, and disappeared anchors.
 function diffAnchors(before, after) {
   const deltas = [];
   for (const [key, b] of Object.entries(before || {})) {
     const a = (after || {})[key];
-    if (!a) continue;
-    const dy = a.top - b.top;
-    const dh = a.height - b.height;
-    if (Math.abs(dy) >= 2 || Math.abs(dh) >= 2) {
+    if (!a) {
       deltas.push({
         anchor: key,
+        disappeared: true,
+        before_top: b.top,
+        after_top: 0,
+        delta_y: 0,
+        before_left: b.left,
+        after_left: 0,
+        delta_x: 0,
+        before_height: b.height,
+        after_height: 0,
+        delta_height: -b.height,
+      });
+      continue;
+    }
+    const dx = a.left - b.left;
+    const dy = a.top - b.top;
+    const dh = a.height - b.height;
+    if (Math.abs(dx) >= 2 || Math.abs(dy) >= 2 || Math.abs(dh) >= 2) {
+      deltas.push({
+        anchor: key,
+        disappeared: false,
         before_top: b.top,
         after_top: a.top,
         delta_y: dy,
+        before_left: b.left,
+        after_left: a.left,
+        delta_x: dx,
         before_height: b.height,
         after_height: a.height,
         delta_height: dh,
@@ -526,11 +592,35 @@ function diffAnchors(before, after) {
   return deltas;
 }
 
-// openScenarioStart navigates from Project Home into the active change or view
-// that matches the scenario under test using normal links/tabs.
-async function openScenarioStart(tab, scenarioName, state) {
-  await until(tab, "document.querySelector('.workspace-bar') !== null");
-  await sleep(180);
+// detectVanishedWorkers checks per-worker checklist retention on unsettled
+// workers across an unchanged-route live update.
+function detectVanishedWorkers(prevByWorker, currByWorker, stepName) {
+  if (/finish|pass|complete|merged/i.test(String(stepName || ""))) {
+    return [];
+  }
+  const vanished = [];
+  for (const [workerKey, prev] of Object.entries(prevByWorker || {})) {
+    if (!prev || prev.count <= 0 || prev.settled) continue;
+    const curr = (currByWorker || {})[workerKey];
+    if (!curr || (!curr.settled && curr.count < prev.count)) {
+      vanished.push({
+        worker: workerKey,
+        before_count: prev.count,
+        after_count: curr ? curr.count : 0,
+      });
+    }
+  }
+  return vanished;
+}
+
+// openScenarioStart navigates from Project Home into the active change or Build
+// view using normal links/tabs, waiting for the rendered workspace version.
+async function openScenarioStart(tab, origin, scenarioName, state) {
+  const ready = await until(tab, "document.querySelector('.workspace-bar') !== null");
+  if (ready.timed_out) {
+    throw new Error(`${scenarioName}: workspace bar never appeared on initial load`);
+  }
+  await waitForRenderedVersion(tab, origin, `${scenarioName}/initial-load`);
 
   if (state.change_id) {
     const clicked = await evaluate(
@@ -545,13 +635,12 @@ async function openScenarioStart(tab, scenarioName, state) {
       })()`
     );
     if (clicked) {
-      await sleep(250);
+      await waitForPaint(tab);
     }
   }
 
-  // Navigate to Build for build/recovery scenarios, or stay on Project Home / active change.
   if (scenarioName === "build-turn-pause" || scenarioName === "verify-repair-recovery") {
-    await evaluate(
+    const onBuild = await evaluate(
       tab,
       `(() => {
         const links = Array.from(document.querySelectorAll("a, button"));
@@ -560,21 +649,35 @@ async function openScenarioStart(tab, scenarioName, state) {
           target.click();
           return true;
         }
-        return false;
+        return Boolean(target);
       })()`
     );
-    await sleep(300);
+    if (!onBuild) {
+      throw new Error(`${scenarioName}: could not locate Build stage navigation`);
+    }
+    // Wait for Build stage content and workspace version sync.
+    const buildReady = await until(
+      tab,
+      "document.querySelector('.build-services, .build-list, .build-pipeline, .build-prep-card, main h1') !== null"
+    );
+    if (buildReady.timed_out) {
+      throw new Error(`${scenarioName}: Build view did not render`);
+    }
+    await waitForRenderedVersion(tab, origin, `${scenarioName}/open-build`);
   }
 }
 
 // openProjectChannel ensures the Project channel dock is visible so channel
 // attribution, raw handles, and lookalike messages are measured and captured.
 async function openProjectChannel(tab) {
-  await evaluate(
+  const opened = await evaluate(
     tab,
     `(() => {
-      const hasChannel = Boolean(document.querySelector(".workspace-channel, .channel-messages, [data-channel-messages]"));
-      if (hasChannel) return true;
+      const hasChannel = Boolean(document.querySelector(".workspace-channel-compose"));
+      if (hasChannel) {
+        const rect = document.querySelector(".workspace-channel-compose").getBoundingClientRect();
+        if (rect.width > 0 && rect.height > 0) return true;
+      }
       const btn = Array.from(document.querySelectorAll("button, a")).find((el) =>
         /^agents|^project channel$/i.test((el.textContent || "").trim())
       );
@@ -582,25 +685,47 @@ async function openProjectChannel(tab) {
       return Boolean(btn);
     })()`
   );
-  await sleep(300);
+  if (!opened) {
+    throw new Error("could not open Project channel");
+  }
+  const ready = await until(
+    tab,
+    `(() => {
+      const el = document.querySelector(".workspace-channel-compose");
+      if (!el) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    })()`,
+    5000
+  );
+  if (ready.timed_out) {
+    throw new Error("Project channel composer did not become visible");
+  }
+  await waitForPaint(tab);
 }
 
-// captureMatrix captures desktop & phone viewports in light & dark themes.
-async function captureMatrix(tab, captureDir, scenarioName, prefix, viewports, themes) {
-  if (!captureDir) return [];
-  const files = [];
+// measureAndCaptureViewports measures every configured viewport in themes[0]
+// (light) and captures PNG screenshots across every viewport and theme when
+// captureDir is set, then restores viewports[0] / themes[0].
+async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix, viewports, themes) {
+  const viewportMetrics = {};
+  const captures = [];
   for (const vp of viewports) {
-    for (const theme of themes) {
+    for (let tIdx = 0; tIdx < themes.length; tIdx++) {
+      const theme = themes[tIdx];
       await setViewportAndTheme(tab, vp, theme);
-      const rel = path.join(scenarioName, `${prefix}-${vp.name}-${theme}.png`);
-      const full = path.join(captureDir, rel);
-      await capturePNG(tab, full);
-      files.push(rel);
+      if (tIdx === 0) {
+        viewportMetrics[vp.name] = await collectMetrics(tab);
+      }
+      if (captureDir) {
+        const rel = path.join(scenarioName, `${prefix}-${vp.name}-${theme}.png`);
+        await capturePNG(tab, path.join(captureDir, rel));
+        captures.push(rel);
+      }
     }
   }
-  // Restore primary desktop light viewport for subsequent interaction/metrics.
   await setViewportAndTheme(tab, viewports[0], themes[0]);
-  return files;
+  return { viewportMetrics, captures };
 }
 
 // exerciseIdentityReply opens Needs you, clicks the Architect's waiting message
@@ -621,22 +746,38 @@ async function exerciseIdentityReply(tab) {
       return "";
     })()`
   );
-  await sleep(300);
+  if (!opened) {
+    throw new Error("identity-wake-spoof: could not find Needs you or Reply control");
+  }
   if (opened === "needs_you") {
-    await until(tab, "document.querySelector('.workspace-waiting button, .workspace-waiting a') !== null", 5000);
-    await evaluate(
+    const waiting = await until(tab, "document.querySelector('.workspace-waiting button, .workspace-waiting a') !== null", 5000);
+    if (waiting.timed_out) {
+      throw new Error("identity-wake-spoof: Needs you view showed no waiting row");
+    }
+    const clickedRow = await evaluate(
       tab,
       `(() => {
         const row = Array.from(document.querySelectorAll(".workspace-waiting button, .workspace-waiting a")).find((n) =>
           /architect/i.test(n.textContent || "")
         );
-        if (row) row.click();
+        if (row) { row.click(); return true; }
+        return false;
       })()`
     );
-    await until(tab, "document.querySelector('.workspace-channel-compose textarea') !== null", 5000);
-    await sleep(150);
+    if (!clickedRow) {
+      throw new Error("identity-wake-spoof: Needs you view had no Architect row");
+    }
+    const replyReady = await until(
+      tab,
+      "document.querySelector(\"button[aria-label^='Reply to Architect']\") !== null",
+      8000
+    );
+    if (replyReady.timed_out) {
+      throw new Error("identity-wake-spoof: Architect message and Reply button did not load in Project channel");
+    }
+    await waitForPaint(tab);
   }
-  await evaluate(
+  const clickedReply = await evaluate(
     tab,
     `(() => {
       const replyBtn =
@@ -644,10 +785,22 @@ async function exerciseIdentityReply(tab) {
         Array.from(document.querySelectorAll(".workspace-channel button")).find((n) =>
           /^reply$/i.test((n.textContent || "").trim())
         );
-      if (replyBtn) replyBtn.click();
+      if (replyBtn) { replyBtn.click(); return true; }
+      return false;
     })()`
   );
-  await sleep(150);
+  if (!clickedReply) {
+    throw new Error("identity-wake-spoof: could not click Reply to Architect button");
+  }
+  const replyingShown = await until(
+    tab,
+    "/replying to architect/i.test(document.querySelector('.workspace-channel-compose')?.textContent || '')",
+    5000
+  );
+  if (replyingShown.timed_out) {
+    throw new Error("identity-wake-spoof: clicking Reply did not attach reply target to composer");
+  }
+  await waitForPaint(tab);
   const typed = await evaluate(
     tab,
     `(() => {
@@ -666,25 +819,38 @@ async function exerciseIdentityReply(tab) {
     })()`
   );
   if (!typed) {
-    return { opened, sent: false };
+    throw new Error("identity-wake-spoof: could not type into reply textarea");
   }
-  // Let React flush the controlled textarea state so the Send button enables.
-  await sleep(150);
+  const enabled = await until(
+    tab,
+    `Boolean(document.querySelector(".workspace-channel-compose button[type='submit']:not(:disabled)"))`,
+    3000
+  );
+  if (enabled.timed_out) {
+    throw new Error("identity-wake-spoof: Send button did not enable after typing reply");
+  }
   const sent = await evaluate(
     tab,
     `(() => {
-      const form = document.querySelector(".workspace-channel-compose") || document.body;
-      const send =
-        form.querySelector("button[type='submit']:not(:disabled)") ||
-        Array.from(form.querySelectorAll("button")).find(
-          (b) => !b.disabled && /^(send|reply)/i.test((b.textContent || "").trim())
-        );
+      const send = document.querySelector(".workspace-channel-compose button[type='submit']:not(:disabled)");
       if (send) { send.click(); return true; }
       return false;
     })()`
   );
-  if (sent) {
-    await sleep(500);
+  if (!sent) {
+    throw new Error("identity-wake-spoof: failed to click Send reply button");
+  }
+  // Wait for POST /team/messages to finish and clear the composer textarea.
+  const cleared = await until(
+    tab,
+    `(() => {
+      const ta = document.querySelector(".workspace-channel-compose textarea");
+      return ta !== null && ta.value === "";
+    })()`,
+    8000
+  );
+  if (cleared.timed_out) {
+    throw new Error("identity-wake-spoof: composer did not clear after sending reply");
   }
   return { opened, sent };
 }
@@ -706,14 +872,76 @@ async function clickRecoveryStart(tab) {
     })()`
   );
   if (label) {
-    await sleep(450);
+    await waitForPaint(tab);
   }
   return { clicked: Boolean(label), button_label: label };
 }
 
+// visitFailedResult opens Review result during verification-failed, measures &
+// captures desktop/phone views, then navigates back to Build so the recovery
+// flow continues seamlessly.
+async function visitFailedResult(tab, origin, captureDir, scenarioName, viewports, themes) {
+  const clicked = await evaluate(
+    tab,
+    `(() => {
+      const link = Array.from(document.querySelectorAll("a, button")).find((el) =>
+        /^(review result|review & ship|validate)$/i.test((el.textContent || "").trim())
+      );
+      if (link) { link.click(); return (link.textContent || "").trim(); }
+      return "";
+    })()`
+  );
+  if (!clicked) {
+    throw new Error("verify-repair-recovery: Review result link missing on verification-failed");
+  }
+  const loaded = await until(tab, "/tests failed|failed/i.test(document.querySelector('main h1')?.textContent || '')", 8000);
+  if (loaded.timed_out) {
+    throw new Error("verify-repair-recovery: failed verification result page did not load");
+  }
+  await waitForPaint(tab);
+  const { viewportMetrics, captures } = await measureAndCaptureViewports(
+    tab,
+    captureDir,
+    scenarioName,
+    "failed-result",
+    viewports,
+    themes
+  );
+
+  // Return to Build before continuing the repair lifecycle.
+  const backToBuild = await evaluate(
+    tab,
+    `(() => {
+      const link = Array.from(document.querySelectorAll("a, button")).find((el) =>
+        /^(open current build|build)$/i.test((el.textContent || "").trim())
+      );
+      if (link) { link.click(); return true; }
+      return false;
+    })()`
+  );
+  if (!backToBuild) {
+    throw new Error("verify-repair-recovery: could not navigate back to Build from failed result");
+  }
+  const buildReady = await until(
+    tab,
+    "document.querySelector('.build-services, .build-list, .build-pipeline') !== null",
+    8000
+  );
+  if (buildReady.timed_out) {
+    throw new Error("verify-repair-recovery: Build view did not reload after visiting failed result");
+  }
+  await waitForRenderedVersion(tab, origin, "verify-repair-recovery/return-to-build");
+  return {
+    tab: "failed_result",
+    metrics: viewportMetrics[viewports[0].name],
+    viewport_metrics: viewportMetrics,
+    captures,
+  };
+}
+
 // approveAndMergeInValidate navigates from Build completion into Validate,
-// captures Validate Overview, and clicks "Approve and merge" so the real
-// server lands the verified candidate onto the project's Git branch.
+// captures Validate Overview across viewports/themes, and clicks "Approve and
+// merge" so the real server lands the verified candidate onto main.
 async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewports, themes) {
   const opened = await evaluate(
     tab,
@@ -727,9 +955,26 @@ async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewport
       return txt;
     })()`
   );
-  await sleep(450);
-  const validateMetrics = await collectMetrics(tab);
-  const validateCaptures = await captureMatrix(tab, captureDir, scenarioName, "validate-overview", viewports, themes);
+  if (!opened) {
+    throw new Error("verify-repair-recovery: could not open Validate from Build completion");
+  }
+  const mergeReady = await until(
+    tab,
+    `Array.from(document.querySelectorAll("button")).some((b) => /approve and merge/i.test((b.textContent || "").trim()))`,
+    8000
+  );
+  if (mergeReady.timed_out) {
+    throw new Error("verify-repair-recovery: Approve and merge button did not appear on Validate");
+  }
+  await waitForPaint(tab);
+  const { viewportMetrics, captures } = await measureAndCaptureViewports(
+    tab,
+    captureDir,
+    scenarioName,
+    "validate-overview",
+    viewports,
+    themes
+  );
 
   const merged = await evaluate(
     tab,
@@ -749,29 +994,79 @@ async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewport
       return txt;
     })()`
   );
-  if (merged) {
-    await sleep(600);
+  if (!merged) {
+    throw new Error("verify-repair-recovery: could not click Approve and merge");
   }
+  const mergedShown = await until(
+    tab,
+    `/merged into/i.test(document.querySelector('main h1')?.textContent || '')`,
+    12000
+  );
+  if (mergedShown.timed_out) {
+    throw new Error("verify-repair-recovery: Merged confirmation did not appear after Approve and merge");
+  }
+  await waitForPaint(tab);
   return {
     opened_via: opened,
     merge_button: merged,
-    merged_clicked: Boolean(merged),
-    metrics: validateMetrics,
-    captures: validateCaptures,
+    merged_clicked: true,
+    metrics: viewportMetrics[viewports[0].name],
+    viewport_metrics: viewportMetrics,
+    captures,
   };
 }
 
-// exploreDesignSubtabs visits Overview, Walk, Design doc (flows), Goa source,
-// Contracts, and Architecture in Scenario 4 so captures and metrics cover every reading surface.
+// visitProjectHomeAfterMerge clicks the Project brand link after merge and
+// asserts Project Home renders the merged change cleanly.
+async function visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewports, themes) {
+  const clicked = await evaluate(
+    tab,
+    `(() => {
+      const brand =
+        document.querySelector(".workspace-where a[href='/views']") ||
+        Array.from(document.querySelectorAll(".workspace-bar a")).find((a) => new URL(a.href).search === "");
+      if (brand) { brand.click(); return true; }
+      return false;
+    })()`
+  );
+  if (!clicked) {
+    throw new Error("verify-repair-recovery: could not locate Project Home link after merge");
+  }
+  const loaded = await until(
+    tab,
+    `location.search === "" && (document.querySelector("section[aria-label='Merged'], .project-head") !== null)`,
+    8000
+  );
+  if (loaded.timed_out) {
+    throw new Error("verify-repair-recovery: Project Home did not render after merge");
+  }
+  await waitForPaint(tab);
+  const { viewportMetrics, captures } = await measureAndCaptureViewports(
+    tab,
+    captureDir,
+    scenarioName,
+    "project-home-merged",
+    viewports,
+    themes
+  );
+  return {
+    tab: "project_home",
+    metrics: viewportMetrics[viewports[0].name],
+    viewport_metrics: viewportMetrics,
+    captures,
+  };
+}
+
+// exploreDesignSubtabs visits all 5 Design Studio tabs in Scenario 4 and fails
+// loudly if any expected tab cannot be opened.
 async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes) {
   const tabReports = [];
   const tabsToVisit = [
-    { key: "overview", pattern: /^(overview|all flows)$/i },
-    { key: "walk", pattern: /^walk$/i },
-    { key: "design_doc", pattern: /^design doc$/i },
-    { key: "goa_source", pattern: /^goa source$/i },
-    { key: "architecture", pattern: /^architecture$/i },
-    { key: "contracts", pattern: /^contracts$/i },
+    { key: "overview", pattern: /^(overview|all flows)$/i, readyExpr: "document.querySelector('.overview-flows, main h2') !== null" },
+    { key: "design_doc", pattern: /^design doc$/i, readyExpr: "document.querySelector('.doc-nav, .doc-paper') !== null" },
+    { key: "goa_source", pattern: /^goa source$/i, readyExpr: "document.querySelector('.goa-source, pre') !== null" },
+    { key: "architecture", pattern: /^architecture$/i, readyExpr: "document.querySelector('.design-diagram svg, svg') !== null" },
+    { key: "contracts", pattern: /^contracts$/i, readyExpr: "document.querySelector('.contracts-view, input[placeholder*=\"contract\" i], main h2') !== null" },
   ];
   for (const item of tabsToVisit) {
     const switched = await evaluate(
@@ -783,57 +1078,64 @@ async function exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, th
         return false;
       })()`
     );
-    if (!switched) continue;
-    await sleep(450);
+    if (!switched) {
+      throw new Error(`${scenarioName}: expected Design tab ${item.key} was not found`);
+    }
+    const ready = await until(tab, item.readyExpr, 10000);
+    if (ready.timed_out) {
+      throw new Error(`${scenarioName}: Design tab ${item.key} did not render`);
+    }
 
-    // On Design doc, select Flows (flows.md) from the left document navigation if present.
     if (item.key === "design_doc") {
-      await evaluate(
+      const openedFlows = await evaluate(
         tab,
         `(() => {
           const flowLink = Array.from(document.querySelectorAll(".doc-nav a, .doc-nav button, a, button")).find((n) =>
             /^flows(\\.md)?$/i.test((n.textContent || "").trim()) || /flows\\.md/i.test(n.getAttribute("href") || "")
           );
-          if (flowLink) flowLink.click();
+          if (flowLink) { flowLink.click(); return true; }
+          return false;
         })()`
       );
-      await sleep(450);
+      if (!openedFlows) {
+        throw new Error(`${scenarioName}: Flows link missing in Design doc navigation`);
+      }
+      const flowsReady = await until(tab, "location.search.includes('flows.md') || /flows\\.md/i.test(document.body.innerText)", 8000);
+      if (flowsReady.timed_out) {
+        throw new Error(`${scenarioName}: flows.md did not open inside Design doc`);
+      }
+      // Wait for embedded flow SVGs to render.
+      await until(tab, "document.querySelectorAll('.doc-paper svg').length > 0", 6000);
     }
-
-    const metrics = await collectMetrics(tab);
-    const captures = await captureMatrix(tab, captureDir, scenarioName, `tab-${item.key}`, viewports, themes);
-    tabReports.push({ tab: item.key, metrics, captures });
+    await waitForPaint(tab);
+    const { viewportMetrics, captures } = await measureAndCaptureViewports(
+      tab,
+      captureDir,
+      scenarioName,
+      `tab-${item.key}`,
+      viewports,
+      themes
+    );
+    tabReports.push({
+      tab: item.key,
+      metrics: viewportMetrics[viewports[0].name],
+      viewport_metrics: viewportMetrics,
+      captures,
+    });
   }
   return tabReports;
 }
 
-// probeDraftPreservation opens the Project channel / composer, types an unsent
-// draft, advances one live transition via stepFn, and checks whether focus and
-// draft text survive untouched before closing the dock cleanly.
+// probeDraftPreservation opens Project channel, types an unsent draft, advances
+// one live transition via stepFn, and asserts focus and draft text survive
+// untouched before closing the dock cleanly.
 async function probeDraftPreservation(tab, stepFn) {
   const draftText = "Hold off on webhook retries until we confirm idempotency.";
-  const armed = await evaluate(
-    tab,
-    `(() => {
-      const btn = Array.from(document.querySelectorAll("button, a")).find((el) =>
-        /^agents|^project channel$|^message team$/i.test((el.textContent || "").trim())
-      );
-      if (btn) btn.click();
-      return Boolean(btn);
-    })()`
-  );
-  if (!armed) {
-    const nextState = await stepFn();
-    return { nextState, probe: { exercised: false, draft_preserved: false, focus_preserved: false } };
-  }
-  await sleep(250);
+  await openProjectChannel(tab);
   const typed = await evaluate(
     tab,
     `(() => {
-      const ta = Array.from(document.querySelectorAll("textarea")).find((el) => {
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0;
-      });
+      const ta = document.querySelector(".workspace-channel-compose textarea");
       if (!ta) return false;
       ta.focus();
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
@@ -842,22 +1144,21 @@ async function probeDraftPreservation(tab, stepFn) {
       return document.activeElement === ta && ta.value === ${JSON.stringify(draftText)};
     })()`
   );
+  if (!typed) {
+    throw new Error("draft preservation probe could not type into Project channel composer");
+  }
   const nextState = await stepFn();
-  await sleep(450);
   const after = await evaluate(
     tab,
     `(() => {
-      const ta = Array.from(document.querySelectorAll("textarea")).find((el) => {
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0;
-      });
+      const ta = document.querySelector(".workspace-channel-compose textarea");
       return {
         draft_preserved: Boolean(ta && ta.value === ${JSON.stringify(draftText)}),
         focus_preserved: Boolean(ta && document.activeElement === ta),
       };
     })()`
   );
-  // Close the dock/drawer so subsequent Build filmstrips capture the clean stage.
+  // Close the dock cleanly so subsequent Build filmstrips show the unobstructed stage.
   await evaluate(
     tab,
     `(() => {
@@ -868,7 +1169,7 @@ async function probeDraftPreservation(tab, stepFn) {
       if (close) close.click();
     })()`
   );
-  await sleep(150);
+  await waitForPaint(tab);
   return { nextState, probe: { exercised: typed, ...after } };
 }
 
@@ -876,9 +1177,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   const viewports = input.viewports && input.viewports.length ? input.viewports : DEFAULT_VIEWPORTS;
   const themes = input.themes && input.themes.length ? input.themes : DEFAULT_THEMES;
   const captureDir = input.capture_directory || "";
+  const primaryVP = viewports[0];
+  const primaryTheme = themes[0];
 
-  // Reuse the active server if it is already freshly initialized at step 0 for
-  // this scenario; otherwise switch to a fresh project server on a new loopback origin.
+  // Reuse the active server if freshly initialized at step 0 for this scenario;
+  // otherwise switch to a fresh project server on a new loopback origin.
   let state = await uxRequest(activeOrigin, "GET", "/__ux/state");
   if (state.scenario !== scenarioName || state.step_index !== 0) {
     state = await uxRequest(activeOrigin, "POST", "/__ux/scenario", { name: scenarioName });
@@ -887,23 +1190,31 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   const { url } = await uxRequest(origin, "POST", "/__ux/link");
 
   const tab = await openTab(dt);
-  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await setViewportAndTheme(tab, primaryVP, primaryTheme);
   await navigate(tab, url);
-  await openScenarioStart(tab, scenarioName, state);
+  await openScenarioStart(tab, origin, scenarioName, state);
 
   const stepsReport = [];
-  let prevMetrics = null;
-  let prevChecklistCount = 0;
+  const extraViews = [];
+  let prevWorkers = {};
   let sawFailureBeforePass = false;
   let replyAction = null;
   let draftPreservation = null;
   let recoveryAction = null;
   let validateAction = null;
 
-  const recordStep = async (currentState, phaseLabel, beforeSnapshot) => {
-    const metrics = await collectMetrics(tab);
+  const recordStep = async (currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture) => {
+    const { viewportMetrics, captures } = await measureAndCaptureViewports(
+      tab,
+      captureDir,
+      scenarioName,
+      String(currentState.step_index).padStart(2, "0") + "-" + String(currentState.step_name || "step").replace(/[^a-z0-9_-]+/gi, "-"),
+      viewports,
+      themes
+    );
+    const metrics = viewportMetrics[primaryVP.name];
 
-    // Check 1-second stopwatch ticking by sampling status text 1.1s apart when live work is shown.
+    // Check 1-second stopwatch ticking by sampling status text 1.15s apart when a stopwatch pattern appears.
     let tickedOverOneSecond = false;
     if (metrics.stopwatch_matches.length > 0) {
       const firstStatus = metrics.status_snapshot;
@@ -912,90 +1223,97 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       tickedOverOneSecond = second.status_snapshot !== firstStatus;
     }
 
-    const slug = String(currentState.step_index).padStart(2, "0") + "-" + String(currentState.step_name || "step").replace(/[^a-z0-9_-]+/gi, "-");
-    const captures = await captureMatrix(tab, captureDir, scenarioName, slug, viewports, themes);
+    const routeChanged = Boolean(beforeSnapshot && beforeSnapshot.route !== metrics.route);
+    const anchorDeltas = beforeSnapshot && !routeChanged ? diffAnchors(beforeSnapshot.anchors, metrics.anchors) : [];
+    const clsDelta =
+      beforeSnapshot && !routeChanged ? Math.round((metrics.cls_total - beforeSnapshot.cls_total) * 10000) / 10000 : 0;
 
-    const anchorDeltas = beforeSnapshot ? diffAnchors(beforeSnapshot.anchors, metrics.anchors) : [];
-    const clsDelta = beforeSnapshot ? Math.round((metrics.cls_total - beforeSnapshot.cls_total) * 10000) / 10000 : metrics.cls_total;
-    const checklistVanished =
-      prevChecklistCount > 0 &&
-      !/finish|pass|complete|merged/i.test(String(currentState.step_name || "")) &&
-      metrics.checklist_count < prevChecklistCount;
+    const vanishedWorkers = routeChanged
+      ? []
+      : detectVanishedWorkers(prevWorkers, metrics.checklists_by_worker, currentState.step_name);
+    const checklistVanished = vanishedWorkers.length > 0;
+
     if (metrics.failure_notices.length > 0) {
       sawFailureBeforePass = true;
     }
     const failureVanished =
+      !routeChanged &&
       sawFailureBeforePass &&
       !/pass|complete|merged|validate/i.test(String(currentState.step_name || "")) &&
       metrics.failure_notices.length === 0;
 
-    prevChecklistCount = Math.max(prevChecklistCount, metrics.checklist_count);
-    prevMetrics = metrics;
+    prevWorkers = metrics.checklists_by_worker || {};
 
     stepsReport.push({
       step_index: currentState.step_index,
       step_name: currentState.step_name,
       phase: phaseLabel,
       summary: currentState.summary || "",
+      workspace_version: currentState.workspace_version || "",
+      route_changed: routeChanged,
       cls_delta: clsDelta,
       anchor_deltas: anchorDeltas,
       checklist_vanished: checklistVanished,
+      vanished_workers: vanishedWorkers,
       failure_vanished: failureVanished,
       ticked_over_1s: tickedOverOneSecond,
+      before_capture: beforeCapture || undefined,
+      after_capture: afterCapture || undefined,
       metrics,
+      viewport_metrics: viewportMetrics,
       captures,
     });
   };
 
   // Step 0 (initial rendered state).
-  await recordStep(state, "initial", null);
+  await recordStep(state, "initial", null, "", "");
 
-  // Step through every subsequent milestone, capturing immediately BEFORE and AFTER each transition.
+  // Step through every subsequent milestone cleanly.
   while (!state.done) {
+    // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
+    // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
+    if (scenarioName === "identity-wake-spoof" && state.step_name === "question-posted" && replyAction === null) {
+      replyAction = await exerciseIdentityReply(tab);
+      await waitForRenderedVersion(tab, origin, `${scenarioName}/after-user-reply`);
+    }
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-failed") {
+      extraViews.push(await visitFailedResult(tab, origin, captureDir, scenarioName, viewports, themes));
+    }
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-awaiting-worker" && recoveryAction === null) {
+      recoveryAction = await clickRecoveryStart(tab);
+      if (recoveryAction.clicked) {
+        await waitForRenderedVersion(tab, origin, `${scenarioName}/after-recovery-click`);
+      }
+    }
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-passed" && validateAction === null) {
+      validateAction = await approveAndMergeInValidate(tab, captureDir, scenarioName, viewports, themes);
+      await waitForRenderedVersion(tab, origin, `${scenarioName}/after-approve-merge`);
+    }
+
+    // 2. Capture the exact pre-step snapshot and frame immediately before POST /__ux/step.
+    await setViewportAndTheme(tab, primaryVP, primaryTheme);
     const beforeSnapshot = await collectMetrics(tab);
     let beforeCapture = "";
     if (captureDir) {
-      await setViewportAndTheme(tab, viewports[0], themes[0]);
       const preSlug = String(state.step_index).padStart(2, "0") + "-" + String(state.step_name || "step").replace(/[^a-z0-9_-]+/gi, "-");
-      beforeCapture = path.join(scenarioName, `${preSlug}-before-next-desktop-light.png`);
+      beforeCapture = path.join(scenarioName, `${preSlug}-before-next-${primaryVP.name}-${primaryTheme}.png`);
       await capturePNG(tab, path.join(captureDir, beforeCapture));
     }
 
-    // Before stepping past question-posted into answer-observed, reply via Needs you / inline reply.
-    if (scenarioName === "identity-wake-spoof" && state.step_name === "question-posted" && replyAction === null) {
-      replyAction = await exerciseIdentityReply(tab);
-    }
-
-    // Before stepping past repair-awaiting-worker, click manual recovery if present
-    // (on v0.3.0 the ended managed Builder stalls until clicked; Wave 1 auto-resumes).
-    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-awaiting-worker" && recoveryAction === null) {
-      recoveryAction = await clickRecoveryStart(tab);
-    }
-
-    // Before stepping past verification-passed into merged, open Validate and click Approve and merge.
-    if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-passed" && validateAction === null) {
-      validateAction = await approveAndMergeInValidate(tab, captureDir, scenarioName, viewports, themes);
-    }
-
-  // Measure clean unobstructed Build CLS across workers-report-progress -> workers-between-turns -> workers-resume,
-    // then probe unsent draft & focus preservation across workers-resume -> workers-finish.
-    const overviewBeforeStep = tab.workspaceOverviewDone;
+    // 3. Advance the real server milestone and synchronize via Highbay's real wait_for_changes digest barrier.
     if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
       const res = await probeDraftPreservation(tab, async () => {
-        const next = await uxRequest(origin, "POST", "/__ux/step");
-        await waitForWorkspaceRefresh(tab, overviewBeforeStep);
-        return next;
+        await uxRequest(origin, "POST", "/__ux/step");
+        return waitForRenderedVersion(tab, origin, `${scenarioName}/workers-finish`);
       });
       state = res.nextState;
       draftPreservation = res.probe;
     } else {
-      state = await uxRequest(origin, "POST", "/__ux/step");
-      // Wait for the browser's real WaitForChanges -> GET /workspace/overview refresh to render.
-      await waitForWorkspaceRefresh(tab, overviewBeforeStep);
+      const stepped = await uxRequest(origin, "POST", "/__ux/step");
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
     }
 
-    // In Scenario 3, open Project channel after replacement/lookalike so channel
-    // display attribution and raw handles are both captured and audited.
+    // 4. Open Project channel on identity replacement / lookalike so channel attribution is measured and captured.
     if (
       scenarioName === "identity-wake-spoof" &&
       (state.step_name === "architect-replaced" || state.step_name === "lookalike-posted")
@@ -1003,73 +1321,51 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await openProjectChannel(tab);
     }
 
-    // Capture the immediate post-update desktop-light frame to catch transient jumps/flickers.
+    // 5. Capture the immediate post-update frame at the primary viewport/theme.
+    let afterCapture = "";
     if (captureDir) {
-      await setViewportAndTheme(tab, viewports[0], themes[0]);
+      await setViewportAndTheme(tab, primaryVP, primaryTheme);
       const postSlug = String(state.step_index).padStart(2, "0") + "-" + String(state.step_name || "step").replace(/[^a-z0-9_-]+/gi, "-");
-      await capturePNG(tab, path.join(captureDir, scenarioName, `${postSlug}-after-update-desktop-light.png`));
+      afterCapture = path.join(scenarioName, `${postSlug}-after-update-${primaryVP.name}-${primaryTheme}.png`);
+      await capturePNG(tab, path.join(captureDir, afterCapture));
     }
 
-    // In Scenario 4, open Design via UI link when available, falling back to
-    // the real bookmarked /views?view=overview route on v0.3.0 (where existing
-    // adopted repos without merged changes omit the link from Project Home).
-    if (scenarioName === "design-scale-reading" && state.step_name === "design-evaluated") {
-      const clicked = await evaluate(
-        tab,
-        `(() => {
-          const links = Array.from(document.querySelectorAll("a[href], button"));
-          const target = links.find((el) => /^(all flows|system design|current design|inspect design|design)$/i.test((el.textContent || "").trim()));
-          if (target) { target.click(); return true; }
-          return false;
-        })()`
-      );
-      if (!clicked) {
-        await navigate(tab, origin + "/views?view=overview");
-      }
-      await until(
-        tab,
-        `Array.from(document.querySelectorAll("a, button, [role='tab']")).some((n) => /^goa source$/i.test((n.textContent || "").trim()))`,
-        12000
-      );
-      await sleep(350);
-    }
-
-    await recordStep(state, "transition", beforeSnapshot);
-    if (beforeCapture) {
-      stepsReport[stepsReport.length - 1].before_capture = beforeCapture;
-    }
+    await recordStep(state, "transition", beforeSnapshot, beforeCapture, afterCapture);
   }
 
-  let extraViews = [];
+  // Explore post-scenario views (failing loudly if any expected surface is missing).
   if (scenarioName === "design-scale-reading") {
-    extraViews = await exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes);
-  } else if (scenarioName === "verify-repair-recovery") {
-    // Capture Validate and Project Home after verification/merge if reachable.
-    for (const nav of [
-      { key: "validate", pattern: /^validate$/i },
-      { key: "project_home", pattern: /^project$/i },
-    ]) {
-      const switched = await evaluate(
-        tab,
-        `(() => {
-          const re = new RegExp(${JSON.stringify(nav.pattern.source)}, "i");
-          const el = Array.from(document.querySelectorAll("a, button")).find((n) => re.test((n.textContent || "").trim()));
-          if (el) { el.click(); return true; }
-          return false;
-        })()`
-      );
-      if (!switched) continue;
-      await sleep(350);
-      const metrics = await collectMetrics(tab);
-      const captures = await captureMatrix(tab, captureDir, scenarioName, `view-${nav.key}`, viewports, themes);
-      extraViews.push({ tab: nav.key, metrics, captures });
+    const clickedDesign = await evaluate(
+      tab,
+      `(() => {
+        const links = Array.from(document.querySelectorAll("a[href], button"));
+        const target = links.find((el) => /^(all flows|system design|current design|inspect design|design)$/i.test((el.textContent || "").trim()));
+        if (target) { target.click(); return true; }
+        return false;
+      })()`
+    );
+    if (!clickedDesign) {
+      await navigate(tab, origin + "/views?view=overview");
     }
+    const studioReady = await until(
+      tab,
+      `Array.from(document.querySelectorAll("a, button, [role='tab']")).some((n) => /^goa source$/i.test((n.textContent || "").trim()))`,
+      12000
+    );
+    if (studioReady.timed_out) {
+      throw new Error("design-scale-reading: Design Studio did not open");
+    }
+    await waitForPaint(tab);
+    extraViews.push(...(await exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes)));
+  } else if (scenarioName === "verify-repair-recovery") {
+    extraViews.push(await visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewports, themes));
   }
 
+  await drainCSPViolations(tab);
   const finalState = await uxRequest(origin, "GET", "/__ux/state");
   const consoleErrors = tab.console.slice();
   const exceptions = tab.exceptions.slice();
-  const violations = (prevMetrics && prevMetrics.csp_violations) || [];
+  const allViolations = tab.allCSPViolations.slice();
 
   await closeTab(tab);
 
@@ -1086,7 +1382,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     design_tabs: extraViews,
     console_errors: consoleErrors,
     exceptions,
-    csp_violations: violations,
+    csp_violations: allViolations,
   };
 }
 

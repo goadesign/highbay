@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/uxplayer/teamfixture"
 )
 
@@ -33,15 +34,16 @@ type (
 	// State names the latest accepted milestone and the facts observed by the
 	// scripted boundaries. Browser checks read the page independently.
 	State struct {
-		Scenario  string                    `json:"scenario"`
-		Origin    string                    `json:"origin"`
-		StepIndex int                       `json:"step_index"`
-		StepName  string                    `json:"step_name"`
-		Steps     []string                  `json:"steps"`
-		Done      bool                      `json:"done"`
-		Summary   string                    `json:"summary"`
-		WakeLog   []teamfixture.Observation `json:"wake_log"`
-		ChangeID  string                    `json:"change_id,omitempty"`
+		Scenario         string                    `json:"scenario"`
+		Origin           string                    `json:"origin"`
+		WorkspaceVersion string                    `json:"workspace_version,omitempty"`
+		StepIndex        int                       `json:"step_index"`
+		StepName         string                    `json:"step_name"`
+		Steps            []string                  `json:"steps"`
+		Done             bool                      `json:"done"`
+		Summary          string                    `json:"summary"`
+		WakeLog          []teamfixture.Observation `json:"wake_log"`
+		ChangeID         string                    `json:"change_id,omitempty"`
 	}
 
 	// step is one named transition observed after the script's calls finish.
@@ -83,7 +85,9 @@ func New(ctx context.Context, config Config, name string) (*Player, error) {
 func (p *Player) Current() State {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.current.snapshot()
+	ctx, cancel := context.WithTimeout(p.lifetime, 5*time.Second)
+	defer cancel()
+	return p.current.snapshot(ctx)
 }
 
 // Advance drives one step, or reports the browser interaction it still needs.
@@ -107,9 +111,9 @@ func (p *Player) Switch(ctx context.Context, name string) (State, error) {
 		name = p.current.run.name
 	}
 	if err := p.replace(ctx, name); err != nil {
-		return p.current.snapshot(), err
+		return p.current.snapshot(ctx), err
 	}
-	return p.current.snapshot(), nil
+	return p.current.snapshot(ctx), nil
 }
 
 // Link issues one browser sign-in through the project's session owner.
@@ -197,12 +201,12 @@ func (p *Player) serveControl(ctx context.Context, w http.ResponseWriter, r *htt
 	var err error
 	switch r.Method + " " + r.URL.Path {
 	case "GET /__ux/state":
-		response = ws.snapshot()
+		response = ws.snapshot(ctx)
 	case "POST /__ux/step":
 		response, err = ws.advance(ctx)
 	case "POST /__ux/reset":
 		err = p.replace(ctx, ws.run.name)
-		response = p.current.snapshot()
+		response = p.current.snapshot(ctx)
 	case "POST /__ux/scenario":
 		var selection struct {
 			Name string `json:"name"`
@@ -222,7 +226,7 @@ func (p *Player) serveControl(ctx context.Context, w http.ResponseWriter, r *htt
 			return
 		}
 		err = p.replace(ctx, selection.Name)
-		response = p.current.snapshot()
+		response = p.current.snapshot(ctx)
 	case "POST /__ux/link":
 		var link string
 		link, err = ws.link(ctx)
@@ -248,17 +252,25 @@ func (p *Player) serveControl(ctx context.Context, w http.ResponseWriter, r *htt
 	}
 }
 
-// snapshot reads the agreed browser-harness state from the active script.
-func (ws *workspace) snapshot() State {
+// snapshot reads the agreed browser-harness state and current workspace
+// digest from the active project server.
+func (ws *workspace) snapshot(ctx context.Context) State {
 	run := ws.run
 	names := make([]string, len(run.steps))
 	for i, current := range run.steps {
 		names[i] = current.name
 	}
+	var version string
+	if ctx != nil {
+		if view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil); err == nil {
+			version = view.Version
+		}
+	}
 	return State{
-		Scenario: run.name, Origin: ws.state.Origin(), StepIndex: run.index,
-		StepName: names[run.index], Steps: names, Done: run.index == len(names)-1,
-		Summary: run.summary, ChangeID: run.changeID, WakeLog: ws.team.Observations(),
+		Scenario: run.name, Origin: ws.state.Origin(), WorkspaceVersion: version,
+		StepIndex: run.index, StepName: names[run.index], Steps: names,
+		Done: run.index == len(names)-1, Summary: run.summary,
+		ChangeID: run.changeID, WakeLog: ws.team.Observations(),
 	}
 }
 
@@ -266,10 +278,10 @@ func (ws *workspace) snapshot() State {
 func (ws *workspace) advance(ctx context.Context) (State, error) {
 	run := &ws.run
 	if run.failure != nil {
-		return ws.snapshot(), run.failure
+		return ws.snapshot(ctx), run.failure
 	}
 	if run.index == len(run.steps)-1 {
-		return ws.snapshot(), nil
+		return ws.snapshot(ctx), nil
 	}
 	next := run.steps[run.index+1]
 	if err := next.run(ctx, ws); err != nil {
@@ -277,10 +289,10 @@ func (ws *workspace) advance(ctx context.Context) (State, error) {
 		if !errors.Is(err, errAwaitInput) {
 			run.failure = err
 		}
-		return ws.snapshot(), err
+		return ws.snapshot(ctx), err
 	}
 	run.index++
-	return ws.snapshot(), nil
+	return ws.snapshot(ctx), nil
 }
 
 // link returns the unmodified, one-use address issued by the project server.
