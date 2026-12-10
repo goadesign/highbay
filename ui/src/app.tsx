@@ -789,6 +789,7 @@ export function bootstrapViewsPage() {
           activeFaces={activeCrewFaces(team.roles)}
           buildStatus={barBuild?.label}
           buildStatusAttention={barBuild?.attention}
+          buildStatusPulse={barBuild?.pulse}
           statusUnknown={unreadable.length > 0}
           onPauseBuild={targetProgress?.paused === false && targetProgress.setup.progress.state !== "stopped" ? () => {
             buildToPause = {

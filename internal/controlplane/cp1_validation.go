@@ -589,7 +589,6 @@ func (c *ControlPlane) confirm(
 				return storedChangeCard{}, false, err
 			}
 		}
-		c.markDesignSettled(record.card.ChangeID)
 		return record, false, nil
 	}
 	confirmed.RequestRevision = rev
@@ -665,6 +664,5 @@ func (c *ControlPlane) confirm(
 	if err := c.cards.save(saved); err != nil {
 		return storedChangeCard{}, false, err
 	}
-	c.markDesignSettled(saved.card.ChangeID)
 	return saved, true, nil
 }

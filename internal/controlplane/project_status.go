@@ -37,6 +37,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 	if err != nil {
 		return nil, fmt.Errorf("read project team: %w", err)
 	}
+	c.retireSettledDesignWorkForRoles(team)
 
 	status := &genproject.ProjectStatus{
 		ProjectName: filepath.Base(c.initialWorkspaceRoot),

@@ -1,6 +1,6 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import {
-  ROLE_TITLES, describeRoleAttention, roleMatchesChangeScope, roleNeedsUserInput, roleOwesErrorRecovery,
+  ROLE_TITLES, describeRoleAttention, roleHasLiveWork, roleMatchesChangeScope, roleNeedsUserInput, roleOwesErrorRecovery,
 } from "../../domain/roles";
 import type {
   BuildAgreement, BuilderSliceProgress, BuildTargetProgress, BuildWorker, ChangeBuild, TeamRoleState,
@@ -153,10 +153,12 @@ export interface BuildStageWorkers {
   inlineWorkerHandles: ReadonlySet<string>;
 }
 
-// WorkspaceBuildBarStatus describes the top-bar build pill's text and tone.
+// WorkspaceBuildBarStatus describes the top-bar build pill's text, tone, and
+// whether active server-owned or managed background work is running.
 export interface WorkspaceBuildBarStatus {
   label: string;
   attention: boolean;
+  pulse: boolean;
 }
 
 // scopedBlockedRoleDetail is the single predicate shared across the top-bar
@@ -229,11 +231,13 @@ export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined)
   return target.auto_verify_failure;
 }
 
-// buildBarStatus computes the top-bar build pill label and tone from the same
-// scoped blocked-worker rule as the Build screen. Active verification always
-// takes precedence; unrelated roles or already-accepted workers never trigger
-// attention, and a blocked worker only flips the pill when no other required
-// build worker is actively progressing.
+// buildBarStatus computes the top-bar build pill label, tone, and live-pulse
+// eligibility from the same scoped worker rule as the Build screen. Active
+// verification always takes precedence; unrelated roles or already-accepted
+// workers never trigger attention, a blocked worker only flips the pill when
+// no other required build worker is actively progressing, and the pip pulses
+// only while server preparation, submitted-test checking, verification, or a
+// managed in-scope build worker is actively running.
 export function buildBarStatus(
   openBuild: WorkspaceOpenBuild | undefined,
   targetProgress: BuildTargetProgress | undefined,
@@ -243,14 +247,14 @@ export function buildBarStatus(
   if (openBuild === undefined || targetProgress === undefined) return undefined;
   const latestRun = targetProgress.latest_run;
   if (latestRun?.state === "running") {
-    return { label: "Verifying", attention: false };
+    return { label: "Verifying", attention: false, pulse: true };
   }
   const building = !targetProgress.paused && targetProgress.setup.progress.state !== "stopped";
   if (!building || (latestRun?.state === "passed" && latestRun.inputs_current)) {
     return undefined;
   }
   if (activeAutoVerifyFailure(targetProgress) !== undefined) {
-    return { label: "Build needs attention", attention: true };
+    return { label: "Build needs attention", attention: true, pulse: false };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
   const currentDetails = saved?.state === "started" && saved.target_progress?.target.id === targetProgress.target.id
@@ -275,12 +279,15 @@ export function buildBarStatus(
   const hasBlockedWorker = relevantWorkers.some((role) => scopedBlockedRoleDetail(role, buildChangeIDs) !== undefined);
   const hasProgressingWorker = relevantWorkers.some((role) => role.state === "working" || role.state === "starting");
   if (targetProgress.setup.progress.state === "ready" && hasBlockedWorker && !hasProgressingWorker) {
-    return { label: "Build needs attention", attention: true };
+    return { label: "Build needs attention", attention: true, pulse: false };
   }
+  const hasLiveManagedWorker = relevantWorkers.some((role) => role.terminal_managed && roleHasLiveWork(role));
+  const checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported";
+  const pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
   const label = openBuild.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
     ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}`
     : "Building";
-  return { label, attention: false };
+  return { label, attention: false, pulse };
 }
 
 // buildStageWorkers derives Tester visibility, role matching, and inline worker

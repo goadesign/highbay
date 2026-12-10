@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
   formatElapsedDuration, formatRelativeTime, formatRoleModelBadge, formatSenderName,
-  hasLiveManagedWork, roleNeedsRecovery,
+  hasLiveManagedWork, roleHasLiveWork, roleNeedsRecovery,
 } from "../../domain/roles";
 import type { TeamMessage, TeamRoleState } from "../../types";
 import type { BuildPipelineStep, BuildSetupStepRow, BuildTesterStatus } from "./build-model";
@@ -331,7 +331,7 @@ function BuildWorkerInline({
           : role.attention === "question"
             ? "Waiting for an answer in terminal."
             : "Needs your input in terminal.";
-  const working = inScope && role.state === "working";
+  const working = !settled && inScope && roleHasLiveWork(role);
   const animate = !offline && working && role.terminal_managed;
   const label = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
   const modelBadge = formatRoleModelBadge(role);
@@ -392,8 +392,8 @@ export function BuildView({
   const verifyStartMs = verificationStartedAt === undefined ? NaN : Date.parse(verificationStartedAt);
   const hasTickingWork = !offline && (
     (verificationRunning && Number.isFinite(verifyStartMs)) ||
-    services.some((item) => item.builder !== undefined && item.builder.state === "working" && roleMatchesChangeScope(item.builder, undefined, workChangeIDs)) ||
-    (testerRole !== undefined && testerRole.state === "working" && roleMatchesChangeScope(testerRole, undefined, workChangeIDs))
+    services.some((item) => !item.checked && item.builder !== undefined && roleHasLiveWork(item.builder) && roleMatchesChangeScope(item.builder, undefined, workChangeIDs)) ||
+    (testerRole !== undefined && !testerStatus?.ready && roleHasLiveWork(testerRole) && roleMatchesChangeScope(testerRole, undefined, workChangeIDs))
   );
   const nowMs = useLiveNow(hasTickingWork);
   const showTesterCard = preparationSteps.length === 0 && testerStatus !== undefined;

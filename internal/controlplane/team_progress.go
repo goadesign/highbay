@@ -28,10 +28,8 @@ func (c *ControlPlane) ReportProgress(
 		return nil, genhighbay.MakeTeamUnavailable(errors.New("team progress is not configured on this server"))
 	}
 	var (
-		build        *BuildIdentity
-		changeID     *string
-		alreadyClear bool
-		settledCard  storedChangeCard
+		build    *BuildIdentity
+		changeID *string
 	)
 	c.mu.RLock()
 	if principal.Kind == CallerBuilder || principal.Kind == CallerTestWriter {
@@ -65,10 +63,6 @@ func (c *ControlPlane) ReportProgress(
 				return nil, err
 			}
 			allowed := cardExists && card.owner == principal.ID
-			if allowed && !changeHasOpenDesign(card) {
-				alreadyClear = true
-				settledCard = card
-			}
 			if !allowed {
 				brief, briefExists, briefErr := c.cards.loadBrief(requested)
 				c.mu.RUnlock()
@@ -87,19 +81,11 @@ func (c *ControlPlane) ReportProgress(
 			c.mu.RUnlock()
 		}
 	}
-	updatedAt := time.Now().UTC()
-	if alreadyClear && designProgressStage(p.Stage) {
-		if cutoff, settled := c.designSettledCutoff(settledCard); settled && !updatedAt.After(cutoff) {
-			// A post-agreement amendment report accepted within the same clock tick
-			// as confirmation stays strictly newer than the settlement cutoff.
-			updatedAt = cutoff.Add(time.Nanosecond)
-		}
-	}
 	progress := &genhighbay.TeamRoleProgress{
 		ChangeID:  changeID,
 		Stage:     p.Stage,
 		Headline:  strings.TrimSpace(p.Headline),
-		UpdatedAt: updatedAt.Format(time.RFC3339Nano),
+		UpdatedAt: time.Now().UTC().Format(time.RFC3339),
 	}
 	if p.NextStep != nil {
 		next := strings.TrimSpace(*p.NextStep)
@@ -157,132 +143,96 @@ func designProgressStage(stage string) bool {
 	}
 }
 
-// changeHasOpenDesign reports whether a saved Change Card still has open design
-// work: an unconfirmed latest revision (including a newer proposal beside an
-// agreed card) or a pending, applying, or attention-needing design update.
-func changeHasOpenDesign(record storedChangeCard) bool {
+// completedProgressChecklist reports whether progress carries an explicit
+// checklist whose steps are all finished ("done"). Reports with unfinished
+// steps or no checklist remain visible so unstored post-agreement amendment
+// drafting and plain work updates are never hidden.
+func completedProgressChecklist(progress *genhighbay.TeamRoleProgress) bool {
+	if progress == nil || len(progress.Steps) == 0 {
+		return false
+	}
+	for _, step := range progress.Steps {
+		if step == nil || step.Status != "done" {
+			return false
+		}
+	}
+	return true
+}
+
+// roleHasOpenDesign reports whether a saved Change Card still has open design
+// or review work for role ("guide" or "skeptic"):
+//   - an unconfirmed latest revision (including a newer proposal beside an
+//     agreed card) keeps both Architect and Skeptic work open;
+//   - an in-flight early-agreement review keeps Skeptic work open until its
+//     report digest lands;
+//   - a pending, applying, or attention-needing design update keeps Architect
+//     work open until applied, cancelled, or resolved.
+func roleHasOpenDesign(role string, record storedChangeCard) bool {
 	if record.latest().card.Status == StatusNeedsConfirmation {
 		return true
 	}
-	for _, update := range record.designUpdates {
-		switch update.Item.Status.Kind() {
-		case genhighbay.DesignUpdateStateKindPending,
-			genhighbay.DesignUpdateStateKindApplying,
-			genhighbay.DesignUpdateStateKindNeedsAttention:
-			return true
+	switch role {
+	case "skeptic":
+		return record.earlyAgreementReview.ProposalRevision != "" &&
+			record.earlyAgreementReview.ReportDigest == ""
+	case "guide":
+		for _, update := range record.designUpdates {
+			switch update.Item.Status.Kind() {
+			case genhighbay.DesignUpdateStateKindPending,
+				genhighbay.DesignUpdateStateKindApplying,
+				genhighbay.DesignUpdateStateKindNeedsAttention:
+				return true
+			}
 		}
 	}
 	return false
 }
 
-// markDesignSettled records the current UTC agreement, declined-revision, or
-// merge time for each non-empty changeID so pre-settlement design reports and
-// design operation labels retire while post-agreement amendment reports remain
-// visible.
-func (c *ControlPlane) markDesignSettled(changeIDs ...string) {
-	now := time.Now().UTC()
-	c.designWorkMu.Lock()
-	defer c.designWorkMu.Unlock()
-	if c.designSettledAt == nil {
-		c.designSettledAt = make(map[string]time.Time)
-	}
-	for _, changeID := range changeIDs {
-		if changeID == "" {
-			continue
-		}
-		if prev := c.designSettledAt[changeID]; now.After(prev) {
-			c.designSettledAt[changeID] = now
-		}
-	}
-}
-
-// designSettledCutoff returns the retirement cutoff for a saved card that has
-// no open design work. Returns settled=false when open design work remains.
-func (c *ControlPlane) designSettledCutoff(record storedChangeCard) (cutoff time.Time, settled bool) {
-	if changeHasOpenDesign(record) {
-		return time.Time{}, false
-	}
-	c.designWorkMu.RLock()
-	at := c.designSettledAt[record.card.ChangeID]
-	c.designWorkMu.RUnlock()
-	if !at.IsZero() {
-		return at, true
-	}
-	return record.savedAt, true
-}
-
-// retireSettledDesignWork removes pre-settlement Architect and Skeptic design
-// progress checklists and design operation labels from snapshot once their
-// bound change has no open design work. Post-settlement amendment reports,
-// newer proposals, pending design updates, verification/build reports, other
-// active changes, and unbound work pass through unchanged.
-func (c *ControlPlane) retireSettledDesignWork(
-	snapshot *genhighbay.TeamSnapshot, records []storedChangeCard,
-) {
+// retireSettledDesignWork clears completed Architect and Skeptic pre-agreement
+// design progress checklists (discovering/designing/reviewing with every step
+// done) and settled design operation labels from a freshly read TeamSnapshot
+// once the bound Change Card has no open design or review work for that role.
+// Unfinished checklists, plain headline-only reports, verification/build work,
+// newer proposals, pending design updates, in-flight early-agreement Skeptic
+// reviews, other active changes, pending briefs, and unbound work stay visible.
+func retireSettledDesignWork(snapshot *genhighbay.TeamSnapshot, records []storedChangeCard) {
 	if snapshot == nil || len(records) == 0 {
 		return
 	}
-	cutoffs := make(map[string]time.Time, len(records))
+	byID := make(map[string]storedChangeCard, len(records))
 	for _, record := range records {
-		if cutoff, settled := c.designSettledCutoff(record); settled {
-			cutoffs[record.card.ChangeID] = cutoff
+		if record.card != nil && record.card.ChangeID != "" {
+			byID[record.card.ChangeID] = record
 		}
 	}
-	if len(cutoffs) == 0 {
+	if len(byID) == 0 {
 		return
 	}
-	var copied bool
-	for i, role := range snapshot.Roles {
+	for _, role := range snapshot.Roles {
 		if role == nil || (role.Role != "guide" && role.Role != "skeptic") {
 			continue
 		}
-		clearProgress := false
 		if role.Progress != nil &&
 			role.Progress.ChangeID != nil &&
-			designProgressStage(role.Progress.Stage) {
-			if cutoff, ok := cutoffs[*role.Progress.ChangeID]; ok {
-				updatedAt, err := time.Parse(time.RFC3339Nano, role.Progress.UpdatedAt)
-				if err != nil || cutoff.IsZero() || !updatedAt.After(cutoff) {
-					clearProgress = true
-				}
+			designProgressStage(role.Progress.Stage) &&
+			completedProgressChecklist(role.Progress) {
+			if record, ok := byID[*role.Progress.ChangeID]; ok && !roleHasOpenDesign(role.Role, record) {
+				role.Progress = nil
 			}
 		}
-		clearActivity := false
 		if role.ActiveChangeID != nil && role.Activity != nil {
-			if cutoff, ok := cutoffs[*role.ActiveChangeID]; ok {
-				tag := c.lookupDesignActivityTag(role.Role, role.Handle)
-				if tag != nil &&
-					tag.isDesign &&
-					tag.changeID == *role.ActiveChangeID &&
-					!tag.pending &&
-					(cutoff.IsZero() || !tag.at.After(cutoff)) {
-					clearActivity = true
-				}
+			if record, ok := byID[*role.ActiveChangeID]; ok && !roleHasOpenDesign(role.Role, record) {
+				role.Activity = nil
+				role.ActivitySince = nil
+				role.ActiveChangeID = nil
 			}
 		}
-		if !clearProgress && !clearActivity {
-			continue
-		}
-		if !copied {
-			snapshot.Roles = slices.Clone(snapshot.Roles)
-			copied = true
-		}
-		updated := *role
-		if clearProgress {
-			updated.Progress = nil
-		}
-		if clearActivity {
-			updated.Activity = nil
-			updated.ActivitySince = nil
-			updated.ActiveChangeID = nil
-		}
-		snapshot.Roles[i] = &updated
 	}
 }
 
 // retireSettledDesignWorkForRoles applies retireSettledDesignWork for GetTeam
-// by loading only the distinct change IDs currently bound to Architect or
-// Skeptic roles instead of scanning the entire card store.
+// and ProjectStatus by loading only the distinct change IDs currently bound to
+// Architect or Skeptic roles instead of scanning the entire card store.
 func (c *ControlPlane) retireSettledDesignWorkForRoles(snapshot *genhighbay.TeamSnapshot) {
 	if snapshot == nil {
 		return
@@ -292,7 +242,10 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(snapshot *genhighbay.Team
 		if role == nil || (role.Role != "guide" && role.Role != "skeptic") {
 			continue
 		}
-		if role.Progress != nil && role.Progress.ChangeID != nil && designProgressStage(role.Progress.Stage) {
+		if role.Progress != nil &&
+			role.Progress.ChangeID != nil &&
+			designProgressStage(role.Progress.Stage) &&
+			completedProgressChecklist(role.Progress) {
 			if id := *role.Progress.ChangeID; id != "" && !slices.Contains(ids, id) {
 				ids = append(ids, id)
 			}
@@ -315,5 +268,5 @@ func (c *ControlPlane) retireSettledDesignWorkForRoles(snapshot *genhighbay.Team
 		}
 	}
 	c.mu.RUnlock()
-	c.retireSettledDesignWork(snapshot, records)
+	retireSettledDesignWork(snapshot, records)
 }

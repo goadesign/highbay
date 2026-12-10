@@ -97,6 +97,20 @@ func (f *teamServiceFixture) ReadTeam(context.Context) (*genhighbay.TeamSnapshot
 	}
 	if copy.Roles == nil {
 		copy.Roles = []*genhighbay.TeamRoleState{}
+	} else {
+		roles := make([]*genhighbay.TeamRoleState, len(copy.Roles))
+		for i, role := range copy.Roles {
+			if role == nil {
+				continue
+			}
+			cloned := *role
+			if role.Progress != nil {
+				progress := *role.Progress
+				cloned.Progress = &progress
+			}
+			roles[i] = &cloned
+		}
+		copy.Roles = roles
 	}
 	if copy.RecentMessages == nil {
 		copy.RecentMessages = []*genhighbay.TeamMessage{}

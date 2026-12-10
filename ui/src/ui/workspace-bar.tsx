@@ -22,6 +22,7 @@ export interface WorkspaceBarProps {
   stageAddresses?: Partial<Record<WorkspaceBarStage, WorkspaceAddress>>;
   buildStatus?: string;
   buildStatusAttention?: boolean;
+  buildStatusPulse?: boolean;
   onPauseBuild?: () => void;
   pauseBuildDisabled?: boolean;
   pausedBuild?: WorkspaceAddress;
@@ -39,7 +40,7 @@ export interface WorkspaceBarProps {
 
 export function WorkspaceBar({
   project, subject, agreed, reviewCount, statusUnknown, disconnected, address, stage, stageAddresses,
-  buildStatus, buildStatusAttention, onPauseBuild, pauseBuildDisabled, pausedBuild,
+  buildStatus, buildStatusAttention, buildStatusPulse = false, onPauseBuild, pauseBuildDisabled, pausedBuild,
   showAgents, agentsAttention, agentsWorking = false, activeFaces = [], agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
@@ -123,7 +124,7 @@ export function WorkspaceBar({
           <span className="workspace-run" data-attention={buildStatusAttention || undefined}>
             <span
               className="workspace-run-pip"
-              data-pulse={!disconnected && !buildStatusAttention || undefined}
+              data-pulse={!disconnected && !buildStatusAttention && buildStatusPulse || undefined}
               aria-hidden="true"
             />
             <span className="workspace-run-label">{buildStatus}</span>
@@ -157,6 +158,7 @@ export function WorkspaceBar({
             data-open={agentsOpen || undefined}
             data-attention={agentsAttention || undefined}
             data-working={!disconnected && agentsWorking && !agentsAttention || undefined}
+            aria-label={agentsAttention ? "Agents, needs attention" : !disconnected && agentsWorking ? "Agents, working" : undefined}
             aria-expanded={agentsOpen}
             aria-controls={agentsOpen ? "highbay-agents" : undefined}
             onClick={onAgents}

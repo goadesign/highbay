@@ -7276,26 +7276,26 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole])),
-    { label: "Build needs attention", attention: true },
+    { label: "Build needs attention", attention: true, pulse: false },
     "top-bar build pill reflects blocked build workers instead of claiming green Building",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, latest_run: { run_id: "r1", state: "running", inputs_current: true } }, savedBuildFixture, [blockedTesterRole])),
-    { label: "Verifying", attention: false },
+    { label: "Verifying", attention: false, pulse: true },
     "active verification takes precedence over blocked worker in top-bar pill",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [unrelatedArchitect, unrelatedTester])),
-    { label: "Building", attention: false },
-    "unrelated Architect or prior-change Tester never flips top-bar build pill",
+    { label: "Building", attention: false, pulse: false },
+    "unrelated Architect or prior-change Tester never flips top-bar build pill or causes false pulse",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [
       { ...blockedBuilderRole, state: "working", attention: "none" },
       blockedTesterRole,
     ])),
-    { label: "Building", attention: false },
-    "another actively progressing scoped build worker keeps Building status",
+    { label: "Building", attention: false, pulse: true },
+    "another actively progressing scoped managed build worker keeps Building status and pulses",
   );
 
   const attentionBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
@@ -8029,8 +8029,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   );
   assert.deepEqual(
     JSON.parse(JSON.stringify(buildModel.buildBarStatus(openBuild, failedAutoVerifyTarget, null, []))),
-    { label: "Build needs attention", attention: true },
-    "top bar signals Build needs attention when automatic verification could not start",
+    { label: "Build needs attention", attention: true, pulse: false },
+    "top bar signals Build needs attention without pulsing when automatic verification could not start",
   );
   const failedPipeline = buildModel.buildPipelineSteps(openBuild, failedAutoVerifyTarget, null, false);
   const verifyStep = failedPipeline.find((step) => step.key === "verify");
@@ -8601,6 +8601,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const rolesMod = bundleModule("src/domain/roles.ts");
   const barMod = bundleModule("src/ui/workspace-bar.tsx");
   const teamMod = bundleModule("src/ui/team-activity.tsx");
+  const buildModelMod = bundleModule("src/features/build/build-model.ts");
   const buildViewMod = bundleModule("src/features/build/build-view.tsx");
   const terminalMod = bundleModule("src/ui/terminal.tsx");
 
@@ -8665,6 +8666,8 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "WorkspaceBar renders pulsing Agents live beacon when managed work is active");
   assert.ok(liveBarHtml.includes('data-working="true"'),
     "WorkspaceBar marks Agents button data-working=true during live managed work");
+  assert.ok(liveBarHtml.includes('aria-label="Agents, working"'),
+    "WorkspaceBar announces live managed background work on the Agents button for assistive tech");
 
   const attentionBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
@@ -8673,6 +8676,8 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   }));
   assert.ok(attentionBarHtml.includes('class="workspace-crew-attention"'),
     "Attention indicator takes precedence when an agent needs input");
+  assert.ok(attentionBarHtml.includes('aria-label="Agents, needs attention"'),
+    "WorkspaceBar announces attention state on the Agents button");
   assert.equal(attentionBarHtml.includes("workspace-crew-live"), false,
     "Agents live pulse yields cleanly when attention indicator is shown");
 
@@ -8681,15 +8686,31 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     disconnected: true,
     buildStatus: "Building",
     buildStatusAttention: false,
+    buildStatusPulse: true,
   }));
   assert.equal(offlineBarHtml.includes('data-pulse="true"'), false,
     "Disconnected WorkspaceBar pauses both Agents and Build run pulses");
+  assert.equal(offlineBarHtml.includes('aria-label="Agents, working"'), false,
+    "Disconnected WorkspaceBar clears live working aria-label on Agents button");
+
+  const idleBuildBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
+    ...barProps,
+    agentsWorking: false,
+    buildStatus: "Building",
+    buildStatusAttention: false,
+    buildStatusPulse: false,
+  }));
+  assert.ok(idleBuildBarHtml.includes('class="workspace-run-pip"'),
+    "Idle Building header still shows its steady build indicator");
+  assert.equal(idleBuildBarHtml.includes('class="workspace-run-pip" data-pulse="true"'), false,
+    "Idle Building header stays motionless when no workers or server checks are active");
 
   const verifyBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
     agentsWorking: false,
     buildStatus: "Verifying",
     buildStatusAttention: false,
+    buildStatusPulse: true,
   }));
   assert.ok(verifyBarHtml.includes('class="workspace-run-pip" data-pulse="true"'),
     "Active verification pulses the top-bar Build run pip even with no active workers");
@@ -8701,9 +8722,43 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     agentsWorking: false,
     buildStatus: "Build needs attention",
     buildStatusAttention: true,
+    buildStatusPulse: true,
   }));
   assert.equal(buildAttentionBarHtml.includes('class="workspace-run-pip" data-pulse="true"'), false,
     "Attention Build run pip stays steady rather than pulsing green");
+
+  // 2b. buildBarStatus pulses only for server preparation, submitted-test checks,
+  //     running verification, or managed in-scope live workers (never idle or attached-only).
+  const openBuild = { change_id: "chg-1", request_revision: "rev-1", total_slices: 1, checked_slices: 0 };
+  const readyTarget = {
+    target: { id: "tgt-1", agreements: [{ change_id: "chg-1", request_revision: "rev-1" }] },
+    paused: false,
+    setup: { progress: { state: "ready" } },
+    unavailable_workers: [],
+    running_attached_workers: [],
+  };
+  const preparingTarget = { ...readyTarget, setup: { progress: { state: "preparing", step: "prepare_base" } } };
+  const startedBuild = {
+    state: "started",
+    target_progress: { target: readyTarget.target },
+    slices: [{ id: "orders", service_key: "orders", state: "active", conflict_paths: [] }],
+    test_writer: { tests: { state: "assigned" } },
+  };
+  const attachedBuilder = { ...assignedBuilder, active_change_id: "chg-1", service_key: "orders", terminal_managed: false };
+  const managedBuilder = { ...assignedBuilder, active_change_id: "chg-1", service_key: "orders", terminal_managed: true };
+  assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [])?.pulse, false,
+    "ready build with no active workers must not pulse top-bar pip");
+  assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [attachedBuilder])?.pulse, false,
+    "ready build with only an attached external builder must not pulse top-bar pip");
+  assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [managedBuilder])?.pulse, true,
+    "ready build with an active managed builder pulses top-bar pip");
+  assert.equal(buildModelMod.buildBarStatus(openBuild, preparingTarget, null, [])?.pulse, true,
+    "server-owned build preparation pulses top-bar pip");
+  assert.equal(
+    buildModelMod.buildBarStatus(openBuild, readyTarget, { ...startedBuild, test_writer: { tests: { state: "reported" } } }, [])?.pulse,
+    true,
+    "server-owned submitted-test check pulses top-bar pip",
+  );
 
   // 3. Channel heartbeat footer (BuildChannelActivity / LiveTeamCard) gates pulse on managed + online.
   const channelManagedHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildChannelActivity, {
@@ -8756,6 +8811,12 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   }));
   assert.ok(managedTermHtml.includes('class="highbay-role-dot" data-tone="working" data-pulse="true"'),
     "Managed working terminal header pulses role dot");
+  const settledTermHtml = renderToStaticMarkup(React.createElement(terminalMod.TerminalPane, {
+    ...termBase,
+    roleState: baseRole,
+  }));
+  assert.equal(settledTermHtml.includes('data-pulse="true"'), false,
+    "Settled working terminal header without live work evidence stays motionless");
   const attachedTermHtml = renderToStaticMarkup(React.createElement(terminalMod.TerminalPane, {
     ...termBase,
     roleState: attachedRole,
@@ -8770,7 +8831,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   assert.equal(disabledTermHtml.includes('data-pulse="true"'), false,
     "Disabled/offline terminal header pauses role dot pulse");
 
-  // 5. BuildView preparation steps gate pulse on !offline.
+  // 5. BuildView preparation steps and BuildWorkerInline gate pulse on !offline, !settled, and roleHasLiveWork.
   const prepBase = {
     heading: "Generating service contracts and code",
     preparationSteps: [{ key: "prepare_base", label: "Generate service contracts and code", status: "active" }],
@@ -8792,6 +8853,41 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     false,
     "Offline BuildView pauses preparation step animation",
   );
+  const settledWorkerHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
+    ...prepBase,
+    preparationSteps: [],
+    workChangeIDs: new Set(["chg-1"]),
+    services: [{
+      id: "orders",
+      title: "Orders",
+      detail: "Checked",
+      checked: true,
+      conflicts: [],
+      builder: managedBuilder,
+    }],
+    testerStatus: { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false },
+    testerRole: { ...managedBuilder, role: "test_writer", handle: "tester-1", service_key: undefined },
+    offline: false,
+  }));
+  assert.equal(settledWorkerHtml.includes('class="agent-work-dot"'), false,
+    "Checked service rows and accepted Tester cards never show a pulsing live working dot");
+  const activeWorkerHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
+    ...prepBase,
+    preparationSteps: [],
+    workChangeIDs: new Set(["chg-1"]),
+    services: [{
+      id: "orders",
+      title: "Orders",
+      detail: "Being built",
+      checked: false,
+      active: true,
+      conflicts: [],
+      builder: managedBuilder,
+    }],
+    offline: false,
+  }));
+  assert.ok(activeWorkerHtml.includes('class="agent-work-dot" data-pulse="true"'),
+    "Active unchecked managed service row pulses its worker dot");
 
   // 6. Embedded views.html <style> uses GPU-composited beacon keyframes with zero box-shadow keyframes
   //    and honors prefers-reduced-motion across all pulsing indicators.

@@ -527,7 +527,6 @@ func (c *ControlPlane) declineRevision(principal Principal, p *genhighbay.Declin
 	if err := c.cards.save(record); err != nil {
 		return storedChangeCard{}, err
 	}
-	c.markDesignSettled(record.card.ChangeID)
 	return record, nil
 }
 

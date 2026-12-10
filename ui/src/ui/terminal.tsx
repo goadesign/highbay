@@ -16,6 +16,7 @@ import {
   AgentRole,
   type ChangeTitle,
   describeRoleChip,
+  roleHasLiveWork,
 } from "../domain/roles";
 import { Button } from "./primitives";
 import { bytesToBase64 } from "../domain/attachments";
@@ -178,7 +179,7 @@ export function TerminalPane({
   const isReadOnly = hasTerminal && !isManaged;
   const needsInput = hasTerminal && isManaged && roleState?.state === "needs_you";
   const chip = describeRoleChip(roleState, role, changes);
-  const pulseWorking = !disabled && isManaged && chip.tone === "working";
+  const pulseWorking = !disabled && isManaged && roleState !== undefined && roleHasLiveWork(roleState);
 
   useEffect(() => {
     if (!hasTerminal) {
