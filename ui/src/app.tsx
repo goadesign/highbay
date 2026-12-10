@@ -8,7 +8,7 @@ import type { PausableBuild, SetAsideSelection } from "./features/build/build-vi
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import { Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
-import { activeCrewFaces, hasLiveManagedWork, roleNeedsRecovery } from "./domain/roles";
+import { activeCrewFaces, hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -22,7 +22,7 @@ import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
 import { WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./workspace-overlays";
 import {
-  addressForBuildTarget, agreementRowFor, browserLink, browserPause, clearProposalRevisionDrafts,
+  addressForBuildTarget, agreementRowFor, browserLink, browserPause, buildVerdictAddress, clearProposalRevisionDrafts,
   confirmationFor, followProposal, hasMissingAgreementTitle, hasUnsentProposalDraft, isTrialVerified,
   proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer,
   resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor, shouldShowStageYouCallout,
@@ -737,14 +737,8 @@ export function bootstrapViewsPage() {
     const buildBusy = disabled || buildPending || proposalPending;
     const buildAddress = target === undefined ? { kind: "build" } as const : addressForBuildTarget(target.agreements);
     const latestRun = targetProgress?.verification?.latest_attempt;
-    const waitingResult = waiting.find(({ request }) => request.type === "verdict" && request.value.target_id === target?.id)?.request;
-    const resultRunID = waitingResult?.type === "verdict"
-      ? waitingResult.value.run_id
-      : latestRun?.state !== "running" ? latestRun?.run_id : undefined;
     const openTrial = companion.state.liveTrial;
-    const buildVerdict: VerdictAddress | undefined =
-      openBuild !== undefined && resultRunID !== undefined
-        ? { kind: "verdict", id: openBuild.change_id, runID: resultRunID } : undefined;
+    const buildVerdict = buildVerdictAddress(openBuild, waiting);
     const heading = targetProgress === undefined || openBuild === undefined
       ? undefined : buildHeading(openBuild, targetProgress);
     const buildTitle = new Intl.ListFormat("en").format(included.map((item) => item.title));
@@ -761,8 +755,11 @@ export function bootstrapViewsPage() {
     const unansweredYouMatch = agents.unansweredForYouWithContext(team, waiting);
     const unansweredYouMessage = unansweredYouMatch?.message;
     const settledWorkers = showBuild ? settledBuildWorkerHandles(targetProgress, buildDetails, team.roles) : undefined;
-    const hasBlockedRole = !disconnected && team.roles.some((role) =>
-      !(role.state === "error" && settledWorkers?.has(role.handle)) && roleNeedsRecovery(role));
+    const agentsAttention = !disconnected && hasAgentAttentionWaiting(
+      waiting,
+      settledWorkers,
+      (messageID) => agents.isMessageReplied(team, messageID),
+    );
     const workMode = stageWorkCardMode({
       address, stage, openBuild, showBuild, waiting, readyProposals: workspace.ready_proposals, changeID: current ?? openBuild?.change_id,
     });
@@ -770,7 +767,7 @@ export function bootstrapViewsPage() {
       address, workMode, channelOpen: agents.state.open && agents.state.tab === "channel", match: unansweredYouMatch,
     });
     const baseTitle = subject !== undefined ? `${subject} · ${session.project_name} · Highbay` : `${session.project_name} · Highbay`;
-    document.title = document.hidden && (unansweredYouMessage !== undefined || hasBlockedRole)
+    document.title = document.hidden && agentsAttention
       ? `(1) ${baseTitle}`
       : baseTitle;
 
@@ -787,8 +784,8 @@ export function bootstrapViewsPage() {
             showBuild, openBuild, waiting: workspace.waiting, verdict, buildAddress, buildVerdict,
             selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_proposals, current),
           })}
-          showAgents={projectHasChanges || hasActiveAgent || agents.state.open || unansweredYouMessage !== undefined || hasBlockedRole}
-          agentsAttention={unansweredYouMessage !== undefined || hasBlockedRole}
+          showAgents={projectHasChanges || hasActiveAgent || agents.state.open || agentsAttention || unansweredYouMessage !== undefined}
+          agentsAttention={agentsAttention}
           agentsWorking={!disconnected && hasLiveManagedWork(team.roles)}
           activeFaces={activeCrewFaces(team.roles)}
           buildStatus={barBuild?.label}

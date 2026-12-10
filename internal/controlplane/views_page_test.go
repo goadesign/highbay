@@ -453,20 +453,22 @@ transcript = page.$(".workspace-transcript");
 measureTranscript(transcript);
 expect(transcript.scrollTop === 160 && messages()[0].textContent.includes("201"), "reopening the dock lost the reader's place");
 expect(page.$(".channel-jump button"), "the channel did not offer a way back to the latest message");
+expect(!page.$('button[aria-label="Agent terminals"]'), "Project channel must not duplicate the Terminals dock tab");
 const conversationReads = () => page.sent("GET", "/team/conversation").length;
 const originalReadCount = conversationReads();
 await control(origin, "act", { key: "role-started" });
-const terminals = await until(() => page.$('button[aria-label="Agent terminals"]'), "the terminal menu did not become available");
-terminals.focus();
-terminals.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
-const terminalItem = (name) => page.$$('[role="menuitem"]').find((item) => item.textContent.trim() === name);
-const skepticTerminal = await until(() => terminalItem("Skeptic"), "the updated Skeptic did not appear in the terminal menu");
-expect(terminalItem("Builder · Billing"), "the terminal menu did not show the Builder's current service");
-skepticTerminal.focus();
-skepticTerminal.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-await until(() => !page.$('[role="menuitem"]') && page.win.document.activeElement === terminals,
-  "the terminal menu did not close and return focus");
-expect(page.$("#highbay-agents"), "closing the terminal menu closed the Agents dock");
+const dockTab = (name) => page.$$("#highbay-agents [role=tab]").find((item) => item.textContent === name);
+dockTab("Terminals").focus();
+await until(() => dockTab("Terminals").getAttribute("aria-selected") === "true", "the Terminals tab did not open");
+const rosterItem = (name) => page.$$(".terminal-roster button").find((item) => item.textContent.trim() === name);
+await until(() => rosterItem("Skeptic"), "the updated Skeptic did not appear in the Terminals tab");
+expect(rosterItem("Builder · Billing"), "the Terminals tab did not show the Builder's current service");
+const overviewReads = page.sent("GET", "/workspace/overview").length;
+dockTab("Project channel").focus();
+await until(() => dockTab("Project channel").getAttribute("aria-selected") === "true" &&
+  page.sent("GET", "/workspace/overview").length > overviewReads &&
+  page.sent("GET", "/workspace/overview").at(-1)?.status === 200,
+  "Project channel tab did not reopen and settle its refresh");
 expect(conversationReads() === originalReadCount, "the unrelated workspace change reread the conversation");
 await control(origin, "act", { key: "new-message" });
 await until(() => page.$(".channel-jump button")?.textContent === "Jump to latest · 1 new",
@@ -984,6 +986,10 @@ const callout = await until(() => page.$(".agent-you-callout"), "the @You stage 
 expect(callout.textContent.includes("Skeptic") && callout.textContent.includes("asked you a question") &&
   callout.textContent.includes("Option A: always require on-call approval."),
   "the @You callout did not render the Skeptic's full Markdown question");
+expect(!callout.querySelector(".agent-you-body")?.textContent.includes("@You"),
+  "the @You callout leaked a leading @You prefix in its prose");
+expect(!page.$$(".agent-you-callout button").some((btn) => btn.textContent.trim() === "Reply" || btn.textContent.trim() === "Got it"),
+  "direct-question callout with inline reply must not show redundant Reply or ambiguous Got it buttons");
 expect(page.$("#highbay-agents-toggle")?.dataset.attention === "true",
   "the Agents bar button did not show its attention indicator");
 
@@ -1030,8 +1036,8 @@ expect(flowNote.body.to === "guide" && flowNote.body.text.includes("Also log the
 page.$("#highbay-agents-toggle").click();
 const composer = await until(() => page.$(".workspace-channel textarea"),
   "opening Agents did not open Project channel");
-expect(page.text(".channel-recipient-select").includes("Architect by default"),
-  "fresh Project channel composer did not start on Architect by default");
+expect(page.text(".channel-recipient-select").includes("To: Architect · Project channel"),
+  "fresh Project channel composer did not start on To: Architect · Project channel");
 page.type(composer, "@Skeptic double-check the error rate");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const freshReq = await until(() => page.sent("POST", "/team/messages")[1], "fresh composer manual @Skeptic message did not send");
@@ -1041,49 +1047,41 @@ expect(freshReq.body.to === "team" && freshReq.body.reply_to === undefined &&
 await until(() => composer.value === "", "fresh composer did not clear after send");
 
 // 2. Replying to a departed Builder's retained channel post sends to:"team" + reply_to:1
-//    (never to:"builder" without service_key, which the server rejects when multiple Builders exist).
+//    and @mention autocomplete inserts @Architect cleanly.
 const departedReply = await until(() => page.$('#channel-message-msg-0 button[aria-label="Reply to Builder"]'),
   "departed Builder channel message did not expose Reply");
 departedReply.click();
 await until(() => page.text(".channel-reply-draft").includes("Replying to Builder"),
   "clicking Reply on departed Builder did not show reply banner");
-expect(page.text(".channel-recipient-select").includes("Architect by default"),
-  "channel reply to departed Builder must keep Architect by default rather than an invalid builder target");
-page.type(composer, "Following up on that migration.");
+expect(page.text(".channel-recipient-select").includes("To: Architect · Project channel"),
+  "channel reply to departed Builder must keep To: Architect · Project channel rather than an invalid builder target");
+page.type(composer, "Following up @ar");
+composer.selectionStart = composer.value.length;
+composer.selectionEnd = composer.value.length;
+composer.dispatchEvent(new page.win.Event("select", { bubbles: true }));
+const listbox = await until(() => page.$(".channel-mention-menu"), "typing @ar did not open the @mention autocomplete menu");
+expect(listbox.textContent.includes("@Architect"), "autocomplete did not match @Architect");
+composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+await until(() => composer.value === "Following up @Architect ", "pressing Enter did not insert @Architect");
+page.type(composer, "Following up @Architect on that migration.");
 composer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
 const departedReq = await until(() => page.sent("POST", "/team/messages")[2], "departed Builder reply did not send");
-expect(departedReq.body.to === "team" && departedReq.body.reply_to === 1 && departedReq.body.service_key === undefined,
+expect(departedReq.body.to === "team" && departedReq.body.reply_to === 1 && departedReq.body.service_key === undefined &&
+  departedReq.body.text.includes("@Architect"),
   "channel reply to departed Builder must send to:team + reply_to without service_key");
 await until(() => composer.value === "", "composer did not clear after departed Builder reply");
 
-// 3. Close dock, then Reply from @You callout opens Project channel with to:"team", reply_to:3,
-//    @mention autocomplete, and Cmd+Enter send.
+// 3. Close dock, then answer the @You callout directly via its inline reply input
+//    (sending to:"team" + reply_to:3 without opening the dock).
 page.$("#highbay-agents-toggle").click();
-const calloutReply = await until(() => page.$$(".agent-you-callout button").find((btn) => btn.textContent.trim() === "Reply"),
-  "@You callout did not reappear after closing Agents dock");
-calloutReply.click();
-const replyComposer = await until(() => page.$(".workspace-channel textarea"),
-  "clicking Reply on @You callout did not reopen Project channel");
-await until(() => page.text(".channel-reply-draft").includes("Replying to Skeptic"),
-  "clicking Reply on @You callout did not set reply banner for Skeptic");
-expect(page.text(".channel-recipient-select").includes("Architect by default"),
-  "@You channel reply must send through Architect by default so the server resolves reply_to");
-
-page.type(replyComposer, "Good catch @ar");
-replyComposer.selectionStart = replyComposer.value.length;
-replyComposer.selectionEnd = replyComposer.value.length;
-replyComposer.dispatchEvent(new page.win.Event("select", { bubbles: true }));
-const listbox = await until(() => page.$(".channel-mention-menu"), "typing @ar did not open the @mention autocomplete menu");
-expect(listbox.textContent.includes("@Architect"), "autocomplete did not match @Architect");
-replyComposer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-await until(() => replyComposer.value === "Good catch @Architect ", "pressing Enter did not insert @Architect");
-
-page.type(replyComposer, "Good catch @Architect — always require responder approval.");
-replyComposer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
-const replyReq = await until(() => page.sent("POST", "/team/messages")[3], "Cmd+Enter did not submit the @You channel reply");
+const inlineReply = await until(() => page.$(".agent-you-callout textarea"),
+  "@You callout inline reply did not reappear after closing Agents dock");
+page.type(inlineReply, "Always require responder approval.");
+inlineReply.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+const replyReq = await until(() => page.sent("POST", "/team/messages")[3], "Enter did not submit the @You inline reply");
 expect(replyReq.body.to === "team" && replyReq.body.reply_to === 3 &&
-  replyReq.body.text.includes("@Architect"),
-  "@You channel reply did not preserve to:team, reply_to=3, and @Architect mention");
+  replyReq.body.text === "Always require responder approval.",
+  "@You inline reply did not preserve to:team and reply_to=3");
 page.close();
 `)
 }

@@ -35,6 +35,8 @@ export interface ChannelReadingPosition {
   seenID?: string;
   scrollTop: number;
   following: boolean;
+  hasOffscreenLatest?: boolean;
+  followSeq?: number;
 }
 
 export interface AgentsControllerHost {
@@ -49,7 +51,9 @@ export interface AgentsControllerHost {
 const emptyChannelDraft: ChannelDraft = { words: "", recipient: { to: "team" }, replyTo: undefined };
 
 export function createAgentsController(host: AgentsControllerHost) {
-  const channelReading: ChannelReadingPosition = { firstVisibleID: null, following: true, scrollTop: 0 };
+  const channelReading: ChannelReadingPosition = {
+    firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false,
+  };
   let restartErrorRole: ConfigurableAgentRole | null = null;
   let restartErrorServiceKey: string | undefined;
   const state = {
@@ -110,7 +114,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   function resetSession() {
     state.conversation = null;
     state.acceptedMessages = [];
-    state.channelReading = { firstVisibleID: null, following: true, scrollTop: 0 };
+    state.channelReading = { firstVisibleID: null, following: true, scrollTop: 0, hasOffscreenLatest: false };
     state.readConversationVersion = undefined;
     state.channelReadError = null;
     state.restartingHandle = null;
@@ -160,6 +164,28 @@ export function createAgentsController(host: AgentsControllerHost) {
     });
   }
 
+  function resetChannelReadingToLatest(seenID: string) {
+    state.channelReading = {
+      firstVisibleID: null,
+      seenID,
+      scrollTop: state.channelReading.scrollTop,
+      following: true,
+      hasOffscreenLatest: false,
+      followSeq: (state.channelReading.followSeq ?? 0) + 1,
+    };
+  }
+
+  function hasAcceptedReply(message: TeamMessage): boolean {
+    return state.acceptedMessages.some((item) =>
+      item.target === message.target && item.sender_role === "you" && item.reply_to === message.seq);
+  }
+
+  function isMessageReplied(team: TeamSnapshot, messageID: string): boolean {
+    const messages = mergedMessages(team);
+    const message = messages.find((item) => item.id === messageID);
+    return message !== undefined && hasAcceptedReply(message);
+  }
+
   function unansweredForYouWithContext(
     team: TeamSnapshot, waiting: readonly WorkspaceAttention[],
   ): UnansweredMessageContext | undefined {
@@ -167,8 +193,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     for (const { request } of waiting) {
       if (request.type !== "agent" || request.value.kind !== "message") continue;
       const message = messages.find((item) => item.id === request.value.message_id);
-      if (message === undefined || state.acceptedMessages.some((item) =>
-        item.target === message.target && item.sender_role === "you" && item.reply_to === message.seq)) continue;
+      if (message === undefined || hasAcceptedReply(message)) continue;
       const quotedParent = messages.find((item) => item.target === message.target &&
         item.seq === message.reply_to && item.sender_role === "you");
       return { message, quotedParent, needsAcknowledgement: true };
@@ -294,6 +319,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       });
       if (result.ok) {
         rememberAcceptedMessage(result.result);
+        resetChannelReadingToLatest(result.result.id);
         state.dismissedYouID = message.id;
         saveStoredValue(dismissedYouMessageKey, message.id);
         void host.refresh();
@@ -487,6 +513,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       });
       if (result.ok) {
         rememberAcceptedMessage(result.result);
+        resetChannelReadingToLatest(result.result.id);
         // Sending clears the submitted content even if the person chose a new reply.
         const remainingFiles = state.channelFiles.filter((file) => !files.includes(file));
         if (state.channelDraft === draft) discardDrafts();
@@ -616,6 +643,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     rememberChannelReading,
     discardDrafts,
     hasUnsavedDraft,
+    isMessageReplied,
     unansweredForYouWithContext,
     deliveryTracker,
     dismissYouMessage,

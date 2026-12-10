@@ -8,6 +8,7 @@ import {
   replyRecipientForMessage,
   rewriteTeamMentions,
   splitProseMentions,
+  stripLeadingYouMention,
 } from "../domain/conversation";
 import {
   ROLE_TITLES, SENDER_INITIALS, canRestartErroredRole, formatMessageSender, formatRelativeTime, formatSenderName,
@@ -234,7 +235,9 @@ export function AgentMessageCallout({
   const name = formatMessageSender(message);
   const canReply = replyRecipientForMessage(message, roles) !== undefined;
   const content = channelMessageContent(message.text);
-  const prose = rewriteTeamMentions(content.prose, message.mentions, serviceTitles, singleServiceKey);
+  const prose = stripLeadingYouMention(
+    rewriteTeamMentions(content.prose, message.mentions, serviceTitles, singleServiceKey),
+  );
   const parentProse = quotedParent === undefined
     ? ""
     : rewriteTeamMentions(
@@ -246,7 +249,12 @@ export function AgentMessageCallout({
   const when = formatRelativeTime(message.sent_at_ms);
   const asksQuestion = prose.includes("?");
   const isDirectReply = quotedParent !== undefined;
-  const canSendInline = canReply && onQuickReply !== undefined && !sendingReply && replyDraft.trim() !== "";
+  const hasInlineReply = canReply && onQuickReply !== undefined;
+  const showHeaderReply = canReply && !hasInlineReply;
+  const showOpenChannel = !canReply;
+  const showAcknowledge = !asksQuestion || !canReply;
+  const showHeaderActions = showOpenChannel || showHeaderReply || showAcknowledge;
+  const canSendInline = hasInlineReply && !sendingReply && replyDraft.trim() !== "";
 
   async function submitInlineReply() {
     if (!canSendInline || onQuickReply === undefined) return;
@@ -273,30 +281,31 @@ export function AgentMessageCallout({
           <span>{isDirectReply ? "replied to your message" : asksQuestion ? "asked you a question" : "messaged you"}</span>
           {when === "" ? null : <time className="agent-you-when">{when}</time>}
         </div>
-        <div className="agent-you-actions">
-          {!canReply ? (
-            <Button
-              variant="secondary"
-              onClick={() => {
-                if (sender !== undefined && onFocusAgent !== undefined) onFocusAgent(sender, message.id);
-                else if (onOpenChannel !== undefined) onOpenChannel();
-                else onReply(message);
-              }}
-            >
-              Open Project channel
-            </Button>
-          ) : (
-            <Button
-              variant={onQuickReply === undefined ? "primary" : "secondary"}
-              onClick={() => onReply(message)}
-            >
-              Reply
-            </Button>
-          )}
-          <Button variant="ghost" disabled={sendingReply || replyDraft.trim() !== ""} onClick={() => onDismiss(message.id)} aria-label="Acknowledge message">
-            Got it
-          </Button>
-        </div>
+        {showHeaderActions ? (
+          <div className="agent-you-actions">
+            {showOpenChannel ? (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  if (sender !== undefined && onFocusAgent !== undefined) onFocusAgent(sender, message.id);
+                  else if (onOpenChannel !== undefined) onOpenChannel();
+                  else onReply(message);
+                }}
+              >
+                Open Project channel
+              </Button>
+            ) : showHeaderReply ? (
+              <Button variant="primary" onClick={() => onReply(message)}>
+                Reply
+              </Button>
+            ) : null}
+            {showAcknowledge ? (
+              <Button variant="ghost" disabled={sendingReply || replyDraft.trim() !== ""} onClick={() => onDismiss(message.id)} aria-label="Acknowledge message">
+                Got it
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       {parentProse === "" ? null : (
         <p className="agent-you-quote">

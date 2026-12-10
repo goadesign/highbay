@@ -245,16 +245,28 @@
 
 /* Unanswered @You Stage Callout */
 .agent-you-callout {
+  position: relative;
+  overflow: clip;
   grid-column: 1 / -1;
   width: 100%;
   margin: 0;
-  padding: var(--s2) var(--s3);
+  padding: var(--s2) var(--s3) var(--s2) calc(var(--s3) + 3px);
   border: 1px solid var(--accent-border);
   border-radius: var(--r-lg);
   background: var(--surface);
-  box-shadow: var(--shadow), inset 3px 0 0 var(--accent);
+  box-shadow: var(--shadow);
   display: grid;
   gap: var(--s1);
+}
+
+.agent-you-callout::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 3px;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 main:where([data-layout="split"], [data-layout="project"]) > .agent-you-callout {

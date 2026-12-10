@@ -350,9 +350,13 @@ summary:focus-visible {
   block-size: 348px;
   min-block-size: 180px;
   max-block-size: 75dvh;
-  border-block-start: 1px solid var(--border);
+  border-block-start: 1px solid var(--border-strong);
   background: var(--surface);
   box-shadow: var(--shadow-dock);
+}
+
+.ui-dock[data-tab="channel"]:not([data-expanded="true"]) {
+  block-size: min(504px, 58dvh);
 }
 
 .ui-dock[data-tab="models"]:not([data-expanded="true"]) {
@@ -389,7 +393,7 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   gap: var(--s1);
-  min-block-size: 46px;
+  min-block-size: 42px;
   padding: 6px var(--s6) 0;
   border-block-end: 1px solid var(--border);
 }
@@ -405,8 +409,8 @@ summary:focus-visible {
 .ui-dock-tab,
 .ui-dock-window {
   border: 0;
-  padding: 6px 10px 8px;
-  min-height: 38px;
+  padding: 4px 10px 6px;
+  min-height: 34px;
   background: transparent;
   color: var(--muted);
   cursor: pointer;
@@ -452,6 +456,10 @@ summary:focus-visible {
   padding: var(--s3) var(--s6) var(--s4);
 }
 
+.ui-dock[data-tab="channel"] .ui-dock-content {
+  padding-block: var(--s1) var(--s3);
+}
+
 .ui-dock[data-tab="terminals"] .ui-dock-content {
   padding: var(--s2) var(--s4);
 }
@@ -461,7 +469,9 @@ summary:focus-visible {
 }
 
 @media (max-width: 640px) {
-  .ui-dock { block-size: min(72dvh, 520px); }
+  .ui-dock,
+  .ui-dock[data-tab="channel"]:not([data-expanded="true"]),
+  .ui-dock[data-tab="models"]:not([data-expanded="true"]) { block-size: min(72dvh, 520px); }
 }
 
 @media (max-width: 520px) {

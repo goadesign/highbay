@@ -330,6 +330,22 @@ export function verdictAt(
   return match?.request.type === "verdict" ? match.request.value : undefined;
 }
 
+// buildVerdictAddress opens the passing result that Needs you can approve.
+// When there is no approval to act on, it opens the newest completed attempt.
+export function buildVerdictAddress(
+  openBuild: WorkspaceOverview["open_build"],
+  waiting: WorkspaceOverview["waiting"],
+): VerdictAddress | undefined {
+  if (openBuild?.target_progress === undefined) return undefined;
+  const progress = openBuild.target_progress;
+  const pending = waiting.find(({ request }) =>
+    request.type === "verdict" && request.value.target_id === progress.target.id)?.request;
+  const latest = progress.verification?.latest_attempt;
+  const runID = pending?.type === "verdict" ? pending.value.run_id
+    : latest?.state !== "running" ? latest?.run_id : undefined;
+  return runID === undefined ? undefined : { kind: "verdict", id: openBuild.change_id, runID };
+}
+
 // addressForBuildTarget keeps single-agreement builds on their canonical ?change=<id> URL.
 export function addressForBuildTarget(agreements: readonly BuildAgreement[]): WorkspaceAddress {
   return agreements.length === 1 ? { kind: "change", id: agreements[0].change_id } : { kind: "build" };
