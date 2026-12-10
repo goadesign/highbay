@@ -45,16 +45,16 @@ var ProgressStep = Type("ProgressStep", func() {
 	Required("title", "status")
 })
 
-// TeamRoleProgress holds the latest live progress checklist an agent reported
-// via report_progress. Highbay keeps it in memory and clears it automatically
-// once the agent finishes its turn or its build ends.
+// TeamRoleProgress holds the last checklist an agent reported for its current
+// work. Highbay keeps a Builder or Tester checklist between turns on the same
+// assignment.
 var TeamRoleProgress = Type("TeamRoleProgress", func() {
-	Description("Latest live work checklist reported by an active project agent for display in the browser workspace. Cleared automatically once the role goes idle or its build ends.")
+	Description("Last work checklist reported by a project agent for the browser workspace. A Builder or Tester keeps the checklist between turns until the assignment finishes or changes.")
 	Attribute("change_id", String, "Optional saved change identifier this work belongs to.", func() { MinLength(1) })
 	Attribute("stage", String, "Current high-level work phase.", func() {
 		Enum("discovering", "designing", "reviewing", "building", "testing", "verifying", "fixing")
 	})
-	Attribute("headline", String, "One plain-English sentence describing what the agent is doing right now.", func() {
+	Attribute("headline", String, "One plain-English sentence describing the work in the reported checklist.", func() {
 		MinLength(1)
 		MaxLength(120)
 		Pattern(nonBlank)
@@ -64,7 +64,7 @@ var TeamRoleProgress = Type("TeamRoleProgress", func() {
 		MaxLength(120)
 		Pattern(nonBlank)
 	})
-	Attribute("steps", ArrayOf(ProgressStep), "Ordered live checklist of up to eight steps for the current turn.", func() {
+	Attribute("steps", ArrayOf(ProgressStep), "Ordered checklist of up to eight steps for the reported work.", func() {
 		MaxLength(8)
 	})
 	Attribute("updated_at", String, "UTC timestamp recorded by Highbay when this progress update was accepted.", func() {
@@ -113,7 +113,7 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	Attribute("channel_read_seq", Int, "Highest project-channel message sequence number Chorus reports this role has read, when known.", func() {
 		Minimum(0)
 	})
-	Attribute("progress", TeamRoleProgress, "Latest live checklist reported by this role via report_progress while active; omitted once idle or cleared.")
+	Attribute("progress", TeamRoleProgress, "Last checklist for this role's current work. A Builder or Tester can wait between turns with a checklist. The state field still describes the terminal's current activity.")
 	Required("role", "handle", "has_terminal", "terminal_managed", "state", "attention", "assignment")
 })
 
@@ -549,8 +549,8 @@ func teamMethods() {
 		})
 	})
 	Method("report_progress", func() {
-		Description("Publish the calling agent's current plain-English work headline and ordered checklist for the browser workspace. Highbay derives the calling role and handle from authentication, validates or derives change_id from the caller's real work, stores the update ephemerally in memory, and clears it automatically once the role goes idle or its build ends.")
-		Tool("report_progress", "Publish your current work headline and ordered checklist (up to 8 steps) so the user sees live progress on the Highbay page without opening your terminal. Send the full updated checklist each time a step starts or finishes. Use detail or next_step when waiting on another check or dependency. Highbay derives your role from authentication and clears the checklist automatically when your turn finishes.")
+		Description("Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication and binds a Builder or Tester checklist to the current assignment. Reports stay in memory.")
+		Tool("report_progress", "Publish a headline and ordered checklist of up to eight steps so the person can follow your work in Highbay. Send the full checklist each time a step starts or finishes. Use detail or next_step when waiting for a check or dependency. A Builder or Tester keeps the last checklist between turns on the same assignment.")
 		Payload(func() {
 			Attribute("change_id", String, "Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).", func() { MinLength(1) })
 			Attribute("stage", String, "Current high-level work phase.", func() {

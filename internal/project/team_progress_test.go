@@ -1,8 +1,6 @@
 // These tests own the live role progress checklist and Chorus channel read
-// sequence projection on ReadTeam: active working roles expose their reported
-// checklist, non-working states (waiting, needs_you, ended) clear/hide it so
-// stale progress never contradicts a blocker, parallel Builder slots stay
-// isolated by handle, and ChannelReadSeq mirrors Chorus Channel.Positions.
+// sequence projection on ReadTeam. Worker checklists follow their assignments,
+// parallel slots stay isolated, and ChannelReadSeq mirrors Chorus positions.
 package project
 
 import (
@@ -18,8 +16,7 @@ import (
 )
 
 // TestTeamObservationProgressLifetime verifies that agent-reported progress
-// appears only while the role is working, hides/clears on needs_you, waiting,
-// ended, or build completion, and isolates parallel Builder handles.
+// hides when the design role is blocked or the Builder's work is settled.
 func TestTeamObservationProgressLifetime(t *testing.T) {
 	t.Parallel()
 	now := time.Now().UTC()
@@ -27,6 +24,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 	builder1 := teamRole{Role: "builder", Handle: "builder-1-abc", ServiceKey: "orders"}
 	builder2 := teamRole{Role: "builder", Handle: "builder-2-abc", ServiceKey: "billing"}
 	build1 := controlplane.BuildIdentity{ChangeID: "chg-1", StartedAt: now.Add(-time.Minute)}
+	orders := controlplane.BuildWork{BuildIdentity: build1, ServiceKey: "orders"}
 
 	obs := &teamObservation{
 		terminalsKnown: true,
@@ -61,6 +59,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 			BuildIdentity: &build1,
 			WorkerHasWork: map[string]bool{"builder-1-abc": true, "builder-2-abc": true},
 			WorkerSlices:  map[string]string{"builder-1-abc": "orders", "builder-2-abc": "billing"},
+			WorkerTasks:   map[string]controlplane.BuildWork{builder1.Handle: orders},
 		},
 	}
 
@@ -80,7 +79,7 @@ func TestTeamObservationProgressLifetime(t *testing.T) {
 		Headline:  "Implementing orders service handlers",
 		UpdatedAt: now.Format(time.RFC3339),
 		Steps:     []*genhighbay.ProgressStep{{Title: "Write handlers", Status: "in_progress"}},
-	}, &build1)
+	}, &orders)
 
 	gotGuide := obs.roleState(now, guideRole, "/bin/zsh")
 	require.NotNil(t, gotGuide.Progress)
@@ -203,34 +202,55 @@ func TestProgressScopeStaysFixedAcrossActiveChangeSwitch(t *testing.T) {
 	assert.Nil(t, got.Progress.ChangeID, "omitted progress change_id must stay Project-only and never re-bind to a later ActiveChangeID")
 }
 
-// TestIdleBuilderKeepsSiblingProgress checks that an idle or restarted
-// managed Builder clears only its own scoped progress.
-func TestIdleBuilderKeepsSiblingProgress(t *testing.T) {
+// TestBuilderProgressFollowsAssignment keeps each checklist between turns and
+// retires it when its Builder moves to a new service or restarts.
+func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	var observed teamObservation
 	now := time.Now()
 	sibling := teamRole{Role: "builder", Handle: "builder-first"}
 	idle := teamRole{Role: "builder", Handle: "builder-second"}
+	build := controlplane.BuildIdentity{ChangeID: "change", StartedAt: now}
+	orders := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "orders"}
+	billing := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "billing"}
+	tasks := controlplane.TeamAssignments{BuildIdentity: &build, WorkerTasks: map[string]controlplane.BuildWork{
+		sibling.Handle: orders, idle.Handle: billing,
+	}}
+	observed.assignmentsRead(tasks, true)
 	observed.applyTerminals(hc.Snapshot{Terminals: []hc.Terminal{
 		{Address: "t1", State: hc.StateLive, Reported: true, Status: &hc.Status{State: "working"},
 			Labels: map[string]string{labelRole: sibling.Role, "chorus.handle": sibling.Handle}},
 		{Address: "t2", State: hc.StateLive, Reported: true, Status: &hc.Status{State: "working"},
 			Labels: map[string]string{labelRole: idle.Role, "chorus.handle": idle.Handle}},
 	}}, "project")
-	fallback := &genhighbay.TeamRoleProgress{Stage: "building", Headline: "Implementing orders", UpdatedAt: now.Format(time.RFC3339)}
-	observed.recordRoleProgress("builder", "", fallback, nil)
-	observed.recordRoleProgress(idle.Role, idle.Handle,
-		&genhighbay.TeamRoleProgress{Stage: "building", Headline: "Implementing billing", UpdatedAt: now.Format(time.RFC3339)}, nil)
+	orderProgress := &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Implementing orders", UpdatedAt: now.Format(time.RFC3339), ChangeID: &build.ChangeID,
+	}
+	billingProgress := &genhighbay.TeamRoleProgress{
+		Stage: "building", Headline: "Implementing billing", UpdatedAt: now.Format(time.RFC3339), ChangeID: &build.ChangeID,
+	}
+	observed.recordRoleProgress(sibling.Role, sibling.Handle, orderProgress, &orders)
+	observed.recordRoleProgress(idle.Role, idle.Handle, billingProgress, &billing)
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
 		Status: &hc.Status{State: "idle"}, Reported: true,
 	}}, "project")
-	assert.Nil(t, observed.roleState(now, idle, "").Progress)
-	assert.Equal(t, fallback, observed.roleState(now, sibling, "").Progress)
+	role := observed.roleState(now, idle, "")
+	assert.Equal(t, "waiting", role.State)
+	assert.Equal(t, billingProgress, role.Progress)
+	assert.Equal(t, orderProgress, observed.roleState(now, sibling, "").Progress)
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
 		Status: &hc.Status{State: "working"}, Reported: true,
 	}}, "project")
-	assert.Equal(t, fallback, observed.roleState(now, idle, "").Progress, "the idle worker's old checklist does not return")
+	assert.Equal(t, billingProgress, observed.roleState(now, idle, "").Progress)
+
+	tasks.WorkerTasks = map[string]controlplane.BuildWork{
+		sibling.Handle: orders, idle.Handle: {BuildIdentity: build, ServiceKey: "notices"},
+	}
+	observed.assignmentsRead(tasks, true)
+	assert.Nil(t, observed.roleState(now, idle, "").Progress, "the new slice must not show the previous slice's checklist")
+	observed.recordRoleProgress(idle.Role, idle.Handle, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
 	observed.clearWorkerActivity(idle)
-	assert.Equal(t, fallback, observed.roleState(now, sibling, "").Progress)
+	assert.Nil(t, observed.roleState(now, idle, "").Progress)
+	assert.Equal(t, orderProgress, observed.roleState(now, sibling, "").Progress)
 }
 
 // TestReadWorkspaceTeamReportsPendingActivityState verifies that

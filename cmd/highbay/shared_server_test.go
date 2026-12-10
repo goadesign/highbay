@@ -468,7 +468,7 @@ func TestSharedServerSignalExitAndDetachedVerificationSurvival(t *testing.T) {
 	targetID := strings.Repeat("d", 32)
 	reqRevision := strings.Repeat("a", 64)
 	acceptedAt := time.Now().UTC()
-	supPID, err := verifyrun.Start(runsDir, verifyrun.Request{
+	supervisor, err := verifyrun.Start(runsDir, verifyrun.Request{
 		RunID:      runID,
 		ChangeID:   "vip-refunds",
 		Owner:      defaultPrincipal,
@@ -506,7 +506,7 @@ func TestSharedServerSignalExitAndDetachedVerificationSurvival(t *testing.T) {
 	_, ok := running.State.AsRunning()
 	assert.True(t, ok)
 	first.stop()
-	require.NoError(t, syscall.Kill(supPID, 0), "detached supervisor must survive shared server exit")
+	require.NoError(t, syscall.Kill(supervisor.PID, 0), "detached supervisor must survive shared server exit")
 	require.NoError(t, os.WriteFile(releaseFile, []byte("done"), 0o600))
 	require.Eventually(t, func() bool {
 		_, state, err := verifyrun.Read(runsDir, runID)

@@ -42,17 +42,19 @@ func (a *assignmentSource) set(assignments controlplane.TeamAssignments, err err
 
 // supervise runs the supervisor until the test ends and checks that it then
 // returns nil. It must be called inside a synctest bubble.
-func supervise(t *testing.T, server *Server, source *assignmentSource) {
+func supervise(t *testing.T, server *Server, source *assignmentSource) chan struct{} {
 	t.Helper()
 	server.BindAssignments(source.read)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
-	go func() { done <- server.Supervise(ctx, source.read) }()
+	changed := make(chan struct{}, 1)
+	go func() { done <- server.Supervise(ctx, source.read, changed) }()
 	t.Cleanup(func() {
 		cancel()
 		assert.NoError(t, <-done)
 	})
 	synctest.Wait()
+	return changed
 }
 
 // roleOf reads the team and returns one role's state.
@@ -162,7 +164,7 @@ func TestSuperviseNotifiesUnreadAssignments(t *testing.T) {
 			}
 		}
 		source := &assignmentSource{assignments: owed("g1")}
-		supervise(t, server, source)
+		changed := supervise(t, server, source)
 		assert.Equal(t, "unread", roleOf(t, server, "builder").Assignment)
 		time.Sleep(2 * teamAssignmentInterval)
 		synctest.Wait()
@@ -184,6 +186,14 @@ func TestSuperviseNotifiesUnreadAssignments(t *testing.T) {
 		time.Sleep(2 * teamAssignmentInterval)
 		synctest.Wait()
 		assert.Len(t, fakes.chorus.posted(), 1, "one notice per assignment generation")
+
+		// An assignment read can commit while both external feeds are quiet.
+		read := owed("g1")
+		read.Unread = nil
+		source.set(read, nil)
+		signalChange(changed)
+		synctest.Wait()
+		assert.Equal(t, "nothing_owed", roleOf(t, server, "builder").Assignment)
 
 		fakes.chorus.fail(errors.New("connection refused"))
 		source.set(owed("g2"), nil)
@@ -346,7 +356,9 @@ func TestSuperviseEndsWithTheServer(t *testing.T) {
 		server, err := NewServer(state, func() {}, dependencies)
 		require.NoError(t, err)
 		done := make(chan error, 1)
-		go func() { done <- server.Supervise(t.Context(), (&assignmentSource{}).read) }()
+		go func() {
+			done <- server.Supervise(t.Context(), (&assignmentSource{}).read, make(chan struct{}, 1))
+		}()
 		synctest.Wait()
 		stop()
 		assert.NoError(t, <-done)

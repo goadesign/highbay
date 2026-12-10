@@ -32,7 +32,9 @@ func (s *Server) StartAgents(ctx context.Context, requested map[string]*genhighb
 func (s *Server) StartBuildWorkers(ctx context.Context, targetID genhighbay.BuildTargetID) error {
 	_, err := s.startAgents(ctx, nil, targetID)
 	if err == nil {
+		s.team.Lock()
 		signalChange(s.team.wakeAssignments)
+		s.team.Unlock()
 	}
 	return err
 }

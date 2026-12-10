@@ -167,9 +167,8 @@ func saveReport(plan verify.Plan, passed bool) (verify.Report, error) {
 	return report, os.WriteFile(filepath.Join(plan.ReportDir, report.Digest+".json"), b, 0o600)
 }
 
-// start accepts a run in fake mode and returns its root, ID and supervisor
-// PID.
-func start(t *testing.T, mode string) (string, string, int) {
+// start accepts a run in fake mode and returns its root, ID and supervisor.
+func start(t *testing.T, mode string) (string, string, Supervisor) {
 	t.Helper()
 	t.Setenv(fakeModeEnv, mode)
 	root, reports := t.TempDir(), t.TempDir()
@@ -180,7 +179,7 @@ func start(t *testing.T, mode string) (string, string, int) {
 		require.NoError(t, err)
 		timeout = d
 	}
-	pid, err := Start(root, Request{
+	supervisor, err := Start(root, Request{
 		RunID: runID, Owner: "alice", ChangeID: "chg", AcceptedAt: time.Now().UTC(), Timeout: timeout,
 		Plan: verify.Plan{
 			CandidateCommit: strings.Repeat("a", 40), RequestRevision: "rev-1",
@@ -189,7 +188,7 @@ func start(t *testing.T, mode string) (string, string, int) {
 		},
 	}, []string{os.Args[0]}, nil, t.TempDir())
 	require.NoError(t, err)
-	return root, runID, pid
+	return root, runID, supervisor
 }
 
 // writePIDs records the executor and child PIDs of a fake run in the run's
@@ -235,8 +234,12 @@ func assertGone(t *testing.T, pid int) {
 }
 
 func TestRunThatProducesAReportReadsAsCompleted(t *testing.T) {
-	root, runID, _ := start(t, "pass")
-	require.NoError(t, Wait(root, runID))
+	root, runID, supervisor := start(t, "pass")
+	select {
+	case <-supervisor.Exited:
+	case <-time.After(10 * time.Second):
+		t.Fatal("verification supervisor did not signal its exit")
+	}
 	req, state, err := Read(root, runID)
 	require.NoError(t, err)
 	assert.Equal(t, "alice", req.Owner)
@@ -291,7 +294,7 @@ func TestKilledSupervisorStopsTheRunAndLeavesNoProcesses(t *testing.T) {
 	root, runID, supervisor := start(t, "hang")
 	executor, child := hangingPIDs(t, root, runID)
 
-	require.NoError(t, syscall.Kill(supervisor, syscall.SIGKILL))
+	require.NoError(t, syscall.Kill(supervisor.PID, syscall.SIGKILL))
 	require.NoError(t, Wait(root, runID))
 	assertGone(t, executor)
 	assertGone(t, child)
@@ -304,7 +307,7 @@ func TestCanceledRunStopsGracefullyAndLeavesNoProcesses(t *testing.T) {
 	root, runID, supervisor := start(t, "hang")
 	executor, child := hangingPIDs(t, root, runID)
 
-	require.NoError(t, syscall.Kill(supervisor, syscall.SIGTERM))
+	require.NoError(t, syscall.Kill(supervisor.PID, syscall.SIGTERM))
 	require.NoError(t, Wait(root, runID))
 	assertGone(t, executor)
 	assertGone(t, child)

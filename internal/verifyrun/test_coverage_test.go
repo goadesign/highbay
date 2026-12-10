@@ -52,8 +52,8 @@ func TestCoverageSnapshotPersistence(t *testing.T) {
 	require.NoError(t, err)
 	_, err = decodeRequest(req.RunID, requestRaw)
 	assert.ErrorContains(t, err, "only written-test runs")
-	pid, err := Start(t.TempDir(), req, nil, nil, t.TempDir())
-	assert.Zero(t, pid)
+	supervisor, err := Start(t.TempDir(), req, nil, nil, t.TempDir())
+	assert.Zero(t, supervisor)
 	assert.ErrorContains(t, err, "only written-test runs")
 	req.Plan.Tests = verify.TestsWritten
 	requestRaw, err = json.Marshal(req)

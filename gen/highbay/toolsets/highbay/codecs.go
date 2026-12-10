@@ -23898,7 +23898,7 @@ var reportProgressPayloadFields = []tools.FieldMetadata{
 var reportProgressResultFields = []tools.FieldMetadata{
 	{
 		JSONType:    "object",
-		Description: "Latest live work checklist reported by an active project agent for display in the browser workspace. Cleared automatically once the role goes idle or its build ends.",
+		Description: "Last work checklist reported by a project agent for the browser workspace. A Builder or Tester keeps the checklist between turns until the assignment finishes or changes.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("change_id")},
@@ -23913,7 +23913,7 @@ var reportProgressResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("headline")},
 		JSONType:    "string",
-		Description: "One plain-English sentence describing what the agent is doing right now.",
+		Description: "One plain-English sentence describing the work in the reported checklist.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("next_step")},
@@ -23923,12 +23923,12 @@ var reportProgressResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("steps")},
 		JSONType:    "array",
-		Description: "Ordered live checklist of up to eight steps for the current turn.",
+		Description: "Ordered checklist of up to eight steps for the reported work.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}},
 		JSONType:    "object",
-		Description: "Ordered live checklist of up to eight steps for the current turn.",
+		Description: "Ordered checklist of up to eight steps for the reported work.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("steps"), tools.DynamicField{}, tools.FixedField("title")},
@@ -49534,7 +49534,7 @@ func validateReportProgressResultJSONValue(path string, value any, description s
 		case "headline":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "One plain-English sentence describing what the agent is doing right now.",
+				typed[key], "One plain-English sentence describing the work in the reported checklist.",
 			); err != nil {
 				return err
 			}
@@ -49555,7 +49555,7 @@ func validateReportProgressResultJSONValue(path string, value any, description s
 		case "steps":
 			if err := validateReportProgressPayloadRootStepsJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Ordered live checklist of up to eight steps for the current turn.",
+				typed[key], "Ordered checklist of up to eight steps for the reported work.",
 			); err != nil {
 				return err
 			}

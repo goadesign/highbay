@@ -273,20 +273,20 @@ type StopForUpgradePayload struct {
 	Build string
 }
 
-// Latest live work checklist reported by an active project agent for display
-// in the browser workspace. Cleared automatically once the role goes idle or
-// its build ends.
+// Last work checklist reported by a project agent for the browser workspace. A
+// Builder or Tester keeps the checklist between turns until the assignment
+// finishes or changes.
 type TeamRoleProgress struct {
 	// Optional saved change identifier this work belongs to.
 	ChangeID *string
 	// Current high-level work phase.
 	Stage string
-	// One plain-English sentence describing what the agent is doing right now.
+	// One plain-English sentence describing the work in the reported checklist.
 	Headline string
 	// Optional short note describing what the agent plans to do next or what it is
 	// waiting on.
 	NextStep *string
-	// Ordered live checklist of up to eight steps for the current turn.
+	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ProgressStep
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt string
@@ -343,8 +343,9 @@ type TeamRoleState struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int
-	// Latest live checklist reported by this role via report_progress while
-	// active; omitted once idle or cleared.
+	// Last checklist for this role's current work. A Builder or Tester can wait
+	// between turns with a checklist. The state field still describes the
+	// terminal's current activity.
 	Progress *TeamRoleProgress
 }
 
@@ -867,12 +868,12 @@ type jsonTeamRoleProgressTransport struct {
 	ChangeID *string `json:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage *string `json:"stage"`
-	// One plain-English sentence describing what the agent is doing right now.
+	// One plain-English sentence describing the work in the reported checklist.
 	Headline *string `json:"headline"`
 	// Optional short note describing what the agent plans to do next or what it is
 	// waiting on.
 	NextStep *string `json:"next_step,omitempty"`
-	// Ordered live checklist of up to eight steps for the current turn.
+	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*jsonProgressStepTransport `json:"steps,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt *string `json:"updated_at"`
@@ -986,8 +987,9 @@ type jsonTeamRoleStateTransport struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *projectStatusIntTransport `json:"channel_read_seq,omitempty"`
-	// Latest live checklist reported by this role via report_progress while
-	// active; omitted once idle or cleared.
+	// Last checklist for this role's current work. A Builder or Tester can wait
+	// between turns with a checklist. The state field still describes the
+	// terminal's current activity.
 	Progress *jsonTeamRoleProgressTransport `json:"progress,omitempty"`
 }
 
@@ -3684,7 +3686,7 @@ func validateProjectStatusJSONValue3(path string, value any, description string)
 		case "progress":
 			if err := validateProjectStatusJSONValue6(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Latest live checklist reported by this role via report_progress while active; omitted once idle or cleared.",
+				typed[key], "Last checklist for this role's current work. A Builder or Tester can wait between turns with a checklist. The state field still describes the terminal's current activity.",
 			); err != nil {
 				return err
 			}
@@ -3863,7 +3865,7 @@ func validateProjectStatusJSONValue6(path string, value any, description string)
 		case "headline":
 			if err := validateApplyUpdateResultJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "One plain-English sentence describing what the agent is doing right now.",
+				typed[key], "One plain-English sentence describing the work in the reported checklist.",
 			); err != nil {
 				return err
 			}
@@ -3884,7 +3886,7 @@ func validateProjectStatusJSONValue6(path string, value any, description string)
 		case "steps":
 			if err := validateProjectStatusJSONValue7(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Ordered live checklist of up to eight steps for the current turn.",
+				typed[key], "Ordered checklist of up to eight steps for the reported work.",
 			); err != nil {
 				return err
 			}

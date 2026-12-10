@@ -31,7 +31,7 @@ func (c *ControlPlane) ReportProgress(
 		return nil, genhighbay.MakeTeamUnavailable(errors.New("team progress is not configured on this server"))
 	}
 	var (
-		build    *BuildIdentity
+		work     *BuildWork
 		changeID *string
 	)
 	c.mu.RLock()
@@ -42,7 +42,21 @@ func (c *ControlPlane) ReportProgress(
 			return nil, err
 		}
 		if found {
-			build = &BuildIdentity{ChangeID: open.ChangeID, StartedAt: open.StartedAt}
+			switch principal.Kind {
+			case CallerBuilder:
+				if open.StudioBuild {
+					for _, slot := range open.WorkerSlots {
+						if slot.Handle == principal.CallerID {
+							work = open.builderWork(slot.Slot)
+							break
+						}
+					}
+				} else {
+					work = open.builderWork(0)
+				}
+			case CallerTestWriter:
+				work = new(open.testWriterWork())
+			}
 			allowed := openBuildChangeIDs(open)
 			if p.ChangeID != nil {
 				requested := strings.TrimSpace(*p.ChangeID)
@@ -115,8 +129,44 @@ func (c *ControlPlane) ReportProgress(
 			progress.Steps = append(progress.Steps, item)
 		}
 	}
-	c.team.Service.RecordRoleProgress(string(principal.Kind), principal.CallerID, progress, build)
+	c.team.Service.RecordRoleProgress(string(principal.Kind), principal.CallerID, progress, work)
 	return progress, nil
+}
+
+// builderWork names the exact current service slice, including a repair of that
+// same service, or the single assignment of an older build without slices.
+func (build buildFile) builderWork(slot int) *BuildWork {
+	if !build.StudioBuild {
+		return new(build.workerWork())
+	}
+	index := activeSliceIndexForSlot(build, slot)
+	if index < 0 {
+		return nil
+	}
+	work := build.workerWork()
+	slice := build.Slices[index]
+	work.ServiceKey = slice.ServiceKey
+	work.BaseGeneration = slice.BaseGeneration
+	if slice.RepairNoticeKind != "" {
+		work.RepairRunID = build.LastRepairedRunID
+	}
+	return &work
+}
+
+// testWriterWork distinguishes a new test report cycle within the same target.
+func (build buildFile) testWriterWork() BuildWork {
+	work := build.workerWork()
+	work.ReportNumber = build.ReportNumber
+	return work
+}
+
+// workerWork identifies the build and accepted target shared by both roles.
+func (build buildFile) workerWork() BuildWork {
+	work := BuildWork{BuildIdentity: BuildIdentity{ChangeID: build.ChangeID, StartedAt: build.StartedAt}}
+	if target := build.newestAcceptedTarget(); target != nil {
+		work.TargetID = target.ID
+	}
+	return work
 }
 
 // openBuildChangeIDs returns every saved change identifier belonging to build.

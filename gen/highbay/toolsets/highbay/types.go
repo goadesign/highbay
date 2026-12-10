@@ -1366,12 +1366,12 @@ type (
 		ChangeID *string
 		// Current high-level work phase.
 		Stage string
-		// One plain-English sentence describing what the agent is doing right now.
+		// One plain-English sentence describing the work in the reported checklist.
 		Headline string
 		// Optional short note describing what the agent plans to do next or what it is
 		// waiting on.
 		NextStep *string
-		// Ordered live checklist of up to eight steps for the current turn.
+		// Ordered checklist of up to eight steps for the reported work.
 		Steps []*ProgressStep
 		// UTC timestamp recorded by Highbay when this progress update was accepted.
 		UpdatedAt string

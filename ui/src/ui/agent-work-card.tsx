@@ -69,9 +69,8 @@ export function useLiveNow(active: boolean): number {
   return nowMs;
 }
 
-// resolveRoleLiveWork is the single precedence owner for a working role's live
-// status line: agent-reported progress first, then live observed terminal
-// activity, then the Highbay operation step. It never stacks multiple sources.
+// resolveRoleLiveWork selects the last reported checklist or one current
+// source of activity. A checklist can stay visible between turns.
 export function resolveRoleLiveWork(role: TeamRoleState): RoleLiveWork | undefined {
   if (role.state === "starting") {
     return {
@@ -81,8 +80,9 @@ export function resolveRoleLiveWork(role: TeamRoleState): RoleLiveWork | undefin
       sinceMs: parseTimestampMs(role.state_since),
     };
   }
-  if (role.state !== "working") return undefined;
-  const stateSinceMs = parseTimestampMs(role.state_since);
+  const working = role.state === "working";
+  if (!working && (role.state !== "waiting" || role.progress === undefined)) return undefined;
+  const stateSinceMs = working ? parseTimestampMs(role.state_since) : undefined;
   if (role.progress !== undefined) {
     return {
       source: "progress",

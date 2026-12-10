@@ -168,13 +168,12 @@ func (s *Server) RecordRoleActivity(
 	return s.team.observed.recordRoleActivity(s.now, role, callerID, changeID, activity, build)
 }
 
-// RecordRoleProgress publishes the calling agent's live work checklist for the
-// browser workspace. Highbay clears it automatically once the role goes idle or
-// its build ends.
+// RecordRoleProgress publishes a checklist for the browser workspace. A
+// Builder or Tester can pause between turns without losing the checklist.
 func (s *Server) RecordRoleProgress(
-	role, callerID string, progress *genhighbay.TeamRoleProgress, build *controlplane.BuildIdentity,
+	role, callerID string, progress *genhighbay.TeamRoleProgress, work *controlplane.BuildWork,
 ) {
-	s.team.observed.recordRoleProgress(role, callerID, progress, build)
+	s.team.observed.recordRoleProgress(role, callerID, progress, work)
 }
 
 // EnsureTeam is the existing management view of saved team metadata. It

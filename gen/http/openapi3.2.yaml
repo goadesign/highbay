@@ -41863,7 +41863,7 @@ paths:
             tags:
                 - highbay
             summary: report_progress highbay
-            description: Publish the calling agent's current plain-English work headline and ordered checklist for the browser workspace. Highbay derives the calling role and handle from authentication, validates or derives change_id from the caller's real work, stores the update ephemerally in memory, and clears it automatically once the role goes idle or its build ends.
+            description: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication and binds a Builder or Tester checklist to the current assignment. Reports stay in memory.
             operationId: highbay#report_progress
             requestBody:
                 description: Request body for report_progress.
@@ -84712,7 +84712,7 @@ components:
                     minLength: 1
                 headline:
                     type: string
-                    description: One plain-English sentence describing what the agent is doing right now.
+                    description: One plain-English sentence describing the work in the reported checklist.
                     example: "625"
                     pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                     minLength: 1
@@ -84740,7 +84740,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/ProgressStep'
-                    description: Ordered live checklist of up to eight steps for the current turn.
+                    description: Ordered checklist of up to eight steps for the reported work.
                     example:
                         - detail: "12"
                           status: pending
@@ -84757,7 +84757,7 @@ components:
                     description: UTC timestamp recorded by Highbay when this progress update was accepted.
                     example: "2014-03-11T06:07:44Z"
                     format: date-time
-            description: Latest live work checklist reported by an active project agent for display in the browser workspace. Cleared automatically once the role goes idle or its build ends.
+            description: Last work checklist reported by a project agent for the browser workspace. A Builder or Tester keeps the checklist between turns until the assignment finishes or changes.
             example:
                 change_id: f4w
                 headline: "625"

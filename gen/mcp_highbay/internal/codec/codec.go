@@ -21302,12 +21302,12 @@ type ReportProgressResultTransport struct {
 	ChangeID *string `json:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage *string `json:"stage"`
-	// One plain-English sentence describing what the agent is doing right now.
+	// One plain-English sentence describing the work in the reported checklist.
 	Headline *string `json:"headline"`
 	// Optional short note describing what the agent plans to do next or what it is
 	// waiting on.
 	NextStep *string `json:"next_step,omitempty"`
-	// Ordered live checklist of up to eight steps for the current turn.
+	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ReportProgressResultProgressStepTransport `json:"steps,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt *string `json:"updated_at"`

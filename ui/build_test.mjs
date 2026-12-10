@@ -5789,7 +5789,10 @@ test("live agent work follows single precedence and scopes observed and reported
   assert.equal(fromActivity.headline, "Implementing the change");
   assert.equal(fromActivity.sinceMs, Date.parse("2026-12-09T12:00:30Z"));
 
-  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "waiting" }), undefined);
+  const retained = resolveRoleLiveWork({ ...baseRole, state: "waiting" });
+  assert.deepEqual(retained.steps, baseRole.progress.steps);
+  assert.equal(retained.sinceMs, undefined);
+  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "waiting", progress: undefined }), undefined);
   assert.equal(resolveRoleLiveWork({ ...baseRole, state: "needs_you" }), undefined);
 
   // Multi-agreement scope includes first agreement's worker when viewing second agreement, and never stacks sources.

@@ -127,7 +127,7 @@ func (runtime projectRuntime) runVerify(args []string) error {
 	if err != nil {
 		return err
 	}
-	go forwardCancel(signals, supervisor)
+	go forwardCancel(signals, supervisor.PID)
 	if err := verifyrun.Wait(root, runID); err != nil {
 		return err
 	}

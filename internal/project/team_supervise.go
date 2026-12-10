@@ -53,14 +53,13 @@ const (
 // Supervise keeps the team observation current until ctx or the server's
 // lifetime ends, then returns nil. Losing herdr-core or Chorus is not a
 // reason to return: each loop marks its facts unknown and tries again.
-func (s *Server) Supervise(ctx context.Context, assignments controlplane.AssignmentReader) error {
+func (s *Server) Supervise(
+	ctx context.Context, assignments controlplane.AssignmentReader, changed chan struct{},
+) error {
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(s.team.dependencies.Lifetime, cancel)
 	defer stop()
-	// changed asks for a fresh assignment read after the terminals or the
-	// swarm changed; one pending request is enough.
-	changed := make(chan struct{}, 1)
 	s.team.Lock()
 	s.team.wakeAssignments = changed
 	s.team.Unlock()
@@ -283,7 +282,7 @@ func (s *Server) readChorus(ctx context.Context, etag string) (*genchorus.SwarmV
 }
 
 // followAssignments reads the open build's assignments at start, whenever
-// the terminals or the swarm changed, and every teamAssignmentInterval.
+// the build, terminals or swarm change, and every teamAssignmentInterval.
 func (s *Server) followAssignments(ctx context.Context, read controlplane.AssignmentReader, changed <-chan struct{}) {
 	ticker := time.NewTicker(teamAssignmentInterval)
 	defer ticker.Stop()

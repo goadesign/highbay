@@ -56,6 +56,15 @@ import (
 )
 
 type (
+	// Supervisor identifies the detached process for one accepted verification.
+	// Its exit means readers can observe the saved outcome, even after a crash.
+	Supervisor struct {
+		// PID identifies the supervisor so its owner can request cancellation.
+		PID int
+		// Exited closes after the parent has reaped the process.
+		Exited <-chan struct{}
+	}
+
 	// Request is the immutable record of one accepted verification run.
 	Request struct {
 		// RunID identifies the run and names its directory.
@@ -240,46 +249,46 @@ func Start(
 	settings []modelsettings.Settings,
 	buildCacheDir string,
 	extraEnv ...string,
-) (pid int, retErr error) {
+) (process Supervisor, retErr error) {
 	if buildCacheDir == "" {
-		return 0, errors.New("build cache directory is required")
+		return Supervisor{}, errors.New("build cache directory is required")
 	}
 	if !filepath.IsAbs(buildCacheDir) {
-		return 0, errors.New("build cache directory must be absolute")
+		return Supervisor{}, errors.New("build cache directory must be absolute")
 	}
 	if err := req.StoryContext.check(); err != nil {
-		return 0, err
+		return Supervisor{}, err
 	}
 	if req.StoryContext.TestCoverage != nil && req.Plan.Tests != verify.TestsWritten {
-		return 0, errors.New("only written-test runs may carry test-writer coverage evidence")
+		return Supervisor{}, errors.New("only written-test runs may carry test-writer coverage evidence")
 	}
 	if !runIDPattern.MatchString(req.RunID) {
-		return 0, fmt.Errorf("run ID %q is not 32 lowercase hex characters", req.RunID)
+		return Supervisor{}, fmt.Errorf("run ID %q is not 32 lowercase hex characters", req.RunID)
 	}
 	if err := checkReplayIdentity(req); err != nil {
-		return 0, err
+		return Supervisor{}, err
 	}
 	if req.Timeout < 0 {
-		return 0, fmt.Errorf("run timeout %s must not be negative", req.Timeout)
+		return Supervisor{}, fmt.Errorf("run timeout %s must not be negative", req.Timeout)
 	}
 	if req.Plan.WorkDir == "" {
-		return 0, errors.New("run work directory is required")
+		return Supervisor{}, errors.New("run work directory is required")
 	}
 	if strings.TrimSpace(req.Owner) == "" {
-		return 0, errors.New("run owner is required")
+		return Supervisor{}, errors.New("run owner is required")
 	}
 	if req.AcceptedAt.IsZero() {
-		return 0, errors.New("run accepted_at time is required")
+		return Supervisor{}, errors.New("run accepted_at time is required")
 	}
 	if err := req.Plan.Tests.Check(); err != nil {
-		return 0, err
+		return Supervisor{}, err
 	}
 	if err := os.MkdirAll(root, 0o700); err != nil {
-		return 0, fmt.Errorf("create runs directory: %w", err)
+		return Supervisor{}, fmt.Errorf("create runs directory: %w", err)
 	}
 	dir := filepath.Join(root, req.RunID)
 	if err := os.Mkdir(dir, 0o700); err != nil {
-		return 0, fmt.Errorf("create run directory: %w", err)
+		return Supervisor{}, fmt.Errorf("create run directory: %w", err)
 	}
 	started := false
 	// The lock is taken before request.json exists and is passed, still
@@ -288,7 +297,7 @@ func Start(
 	// no unstarted run directory leaks into List as a phantom died run.
 	lock, err := os.OpenFile(filepath.Join(dir, lockFile), os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
-		return 0, errors.Join(fmt.Errorf("create run lock: %w", err), os.RemoveAll(dir))
+		return Supervisor{}, errors.Join(fmt.Errorf("create run lock: %w", err), os.RemoveAll(dir))
 	}
 	defer lock.Close()
 	defer func() {
@@ -297,14 +306,14 @@ func Start(
 		}
 	}()
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
-		return 0, fmt.Errorf("lock run: %w", err)
+		return Supervisor{}, fmt.Errorf("lock run: %w", err)
 	}
 	if err := writeJSON(dir, requestFile, req); err != nil {
-		return 0, err
+		return Supervisor{}, err
 	}
 	logFile, err := os.OpenFile(filepath.Join(dir, "supervisor.log"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
-		return 0, fmt.Errorf("create supervisor log: %w", err)
+		return Supervisor{}, fmt.Errorf("create supervisor log: %w", err)
 	}
 	defer logFile.Close()
 	cmd := exec.Command(command[0], append(command[1:], "verify-run", "supervise", dir, buildCacheDir)...)
@@ -316,11 +325,12 @@ func Start(
 	cmd.ExtraFiles = []*os.File{lock}
 	cmd.Stdout, cmd.Stderr = logFile, logFile
 	if err := cmd.Start(); err != nil {
-		return 0, fmt.Errorf("start verification supervisor: %w", err)
+		return Supervisor{}, fmt.Errorf("start verification supervisor: %w", err)
 	}
 	started = true
-	go reap(cmd)
-	return cmd.Process.Pid, nil
+	exited := make(chan struct{})
+	go reap(cmd, exited)
+	return Supervisor{PID: cmd.Process.Pid, Exited: exited}, nil
 }
 
 // Supervise runs as `highbay verify-run supervise <dir> <build-cache-dir>`. It holds the run lock
@@ -857,7 +867,8 @@ func watchSupervisor(control *os.File) {
 
 // reap waits for the supervisor so it does not linger as a zombie of the API
 // process. Its exit status is not needed: the run's outcome is result.json.
-func reap(cmd *exec.Cmd) {
+func reap(cmd *exec.Cmd, exited chan<- struct{}) {
+	defer close(exited)
 	if err := cmd.Wait(); err != nil {
 		fmt.Fprintf(os.Stderr, "verification supervisor %d: %v\n", cmd.Process.Pid, err)
 	}

@@ -83,7 +83,12 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	}
 	var observation teamObservation
 	observation.replaceTerminals([]hc.Terminal{terminal})
-	observation.assignmentsRead(controlplane.TeamAssignments{BuilderHasWork: true}, true)
+	build := controlplane.BuildIdentity{ChangeID: "change", StartedAt: now.Add(-2 * teamSilentBound)}
+	work := controlplane.BuildWork{BuildIdentity: build, ServiceKey: "catalog"}
+	observation.assignmentsRead(controlplane.TeamAssignments{
+		BuildIdentity: &build, BuilderHasWork: true,
+		WorkerTasks: map[string]controlplane.BuildWork{builder.Handle: work},
+	}, true)
 	observation.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{
 		{Handle: builder.Handle, LastSeenUnix: now.Unix()},
 	}}, true)
@@ -106,7 +111,7 @@ func TestUnreportedTerminalUsesWorkEvidence(t *testing.T) {
 	assert.Equal(t, "waiting", observation.roleState(now, builder, "").State)
 	observation.recordRoleProgress(builder.Role, builder.Handle, &genhighbay.TeamRoleProgress{
 		Headline: "Checking the request", UpdatedAt: now.Format(time.RFC3339),
-	}, nil)
+	}, &work)
 	assert.Equal(t, "working", observation.roleState(now, builder, "").State)
 	now = now.Add(teamSilentBound)
 	observation.assignmentsRead(controlplane.TeamAssignments{}, true)

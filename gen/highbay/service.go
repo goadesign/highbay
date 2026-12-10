@@ -437,11 +437,10 @@ type Service interface {
 	// Save the user's dismissal of one project notice without changing agent
 	// capability or startup behavior.
 	DismissTeamNotice(context.Context, *DismissTeamNoticePayload) (err error)
-	// Publish the calling agent's current plain-English work headline and ordered
-	// checklist for the browser workspace. Highbay derives the calling role and
-	// handle from authentication, validates or derives change_id from the caller's
-	// real work, stores the update ephemerally in memory, and clears it
-	// automatically once the role goes idle or its build ends.
+	// Publish the calling agent's work headline and ordered checklist for the
+	// browser workspace. Highbay derives the role and handle from authentication
+	// and binds a Builder or Tester checklist to the current assignment. Reports
+	// stay in memory.
 	ReportProgress(context.Context, *ReportProgressPayload) (res *TeamRoleProgress, err error)
 	// Open Highbay's browser workspace at the user's request and return the
 	// project's Chorus team, #channel, and guide handle. The project owner mints
@@ -5186,12 +5185,12 @@ type TeamRoleProgress struct {
 	ChangeID *string
 	// Current high-level work phase.
 	Stage string
-	// One plain-English sentence describing what the agent is doing right now.
+	// One plain-English sentence describing the work in the reported checklist.
 	Headline string
 	// Optional short note describing what the agent plans to do next or what it is
 	// waiting on.
 	NextStep *string
-	// Ordered live checklist of up to eight steps for the current turn.
+	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ProgressStep
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt string
@@ -5248,8 +5247,9 @@ type TeamRoleState struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *int
-	// Latest live checklist reported by this role via report_progress while
-	// active; omitted once idle or cleared.
+	// Last checklist for this role's current work. A Builder or Tester can wait
+	// between turns with a checklist. The state field still describes the
+	// terminal's current activity.
 	Progress *TeamRoleProgress
 }
 
@@ -18074,12 +18074,12 @@ type jsonTeamRoleProgressTransport struct {
 	ChangeID *string `json:"change_id,omitempty"`
 	// Current high-level work phase.
 	Stage *string `json:"stage"`
-	// One plain-English sentence describing what the agent is doing right now.
+	// One plain-English sentence describing the work in the reported checklist.
 	Headline *string `json:"headline"`
 	// Optional short note describing what the agent plans to do next or what it is
 	// waiting on.
 	NextStep *string `json:"next_step,omitempty"`
-	// Ordered live checklist of up to eight steps for the current turn.
+	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*jsonProgressStepTransport `json:"steps,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt *string `json:"updated_at"`
@@ -18193,8 +18193,9 @@ type jsonTeamRoleStateTransport struct {
 	// Highest project-channel message sequence number Chorus reports this role has
 	// read, when known.
 	ChannelReadSeq *teamRoleStateIntTransport `json:"channel_read_seq,omitempty"`
-	// Latest live checklist reported by this role via report_progress while
-	// active; omitted once idle or cleared.
+	// Last checklist for this role's current work. A Builder or Tester can wait
+	// between turns with a checklist. The state field still describes the
+	// terminal's current activity.
 	Progress *jsonTeamRoleProgressTransport `json:"progress,omitempty"`
 }
 
@@ -101720,7 +101721,7 @@ func validateTeamRoleProgressJSONValue(path string, value any, description strin
 		case "headline":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "One plain-English sentence describing what the agent is doing right now.",
+				typed[key], "One plain-English sentence describing the work in the reported checklist.",
 			); err != nil {
 				return err
 			}
@@ -101741,7 +101742,7 @@ func validateTeamRoleProgressJSONValue(path string, value any, description strin
 		case "steps":
 			if err := validateTeamRoleProgressJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Ordered live checklist of up to eight steps for the current turn.",
+				typed[key], "Ordered checklist of up to eight steps for the reported work.",
 			); err != nil {
 				return err
 			}
@@ -101900,7 +101901,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 		case "progress":
 			if err := validateTeamRoleProgressJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Latest live checklist reported by this role via report_progress while active; omitted once idle or cleared.",
+				typed[key], "Last checklist for this role's current work. A Builder or Tester can wait between turns with a checklist. The state field still describes the terminal's current activity.",
 			); err != nil {
 				return err
 			}
