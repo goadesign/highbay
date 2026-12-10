@@ -1978,6 +1978,15 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     extraViews.push(...(await exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes)));
   } else if (scenarioName === "verify-repair-recovery") {
     await requireArchitectModelStatus(tab, "Stopped with error");
+    const actionable = await until(tab, `(() => {
+      const needsYou = Array.from(document.querySelectorAll("button, a")).some((item) =>
+        /^needs you/i.test(item.textContent.trim()) && item.getBoundingClientRect().width > 0
+      );
+      return needsYou && document.querySelector(".stage-attention-stack") === null;
+    })()`, 10000);
+    if (actionable.timed_out) {
+      throw new Error("verify-repair-recovery: new work did not stay actionable outside the archived result");
+    }
   }
 
   await drainCSPViolations(tab);

@@ -735,7 +735,8 @@ export function bootstrapViewsPage() {
     const workMode = stageWorkCardMode({
       address, stage, openBuild, showBuild, waiting, readyProposals: workspace.ready_proposals, changeID: current ?? openBuild?.change_id,
     });
-    const showYouCallout = shouldShowStageYouCallout({
+    const mergedVerdict = verdict !== null && verdict.history.merged_branch?.run_id === verdict.result.run_id;
+    const showYouCallout = !mergedVerdict && shouldShowStageYouCallout({
       address, workMode, channelOpen: agents.state.open && agents.state.tab === "channel", match: unansweredYouMatch,
     });
     const baseTitle = subject !== undefined ? `${subject} · ${session.project_name} · Highbay` : `${session.project_name} · Highbay`;
@@ -743,8 +744,7 @@ export function bootstrapViewsPage() {
       ? `(1) ${baseTitle}`
       : baseTitle;
 
-    const mergedSubject = (current !== null && workspace.merged.some((item) => item.change_id === current)) ||
-      (address.kind === "verdict" && verdict?.history.merged_branch?.run_id === verdict?.result.run_id);
+    const mergedSubject = mergedVerdict || workspace.merged.some((item) => item.change_id === current);
     const showChangeHeader = stage !== undefined &&
       address.kind !== "project" && address.kind !== "needs-you" && address.kind !== "project-design";
     const showProjectHeader = (address.kind === "project" && showProjectHome) || address.kind === "project-design";
@@ -821,7 +821,7 @@ export function bootstrapViewsPage() {
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
           <p className="recovery-banner" role="alert">{proposalError}</p>
         )}
-        <StageBannerProvider value={
+        <StageBannerProvider value={mergedVerdict ? null :
           <WorkspaceStageBanner
             address={address} stage={stage} team={team} waiting={waiting}
             readyProposals={workspace.ready_proposals} changeID={current ?? openBuild?.change_id}
