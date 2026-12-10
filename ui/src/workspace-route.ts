@@ -672,14 +672,17 @@ export function shouldShowStageYouCallout(input: {
 export function isTrialVerified(input: {
   openTrial?: { fromBuild: boolean; subject: { target_id?: string; candidate_commit: string } };
   activeServerTargetID?: string;
+  activeAssembledCommit?: string;
   latestRun?: { inputs_current: boolean; state: string };
   verdict: VerdictRead | null;
 }): boolean {
-  const { openTrial, activeServerTargetID, latestRun, verdict } = input;
+  const { openTrial, activeServerTargetID, activeAssembledCommit, latestRun, verdict } = input;
   if (openTrial === undefined) return false;
   if (openTrial.fromBuild) {
     return openTrial.subject.target_id !== undefined &&
       activeServerTargetID === openTrial.subject.target_id &&
+      activeAssembledCommit !== undefined &&
+      activeAssembledCommit === openTrial.subject.candidate_commit &&
       latestRun?.inputs_current === true &&
       latestRun.state === "passed";
   }

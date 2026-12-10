@@ -9546,7 +9546,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("latest_run"), tools.FixedField("inputs_current")},
 		JSONType:    "boolean",
-		Description: "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. It does not say whether the candidate working tree, deployment or approval is current.",
+		Description: "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -19227,7 +19227,7 @@ var getVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("inputs_current")},
 		JSONType:    "boolean",
-		Description: "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.",
+		Description: "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_binaries_dir")},
@@ -19886,7 +19886,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("inputs_current")},
 		JSONType:    "boolean",
-		Description: "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. It does not say whether the candidate working tree, deployment or approval is current.",
+		Description: "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("accepted_at")},
@@ -20468,7 +20468,7 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("inputs_current")},
 		JSONType:    "boolean",
-		Description: "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.",
+		Description: "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("candidate_binaries_dir")},
@@ -25989,7 +25989,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("inputs_current")},
 		JSONType:    "boolean",
-		Description: "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.",
+		Description: "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_binaries_dir")},
@@ -28985,7 +28985,7 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("inputs_current")},
 		JSONType:    "boolean",
-		Description: "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.",
+		Description: "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("candidate_binaries_dir")},
@@ -47241,7 +47241,7 @@ func validateVerifyChangeResultJSONValue(path string, value any, description str
 		case "inputs_current":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.",
+				typed[key], "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.",
 			); err != nil {
 				return err
 			}
@@ -49845,7 +49845,7 @@ func validateListChangesResultVerificationRunSummaryTransportJSONValue(path stri
 		case "inputs_current":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. It does not say whether the candidate working tree, deployment or approval is current.",
+				typed[key], "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.",
 			); err != nil {
 				return err
 			}
@@ -53874,7 +53874,7 @@ func validateReviewVerificationResultJSONValue(path string, value any, descripti
 		case "inputs_current":
 			if err := validateBooleanJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.",
+				typed[key], "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.",
 			); err != nil {
 				return err
 			}

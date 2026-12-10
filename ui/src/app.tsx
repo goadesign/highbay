@@ -925,8 +925,8 @@ export function bootstrapViewsPage() {
           }}
           verdictSetAside={verdictSetAside}
           onCloseVerdictSetAside={() => { verdictSetAside = undefined; render(); }}
-          trialChecking={Boolean(openTrial?.fromBuild && activeServerTarget?.id === openTrial.subject.target_id && latestRun?.state === "running")}
-          trialVerified={isTrialVerified({ openTrial, activeServerTargetID: activeServerTarget?.id, latestRun, verdict })}
+          trialChecking={Boolean(openTrial?.fromBuild && activeServerTarget?.id === openTrial.subject.target_id && targetProgress?.assembled_commit === openTrial.subject.candidate_commit && latestRun?.state === "running")}
+          trialVerified={isTrialVerified({ openTrial, activeServerTargetID: activeServerTarget?.id, activeAssembledCommit: targetProgress?.assembled_commit, latestRun, verdict })}
           card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} changes={changes}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           adoption={adoption} agents={agents} companion={companion} onNavigate={navigate} onRender={render}

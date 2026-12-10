@@ -268,7 +268,7 @@ export function buildPipelineSteps(
   target: BuildTargetProgress,
   saved: ChangeBuild["build"] | null,
   usesTester: boolean,
-  workers?: { builders?: readonly (TeamRoleState | undefined)[]; testerRole?: TeamRoleState },
+  workers?: { services?: readonly { checked: boolean; builder?: TeamRoleState }[]; testerRole?: TeamRoleState },
 ): readonly BuildPipelineStep[] {
   const buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id));
   const setup = target.setup.progress;
@@ -290,7 +290,10 @@ export function buildPipelineSteps(
   const hasServiceAttention = slices.some((slice) => slice.state === "needs_changes" || slice.conflict_paths.length > 0);
   const allServicesChecked = totalSlices !== undefined && totalSlices > 0 && checkedSlices === totalSlices && !hasServiceAttention;
   const blockedBuilderDetail = !allServicesChecked && !target.paused
-    ? workers?.builders?.map((role) => scopedBlockedRoleDetail(role, buildChangeIDs)).find((item) => item !== undefined)
+    ? workers?.services
+        ?.filter((row) => !row.checked)
+        .map((row) => scopedBlockedRoleDetail(row.builder, buildChangeIDs))
+        .find((item) => item !== undefined)
     : undefined;
   const servicesStep: BuildPipelineStep = {
     key: "services",

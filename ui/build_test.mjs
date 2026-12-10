@@ -6287,6 +6287,110 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     null,
     "never steals focus when an action deliberately moved focus outside the dialog",
   );
+
+  // Mounted ModalDialog unmount-while-open restores focus to its opener (or fallback
+  // when the opener was removed from the DOM before unmount).
+  const { JSDOM } = uiRequire("jsdom");
+  const ReactDOM = uiRequire("react-dom");
+  const { createRoot } = uiRequire("react-dom/client");
+  const dom = new JSDOM("<!doctype html><html><body><div id='root'></div></body></html>", { url: "http://localhost/" });
+  const domDialogProto = dom.window.HTMLDialogElement?.prototype ?? dom.window.HTMLElement.prototype;
+  if (typeof domDialogProto.showModal !== "function") {
+    Object.defineProperty(domDialogProto, "open", {
+      configurable: true,
+      get() { return this.hasAttribute("open"); },
+      set(val) { if (val) this.setAttribute("open", ""); else this.removeAttribute("open"); },
+    });
+    domDialogProto.showModal = function showModal() { this.setAttribute("open", ""); };
+    domDialogProto.close = function close() { this.removeAttribute("open"); };
+  }
+  const prevGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    HTMLElement: globalThis.HTMLElement,
+    Element: globalThis.Element,
+    Node: globalThis.Node,
+  };
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+  });
+  try {
+    const domMod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: domMod,
+      exports: domMod.exports,
+      window: dom.window,
+      document: dom.window.document,
+      HTMLElement: dom.window.HTMLElement,
+      Element: dom.window.Element,
+      Node: dom.window.Node,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        return uiRequire(name);
+      },
+    });
+    const DomModalDialog = domMod.exports.ModalDialog;
+    const container = dom.window.document.getElementById("root");
+    const openerBtn = dom.window.document.createElement("button");
+    openerBtn.textContent = "Open dialog";
+    const fallbackBtn = dom.window.document.createElement("button");
+    fallbackBtn.textContent = "Fallback target";
+    dom.window.document.body.append(openerBtn, fallbackBtn);
+
+    const root = createRoot(container);
+    // 1. Direct unmount while open restores focus to the connected opener.
+    openerBtn.focus();
+    assert.equal(dom.window.document.activeElement, openerBtn);
+    ReactDOM.flushSync(() => {
+      root.render(React.createElement(DomModalDialog, {
+        id: "unmount-opener-dialog",
+        open: true,
+        title: "Keep in build",
+        onClose: () => {},
+      }, React.createElement("button", { id: "inside-action" }, "Confirm")));
+    });
+    const insideAction = dom.window.document.getElementById("inside-action");
+    assert.ok(insideAction !== null, "mounted ModalDialog renders its children");
+    insideAction.focus();
+    assert.equal(dom.window.document.activeElement, insideAction);
+    ReactDOM.flushSync(() => {
+      root.render(null);
+    });
+    assert.equal(dom.window.document.activeElement, openerBtn,
+      "unmounting an open ModalDialog returns focus to its opener");
+
+    // 2. Direct unmount while open uses returnFocusTo fallback when opener was removed.
+    openerBtn.focus();
+    ReactDOM.flushSync(() => {
+      root.render(React.createElement(DomModalDialog, {
+        id: "unmount-fallback-dialog",
+        open: true,
+        title: "Keep in build",
+        returnFocusTo: () => fallbackBtn,
+        onClose: () => {},
+      }, React.createElement("button", { id: "inside-action-2" }, "Confirm")));
+    });
+    dom.window.document.getElementById("inside-action-2").focus();
+    openerBtn.remove();
+    ReactDOM.flushSync(() => {
+      root.render(null);
+    });
+    assert.equal(dom.window.document.activeElement, fallbackBtn,
+      "unmounting an open ModalDialog restores returnFocusTo fallback when opener detached");
+
+    root.unmount();
+  } finally {
+    for (const [k, v] of Object.entries(prevGlobals)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+    dom.window.close();
+  }
 });
 
 test("stageWorkCardMode keeps Design decisions, ready proposals, reading sub-views, and Validate verdicts above the fold with compact live status", () => {
@@ -6935,6 +7039,12 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   assert.equal(confirmableDraftOption(reopenedItem)?.label, "Cancel the order",
     "confirmableDraftOption matches finalized in-draft option for reopened prior choice");
+  assert.equal(confirmableDraftOption({ ...reopenedItem, answerStatus: "superseded" })?.label, "Cancel the order",
+    "confirmableDraftOption matches finalized in-draft option for superseded prior choice");
+  assert.equal(confirmableDraftOption({ ...reopenedItem, answerStatus: "current" }), undefined,
+    "confirmableDraftOption never offers Confirm implementation for a current already-recorded answer");
+  assert.equal(confirmableDraftOption({ ...reopenedItem, answerStatus: undefined }), undefined,
+    "confirmableDraftOption never matches when answerStatus is absent");
   const confirmHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
     changeID: "chg-orders",
     revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed" },
@@ -7068,7 +7178,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
 
   const blockedSteps = buildPipelineSteps(openBuildFixture, targetFixture, savedBuildFixture, true, {
-    builders: [blockedBuilderRole],
+    services: [{ checked: false, builder: blockedBuilderRole }],
     testerRole: blockedTesterRole,
   });
   const serviceStep = blockedSteps.find((step) => step.key === "services");
@@ -7080,11 +7190,52 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
 
   // Unrelated worker from another change must never flip active phases or Tester detail card.
   const unrelatedSteps = buildPipelineSteps(openBuildFixture, targetFixture, savedBuildFixture, true, {
-    builders: [],
+    services: [],
     testerRole: unrelatedTester,
   });
   assert.equal(unrelatedSteps.find((step) => step.key === "tests")?.status, "active",
     "unrelated Tester on another change must not preempt current Tests phase");
+
+  // #5043: an already-checked service row whose Builder holds a stale error/unknown
+  // assignment must never flip Services to "Stopped with error" while another service
+  // is actively building; an unchecked row with the same error/unknown shape still alerts.
+  const twoSliceOpen = { change_id: "chg-orders", request_revision: "rev-1", total_slices: 2, checked_slices: 1 };
+  const twoSliceSaved = {
+    ...savedBuildFixture,
+    slices: [
+      { id: "shipments", service_key: "shipments", state: "checked", conflict_paths: [] },
+      { id: "notifications", service_key: "notifications", state: "active", conflict_paths: [] },
+    ],
+  };
+  const unknownErrorBuilder = {
+    role: "builder", handle: "builder-shipments", service_key: "shipments",
+    state: "error", attention: "none", assignment: "unknown", has_terminal: true, terminal_managed: true,
+  };
+  const workingNotifBuilder = {
+    role: "builder", handle: "builder-notifications", service_key: "notifications", active_change_id: "chg-orders",
+    state: "working", attention: "none", assignment: "work_owed", has_terminal: true, terminal_managed: true,
+  };
+  const checkedErrorSteps = buildPipelineSteps(twoSliceOpen, targetFixture, twoSliceSaved, false, {
+    services: [
+      { checked: true, builder: unknownErrorBuilder },
+      { checked: false, builder: workingNotifBuilder },
+    ],
+  });
+  const checkedErrorServiceStep = checkedErrorSteps.find((step) => step.key === "services");
+  assert.equal(checkedErrorServiceStep?.status, "active",
+    "errored Builder on an already-checked service must not mark Services as attention");
+  assert.equal(checkedErrorServiceStep?.detail, "1 of 2 checked");
+
+  const uncheckedUnknownErrorSteps = buildPipelineSteps(twoSliceOpen, targetFixture, twoSliceSaved, false, {
+    services: [
+      { checked: true, builder: undefined },
+      { checked: false, builder: { ...unknownErrorBuilder, handle: "builder-notifications", service_key: "notifications" } },
+    ],
+  });
+  const uncheckedUnknownServiceStep = uncheckedUnknownErrorSteps.find((step) => step.key === "services");
+  assert.equal(uncheckedUnknownServiceStep?.status, "attention",
+    "errored Builder with unknown assignment on an unchecked service still marks Services as attention");
+  assert.equal(uncheckedUnknownServiceStep?.detail, "Stopped with error");
 
   const blockedStageWorkers = buildStageWorkers(targetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole], []);
   assert.equal(blockedStageWorkers.testerStatus?.label, "Needs permission",
@@ -7193,5 +7344,131 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     !blockedBuildHtml.includes("Being built") &&
     !blockedBuildHtml.includes("Writing tests"),
     "blocked service and Tester cards replace active Being built / Writing tests labels with attention status",
+  );
+
+  // isTrialVerified (#4982 / #5049 / #5051): never claims a trial candidate is
+  // verified unless a passed current run proves the exact target and candidate commit.
+  const { isTrialVerified } = bundleModule("src/workspace-route.ts");
+  const commitA = "a".repeat(40);
+  const commitB = "b".repeat(40);
+  const buildTrial = { fromBuild: true, subject: { target_id: "tgt-1", candidate_commit: commitA } };
+  assert.equal(
+    isTrialVerified({
+      openTrial: buildTrial,
+      activeServerTargetID: "tgt-1",
+      activeAssembledCommit: commitA,
+      latestRun: { inputs_current: true, state: "passed" },
+      verdict: null,
+    }),
+    true,
+    "build trial is verified when target, assembled commit, inputs_current, and passed state all match",
+  );
+  assert.equal(
+    isTrialVerified({
+      openTrial: buildTrial,
+      activeServerTargetID: "tgt-1",
+      activeAssembledCommit: commitA,
+      latestRun: { inputs_current: true, state: "running" },
+      verdict: null,
+    }),
+    false,
+    "running verification run is never verified",
+  );
+  assert.equal(
+    isTrialVerified({
+      openTrial: buildTrial,
+      activeServerTargetID: "tgt-1",
+      activeAssembledCommit: commitA,
+      latestRun: { inputs_current: true, state: "failed" },
+      verdict: null,
+    }),
+    false,
+    "failed verification run is never verified",
+  );
+  assert.equal(
+    isTrialVerified({
+      openTrial: buildTrial,
+      activeServerTargetID: "tgt-1",
+      activeAssembledCommit: commitA,
+      latestRun: { inputs_current: true, state: "not_completed" },
+      verdict: null,
+    }),
+    false,
+    "incomplete verification run is never verified",
+  );
+  assert.equal(
+    isTrialVerified({
+      openTrial: buildTrial,
+      activeServerTargetID: "tgt-1",
+      activeAssembledCommit: commitA,
+      latestRun: { inputs_current: false, state: "passed" },
+      verdict: null,
+    }),
+    false,
+    "stale verification run (inputs_current=false) is never verified",
+  );
+  assert.equal(
+    isTrialVerified({
+      openTrial: buildTrial,
+      activeServerTargetID: "tgt-2",
+      activeAssembledCommit: commitA,
+      latestRun: { inputs_current: true, state: "passed" },
+      verdict: null,
+    }),
+    false,
+    "passed run on another build target does not verify the open trial",
+  );
+  assert.equal(
+    isTrialVerified({
+      openTrial: buildTrial,
+      activeServerTargetID: "tgt-1",
+      activeAssembledCommit: commitB,
+      latestRun: { inputs_current: true, state: "passed" },
+      verdict: null,
+    }),
+    false,
+    "same target with a newer assembled commit does not verify an earlier open trial dialog",
+  );
+  assert.equal(
+    isTrialVerified({
+      openTrial: buildTrial,
+      activeServerTargetID: "tgt-1",
+      activeAssembledCommit: undefined,
+      latestRun: { inputs_current: true, state: "passed" },
+      verdict: null,
+    }),
+    false,
+    "missing assembled commit never claims verified",
+  );
+  const verdictTrial = { fromBuild: false, subject: { target_id: "tgt-1", candidate_commit: commitA } };
+  const passedVerdict = {
+    address: "/verdict",
+    result: { candidate_commit: commitA, state: { type: "completed", value: { report: { passed: true } } } },
+  };
+  assert.equal(
+    isTrialVerified({ openTrial: verdictTrial, verdict: passedVerdict }),
+    true,
+    "verdict trial is verified when completed verdict passed for the exact candidate commit",
+  );
+  assert.equal(
+    isTrialVerified({
+      openTrial: verdictTrial,
+      verdict: { address: "/verdict", result: { candidate_commit: commitA, state: { type: "completed", value: { report: { passed: false } } } } },
+    }),
+    false,
+    "failed verdict is never verified",
+  );
+  assert.equal(
+    isTrialVerified({
+      openTrial: verdictTrial,
+      verdict: { ...passedVerdict, result: { ...passedVerdict.result, candidate_commit: commitB } },
+    }),
+    false,
+    "passed verdict for another candidate commit does not verify the trial",
+  );
+  assert.equal(
+    isTrialVerified({ openTrial: undefined, verdict: passedVerdict }),
+    false,
+    "absent trial is never verified",
   );
 });

@@ -173,7 +173,7 @@ export function WorkspaceBuildStage({
     <BuildView
       heading={heading}
       pipelineSteps={buildPipelineSteps(openBuild, targetProgress, currentDetails, usesTester, {
-        builders: services.map((row) => row.builder),
+        services,
         testerRole,
       })}
       preparationSteps={buildPreparationSteps(targetProgress)}

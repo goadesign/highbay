@@ -1202,9 +1202,10 @@ type VerifyChangeResponseBody struct {
 	// When the run was accepted.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 	// Whether this run's agreed revision and selected tests match the current
-	// Change Card and the usable build or the stored verification settings. This
-	// observation does not establish the current candidate working tree,
-	// deployment or approval.
+	// Change Card and the usable build or the stored verification settings. For a
+	// Studio build, the run must also match the saved assembled commit and
+	// accepted target. This observation does not establish the current candidate
+	// working tree, deployment or approval.
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// Absolute folder containing the binaries built by this completed run.
 	// Returned only to the user when promotion settings are configured, so the
@@ -1240,9 +1241,10 @@ type GetVerificationResponseBody struct {
 	// When the run was accepted.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 	// Whether this run's agreed revision and selected tests match the current
-	// Change Card and the usable build or the stored verification settings. This
-	// observation does not establish the current candidate working tree,
-	// deployment or approval.
+	// Change Card and the usable build or the stored verification settings. For a
+	// Studio build, the run must also match the saved assembled commit and
+	// accepted target. This observation does not establish the current candidate
+	// working tree, deployment or approval.
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// Absolute folder containing the binaries built by this completed run.
 	// Returned only to the user when promotion settings are configured, so the
@@ -2818,9 +2820,10 @@ type VerifyBuildTargetResponseBody struct {
 	// When the run was accepted.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 	// Whether this run's agreed revision and selected tests match the current
-	// Change Card and the usable build or the stored verification settings. This
-	// observation does not establish the current candidate working tree,
-	// deployment or approval.
+	// Change Card and the usable build or the stored verification settings. For a
+	// Studio build, the run must also match the saved assembled commit and
+	// accepted target. This observation does not establish the current candidate
+	// working tree, deployment or approval.
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// Absolute folder containing the binaries built by this completed run.
 	// Returned only to the user when promotion settings are configured, so the
@@ -2898,9 +2901,10 @@ type ReviewVerificationResponseBody struct {
 	// When the run was accepted.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 	// Whether this run's agreed revision and selected tests match the current
-	// Change Card and the usable build or the stored verification settings. This
-	// observation does not establish the current candidate working tree,
-	// deployment or approval.
+	// Change Card and the usable build or the stored verification settings. For a
+	// Studio build, the run must also match the saved assembled commit and
+	// accepted target. This observation does not establish the current candidate
+	// working tree, deployment or approval.
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// Absolute folder containing the binaries built by this completed run.
 	// Returned only to the user when promotion settings are configured, so the
@@ -11981,9 +11985,10 @@ type VerificationRunResponseBody struct {
 	// When the run was accepted.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
 	// Whether this run's agreed revision and selected tests match the current
-	// Change Card and the usable build or the stored verification settings. This
-	// observation does not establish the current candidate working tree,
-	// deployment or approval.
+	// Change Card and the usable build or the stored verification settings. For a
+	// Studio build, the run must also match the saved assembled commit and
+	// accepted target. This observation does not establish the current candidate
+	// working tree, deployment or approval.
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// Absolute folder containing the binaries built by this completed run.
 	// Returned only to the user when promotion settings are configured, so the
@@ -12614,8 +12619,9 @@ type VerificationRunSummaryResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// Whether this run names the agreed request_revision and the tests selected
 	// now: the accepted test commit of the usable build in force, or the evaluator
-	// suite in the stored verification settings. It does not say whether the
-	// candidate working tree, deployment or approval is current.
+	// suite in the stored verification settings. For a Studio build, the run must
+	// also name the saved assembled commit and accepted target. It does not say
+	// whether the candidate working tree, deployment or approval is current.
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
