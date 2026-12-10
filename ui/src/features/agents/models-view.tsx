@@ -9,7 +9,7 @@ import {
   installedClient,
   type AgentChoices,
 } from "../../domain/launch-choices";
-import { ROLE_TITLES, formatSenderName, type ConfigurableAgentRole } from "../../domain/roles";
+import { ROLE_TITLES, formatSenderName, isAttachedRoleSession, type ConfigurableAgentRole } from "../../domain/roles";
 import { AgentChoiceFields, Button } from "../../ui";
 import type { ListTeamAgentOptionsResponseBody, RoleAgentChoice, TeamRoleState, TeamSnapshot } from "../../types";
 
@@ -36,7 +36,7 @@ function roleStatusSummary(role: ConfigurableAgentRole, instances: readonly Team
   running: boolean;
 } {
   const runningInstances = instances.filter((item) => agentIsRunning(item));
-  const attached = instances.some((item) => item.has_terminal && !item.terminal_managed);
+  const attached = instances.some(isAttachedRoleSession);
   if (attached) return { label: "Attached in your terminal", running: true };
   if (runningInstances.length > 0) {
     if (role === "builder" && runningInstances.length > 1) {
@@ -124,7 +124,7 @@ export function ModelsView({
                   const guideCanStart = role === "guide" && instances.length === 0;
                   const startableInstances = instances.filter((item) => {
                     const running = agentIsRunning(item);
-                    const attached = item.has_terminal && !item.terminal_managed;
+                    const attached = isAttachedRoleSession(item);
                     const assigned = item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed";
                     return !running && !attached && assigned;
                   });

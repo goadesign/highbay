@@ -38,17 +38,24 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	}
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
-	if _, err := s.registerAgent(guide.Handle, agentRecord{Role: "guide", Folder: record.Directory}); err != nil {
+	initialTerminal := record.Agents[guide.Handle].Terminal
+	if _, err := s.registerAgent(guide.Handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: initialTerminal}); err != nil {
 		return nil, stateUnavailable(ctx, "register_guide", err)
 	}
 	if err := s.saveTeamName(ctx, record.Team); err != nil {
 		return nil, err
 	}
 	attached := false
+	managedTerminal := ""
 	if p.HcTerminalID != nil || len(p.AncestorPids) > 0 {
 		var err error
-		if attached, err = s.labelGuideTerminal(ctx, record, guide, p); err != nil {
+		if attached, managedTerminal, err = s.labelGuideTerminal(ctx, record, guide, p); err != nil {
 			return nil, teamUnavailable(ctx, "label_guide", "hc")
+		}
+	}
+	if managedTerminal != initialTerminal {
+		if _, err := s.registerAgent(guide.Handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: managedTerminal}); err != nil {
+			return nil, stateUnavailable(ctx, "register_guide", err)
 		}
 	}
 	if !attached {
@@ -92,15 +99,15 @@ func guideSessionTerminal(terminal hc.Terminal, directory string, p *genproject.
 // terminals that stood for the guide stop doing so.
 func (s *Server) labelGuideTerminal(
 	ctx context.Context, record Record, guide teamRole, p *genproject.AttachGuidePayload,
-) (bool, error) {
+) (bool, string, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
 		// Without herdr-core the session cannot be inside one of its terminals.
-		return false, nil
+		return false, "", nil
 	}
 	live, err := client.List(ctx, hc.ListRequest{})
 	if err != nil {
-		return false, err
+		return false, "", err
 	}
 	var found []hc.Terminal
 	for _, terminal := range live {
@@ -110,17 +117,21 @@ func (s *Server) labelGuideTerminal(
 	}
 	if len(found) != 1 {
 		// None, or several that cannot be told apart: label nothing.
-		return false, nil
+		return false, "", nil
 	}
 	// The session's own terminal is kept: a guide Highbay started calls
 	// this from inside the terminal that already stands for the guide.
 	if err := s.replaceRoleTerminals(ctx, client, "guide", found[0].Address); err != nil {
-		return false, err
+		return false, "", err
 	}
 	if _, err := client.Label(ctx, found[0].Address, roleLabels(record, guide)); err != nil {
-		return false, err
+		return false, "", err
 	}
-	return true, nil
+	managedTerminal := ""
+	if found[0].Labels[labelManaged] == "true" {
+		managedTerminal = found[0].Address
+	}
+	return true, managedTerminal, nil
 }
 
 // forgetEndedGuideTerminals removes the guide's terminals whose program has

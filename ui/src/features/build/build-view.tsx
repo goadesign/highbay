@@ -297,10 +297,11 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 // Project channel; StageAttentionBanner owns stage recovery actions so buttons
 // never duplicate across cards.
 function BuildWorkerInline({
-  role, settled = false, workChangeIDs, nowMs, offline, serviceTitles, singleServiceKey, onFocusAgent,
+  role, settled = false, badgeDetail, workChangeIDs, nowMs, offline, serviceTitles, singleServiceKey, onFocusAgent,
 }: {
   role: TeamRoleState;
   settled?: boolean;
+  badgeDetail?: string;
   workChangeIDs?: ReadonlySet<string>;
   nowMs: number;
   offline: boolean;
@@ -311,6 +312,22 @@ function BuildWorkerInline({
   const inScope = roleMatchesChangeScope(role, undefined, workChangeIDs);
   const work = resolveScopedRoleLiveWork(role, undefined, workChangeIDs);
   const needsRecovery = !settled && !offline && inScope && roleNeedsRecovery(role);
+  const errorActivity = role.state === "error" ? role.activity?.trim() : undefined;
+  const blockedNote = !needsRecovery
+    ? undefined
+    : role.state === "error"
+      ? (errorActivity !== undefined && errorActivity !== ""
+          ? errorActivity
+          : badgeDetail === "Stopped with error"
+            ? undefined
+            : "Stopped with an error.")
+      : role.attention === "permission"
+        ? "Waiting for permission in terminal."
+        : role.attention === "auth"
+          ? "Waiting for sign-in in terminal."
+          : role.attention === "question"
+            ? "Waiting for an answer in terminal."
+            : "Needs your input in terminal.";
   const working = inScope && role.state === "working";
   const animate = !offline && working && role.terminal_managed;
   const label = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
@@ -344,17 +361,11 @@ function BuildWorkerInline({
           {working && !role.terminal_managed ? <span className="agent-work-external">in your session</span> : null}
         </div>
       </div>
-      {needsRecovery ? (
+      {blockedNote !== undefined ? (
         <div className="build-worker-blocked" role="status">
-          <span>
-            {role.state === "error" ? "Stopped with an error."
-              : role.attention === "permission" ? "Waiting for permission in terminal."
-                : role.attention === "auth" ? "Waiting for sign-in in terminal."
-                  : role.attention === "question" ? "Waiting for an answer in terminal."
-                    : "Needs your input in terminal."}
-          </span>
+          <span>{blockedNote}</span>
         </div>
-      ) : work === undefined ? null : (
+      ) : needsRecovery || work === undefined ? null : (
         <div className="build-worker-body">
           <RoleLiveWorkBody work={work} />
         </div>
@@ -507,6 +518,7 @@ export function BuildView({
                   <BuildWorkerInline
                     role={builder}
                     settled={checked}
+                    badgeDetail={detail}
                     workChangeIDs={workChangeIDs}
                     nowMs={nowMs}
                     offline={offline}
@@ -543,6 +555,7 @@ export function BuildView({
               <BuildWorkerInline
                 role={testerRole}
                 settled={testerStatus.ready}
+                badgeDetail={testerStatus.label}
                 workChangeIDs={workChangeIDs}
                 nowMs={nowMs}
                 offline={offline}

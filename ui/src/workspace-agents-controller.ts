@@ -7,7 +7,9 @@ import {
   type ChannelRecipientTarget, type MessageDeliveryTracker, type UnansweredMessageContext,
 } from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
-import { formatSenderName, isConfigurableAgentRole, type ConfigurableAgentRole } from "./domain/roles";
+import {
+  formatSenderName, isConfigurableAgentRole, roleOwesErrorRecovery, type ConfigurableAgentRole,
+} from "./domain/roles";
 import type {
   ListTeamAgentOptionsResponseBody, Operations, RoleAgentChoice,
   TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot, WorkspaceAttention,
@@ -48,6 +50,8 @@ const emptyChannelDraft: ChannelDraft = { words: "", recipient: { to: "team" }, 
 
 export function createAgentsController(host: AgentsControllerHost) {
   const channelReading: ChannelReadingPosition = { firstVisibleID: null, following: true, scrollTop: 0 };
+  let restartErrorRole: ConfigurableAgentRole | null = null;
+  let restartErrorServiceKey: string | undefined;
   const state = {
     open: false,
     tab: "channel" as AgentsTab,
@@ -88,6 +92,21 @@ export function createAgentsController(host: AgentsControllerHost) {
     terminalError: null as string | null,
   };
 
+  function clearRestartError() {
+    state.restartErrorHandle = null;
+    state.restartErrorMessage = null;
+    restartErrorRole = null;
+    restartErrorServiceKey = undefined;
+  }
+
+  function reconcileRoles(roles: readonly TeamRoleState[]) {
+    if (state.restartErrorHandle === null) return;
+    const matching = roles.find((item) => item.handle === state.restartErrorHandle);
+    if (matching === undefined || !roleOwesErrorRecovery(matching)) {
+      clearRestartError();
+    }
+  }
+
   function resetSession() {
     state.conversation = null;
     state.acceptedMessages = [];
@@ -95,8 +114,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.readConversationVersion = undefined;
     state.channelReadError = null;
     state.restartingHandle = null;
-    state.restartErrorHandle = null;
-    state.restartErrorMessage = null;
+    clearRestartError();
   }
 
   function rememberChannelReading(position: ChannelReadingPosition) {
@@ -519,8 +537,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.restartingHandle = role.handle;
     state.terminalError = null;
     if (state.restartErrorHandle === role.handle) {
-      state.restartErrorHandle = null;
-      state.restartErrorMessage = null;
+      clearRestartError();
     }
     host.render();
     const out = await host.request("restart_team_role", { role: roleKind, service_key: role.service_key, choice });
@@ -528,12 +545,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.restartingHandle = null;
     if (out.ok) {
       state.terminalRevision++;
-      state.restartErrorHandle = null;
-      state.restartErrorMessage = null;
+      if (state.restartErrorHandle === role.handle) {
+        clearRestartError();
+      }
       if (state.modelDraft[roleKind] === choice) delete state.modelDraft[roleKind];
     } else {
       state.restartErrorHandle = role.handle;
       state.restartErrorMessage = out.message;
+      restartErrorRole = roleKind;
+      restartErrorServiceKey = role.service_key;
       if (state.open && state.tab === "models") state.teamActionError = out.message;
       else if (state.open && state.tab === "terminals") state.terminalError = out.message;
     }
@@ -570,9 +590,18 @@ export function createAgentsController(host: AgentsControllerHost) {
   }
 
   async function startModelRole(role: ConfigurableAgentRole, serviceKey?: string, choice?: RoleAgentChoice) {
-    if (await applyAgentChange("start_team_role", { role, service_key: serviceKey, choice }) && state.modelDraft[role] === choice) {
-      delete state.modelDraft[role];
-      host.render();
+    if (await applyAgentChange("start_team_role", { role, service_key: serviceKey, choice })) {
+      let changed = false;
+      if (state.modelDraft[role] === choice) {
+        delete state.modelDraft[role];
+        changed = true;
+      }
+      if (state.restartErrorHandle !== null &&
+        restartErrorRole === role && restartErrorServiceKey === serviceKey) {
+        clearRestartError();
+        changed = true;
+      }
+      if (changed) host.render();
     }
   }
 
@@ -583,6 +612,7 @@ export function createAgentsController(host: AgentsControllerHost) {
   return {
     state,
     resetSession,
+    reconcileRoles,
     rememberChannelReading,
     discardDrafts,
     hasUnsavedDraft,

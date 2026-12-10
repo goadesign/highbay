@@ -7526,6 +7526,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const buildModel = bundleModule("src/features/build/build-model.ts");
   const buildView = bundleModule("src/features/build/build-view.tsx");
   const buildStage = bundleModule("src/workspace-build-stage.tsx");
+  const agentWorkCard = bundleModule("src/ui/agent-work-card.tsx");
   const teamActivity = bundleModule("src/ui/team-activity.tsx");
   const projectView = bundleModule("src/features/project/project-view.tsx");
   const quickMsg = bundleModule("src/features/agents/quick-message.tsx");
@@ -7561,6 +7562,21 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, latest_run: { run_id: "run-1", state: "running", inputs_current: true } }),
     undefined,
     "running verification clears auto_verify_failure presentation",
+  );
+  assert.equal(
+    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, latest_run: { run_id: "run-2", state: "failed", inputs_current: true } }),
+    undefined,
+    "current failed verification run supersedes stale auto_verify_failure",
+  );
+  assert.equal(
+    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, latest_run: { run_id: "run-3", state: "not_completed", inputs_current: true } }),
+    undefined,
+    "current not_completed verification run supersedes stale auto_verify_failure",
+  );
+  assert.equal(
+    buildModel.activeAutoVerifyFailure({ ...failedAutoVerifyTarget, latest_run: { run_id: "run-0", state: "failed", inputs_current: false } })?.reason,
+    "Docker daemon is not running",
+    "non-current earlier verification run still surfaces active auto_verify_failure",
   );
   assert.deepEqual(
     JSON.parse(JSON.stringify(buildModel.buildBarStatus(openBuild, failedAutoVerifyTarget, null, []))),
@@ -7636,28 +7652,64 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(findingsHtml.includes("Open terminal"), false,
     "BuildTestFindings must not render duplicate raw Open terminal buttons");
 
-  // 2. StageAttentionBanner: single recovery owner for crashed error roles and terminal-blocked questions.
-  const erroredBuilder = {
+  // 2. StageAttentionBanner, StageLiveRegion, and Build copy across all 4 real server error shapes.
+  // Real crashed managed agents report has_terminal=false, terminal_managed=false once their process exits.
+  const crashedManagedBuilder = {
     role: "builder", handle: "builder-billing", service_key: "billing",
-    state: "error", attention: "none", assignment: "active",
+    state: "error", attention: "none", assignment: "unread",
+    has_terminal: false, terminal_managed: false,
+  };
+  const liveOscErrorBuilder = {
+    role: "builder", handle: "builder-orders", service_key: "orders",
+    state: "error", attention: "none", assignment: "nothing_owed",
     has_terminal: true, terminal_managed: true,
     activity: "Process exited with code 1",
   };
-  const unmanagedErrorGuide = {
+  const attachedErrorGuide = {
     role: "guide", handle: "guide-1",
-    state: "error", attention: "none", assignment: "active",
+    state: "error", attention: "none", assignment: "no_work",
+    has_terminal: true, terminal_managed: false,
+  };
+  const nonConfigurableRepair = {
+    role: "test_repair", handle: "repair-1",
+    state: "error", attention: "none", assignment: "no_work",
+    has_terminal: false, terminal_managed: false,
+  };
+  const settledErrorBuilder = {
+    role: "builder", handle: "builder-settled", service_key: "billing",
+    state: "error", attention: "none", assignment: "no_work",
+    has_terminal: false, terminal_managed: false,
+  };
+  const settledErrorTester = {
+    role: "test_writer", handle: "tester-settled",
+    state: "error", attention: "none", assignment: "no_work",
+    has_terminal: false, terminal_managed: false,
+  };
+  const settledErrorSkeptic = {
+    role: "skeptic", handle: "skeptic-settled",
+    state: "error", attention: "none", assignment: "no_work",
     has_terminal: false, terminal_managed: false,
   };
   const terminalQuestionTester = {
     role: "test_writer", handle: "tester-1",
-    state: "needs_you", attention: "question", assignment: "active",
+    state: "needs_you", attention: "question", assignment: "nothing_owed",
     has_terminal: true, terminal_managed: true,
   };
   const noTerminalQuestionTester = { ...terminalQuestionTester, handle: "tester-2", has_terminal: false };
-  const serviceTitles = new Map([["billing", "Billing"]]);
+  const serviceTitles = new Map([["billing", "Billing"], ["orders", "Orders"]]);
 
   const errorBannerHtml = renderToStaticMarkup(React.createElement(teamActivity.StageAttentionBanner, {
-    roles: [erroredBuilder, unmanagedErrorGuide, terminalQuestionTester, noTerminalQuestionTester],
+    roles: [
+      crashedManagedBuilder,
+      liveOscErrorBuilder,
+      attachedErrorGuide,
+      nonConfigurableRepair,
+      settledErrorBuilder,
+      settledErrorTester,
+      settledErrorSkeptic,
+      terminalQuestionTester,
+      noTerminalQuestionTester,
+    ],
     serviceTitles,
     restartErrorHandle: "builder-billing",
     restartErrorMessage: "herdr-core is temporarily unavailable",
@@ -7666,25 +7718,153 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     onRestartRole: () => {},
   }));
   assert.ok(errorBannerHtml.includes("Restart Builder · Billing"),
-    "managed crashed Builder offers inline Restart primary button");
+    "crashed managed Builder (has_terminal=false, terminal_managed=false) offers inline Restart");
+  assert.ok(errorBannerHtml.includes("Restart Builder · Orders") && errorBannerHtml.includes("Process exited with code 1"),
+    "live managed OSC-error Builder offers inline Restart and preserves actual failure reason");
+  assert.equal(errorBannerHtml.includes("stopped unexpectedly") || errorBannerHtml.includes("without opening a terminal"), false,
+    "crashed managed Builder omits redundant filler sentences when no extra failure reason exists");
   assert.ok(errorBannerHtml.includes("Open channel"),
     "managed crashed Builder keeps secondary Open channel action");
   assert.ok(errorBannerHtml.includes('role="alert">herdr-core is temporarily unavailable</p>'),
     "StageAttentionBanner renders inline restart error even when terminal dock is closed");
+  assert.ok(errorBannerHtml.includes("Restart it in your attached session."),
+    "live attached external error explains attached-session restart");
+  assert.equal(errorBannerHtml.includes("Restart Architect"), false,
+    "live attached external Architect never offers managed Restart");
+  assert.equal(errorBannerHtml.includes("Restart Test repair"), false,
+    "non-configurable test_repair never offers managed Restart");
   assert.ok(errorBannerHtml.includes("Open Project channel"),
-    "unmanaged crashed Architect routes to Open Project channel instead of broken Restart");
-  assert.ok(errorBannerHtml.includes("Open Tester terminal") && errorBannerHtml.includes("waiting for an answer in its terminal"),
-    "Herdr terminal-blocked question keeps terminal CTA and truthful copy");
+    "attached external and non-configurable errors route to Open Project channel");
+  assert.equal(errorBannerHtml.includes("Skeptic stopped with an error"), false,
+    "settled Skeptic with assignment=no_work never renders stale error banner");
+  assert.equal(errorBannerHtml.includes("Tester stopped with an error"), false,
+    "settled Tester with assignment=no_work never renders stale error banner");
+  assert.ok(errorBannerHtml.includes("Open Tester terminal") && errorBannerHtml.includes("Waiting for an answer in its terminal."),
+    "Herdr terminal-blocked question keeps terminal CTA and concise copy");
   assert.ok(errorBannerHtml.includes("View in channel"),
     "terminal-blocked role without an available terminal falls back to View in channel");
 
-  // 3. AgentsController tracks per-role restarting state and surfaces restart errors with dock closed.
+  // Settled Build workers (both assignment=no_work and buildDetails checked/accepted) stay silent in StageLiveRegion.
+  const settledOnlyLiveHtml = renderToStaticMarkup(React.createElement(agentWorkCard.StageLiveRegion, {
+    stage: "build",
+    roles: [settledErrorBuilder, settledErrorTester, settledErrorSkeptic],
+    serviceTitles,
+    onReply: () => {},
+    onOpenChannel: () => {},
+    onDismissMessage: () => {},
+    onFocusAgent: () => {},
+    onOpenTerminal: () => {},
+    onRestartRole: () => {},
+  }));
+  assert.equal(settledOnlyLiveHtml, "",
+    "StageLiveRegion renders nothing when only settled no_work workers have stale error state");
+
+  const twoSliceTarget = {
+    ...failedAutoVerifyTarget,
+    auto_verify_failure: undefined,
+    assembled_commit: undefined,
+  };
+  const checkedBillingSaved = {
+    state: "started",
+    target_progress: twoSliceTarget,
+    slices: [
+      { service_key: "billing", state: "checked", worker_handle: "builder-billing-unknown", conflict_paths: [] },
+      { service_key: "orders", state: "active", worker_handle: "builder-orders-working", conflict_paths: [] },
+    ],
+    test_writer: { tests: { state: "accepted" } },
+  };
+  const transientSettledRoles = [
+    {
+      role: "builder", handle: "builder-billing-unknown", service_key: "billing", active_change_id: "chg-orders",
+      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false,
+    },
+    {
+      role: "builder", handle: "builder-orders-working", service_key: "orders", active_change_id: "chg-orders",
+      state: "working", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+    },
+    {
+      role: "test_writer", handle: "tester-accepted-unknown", active_change_id: "chg-orders",
+      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false,
+    },
+  ];
+  const settledHandles = buildModel.settledBuildWorkerHandles(twoSliceTarget, checkedBillingSaved, transientSettledRoles);
+  assert.ok(settledHandles.has("builder-billing-unknown") && settledHandles.has("tester-accepted-unknown"),
+    "settledBuildWorkerHandles identifies checked Builder and accepted Tester");
+  assert.equal(settledHandles.has("builder-orders-working"), false,
+    "settledBuildWorkerHandles never marks an active unchecked Builder as settled");
+  const suppressedByBuildHtml = renderToStaticMarkup(React.createElement(agentWorkCard.StageLiveRegion, {
+    stage: "build",
+    roles: [transientSettledRoles[0], transientSettledRoles[2]],
+    settledWorkerHandles: settledHandles,
+    serviceTitles,
+    onReply: () => {},
+    onOpenChannel: () => {},
+    onDismissMessage: () => {},
+    onFocusAgent: () => {},
+    onOpenTerminal: () => {},
+    onRestartRole: () => {},
+  }));
+  assert.equal(suppressedByBuildHtml, "",
+    "StageLiveRegion suppresses stale errored Builder/Tester once buildDetails shows checked/accepted");
+
+  // Multi-service pipeline copy and BuildWorkerInline avoid duplicate stopped copy.
+  const partialBlockedPipeline = buildModel.buildPipelineSteps(
+    { change_id: "chg-orders", request_revision: "rev-1", total_slices: 2, checked_slices: 0 },
+    twoSliceTarget,
+    {
+      ...checkedBillingSaved,
+      slices: [
+        { service_key: "billing", state: "active", worker_handle: "builder-billing", conflict_paths: [] },
+        { service_key: "orders", state: "active", worker_handle: "builder-orders-working", conflict_paths: [] },
+      ],
+    },
+    false,
+    {
+      services: [
+        { checked: false, builder: { ...crashedManagedBuilder, active_change_id: "chg-orders" } },
+        { checked: false, builder: transientSettledRoles[1] },
+      ],
+    },
+  );
+  const partialServicesStep = partialBlockedPipeline.find((step) => step.key === "services");
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(partialServicesStep)),
+    { key: "services", label: "Services", detail: "1 service needs attention", status: "attention" },
+    "Services phase reports partial service attention when one service stopped while another is building",
+  );
+  const noDupCardHtml = renderToStaticMarkup(React.createElement(buildView.BuildView, {
+    heading: "0 of 2 services checked",
+    services: [
+      {
+        id: "billing", title: "Billing", detail: "Stopped with error", checked: false, attention: true,
+        conflicts: [], builder: { ...crashedManagedBuilder, active_change_id: "chg-orders" },
+      },
+      {
+        id: "orders", title: "Orders", detail: "Stopped with error", checked: false, attention: true,
+        conflicts: [], builder: { ...liveOscErrorBuilder, active_change_id: "chg-orders" },
+      },
+    ],
+    workChangeIDs: new Set(["chg-orders"]),
+    included: [{ id: "chg-orders", title: "Orders", address: { kind: "change", id: "chg-orders" } }],
+    waiting: [],
+    proposals: [],
+    serviceTitles,
+    onNavigate: () => {},
+    busy: false,
+  }));
+  assert.equal(noDupCardHtml.includes("Stopped with an error."), false,
+    "BuildWorkerInline omits duplicate stopped sentence when service card badge already says Stopped with error");
+  assert.ok(noDupCardHtml.includes("Process exited with code 1"),
+    "BuildWorkerInline keeps an actual error reason when available");
+
+  // 3. AgentsController tracks per-role restarting state, preserves another role's error,
+  // and clears restart errors on recovery or matching startModelRole.
   const restartRequests = [];
   let failRestart = true;
   const ctrl = agentsCtrlMod.createAgentsController({
     request: async (op, payload) => {
       restartRequests.push({ op, payload });
-      if (failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
+      if (op === "restart_team_role" && failRestart) return { ok: false, kind: "server", message: "herdr-core refused restart" };
       return { ok: true, result: {} };
     },
     refresh: async () => true,
@@ -7692,7 +7872,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     canAct: () => true,
     isSessionActive: () => true,
   });
-  await ctrl.restartTerminal(erroredBuilder);
+  await ctrl.restartTerminal(crashedManagedBuilder);
   assert.deepEqual(
     JSON.parse(JSON.stringify(restartRequests[0])),
     { op: "restart_team_role", payload: { role: "builder", service_key: "billing" } },
@@ -7702,23 +7882,42 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(ctrl.state.restartErrorMessage, "herdr-core refused restart");
   assert.equal(ctrl.state.terminalError, null, "closed dock does not dump inline restart error only into hidden terminalError");
   failRestart = false;
-  await ctrl.restartTerminal(erroredBuilder);
-  assert.equal(ctrl.state.restartErrorHandle, null);
+  await ctrl.restartTerminal(liveOscErrorBuilder);
+  assert.equal(ctrl.state.restartErrorHandle, "builder-billing",
+    "restarting another role must not clear Billing's visible restart error");
+  assert.equal(ctrl.state.restartErrorMessage, "herdr-core refused restart");
+  ctrl.reconcileRoles([crashedManagedBuilder]);
+  assert.equal(ctrl.state.restartErrorHandle, "builder-billing",
+    "reconcileRoles preserves restart error while role still owes error recovery");
+  ctrl.reconcileRoles([{ ...crashedManagedBuilder, state: "starting" }]);
+  assert.equal(ctrl.state.restartErrorHandle, null,
+    "reconcileRoles clears restart error once role leaves error state");
+  assert.equal(ctrl.state.restartErrorMessage, null);
+  failRestart = true;
+  await ctrl.restartTerminal(crashedManagedBuilder);
+  assert.equal(ctrl.state.restartErrorHandle, "builder-billing");
+  await ctrl.startModelRole("builder", "orders");
+  assert.equal(ctrl.state.restartErrorHandle, "builder-billing",
+    "startModelRole for a different service preserves Billing's restart error");
+  await ctrl.startModelRole("builder", "billing");
+  assert.equal(ctrl.state.restartErrorHandle, null,
+    "startModelRole for the same role/service clears its restart error");
   assert.equal(ctrl.state.restartErrorMessage, null);
 
-  // 4. NeedsYou renders valid non-nested inline Restart for managed errors and routes questions to terminal.
+  // 4. NeedsYou renders valid non-nested inline Restart for crashed managed errors and routes attached/helper errors to channel.
   const needsYouWorkspace = {
     version: "v1",
     team: {
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
       saved_choices: {}, dismissed_notices: [], recent_messages: [],
-      roles: [erroredBuilder, unmanagedErrorGuide, terminalQuestionTester],
+      roles: [crashedManagedBuilder, attachedErrorGuide, nonConfigurableRepair, terminalQuestionTester],
     },
     designing: [], merged: [], unreadable: [], ready_proposals: [], ready_agreements: [],
     waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
     waiting: [
       { request: { type: "agent", value: { role: "builder", handle: "builder-billing", service_key: "billing", kind: "error", summary: "Agent session failed" } } },
       { request: { type: "agent", value: { role: "guide", handle: "guide-1", kind: "error", summary: "Agent session failed" } } },
+      { request: { type: "agent", value: { role: "test_repair", handle: "repair-1", kind: "error", summary: "Agent session failed" } } },
       { request: { type: "agent", value: { role: "test_writer", handle: "tester-1", kind: "question", summary: "Question for you" } } },
       { request: { type: "agent", value: { role: "guide", handle: "guide-1", kind: "message", message_id: "#shop:9", summary: "Ready for review?" } } },
     ],
@@ -7740,7 +7939,9 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.ok(needsYouHtml.includes("workspace-waiting-action-row"),
     "managed error row uses dedicated non-nested action row markup");
   assert.ok(needsYouHtml.includes("Restart Builder · Billing") && needsYouHtml.includes("restart failed cleanly"),
-    "NeedsYou exposes inline Restart and inline error alert for managed crashed Builder");
+    "NeedsYou exposes inline Restart and inline error alert for real crashed managed Builder (has_terminal=false)");
+  assert.equal(needsYouHtml.includes("Restart Architect") || needsYouHtml.includes("Restart Test repair"), false,
+    "NeedsYou never renders managed Restart for attached external Architect or non-configurable Test repair");
   assert.equal(/<button\b[^>]*>(?:(?!<\/button>).)*<button\b/s.test(needsYouHtml), false,
     "NeedsYou must never nest interactive <button> elements inside <button>");
 
@@ -7750,7 +7951,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     text: "@builder-billing status?", mentions: [{ handle: "builder-billing", role: "builder", service_key: "billing" }],
     sent_at_ms: Date.now(),
   };
-  const unreadErrorTracker = conv.messageDeliveryStatus([msgToBuilder], [{ ...erroredBuilder, channel_read_seq: 9 }], "#shop");
+  const unreadErrorTracker = conv.messageDeliveryStatus([msgToBuilder], [{ ...crashedManagedBuilder, channel_read_seq: 9 }], "#shop");
   assert.equal(unreadErrorTracker?.phase, "blocked");
   const unreadErrorHtml = renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
     tracker: unreadErrorTracker, serviceTitles, onStartRole: () => {},
@@ -7758,7 +7959,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.ok(unreadErrorHtml.includes("Builder · Billing stopped with an error"));
   assert.equal(unreadErrorHtml.includes("Start Builder"), false,
     "crashed error role must not offer broken Start button in DeliveryStatusLine");
-  const readErrorTracker = conv.messageDeliveryStatus([msgToBuilder], [{ ...erroredBuilder, channel_read_seq: 10 }], "#shop");
+  const readErrorTracker = conv.messageDeliveryStatus([msgToBuilder], [{ ...crashedManagedBuilder, channel_read_seq: 10 }], "#shop");
   assert.equal(readErrorTracker?.phase, "blocked");
   const readErrorHtml = renderToStaticMarkup(React.createElement(quickMsg.DeliveryStatusLine, {
     tracker: readErrorTracker, serviceTitles,
@@ -7799,10 +8000,11 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     const findButton = (label) => Array.from(container.querySelectorAll("button"))
       .find((btn) => btn.textContent?.trim() === label);
 
-    // 6a. Mounted StageAttentionBanner routes Restart, Open channel, Open Project channel, Open terminal, and View in channel.
+    // 6a. Mounted StageAttentionBanner routes Restart (for real exited managed Builder),
+    // Open channel, Open Project channel (for attached Architect), Open terminal, and View in channel.
     ReactDOM.flushSync(() => {
       root.render(React.createElement(teamActivity.StageAttentionBanner, {
-        roles: [erroredBuilder, unmanagedErrorGuide, terminalQuestionTester, noTerminalQuestionTester],
+        roles: [crashedManagedBuilder, attachedErrorGuide, terminalQuestionTester, noTerminalQuestionTester],
         serviceTitles,
         onOpenTerminal: (role) => clicks.push(`terminal:${role.handle}`),
         onFocusAgent: (role) => clicks.push(`channel:${role.handle}`),
@@ -7822,7 +8024,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       "channel:tester-2",
     ]);
 
-    // 6b. Mounted NeedsYou routes inline Restart, unmanaged error -> channel, terminal question -> terminal, and message -> channel ID.
+    // 6b. Mounted NeedsYou routes inline Restart, attached/helper errors -> channel, terminal question -> terminal, and message -> channel ID.
     clicks.length = 0;
     ReactDOM.flushSync(() => {
       root.render(React.createElement(projectView.NeedsYou, {
@@ -7845,7 +8047,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     assert.ok(channelBtn !== undefined, "NeedsYou must render clickable Open channel button");
     ReactDOM.flushSync(() => channelBtn.click());
     const navButtons = Array.from(container.querySelectorAll(".workspace-waiting .ui-link-button"));
-    assert.equal(navButtons.length, 3, "unmanaged error, terminal question, and message rows render as clickable rows");
+    assert.equal(navButtons.length, 4, "attached error, helper error, terminal question, and message rows render as clickable rows");
     for (const btn of navButtons) {
       ReactDOM.flushSync(() => btn.click());
     }
@@ -7853,6 +8055,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
       "restart:builder-billing:billing",
       "channel:builder-billing",
       "channel:guide-1",
+      "channel:repair-1",
       "terminal:tester-1",
       "open-channel:#shop:9",
     ]);

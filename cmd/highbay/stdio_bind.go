@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/goadesign/highbay/internal/abspath"
 	"github.com/goadesign/highbay/internal/controlplane"
@@ -51,6 +52,15 @@ func stdioWorkerRole(dir string) (controlplane.CallerKind, string) {
 func bindStdioGuide(
 	ctx context.Context, runtime projectRuntime, dir, terminal, client string, diagnostics io.Writer,
 ) (*stdioRelay, error) {
+	return bindStdioGuideWithLineage(ctx, runtime, dir, terminal, client, diagnostics, defaultStdioLineageInspector())
+}
+
+// bindStdioGuideWithLineage is bindStdioGuide using an explicit process lineage
+// inspector for testing and session consistency.
+func bindStdioGuideWithLineage(
+	ctx context.Context, runtime projectRuntime, dir, terminal, client string, diagnostics io.Writer,
+	lineage stdioLineageInspector,
+) (*stdioRelay, error) {
 	if err := runtime.preflight(false); err != nil {
 		return nil, err
 	}
@@ -68,7 +78,7 @@ func bindStdioGuide(
 	if err := handOverModelSettings(ctx, state, modelsettings.Select(os.Environ()), diagnostics); err != nil {
 		return nil, err
 	}
-	payload := buildAttachGuidePayload(ctx, terminal, client)
+	payload := lineage.attachPayload(ctx, terminal, client)
 	attached, err := management.AttachGuide(ctx, payload)
 	if err != nil {
 		return nil, fmt.Errorf("attach this agent as the project's guide: %w", err)
@@ -116,9 +126,10 @@ func discoverRunningStdioProject(
 }
 
 // managedGuideRegistered reports read-only whether terminal matches the
-// persisted managed guide terminal for the nearest existing project above dir.
-// It creates no directories and starts no server.
-func managedGuideRegistered(runtime projectRuntime, dir, terminal string) bool {
+// persisted managed guide terminal for the nearest running project above dir,
+// waiting briefly for any in-flight managed guide launch to finish persisting
+// its terminal address. It creates no directories and starts no server.
+func managedGuideRegistered(ctx context.Context, runtime projectRuntime, dir, terminal string) bool {
 	if terminal == "" {
 		return false
 	}
@@ -130,6 +141,19 @@ func managedGuideRegistered(runtime projectRuntime, dir, terminal string) bool {
 		return false
 	}
 	state, err := project.Discover(root, dir)
+	if err != nil || state.Record.ID == "" {
+		return false
+	}
+	inUse, err := controlplane.CardStoreInUse(state.CardsDir())
+	if err != nil || !inUse {
+		return false
+	}
+	waitCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := state.WaitForGuideLaunch(waitCtx); err != nil {
+		return false
+	}
+	state, err = project.Discover(root, dir)
 	if err != nil || state.Record.ID == "" {
 		return false
 	}

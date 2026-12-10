@@ -2,7 +2,7 @@
 import React from "react";
 import { Badge, Button, Icon, LinkButton, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
-import { formatSenderName, isConfigurableAgentRole } from "../../domain/roles";
+import { canRestartErroredRole, formatSenderName } from "../../domain/roles";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type { StudioSnapshot, TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceAttention } from "../../types";
 
@@ -240,7 +240,7 @@ export function NeedsYou({
               const name = formatSenderName(request.value.role, request.value.service_key, serviceTitles, singleServiceKey);
               const key = `agent:${request.value.kind}:${request.value.message_id ?? request.value.handle}`;
               const canRestart = request.value.kind === "error" && role !== undefined &&
-                isConfigurableAgentRole(role.role) && role.terminal_managed && onRestartAgent !== undefined;
+                canRestartErroredRole(role) && onRestartAgent !== undefined;
               if (canRestart) {
                 const restarting = restartingHandle === role.handle;
                 const restartError = restartErrorHandle === role.handle ? restartErrorMessage : null;

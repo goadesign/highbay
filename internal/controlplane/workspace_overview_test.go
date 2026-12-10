@@ -28,6 +28,9 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 			{Role: "test_repair", Handle: handle, State: "needs_you", Attention: "permission", Assignment: "no_work", HasTerminal: true},
 			{Role: "guide", Handle: "architect", State: "error", Attention: "none", Assignment: "no_work"},
 			{Role: "builder", Handle: "builder-1", State: "needs_you", Attention: "silent", Assignment: "nothing_owed", HasTerminal: true},
+			{Role: "builder", Handle: "builder-settled", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "test_writer", Handle: "tester-settled", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "skeptic", Handle: "skeptic-settled", State: "error", Attention: "none", Assignment: "no_work"},
 		}},
 		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
 			Role: "builder", Handle: "builder-1", Kind: "message",
@@ -60,6 +63,35 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 	assert.Equal(t, "message", message.Kind)
 	assert.Equal(t, new(fixtureTeamChannel+":7"), message.MessageID)
 	assert.Equal(t, new(true), workspace.ChannelHistoryIncomplete)
+}
+
+// TestWorkspaceDeliversOwedWorkerErrors verifies that errored assignment-bearing
+// workers surface in Waiting whenever they still owe work or their assignment
+// state is unknown, and one-off helper roles always surface when errored.
+func TestWorkspaceDeliversOwedWorkerErrors(t *testing.T) {
+	t.Parallel()
+	team := &TeamBinding{Owner: "alice", Service: &teamServiceFixture{
+		snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+			{Role: "builder", Handle: "builder-unread", ServiceKey: new("billing"), State: "error", Attention: "none", Assignment: "unread"},
+			{Role: "test_writer", Handle: "tester-owed", State: "error", Attention: "none", Assignment: "nothing_owed"},
+			{Role: "skeptic", Handle: "skeptic-unknown", State: "error", Attention: "none", Assignment: "unknown"},
+			{Role: "test_repair", Handle: "repair-err", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "legacy_cleanup", Handle: "cleanup-err", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "builder", Handle: "builder-done", ServiceKey: new("orders"), State: "error", Attention: "none", Assignment: "no_work"},
+		}},
+	}}
+	cp := newControlPlane(t, Options{Team: team})
+	user := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "browser", Kind: CallerUser})
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	var errored []string
+	for _, item := range workspace.Waiting {
+		req, ok := item.Request.AsAgent()
+		require.True(t, ok)
+		assert.Equal(t, "error", req.Kind)
+		errored = append(errored, req.Handle)
+	}
+	assert.Equal(t, []string{"builder-unread", "tester-owed", "skeptic-unknown", "repair-err", "cleanup-err"}, errored)
 }
 
 // TestWorkspaceKeepsReadableChanges proves that a damaged card cannot hide

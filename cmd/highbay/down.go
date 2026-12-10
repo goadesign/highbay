@@ -175,7 +175,7 @@ func cleanStoppedProjectTerminals(
 				highbayTeams[swarm] = true
 			}
 		}
-		return nil
+		return state.ClearManagedGuideTerminal("")
 	})
 	if err != nil {
 		return fmt.Errorf("clean up terminals for %s: %w", state.Record.Directory, err)

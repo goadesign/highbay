@@ -1054,19 +1054,14 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		})
 	})
 
-	// Launch a managed guide through the real StartAgents path so project.json
-	// records its managed herdr-core terminal address ("t1").
-	_, err = management.StartAgents(t.Context(), map[string]*genhighbay.RoleAgentChoice{
-		"guide": {Client: "codex", Program: "/fixture/codex"},
-	})
-	require.NoError(t, err)
-
 	runtime := testProjectRuntime()
 	runtime.preflight = func(bool) error { return nil }
+	var parentLookups atomic.Int32
 	directLineage := stdioLineageInspector{
 		selfPID:  func() int { return 900 },
 		selfPPID: func() int { return 800 },
 		parentProcess: func(_ context.Context, pid int) (int, string, error) {
+			parentLookups.Add(1)
 			switch pid {
 			case 900:
 				return 800, "/opt/highbay/bin/highbay stdio", nil
@@ -1093,6 +1088,81 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 	}
 
 	legacyHandshake := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"codex","version":"1"}}}`
+
+	// Child stdio created BEFORE StartAgents finishes persisting "t1" must still
+	// relay to the running server once StartAgents completes (no eager offline latch).
+	earlySession, err := newStdioSessionWithLineage(runtime, subdir, "t1", io.Discard, directLineage)
+	require.NoError(t, err)
+
+	// Launch a managed guide through the real StartAgents path so project.json
+	// records its managed herdr-core terminal address ("t1").
+	_, err = management.StartAgents(t.Context(), map[string]*genhighbay.RoleAgentChoice{
+		"guide": {Client: "codex", Program: "/fixture/codex"},
+	})
+	require.NoError(t, err)
+
+	t.Run("managed_guide_created_before_registration_relays_after_start", func(t *testing.T) {
+		handshake := runStdioFrames(t, earlySession, legacyHandshake)["1"]
+		require.Nil(t, handshake.Error, string(handshake.Result))
+		assert.Contains(t, string(handshake.Result), "running-highbay")
+
+		results := runStdioFrames(t, earlySession,
+			stdioRequest(2, "tools/list", "", mcpruntime.LegacyProtocolVersion),
+			stdioRequest(3, "tools/call", `"name":"list_changes","arguments":{}`, mcpruntime.LegacyProtocolVersion),
+		)
+		require.Nil(t, results["2"].Error)
+		assert.Contains(t, string(results["2"].Result), "Running Highbay: ")
+		require.Nil(t, results["3"].Error)
+		assert.Contains(t, string(results["3"].Result), "changes")
+	})
+
+	// Concurrent startup race: while startRole holds guide-launch.lock before
+	// persisting the new terminal ID, an early stdio handshake waits for the
+	// lock and relays to the running server instead of serving offline discovery.
+	t.Run("managed_guide_waits_for_in_flight_launch_lock", func(t *testing.T) {
+		guideLock, lockErr := state.LockGuideLaunch(t.Context())
+		require.NoError(t, lockErr)
+		released := false
+		defer func() {
+			if !released {
+				assert.NoError(t, guideLock.Close())
+			}
+		}()
+		session, sessErr := newStdioSessionWithLineage(runtime, subdir, "t2", io.Discard, directLineage)
+		require.NoError(t, sessErr)
+
+		done := make(chan map[string]stdioReply, 1)
+		go func() {
+			done <- runStdioFrames(t, session,
+				legacyHandshake,
+				stdioRequest(2, "tools/call", `"name":"list_changes","arguments":{}`, mcpruntime.LegacyProtocolVersion),
+			)
+		}()
+		select {
+		case <-done:
+			t.Fatal("stdio handshake must wait for in-flight guide-launch.lock")
+		case <-time.After(25 * time.Millisecond):
+		}
+
+		// Simulate startRole finishing persistence before releasing guide-launch.lock.
+		raw, readErr := os.ReadFile(filepath.Join(state.Dir, "project.json"))
+		require.NoError(t, readErr)
+		updated := bytes.Replace(raw, []byte(`"terminal":"t1"`), []byte(`"terminal":"t2"`), 1)
+		require.NotEqual(t, raw, updated)
+		require.NoError(t, os.WriteFile(filepath.Join(state.Dir, "project.json"), updated, 0o600))
+		require.NoError(t, guideLock.Close())
+		released = true
+
+		results := <-done
+		require.Nil(t, results["1"].Error, string(results["1"].Result))
+		assert.Contains(t, string(results["1"].Result), "running-highbay")
+		require.Nil(t, results["2"].Error)
+		assert.Contains(t, string(results["2"].Result), "changes")
+
+		// Restore persisted terminal back to "t1" for the remaining subtests.
+		require.NoError(t, os.WriteFile(filepath.Join(state.Dir, "project.json"), raw, 0o600))
+	})
+
 	for _, protocol := range []struct {
 		version, handshake string
 	}{
@@ -1102,7 +1172,6 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		t.Run("managed_guide_relays_discovery_and_calls/"+protocol.version, func(t *testing.T) {
 			session, sessErr := newStdioSessionWithLineage(runtime, subdir, "t1", io.Discard, directLineage)
 			require.NoError(t, sessErr)
-			assert.Nil(t, session.guideDiscovery, "registered managed guide must not serve offline discovery")
 
 			handshake := runStdioFrames(t, session, protocol.handshake)["1"]
 			require.Nil(t, handshake.Error, string(handshake.Result))
@@ -1127,30 +1196,34 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 	// Interactive guides (empty terminal, different terminal, or codex app-server
 	// inheriting the managed terminal ID) keep offline discovery and strict errOtherBuild.
 	for _, tc := range []struct {
-		name     string
-		terminal string
-		lineage  stdioLineageInspector
+		name           string
+		terminal       string
+		lineage        stdioLineageInspector
+		checkZeroProcs bool
 	}{
 		{name: "no_terminal", terminal: "", lineage: directLineage},
-		{name: "unrecorded_terminal", terminal: "t-other", lineage: directLineage},
+		{name: "unrecorded_terminal", terminal: "t-other", lineage: directLineage, checkZeroProcs: true},
 		{name: "codex_app_server_inherited_terminal", terminal: "t1", lineage: daemonLineage},
 	} {
 		t.Run("interactive_guide_preserves_errOtherBuild/"+tc.name, func(t *testing.T) {
+			parentLookups.Store(0)
 			session, sessErr := newStdioSessionWithLineage(runtime, workspace, tc.terminal, io.Discard, tc.lineage)
 			require.NoError(t, sessErr)
-			assert.NotNil(t, session.guideDiscovery, "interactive guide must preserve offline discovery")
 
 			results := runStdioFrames(t, session,
 				legacyHandshake,
 				stdioRequest(2, "tools/list", "", mcpruntime.LegacyProtocolVersion),
-				stdioCall(3, "list_changes"),
 			)
 			require.Nil(t, results["1"].Error)
 			assert.NotContains(t, string(results["1"].Result), "running-highbay", "offline discovery must answer before binding")
 			require.Nil(t, results["2"].Error)
 			assert.NotContains(t, string(results["2"].Result), "Running Highbay: ")
-			require.NotNil(t, results["3"].Error)
-			assert.Contains(t, results["3"].Error.Message, errOtherBuild.Error())
+			if tc.checkZeroProcs {
+				assert.Zero(t, parentLookups.Load(), "unrecorded Herdr terminals must not spawn ps during discovery")
+			}
+			callResult := runStdioFrames(t, session, stdioCall(3, "list_changes"))["3"]
+			require.NotNil(t, callResult.Error)
+			assert.Contains(t, callResult.Error.Message, errOtherBuild.Error())
 		})
 	}
 
@@ -1158,8 +1231,47 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 	// managed-guide bind attempt for the retired terminal is refused cleanly.
 	_, err = projectClient(state).AttachGuide(t.Context(), &genproject.AttachGuidePayload{})
 	require.NoError(t, err)
-	assert.False(t, managedGuideRegistered(runtime, workspace, "t1"), "interactive AttachGuide must clear managed guide terminal")
+	assert.False(t, managedGuideRegistered(t.Context(), runtime, workspace, "t1"), "interactive AttachGuide must clear managed guide terminal")
 	_, err = bindStdioManagedGuide(t.Context(), runtime, workspace, "t1")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "no longer registered")
+
+	// A stopped project (card store not in use) never reports a managed guide
+	// registered even if a stale Terminal remained on disk, and stopProjectAgents
+	// clears the persisted managed guide terminal when stopping.
+	t.Run("stopped_project_not_registered_and_stop_clears_terminal", func(t *testing.T) {
+		stoppedWorkspace, evalErr := abspath.Eval(t.TempDir())
+		require.NoError(t, evalErr)
+		stoppedState, stateErr := fixtureProjectState(stoppedWorkspace)
+		require.NoError(t, stateErr)
+		raw, readErr := os.ReadFile(filepath.Join(stoppedState.Dir, "project.json"))
+		require.NoError(t, readErr)
+		var record project.Record
+		require.NoError(t, json.Unmarshal(raw, &record))
+		handle := "guide-" + record.ID[:12]
+		rawMap := map[string]any{}
+		require.NoError(t, json.Unmarshal(raw, &rawMap))
+		rawMap["agents"] = map[string]any{
+			handle: map[string]any{
+				"role":     "guide",
+				"folder":   stoppedWorkspace,
+				"terminal": "t9",
+			},
+		}
+		encoded, marshalErr := json.MarshalIndent(rawMap, "", "  ")
+		require.NoError(t, marshalErr)
+		require.NoError(t, os.WriteFile(filepath.Join(stoppedState.Dir, "project.json"), encoded, 0o600))
+
+		assert.False(t, managedGuideRegistered(t.Context(), runtime, stoppedWorkspace, "t9"),
+			"stopped project without card-store lock must not claim managed guide registration")
+
+		_, stopErr := stopProjectAgents(t.Context(), stoppedState, func(context.Context) (herdrDownClient, error) {
+			return nil, nil
+		}, removeHighbayTerminal)
+		require.NoError(t, stopErr)
+		reopened, discErr := project.Discover(filepath.Dir(stoppedState.Dir), stoppedWorkspace)
+		require.NoError(t, discErr)
+		assert.Empty(t, reopened.Record.Agents[handle].Terminal,
+			"stopProjectAgents must clear persisted managed guide terminal on disk")
+	})
 }

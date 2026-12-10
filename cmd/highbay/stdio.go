@@ -49,8 +49,14 @@ type (
 	stdioSession struct {
 		// role is derived from the working folder.
 		role controlplane.CallerKind
-		// guideDiscovery answers discovery for a guide before it binds.
+		// guideDiscovery answers discovery for an interactive guide before it binds.
 		guideDiscovery http.Handler
+		// checkManagedGuide reports on demand whether this session's terminal
+		// matches the running project's persisted managed guide terminal.
+		checkManagedGuide func(ctx context.Context) bool
+		// bindManaged connects a registered Highbay-managed guide directly to
+		// the running server across on-disk binary upgrades.
+		bindManaged func(ctx context.Context) (*stdioRelay, error)
 		// bind returns a relay to the project server for role, given the MCP
 		// client name the agent reported in initialize ("" when unknown).
 		bind func(ctx context.Context, client string) (*stdioRelay, error)
@@ -58,10 +64,13 @@ type (
 		// and one guide attachment. Offline guide discovery and requests
 		// that already have a relay proceed independently.
 		binding sync.Mutex
-		// mu guards client and relay.
+		// mu guards client, managed, and relay.
 		mu sync.Mutex
 		// client is the coding-agent client named by initialize's clientInfo.
 		client string
+		// managed remembers that this session bound as a managed guide so a
+		// reconnect after 401 or ECONNREFUSED stays on bindManaged.
+		managed bool
 		// relay is the bound server connection, nil until the first bind.
 		relay *stdioRelay
 	}
@@ -184,16 +193,20 @@ func newStdioSessionWithLineage(
 	role, folder := stdioWorkerRole(physical)
 	session := &stdioSession{role: role}
 	if role == controlplane.CallerGuide {
-		managedTerminal := lineage.effectiveTerminal(context.Background(), terminal)
-		if managedGuideRegistered(runtime, physical, managedTerminal) {
-			session.bind = func(ctx context.Context, _ string) (*stdioRelay, error) {
-				return bindStdioManagedGuide(ctx, runtime, physical, managedTerminal)
+		session.guideDiscovery = newStdioGuideDiscovery()
+		if terminal != "" {
+			session.checkManagedGuide = func(ctx context.Context) bool {
+				if !managedGuideRegistered(ctx, runtime, physical, terminal) {
+					return false
+				}
+				return lineage.effectiveTerminal(ctx, terminal) != ""
 			}
-		} else {
-			session.guideDiscovery = newStdioGuideDiscovery()
-			session.bind = func(ctx context.Context, client string) (*stdioRelay, error) {
-				return bindStdioGuide(ctx, runtime, physical, terminal, client, diagnostics)
+			session.bindManaged = func(ctx context.Context) (*stdioRelay, error) {
+				return bindStdioManagedGuide(ctx, runtime, physical, terminal)
 			}
+		}
+		session.bind = func(ctx context.Context, client string) (*stdioRelay, error) {
+			return bindStdioGuideWithLineage(ctx, runtime, physical, terminal, client, diagnostics, lineage)
 		}
 	} else {
 		session.bind = func(ctx context.Context, _ string) (*stdioRelay, error) {
@@ -252,14 +265,19 @@ func (s *stdioSession) dispatch(
 	if method == "initialize" {
 		s.recordClient(raw.Params)
 	}
-	relay := s.currentRelay()
-	if s.guideDiscovery != nil && relay == nil && method != "tools/call" && method != "resources/read" {
-		return serveStdioDiscovery(ctx, s.guideDiscovery, payload, raw)
+	relay, wasManaged := s.relayAndManaged()
+	managed := wasManaged
+	if relay == nil && s.guideDiscovery != nil {
+		if managed || (s.checkManagedGuide != nil && s.checkManagedGuide(ctx)) {
+			managed = true
+		} else if method != "tools/call" && method != "resources/read" {
+			return serveStdioDiscovery(ctx, s.guideDiscovery, payload, raw)
+		}
 	}
 	for attempt := 0; ; attempt++ {
 		if relay == nil {
 			var err error
-			if relay, err = s.bindRelay(ctx); err != nil {
+			if relay, err = s.bindRelay(ctx, managed); err != nil {
 				return stdioErrorResponse(raw, err), nil
 			}
 		}
@@ -310,25 +328,42 @@ func (s *stdioSession) currentRelay() *stdioRelay {
 	return s.relay
 }
 
+// relayAndManaged returns the bound relay and whether this session has already
+// bound as a managed guide.
+func (s *stdioSession) relayAndManaged() (*stdioRelay, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.relay, s.managed
+}
+
 // bindRelay binds the session once at a time: concurrent first calls share
 // one start and one guide attachment.
-func (s *stdioSession) bindRelay(ctx context.Context) (*stdioRelay, error) {
+func (s *stdioSession) bindRelay(ctx context.Context, managed bool) (*stdioRelay, error) {
 	s.binding.Lock()
 	defer s.binding.Unlock()
 	s.mu.Lock()
-	relay, client := s.relay, s.client
+	relay, client, wasManaged := s.relay, s.client, s.managed
 	s.mu.Unlock()
 	if relay != nil {
 		return relay, nil
 	}
 	bindCtx, cancel := context.WithTimeout(ctx, stdioBindTimeout)
 	defer cancel()
-	relay, err := s.bind(bindCtx, client)
+	useManaged := (managed || wasManaged) && s.bindManaged != nil
+	var err error
+	if useManaged {
+		relay, err = s.bindManaged(bindCtx)
+	} else {
+		relay, err = s.bind(bindCtx, client)
+	}
 	if err != nil {
 		return nil, err
 	}
 	s.mu.Lock()
 	s.relay = relay
+	if useManaged {
+		s.managed = true
+	}
 	s.mu.Unlock()
 	return relay, nil
 }

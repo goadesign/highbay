@@ -530,6 +530,7 @@ export interface WorkspaceStageBannerProps {
   changeID?: string;
   openBuild?: WorkspaceOverview["open_build"];
   showBuild?: boolean;
+  settledWorkerHandles?: ReadonlySet<string>;
   disconnected: boolean;
   disabled?: boolean;
   agents: AgentsController;
@@ -540,7 +541,7 @@ export interface WorkspaceStageBannerProps {
 // WorkspaceStageBanner composes the per-stage needs_you attention banner,
 // unanswered agent callout, and live report_progress checklist cards.
 export function WorkspaceStageBanner({
-  address, stage, team, waiting, readyProposals, changeID, openBuild, showBuild = false,
+  address, stage, team, waiting, readyProposals, changeID, openBuild, showBuild = false, settledWorkerHandles,
   disconnected, disabled = false, agents, serviceTitles, singleServiceKey,
 }: WorkspaceStageBannerProps) {
   if (address.kind === "needs-you") return null;
@@ -559,6 +560,7 @@ export function WorkspaceStageBanner({
     <StageLiveRegion
       stage={stageKeyFor(stage)}
       roles={team.roles}
+      settledWorkerHandles={settledWorkerHandles}
       changeID={changeID}
       changeIDs={buildChangeIDs}
       offline={disconnected}

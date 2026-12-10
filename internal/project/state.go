@@ -299,6 +299,94 @@ func (l *Lock) Close() error {
 	return errors.Join(syscall.Flock(int(l.file.Fd()), syscall.LOCK_UN), l.file.Close())
 }
 
+// LockGuideLaunch serializes a managed guide's terminal launch and terminal-ID
+// persistence against early-starting `highbay stdio` children in the same project.
+func (s *State) LockGuideLaunch(ctx context.Context) (*Lock, error) {
+	if err := privateDirectory(s.Dir); err != nil {
+		return nil, stateFolderError(s.Dir, err)
+	}
+	path := filepath.Join(s.Dir, "guide-launch.lock")
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return nil, stateFolderError(s.Dir, err)
+	}
+	for {
+		if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err == nil {
+			return &Lock{file: f}, nil
+		} else if !errors.Is(err, syscall.EWOULDBLOCK) {
+			return nil, errors.Join(err, f.Close())
+		}
+		select {
+		case <-ctx.Done():
+			return nil, errors.Join(ctx.Err(), f.Close())
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+}
+
+// WaitForGuideLaunch waits until any in-flight managed guide launch finishes
+// persisting its terminal address in project.json. It never creates files.
+func (s *State) WaitForGuideLaunch(ctx context.Context) (err error) {
+	path := filepath.Join(s.Dir, "guide-launch.lock")
+	f, openErr := os.OpenFile(path, os.O_RDONLY|syscall.O_NOFOLLOW, 0)
+	if errors.Is(openErr, os.ErrNotExist) {
+		return nil
+	}
+	if openErr != nil {
+		return openErr
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	for {
+		if lockErr := syscall.Flock(int(f.Fd()), syscall.LOCK_SH|syscall.LOCK_NB); lockErr == nil {
+			return syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
+		} else if !errors.Is(lockErr, syscall.EWOULDBLOCK) {
+			return lockErr
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
+}
+
+// ClearManagedGuideTerminal clears the persisted managed guide terminal in
+// project.json (matching terminal, or any guide terminal when terminal == "").
+// It reloads project.json before writing so CLI stop/down/upgrade paths never
+// clobber fields saved by the server before shutdown.
+func (s *State) ClearManagedGuideTerminal(terminal string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	path := filepath.Join(s.Dir, "project.json")
+	var disk Record
+	if err := readJSON(path, &disk); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return err
+	}
+	changed := false
+	for handle, agent := range disk.Agents {
+		if agent.Role != "guide" || agent.Terminal == "" {
+			continue
+		}
+		if terminal != "" && agent.Terminal != terminal {
+			continue
+		}
+		agent.Terminal = ""
+		disk.Agents[handle] = agent
+		changed = true
+	}
+	if !changed {
+		return nil
+	}
+	if err := writeJSON(path, disk); err != nil {
+		return err
+	}
+	s.Record = disk
+	return nil
+}
+
 // Initialize creates the owner and fixed port once under StartLock.
 func (s *State) Initialize(owner string) (bool, error) {
 	return s.initialize(owner, freeLoopbackPort)

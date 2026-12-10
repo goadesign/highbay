@@ -17,6 +17,38 @@ export function isConfigurableAgentRole(role: AgentRole): role is ConfigurableAg
   return role !== "test_repair" && role !== "legacy_cleanup";
 }
 
+// isAttachedRoleSession reports whether a live terminal belongs to the owner's
+// own external editor/CLI session rather than a Highbay-managed agent process.
+export function isAttachedRoleSession(
+  role: Pick<TeamRoleState, "has_terminal" | "terminal_managed">,
+): boolean {
+  return role.has_terminal && !role.terminal_managed;
+}
+
+// canRestartErroredRole reports whether Highbay can restart an errored agent
+// directly from the UI. Exited managed processes report has_terminal=false and
+// terminal_managed=false; only a live attached external session or a
+// non-configurable helper role is excluded.
+export function canRestartErroredRole(
+  role: Pick<TeamRoleState, "role" | "state" | "has_terminal" | "terminal_managed">,
+): boolean {
+  return role.state === "error" && isConfigurableAgentRole(role.role) && !isAttachedRoleSession(role);
+}
+
+// roleOwesErrorRecovery matches GetWorkspace's owed-error rule: an errored
+// assignment-bearing worker (Builder, Tester, Skeptic) that already finished
+// its work (assignment === "no_work") no longer owes recovery, whereas
+// Architect, one-off helpers, active workers, and unknown assignment states do.
+export function roleOwesErrorRecovery(
+  role: Pick<TeamRoleState, "role" | "state" | "assignment">,
+): boolean {
+  if (role.state !== "error") return false;
+  if (role.role === "builder" || role.role === "test_writer" || role.role === "skeptic") {
+    return role.assignment !== "no_work";
+  }
+  return true;
+}
+
 // roleNeedsUserInput matches GetWorkspace's exact owed-action rule: only
 // verified permission, sign-in, or clarifying-question prompts surface as
 // prominent user blockers. Silent or unknown observation stays quiet.
@@ -26,10 +58,13 @@ export function roleNeedsUserInput(role: Pick<TeamRoleState, "state" | "attentio
 }
 
 // roleNeedsRecovery matches GetWorkspace's full owed-action rule: verified
-// terminal prompts (permission, sign-in, clarifying question) plus crashed
-// error sessions surface for recovery while silent observation stays quiet.
-export function roleNeedsRecovery(role: Pick<TeamRoleState, "state" | "attention">): boolean {
-  return roleNeedsUserInput(role) || role.state === "error";
+// terminal prompts (permission, sign-in, clarifying question) plus errored
+// sessions that still owe work surface for recovery while settled workers and
+// silent observation stay quiet.
+export function roleNeedsRecovery(
+  role: Pick<TeamRoleState, "role" | "state" | "attention" | "assignment">,
+): boolean {
+  return roleNeedsUserInput(role) || roleOwesErrorRecovery(role);
 }
 
 // roleMatchesChangeScope is the single scope predicate shared by AgentWorkCard,
