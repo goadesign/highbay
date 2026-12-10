@@ -287,10 +287,10 @@ func bindStdioGuide(
 }
 
 // bindStdioWorker finds the project whose working copy named folder holds
-// dir and returns a relay with the credential of the agent registered for
-// role there: the one whose registered working folder holds dir, or, in the
-// project folder's own copy, the only agent with role. A project created in
-// a child folder keeps its copies there, which only the registration names.
+// dir and returns a relay with the registered agent's credential. The
+// worker can connect from its registered folder or from the same working
+// copy when it is the only registered worker for that role. The registration
+// also identifies copies kept in child project folders.
 // The worker uses the running project's protocol and catalog, which can
 // come from a different build. A stopped server or a missing registration
 // is an error the agent reports to the user.
@@ -344,14 +344,17 @@ func bindStdioWorker(
 		handle = holding[0]
 	case len(holding) == 0 && len(registered) == 1 &&
 		role != controlplane.CallerTestRepair && role != controlplane.CallerLegacyCleanup:
-		rootCopy, err := stdioWithin(filepath.Join(state.Record.Directory, folder), dir)
-		if err != nil {
-			return nil, err
-		}
-		if !rootCopy {
-			return nil, noProject
-		}
 		handle = registered[0]
+		worktreeRoot := filepath.Join(state.Record.Directory, folder)
+		for _, folderPath := range []string{dir, state.Record.Agents[handle].Folder} {
+			within, err := stdioWithin(worktreeRoot, folderPath)
+			if err != nil {
+				return nil, err
+			}
+			if !within {
+				return nil, noProject
+			}
+		}
 	case len(registered) == 0:
 		return nil, fmt.Errorf("this project has no registered %s; ask the user to start the build's agents from the views page", role)
 	default:

@@ -488,6 +488,44 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	assert.Nil(t, worker.currentRelay())
 }
 
+func TestStdioWorkerRootMatchesItsRegisteredWorktree(t *testing.T) {
+	isolateServeWorkspace(t)
+	repo, err := abspath.Eval(t.TempDir())
+	require.NoError(t, err)
+	workspace := filepath.Join(repo, "apps", "shop")
+	registeredRoot := filepath.Join(workspace, ".highbay-build")
+	registeredModule := filepath.Join(registeredRoot, "apps", "shop")
+	otherRoot := filepath.Join(workspace, ".highbay-build-2")
+	for _, folder := range []string{registeredModule, otherRoot} {
+		require.NoError(t, os.MkdirAll(folder, 0o755))
+	}
+	state, err := fixtureProjectState(workspace)
+	require.NoError(t, err)
+	management := startStdioProjectServer(t, state)
+	require.NoError(t, management.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
+		Builders: []controlplane.BuilderWorkerSlot{{Folder: registeredModule, ServiceKey: "shop"}},
+	}))
+	runtime := testProjectRuntime()
+	discover := stdioRequest(1, "tools/list", "", mcpruntime.ProtocolVersion)
+
+	t.Run("registered worktree root", func(t *testing.T) {
+		session, err := newStdioSession(runtime, registeredRoot, "", io.Discard)
+		require.NoError(t, err)
+		reply := runStdioFrames(t, session, discover)["1"]
+		require.Nil(t, reply.Error)
+		assert.Contains(t, toolNames(t, reply.Result), "list_builder_assignments")
+	})
+
+	t.Run("different worktree root", func(t *testing.T) {
+		session, err := newStdioSession(runtime, otherRoot, "", io.Discard)
+		require.NoError(t, err)
+		reply := runStdioFrames(t, session, discover)["1"]
+		require.NotNil(t, reply.Error)
+		assert.Contains(t, reply.Error.Message, "work only in the folder your assignment names")
+		assert.Nil(t, session.currentRelay())
+	})
+}
+
 func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 	isolateServeWorkspace(t)
 	workspace, err := abspath.Eval(t.TempDir())
