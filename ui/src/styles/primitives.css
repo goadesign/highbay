@@ -228,7 +228,7 @@ summary:focus-visible {
 .ui-button[data-variant="primary"]:disabled {
   opacity: 1;
   background-color: var(--surface-2);
-  border-color: var(--border);
+  border-color: var(--border-strong);
   color: var(--muted);
 }
 .ui-button[data-variant="secondary"] {
@@ -437,6 +437,14 @@ summary:focus-visible {
   background: var(--hover);
 }
 
+.ui-dock-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-block-end: 4px;
+}
+
 .ui-dock-window {
   flex: none;
   min-width: 34px;
@@ -479,6 +487,7 @@ summary:focus-visible {
   .ui-dock-content { padding-inline: var(--s3); }
   .ui-dock-tab-list { flex-wrap: wrap; }
   .ui-dock-tab { padding-inline: var(--s1); }
+  .ui-dock-extra { display: none; }
 }
 
 @media (max-width: 360px) {

@@ -3,9 +3,9 @@ import type { QuestionDraft } from "./ui";
 import { agreementKey } from "./features/build/build-model";
 import { workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type {
-  BuildAgreement, BuildVerificationList, ChangeCard, DesignUpdate,
+  BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DesignUpdate,
   OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief,
-  VerificationReviewResult, WorkspaceOverview,
+  TestFindings, VerificationReviewResult, WorkspaceOverview,
 } from "./types";
 
 export const sessionKey = "highbay.session";
@@ -56,11 +56,24 @@ export interface BuildStartFailure {
   reason: string;
 }
 
-// VerdictRead holds the evidence for the addressed run and its own build history.
+// VerdictRead holds the verdict run anchored by the URL's verdict= parameter,
+// the selected evidence run (which differs only when inspecting an earlier run
+// inside Evidence & runs), and the build's verification history.
 export interface VerdictRead {
-  address: string;
+  runKey: string;
   result: VerificationReviewResult;
+  evidenceResult: VerificationReviewResult;
   history: BuildVerificationList;
+}
+
+// verdictRunKey identifies the loaded verification run independently of which
+// Validate tab (Overview, Try it live, Evidence & runs) is open, preventing
+// flicker when switching tabs on the same run.
+export function verdictRunKey(address: VerdictAddress): string {
+  const selectedRun = address.tab === "evidence" && address.evidenceRunID !== undefined
+    ? address.evidenceRunID
+    : address.runID;
+  return JSON.stringify([address.id, address.runID, selectedRun]);
 }
 
 // SelectedChangeContent groups the brief, change card, and evaluated snapshot for an open change.
@@ -403,7 +416,7 @@ export function stageScrollKey(
     case "project-design":
       return `project-design:${address.design.kind}:${address.design.kind === "document" ? address.design.file ?? "" : ""}`;
     case "verdict":
-      return `verdict:${address.id}:${address.runID}:${address.evidence?.kind ?? ""}`;
+      return `verdict:${address.id}:${address.runID}:${address.tab ?? "overview"}`;
     case "change": {
       if (address.discover === true) return `discover:${address.id}`;
       const proposal = address.proposal;
@@ -534,6 +547,66 @@ export function workspaceStageAddressesFor(
   return links;
 }
 
+// readOpenBuild loads the active build details, its agreed StudioSnapshot, and
+// any matching test-writer findings for the current target.
+export async function readOpenBuild(
+  openBuild: NonNullable<WorkspaceOverview["open_build"]>,
+  cachedDesign: { targetID: string; snapshot: StudioSnapshot } | null,
+  signal: AbortSignal,
+  request: WorkspaceRequest,
+): Promise<
+  | { aborted: true }
+  | {
+    aborted: false;
+    buildDetails: ChangeBuild["build"] | null;
+    buildDesign: { targetID: string; snapshot: StudioSnapshot } | null;
+    testFindings: TestFindings | null;
+    testFindingsError?: string;
+    subjectError: string | null;
+  }
+> {
+  const targetID = openBuild.target_progress?.target.id;
+  const [read, design] = await Promise.all([
+    openBuild.target_progress === undefined ? null : request("get_build", { change_id: openBuild.change_id }, signal),
+    targetID === undefined || cachedDesign?.targetID === targetID ? null : request("get_studio_snapshot", {
+      change_id: openBuild.change_id, request_revision: openBuild.request_revision,
+    }, signal),
+  ]);
+  if (signal.aborted || (read !== null && !read.ok && read.kind === "session")) return { aborted: true };
+  let nextDesign = cachedDesign;
+  if (design !== null && targetID !== undefined) {
+    if (!design.ok && design.kind === "session") return { aborted: true };
+    nextDesign = design.ok && design.result.subject_kind === "confirmed" &&
+      design.result.change_id === openBuild.change_id && design.result.request_revision === openBuild.request_revision
+      ? { targetID, snapshot: design.result } : null;
+  }
+  const saved = read?.ok ? read.result.build : null;
+  const testReport = saved?.state === "started" && targetID !== undefined &&
+    saved.target_progress?.target.id === targetID && saved.test_writer.tests.state === "needs_changes" ? saved : null;
+  const found = testReport === null ? null : await request("get_test_findings", { change_id: openBuild.change_id }, signal);
+  if (signal.aborted || (found !== null && !found.ok && found.kind === "session")) return { aborted: true };
+  let findings: TestFindings | null = null;
+  let findingsError: string | undefined;
+  if (testReport !== null && found !== null) {
+    const check = testReport.test_writer.tests;
+    if (found.ok && found.result.change_id === openBuild.change_id && found.result.request_revision === testReport.request_revision &&
+      found.result.started_at === testReport.started_at && found.result.report === testReport.test_writer.report &&
+      check.state === "needs_changes" && found.result.checked_at === check.checked_at) {
+      findings = found.result;
+    } else {
+      findingsError = found.ok ? "The test report changed while opening its findings." : found.message;
+    }
+  }
+  return {
+    aborted: false,
+    buildDetails: saved,
+    buildDesign: nextDesign,
+    testFindings: findings,
+    testFindingsError: findingsError,
+    subjectError: read === null || read.ok ? null : read.message,
+  };
+}
+
 // readBookmarkedVerdict loads the addressed verification run and its build history.
 export async function readBookmarkedVerdict(
   current: VerdictAddress,
@@ -550,8 +623,10 @@ export async function readBookmarkedVerdict(
   const history = await request("list_target_verifications", { target_id: run.target_id }, signal);
   if (signal.aborted || (!history.ok && history.kind === "session")) return { ok: false, aborted: true };
   if (!history.ok) return { ok: false, aborted: false, error: history.message };
-  let result = run;
-  const selectedRun = current.evidence?.kind === "runs" ? current.evidence.runID : run.run_id;
+  let evidenceResult = run;
+  const selectedRun = current.tab === "evidence" && current.evidenceRunID !== undefined
+    ? current.evidenceRunID
+    : run.run_id;
   if (selectedRun !== run.run_id) {
     const member = history.result.runs.find((item) => item.run_id === selectedRun);
     if (member === undefined) {
@@ -563,9 +638,9 @@ export async function readBookmarkedVerdict(
     if (evidence.result.run_id !== member.run_id || evidence.result.target_id !== member.target_id) {
       return { ok: false, aborted: false, error: "The selected check changed while it was opening." };
     }
-    result = evidence.result;
+    evidenceResult = evidence.result;
   }
-  return { ok: true, read: { address: workspaceURL(current), result, history: history.result } };
+  return { ok: true, read: { runKey: verdictRunKey(current), result: run, evidenceResult, history: history.result } };
 }
 
 // agreementRowFor formats a confirmed agreement into a row linked to its saved overview.
@@ -684,28 +759,58 @@ export function shouldShowStageYouCallout(input: {
   return true;
 }
 
-// isTrialVerified reports whether the live trial candidate has an observed
-// passing verification run for the exact candidate being tried.
-export function isTrialVerified(input: {
-  openTrial?: { fromBuild: boolean; subject: { target_id?: string; candidate_commit: string } };
-  activeServerTargetID?: string;
-  activeAssembledCommit?: string;
-  latestRun?: { inputs_current: boolean; state: string };
-  verdict: VerdictRead | null;
-}): boolean {
-  const { openTrial, activeServerTargetID, activeAssembledCommit, latestRun, verdict } = input;
-  if (openTrial === undefined) return false;
-  if (openTrial.fromBuild) {
-    return openTrial.subject.target_id !== undefined &&
-      activeServerTargetID === openTrial.subject.target_id &&
-      activeAssembledCommit !== undefined &&
-      activeAssembledCommit === openTrial.subject.candidate_commit &&
-      latestRun?.inputs_current === true &&
-      latestRun.state === "passed";
+// collectPendingConfirmations loads pending predecessor proposals and verifies
+// each revision still matches what the owner reviewed before confirming.
+export async function collectPendingConfirmations(
+  pending: readonly ChangeRevision[],
+  request: WorkspaceRequest,
+): Promise<
+  | { ok: true; confirmations: Operations["confirm_intent"]["request"][] }
+  | { ok: false; message: string; stale: boolean }
+> {
+  const cards = await Promise.all(pending.map((ref) => request("get_change", { change_id: ref.change_id })));
+  const confirmations: Operations["confirm_intent"]["request"][] = [];
+  for (const [index, card] of cards.entries()) {
+    const expected = pending[index];
+    if (!card.ok) return { ok: false, message: card.message, stale: false };
+    const proposed = card.result.proposed_revision ?? (card.result.status === "needs_confirmation" ? card.result : undefined);
+    if (proposed === undefined || card.result.change_id !== expected.change_id || proposed.request_revision !== expected.request_revision) {
+      return { ok: false, message: "An earlier proposal changed. Review the current proposals before agreeing.", stale: true };
+    }
+    confirmations.push(confirmationFor(expected.change_id, proposed));
   }
-  return verdict?.result.state.type === "completed" &&
-    verdict.result.state.value.report.passed &&
-    verdict.result.candidate_commit === openTrial.subject.candidate_commit;
+  return { ok: true, confirmations };
+}
+
+// buildWorkspaceAgreementLists derives the included, waiting, preparing, and
+// set-aside build membership rows from the saved workspace overview.
+export function buildWorkspaceAgreementLists(
+  workspace: WorkspaceOverview,
+  agreementTitles: ReadonlyMap<string, string>,
+  missingAgreementTitle: boolean,
+  onSetAside: (targetID: string, agreement: BuildAgreement) => void,
+  onRestore: (agreement: BuildAgreement) => void,
+) {
+  const agreementRow = (agreement: BuildAgreement) => agreementRowFor(agreement, agreementTitles);
+  const activeTarget = workspace.open_build?.target_progress?.target;
+  const readyKeys = new Set(workspace.ready_agreements.map(agreementKey));
+  return {
+    agreementRow,
+    included: activeTarget === undefined ? [] : activeTarget.agreements.map((agreement) => ({
+      ...agreementRow(agreement),
+      setAside: missingAgreementTitle ? undefined : () => onSetAside(activeTarget.id, agreement),
+    })),
+    waitingAgreements: workspace.waiting_agreements.map((agreement) => ({
+      ...agreementRow(agreement),
+      detail: workspace.ready_agreements.length < workspace.waiting_agreements.length && readyKeys.has(agreementKey(agreement))
+        ? "Ready to add" : undefined,
+    })),
+    preparingAgreements: workspace.preparing_agreements.map(agreementRow),
+    setAsideAgreements: workspace.set_aside_agreements.map((agreement) => ({
+      ...agreementRow(agreement),
+      restore: () => onRestore(agreement),
+    })),
+  };
 }
 
 // resetWorkspaceScroll returns the document and stage container to the top on a stage change.

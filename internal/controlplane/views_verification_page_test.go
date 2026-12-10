@@ -67,22 +67,22 @@ let page = await openPage(origin, {link: input.link, search});
 const approve = await until(() => findButton(page, "Approve and merge"), "the exact current passed result was not actionable");
 expect(page.text("main h1") === "1 test passed", "the verdict did not show the current result");
 link(page, "See verification evidence").click();
-const picker = await until(() => page.$('main[data-view="verification-evidence"] [role="combobox"]'), "the run picker did not open");
+const picker = await until(() => page.$('main[data-view="verdict"] .verification-evidence [role="combobox"]'), "the run picker did not open");
 picker.focus();
 picker.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 const earlierOption = await until(() => page.$$('[role="option"]').find(el => el.getAttribute("aria-selected") === "false"), "the earlier run option did not open");
 earlierOption.focus();
 earlierOption.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 await until(() => page.text("main").includes("1 test failed"), "the earlier report did not reopen");
-expect(page.win.location.search.includes("verdict=" + input.run) && page.win.location.search.includes("run=" + input.earlier),
+expect(page.win.location.search.includes("verdict=" + input.run) && page.win.location.search.includes("tab=evidence") && page.win.location.search.includes("run=" + input.earlier),
   "the evidence address lost the originating verdict or the selected check");
 expect(!findButton(page, "Approve and merge"), "the earlier failed report offered approval");
 expect(page.text("main").includes("holdout_01"), "the report did not preserve the anonymous scenario identifier");
 expect(page.text('li[data-outcome="failed"] div p:first-child') === "A refund above the limit was accepted.",
   "the failed scenario did not lead with its observed failure");
-link(page, "‹ Validate").click();
-const restored = await until(() => findButton(page, "Approve and merge"), "returning to the verdict did not reopen the current run");
-expect(page.win.location.search === search, "returning to the verdict changed which run was selected");
+link(page, "Overview").click();
+const restored = await until(() => findButton(page, "Approve and merge"), "returning to Overview did not reopen the current run");
+expect(page.win.location.search === search, "returning to Overview changed which run was selected");
 restored.click();
 const initial = await until(() => page.sent("POST", "/changes/" + input.change + "/approve-and-merge")[0],
   "the current passed run was not sent for approval");
@@ -104,9 +104,10 @@ expect(retry.body.run_id === input.run && retry.body.target_id === input.target 
   "retry did not keep the approval and use the newly observed tip");
 expect(page.sent("POST", "/changes/" + input.change + "/approve-and-merge").length === 0,
   "retry recorded approval again");
-await until(() => page.text("main h1") === "Merged into main", "the landed result did not reopen");
+await until(() => page.$('main[data-view="project"]') && page.text(".project-merge-notice").includes("Merged into main"),
+  "the landed result did not return home to Project Home with merge confirmation");
 const doc = link(page, "Read merged design doc");
-expect(doc?.search.includes("section=review-and-verification"), "the merge did not link to its repository evidence");
+expect(doc?.search.includes("section=review-and-verification"), "the merge confirmation did not link to its repository evidence");
 page.close();
 
 page = await openPage(origin, {link: input.link + "-2"});
@@ -155,10 +156,10 @@ func TestViewsPageOnlyTriesTheObservedCandidate(t *testing.T) {
 	}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
-const panel = '#live-trial[open]';
-const open = await until(() => button("Try it first"), "the passed verdict did not offer to try its result");
+const panel = '#live-trial-panel';
+const open = await until(() => button("Try it live"), "the passed verdict did not offer to try its result");
 open.click();
-await until(() => page.text(panel).includes("A different result is running."), "the different running candidate was not distinguished");
+await until(() => page.$(panel) && page.text(panel).includes("A different result is running."), "the different running candidate was not distinguished");
 expect(!page.text(panel).includes("127.0.0.1") && !button("Stop running result", panel), "the trial exposed another candidate");
 button("Ask a Builder to start it", panel).click();
 const request = await until(() => page.sent("POST", "/team/messages")[0], "the browser did not ask the Builder to start the result");
@@ -170,7 +171,7 @@ await until(() => page.text(panel).includes("http://127.0.0.1:8101") && page.tex
 const service = await until(() => page.$(panel + ' .trial-form [role="combobox"][aria-label="Service"]'), "the running services could not be selected");
 service.focus();
 service.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
-const receiptsOption = await until(() => page.$$(panel + ' [role="option"]').find(el => el.textContent.trim() === "receipts"), "the receipts service option did not open inside the modal dialog");
+const receiptsOption = await until(() => page.$$('[role="option"]').find(el => el.textContent.trim() === "receipts"), "the receipts service option did not open");
 receiptsOption.focus();
 receiptsOption.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 const message = page.$(panel + " textarea");
@@ -238,12 +239,12 @@ func TestViewsPageLiveTrialRefusesUnassignedBuilderService(t *testing.T) {
 	}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
-const panel = '#live-trial[open]';
-(await until(() => button("Try it first"), "Try it first button missing")).click();
+const panel = '#live-trial-panel';
+(await until(() => button("Try it live"), "Try it live button missing")).click();
 const service = await until(() => page.$(panel + ' .trial-form [role="combobox"][aria-label="Service"]'), "Service selector missing");
 service.focus();
 service.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
-const commanderOpt = await until(() => page.$$(panel + ' [role="option"]').find(el => el.textContent.trim() === "commander"), "commander option missing");
+const commanderOpt = await until(() => page.$$('[role="option"]').find(el => el.textContent.trim() === "commander"), "commander option missing");
 commanderOpt.focus();
 commanderOpt.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 await until(() => page.text(panel).includes("No Builder is assigned to commander in this build.") &&
@@ -254,7 +255,7 @@ expect(page.sent("POST", "/team/messages").length === 0, "selecting an unassigne
 // Selecting an assigned Builder service enables Ask Builder and targets its exact service_key.
 service.focus();
 service.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
-const correlatorOpt = await until(() => page.$$(panel + ' [role="option"]').find(el => el.textContent.trim() === "correlator"), "correlator option missing");
+const correlatorOpt = await until(() => page.$$('[role="option"]').find(el => el.textContent.trim() === "correlator"), "correlator option missing");
 correlatorOpt.focus();
 correlatorOpt.dispatchEvent(new page.win.KeyboardEvent("keydown", {key: "Enter", bubbles: true}));
 const words = await until(() => {
@@ -293,11 +294,11 @@ func TestViewsPageRecognizesAnEarlierRunningCandidate(t *testing.T) {
 	runPageScript(t, ps, map[string]any{"change": fixture.earlier.ChangeID, "run": fixture.earlier.RunID}, `
 const page = await openPage(origin, {link: input.link, search: "?change=" + input.change + "&verdict=" + input.run});
 const button = (text, root = "") => page.$$(root + " button").find(item => item.textContent.trim() === text && !item.disabled);
-const panel = '#live-trial[open]';
-const open = await until(() => button("Try it first"), "the earlier passed verdict did not offer a trial");
+const panel = '#live-trial-panel';
+const open = await until(() => button("Try it live"), "the earlier passed verdict did not offer a trial");
 open.click();
-await until(() => page.text(panel).includes("http://127.0.0.1:8103") ||
-  page.text(panel).includes("A different result is running."), "the browser never observed the running candidate");
+await until(() => page.$(panel) && (page.text(panel).includes("http://127.0.0.1:8103") ||
+  page.text(panel).includes("A different result is running.")), "the browser never observed the running candidate");
 expect(page.text(panel).includes("http://127.0.0.1:8103") && button("Stop running result", panel),
   "the earlier running candidate did not show its services and Stop without a target ID");
 page.close();
@@ -316,7 +317,7 @@ func TestViewsPageChecksTheCurrentTargetFromHistoricalEvidence(t *testing.T) {
 		"earlier": fixture.earlier.RunID, "target": fixture.current.TargetID,
 	}, `
 const page = await openPage(origin, {link: input.link,
-  search: "?change=" + input.change + "&verdict=" + input.run + "&view=evidence&run=" + input.earlier});
+  search: "?change=" + input.change + "&verdict=" + input.run + "&tab=evidence&run=" + input.earlier});
 const check = await until(() => page.$$("main button").find(button => button.textContent === "Check current build" && !button.disabled),
   "earlier evidence could not start a fresh check of the current target");
 expect(page.text("main").includes("1 test failed"), "the check action displaced the earlier evidence");
@@ -362,8 +363,9 @@ confirm.click();
 const request = await until(() => page.sent("POST", post)[0], "the earlier verification was not sent");
 expect(request.body.run_id === input.earlier && request.body.target_id === input.earlierTarget &&
   request.body.expected_head_commit === input.tip, "the failed target's identity replaced the earlier result");
-await until(() => page.text("main h1") === "Merged into main" && page.win.location.search.includes("verdict=" + input.earlier),
-  "the earlier result did not reopen where it landed");
+await until(() => page.$('main[data-view="project"]') && page.text(".project-merge-notice").includes("Merged into main") &&
+  page.$('section[aria-label="Merged"] a[href="/views?change=' + input.change + '&verdict=' + input.earlier + '"]'),
+  "the earlier result did not return home to Project Home with its landed verdict link");
 page.close();
 `)
 }

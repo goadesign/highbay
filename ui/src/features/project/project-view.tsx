@@ -2,8 +2,9 @@
 import React from "react";
 import { Badge, Button, Icon, LinkButton, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
+import { stripLeadingYouMention } from "../../domain/conversation";
 import { canRestartErroredRole, formatSenderName } from "../../domain/roles";
-import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
+import type { WorkspaceAddress } from "../../domain/journey";
 import type { StudioSnapshot, TeamRoleState, WorkspaceChange, WorkspaceOverview, WorkspaceAttention } from "../../types";
 
 // WorkspaceReference explains the design stages and when the team needs the user.
@@ -67,9 +68,58 @@ export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) 
   );
 }
 
-interface ProjectHomeProps {
+export interface ProjectMergeNotice {
+  summary: string;
+  branch: string;
+  commit: string;
+  designDocPath?: string;
+  onDismiss: () => void;
+}
+
+export interface ProjectTabsHeaderProps {
   projectName: string;
+  activeTab: "work" | "design";
+  hasCurrentDesign: boolean;
+  onNavigate: (address: WorkspaceAddress) => void;
+}
+
+// ProjectTabsHeader anchors Project Home (Work) and the committed Current design
+// as a fixed full-width header band beneath the global bar so switching tabs
+// never shifts the project heading or tab strip horizontally.
+export function ProjectTabsHeader({
+  projectName, activeTab, hasCurrentDesign, onNavigate,
+}: ProjectTabsHeaderProps) {
+  return (
+    <div className="project-header-band">
+      <header className="project-head">
+        <h1>{projectName}</h1>
+        {!hasCurrentDesign ? null : (
+          <nav className="project-tabs" aria-label="Project views">
+            <WorkspaceLink
+              address={{ kind: "project" }}
+              current={activeTab === "work"}
+              onNavigate={onNavigate}
+            >
+              Work
+            </WorkspaceLink>
+            <WorkspaceLink
+              address={{ kind: "project-design", design: { kind: "overview" } }}
+              current={activeTab === "design"}
+              onNavigate={onNavigate}
+            >
+              Current design
+            </WorkspaceLink>
+          </nav>
+        )}
+      </header>
+    </div>
+  );
+}
+
+interface ProjectHomeProps {
   workspace: WorkspaceOverview;
+  hasCurrentDesign: boolean;
+  mergeNotice?: ProjectMergeNotice;
   adoptionPanel?: React.ReactNode;
   adoptionFirst?: boolean;
   composer: React.ReactNode;
@@ -86,18 +136,14 @@ const changeStates: Record<WorkspaceChange["state"], string> = {
   proposal: "Design",
 };
 
-const mergedDesign: { label: string; view: DesignPosition }[] = [
-  { label: "All flows", view: { kind: "overview" } },
-  { label: "Architecture", view: { kind: "architecture" } },
-  { label: "Contracts", view: { kind: "contracts" } },
-  { label: "Goa source", view: { kind: "source" } },
-  { label: "Design doc", view: { kind: "document" } },
-];
-
 // ProjectHome shows bands only when they contain real work.
-export function ProjectHome({ projectName, workspace, adoptionPanel, adoptionFirst = true, composer, build, setAside, mergeChecks, onNavigate, onRetry }: ProjectHomeProps) {
+export function ProjectHome({
+  workspace, hasCurrentDesign, mergeNotice, adoptionPanel, adoptionFirst = true,
+  composer, build, setAside, mergeChecks, onNavigate, onRetry,
+}: ProjectHomeProps) {
   if (workspace.designing.length === 0 && workspace.merged.length === 0 &&
-    workspace.unreadable.length === 0 && build === null && setAside === null && mergeChecks.length === 0) {
+    workspace.unreadable.length === 0 && build === null && setAside === null &&
+    mergeChecks.length === 0 && mergeNotice === undefined && !hasCurrentDesign) {
     return (
       <WorkspaceStage layout="solo" view="start">
         <div className="workspace-first">
@@ -111,18 +157,29 @@ export function ProjectHome({ projectName, workspace, adoptionPanel, adoptionFir
   }
   return (
     <WorkspaceStage layout="project" view="project">
-      <header className="project-head">
-        <h1>{projectName}</h1>
-        {workspace.merged.length === 0 ? null : (
-          <nav className="project-design-bar" aria-label="Merged design">
-            {mergedDesign.map(({ label, view }) => (
-              <WorkspaceLink key={view.kind} address={{ kind: "project-design", design: view }} onNavigate={onNavigate}>
-                {label}
+      {mergeNotice === undefined ? null : (
+        <section className="project-merge-notice" role="status" aria-label="Merge confirmation">
+          <div className="project-merge-copy">
+            <strong>Merged into {mergeNotice.branch}</strong>
+            <span>“{mergeNotice.summary}” landed at <code>{mergeNotice.commit.slice(0, 8)}</code>.</span>
+          </div>
+          <div className="workspace-actions">
+            {mergeNotice.designDocPath === undefined ? null : (
+              <WorkspaceLink
+                variant="accent"
+                address={{
+                  kind: "project-design",
+                  design: { kind: "document", file: mergeNotice.designDocPath, section: "review-and-verification" },
+                }}
+                onNavigate={onNavigate}
+              >
+                Read merged design doc <Icon name="arrow" />
               </WorkspaceLink>
-            ))}
-          </nav>
-        )}
-      </header>
+            )}
+            <Button variant="ghost" onClick={mergeNotice.onDismiss}>Dismiss</Button>
+          </div>
+        </section>
+      )}
       {adoptionFirst ? adoptionPanel : null}
       <UnreadableChanges changes={workspace.unreadable} onNavigate={onNavigate} onRetry={onRetry} />
       {workspace.designing.length === 0 ? null : <section className="project-band" aria-label="Designing">
@@ -244,7 +301,7 @@ export function NeedsYou({
               if (canRestart) {
                 const restarting = restartingHandle === role.handle;
                 const restartError = restartErrorHandle === role.handle ? restartErrorMessage : null;
-                const detail = role.activity !== undefined && role.activity !== "" ? role.activity : request.value.summary;
+                const detail = role.activity !== undefined && role.activity !== "" ? role.activity : stripLeadingYouMention(request.value.summary);
                 return (
                   <li key={key} className="workspace-waiting-action-row">
                     <div className="workspace-waiting-copy">
@@ -286,7 +343,7 @@ export function NeedsYou({
                   }}>
                     <Badge variant="warning">{agentRequestLabels[request.value.kind]}</Badge>
                     <strong>{name}</strong>
-                    <span className="workspace-request-detail">{request.value.summary}</span>
+                    <span className="workspace-request-detail">{stripLeadingYouMention(request.value.summary)}</span>
                     <Icon name="chevron" />
                   </LinkButton>
                 </li>

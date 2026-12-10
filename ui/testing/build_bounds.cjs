@@ -43,7 +43,7 @@ const generated = fs.readFileSync(path.join(copiedPage, "src/types.ts"), "utf8")
 fs.writeFileSync(validatorsPath, esbuild.transformSync(generated, { loader: "ts", format: "cjs", target: "node22" }).code);
 const types = require(validatorsPath);
 
-const overview = { version: "version", designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [],
+const overview = { version: "version", designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
   ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
   agreement_summaries: [], checkable_merges: [] };
 const base = { team: "bounds", channel: "#bounds", roles: [], saved_choices: {}, dismissed_notices: [], chorus_status: "connected",

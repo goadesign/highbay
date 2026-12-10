@@ -6217,6 +6217,9 @@ type WorkspaceOverview struct {
 	AgreementSummaries []*AgreedChangeSummary
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*MergedChange
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign bool
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttention
@@ -21298,6 +21301,9 @@ type jsonWorkspaceOverviewTransport struct {
 	AgreementSummaries []*jsonAgreedChangeSummaryTransport `json:"agreement_summaries"`
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*jsonMergedChangeTransport `json:"merged"`
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign *bool `json:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*jsonWorkspaceAttentionTransport `json:"waiting"`
@@ -21363,6 +21369,9 @@ func validatejsonWorkspaceOverviewTransport(value *jsonWorkspaceOverviewTranspor
 	}
 	if value.Merged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("merged", "body"))
+	}
+	if value.HasCurrentDesign == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("has_current_design", "body"))
 	}
 	if value.Waiting == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("waiting", "body"))
@@ -69908,6 +69917,7 @@ func EncodeWorkspaceOverview(in *WorkspaceOverview) ([]byte, error) {
 	{
 		body = &jsonWorkspaceOverviewTransport{
 			Version:                  &in.Version,
+			HasCurrentDesign:         &in.HasCurrentDesign,
 			ChannelHistoryIncomplete: in.ChannelHistoryIncomplete,
 			TargetBranch:             in.TargetBranch,
 			TargetBranchCommit:       in.TargetBranchCommit,
@@ -70044,6 +70054,7 @@ func ValidateWorkspaceOverviewValue(in *WorkspaceOverview) error {
 	{
 		body = &jsonWorkspaceOverviewTransport{
 			Version:                  &in.Version,
+			HasCurrentDesign:         &in.HasCurrentDesign,
 			ChannelHistoryIncomplete: in.ChannelHistoryIncomplete,
 			TargetBranch:             in.TargetBranch,
 			TargetBranchCommit:       in.TargetBranchCommit,
@@ -70184,6 +70195,7 @@ func DecodeWorkspaceOverview(data []byte) (out *WorkspaceOverview, err error) {
 	{
 		out = &WorkspaceOverview{
 			Version:                  *body.Version,
+			HasCurrentDesign:         *body.HasCurrentDesign,
 			ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
 			TargetBranch:             body.TargetBranch,
 			TargetBranchCommit:       body.TargetBranchCommit,
@@ -106707,6 +106719,13 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 			); err != nil {
 				return err
 			}
+		case "has_current_design":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.",
+			); err != nil {
+				return err
+			}
 		case "initializing_phase":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -106826,6 +106845,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 				"channel_history_incomplete",
 				"checkable_merges",
 				"designing",
+				"has_current_design",
 				"initializing_phase",
 				"merged",
 				"migration",

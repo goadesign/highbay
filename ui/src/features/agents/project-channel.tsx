@@ -7,7 +7,7 @@ import {
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import {
-  channelMessageContent, decodeRecipient, encodeRecipient, replyRecipientForMessage,
+  channelMessageContent, decodeRecipient, encodeRecipient, messageAddressesYou, replyRecipientForMessage,
   rewriteTeamMentions, stripLeadingYouMention,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
@@ -441,7 +441,9 @@ export function ProjectChannel({
               const sender = formatMessageSender(entry);
               const parent = messagesByID.get(entry.target + ":" + entry.reply_to);
               const content = channelMessageContent(entry.text);
-              const prose = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
+              const addressedToYou = messageAddressesYou(entry);
+              const rewritten = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
+              const prose = addressedToYou ? stripLeadingYouMention(rewritten) : rewritten;
               const canChannelReply = entry.target === conversation?.channel;
               const canDirectReply = !canChannelReply && onReplyMessage !== undefined &&
                 replyRecipientForMessage(entry, roles) !== undefined;
@@ -490,6 +492,7 @@ export function ProjectChannel({
                           </DropdownMenu>
                         ) : <strong>{sender}</strong>}
                       </div>
+                      {addressedToYou ? <span className="channel-addressed-you">to you</span> : null}
                       {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
                         {formatRelativeTime(entry.sent_at_ms)}
                       </time> : null}

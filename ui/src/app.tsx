@@ -7,8 +7,9 @@ import { agreementKey, buildBarStatus, buildHeading, settledBuildWorkerHandles }
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
-import { Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
-import { activeCrewFaces, hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
+import { Button, ChangeHeader, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
+import { ProjectTabsHeader } from "./features/project/project-view";
+import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -22,12 +23,13 @@ import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
 import { WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./workspace-overlays";
 import {
-  addressForBuildTarget, agreementRowFor, browserLink, browserPause, buildVerdictAddress, clearProposalRevisionDrafts,
-  confirmationFor, followProposal, hasMissingAgreementTitle, hasUnsentProposalDraft, isTrialVerified,
-  proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer,
+  addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
+  clearProposalRevisionDrafts, collectPendingConfirmations, followProposal,
+  hasMissingAgreementTitle, hasUnsentProposalDraft,
+  proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer,
   resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor, shouldShowStageYouCallout,
   showsOpenBuild, stageScrollKey, stageWorkCardMode,
-  submittedBatchDecisionKeys, unsentProposalDraftText, verdictAt,
+  submittedBatchDecisionKeys, unsentProposalDraftText, verdictAt, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
@@ -66,6 +68,7 @@ export function bootstrapViewsPage() {
   let verdictActionError: string | undefined;
   let verdictPending = false;
   let verdictSetAside: SetAsideSelection | undefined;
+  let mergeNotice: { summary: string; branch: string; commit: string; designDocPath?: string } | undefined;
   let mergedDesign: StudioSnapshot | null = null;
   let selected: SelectedChangeContent | null = null;
   let readError: string | null = null;
@@ -92,6 +95,7 @@ export function bootstrapViewsPage() {
       refreshRequest = null;
       buildStartFailure = undefined;
       verdictRead = null;
+      mergeNotice = undefined;
       adoption.resetSession();
       companion.resetSession();
       agents.resetSession();
@@ -172,6 +176,7 @@ export function bootstrapViewsPage() {
       window.history.pushState(null, "", workspaceURL(next));
     }
     address = next;
+    if (next.kind !== "project") mergeNotice = undefined;
     selected = content;
     verdictError = null;
     verdictActionError = undefined;
@@ -226,7 +231,6 @@ export function bootstrapViewsPage() {
       return false;
     }
     const latest = overview.result;
-    if (!await companion.refreshLiveTrialIfOpen(controller.signal)) return false;
     if (!await agents.refreshConversationIfNeeded(latest.team, latest.waiting, controller.signal)) return false;
     if (latestDesign?.ok) {
       mergedDesign = latestDesign.result;
@@ -239,39 +243,13 @@ export function bootstrapViewsPage() {
     const openBuild = latest.open_build;
     const showsBuild = showsOpenBuild(current, openBuild);
     if (showsBuild && openBuild !== undefined) {
-      const targetID = openBuild.target_progress?.target.id;
-      const [read, design] = await Promise.all([
-        openBuild.target_progress === undefined ? null : request("get_build", { change_id: openBuild.change_id }, controller.signal),
-        targetID === undefined || buildDesign?.targetID === targetID ? null : request("get_studio_snapshot", {
-          change_id: openBuild.change_id, request_revision: openBuild.request_revision,
-        }, controller.signal),
-      ]);
-      if (controller.signal.aborted || (read !== null && !read.ok && read.kind === "session")) return false;
-      if (design !== null && targetID !== undefined) {
-        if (!design.ok && design.kind === "session") return false;
-        buildDesign = design.ok && design.result.subject_kind === "confirmed" &&
-          design.result.change_id === openBuild.change_id && design.result.request_revision === openBuild.request_revision
-          ? { targetID, snapshot: design.result } : null;
-      }
-      const saved = read?.ok ? read.result.build : null;
-      const testReport = saved?.state === "started" && targetID !== undefined &&
-        saved.target_progress?.target.id === targetID && saved.test_writer.tests.state === "needs_changes" ? saved : null;
-      const found = testReport === null ? null : await request("get_test_findings", { change_id: openBuild.change_id }, controller.signal);
-      if (controller.signal.aborted || (found !== null && !found.ok && found.kind === "session")) return false;
-      buildDetails = saved;
-      testFindings = null;
-      testFindingsError = undefined;
-      if (testReport !== null && found !== null) {
-        const check = testReport.test_writer.tests;
-        if (found.ok && found.result.change_id === openBuild.change_id && found.result.request_revision === testReport.request_revision &&
-          found.result.started_at === testReport.started_at && found.result.report === testReport.test_writer.report &&
-          check.state === "needs_changes" && found.result.checked_at === check.checked_at) {
-          testFindings = found.result;
-        } else {
-          testFindingsError = found.ok ? "The test report changed while opening its findings." : found.message;
-        }
-      }
-      subjectError = read === null || read.ok ? null : read.message;
+      const loaded = await readOpenBuild(openBuild, buildDesign, controller.signal, request);
+      if (loaded.aborted) return false;
+      buildDetails = loaded.buildDetails;
+      buildDesign = loaded.buildDesign;
+      testFindings = loaded.testFindings;
+      testFindingsError = loaded.testFindingsError;
+      subjectError = loaded.subjectError;
     } else if (current.kind === "verdict") {
       const read = await readBookmarkedVerdict(current, controller.signal, request);
       if (!read.ok) {
@@ -281,7 +259,11 @@ export function bootstrapViewsPage() {
         verdictRead = read.read;
         verdictError = null;
       }
-    } else if (current.kind === "change" && !showsBuild) {
+      const trialCommit = current.tab === "try" && read.ok ? read.read.result.candidate_commit : undefined;
+      if (!await companion.refreshLiveTrial(trialCommit, controller.signal)) return false;
+    } else {
+      if (!await companion.refreshLiveTrial(undefined, controller.signal)) return false;
+      if (current.kind === "change" && !showsBuild) {
       if (latest.unreadable.some((item) => item.change_id === current.id)) {
         subjectError = "Retry or ask the Architect to check the saved design.";
       } else {
@@ -361,6 +343,7 @@ export function bootstrapViewsPage() {
           }
         }
       }
+      }
     }
     if (controller.signal.aborted) return false;
     workspace = latest;
@@ -387,7 +370,15 @@ export function bootstrapViewsPage() {
     render();
     const merged = await request(operation, payload);
     if (address === before && merged.ok) {
-      navigate({ kind: "verdict", id: payload.change_id, runID: merged.result.run_id });
+      const agreements = merged.result.merged_agreements;
+      const summary = new Intl.ListFormat("en").format(agreements.map((item) => item.summary));
+      mergeNotice = {
+        summary,
+        branch: merged.result.branch,
+        commit: merged.result.head_commit,
+        designDocPath: merged.result.design_doc_path,
+      };
+      navigate({ kind: "project" });
     } else if (address === before && !merged.ok && merged.kind !== "session") {
       await refresh();
       if (address === before) verdictActionError = merged.message;
@@ -475,24 +466,14 @@ export function bootstrapViewsPage() {
     proposalError = null;
     render();
     try {
-      const cards = await Promise.all(pending.map((ref) => request("get_change", { change_id: ref.change_id })));
-      const confirmations = [];
-      for (const [index, card] of cards.entries()) {
-        const expected = pending[index];
-        if (!card.ok) {
-          if (address === before) proposalError = card.message;
-          return;
-        }
-        const proposed = card.result.proposed_revision ?? (card.result.status === "needs_confirmation" ? card.result : undefined);
-        if (card.result.change_id !== expected.change_id || proposed?.request_revision !== expected.request_revision) {
-          if (address === before) proposalError = "An earlier proposal changed. Review the current proposals before agreeing.";
-          await refresh();
-          return;
-        }
-        confirmations.push(confirmationFor(expected.change_id, proposed));
+      const collected = await collectPendingConfirmations(pending, request);
+      if (!collected.ok) {
+        if (address === before) proposalError = collected.message;
+        if (collected.stale) await refresh();
+        return;
       }
       const agreements = [...approved];
-      for (const confirmation of [...confirmations, payload]) {
+      for (const confirmation of [...collected.confirmations, payload]) {
         if (sessionCtrl.state.session !== owner || !sessionCtrl.isActive()) return;
         const agreed = await request("confirm_intent", confirmation);
         if (!agreed.ok) {
@@ -709,35 +690,26 @@ export function bootstrapViewsPage() {
         {pendingUpdates > 0 ? `Design updates · ${pendingUpdates} pending` : "Design updates"}
       </Button>
     );
-    const verdict = address.kind === "verdict" && verdictRead?.address === workspaceURL(address) ? verdictRead : null;
-    const composer = brief.renderComposer(!projectHasChanges, disabled);
+    const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
+    const hasCurrentDesign = workspace.has_current_design;
+    const showProjectHome = projectHasChanges || hasCurrentDesign || mergeNotice !== undefined;
+    const composer = brief.renderComposer(!showProjectHome, disabled);
 
     const missingAgreementTitle = hasMissingAgreementTitle(workspace, target?.agreements, agreementTitles);
-    const agreementRow = (agreement: BuildAgreement) => agreementRowFor(agreement, agreementTitles);
-    const activeServerTarget = targetProgress?.target;
-    const included = activeServerTarget === undefined ? [] : activeServerTarget.agreements.map((agreement) => ({
-      ...agreementRow(agreement),
-      setAside: missingAgreementTitle ? undefined
-        : () => void updateBuild({
-          operation: "set_aside_change",
-          payload: { agreement, from: { kind: "current_target", target_id: activeServerTarget.id } },
-        }),
-    }));
-    const waitingForBuild = workspace.waiting_agreements;
-    const readyAgreementKeys = new Set(readyAgreements.map(agreementKey));
-    const waitingAgreements = waitingForBuild.map((agreement) => ({
-      ...agreementRow(agreement),
-      detail: readyAgreements.length < waitingForBuild.length && readyAgreementKeys.has(agreementKey(agreement)) ? "Ready to add" : undefined,
-    }));
-    const preparingAgreements = workspace.preparing_agreements.map(agreementRow);
-    const setAsideAgreements = workspace.set_aside_agreements.map((agreement) => ({
-      ...agreementRow(agreement),
-      restore: () => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
-    }));
+    const {
+      agreementRow, included, waitingAgreements, preparingAgreements, setAsideAgreements,
+    } = buildWorkspaceAgreementLists(
+      workspace,
+      agreementTitles,
+      missingAgreementTitle,
+      (targetID, agreement) => void updateBuild({
+        operation: "set_aside_change",
+        payload: { agreement, from: { kind: "current_target", target_id: targetID } },
+      }),
+      (agreement) => void updateBuild({ operation: "restore_set_aside_change", payload: agreement }),
+    );
     const buildBusy = disabled || buildPending || proposalPending;
     const buildAddress = target === undefined ? { kind: "build" } as const : addressForBuildTarget(target.agreements);
-    const latestRun = targetProgress?.verification?.latest_attempt;
-    const openTrial = companion.state.liveTrial;
     const buildVerdict = buildVerdictAddress(openBuild, waiting);
     const heading = targetProgress === undefined || openBuild === undefined
       ? undefined : buildHeading(openBuild, targetProgress);
@@ -771,34 +743,41 @@ export function bootstrapViewsPage() {
       ? `(1) ${baseTitle}`
       : baseTitle;
 
+    const mergedSubject = (current !== null && workspace.merged.some((item) => item.change_id === current)) ||
+      (address.kind === "verdict" && verdict?.history.merged_branch?.run_id === verdict?.result.run_id);
+    const showChangeHeader = stage !== undefined &&
+      address.kind !== "project" && address.kind !== "needs-you" && address.kind !== "project-design";
+    const showProjectHeader = (address.kind === "project" && showProjectHome) || address.kind === "project-design";
+    const pauseBuildHandler = targetProgress?.paused === false && targetProgress.setup.progress.state !== "stopped" ? () => {
+      buildToPause = {
+        title: buildTitle,
+        pause: () => void updateBuild({ operation: "pause_build", payload: { target_id: targetProgress.target.id } }),
+      };
+      render();
+    } : undefined;
+    const stageAddresses = workspaceStageAddressesFor(address, {
+      showBuild, openBuild, waiting: workspace.waiting, verdict, buildAddress, buildVerdict,
+      selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_proposals, current),
+    });
+
     viewRoot.render(
       <>
         <WorkspaceBar
-          project={projectHasChanges || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
+          project={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || !isUnblockedNewWorkspace(workspace.adoption)
             ? session.project_name : "Highbay"}
           subject={subject}
           agreed={agreedSubject}
+          merged={mergedSubject}
           address={address}
-          stage={stage}
-          stageAddresses={workspaceStageAddressesFor(address, {
-            showBuild, openBuild, waiting: workspace.waiting, verdict, buildAddress, buildVerdict,
-            selectedDesignRevision: selectedDesignRevisionFor(selected, workspace.ready_proposals, current),
-          })}
-          showAgents={projectHasChanges || hasActiveAgent || agents.state.open || agentsAttention || unansweredYouMessage !== undefined}
+          showAgents={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || hasActiveAgent || agents.state.open || agentsAttention || unansweredYouMessage !== undefined}
           agentsAttention={agentsAttention}
           agentsWorking={!disconnected && hasLiveManagedWork(team.roles)}
-          activeFaces={activeCrewFaces(team.roles)}
-          buildStatus={barBuild?.label}
-          buildStatusAttention={barBuild?.attention}
-          buildStatusPulse={barBuild?.pulse}
+          buildStatus={!showBuild ? barBuild?.label : undefined}
+          buildStatusAttention={!showBuild ? barBuild?.attention : undefined}
+          buildStatusPulse={!showBuild ? barBuild?.pulse : undefined}
+          buildAddress={!showBuild ? buildAddress : undefined}
           statusUnknown={unreadable.length > 0}
-          onPauseBuild={targetProgress?.paused === false && targetProgress.setup.progress.state !== "stopped" ? () => {
-            buildToPause = {
-              title: buildTitle,
-              pause: () => void updateBuild({ operation: "pause_build", payload: { target_id: targetProgress.target.id } }),
-            };
-            render();
-          } : undefined}
+          onPauseBuild={!showBuild ? pauseBuildHandler : undefined}
           pauseBuildDisabled={buildBusy || missingAgreementTitle}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
           disconnected={disconnected}
@@ -816,6 +795,22 @@ export function bootstrapViewsPage() {
           onReference={() => { companion.state.referenceOpen = true; render(); }}
           onAgents={agents.toggle}
         />
+        {!showChangeHeader || stage === undefined ? null : (
+          <ChangeHeader
+            stage={stage}
+            stageAddresses={stageAddresses}
+            merged={mergedSubject}
+            onNavigate={navigate}
+          />
+        )}
+        {!showProjectHeader ? null : (
+          <ProjectTabsHeader
+            projectName={session.project_name}
+            activeTab={address.kind === "project-design" ? "design" : "work"}
+            hasCurrentDesign={hasCurrentDesign || address.kind === "project-design"}
+            onNavigate={navigate}
+          />
+        )}
         {buildError === undefined || showBuild || address.kind === "project" ? null : (
           <p className="recovery-banner" role="alert">{buildError}</p>
         )}
@@ -833,6 +828,11 @@ export function bootstrapViewsPage() {
         }>
           <WorkspaceStageBody
           projectName={session.project_name}
+          hasCurrentDesign={hasCurrentDesign}
+          mergeNotice={mergeNotice === undefined ? undefined : {
+            ...mergeNotice,
+            onDismiss: () => { mergeNotice = undefined; render(); },
+          }}
           address={address}
           stage={stage}
           workspace={workspace}
@@ -841,6 +841,7 @@ export function bootstrapViewsPage() {
           disabled={disabled}
           buildBusy={buildBusy}
           showBuild={showBuild}
+          onPauseBuild={pauseBuildHandler}
           heading={heading}
           buildTitle={buildTitle}
           buildAddress={buildAddress}
@@ -932,8 +933,6 @@ export function bootstrapViewsPage() {
           }}
           verdictSetAside={verdictSetAside}
           onCloseVerdictSetAside={() => { verdictSetAside = undefined; render(); }}
-          trialChecking={Boolean(openTrial?.fromBuild && activeServerTarget?.id === openTrial.subject.target_id && targetProgress?.assembled_commit === openTrial.subject.candidate_commit && latestRun?.state === "running")}
-          trialVerified={isTrialVerified({ openTrial, activeServerTargetID: activeServerTarget?.id, activeAssembledCommit: targetProgress?.assembled_commit, latestRun, verdict })}
           card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} changes={changes}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           adoption={adoption} agents={agents} companion={companion} onNavigate={navigate} onRender={render}

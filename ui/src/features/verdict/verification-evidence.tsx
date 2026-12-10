@@ -1,15 +1,17 @@
-// Verification evidence opens one saved check without changing the verdict it came from.
+// Verification evidence renders inside the Validate "Evidence & runs" tab
+// without leaving the originating verdict context.
 import React from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
-import { Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage } from "../../ui";
+import { Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink } from "../../ui";
 import {
   earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
 } from "./verification-model";
 
-interface VerificationEvidenceProps {
+export interface VerificationEvidencePanelProps {
   address: VerdictAddress;
   result: VerificationReviewResult;
+  originRunID?: string;
   history: BuildVerificationList;
   currentResult?: VerdictAddress;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -18,71 +20,61 @@ interface VerificationEvidenceProps {
   error?: string;
 }
 
-// VerificationEvidenceView reads a selected report or its approval record.
-export function VerificationEvidenceView({
-  address, result, history, currentResult, onNavigate, onCheckAgain, pending, error,
-}: VerificationEvidenceProps) {
-  const verdict: VerdictAddress = { kind: "verdict", id: address.id, runID: address.runID };
-  const approvalOnly = address.evidence?.kind === "approval";
-  const observation = result.review.approval;
-  const hasApproval = observation.state === "recorded" || observation.state === "unverified";
-  return <WorkspaceStage layout="wide" view="verification-evidence">
+// VerificationEvidencePanel reads the selected verification run, run history
+// picker, binary digests, and any saved approval record inside Validate.
+export function VerificationEvidencePanel({
+  address, result, originRunID, history, currentResult, onNavigate, onCheckAgain, pending, error,
+}: VerificationEvidencePanelProps) {
+  const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: address.runID };
+  const matchesPageHeader = originRunID !== undefined && originRunID === result.run_id;
+  return (
     <div className="verification-evidence">
-      <WorkspaceLink variant="quiet" address={verdict} onNavigate={onNavigate}>‹ Validate</WorkspaceLink>
-      <header className="verification-heading">
-        <h1>{approvalOnly ? "Verification and approval record" : "Verification evidence"}</h1>
-        {approvalOnly || onCheckAgain === undefined ? null : <Button variant="secondary" disabled={pending} onClick={onCheckAgain}>
-          {pending ? "Starting check…" : currentResult !== undefined && currentResult.runID !== result.run_id ? "Check current build" : "Check again"}
-        </Button>}
-      </header>
+      <div className="verification-evidence-toolbar">
+        {history.runs.length < 2 ? null : (
+          <label className="verification-run-picker">
+            Verification run
+            <Select
+              aria-label="Verification run"
+              value={result.run_id}
+              options={history.runs.map((run) => ({
+                value: run.run_id,
+                label: `${verificationHeading(run)} · ${verificationTime(run.accepted_at)}${run.run_id === currentResult?.runID ? " · Current build" : ""}`,
+              }))}
+              onValueChange={(nextRunID) => onNavigate({
+                ...verdictBase,
+                tab: "evidence",
+                evidenceRunID: nextRunID === address.runID ? undefined : nextRunID,
+              })}
+            />
+          </label>
+        )}
+        {onCheckAgain === undefined ? null : (
+          <Button variant="secondary" disabled={pending} onClick={onCheckAgain}>
+            {pending ? "Starting check…" : currentResult !== undefined && currentResult.runID !== result.run_id ? "Check current build" : "Check again"}
+          </Button>
+        )}
+      </div>
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
-      {approvalOnly ? <>
-        <VerificationRecord result={result} />
-        {result.state.type === "completed" && result.state.value.report.scenarios.length > 0 ?
-          <section className="verification-record">
-            <h2>Verification results</h2>
-            <VerificationGroups result={result} onNavigate={onNavigate} />
-          </section> : null}
-        <WorkspaceLink variant="quiet" address={{ ...verdict, evidence: { kind: "runs", runID: address.runID } }} onNavigate={onNavigate}>
-          See verification runs
-        </WorkspaceLink>
-      </> : <>
-        {history.runs.length < 2 ? null : <label className="verification-run-picker">
-          Verification run
-          <Select
-            aria-label="Verification run"
-            value={result.run_id}
-            options={history.runs.map((run) => ({
-              value: run.run_id,
-              label: `${verificationHeading(run)} · ${verificationTime(run.accepted_at)}${run.run_id === currentResult?.runID ? " · Current build" : ""}`,
-            }))}
-            onValueChange={(nextRunID) => onNavigate({
-              ...verdict, evidence: { kind: "runs", runID: nextRunID },
-            })}
-          />
-        </label>}
-        {currentResult === undefined || currentResult.runID === result.run_id ? null : (() => {
-          const currentRun = history.runs.find((run) => run.run_id === currentResult.runID);
-          return (
-            <p className="verdict-current-banner">
-              <span>{earlierRunBannerText(result, currentRun)}</span>
-              <WorkspaceLink variant="accent" address={currentResult} onNavigate={onNavigate}>
-                Open current result <Icon name="arrow" />
-              </WorkspaceLink>
-            </p>
-          );
-        })()}
-        <h2>{verificationHeading(result)}</h2>
+      {currentResult === undefined || currentResult.runID === result.run_id ? null : (() => {
+        const currentRun = history.runs.find((run) => run.run_id === currentResult.runID);
+        return (
+          <p className="verdict-current-banner">
+            <span>{earlierRunBannerText(result, currentRun)}</span>
+            <WorkspaceLink variant="accent" address={currentResult} onNavigate={onNavigate}>
+              Open current result <Icon name="arrow" />
+            </WorkspaceLink>
+          </p>
+        );
+      })()}
+      <div className="verification-evidence-summary">
+        {matchesPageHeader ? null : <h2>{verificationHeading(result)}</h2>}
         <p className="overview-status">Check started {verificationTime(result.accepted_at)}</p>
-        {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
-        <VerificationGroups result={result} onNavigate={onNavigate} />
-        <VerificationRecord result={result} />
-        {hasApproval ? <WorkspaceLink variant="quiet" address={{ ...verdict, runID: result.run_id, evidence: { kind: "approval" } }} onNavigate={onNavigate}>
-          Verification and approval record
-        </WorkspaceLink> : null}
-      </>}
+      </div>
+      {result.state.type === "not_completed" ? <p role="status">{result.state.value.summary}</p> : null}
+      <VerificationGroups result={result} onNavigate={onNavigate} />
+      <VerificationRecord result={result} />
     </div>
-  </WorkspaceStage>;
+  );
 }
 
 // VerificationGroups shows reported scenarios under their recorded flows.

@@ -36,10 +36,10 @@ export interface WorkspaceBuildStageProps {
   subjectError: string | null;
   buildBusy: boolean;
   disconnected: boolean;
-  bannerMessageID?: string;
   agents: AgentsController;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
+  onPauseBuild?: () => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
   onUpdateBuild: (operation: BuildOperation) => void;
@@ -49,7 +49,7 @@ export function WorkspaceBuildStage({
   workspace, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
   included, waitingAgreements, buildDetails, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildBusy, disconnected, agents,
-  serviceTitles, singleServiceKey, onNavigate, onRefresh, onUpdateBuild,
+  serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
   const openBuild = workspace.open_build;
@@ -269,6 +269,7 @@ export function WorkspaceBuildStage({
       controls={{
         title: buildTitle,
         attachedWorkers,
+        pause: onPauseBuild !== undefined && !missingAgreementTitle ? onPauseBuild : undefined,
         resume: paused && !missingAgreementTitle
           ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } })
           : undefined,

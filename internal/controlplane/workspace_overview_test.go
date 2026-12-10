@@ -272,5 +272,94 @@ func TestWorkspaceVerdictNamesTheOpenBuild(t *testing.T) {
 	overview.Waiting = nil
 	addWorkspaceBuild(overview, row.Summary, open, state)
 	require.Len(t, overview.Waiting, 1, "the target can finish with its held agreement")
+}
 
+// TestWorkspaceHasCurrentDesign verifies that GetWorkspace derives
+// has_current_design strictly from merged changes or a committed Goa Golden Path
+// repository classification rather than file-name heuristics.
+func TestWorkspaceHasCurrentDesign(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	cp := newControlPlane(t, Options{
+		WorkspaceDir:     dir,
+		ObserveWorkspace: ObserveLocalWorkspace,
+		Team:             &TeamBinding{Owner: "alice", Service: &teamServiceFixture{}},
+	})
+	user := WithPrincipal(t.Context(), Principal{ID: "alice", CallerID: "browser", Kind: CallerUser})
+
+	// Non-git workspace has no committed current design.
+	ws, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.False(t, ws.HasCurrentDesign)
+
+	// Unborn Git repository has no committed current design.
+	runGitForTest(t, dir, "init", "-b", "main")
+	runGitForTest(t, dir, "config", "user.email", "test@example.com")
+	runGitForTest(t, dir, "config", "user.name", "Test")
+	ws, err = cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.False(t, ws.HasCurrentDesign)
+
+	writeAndCommit := func(files map[string]string, remove []string, msg string) {
+		t.Helper()
+		for _, rel := range remove {
+			require.NoError(t, os.Remove(filepath.Join(dir, rel)))
+		}
+		for rel, body := range files {
+			full := filepath.Join(dir, rel)
+			require.NoError(t, os.MkdirAll(filepath.Dir(full), 0o755))
+			require.NoError(t, os.WriteFile(full, []byte(body), 0o644))
+		}
+		runGitForTest(t, dir, "add", "-A")
+		runGitForTest(t, dir, "commit", "-m", msg)
+	}
+
+	// Ordinary Go repo with docs/design/notes.md and a plain non-Goa design/ package stays false.
+	writeAndCommit(map[string]string{
+		"go.mod":                 "module example.com/shop\n\ngo 1.24\n",
+		"cmd/shop/main.go":       "package main\nfunc main() {}\n",
+		"docs/design/notes.md":   "# Architecture notes\n",
+		"design/types.go":        "package design\ntype Note struct{}\n",
+		"services/catalog/db.go": "package catalog\n",
+	}, nil, "plain go repo with docs and plain design package")
+	plainWS, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.False(t, plainWS.HasCurrentDesign, "ordinary Go repos with docs/design or plain design packages must stay false")
+
+	// Off-path Goa repo (top-level Goa design without Golden Path services/*/design) stays false.
+	writeAndCommit(map[string]string{
+		"go.mod": "module example.com/shop\n\ngo 1.24\n\nrequire goa.design/goa/v3 v3.20.0\n",
+		"design/design.go": `package design
+
+import . "goa.design/goa/v3/dsl"
+
+var _ = API("shop", func() {})
+`,
+	}, []string{"design/types.go"}, "off-path goa repo")
+	offPathWS, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.False(t, offPathWS.HasCurrentDesign, "off-path Goa repo without Golden Path service designs must stay false")
+
+	// Committed Goa Golden Path repo flips has_current_design true and advances workspace version.
+	writeAndCommit(map[string]string{
+		"services/catalog/design/design.go": `package design
+
+import . "goa.design/goa/v3/dsl"
+
+var _ = Service("catalog", func() {
+	Method("list", func() {})
+})
+`,
+	}, nil, "add golden path service design")
+	goldenWS, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.True(t, goldenWS.HasCurrentDesign, "committed Goa Golden Path repository enables Current design")
+	assert.NotEqual(t, offPathWS.Version, goldenWS.Version, "workspace version must change when Golden Path design lands")
+
+	// Removing the Golden Path service design flips has_current_design back to false and advances version.
+	writeAndCommit(nil, []string{"services/catalog/design/design.go"}, "remove golden path service design")
+	clearedWS, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.False(t, clearedWS.HasCurrentDesign, "removing Golden Path service design disables Current design")
+	assert.NotEqual(t, goldenWS.Version, clearedWS.Version, "workspace version must change when Golden Path design is removed")
 }

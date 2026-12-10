@@ -172,7 +172,7 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
       heading: "Baseline tests",
       detail: currentShort === undefined
         ? "Create an initial Git commit before running baseline tests."
-        : `Highbay runs GOWORK=off go test ./... on commit ${currentShort} when you start designing, or you can check it now.`,
+        : "Highbay runs your existing tests when you start designing, or you can check them now.",
       stale: false,
     };
   }
@@ -203,8 +203,8 @@ export function baselineSummary(adoption: WorkspaceAdoption, requestSaved = fals
         badgeLabel: "Running",
         heading: "Baseline tests",
         detail: requestSaved
-          ? `Running GOWORK=off go test ./... on commit ${checkedShort}.`
-          : `Running GOWORK=off go test ./... on commit ${checkedShort}. You can write and save your request while checks finish.`,
+          ? `Running existing tests on commit ${checkedShort}.`
+          : `Running existing tests on commit ${checkedShort}. You can write and save your request while checks finish.`,
         stale: false,
       };
     case "passed":

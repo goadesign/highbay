@@ -389,6 +389,9 @@ async function collectMetrics(tab) {
       // Anchor rectangles for key structural regions to detect vertical, horizontal,
       // and disappeared-anchor layout jumps across live updates.
       const anchorSelectors = [
+        { key: "project_name", selector: ".workspace-where > a" },
+        { key: "needs_you", selector: ".workspace-nav a[href*='needs-you']" },
+        { key: "agents_toggle", selector: "#highbay-agents-toggle" },
         { key: "stage_stepper", selector: ".workspace-journey, [aria-label='Change stages'], [aria-label='Stages']" },
         { key: "stage_heading", selector: "main h1, .stage-lead h1, .workspace-stage h1" },
         { key: "build_pipeline", selector: ".build-pipeline, .build-stages, .build-list" },
@@ -990,8 +993,9 @@ async function visitFailedResult(tab, origin, captureDir, scenarioName, viewport
 }
 
 // approveAndMergeInValidate navigates from Build completion into Validate,
-// captures Validate Overview across viewports/themes, and clicks "Approve and
-// merge" so the real server lands the verified candidate onto main.
+// inspects all three Validate tabs (Overview, Try it live, Evidence & runs)
+// across viewports/themes, and clicks "Approve and merge" so the real server
+// lands the verified candidate onto main and returns home to Project Home.
 async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewports, themes) {
   const opened = await evaluate(
     tab,
@@ -1026,6 +1030,120 @@ async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewport
     themes
   );
 
+  // Visit Try it live and Evidence & runs tabs inline before merging.
+  const tabViews = [];
+  for (const spec of [
+    {
+      key: "validate_try",
+      slug: "validate-try",
+      label: /^try it live$/i,
+      ready: "(() => { const el = document.querySelector('#live-trial-panel'); return el !== null && !el.textContent.includes('Checking what is running'); })()",
+    },
+    { key: "validate_evidence", slug: "validate-evidence", label: /^evidence & runs$/i, ready: "document.querySelector('.verification-evidence') !== null" },
+  ]) {
+    const clickedTab = await evaluate(
+      tab,
+      `(() => {
+        const re = new RegExp(${JSON.stringify(spec.label.source)}, "i");
+        const el = Array.from(document.querySelectorAll(".verdict-tabs a")).find((n) => re.test((n.textContent || "").trim()));
+        if (el) { el.click(); return true; }
+        return false;
+      })()`
+    );
+    if (!clickedTab) {
+      throw new Error(`verify-repair-recovery: Validate tab ${spec.key} missing`);
+    }
+    const tabReady = await until(tab, spec.ready, 8000);
+    if (tabReady.timed_out) {
+      throw new Error(`verify-repair-recovery: Validate tab ${spec.key} did not render`);
+    }
+    await waitForPaint(tab);
+    const measured = await measureAndCaptureViewports(tab, captureDir, scenarioName, spec.slug, viewports, themes);
+    tabViews.push({
+      tab: spec.key,
+      metrics: measured.viewportMetrics[viewports[0].name],
+      viewport_metrics: measured.viewportMetrics,
+      captures: measured.captures,
+    });
+  }
+
+  // Return to Overview tab, verify Approve and merge sits above the fold on desktop and phone,
+  // verify Inspect earlier run keeps the Validate header and Try it live tab intact, then approve + merge.
+  const returnToOverview = async () => {
+    const backToOverview = await evaluate(
+      tab,
+      `(() => {
+        const el = Array.from(document.querySelectorAll(".verdict-tabs a")).find((n) => /^overview$/i.test((n.textContent || "").trim()));
+        if (el) { el.click(); return true; }
+        return false;
+      })()`
+    );
+    if (!backToOverview) {
+      throw new Error("verify-repair-recovery: could not return to Validate Overview tab");
+    }
+    const overviewBack = await until(
+      tab,
+      `Array.from(document.querySelectorAll("button")).some((b) => !b.disabled && /approve and merge/i.test((b.textContent || "").trim()))`,
+      8000
+    );
+    if (overviewBack.timed_out) {
+      throw new Error("verify-repair-recovery: Approve and merge did not reappear on Overview tab");
+    }
+    await waitForPaint(tab);
+  };
+  await returnToOverview();
+
+  for (const vp of viewports) {
+    await setViewportAndTheme(tab, vp, themes[0]);
+    await waitForPaint(tab);
+    const mergeRect = await evaluate(
+      tab,
+      `(() => {
+        const btn = Array.from(document.querySelectorAll("button")).find((b) => /approve and merge/i.test((b.textContent || "").trim()));
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: window.innerHeight };
+      })()`
+    );
+    if (!mergeRect || mergeRect.bottom > mergeRect.vh) {
+      throw new Error(`verify-repair-recovery: Approve and merge fell below the fold on ${vp.name}: ${JSON.stringify(mergeRect)}`);
+    }
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await waitForPaint(tab);
+
+  const clickedEarlier = await evaluate(
+    tab,
+    `(() => {
+      const link = Array.from(document.querySelectorAll("a")).find((a) => /inspect earlier run/i.test((a.textContent || "").trim()));
+      if (link) { link.click(); return true; }
+      return false;
+    })()`
+  );
+  if (!clickedEarlier) {
+    throw new Error("verify-repair-recovery: Inspect earlier run link missing on Validate Overview");
+  }
+  const earlierLoaded = await until(
+    tab,
+    `document.querySelector(".verification-evidence-summary h2") !== null && /failed/i.test(document.querySelector(".verification-evidence-summary h2")?.textContent || "")`,
+    8000
+  );
+  if (earlierLoaded.timed_out) {
+    throw new Error("verify-repair-recovery: Inspect earlier run did not load failed run inside Evidence panel");
+  }
+  const earlierHeaderState = await evaluate(
+    tab,
+    `(() => ({
+      h1: (document.querySelector(".verdict-title-row h1")?.textContent || "").trim(),
+      hasTryTab: Array.from(document.querySelectorAll(".verdict-tabs a")).some((a) => /^try it live$/i.test((a.textContent || "").trim())),
+    }))()`
+  );
+  if (!/passed/i.test(earlierHeaderState.h1) || !earlierHeaderState.hasTryTab) {
+    throw new Error(`verify-repair-recovery: Inspect earlier run rewrote Validate header/tabs: ${JSON.stringify(earlierHeaderState)}`);
+  }
+
+  await returnToOverview();
+
   const merged = await evaluate(
     tab,
     `(() => {
@@ -1047,13 +1165,13 @@ async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewport
   if (!merged) {
     throw new Error("verify-repair-recovery: could not click Approve and merge");
   }
-  const mergedShown = await until(
+  const mergedHome = await until(
     tab,
-    `/merged into/i.test(document.querySelector('main h1')?.textContent || '')`,
+    `location.search === "" && document.querySelector('main[data-view="project"]') !== null && /merged into/i.test(document.querySelector('.project-merge-notice')?.textContent || '')`,
     12000
   );
-  if (mergedShown.timed_out) {
-    throw new Error("verify-repair-recovery: Merged confirmation did not appear after Approve and merge");
+  if (mergedHome.timed_out) {
+    throw new Error("verify-repair-recovery: Approve and merge did not return directly to Project Home with merge confirmation");
   }
   await waitForPaint(tab);
   return {
@@ -1063,35 +1181,23 @@ async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewport
     metrics: viewportMetrics[viewports[0].name],
     viewport_metrics: viewportMetrics,
     captures,
+    tab_views: tabViews,
   };
 }
 
-// visitProjectHomeAfterMerge clicks the Project brand link after merge and
-// asserts Project Home renders the merged change cleanly.
+// visitProjectHomeAfterMerge verifies Project Home after auto-returning from merge
+// and visits the sibling Current design tab via ProjectTabsHeader.
 async function visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewports, themes) {
-  const clicked = await evaluate(
-    tab,
-    `(() => {
-      const brand =
-        document.querySelector(".workspace-where a[href='/views']") ||
-        Array.from(document.querySelectorAll(".workspace-bar a")).find((a) => new URL(a.href).search === "");
-      if (brand) { brand.click(); return true; }
-      return false;
-    })()`
-  );
-  if (!clicked) {
-    throw new Error("verify-repair-recovery: could not locate Project Home link after merge");
-  }
   const loaded = await until(
     tab,
-    `location.search === "" && (document.querySelector("section[aria-label='Merged'], .project-head") !== null)`,
+    `location.search === "" && document.querySelector("section[aria-label='Merged']") !== null && document.querySelector(".project-tabs") !== null`,
     8000
   );
   if (loaded.timed_out) {
-    throw new Error("verify-repair-recovery: Project Home did not render after merge");
+    throw new Error("verify-repair-recovery: Project Home did not display Merged band and Project tabs after merge");
   }
   await waitForPaint(tab);
-  const { viewportMetrics, captures } = await measureAndCaptureViewports(
+  const home = await measureAndCaptureViewports(
     tab,
     captureDir,
     scenarioName,
@@ -1099,12 +1205,85 @@ async function visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewpor
     viewports,
     themes
   );
-  return {
-    tab: "project_home",
-    metrics: viewportMetrics[viewports[0].name],
-    viewport_metrics: viewportMetrics,
-    captures,
-  };
+
+  // Measure Project header and tab left-edge alignment on desktop before switching tabs.
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await waitForPaint(tab);
+  const tabsBefore = await evaluate(
+    tab,
+    `(() => {
+      const h1 = document.querySelector(".project-head h1");
+      const work = Array.from(document.querySelectorAll(".project-tabs a")).find((a) => /^work$/i.test((a.textContent || "").trim()));
+      const design = Array.from(document.querySelectorAll(".project-tabs a")).find((a) => /^current design$/i.test((a.textContent || "").trim()));
+      return {
+        h1X: h1 ? Math.round(h1.getBoundingClientRect().x) : -1,
+        workX: work ? Math.round(work.getBoundingClientRect().x) : -1,
+        designX: design ? Math.round(design.getBoundingClientRect().x) : -1,
+      };
+    })()`
+  );
+
+  // Switch to the sibling Current design tab from Project Home.
+  const openedDesign = await evaluate(
+    tab,
+    `(() => {
+      const link = Array.from(document.querySelectorAll(".project-tabs a")).find((a) => /^current design$/i.test((a.textContent || "").trim()));
+      if (link) { link.click(); return true; }
+      return false;
+    })()`
+  );
+  if (!openedDesign) {
+    throw new Error("verify-repair-recovery: Current design tab missing on Project Home after merge");
+  }
+  const designReady = await until(tab, "document.querySelector('.overview-tabs') !== null && document.querySelector('.project-tabs') !== null", 10000);
+  if (designReady.timed_out) {
+    throw new Error("verify-repair-recovery: Current design tab did not render sibling Project tabs and Design Studio");
+  }
+  await waitForPaint(tab);
+  const tabsAfter = await evaluate(
+    tab,
+    `(() => {
+      const h1 = document.querySelector(".project-head h1");
+      const work = Array.from(document.querySelectorAll(".project-tabs a")).find((a) => /^work$/i.test((a.textContent || "").trim()));
+      const design = Array.from(document.querySelectorAll(".project-tabs a")).find((a) => /^current design$/i.test((a.textContent || "").trim()));
+      return {
+        h1X: h1 ? Math.round(h1.getBoundingClientRect().x) : -1,
+        workX: work ? Math.round(work.getBoundingClientRect().x) : -1,
+        designX: design ? Math.round(design.getBoundingClientRect().x) : -1,
+      };
+    })()`
+  );
+  if (
+    tabsBefore.h1X !== tabsAfter.h1X ||
+    tabsBefore.workX !== tabsAfter.workX ||
+    tabsBefore.designX !== tabsAfter.designX
+  ) {
+    throw new Error(
+      `verify-repair-recovery: Project tabs shifted horizontally across Work -> Current design: before=${JSON.stringify(tabsBefore)} after=${JSON.stringify(tabsAfter)}`
+    );
+  }
+  const currentDesign = await measureAndCaptureViewports(
+    tab,
+    captureDir,
+    scenarioName,
+    "project-current-design",
+    viewports,
+    themes
+  );
+  return [
+    {
+      tab: "project_home",
+      metrics: home.viewportMetrics[viewports[0].name],
+      viewport_metrics: home.viewportMetrics,
+      captures: home.captures,
+    },
+    {
+      tab: "project_current_design",
+      metrics: currentDesign.viewportMetrics[viewports[0].name],
+      viewport_metrics: currentDesign.viewportMetrics,
+      captures: currentDesign.captures,
+    },
+  ];
 }
 
 // exploreDesignSubtabs visits all 5 Design Studio tabs in Scenario 4 and fails
@@ -1610,7 +1789,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       extraViews.push(await visitFailedResult(tab, origin, captureDir, scenarioName, viewports, themes));
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-passed" && validateAction === null) {
-      validateAction = await approveAndMergeInValidate(tab, captureDir, scenarioName, viewports, themes);
+      const res = await approveAndMergeInValidate(tab, captureDir, scenarioName, viewports, themes);
+      if (Array.isArray(res.tab_views)) {
+        extraViews.push(...res.tab_views);
+      }
+      validateAction = res;
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-approve-merge`);
     }
 
@@ -1682,7 +1865,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await waitForPaint(tab);
     extraViews.push(...(await exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes)));
   } else if (scenarioName === "verify-repair-recovery") {
-    extraViews.push(await visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewports, themes));
+    extraViews.push(...(await visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewports, themes)));
   }
 
   await drainCSPViolations(tab);

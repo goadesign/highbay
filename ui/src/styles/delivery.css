@@ -1,4 +1,4 @@
-/* Project home, Needs you, Request composer/outcomes, and Build service tiles. */
+/* Request composer/outcomes and Build service tiles. */
 
 /* Cold-start & Request Composer */
 .workspace-first {
@@ -144,171 +144,6 @@
   color: var(--text);
 }
 
-/* Project Home & Needs You Card Lists (ported from DDD project--home) */
-.project-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--s2) var(--s4);
-  padding-block-end: var(--s3);
-  border-block-end: 1px solid var(--border);
-}
-.project-head > h1 {
-  margin: 0 !important;
-}
-
-.project-design-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s4);
-}
-
-.project-band {
-  display: grid;
-  gap: 10px;
-  min-inline-size: 0;
-}
-.project-band > h2 {
-  margin: 0;
-  font-size: 15.5px;
-}
-
-.project-composer-card {
-  display: grid;
-  gap: var(--s3);
-}
-
-.project-build-heading {
-  justify-content: space-between;
-}
-.project-build-heading h2 {
-  margin: 0;
-}
-
-.project-build-card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-.project-build-card > .workspace-rows {
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
-.project-build-progress {
-  padding: 10px 16px;
-  background: var(--surface-2);
-  border-block-end: 1px solid var(--border);
-  color: var(--muted);
-  font-size: 13.5px;
-  font-weight: 550;
-}
-
-.workspace-rows {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-card);
-  overflow: hidden;
-}
-
-.workspace-rows li + li {
-  border-block-start: 1px solid var(--border);
-}
-
-.workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) {
-  width: 100%;
-  min-height: 48px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px 16px;
-  padding: 12px 16px;
-  border-radius: 0;
-}
-
-.workspace-rows :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) strong {
-  color: var(--text);
-  font-weight: 600;
-  overflow-wrap: break-word;
-}
-
-.workspace-rows span:not(.ui-badge) {
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.project-row-end {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  white-space: nowrap;
-}
-.project-row-end .icon {
-  width: 14px;
-  height: 14px;
-  color: var(--faint);
-}
-
-.project-build-agreement {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  padding-inline-end: 6px;
-}
-
-.project-build-agreement button.workspace-link {
-  width: 36px;
-  min-height: 36px;
-  padding: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--r-sm);
-}
-
-.workspace-waiting :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) {
-  display: grid;
-  grid-template-columns: minmax(6em, max-content) minmax(0, 1fr) auto;
-  column-gap: var(--s3);
-  row-gap: 2px;
-  align-items: center;
-  padding: 13px 16px;
-}
-
-.workspace-waiting .ui-badge {
-  justify-self: start;
-}
-
-.workspace-waiting .workspace-request-detail {
-  grid-column: 2;
-  color: var(--muted);
-}
-
-.workspace-waiting [data-icon="chevron"] {
-  grid-column: 3;
-  grid-row: 1 / span 2;
-  color: var(--faint);
-}
-@media (max-width: 520px) {
-  .workspace-waiting :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 4px; }
-  .workspace-waiting .workspace-request-detail { grid-column: 1; }
-  .workspace-waiting [data-icon="chevron"] { grid-column: 2; grid-row: 1 / span 3; }
-}
-
-.workspace-unreadable {
-  padding: 12px 16px;
-  color: var(--muted);
-}
-
 .build-confirm-actions {
   display: flex;
   flex-wrap: wrap;
@@ -379,15 +214,6 @@
   color: var(--muted);
 }
 
-.needs-you-nav {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-  margin-block-end: var(--s2);
-}
-
 .build-membership {
   display: grid;
   gap: var(--s3);
@@ -444,8 +270,7 @@
 }
 
 @media (pointer: coarse) {
-  .build-membership button.workspace-link,
-  .project-build-agreement button.workspace-link {
+  .build-membership button.workspace-link {
     min-inline-size: 44px;
     min-block-size: 44px;
   }

@@ -3150,6 +3150,7 @@ paths:
                                         strategy: migrate_first
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
+                                has_current_design: false
                                 initializing_phase: Ut nulla qui at.
                                 merged:
                                     - change_id: "71"
@@ -3979,6 +3980,7 @@ paths:
                                         strategy: migrate_first
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
+                                has_current_design: false
                                 initializing_phase: Eum soluta architecto facere.
                                 merged:
                                     - change_id: "71"
@@ -14323,6 +14325,7 @@ paths:
                                         strategy: migrate_first
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
+                                has_current_design: false
                                 initializing_phase: Repudiandae dolor ea.
                                 merged:
                                     - change_id: "71"
@@ -45831,6 +45834,7 @@ paths:
                                         strategy: migrate_first
                                       state: reading
                                       summary: Nesciunt odit rerum molestias quos temporibus.
+                                has_current_design: true
                                 initializing_phase: Suscipit odit dicta repellendus laborum.
                                 merged:
                                     - change_id: "71"
@@ -99218,6 +99222,10 @@ components:
                             strategy: migrate_first
                           state: reading
                           summary: Nesciunt odit rerum molestias quos temporibus.
+                has_current_design:
+                    type: boolean
+                    description: True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.
+                    example: true
                 initializing_phase:
                     type: string
                     description: What project initialization is doing now, absent when it is idle.
@@ -99664,6 +99672,7 @@ components:
                         strategy: migrate_first
                       state: reading
                       summary: Nesciunt odit rerum molestias quos temporibus.
+                has_current_design: true
                 initializing_phase: Suscipit odit dicta repellendus laborum.
                 merged:
                     - change_id: "71"
@@ -100358,6 +100367,7 @@ components:
                 - checkable_merges
                 - agreement_summaries
                 - merged
+                - has_current_design
                 - waiting
                 - unreadable
         WorkspaceProposal:

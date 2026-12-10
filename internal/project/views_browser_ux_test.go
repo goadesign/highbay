@@ -368,7 +368,9 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			assert.Empty(t, sc.ConsoleErrors, "console errors in %s", sc.Scenario)
 			assert.NotEmpty(t, sc.Steps, "scenario %s must execute milestones", sc.Scenario)
 
-			// Assert invariants that already pass on the current workspace.
+			// Assert invariants that already pass on the current workspace, including
+			// Wave 2's invariant 0px horizontal stability on global top-bar controls
+			// and the change stage stepper across live updates.
 			for _, st := range sc.Steps {
 				assert.False(t, st.FailureVanished, "%s/%s verification failure vanished during repair", sc.Scenario, st.StepName)
 				assert.Empty(t, st.Metrics.StopwatchMatches, "%s/%s active stopwatch timers in chrome", sc.Scenario, st.StepName)
@@ -376,14 +378,20 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				for vpName, m := range st.ViewportMetrics {
 					assert.Equal(t, 0, m.OverflowPx, "%s/%s (%s) horizontal overflow", sc.Scenario, st.StepName, vpName)
 				}
-				if (sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery") &&
-					st.Phase == "transition" && !st.RouteChanged {
-					assert.LessOrEqual(t, st.CLSDelta, 0.01, "%s/%s layout shift CLS %.4f", sc.Scenario, st.StepName, st.CLSDelta)
+				if st.Phase == "transition" && !st.RouteChanged {
+					if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" {
+						assert.LessOrEqual(t, st.CLSDelta, 0.01, "%s/%s layout shift CLS %.4f", sc.Scenario, st.StepName, st.CLSDelta)
+					}
 					for _, delta := range st.AnchorDeltas {
 						switch delta.Anchor {
+						case "project_name", "needs_you", "agents_toggle", "stage_stepper":
+							assert.False(t, delta.Disappeared, "%s/%s global chrome anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
+							assert.Equal(t, 0, delta.DeltaX, "%s/%s global chrome anchor %s shifted horizontally %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaX)
 						case "stage_heading", "build_pipeline", "build_services", "acceptance_tests", "verification_card", "first_worker_card":
-							assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
-							assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY)
+							if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" {
+								assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
+								assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY)
+							}
 						}
 					}
 				}
@@ -410,7 +418,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			case "verify-repair-recovery":
 				require.NotNil(t, sc.ValidateAction)
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")
-				assert.Len(t, sc.DesignTabs, 2, "must visit both failed_result and merged project_home")
+				assert.Len(t, sc.DesignTabs, 5, "must visit failed_result, validate_try, validate_evidence, project_home, and project_current_design")
 				restarted := uxMilestone(t, sc, "repair-awaiting-worker")
 				assert.Empty(t, restarted.Metrics.RecoveryButton, "the managed Builder resumes without a click")
 				assigned := uxMilestone(t, sc, "repair-assignment-read")

@@ -10,9 +10,8 @@ import { WorkspaceBuildStage } from "./workspace-build-stage";
 import {
   WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions,
 } from "./workspace-adoption-cards";
-import { NeedsYou, ProjectHome } from "./features/project/project-view";
-import { VerdictView } from "./features/verdict/verdict-view";
-import { VerificationEvidenceView } from "./features/verdict/verification-evidence";
+import { NeedsYou, ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
+import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
 import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
 import { ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
 import { SentWalkCorrection, WalkCorrection, WalkView } from "./features/walk/walk-view";
@@ -50,6 +49,8 @@ import {
 
 export interface WorkspaceStageBodyProps {
   projectName: string;
+  hasCurrentDesign: boolean;
+  mergeNotice?: ProjectMergeNotice;
   address: WorkspaceAddress;
   stage?: "Discover" | "Design" | "Build" | "Validate";
   workspace: WorkspaceOverview;
@@ -58,6 +59,7 @@ export interface WorkspaceStageBodyProps {
   disabled: boolean;
   buildBusy: boolean;
   showBuild: boolean;
+  onPauseBuild?: () => void;
   heading: string | undefined;
   buildTitle: string;
   buildAddress: WorkspaceAddress;
@@ -151,7 +153,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    projectName, address, stage, workspace, bannerMessageID, disconnected, disabled, buildBusy, showBuild,
+    projectName, hasCurrentDesign, mergeNotice, address, stage, workspace, bannerMessageID, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildDetails, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
@@ -299,7 +301,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         heldFeatureBrief.delivery.commit === workspaceAdoption.repository.commit);
     return (
       <ProjectHome
-        projectName={projectName}
+        hasCurrentDesign={hasCurrentDesign}
+        mergeNotice={mergeNotice}
         workspace={workspace}
         adoptionFirst={adoptionLeadsHome}
         adoptionPanel={renderAdoptionPanel(false, {
@@ -358,10 +361,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         subjectError={subjectError}
         buildBusy={buildBusy}
         disconnected={disconnected}
-        bannerMessageID={bannerMessageID}
         agents={agents}
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
+        onPauseBuild={onPauseBuild}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
         onUpdateBuild={onUpdateBuild}
@@ -413,7 +416,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         </WorkspaceStage>
       );
     }
-    const { result: run, history } = verdict;
+    const { result: run, evidenceResult, history } = verdict;
     const branch = workspace.target_branch;
     const branchCommit = workspace.target_branch_commit;
     const notice = waiting.find(({ request }) => request.type === "verdict" && request.value.run_id === run.run_id)?.request;
@@ -428,43 +431,74 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const canMerge = branch !== undefined && branchCommit !== undefined && completed !== undefined &&
       markedMerged === undefined && (canRetry || approval === "available");
     const waitingProposal = workspace.ready_proposals[0];
-    if (at.evidence !== undefined) {
-      const checkableTarget = targetProgress !== undefined && targetProgress.target.id === history.current_target_id &&
-        assembledCommit !== undefined && !targetProgress.paused && targetProgress.setup.progress.state === "ready" &&
-        latestRun?.state !== "running" ? targetProgress.target.id : undefined;
-      return (
-        <VerificationEvidenceView
-          address={at}
-          result={run}
-          history={history}
-          currentResult={target?.id !== undefined && target.id === history.current_target_id ? buildVerdict : undefined}
-          pending={verdictPending || disabled}
-          error={verdictActionError}
-          onNavigate={onNavigate}
-          onCheckAgain={checkableTarget === undefined ? undefined : () => onCheckTargetAgain(checkableTarget, buildAddress, at)}
-        />
-      );
-    }
+    const checkableTarget = targetProgress !== undefined && targetProgress.target.id === history.current_target_id &&
+      assembledCommit !== undefined && !targetProgress.paused && targetProgress.setup.progress.state === "ready" &&
+      latestRun?.state !== "running" ? targetProgress.target.id : undefined;
+    const currentResult = target?.id !== undefined && target.id === history.current_target_id ? buildVerdict : undefined;
     const repairingCurrentTarget = completed === undefined && markedMerged === undefined &&
       openBuild !== undefined && target?.id === run.target_id && building;
+    const builderServices = team.roles.flatMap((item) =>
+      item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
+    const trialMatchesRun = companionState.trialCommit === run.candidate_commit;
+    const trialChecking = Boolean(
+      target?.id === run.target_id &&
+      assembledCommit === run.candidate_commit &&
+      latestRun?.state === "running",
+    );
+    const liveTrial: VerdictLiveTrial | undefined = completed === undefined || markedMerged !== undefined ? undefined : {
+      live: trialMatchesRun ? companionState.trialLive : undefined,
+      nextModel: trialMatchesRun ? companionState.trialModel : undefined,
+      builderServices,
+      checking: trialChecking,
+      verified: true,
+      pending: companionState.trialPending || disabled,
+      error: trialMatchesRun ? (companionState.trialActionError ?? companionState.trialReadError) : undefined,
+      notice: trialMatchesRun ? companionState.trialNotice : undefined,
+      draft: companion.trialDraftFor(run.candidate_commit),
+      onChangeDraft: (patch) => companion.setTrialDraft(run.candidate_commit, patch),
+      onOpenChannel: () => agents.openChannel(),
+      onAsk: (text, service) => {
+        if (builderServices.length > 1 && (service === undefined || !builderServices.includes(service))) {
+          return Promise.resolve(false);
+        }
+        return companion.updateLiveTrial(
+          run.candidate_commit,
+          "send_team_message",
+          {
+            to: "builder",
+            text,
+            context: {
+              type: "live_target",
+              value: { candidate_commit: run.candidate_commit, target_id: run.target_id, service_key: service },
+            },
+          },
+          "Request sent to the Builder.",
+        );
+      },
+      onStop: (candidate_commit) => void companion.updateLiveTrial(run.candidate_commit, "stop_live_target", { candidate_commit }),
+      onConfigure: (model) => void companion.updateLiveTrial(run.candidate_commit, "configure_model", model, "Model saved for the next start."),
+    };
     return (
       <VerdictView
         address={at}
         result={run}
+        evidenceResult={evidenceResult}
+        history={history}
+        currentResult={currentResult}
         currentNotice={notice?.type === "verdict" ? notice.value : undefined}
         branch={branch}
         branchCommit={branchCommit}
         merged={markedMerged}
         buildAddress={openBuild === undefined ? undefined : buildAddress}
         repairing={repairingCurrentTarget}
-        activity={repairingCurrentTarget ? channelActivity : undefined}
         nextProposal={markedMerged === undefined || waitingProposal === undefined ? undefined : {
           kind: "change", id: waitingProposal.change_id, proposal: { revision: waitingProposal.request_revision },
         }}
-        composer={composer}
-        pending={verdictPending || buildBusy}
+        liveTrial={liveTrial}
+        pending={verdictPending || buildBusy || disabled}
         error={verdictActionError ?? buildError}
         onNavigate={onNavigate}
+        onCheckAgain={checkableTarget === undefined ? undefined : () => onCheckTargetAgain(checkableTarget, buildAddress, at)}
         onSetAside={target?.id !== run.target_id || target.agreements.length < 2 ||
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
           const index = target.agreements.findIndex((item) => agreementKey(item) === agreementKey(agreement));
@@ -482,9 +516,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
             }, at),
           });
         }}
-        onTry={completed === undefined ? undefined : () => companion.openLiveTrial({
-          candidate_commit: run.candidate_commit, target_id: run.target_id,
-        }, false)}
         onMerge={!canMerge ? undefined : () => onMergeVerdict(
           approval === "recorded" ? "merge_change" : "approve_and_merge",
           {

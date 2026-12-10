@@ -56,6 +56,7 @@ interface BuildRebuild {
 // BuildRunControls names the active build and presents the actions it can accept.
 interface BuildRunControls {
   title: string;
+  pause?: () => void;
   resume?: () => void;
   attachedWorkers: readonly string[];
   rebuild?: BuildRebuild;
@@ -452,6 +453,11 @@ export function BuildView({
               Review verified build <Icon name="arrow" />
             </WorkspaceLink>
           ) : null}
+          {controls?.pause === undefined ? null : (
+            <Button variant="secondary" aria-label="Pause build" disabled={busy} onClick={controls.pause}>
+              <Icon name="pause" /> Pause
+            </Button>
+          )}
           {rebuild === undefined || busy ? null : (
             <BuildActionMenu label="Build options" action="Rebuild from scratch" onSelect={() => setBuildToRebuild(rebuild)} />
           )}

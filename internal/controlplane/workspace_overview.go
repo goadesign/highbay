@@ -10,6 +10,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/repoclass"
 )
 
 // GetWorkspace returns the team's state, saved changes, and current requests
@@ -33,10 +34,13 @@ func (c *ControlPlane) GetWorkspace(ctx context.Context) (*genhighbay.WorkspaceO
 	overview := c.workspaceOverview(ctx, state)
 	if state.list.InitializingPhase == nil && !hasSavedWorkspaceDesign(state.records) {
 		c.initGate.RLock()
-		defer c.initGate.RUnlock()
 		if c.initPhase.Load() == nil {
 			overview.Adoption, err = c.readWorkspaceAdoption(ctx)
 		}
+		c.initGate.RUnlock()
+	}
+	if err == nil {
+		overview.HasCurrentDesign, err = c.workspaceHasCurrentDesign(ctx, state, overview)
 	}
 	for _, row := range overview.Designing {
 		if row.State == "proposal" {
@@ -60,12 +64,14 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	list := state.list
 	overview := &genhighbay.WorkspaceOverview{
 		Version: list.Version, Team: state.workspaceTeam.Snapshot, Unreadable: state.unknown,
-		TestRepair:     state.testRepair,
-		Migration:      state.migration,
-		Designing:      []*genhighbay.WorkspaceChange{},
-		ReadyProposals: []*genhighbay.WorkspaceProposal{},
-		Merged:         nonNilSlice(state.mergedChanges), Waiting: []*genhighbay.WorkspaceAttention{},
-		TargetBranch: list.TargetBranch, TargetBranchCommit: state.targetBranchCommit, InitializingPhase: list.InitializingPhase,
+		TestRepair:       state.testRepair,
+		Migration:        state.migration,
+		Designing:        []*genhighbay.WorkspaceChange{},
+		ReadyProposals:   []*genhighbay.WorkspaceProposal{},
+		Merged:           nonNilSlice(state.mergedChanges),
+		HasCurrentDesign: len(state.mergedChanges) > 0,
+		Waiting:          []*genhighbay.WorkspaceAttention{},
+		TargetBranch:     list.TargetBranch, TargetBranchCommit: state.targetBranchCommit, InitializingPhase: list.InitializingPhase,
 		ReadyAgreements: state.agreements.Ready, WaitingAgreements: state.agreements.Waiting,
 		PreparingAgreements: state.agreements.Preparing, SetAsideAgreements: state.agreements.SetAside,
 		CheckableMerges:    nonNilSlice(state.checkableMerges),
@@ -140,6 +146,34 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		overview.ChannelHistoryIncomplete = new(true)
 	}
 	return overview
+}
+
+// workspaceHasCurrentDesign reports whether the project has an evaluated design
+// to read under Current design: either at least one merged Highbay change or a
+// committed Goa Golden Path repository classified by repoclass.
+func (c *ControlPlane) workspaceHasCurrentDesign(
+	ctx context.Context,
+	state *projectChanges,
+	overview *genhighbay.WorkspaceOverview,
+) (bool, error) {
+	if len(overview.Merged) > 0 {
+		return true, nil
+	}
+	if state.list.InitializingPhase != nil {
+		return false, nil
+	}
+	if overview.Adoption != nil {
+		return overview.Adoption.Repository.Class == string(repoclass.ClassGoaGoldenPath) &&
+			overview.Adoption.Repository.Source == string(repoclass.SourceCommittedTree), nil
+	}
+	c.workspaceMu.RLock()
+	defer c.workspaceMu.RUnlock()
+	insp, _, err := c.inspectAdoption(ctx)
+	if err != nil {
+		return false, err
+	}
+	return insp.Class == repoclass.ClassGoaGoldenPath &&
+		insp.Source == repoclass.SourceCommittedTree, nil
 }
 
 // roleOwesErrorRecovery reports whether an errored role still owns active work

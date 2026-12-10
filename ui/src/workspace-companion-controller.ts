@@ -1,7 +1,9 @@
-// Companion dialogs and drawers controller: Live Trial, Design Notes/Updates, Editable Path, Support & Reference.
+// Companion dialogs and drawers controller: inline Live Trial reads/actions,
+// Design Notes/Updates, Editable Path, Support & Reference.
 import type {
-  LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations, StudioSnapshot, TraceSpan,
+  LiveTargetStatus, ModelConnection, Operations, StudioSnapshot, TraceSpan,
 } from "./types";
+import type { LiveTrialDraft, TrialModelDraft } from "./features/verdict/live-trial-panel";
 import {
   saveStoredValue, storedValue,
   type DesignNoteContext, type DesignNoteDraft, type WorkspaceRequest,
@@ -19,14 +21,30 @@ export interface CompanionControllerHost {
   setMergedDesign: (next: StudioSnapshot) => void;
 }
 
+function modelDraftMatchesPayload(
+  draft: TrialModelDraft | null,
+  payload: Operations["send_team_message" | "stop_live_target" | "configure_model"]["request"],
+): boolean {
+  if (draft === null) return false;
+  if (draft.kind === "gateway") {
+    return "gateway_addr" in payload && payload.gateway_addr !== undefined && draft.address.trim() === payload.gateway_addr;
+  }
+  return !("gateway_addr" in payload && payload.gateway_addr !== undefined) &&
+    "provider" in payload && draft.provider === payload.provider &&
+    "model_name" in payload && draft.model.trim() === (payload.model_name ?? "");
+}
+
 export function createCompanionController(host: CompanionControllerHost) {
   const state = {
-    liveTrial: undefined as { subject: LiveTargetTrialRef; fromBuild: boolean } | undefined,
+    trialCommit: undefined as string | undefined,
     trialLive: undefined as LiveTargetStatus | undefined,
     trialModel: undefined as ModelConnection | undefined,
-    trialError: undefined as string | undefined,
+    trialReadError: undefined as string | undefined,
+    trialActionError: undefined as string | undefined,
     trialNotice: undefined as string | undefined,
     trialPending: false,
+    trialDraftCommit: undefined as string | undefined,
+    trialDraft: { serviceKey: "", words: "", modelDraft: null } as LiveTrialDraft,
     designNote: null as DesignNoteDraft | null,
     sentWalkNote: null as { location: string; words: string } | null,
     sendingDesignNote: false,
@@ -45,11 +63,27 @@ export function createCompanionController(host: CompanionControllerHost) {
   };
 
   function resetSession() {
-    state.liveTrial = undefined;
+    state.trialCommit = undefined;
+    state.trialLive = undefined;
+    state.trialModel = undefined;
+    state.trialReadError = undefined;
+    state.trialActionError = undefined;
+    state.trialNotice = undefined;
+    state.trialDraftCommit = undefined;
+    state.trialDraft = { serviceKey: "", words: "", modelDraft: null };
   }
 
-  function closeLiveTrial() {
-    state.liveTrial = undefined;
+  function trialDraftFor(candidateCommit: string): LiveTrialDraft {
+    if (state.trialDraftCommit !== candidateCommit) {
+      return { serviceKey: "", words: "", modelDraft: null };
+    }
+    return state.trialDraft;
+  }
+
+  function setTrialDraft(candidateCommit: string, patch: Partial<LiveTrialDraft>) {
+    const base = trialDraftFor(candidateCommit);
+    state.trialDraftCommit = candidateCommit;
+    state.trialDraft = { ...base, ...patch };
     host.render();
   }
 
@@ -58,19 +92,21 @@ export function createCompanionController(host: CompanionControllerHost) {
     state.designNote = null;
   }
 
-  function openLiveTrial(subject: LiveTargetTrialRef, fromBuild: boolean) {
-    state.liveTrial = { subject, fromBuild };
-    state.trialLive = undefined;
-    state.trialModel = undefined;
-    state.trialError = undefined;
-    state.trialNotice = undefined;
-    host.render();
-    void host.refresh();
-  }
-
-  async function refreshLiveTrialIfOpen(signal: AbortSignal): Promise<boolean> {
-    const openTrial = state.liveTrial;
-    if (openTrial === undefined) return true;
+  // refreshLiveTrial reads the observed live target and saved model config only
+  // when the Validate "Try it live" tab is active; it never starts a server and
+  // keeps prior action errors separate from read errors.
+  async function refreshLiveTrial(candidateCommit: string | undefined, signal: AbortSignal): Promise<boolean> {
+    if (candidateCommit === undefined) {
+      return true;
+    }
+    if (state.trialCommit !== candidateCommit) {
+      state.trialCommit = candidateCommit;
+      state.trialLive = undefined;
+      state.trialModel = undefined;
+      state.trialReadError = undefined;
+      state.trialActionError = undefined;
+      state.trialNotice = undefined;
+    }
     const [live, model] = await Promise.all([
       host.request("get_live_target", {}, signal),
       host.request("get_model_connection", {}, signal),
@@ -78,32 +114,44 @@ export function createCompanionController(host: CompanionControllerHost) {
     if (signal.aborted || (!live.ok && live.kind === "session") || (!model.ok && model.kind === "session")) {
       return false;
     }
-    if (state.liveTrial === openTrial) {
+    if (state.trialCommit === candidateCommit) {
       state.trialLive = live.ok ? live.result : undefined;
       state.trialModel = model.ok ? model.result : undefined;
-      if (!live.ok) state.trialError = live.message;
-      else if (!model.ok) state.trialError = model.message;
+      if (!live.ok) state.trialReadError = live.message;
+      else if (!model.ok) state.trialReadError = model.message;
+      else state.trialReadError = undefined;
     }
     return true;
   }
 
   async function updateLiveTrial<K extends "send_team_message" | "stop_live_target" | "configure_model">(
+    candidateCommit: string,
     operation: K,
     payload: Operations[K]["request"],
     notice?: string,
   ): Promise<boolean> {
-    const trial = state.liveTrial;
-    if (trial === undefined || state.trialPending || !host.canAct()) return false;
+    if (state.trialPending || !host.canAct()) return false;
+    state.trialCommit = candidateCommit;
     state.trialPending = true;
-    state.trialError = undefined;
+    state.trialActionError = undefined;
     state.trialNotice = undefined;
     host.render();
     const updated = await host.request(operation, payload);
-    if (state.liveTrial === trial) {
+    if (state.trialCommit === candidateCommit) {
       if (updated.ok || updated.status === 409) await host.refresh();
-      if (state.liveTrial === trial) {
-        if (updated.ok) state.trialNotice = notice;
-        else if (updated.kind !== "session") state.trialError = updated.message;
+      if (state.trialCommit === candidateCommit) {
+        if (updated.ok) {
+          state.trialNotice = notice;
+          if (operation === "configure_model" && state.trialDraftCommit === candidateCommit &&
+            modelDraftMatchesPayload(state.trialDraft.modelDraft, payload)) {
+            state.trialDraft = { ...state.trialDraft, modelDraft: null };
+          } else if (operation === "send_team_message" && state.trialDraftCommit === candidateCommit &&
+            "text" in payload && state.trialDraft.words === payload.text) {
+            state.trialDraft = { ...state.trialDraft, words: "" };
+          }
+        } else if (updated.kind !== "session") {
+          state.trialActionError = updated.message;
+        }
       }
     }
     state.trialPending = false;
@@ -301,10 +349,10 @@ export function createCompanionController(host: CompanionControllerHost) {
   return {
     state,
     resetSession,
-    closeLiveTrial,
     discardDesignNote,
-    openLiveTrial,
-    refreshLiveTrialIfOpen,
+    trialDraftFor,
+    setTrialDraft,
+    refreshLiveTrial,
     updateLiveTrial,
     openDesignNote,
     draftDesignNote,

@@ -1586,6 +1586,7 @@ export interface WorkspaceOverview {
   channel_history_incomplete?: boolean;
   checkable_merges: BuildTarget[];
   designing: WorkspaceChange[];
+  has_current_design: boolean;
   initializing_phase?: string;
   merged: MergedChange[];
   migration?: RepositoryMigration;
@@ -11419,6 +11420,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "checkable_merges",
       "agreement_summaries",
       "merged",
+      "has_current_design",
       "waiting",
       "unreadable"
     ],
@@ -11446,6 +11448,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/WorkspaceChange"
         }
+      },
+      "has_current_design": {
+        "type": "boolean"
       },
       "initializing_phase": {
         "type": "string"

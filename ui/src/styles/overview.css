@@ -208,13 +208,6 @@
   white-space: nowrap;
 }
 
-.inspect-heading {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  gap: 12px 20px;
-}
-
 .doc-updates-slot .ui-button {
   min-block-size: 34px;
   padding: 0 12px;
@@ -539,7 +532,6 @@
 
 @media (max-width: 740px) {
   .inspect-header, .inspect-record { padding: var(--s4); }
-  .inspect-heading { grid-template-columns: minmax(0, 1fr); }
   .change-diff > div { grid-template-columns: minmax(0, 1fr); }
   .arch-toolbar { gap: 8px 12px; margin-block-end: 10px; }
   .arch-control { gap: 6px; font-size: 12.5px; }

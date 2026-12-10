@@ -115,8 +115,8 @@ To review the real UI interactively without LLMs or Docker, run:
   `highbay-workspace-` for the workspace page's root, status, and view IDs.
 - All CSS lives in `src/styles/`, split by layer and surface (`reset.css`,
   `tokens.css`, `primitives.css`, `controls.css`, `review.css`, `diagram.css`,
-  `frame.css`, `overview.css`, `walk.css`, `delivery.css`, `verdict.css`,
-  `team.css`, `models.css`), with each stylesheet kept under 750 lines and imported with an
+  `frame.css`, `overview.css`, `walk.css`, `project.css`, `delivery.css`,
+  `verdict.css`, `team.css`, `models.css`), with each stylesheet kept under 750 lines and imported with an
   explicit `layer(...)` in `index.css`. Port design board tokens and shared
   styles directly into these sheets rather than approximating styles per page.
   Define colors in `tokens.css`, and select a palette with the browser theme or
@@ -156,7 +156,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |
 | `TerminalPane` | Attach to a role's existing terminal with focused `OSC 52` + copy-shortcut clipboard writes and an explicit keyboard exit. |
-| `WorkspaceBar`, `WorkspaceLink` | Show the current project and move to an addressed view. |
+| `WorkspaceBar`, `ChangeHeader`, `WorkspaceLink` | Show the invariant global project bar, render the change-scoped Discover–Validate stepper beneath it, and move to an addressed view. |
 
 Run the build to enforce these boundaries and regenerate the embedded page.
 For a journey change, check the rendered widescreen, desktop, and phone layouts

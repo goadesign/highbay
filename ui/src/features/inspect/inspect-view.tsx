@@ -72,13 +72,9 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
     <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
       {subject === undefined ? (
         <header className="inspect-header">
-          <WorkspaceLink variant="quiet" address={back} onNavigate={onNavigate}>‹ Project</WorkspaceLink>
-          <div className="inspect-heading">
-            <h1>The system as merged</h1>
-            {position.kind === "document" && documentHistory !== undefined ? (
-              <div className="doc-updates-slot">{documentHistory}</div>
-            ) : null}
-          </div>
+          {position.kind === "document" && documentHistory !== undefined ? (
+            <div className="doc-updates-slot">{documentHistory}</div>
+          ) : null}
           <nav className="overview-tabs" aria-label="Evaluated design">
             {navigation.map(({ label, view }) => (
               <WorkspaceLink key={view.kind} address={address(view)} onNavigate={onNavigate} current={view.kind === position.kind}>
