@@ -5796,7 +5796,14 @@ test("live agent work follows single precedence and scopes observed and reported
   assert.deepEqual(retained.steps, baseRole.progress.steps);
   assert.equal(retained.sinceMs, undefined);
   assert.equal(resolveRoleLiveWork({ ...baseRole, state: "waiting", progress: undefined }), undefined);
-  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "needs_you" }), undefined);
+  const blocked = resolveRoleLiveWork({ ...baseRole, state: "needs_you" });
+  assert.deepEqual(blocked.steps, baseRole.progress.steps);
+  assert.equal(blocked.sinceMs, undefined);
+  const blockedHtml = renderToStaticMarkup(React.createElement(AgentWorkCard, {
+    roles: [{ ...baseRole, state: "needs_you", attention: "auth" }],
+  }));
+  assert.match(blockedHtml, /Implement reserve handler/);
+  assert.doesNotMatch(blockedHtml, /data-animated="true"|data-pulse="true"/);
 
   // Multi-agreement scope includes first agreement's worker when viewing second agreement, and never stacks sources.
   const multiScope = new Set(["chg-orders", "chg-receipts"]);

@@ -231,7 +231,7 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 			role.State != "ended" && role.State != "not_started" && role.State != "unknown" {
 			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)
 		}
-		if build.Paused || build.TargetSetup.State != "ready" ||
+		if build.Paused || build.TargetSetup.State != "ready" || team.RestartingWorkers[role.Handle] == progress.Target.ID ||
 			(role.Assignment != "unread" && role.Assignment != "nothing_owed") {
 			continue
 		}

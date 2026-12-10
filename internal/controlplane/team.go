@@ -125,6 +125,9 @@ type (
 		// EndedManagedWorkers identifies each exact worker whose managed terminal
 		// ended and has no replacement in the same terminal observation.
 		EndedManagedWorkers map[string]bool
+		// RestartingWorkers names the target for each automatic start due,
+		// underway, or accepted but not yet visible in the terminal stream.
+		RestartingWorkers map[string]genhighbay.BuildTargetID
 		// ChannelRequests holds each retained unanswered request once.
 		ChannelRequests []*genhighbay.WorkspaceAgentRequest
 		// ChannelHistoryIncomplete indicates that older posts are unavailable.

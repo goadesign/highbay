@@ -151,6 +151,9 @@ func scenarioFailureReason(s verify.BuilderScenario) string {
 	}
 	for _, check := range s.Checks {
 		if !check.Passed {
+			if strings.TrimSpace(check.Diagnostic) != "" {
+				return conciseVerificationReason(check.Diagnostic)
+			}
 			return conciseVerificationReason("Check failed: " + check.Name)
 		}
 	}

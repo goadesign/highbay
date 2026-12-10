@@ -64,7 +64,6 @@ type (
 		WakeLog           []uxWakeObservation  `json:"wake_log"`
 		ReplyAction       *uxReplyAction       `json:"reply_action,omitempty"`
 		DraftPreservation *uxDraftPreservation `json:"draft_preservation,omitempty"`
-		RecoveryAction    *uxRecoveryAction    `json:"recovery_action,omitempty"`
 		ValidateAction    *uxValidateAction    `json:"validate_action,omitempty"`
 		Steps             []uxStepReport       `json:"steps"`
 		DesignTabs        []uxTabReport        `json:"design_tabs"`
@@ -91,12 +90,6 @@ type (
 		Exercised      bool `json:"exercised"`
 		DraftPreserved bool `json:"draft_preserved"`
 		FocusPreserved bool `json:"focus_preserved"`
-	}
-
-	// uxRecoveryAction records whether Build required a manual recovery click.
-	uxRecoveryAction struct {
-		Clicked     bool   `json:"clicked"`
-		ButtonLabel string `json:"button_label"`
 	}
 
 	// uxValidateAction records navigating to Validate and clicking Approve and merge.
@@ -171,6 +164,7 @@ type (
 		CLSTotal         float64           `json:"cls_total"`
 		LayoutShiftCount int               `json:"layout_shift_count"`
 		ChecklistCount   int               `json:"checklist_count"`
+		RecoveryButton   string            `json:"recovery_button"`
 		FailureNotices   []string          `json:"failure_notices"`
 		StopwatchMatches []string          `json:"stopwatch_matches"`
 		RawHandles       []string          `json:"raw_handles"`
@@ -318,6 +312,9 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.DraftPreservation.Exercised, "draft preservation probe must run")
 				assert.True(t, sc.DraftPreservation.DraftPreserved, "unsent draft must survive a live server update")
 				assert.True(t, sc.DraftPreservation.FocusPreserved, "composer focus must survive a live server update")
+				between := uxMilestone(t, sc, "workers-between-turns")
+				assert.Equal(t, 12, between.Metrics.ChecklistCount, "both checklists stay visible during idle")
+				assert.False(t, between.ChecklistVanished)
 			case "identity-wake-spoof":
 				require.NotNil(t, sc.ReplyAction)
 				assert.True(t, sc.ReplyAction.Sent, "Architect question reply must be sent via the UI")
@@ -325,6 +322,13 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				require.NotNil(t, sc.ValidateAction)
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")
 				assert.Len(t, sc.DesignTabs, 2, "must visit both failed_result and merged project_home")
+				restarted := uxMilestone(t, sc, "repair-awaiting-worker")
+				assert.Empty(t, restarted.Metrics.RecoveryButton, "the managed Builder resumes without a click")
+				assigned := uxMilestone(t, sc, "repair-assignment-read")
+				assert.Zero(t, assigned.Metrics.ChecklistCount, "reading repair must not restore the previous checklists")
+				idle := uxMilestone(t, sc, "repair-workers-idle")
+				assert.Equal(t, 18, idle.Metrics.ChecklistCount, "all three repair checklists stay visible during idle")
+				assert.False(t, idle.ChecklistVanished)
 			case "design-scale-reading":
 				assert.Len(t, sc.DesignTabs, 5, "must visit all five Design Studio tabs")
 			}
@@ -335,6 +339,18 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			}
 		})
 	}
+}
+
+// uxMilestone locates the measured frame at a required scenario transition.
+func uxMilestone(t *testing.T, sc uxScenarioReport, name string) uxStepReport {
+	t.Helper()
+	for _, step := range sc.Steps {
+		if step.StepName == name {
+			return step
+		}
+	}
+	t.Fatalf("%s did not visit %s", sc.Scenario, name)
+	return uxStepReport{}
 }
 
 // logScenarioAudit prints a concise per-scenario summary of layout stability,
@@ -395,9 +411,6 @@ func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
 				assert.LessOrEqual(t, absInt(delta.DeltaX), 4, "%s/%s anchor %s shifted horizontally %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaX)
 			}
 		}
-	}
-	if sc.Scenario == "verify-repair-recovery" && sc.RecoveryAction != nil {
-		assert.False(t, sc.RecoveryAction.Clicked, "ended managed Builder must auto-resume without manual Start click")
 	}
 	for _, tab := range sc.DesignTabs {
 		for vpName, m := range tab.ViewportMetrics {

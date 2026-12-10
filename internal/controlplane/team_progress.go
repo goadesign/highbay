@@ -147,9 +147,9 @@ func (build buildFile) builderWork(slot int) *BuildWork {
 	slice := build.Slices[index]
 	work.ServiceKey = slice.ServiceKey
 	work.BaseGeneration = slice.BaseGeneration
-	if slice.RepairNoticeKind != "" {
-		work.RepairRunID = build.LastRepairedRunID
-	}
+	// Repair reopens slices only after the whole candidate was checked. Every
+	// later active slice belongs to that new round, including after its read.
+	work.RepairRunID = build.LastRepairedRunID
 	return &work
 }
 

@@ -238,6 +238,12 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	assert.Equal(t, billingProgress, role.Progress)
 	assert.Equal(t, orderProgress, observed.roleState(now, sibling, "").Progress)
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
+		Status: &hc.Status{State: "blocked", Kind: "auth"}, Reported: true,
+	}}, "project")
+	blocked := observed.roleState(now, idle, "")
+	assert.Equal(t, "needs_you", blocked.State)
+	assert.Equal(t, billingProgress, blocked.Progress, "a sign-in prompt keeps this assignment's checklist")
+	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
 		Status: &hc.Status{State: "working"}, Reported: true,
 	}}, "project")
 	assert.Equal(t, billingProgress, observed.roleState(now, idle, "").Progress)

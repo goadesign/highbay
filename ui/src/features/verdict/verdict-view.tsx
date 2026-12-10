@@ -43,6 +43,12 @@ export function VerdictView({
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
   const { approval, story_context: story } = result.review;
   const passed = result.state.type === "completed" && result.state.value.report.passed;
+  const environment = result.state.type === "completed" ? result.state.value.environment : undefined;
+  const environmentNote = environment === "scripted-model"
+    ? "These tests used scripted model replies. A live trial can show how the configured model responds."
+    : environment === "sim" || environment === "simulation" || environment === "test"
+      ? "These tests used simulated dependencies. Real dependencies can respond differently."
+      : undefined;
   const approvalSaved = approval.state === "recorded" || approval.state === "unverified";
   const checksOnly = passed && story.state === "recorded" && story.checked_services.length > 0 && story.changed_flow_keys.length === 0;
   const heading = merged !== undefined ? `Merged into ${merged.branch}`
@@ -103,14 +109,12 @@ export function VerdictView({
             </div>
           </div>
           {activity}
-          {(result.state.type === "completed" && result.state.value.environment === "scripted-model") || checksOnly ? (
+          {environmentNote !== undefined || checksOnly ? (
             <section className="verification-record">
               <h2 className="stage-eyebrow">What is still uncertain</h2>
               <Ledger label="What is still uncertain">
-                {result.state.type === "completed" && result.state.value.environment === "scripted-model" ? (
-                  <LedgerRow icon="info">
-                    <p>These tests used scripted model replies. A live trial can show how the configured model responds.</p>
-                  </LedgerRow>
+                {environmentNote !== undefined ? (
+                  <LedgerRow icon="info"><p>{environmentNote}</p></LedgerRow>
                 ) : null}
                 {checksOnly ? (
                   <LedgerRow icon="info">

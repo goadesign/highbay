@@ -14,9 +14,9 @@ import (
 	"github.com/goadesign/highbay/internal/hc"
 )
 
-// TestAutomaticBuilderResume checks the exact assigned role, retry bound, and
+// TestAutomaticWorkerResume checks the exact assigned role, retry bound, and
 // fresh pause check through the project team's terminal owner.
-func TestAutomaticBuilderResume(t *testing.T) {
+func TestAutomaticWorkerResume(t *testing.T) {
 	server, fakes := teamServer(t)
 	record, _ := server.currentTeam()
 	require.NoError(t, server.RegisterBuildRoles(t.Context(), controlplane.SliceBuilders{
@@ -24,6 +24,7 @@ func TestAutomaticBuilderResume(t *testing.T) {
 			{Slot: 1, Folder: t.TempDir(), ServiceKey: "catalog"},
 			{Slot: 2, Folder: t.TempDir(), ServiceKey: "loans"},
 		},
+		TestWriterFolder: t.TempDir(),
 	}))
 	first := teamName("builder-1", record.ID)
 	second := teamName("builder-2", record.ID)
@@ -45,27 +46,60 @@ func TestAutomaticBuilderResume(t *testing.T) {
 	}
 	latest := current
 	read := func(context.Context) (controlplane.TeamAssignments, error) { return latest, nil }
-	var resumes builderResumes
+	server.team.observed.assignmentsRead(current, true)
+	observed, err := server.ReadWorkspaceTeam(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, current.Target.ID, observed.RestartingWorkers[first])
+	assert.NotContains(t, observed.RestartingWorkers, second)
 	latest.Paused = true
-	server.resumeManagedBuilders(t.Context(), read, current, &resumes)
-	assert.Empty(t, resumes.attempted, "a pause saved after the observation wins")
+	server.resumeManagedWorkers(t.Context(), read, current)
+	assert.Empty(t, server.team.observed.resumes, "a pause saved after the observation wins")
 	assert.Empty(t, fakes.core.runs)
 
 	latest.Paused = false
 	fakes.core.runErr = errors.New("launch failed")
-	server.resumeManagedBuilders(t.Context(), read, current, &resumes)
-	assert.Equal(t, map[string]string{first: "repair-a"}, resumes.attempted)
+	server.resumeManagedWorkers(t.Context(), read, current)
+	assert.Equal(t, map[string]workerResume{first: {generation: "repair-a"}}, server.team.observed.resumes)
+	observed, err = server.ReadWorkspaceTeam(t.Context())
+	require.NoError(t, err)
+	assert.NotContains(t, observed.RestartingWorkers, first, "a failed launch needs manual recovery")
 	_, found := fakes.core.record("ended-builder")
 	assert.True(t, found, "a failed launch leaves the ended managed session visible")
 
 	fakes.core.runErr = nil
-	server.resumeManagedBuilders(t.Context(), read, current, &resumes)
+	server.resumeManagedWorkers(t.Context(), read, current)
 	assert.Empty(t, fakes.core.runs, "a failed launch is tried only once for the same assignment")
 
-	current.Unread[0].Generation = "repair-b"
-	server.resumeManagedBuilders(t.Context(), read, current, &resumes)
-	require.Len(t, fakes.core.runs, 1)
+	var tester string
+	_, roles := server.currentTeam()
+	for _, role := range roles {
+		if role.Role == "test_writer" {
+			tester = role.Handle
+		}
+	}
+	require.NotEmpty(t, tester)
+	fakes.core.add(hc.Terminal{Address: "ended-tester", State: hc.StateFinished, Labels: map[string]string{
+		labelProject: record.ID, labelRole: "test_writer", "chorus.handle": tester, labelManaged: "true",
+	}})
+	observeCore(t, server, fakes)
+	current.Unread = []controlplane.AssignmentGeneration{
+		{Role: "builder", Handle: first, Generation: "repair-b"},
+		{Role: "test_writer", Generation: "test-repair"},
+	}
+	current.TestWriterHasWork = true
+	latest = current
+	server.team.observed.assignmentsRead(current, true)
+	server.resumeManagedWorkers(t.Context(), read, current)
+	require.Len(t, fakes.core.runs, 2)
 	assert.Equal(t, first, fakes.core.runs[0].Labels["chorus.handle"])
+	assert.Equal(t, tester, fakes.core.runs[1].Labels["chorus.handle"])
+	observed, err = server.ReadWorkspaceTeam(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, current.Target.ID, observed.RestartingWorkers[first], "do not show recovery while the stream still shows the old terminal")
+	observeCore(t, server, fakes)
+	observed, err = server.ReadWorkspaceTeam(t.Context())
+	require.NoError(t, err)
+	assert.NotContains(t, observed.RestartingWorkers, first)
 	_, found = fakes.core.record("ended-builder")
 	assert.False(t, found, "successful recovery removes the finished managed terminal")
 	attached, found := fakes.core.record("user-session")

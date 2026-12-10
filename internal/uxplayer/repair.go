@@ -31,6 +31,13 @@ func checkInitialServices(ctx context.Context, ws *workspace) error {
 			return err
 		}
 	}
+	for _, worker := range ws.run.workers {
+		if worker.role == "builder" {
+			if err := ws.progress(ctx, worker, 6); err != nil {
+				return err
+			}
+		}
+	}
 	if err := ws.checkFixtureServices(ctx, "Awaiting confirmation"); err != nil {
 		return err
 	}
@@ -91,6 +98,9 @@ func acceptFixtureTests(ctx context.Context, ws *workspace) error {
 	for _, worker := range ws.run.workers {
 		if worker.role != "test_writer" {
 			continue
+		}
+		if err := ws.progress(ctx, worker, 6); err != nil {
+			return err
 		}
 		file := filepath.Join(worker.folder, "eval", "acceptance", "acceptance.go")
 		if err := os.WriteFile(file, []byte(acceptanceHooks+"\n// Coverage includes the availability shown to members.\n"), 0o600); err != nil {
@@ -159,22 +169,22 @@ func awaitFailedFixtureRun(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
-// awaitRepairAssignment waits for Highbay's own assignment observation; the
-// script intentionally does not start or restart any Builder here.
+// awaitRepairAssignment waits for the managed Catalog Builder to take its
+// repair. Neither the script nor the browser starts the replacement.
 func awaitRepairAssignment(ctx context.Context, ws *workspace) error {
 	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
 		return slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
-			return role.Role == "builder" && role.Assignment == "unread"
+			return role.Role == "builder" && textOrEmpty(role.ServiceKey) == "catalog" &&
+				role.Assignment == "unread" && role.HasTerminal && role.TerminalManaged
 		})
 	}); err != nil {
 		return err
 	}
-	ws.run.summary = "Repair is owed. If needed, use the Build recovery action before advancing."
+	ws.run.summary = "Highbay restarted the managed Catalog Builder for the repair."
 	return nil
 }
 
-// reopenFixtureSlices uses the agent APIs only after the managed worker
-// returned. Advancing past the observed recovery never creates a terminal.
+// reopenFixtureSlices reads the new assignments before reporting any progress.
 func reopenFixtureSlices(ctx context.Context, ws *workspace) error {
 	for _, worker := range ws.run.workers {
 		if worker.role == "builder" {
@@ -196,6 +206,24 @@ func reopenFixtureSlices(ctx context.Context, ws *workspace) error {
 			return err
 		}
 		ws.run.workers[i].folder = assignment.WorkingFolder
+	}
+	ws.run.summary = "The Builders read the repair assignments. Their previous checklists no longer apply."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		for _, role := range view.Team.Roles {
+			if role.Role == "builder" && (role.Assignment != "nothing_owed" || role.Progress != nil) {
+				return false
+			}
+		}
+		return true
+	})
+}
+
+// reportRepairProgress publishes the replacement checklists for the reopened slices.
+func reportRepairProgress(ctx context.Context, ws *workspace) error {
+	for _, worker := range ws.run.workers {
+		if worker.role != "builder" {
+			continue
+		}
 		if err := ws.progress(ctx, worker, 1); err != nil {
 			return err
 		}
@@ -209,6 +237,35 @@ func reopenFixtureSlices(ctx context.Context, ws *workspace) error {
 			}
 		}
 		return builders == ws.builderCount()
+	})
+}
+
+// pauseRepairProgress ends the active turn while keeping each repair assignment open.
+func pauseRepairProgress(ctx context.Context, ws *workspace) error {
+	for _, worker := range ws.run.workers {
+		if worker.role != "builder" {
+			continue
+		}
+		if err := ws.progress(ctx, worker, 6); err != nil {
+			return err
+		}
+		if err := ws.setTerminalStatus(worker.handle, "idle"); err != nil {
+			return err
+		}
+	}
+	ws.run.summary = "The Builders completed their repair checklists and are waiting between turns."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		count := 0
+		for _, role := range view.Team.Roles {
+			if role.Role != "builder" || role.State != "waiting" || role.Progress == nil ||
+				role.Progress.Stage != "fixing" || len(role.Progress.Steps) != 6 {
+				continue
+			}
+			if !slices.ContainsFunc(role.Progress.Steps, func(step *genhighbay.ProgressStep) bool { return step.Status != "done" }) {
+				count++
+			}
+		}
+		return count == ws.builderCount()
 	})
 }
 
@@ -273,8 +330,8 @@ func (ws *workspace) checkService(ctx context.Context, worker scriptedWorker, av
 
 // completedVerification waits for the current target's newer accepted run to
 // produce a terminal outcome, independent of when the worker request ends.
-func (ws *workspace) completedVerification(ctx context.Context, earlier string) (*genhighbay.VerificationRunSummary, error) {
-	var run *genhighbay.VerificationRunSummary
+func (ws *workspace) completedVerification(ctx context.Context, earlier string) (*genhighbay.VerificationAttempt, error) {
+	var run *genhighbay.VerificationAttempt
 	var startFailure string
 	err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
 		if view.OpenBuild == nil || view.OpenBuild.TargetProgress == nil {
@@ -285,7 +342,10 @@ func (ws *workspace) completedVerification(ctx context.Context, earlier string) 
 			startFailure = target.AutoVerifyFailure.Reason
 			return true
 		}
-		candidate := target.LatestRun
+		if target.Verification == nil {
+			return false
+		}
+		candidate := target.Verification.LatestAttempt
 		if candidate != nil && candidate.RunID != earlier && candidate.State != "running" {
 			run = candidate
 			return true

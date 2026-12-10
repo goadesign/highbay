@@ -37,6 +37,10 @@ type (
 		assignments controlplane.TeamAssignments
 		// assignmentsKnown is false when the latest assignment read failed.
 		assignmentsKnown bool
+		// resumeTarget and resumes retain one automatic start outcome per
+		// worker for the latest accepted target.
+		resumeTarget genhighbay.BuildTargetID
+		resumes      map[string]workerResume
 		// activity keeps the most recent Highbay work step for each registered role.
 		activity map[string]*roleActivity
 		// progress keeps the most recent agent-reported live checklist per registered role.
@@ -222,6 +226,15 @@ func (o *teamObservation) assignmentsRead(assignments controlplane.TeamAssignmen
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	o.assignments, o.assignmentsKnown = assignments, known
+	if known {
+		var targetID genhighbay.BuildTargetID
+		if assignments.Target != nil && !assignments.Dropped && !assignments.Merged {
+			targetID = assignments.Target.ID
+		}
+		if o.resumeTarget != targetID {
+			o.resumeTarget, o.resumes = targetID, nil
+		}
+	}
 	if !known || len(o.notified) == 0 {
 		return
 	}
@@ -293,7 +306,7 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 // ownership together. It does not infer ownership for ambiguous terminals.
 func (o *teamObservation) observeRole(
 	now time.Time, role teamRole, shell string,
-) (state *genhighbay.TeamRoleState, activityPending, endedManaged bool) {
+) (state *genhighbay.TeamRoleState, activityPending bool, recovery workerRecovery) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	terminals := o.workerTerminalsLocked(role)
@@ -352,8 +365,9 @@ func (o *teamObservation) observeRole(
 		// The role's program ended. That outranks Chorus, which shows an
 		// agent as recently active for minutes after it is gone.
 		state.State = "ended"
-		endedManaged = workerRole(role.Role) && len(terminals) == 1 &&
-			endedManagedTerminal(terminals[0].Terminal, role.Handle)
+		if workerRole(role.Role) && len(terminals) == 1 && endedManagedTerminal(terminals[0].Terminal, role.Handle) {
+			recovery = o.workerRecoveryLocked(role, terminals[0].Address)
+		}
 		for _, terminal := range terminals {
 			if terminalProgramFailed(terminal.Terminal) {
 				state.State = "error"
@@ -379,7 +393,7 @@ func (o *teamObservation) observeRole(
 		state.StateSince = new(since.UTC().Format(time.RFC3339Nano))
 	}
 	if progress != nil && (state.State == "working" ||
-		(state.State == "waiting" && progress.work != nil)) {
+		((state.State == "waiting" || state.State == "needs_you") && progress.work != nil)) {
 		state.Progress = cloneTeamRoleProgress(progress.progress)
 		if state.Progress.ChangeID == nil && progress.work != nil {
 			state.Progress.ChangeID = new(progress.work.ChangeID)
@@ -392,7 +406,7 @@ func (o *teamObservation) observeRole(
 			}
 		}
 	}
-	return state, step != nil && step.pending && state.Activity != nil, endedManaged
+	return state, step != nil && step.pending && state.Activity != nil, recovery
 }
 
 // readManagedLaunch reports the selection from the observed terminal. A terminal

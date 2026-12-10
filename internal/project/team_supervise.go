@@ -286,11 +286,10 @@ func (s *Server) readChorus(ctx context.Context, etag string) (*genchorus.SwarmV
 func (s *Server) followAssignments(ctx context.Context, read controlplane.AssignmentReader, changed <-chan struct{}) {
 	ticker := time.NewTicker(teamAssignmentInterval)
 	defer ticker.Stop()
-	var resumes builderResumes
 	for {
 		assignments, ok := s.refreshAssignments(ctx, read)
 		if ok {
-			s.resumeManagedBuilders(ctx, read, assignments, &resumes)
+			s.resumeManagedWorkers(ctx, read, assignments)
 		}
 		select {
 		case <-ctx.Done():

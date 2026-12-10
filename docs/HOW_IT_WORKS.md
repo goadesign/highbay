@@ -275,8 +275,12 @@ verification suite, that suite supplies its scenarios. See
 **Pause** stops the workers Highbay started and keeps their work. If a worker
 is still running in your own terminal, Highbay shows it so you can stop it
 there. **Resume** continues from the saved work. If setup stopped halfway,
-**Finish setup** retries the same accepted target. If a worker is unavailable
-after setup, **Start the agents** starts the missing workers for that target.
+**Finish setup** retries the same accepted target.
+
+When a worker Highbay started ends and has an unread assignment, Highbay tries
+once to start it again for that assignment. Use **Start the agents** if the
+worker still needs to start. When a worker needs input in a session you
+attached, open its terminal and continue there.
 
 ## Trying prompt wording on a live target
 

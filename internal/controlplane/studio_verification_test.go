@@ -583,6 +583,13 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.True(t, found)
 	assert.Empty(t, reopenedHoldout.AssembledCommit, "holdout repair reopen must clear AssembledCommit")
 	assert.Equal(t, holdoutRun.Request.RunID, reopenedHoldout.LastRepairedRunID)
+	repairWork := reopenedHoldout.builderWork(1)
+	require.NotNil(t, repairWork)
+	assert.Equal(t, holdoutRun.Request.RunID, repairWork.RepairRunID)
+	afterRead := reopenedHoldout
+	afterRead.Slices = slices.Clone(reopenedHoldout.Slices)
+	afterRead.Slices[0].Read, afterRead.Slices[0].RepairNoticeKind = true, ""
+	assert.Equal(t, repairWork, afterRead.builderWork(1), "reading a repair keeps its checklist identity")
 	reopenedHoldout.Paused = true
 	duringRepair, err := cp.targetProgress(reopenedHoldout, rec, WorkspaceTeam{}, history, false)
 	require.NoError(t, err)
@@ -673,7 +680,7 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	require.NotNil(t, ready.Verification)
 	assert.Equal(t, publicTriageRun.Request.RunID, ready.Verification.LatestAttempt.RunID)
 	assert.Equal(t, 3, ready.Verification.LatestAttempt.Number)
-	assert.Equal(t, []*genhighbay.VerificationFailure{{Reason: "Check failed: public check", ServiceKey: new("triage")}},
+	assert.Equal(t, []*genhighbay.VerificationFailure{{Reason: "services/triage/service.go returned 500", ServiceKey: new("triage")}},
 		ready.Verification.LatestAttempt.FailureReasons)
 
 	latestFailed, err := cp.latestCurrentStudioFailedRun(t.Context(), saved, rec, ownerPrincipal.ID)
