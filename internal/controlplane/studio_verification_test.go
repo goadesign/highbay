@@ -533,9 +533,18 @@ func TestStudioVerificationInputsCurrentAndRepairWakeupRouting(t *testing.T) {
 	writeStudioRunOnDisk(t, runsDir, reportDir, holdoutRun)
 	history, err := cp.readBuildRuns(t.Context(), rec.owner, saved)
 	require.NoError(t, err)
-	beforeRepair, err := cp.targetProgress(saved, rec, WorkspaceTeam{}, history, false)
+	observed := WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+		{Role: "builder", Handle: "builder-1-abc", HasTerminal: true, TerminalManaged: true,
+			State: "needs_you", Attention: "auth", Assignment: "unread"},
+		{Role: "builder", Handle: "builder-2-abc", State: "unknown", Assignment: "unread"},
+	}}}
+	beforeRepair, err := cp.targetProgress(saved, rec, observed, history, false)
 	require.NoError(t, err)
 	assert.Equal(t, "verification_failed", beforeRepair.Phase)
+	require.Len(t, beforeRepair.WorkerBlockers, 1, "a missing terminal observation is not a recovery action")
+	attention, ok := beforeRepair.WorkerBlockers[0].Blocker.AsNeedsAttention()
+	require.True(t, ok, "a managed session needing attention has the same recovery as an attached one")
+	assert.Equal(t, "auth", attention.Reason)
 	require.NotNil(t, beforeRepair.Verification)
 	assert.Equal(t, []*genhighbay.VerificationFailure{{Reason: "A private acceptance test did not pass."}},
 		beforeRepair.Verification.LatestAttempt.FailureReasons)

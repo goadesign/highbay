@@ -128,8 +128,6 @@ type (
 	SuiteEvaluation struct {
 		// SuiteID is the evaluated Goa-AI Suite name.
 		SuiteID string `json:"suite_id"`
-		// Environment is the declared runtime dependency profile (for example "sim").
-		Environment string `json:"environment,omitempty"`
 		// Scenarios lists every declared repair and holdout scenario in order.
 		Scenarios []SuiteScenario `json:"scenarios,omitempty"`
 		// DesignDeps maps the effective design dependency graph resolved when

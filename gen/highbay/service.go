@@ -1437,10 +1437,10 @@ type BuildWorker struct {
 	ServiceKey *string
 }
 
-// A session the owner attached needs attention. The worker's handle identifies
-// the session to open.
-type BuildWorkerBlockBranchAttachedAttention struct {
-	// The request or condition observed in the attached session.
+// A managed or attached session needs the owner. The worker's handle
+// identifies the terminal to open.
+type BuildWorkerBlockBranchNeedsAttention struct {
+	// The request or condition observed in the session.
 	Reason string
 }
 
@@ -5773,8 +5773,7 @@ type TraceTick struct {
 	Steps []*TraceStepCue
 }
 
-// An assigned worker could not continue and Highbay could not establish an
-// ended managed session or a specific attached session needing attention.
+// An assigned worker has no session available to open or restart.
 type UnavailableBuildWorker struct {
 }
 
@@ -8304,14 +8303,14 @@ func validatejsonBuildWaitingAgreementTransport(value *jsonBuildWaitingAgreement
 	return err
 }
 
-// jsonBuildWorkerBlockBranchAttachedAttentionTransport stores JSON fields until they have been validated.
-type jsonBuildWorkerBlockBranchAttachedAttentionTransport struct {
-	// The request or condition observed in the attached session.
+// jsonBuildWorkerBlockBranchNeedsAttentionTransport stores JSON fields until they have been validated.
+type jsonBuildWorkerBlockBranchNeedsAttentionTransport struct {
+	// The request or condition observed in the session.
 	Reason *string `json:"reason"`
 }
 
-// validatejsonBuildWorkerBlockBranchAttachedAttentionTransport checks decoded JSON before it becomes a service value.
-func validatejsonBuildWorkerBlockBranchAttachedAttentionTransport(value *jsonBuildWorkerBlockBranchAttachedAttentionTransport) (err error) {
+// validatejsonBuildWorkerBlockBranchNeedsAttentionTransport checks decoded JSON before it becomes a service value.
+func validatejsonBuildWorkerBlockBranchNeedsAttentionTransport(value *jsonBuildWorkerBlockBranchNeedsAttentionTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -8356,10 +8355,10 @@ func validatejsonBuildWorkerBlockerTransport(value *jsonBuildWorkerBlockerTransp
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Blocker.Kind()) {
-			case "attached_attention":
-				actual, _ := value.Blocker.AsAttachedAttention()
+			case "needs_attention":
+				actual, _ := value.Blocker.AsNeedsAttention()
 				if actual != nil {
-					if err2 := validatejsonBuildWorkerBlockBranchAttachedAttentionTransport(actual); err2 != nil {
+					if err2 := validatejsonBuildWorkerBlockBranchNeedsAttentionTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -22710,10 +22709,10 @@ func validateBuildWorkerBlockerOriginal(value *BuildWorkerBlocker) (err error) {
 		err = goa.MergeErrors(err, err2)
 	} else {
 		switch string(value.Blocker.Kind()) {
-		case "attached_attention":
-			actual, _ := value.Blocker.AsAttachedAttention()
+		case "needs_attention":
+			actual, _ := value.Blocker.AsNeedsAttention()
 			if actual != nil {
-				if err2 := validateBuildWorkerBlockBranchAttachedAttentionOriginal(actual); err2 != nil {
+				if err2 := validateBuildWorkerBlockBranchNeedsAttentionOriginal(actual); err2 != nil {
 					err = goa.MergeErrors(err, err2)
 				}
 			}
@@ -22723,8 +22722,8 @@ func validateBuildWorkerBlockerOriginal(value *BuildWorkerBlocker) (err error) {
 	return err
 }
 
-// validateBuildWorkerBlockBranchAttachedAttentionOriginal checks the original typed value before JSON conversion.
-func validateBuildWorkerBlockBranchAttachedAttentionOriginal(value *BuildWorkerBlockBranchAttachedAttention) (err error) {
+// validateBuildWorkerBlockBranchNeedsAttentionOriginal checks the original typed value before JSON conversion.
+func validateBuildWorkerBlockBranchNeedsAttentionOriginal(value *BuildWorkerBlockBranchNeedsAttention) (err error) {
 	if !(value.Reason == "auth" || value.Reason == "permission" || value.Reason == "question" || value.Reason == "silent" || value.Reason == "unknown" || value.Reason == "error") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.reason", value.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
 	}
@@ -28810,19 +28809,19 @@ func (u *jsonBuildSetupStateTransport) UnmarshalJSON(data []byte) error {
 
 // jsonBuildWorkerBlockTransport stores exactly one selected Goa OneOf branch.
 type jsonBuildWorkerBlockTransport struct {
-	kind              jsonBuildWorkerBlockTransportKind
-	EndedManaged      *jsonEndedManagedWorkerTransport
-	AttachedAttention *jsonBuildWorkerBlockBranchAttachedAttentionTransport
-	Unavailable       *jsonUnavailableBuildWorkerTransport
+	kind           jsonBuildWorkerBlockTransportKind
+	EndedManaged   *jsonEndedManagedWorkerTransport
+	NeedsAttention *jsonBuildWorkerBlockBranchNeedsAttentionTransport
+	Unavailable    *jsonUnavailableBuildWorkerTransport
 }
 
 // jsonBuildWorkerBlockTransportKind identifies the selected branch of jsonBuildWorkerBlockTransport.
 type jsonBuildWorkerBlockTransportKind string
 
 const (
-	jsonBuildWorkerBlockTransportKindEndedManaged      jsonBuildWorkerBlockTransportKind = "ended_managed"
-	jsonBuildWorkerBlockTransportKindAttachedAttention jsonBuildWorkerBlockTransportKind = "attached_attention"
-	jsonBuildWorkerBlockTransportKindUnavailable       jsonBuildWorkerBlockTransportKind = "unavailable"
+	jsonBuildWorkerBlockTransportKindEndedManaged   jsonBuildWorkerBlockTransportKind = "ended_managed"
+	jsonBuildWorkerBlockTransportKindNeedsAttention jsonBuildWorkerBlockTransportKind = "needs_attention"
+	jsonBuildWorkerBlockTransportKindUnavailable    jsonBuildWorkerBlockTransportKind = "unavailable"
 )
 
 // Kind returns the selected branch.
@@ -28849,23 +28848,23 @@ func (u *jsonBuildWorkerBlockTransport) SetEndedManaged(value *jsonEndedManagedW
 	u.EndedManaged = value
 }
 
-// newjsonBuildWorkerBlockTransportAttachedAttention creates jsonBuildWorkerBlockTransport with its attached_attention branch selected.
-func newjsonBuildWorkerBlockTransportAttachedAttention(value *jsonBuildWorkerBlockBranchAttachedAttentionTransport) jsonBuildWorkerBlockTransport {
-	return jsonBuildWorkerBlockTransport{kind: jsonBuildWorkerBlockTransportKindAttachedAttention, AttachedAttention: value}
+// newjsonBuildWorkerBlockTransportNeedsAttention creates jsonBuildWorkerBlockTransport with its needs_attention branch selected.
+func newjsonBuildWorkerBlockTransportNeedsAttention(value *jsonBuildWorkerBlockBranchNeedsAttentionTransport) jsonBuildWorkerBlockTransport {
+	return jsonBuildWorkerBlockTransport{kind: jsonBuildWorkerBlockTransportKindNeedsAttention, NeedsAttention: value}
 }
 
-// AsAttachedAttention returns the attached_attention branch when it is selected.
-func (u jsonBuildWorkerBlockTransport) AsAttachedAttention() (_ *jsonBuildWorkerBlockBranchAttachedAttentionTransport, ok bool) {
-	if u.kind != jsonBuildWorkerBlockTransportKindAttachedAttention {
+// AsNeedsAttention returns the needs_attention branch when it is selected.
+func (u jsonBuildWorkerBlockTransport) AsNeedsAttention() (_ *jsonBuildWorkerBlockBranchNeedsAttentionTransport, ok bool) {
+	if u.kind != jsonBuildWorkerBlockTransportKindNeedsAttention {
 		return
 	}
-	return u.AttachedAttention, true
+	return u.NeedsAttention, true
 }
 
-// SetAttachedAttention selects the attached_attention branch.
-func (u *jsonBuildWorkerBlockTransport) SetAttachedAttention(value *jsonBuildWorkerBlockBranchAttachedAttentionTransport) {
-	u.kind = jsonBuildWorkerBlockTransportKindAttachedAttention
-	u.AttachedAttention = value
+// SetNeedsAttention selects the needs_attention branch.
+func (u *jsonBuildWorkerBlockTransport) SetNeedsAttention(value *jsonBuildWorkerBlockBranchNeedsAttentionTransport) {
+	u.kind = jsonBuildWorkerBlockTransportKindNeedsAttention
+	u.NeedsAttention = value
 }
 
 // newjsonBuildWorkerBlockTransportUnavailable creates jsonBuildWorkerBlockTransport with its unavailable branch selected.
@@ -28895,8 +28894,8 @@ func (u jsonBuildWorkerBlockTransport) Validate() error {
 			return goa.MissingFieldError("value", "jsonBuildWorkerBlockTransport")
 		}
 		return nil
-	case jsonBuildWorkerBlockTransportKindAttachedAttention:
-		if u.AttachedAttention == nil {
+	case jsonBuildWorkerBlockTransportKindNeedsAttention:
+		if u.NeedsAttention == nil {
 			return goa.MissingFieldError("value", "jsonBuildWorkerBlockTransport")
 		}
 		return nil
@@ -28908,7 +28907,7 @@ func (u jsonBuildWorkerBlockTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "jsonBuildWorkerBlockTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonBuildWorkerBlockTransportKindEndedManaged), string(jsonBuildWorkerBlockTransportKindAttachedAttention), string(jsonBuildWorkerBlockTransportKindUnavailable)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(jsonBuildWorkerBlockTransportKindEndedManaged), string(jsonBuildWorkerBlockTransportKindNeedsAttention), string(jsonBuildWorkerBlockTransportKindUnavailable)})
 	}
 }
 
@@ -28921,8 +28920,8 @@ func (u jsonBuildWorkerBlockTransport) MarshalJSON() ([]byte, error) {
 	switch u.kind {
 	case jsonBuildWorkerBlockTransportKindEndedManaged:
 		value = u.EndedManaged
-	case jsonBuildWorkerBlockTransportKindAttachedAttention:
-		value = u.AttachedAttention
+	case jsonBuildWorkerBlockTransportKindNeedsAttention:
+		value = u.NeedsAttention
 	case jsonBuildWorkerBlockTransportKindUnavailable:
 		value = u.Unavailable
 	default:
@@ -28986,15 +28985,15 @@ func (u *jsonBuildWorkerBlockTransport) UnmarshalJSON(data []byte) error {
 		}
 		u.kind = jsonBuildWorkerBlockTransportKindEndedManaged
 		u.EndedManaged = value
-	case string(jsonBuildWorkerBlockTransportKindAttachedAttention):
-		var value *jsonBuildWorkerBlockBranchAttachedAttentionTransport
+	case string(jsonBuildWorkerBlockTransportKindNeedsAttention):
+		var value *jsonBuildWorkerBlockBranchNeedsAttentionTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
 		decoder.DisallowUnknownFields()
 		if err := decoder.Decode(&value); err != nil {
 			return err
 		}
-		u.kind = jsonBuildWorkerBlockTransportKindAttachedAttention
-		u.AttachedAttention = value
+		u.kind = jsonBuildWorkerBlockTransportKindNeedsAttention
+		u.NeedsAttention = value
 	case string(jsonBuildWorkerBlockTransportKindUnavailable):
 		var value *jsonUnavailableBuildWorkerTransport
 		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
@@ -29005,7 +29004,7 @@ func (u *jsonBuildWorkerBlockTransport) UnmarshalJSON(data []byte) error {
 		u.kind = jsonBuildWorkerBlockTransportKindUnavailable
 		u.Unavailable = value
 	default:
-		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonBuildWorkerBlockTransportKindEndedManaged), string(jsonBuildWorkerBlockTransportKindAttachedAttention), string(jsonBuildWorkerBlockTransportKindUnavailable)})
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(jsonBuildWorkerBlockTransportKindEndedManaged), string(jsonBuildWorkerBlockTransportKindNeedsAttention), string(jsonBuildWorkerBlockTransportKindUnavailable)})
 	}
 	return u.Validate()
 }
@@ -38187,14 +38186,14 @@ func EncodeBuildWorkerBlocker(in *BuildWorkerBlocker) ([]byte, error) {
 			u := blockerValue
 			u.SetEndedManaged((*jsonEndedManagedWorkerTransport)(obj))
 			blockerValue = u
-		case "attached_attention":
-			actual, _ := in.Blocker.AsAttachedAttention()
-			var obj *jsonBuildWorkerBlockBranchAttachedAttentionTransport
+		case "needs_attention":
+			actual, _ := in.Blocker.AsNeedsAttention()
+			var obj *jsonBuildWorkerBlockBranchNeedsAttentionTransport
 			if actual != nil {
-				obj = encodeBuildWorkerBlockAttachedAttentionToBuildWorkerBlockAttachedAttentionTransport(actual)
+				obj = encodeBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionTransport(actual)
 			}
 			u := blockerValue
-			u.SetAttachedAttention((*jsonBuildWorkerBlockBranchAttachedAttentionTransport)(obj))
+			u.SetNeedsAttention((*jsonBuildWorkerBlockBranchNeedsAttentionTransport)(obj))
 			blockerValue = u
 		case "unavailable":
 			actual, _ := in.Blocker.AsUnavailable()
@@ -38248,14 +38247,14 @@ func ValidateBuildWorkerBlockerValue(in *BuildWorkerBlocker) error {
 			u := blockerValue
 			u.SetEndedManaged((*jsonEndedManagedWorkerTransport)(obj))
 			blockerValue = u
-		case "attached_attention":
-			actual, _ := in.Blocker.AsAttachedAttention()
-			var obj *jsonBuildWorkerBlockBranchAttachedAttentionTransport
+		case "needs_attention":
+			actual, _ := in.Blocker.AsNeedsAttention()
+			var obj *jsonBuildWorkerBlockBranchNeedsAttentionTransport
 			if actual != nil {
-				obj = encodeBuildWorkerBlockAttachedAttentionToBuildWorkerBlockAttachedAttentionTransport(actual)
+				obj = encodeBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionTransport(actual)
 			}
 			u := blockerValue
-			u.SetAttachedAttention((*jsonBuildWorkerBlockBranchAttachedAttentionTransport)(obj))
+			u.SetNeedsAttention((*jsonBuildWorkerBlockBranchNeedsAttentionTransport)(obj))
 			blockerValue = u
 		case "unavailable":
 			actual, _ := in.Blocker.AsUnavailable()
@@ -38312,14 +38311,14 @@ func DecodeBuildWorkerBlocker(data []byte) (out *BuildWorkerBlocker, err error) 
 			u := out.Blocker
 			u.SetEndedManaged((*EndedManagedWorker)(obj))
 			out.Blocker = u
-		case "attached_attention":
-			actual, _ := body.Blocker.AsAttachedAttention()
-			var obj *BuildWorkerBlockBranchAttachedAttention
+		case "needs_attention":
+			actual, _ := body.Blocker.AsNeedsAttention()
+			var obj *BuildWorkerBlockBranchNeedsAttention
 			if actual != nil {
-				obj = decodeBuildWorkerBlockAttachedAttentionTransportToBuildWorkerBlockAttachedAttention(actual)
+				obj = decodeBuildWorkerBlockNeedsAttentionTransportToBuildWorkerBlockNeedsAttention(actual)
 			}
 			u := out.Blocker
-			u.SetAttachedAttention((*BuildWorkerBlockBranchAttachedAttention)(obj))
+			u.SetNeedsAttention((*BuildWorkerBlockBranchNeedsAttention)(obj))
 			out.Blocker = u
 		case "unavailable":
 			actual, _ := body.Blocker.AsUnavailable()
@@ -71074,8 +71073,8 @@ func decodeBuildVerificationProgressTransportToBuildVerificationProgress(v *json
 	return res
 }
 
-func decodeBuildWorkerBlockAttachedAttentionTransportToBuildWorkerBlockAttachedAttention(v *jsonBuildWorkerBlockBranchAttachedAttentionTransport) *BuildWorkerBlockBranchAttachedAttention {
-	res := &BuildWorkerBlockBranchAttachedAttention{
+func decodeBuildWorkerBlockNeedsAttentionTransportToBuildWorkerBlockNeedsAttention(v *jsonBuildWorkerBlockBranchNeedsAttentionTransport) *BuildWorkerBlockBranchNeedsAttention {
+	res := &BuildWorkerBlockBranchNeedsAttention{
 		Reason: *v.Reason,
 	}
 
@@ -71095,14 +71094,14 @@ func decodeBuildWorkerBlockerTransportToBuildWorkerBlocker(v *jsonBuildWorkerBlo
 		u := res.Blocker
 		u.SetEndedManaged((*EndedManagedWorker)(obj))
 		res.Blocker = u
-	case "attached_attention":
-		actual, _ := v.Blocker.AsAttachedAttention()
-		var obj *BuildWorkerBlockBranchAttachedAttention
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *BuildWorkerBlockBranchNeedsAttention
 		if actual != nil {
-			obj = decodeBuildWorkerBlockAttachedAttentionTransportToBuildWorkerBlockAttachedAttention(actual)
+			obj = decodeBuildWorkerBlockNeedsAttentionTransportToBuildWorkerBlockNeedsAttention(actual)
 		}
 		u := res.Blocker
-		u.SetAttachedAttention((*BuildWorkerBlockBranchAttachedAttention)(obj))
+		u.SetNeedsAttention((*BuildWorkerBlockBranchNeedsAttention)(obj))
 		res.Blocker = u
 	case "unavailable":
 		actual, _ := v.Blocker.AsUnavailable()
@@ -75472,8 +75471,8 @@ func encodeBuildVerificationProgressToBuildVerificationProgressTransport(v *Buil
 	return res
 }
 
-func encodeBuildWorkerBlockAttachedAttentionToBuildWorkerBlockAttachedAttentionTransport(v *BuildWorkerBlockBranchAttachedAttention) *jsonBuildWorkerBlockBranchAttachedAttentionTransport {
-	res := &jsonBuildWorkerBlockBranchAttachedAttentionTransport{
+func encodeBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionTransport(v *BuildWorkerBlockBranchNeedsAttention) *jsonBuildWorkerBlockBranchNeedsAttentionTransport {
+	res := &jsonBuildWorkerBlockBranchNeedsAttentionTransport{
 		Reason: &v.Reason,
 	}
 
@@ -75494,14 +75493,14 @@ func encodeBuildWorkerBlockerToBuildWorkerBlockerTransport(v *BuildWorkerBlocker
 		u := blockerValue
 		u.SetEndedManaged((*jsonEndedManagedWorkerTransport)(obj))
 		blockerValue = u
-	case "attached_attention":
-		actual, _ := v.Blocker.AsAttachedAttention()
-		var obj *jsonBuildWorkerBlockBranchAttachedAttentionTransport
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *jsonBuildWorkerBlockBranchNeedsAttentionTransport
 		if actual != nil {
-			obj = encodeBuildWorkerBlockAttachedAttentionToBuildWorkerBlockAttachedAttentionTransport(actual)
+			obj = encodeBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionTransport(actual)
 		}
 		u := blockerValue
-		u.SetAttachedAttention((*jsonBuildWorkerBlockBranchAttachedAttentionTransport)(obj))
+		u.SetNeedsAttention((*jsonBuildWorkerBlockBranchNeedsAttentionTransport)(obj))
 		blockerValue = u
 	case "unavailable":
 		actual, _ := v.Blocker.AsUnavailable()
@@ -84417,8 +84416,8 @@ func validateBuildTargetProgressJSONValue5(path string, value any, description s
 	switch discriminator {
 	case "ended_managed":
 		return validateBuildTargetProgressJSONValue6(path, branch, "")
-	case "attached_attention":
-		return validateBuildTargetProgressJSONValue7(path, branch, "A session the owner attached needs attention. The worker's handle identifies the session to open.")
+	case "needs_attention":
+		return validateBuildTargetProgressJSONValue7(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.")
 	case "unavailable":
 		return validateBuildTargetProgressJSONValue8(path, branch, "")
 	default:
@@ -84476,7 +84475,7 @@ func validateBuildTargetProgressJSONValue7(path string, value any, description s
 		case "reason":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The request or condition observed in the attached session.",
+				typed[key], "The request or condition observed in the session.",
 			); err != nil {
 				return err
 			}
@@ -109181,11 +109180,11 @@ func checkBuildTargetProgressBuildWorkerBlockerValue(in *BuildWorkerBlocker, fie
 				return err
 			}
 		}
-		if branch1, ok := in.Blocker.AsAttachedAttention(); ok {
+		if branch1, ok := in.Blocker.AsNeedsAttention(); ok {
 			_ = branch1
 			if branch1 != nil {
 			}
-			if err := checkBuildTargetProgressBuildWorkerBlockAttachedAttentionValue(branch1, generatedJSONChildPath(field, "blocker", false), active); err != nil {
+			if err := checkBuildTargetProgressBuildWorkerBlockNeedsAttentionValue(branch1, generatedJSONChildPath(field, "blocker", false), active); err != nil {
 				return err
 			}
 		}
@@ -109216,8 +109215,8 @@ func checkBuildTargetProgressEndedManagedWorkerValue(in *EndedManagedWorker, fie
 	return nil
 }
 
-// checkBuildTargetProgressBuildWorkerBlockAttachedAttentionValue checks one generated value on the active path.
-func checkBuildTargetProgressBuildWorkerBlockAttachedAttentionValue(in *BuildWorkerBlockBranchAttachedAttention, field string, active map[any]bool) error {
+// checkBuildTargetProgressBuildWorkerBlockNeedsAttentionValue checks one generated value on the active path.
+func checkBuildTargetProgressBuildWorkerBlockNeedsAttentionValue(in *BuildWorkerBlockBranchNeedsAttention, field string, active map[any]bool) error {
 	if in == nil {
 		return nil
 	}

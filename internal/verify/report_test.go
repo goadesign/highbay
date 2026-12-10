@@ -361,6 +361,9 @@ func TestApproveRefusesAStaleOrInconsistentReport(t *testing.T) {
 	}}, 0)
 	require.NoError(t, err)
 	require.NoError(t, Approve(testBinding(), r))
+	mismatchedEnvironment := testBinding()
+	mismatchedEnvironment.Environment = "service-test"
+	assert.ErrorContains(t, Approve(mismatchedEnvironment, r), `environment (report "sim", required "service-test")`)
 
 	changes := map[string]func(*Binding){
 		"commit":      func(b *Binding) { b.CandidateCommit = "def" },

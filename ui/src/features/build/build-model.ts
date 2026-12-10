@@ -55,7 +55,9 @@ export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["b
   if (target.setup.progress.state !== "ready" || saved?.state !== "started" ||
     saved.target_progress?.target.id !== target.target.id) return [];
   const attached = new Set(target.running_attached_workers.map((worker) => worker.service_key));
-  const unavailable = new Set(target.worker_blockers.map(({ worker }) => worker.service_key));
+  const unavailable = new Set(target.worker_blockers
+    .filter(({ blocker }) => blocker.kind !== "needs_attention")
+    .map(({ worker }) => worker.service_key));
   return (saved.slices ?? []).map((slice) => {
     const onPreviousTarget = slice.adopted_target_id !== undefined && slice.adopted_target_id !== target.target.id;
     const update = slice.update_state ?? (onPreviousTarget ? "waiting" : undefined);

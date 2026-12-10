@@ -7687,14 +7687,14 @@ func ValidateGetBuildResultBuildVerificationProgressTransport(value *GetBuildRes
 	return err
 }
 
-// GetBuildResultBuildWorkerBlockAttachedAttentionTransport stores JSON fields until they have been validated.
-type GetBuildResultBuildWorkerBlockAttachedAttentionTransport struct {
-	// The request or condition observed in the attached session.
+// GetBuildResultBuildWorkerBlockNeedsAttentionTransport stores JSON fields until they have been validated.
+type GetBuildResultBuildWorkerBlockNeedsAttentionTransport struct {
+	// The request or condition observed in the session.
 	Reason *string `json:"reason"`
 }
 
-// ValidateGetBuildResultBuildWorkerBlockAttachedAttentionTransport checks decoded JSON before it becomes a service value.
-func ValidateGetBuildResultBuildWorkerBlockAttachedAttentionTransport(value *GetBuildResultBuildWorkerBlockAttachedAttentionTransport) (err error) {
+// ValidateGetBuildResultBuildWorkerBlockNeedsAttentionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultBuildWorkerBlockNeedsAttentionTransport(value *GetBuildResultBuildWorkerBlockNeedsAttentionTransport) (err error) {
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
@@ -7739,10 +7739,10 @@ func ValidateGetBuildResultBuildWorkerBlockerTransport(value *GetBuildResultBuil
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(value.Blocker.Kind()) {
-			case "attached_attention":
-				actual, _ := value.Blocker.AsAttachedAttention()
+			case "needs_attention":
+				actual, _ := value.Blocker.AsNeedsAttention()
 				if actual != nil {
-					if err2 := ValidateGetBuildResultBuildWorkerBlockAttachedAttentionTransport(actual); err2 != nil {
+					if err2 := ValidateGetBuildResultBuildWorkerBlockNeedsAttentionTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -30042,19 +30042,19 @@ func (u GetBuildResultBuildSetupStateTransport) MarshalJSON() ([]byte, error) {
 
 // GetBuildResultBuildWorkerBlockTransport stores exactly one selected Goa OneOf branch.
 type GetBuildResultBuildWorkerBlockTransport struct {
-	kind              GetBuildResultBuildWorkerBlockTransportKind
-	EndedManaged      *GetBuildResultEndedManagedWorkerTransport
-	AttachedAttention *GetBuildResultBuildWorkerBlockAttachedAttentionTransport
-	Unavailable       *GetBuildResultUnavailableBuildWorkerTransport
+	kind           GetBuildResultBuildWorkerBlockTransportKind
+	EndedManaged   *GetBuildResultEndedManagedWorkerTransport
+	NeedsAttention *GetBuildResultBuildWorkerBlockNeedsAttentionTransport
+	Unavailable    *GetBuildResultUnavailableBuildWorkerTransport
 }
 
 // GetBuildResultBuildWorkerBlockTransportKind identifies the selected branch of GetBuildResultBuildWorkerBlockTransport.
 type GetBuildResultBuildWorkerBlockTransportKind string
 
 const (
-	GetBuildResultBuildWorkerBlockTransportKindEndedManaged      GetBuildResultBuildWorkerBlockTransportKind = "ended_managed"
-	GetBuildResultBuildWorkerBlockTransportKindAttachedAttention GetBuildResultBuildWorkerBlockTransportKind = "attached_attention"
-	GetBuildResultBuildWorkerBlockTransportKindUnavailable       GetBuildResultBuildWorkerBlockTransportKind = "unavailable"
+	GetBuildResultBuildWorkerBlockTransportKindEndedManaged   GetBuildResultBuildWorkerBlockTransportKind = "ended_managed"
+	GetBuildResultBuildWorkerBlockTransportKindNeedsAttention GetBuildResultBuildWorkerBlockTransportKind = "needs_attention"
+	GetBuildResultBuildWorkerBlockTransportKindUnavailable    GetBuildResultBuildWorkerBlockTransportKind = "unavailable"
 )
 
 // Kind returns the selected branch.
@@ -30081,23 +30081,23 @@ func (u *GetBuildResultBuildWorkerBlockTransport) SetEndedManaged(value *GetBuil
 	u.EndedManaged = value
 }
 
-// NewGetBuildResultBuildWorkerBlockTransportAttachedAttention creates GetBuildResultBuildWorkerBlockTransport with its attached_attention branch selected.
-func NewGetBuildResultBuildWorkerBlockTransportAttachedAttention(value *GetBuildResultBuildWorkerBlockAttachedAttentionTransport) GetBuildResultBuildWorkerBlockTransport {
-	return GetBuildResultBuildWorkerBlockTransport{kind: GetBuildResultBuildWorkerBlockTransportKindAttachedAttention, AttachedAttention: value}
+// NewGetBuildResultBuildWorkerBlockTransportNeedsAttention creates GetBuildResultBuildWorkerBlockTransport with its needs_attention branch selected.
+func NewGetBuildResultBuildWorkerBlockTransportNeedsAttention(value *GetBuildResultBuildWorkerBlockNeedsAttentionTransport) GetBuildResultBuildWorkerBlockTransport {
+	return GetBuildResultBuildWorkerBlockTransport{kind: GetBuildResultBuildWorkerBlockTransportKindNeedsAttention, NeedsAttention: value}
 }
 
-// AsAttachedAttention returns the attached_attention branch when it is selected.
-func (u GetBuildResultBuildWorkerBlockTransport) AsAttachedAttention() (_ *GetBuildResultBuildWorkerBlockAttachedAttentionTransport, ok bool) {
-	if u.kind != GetBuildResultBuildWorkerBlockTransportKindAttachedAttention {
+// AsNeedsAttention returns the needs_attention branch when it is selected.
+func (u GetBuildResultBuildWorkerBlockTransport) AsNeedsAttention() (_ *GetBuildResultBuildWorkerBlockNeedsAttentionTransport, ok bool) {
+	if u.kind != GetBuildResultBuildWorkerBlockTransportKindNeedsAttention {
 		return
 	}
-	return u.AttachedAttention, true
+	return u.NeedsAttention, true
 }
 
-// SetAttachedAttention selects the attached_attention branch.
-func (u *GetBuildResultBuildWorkerBlockTransport) SetAttachedAttention(value *GetBuildResultBuildWorkerBlockAttachedAttentionTransport) {
-	u.kind = GetBuildResultBuildWorkerBlockTransportKindAttachedAttention
-	u.AttachedAttention = value
+// SetNeedsAttention selects the needs_attention branch.
+func (u *GetBuildResultBuildWorkerBlockTransport) SetNeedsAttention(value *GetBuildResultBuildWorkerBlockNeedsAttentionTransport) {
+	u.kind = GetBuildResultBuildWorkerBlockTransportKindNeedsAttention
+	u.NeedsAttention = value
 }
 
 // NewGetBuildResultBuildWorkerBlockTransportUnavailable creates GetBuildResultBuildWorkerBlockTransport with its unavailable branch selected.
@@ -30127,8 +30127,8 @@ func (u GetBuildResultBuildWorkerBlockTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBuildResultBuildWorkerBlockTransport")
 		}
 		return nil
-	case GetBuildResultBuildWorkerBlockTransportKindAttachedAttention:
-		if u.AttachedAttention == nil {
+	case GetBuildResultBuildWorkerBlockTransportKindNeedsAttention:
+		if u.NeedsAttention == nil {
 			return goa.MissingFieldError("value", "GetBuildResultBuildWorkerBlockTransport")
 		}
 		return nil
@@ -30140,7 +30140,7 @@ func (u GetBuildResultBuildWorkerBlockTransport) Validate() error {
 	case "":
 		return goa.MissingFieldError("kind", "GetBuildResultBuildWorkerBlockTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetBuildResultBuildWorkerBlockTransportKindEndedManaged), string(GetBuildResultBuildWorkerBlockTransportKindAttachedAttention), string(GetBuildResultBuildWorkerBlockTransportKindUnavailable)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetBuildResultBuildWorkerBlockTransportKindEndedManaged), string(GetBuildResultBuildWorkerBlockTransportKindNeedsAttention), string(GetBuildResultBuildWorkerBlockTransportKindUnavailable)})
 	}
 }
 
@@ -30153,8 +30153,8 @@ func (u GetBuildResultBuildWorkerBlockTransport) MarshalJSON() ([]byte, error) {
 	switch u.kind {
 	case GetBuildResultBuildWorkerBlockTransportKindEndedManaged:
 		value = u.EndedManaged
-	case GetBuildResultBuildWorkerBlockTransportKindAttachedAttention:
-		value = u.AttachedAttention
+	case GetBuildResultBuildWorkerBlockTransportKindNeedsAttention:
+		value = u.NeedsAttention
 	case GetBuildResultBuildWorkerBlockTransportKindUnavailable:
 		value = u.Unavailable
 	default:
@@ -41268,8 +41268,8 @@ func encodeBuildVerificationProgressToGetBuildResultBuildVerificationProgressTra
 	return res
 }
 
-func encodeBuildWorkerBlockAttachedAttentionToGetBuildResultBuildWorkerBlockAttachedAttentionTransport(v *highbay.BuildWorkerBlockBranchAttachedAttention) *GetBuildResultBuildWorkerBlockAttachedAttentionTransport {
-	res := &GetBuildResultBuildWorkerBlockAttachedAttentionTransport{
+func encodeBuildWorkerBlockNeedsAttentionToGetBuildResultBuildWorkerBlockNeedsAttentionTransport(v *highbay.BuildWorkerBlockBranchNeedsAttention) *GetBuildResultBuildWorkerBlockNeedsAttentionTransport {
+	res := &GetBuildResultBuildWorkerBlockNeedsAttentionTransport{
 		Reason: &v.Reason,
 	}
 
@@ -41290,14 +41290,14 @@ func encodeBuildWorkerBlockerToGetBuildResultBuildWorkerBlockerTransport(v *high
 		u := blockerValue
 		u.SetEndedManaged((*GetBuildResultEndedManagedWorkerTransport)(obj))
 		blockerValue = u
-	case "attached_attention":
-		actual, _ := v.Blocker.AsAttachedAttention()
-		var obj *GetBuildResultBuildWorkerBlockAttachedAttentionTransport
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *GetBuildResultBuildWorkerBlockNeedsAttentionTransport
 		if actual != nil {
-			obj = encodeBuildWorkerBlockAttachedAttentionToGetBuildResultBuildWorkerBlockAttachedAttentionTransport(actual)
+			obj = encodeBuildWorkerBlockNeedsAttentionToGetBuildResultBuildWorkerBlockNeedsAttentionTransport(actual)
 		}
 		u := blockerValue
-		u.SetAttachedAttention((*GetBuildResultBuildWorkerBlockAttachedAttentionTransport)(obj))
+		u.SetNeedsAttention((*GetBuildResultBuildWorkerBlockNeedsAttentionTransport)(obj))
 		blockerValue = u
 	case "unavailable":
 		actual, _ := v.Blocker.AsUnavailable()

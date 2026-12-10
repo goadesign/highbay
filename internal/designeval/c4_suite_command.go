@@ -10,9 +10,6 @@ import (
 	"goa.design/goa/v3/codegen"
 )
 
-// suiteCommandEnvironment identifies the generated evaluator's dependency profile.
-const suiteCommandEnvironment = "scripted-model"
-
 // c4SuiteCommandSource is rendered only for a suite whose base declares a
 // C4 topology. The --describe path constructs no runtime process.
 const c4SuiteCommandSource = `// environment names the profile exercised by the scenarios.
@@ -107,7 +104,9 @@ func c4SuiteCommandFile(genpkg, name string, hasAgents, liveOptions bool) (*code
 		codegen.NewImport("gentopology", path.Join(genpkg, "topology")),
 	}
 	source := c4SuiteCommandSource
+	environment := "service-test"
 	if hasAgents {
+		environment = "scripted-model"
 		imports = append(imports,
 			codegen.SimpleImport("fmt"), codegen.SimpleImport("os"),
 			codegen.SimpleImport("goa.design/goa-ai/features/model/anthropic"),
@@ -122,7 +121,7 @@ func c4SuiteCommandFile(genpkg, name string, hasAgents, liveOptions bool) (*code
 			codegen.Header("Evaluator for the "+system+" system", "main", imports),
 			{
 				Name: "c4-suite-command", Source: source,
-				Data: c4SuiteCommandData{Environment: suiteCommandEnvironment, Agents: hasAgents, LiveOptions: liveOptions},
+				Data: c4SuiteCommandData{Environment: environment, Agents: hasAgents, LiveOptions: liveOptions},
 			},
 		},
 	}, nil

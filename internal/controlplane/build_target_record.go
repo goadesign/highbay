@@ -239,13 +239,13 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 		switch {
 		case team.EndedManagedWorkers[role.Handle]:
 			blocker = genhighbay.NewBuildWorkerBlockEndedManaged(&genhighbay.EndedManagedWorker{})
-		case role.HasTerminal && !role.TerminalManaged && (role.State == "needs_you" || role.State == "error"):
+		case role.HasTerminal && (role.State == "needs_you" || role.State == "error"):
 			reason := role.Attention
 			if role.State == "error" {
 				reason = "error"
 			}
-			blocker = genhighbay.NewBuildWorkerBlockAttachedAttention(&genhighbay.BuildWorkerBlockBranchAttachedAttention{Reason: reason})
-		case role.State == "ended" || role.State == "not_started" || role.State == "error" || role.State == "unknown":
+			blocker = genhighbay.NewBuildWorkerBlockNeedsAttention(&genhighbay.BuildWorkerBlockBranchNeedsAttention{Reason: reason})
+		case role.State == "ended" || role.State == "not_started" || role.State == "error":
 			blocker = genhighbay.NewBuildWorkerBlockUnavailable(&genhighbay.UnavailableBuildWorker{})
 		default:
 			continue

@@ -2386,12 +2386,12 @@ type (
 		// attempt is still the newest or when the repaired inputs pass.
 		RepairAttempt *VerificationAttemptTransport `json:"repair_attempt,omitempty"`
 	}
-	// BuildWorkerBlockAttachedAttentionTransport is the internal JSON transport type for BuildWorkerBlockAttachedAttentionTransport.
+	// BuildWorkerBlockNeedsAttentionTransport is the internal JSON transport type for BuildWorkerBlockNeedsAttentionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
-	BuildWorkerBlockAttachedAttentionTransport struct {
-		// The request or condition observed in the attached session.
+	BuildWorkerBlockNeedsAttentionTransport struct {
+		// The request or condition observed in the session.
 		Reason *string `json:"reason"`
 	}
 	// BuildWorkerBlockerTransport is the internal JSON transport type for BuildWorkerBlockerTransport.

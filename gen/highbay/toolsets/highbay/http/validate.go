@@ -3584,8 +3584,8 @@ func ValidateBuildVerificationProgressTransport(body *BuildVerificationProgressT
 	return
 }
 
-// ValidateBuildWorkerBlockAttachedAttentionTransport runs the validations defined on BuildWorkerBlockAttachedAttentionTransport.
-func ValidateBuildWorkerBlockAttachedAttentionTransport(body *BuildWorkerBlockAttachedAttentionTransport) (err error) {
+// ValidateBuildWorkerBlockNeedsAttentionTransport runs the validations defined on BuildWorkerBlockNeedsAttentionTransport.
+func ValidateBuildWorkerBlockNeedsAttentionTransport(body *BuildWorkerBlockNeedsAttentionTransport) (err error) {
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
@@ -3616,10 +3616,10 @@ func ValidateBuildWorkerBlockerTransport(body *BuildWorkerBlockerTransport) (err
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Blocker.Kind()) {
-			case "attached_attention":
-				actual, _ := body.Blocker.AsAttachedAttention()
+			case "needs_attention":
+				actual, _ := body.Blocker.AsNeedsAttention()
 				if actual != nil {
-					if err2 := ValidateBuildWorkerBlockAttachedAttentionTransport(actual); err2 != nil {
+					if err2 := ValidateBuildWorkerBlockNeedsAttentionTransport(actual); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}

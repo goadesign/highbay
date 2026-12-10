@@ -9543,7 +9543,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 		DiscriminatorValues: []string{
 			"ended_managed",
-			"attached_attention",
+			"needs_attention",
 			"unavailable",
 		},
 	},
@@ -9565,7 +9565,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
 		JSONType:    "object",
-		Description: "A session the owner attached needs attention. The worker's handle identifies the session to open.",
+		Description: "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9573,14 +9573,14 @@ var getBuildResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
-				Value:         "attached_attention",
+				Value:         "needs_attention",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("reason")},
 		JSONType:    "string",
-		Description: "The request or condition observed in the attached session.",
+		Description: "The request or condition observed in the session.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9588,14 +9588,14 @@ var getBuildResultFields = []tools.FieldMetadata{
 			},
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
-				Value:         "attached_attention",
+				Value:         "needs_attention",
 			},
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
 		JSONType:    "object",
-		Description: "An assigned worker could not continue and Highbay could not establish an ended managed session or a specific attached session needing attention.",
+		Description: "An assigned worker has no session available to open or restart.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -53535,7 +53535,7 @@ func validateGetBuildResultBuildWorkerBlockerTransportBlockerJSONValue(path stri
 	rawDiscriminator, discriminatorPresent := typed["kind"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"ended_managed", "attached_attention", "unavailable"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"ended_managed", "needs_attention", "unavailable"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -53546,17 +53546,17 @@ func validateGetBuildResultBuildWorkerBlockerTransportBlockerJSONValue(path stri
 	switch discriminator {
 	case "ended_managed":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
-	case "attached_attention":
-		return validateGetBuildResultBuildWorkerBlockAttachedAttentionTransportJSONValue(path, branch, "A session the owner attached needs attention. The worker's handle identifies the session to open.")
+	case "needs_attention":
+		return validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.")
 	case "unavailable":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"ended_managed", "attached_attention", "unavailable"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"ended_managed", "needs_attention", "unavailable"})
 	}
 }
 
-// validateGetBuildResultBuildWorkerBlockAttachedAttentionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetBuildResultBuildWorkerBlockAttachedAttentionTransportJSONValue(path string, value any, description string) error {
+// validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -53578,7 +53578,7 @@ func validateGetBuildResultBuildWorkerBlockAttachedAttentionTransportJSONValue(p
 		case "reason":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The request or condition observed in the attached session.",
+				typed[key], "The request or condition observed in the session.",
 			); err != nil {
 				return err
 			}
@@ -62079,14 +62079,14 @@ func decodeBuildWorkerBlockerTransportToBuildWorkerBlocker(v *toolhttp.BuildWork
 		u := res.Blocker
 		u.SetEndedManaged((*EndedManagedWorker)(obj))
 		res.Blocker = u
-	case "attached_attention":
-		actual, _ := v.Blocker.AsAttachedAttention()
-		var obj *BuildWorkerBlockAttachedAttention
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *BuildWorkerBlockNeedsAttention
 		if actual != nil {
-			obj = decodeBuildWorkerBlockAttachedAttentionTransportToBuildWorkerBlockAttachedAttention(actual)
+			obj = decodeBuildWorkerBlockNeedsAttentionTransportToBuildWorkerBlockNeedsAttention(actual)
 		}
 		u := res.Blocker
-		u.SetAttachedAttention((*BuildWorkerBlockAttachedAttention)(obj))
+		u.SetNeedsAttention((*BuildWorkerBlockNeedsAttention)(obj))
 		res.Blocker = u
 	case "unavailable":
 		actual, _ := v.Blocker.AsUnavailable()
@@ -62106,8 +62106,8 @@ func decodeEndedManagedWorkerTransportToEndedManagedWorker(v *toolhttp.EndedMana
 
 	return res
 }
-func decodeBuildWorkerBlockAttachedAttentionTransportToBuildWorkerBlockAttachedAttention(v *toolhttp.BuildWorkerBlockAttachedAttentionTransport) *BuildWorkerBlockAttachedAttention {
-	res := &BuildWorkerBlockAttachedAttention{
+func decodeBuildWorkerBlockNeedsAttentionTransportToBuildWorkerBlockNeedsAttention(v *toolhttp.BuildWorkerBlockNeedsAttentionTransport) *BuildWorkerBlockNeedsAttention {
+	res := &BuildWorkerBlockNeedsAttention{
 		Reason: *v.Reason,
 	}
 
@@ -62660,14 +62660,14 @@ func encodeBuildWorkerBlockerToBuildWorkerBlockerTransport(v *BuildWorkerBlocker
 		u := blockerValue
 		u.SetEndedManaged((*toolhttp.EndedManagedWorkerTransport)(obj))
 		blockerValue = u
-	case "attached_attention":
-		actual, _ := v.Blocker.AsAttachedAttention()
-		var obj *toolhttp.BuildWorkerBlockAttachedAttentionTransport
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *toolhttp.BuildWorkerBlockNeedsAttentionTransport
 		if actual != nil {
-			obj = encodeBuildWorkerBlockAttachedAttentionToBuildWorkerBlockAttachedAttentionTransport(actual)
+			obj = encodeBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionTransport(actual)
 		}
 		u := blockerValue
-		u.SetAttachedAttention((*toolhttp.BuildWorkerBlockAttachedAttentionTransport)(obj))
+		u.SetNeedsAttention((*toolhttp.BuildWorkerBlockNeedsAttentionTransport)(obj))
 		blockerValue = u
 	case "unavailable":
 		actual, _ := v.Blocker.AsUnavailable()
@@ -62688,8 +62688,8 @@ func encodeEndedManagedWorkerToEndedManagedWorkerTransport(v *EndedManagedWorker
 
 	return res
 }
-func encodeBuildWorkerBlockAttachedAttentionToBuildWorkerBlockAttachedAttentionTransport(v *BuildWorkerBlockAttachedAttention) *toolhttp.BuildWorkerBlockAttachedAttentionTransport {
-	res := &toolhttp.BuildWorkerBlockAttachedAttentionTransport{
+func encodeBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionTransport(v *BuildWorkerBlockNeedsAttention) *toolhttp.BuildWorkerBlockNeedsAttentionTransport {
+	res := &toolhttp.BuildWorkerBlockNeedsAttentionTransport{
 		Reason: &v.Reason,
 	}
 

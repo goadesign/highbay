@@ -557,7 +557,7 @@ func (b Binding) differences(other Binding) []string {
 		diff = append(diff, "candidate binaries")
 	}
 	if b.Environment != other.Environment {
-		diff = append(diff, "environment")
+		diff = append(diff, fmt.Sprintf("environment (report %q, required %q)", b.Environment, other.Environment))
 	}
 	return slices.Clip(diff)
 }

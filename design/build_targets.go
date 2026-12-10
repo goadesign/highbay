@@ -135,7 +135,7 @@ var EndedManagedWorker = Type("EndedManagedWorker", func() {
 
 // UnavailableBuildWorker identifies a worker whose session cannot be recovered automatically.
 var UnavailableBuildWorker = Type("UnavailableBuildWorker", func() {
-	Description("An assigned worker could not continue and Highbay could not establish an ended managed session or a specific attached session needing attention.")
+	Description("An assigned worker has no session available to open or restart.")
 })
 
 // BuildWorkerBlocker reports a worker that cannot carry out its current assignment.
@@ -147,9 +147,9 @@ var BuildWorkerBlocker = Type("BuildWorkerBlocker", func() {
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "kind")
 		Attribute("ended_managed", EndedManagedWorker)
-		Attribute("attached_attention", func() {
-			Description("A session the owner attached needs attention. The worker's handle identifies the session to open.")
-			Attribute("reason", String, "The request or condition observed in the attached session.", func() {
+		Attribute("needs_attention", func() {
+			Description("A managed or attached session needs the owner. The worker's handle identifies the terminal to open.")
+			Attribute("reason", String, "The request or condition observed in the session.", func() {
 				Enum("auth", "permission", "question", "silent", "unknown", "error")
 			})
 			Required("reason")

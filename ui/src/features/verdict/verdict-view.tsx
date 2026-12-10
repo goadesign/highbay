@@ -103,13 +103,13 @@ export function VerdictView({
             </div>
           </div>
           {activity}
-          {result.state.type === "completed" || checksOnly ? (
+          {(result.state.type === "completed" && result.state.value.environment === "scripted-model") || checksOnly ? (
             <section className="verification-record">
               <h2 className="stage-eyebrow">What is still uncertain</h2>
               <Ledger label="What is still uncertain">
-                {result.state.type === "completed" ? (
+                {result.state.type === "completed" && result.state.value.environment === "scripted-model" ? (
                   <LedgerRow icon="info">
-                    <strong>Environment: {formatVerificationEnvironment(result.state.value.environment)}</strong>
+                    <p>These tests used scripted model replies. A live trial can show how the configured model responds.</p>
                   </LedgerRow>
                 ) : null}
                 {checksOnly ? (

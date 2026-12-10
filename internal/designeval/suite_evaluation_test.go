@@ -86,7 +86,6 @@ import _ "github.com/davecgh/go-spew/spew"
 	result, err := testEvaluator.EvaluateSuite(t.Context(), base, files)
 	require.NoError(t, err)
 	assert.Equal(t, "incident_checks", result.SuiteID)
-	assert.Equal(t, suiteCommandEnvironment, result.Environment)
 	assert.Equal(t, base.DesignDeps, result.DesignDeps)
 	assert.Equal(t, []SuiteScenario{
 		{ID: "intake_accepts_alert"},

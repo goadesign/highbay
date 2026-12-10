@@ -194,7 +194,7 @@ export interface BuildWorker {
 }
 
 export interface BuildWorkerBlocker {
-  blocker: ({ "kind": "ended_managed" } | { "kind": "attached_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" } | { "kind": "unavailable" });
+  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" } | { "kind": "unavailable" });
   worker: BuildWorker;
 }
 
@@ -3613,7 +3613,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "kind": {
                 "type": "string",
                 "enum": [
-                  "attached_attention"
+                  "needs_attention"
                 ]
               },
               "reason": {

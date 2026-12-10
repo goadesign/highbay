@@ -18320,14 +18320,14 @@ func unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(v *Build
 		u := res.Blocker
 		u.SetEndedManaged((*highbay.EndedManagedWorker)(obj))
 		res.Blocker = u
-	case "attached_attention":
-		actual, _ := v.Blocker.AsAttachedAttention()
-		var obj *highbay.BuildWorkerBlockBranchAttachedAttention
+	case "needs_attention":
+		actual, _ := v.Blocker.AsNeedsAttention()
+		var obj *highbay.BuildWorkerBlockBranchNeedsAttention
 		if actual != nil {
-			obj = unmarshalBuildWorkerBlockAttachedAttentionResponseBodyToHighbayBuildWorkerBlockAttachedAttention(actual)
+			obj = unmarshalBuildWorkerBlockNeedsAttentionResponseBodyToHighbayBuildWorkerBlockNeedsAttention(actual)
 		}
 		u := res.Blocker
-		u.SetAttachedAttention((*highbay.BuildWorkerBlockBranchAttachedAttention)(obj))
+		u.SetNeedsAttention((*highbay.BuildWorkerBlockBranchNeedsAttention)(obj))
 		res.Blocker = u
 	case "unavailable":
 		actual, _ := v.Blocker.AsUnavailable()
@@ -18352,11 +18352,11 @@ func unmarshalEndedManagedWorkerResponseBodyToHighbayEndedManagedWorker(v *Ended
 	return res
 }
 
-// unmarshalBuildWorkerBlockAttachedAttentionResponseBodyToHighbayBuildWorkerBlockAttachedAttention
-// builds a value of type *highbay.BuildWorkerBlockBranchAttachedAttention from
-// a value of type *BuildWorkerBlockAttachedAttentionResponseBody.
-func unmarshalBuildWorkerBlockAttachedAttentionResponseBodyToHighbayBuildWorkerBlockAttachedAttention(v *BuildWorkerBlockAttachedAttentionResponseBody) *highbay.BuildWorkerBlockBranchAttachedAttention {
-	res := &highbay.BuildWorkerBlockBranchAttachedAttention{
+// unmarshalBuildWorkerBlockNeedsAttentionResponseBodyToHighbayBuildWorkerBlockNeedsAttention
+// builds a value of type *highbay.BuildWorkerBlockBranchNeedsAttention from a
+// value of type *BuildWorkerBlockNeedsAttentionResponseBody.
+func unmarshalBuildWorkerBlockNeedsAttentionResponseBodyToHighbayBuildWorkerBlockNeedsAttention(v *BuildWorkerBlockNeedsAttentionResponseBody) *highbay.BuildWorkerBlockBranchNeedsAttention {
+	res := &highbay.BuildWorkerBlockBranchNeedsAttention{
 		Reason: *v.Reason,
 	}
 

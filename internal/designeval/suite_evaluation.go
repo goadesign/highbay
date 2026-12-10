@@ -246,7 +246,6 @@ func (e *Evaluator) EvaluateSuite(
 	if err != nil {
 		return nil, err
 	}
-	result.Environment = suiteCommandEnvironment
 	return &result, nil
 }
 

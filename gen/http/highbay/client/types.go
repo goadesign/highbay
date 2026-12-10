@@ -12671,10 +12671,10 @@ type BuildWorkerBlockerResponseBody struct {
 type EndedManagedWorkerResponseBody struct {
 }
 
-// BuildWorkerBlockAttachedAttentionResponseBody is used to define fields on
+// BuildWorkerBlockNeedsAttentionResponseBody is used to define fields on
 // response body types.
-type BuildWorkerBlockAttachedAttentionResponseBody struct {
-	// The request or condition observed in the attached session.
+type BuildWorkerBlockNeedsAttentionResponseBody struct {
+	// The request or condition observed in the session.
 	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
 }
 
@@ -16299,10 +16299,10 @@ func (u *BuildSetupStateResponseBody) UnmarshalJSON(data []byte) error {
 
 // BuildWorkerBlockResponseBody holds exactly one of its branch values.
 type BuildWorkerBlockResponseBody struct {
-	kind              BuildWorkerBlockResponseBodyKind
-	endedManaged      *EndedManagedWorkerResponseBody
-	attachedAttention *BuildWorkerBlockAttachedAttentionResponseBody
-	unavailable       *UnavailableBuildWorkerResponseBody
+	kind           BuildWorkerBlockResponseBodyKind
+	endedManaged   *EndedManagedWorkerResponseBody
+	needsAttention *BuildWorkerBlockNeedsAttentionResponseBody
+	unavailable    *UnavailableBuildWorkerResponseBody
 }
 
 // BuildWorkerBlockResponseBodyKind records which BuildWorkerBlockResponseBody branch is selected.
@@ -16311,8 +16311,8 @@ type BuildWorkerBlockResponseBodyKind string
 const (
 	// BuildWorkerBlockResponseBodyKindEndedManaged identifies the ended_managed branch.
 	BuildWorkerBlockResponseBodyKindEndedManaged BuildWorkerBlockResponseBodyKind = "ended_managed"
-	// BuildWorkerBlockResponseBodyKindAttachedAttention identifies the attached_attention branch.
-	BuildWorkerBlockResponseBodyKindAttachedAttention BuildWorkerBlockResponseBodyKind = "attached_attention"
+	// BuildWorkerBlockResponseBodyKindNeedsAttention identifies the needs_attention branch.
+	BuildWorkerBlockResponseBodyKindNeedsAttention BuildWorkerBlockResponseBodyKind = "needs_attention"
 	// BuildWorkerBlockResponseBodyKindUnavailable identifies the unavailable branch.
 	BuildWorkerBlockResponseBodyKindUnavailable BuildWorkerBlockResponseBodyKind = "unavailable"
 )
@@ -16346,27 +16346,27 @@ func (u *BuildWorkerBlockResponseBody) SetEndedManaged(v *EndedManagedWorkerResp
 	}
 }
 
-// NewBuildWorkerBlockResponseBodyAttachedAttention constructs BuildWorkerBlockResponseBody with the attached_attention branch set.
-func NewBuildWorkerBlockResponseBodyAttachedAttention(v *BuildWorkerBlockAttachedAttentionResponseBody) BuildWorkerBlockResponseBody {
+// NewBuildWorkerBlockResponseBodyNeedsAttention constructs BuildWorkerBlockResponseBody with the needs_attention branch set.
+func NewBuildWorkerBlockResponseBodyNeedsAttention(v *BuildWorkerBlockNeedsAttentionResponseBody) BuildWorkerBlockResponseBody {
 	return BuildWorkerBlockResponseBody{
-		kind:              BuildWorkerBlockResponseBodyKindAttachedAttention,
-		attachedAttention: v,
+		kind:           BuildWorkerBlockResponseBodyKindNeedsAttention,
+		needsAttention: v,
 	}
 }
 
-// AsAttachedAttention returns the value when the attached_attention branch is selected.
-func (u BuildWorkerBlockResponseBody) AsAttachedAttention() (_ *BuildWorkerBlockAttachedAttentionResponseBody, ok bool) {
-	if u.kind != BuildWorkerBlockResponseBodyKindAttachedAttention {
+// AsNeedsAttention returns the value when the needs_attention branch is selected.
+func (u BuildWorkerBlockResponseBody) AsNeedsAttention() (_ *BuildWorkerBlockNeedsAttentionResponseBody, ok bool) {
+	if u.kind != BuildWorkerBlockResponseBodyKindNeedsAttention {
 		return
 	}
-	return u.attachedAttention, true
+	return u.needsAttention, true
 }
 
-// SetAttachedAttention selects the attached_attention branch and stores v.
-func (u *BuildWorkerBlockResponseBody) SetAttachedAttention(v *BuildWorkerBlockAttachedAttentionResponseBody) {
+// SetNeedsAttention selects the needs_attention branch and stores v.
+func (u *BuildWorkerBlockResponseBody) SetNeedsAttention(v *BuildWorkerBlockNeedsAttentionResponseBody) {
 	*u = BuildWorkerBlockResponseBody{
-		kind:              BuildWorkerBlockResponseBodyKindAttachedAttention,
-		attachedAttention: v,
+		kind:           BuildWorkerBlockResponseBodyKindNeedsAttention,
+		needsAttention: v,
 	}
 }
 
@@ -16407,7 +16407,7 @@ func (u BuildWorkerBlockResponseBody) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(BuildWorkerBlockResponseBodyKindEndedManaged),
-			string(BuildWorkerBlockResponseBodyKindAttachedAttention),
+			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
 			string(BuildWorkerBlockResponseBodyKindUnavailable),
 		})
 	case BuildWorkerBlockResponseBodyKindEndedManaged:
@@ -16415,11 +16415,11 @@ func (u BuildWorkerBlockResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
 		}
 		return u.endedManaged, nil
-	case BuildWorkerBlockResponseBodyKindAttachedAttention:
-		if u.attachedAttention == nil {
+	case BuildWorkerBlockResponseBodyKindNeedsAttention:
+		if u.needsAttention == nil {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
 		}
-		return u.attachedAttention, nil
+		return u.needsAttention, nil
 	case BuildWorkerBlockResponseBodyKindUnavailable:
 		if u.unavailable == nil {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
@@ -16428,7 +16428,7 @@ func (u BuildWorkerBlockResponseBody) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(BuildWorkerBlockResponseBodyKindEndedManaged),
-			string(BuildWorkerBlockResponseBodyKindAttachedAttention),
+			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
 			string(BuildWorkerBlockResponseBodyKindUnavailable),
 		})
 	}
@@ -16495,12 +16495,12 @@ func (u *BuildWorkerBlockResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetEndedManaged(v)
-	case string(BuildWorkerBlockResponseBodyKindAttachedAttention):
-		var v *BuildWorkerBlockAttachedAttentionResponseBody
+	case string(BuildWorkerBlockResponseBodyKindNeedsAttention):
+		var v *BuildWorkerBlockNeedsAttentionResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetAttachedAttention(v)
+		u.SetNeedsAttention(v)
 	case string(BuildWorkerBlockResponseBodyKindUnavailable):
 		var v *UnavailableBuildWorkerResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -16513,7 +16513,7 @@ func (u *BuildWorkerBlockResponseBody) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(BuildWorkerBlockResponseBodyKindEndedManaged),
-			string(BuildWorkerBlockResponseBodyKindAttachedAttention),
+			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
 			string(BuildWorkerBlockResponseBodyKindUnavailable),
 		})
 	}
@@ -55983,10 +55983,10 @@ func ValidateBuildWorkerBlockerResponseBody(body *BuildWorkerBlockerResponseBody
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Blocker.Kind()) {
-			case "attached_attention":
-				actual, _ := body.Blocker.AsAttachedAttention()
+			case "needs_attention":
+				actual, _ := body.Blocker.AsNeedsAttention()
 				if actual != nil {
-					if err2 := validateBuildWorkerBlockAttachedAttentionResponseBody(actual, "body.blocker.value"); err2 != nil {
+					if err2 := validateBuildWorkerBlockNeedsAttentionResponseBody(actual, "body.blocker.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -56017,10 +56017,10 @@ func validateBuildWorkerBlockerResponseBody(body *BuildWorkerBlockerResponseBody
 			err = goa.MergeErrors(err, err2)
 		} else {
 			switch string(body.Blocker.Kind()) {
-			case "attached_attention":
-				actual, _ := body.Blocker.AsAttachedAttention()
+			case "needs_attention":
+				actual, _ := body.Blocker.AsNeedsAttention()
 				if actual != nil {
-					if err2 := validateBuildWorkerBlockAttachedAttentionResponseBody(actual, path+".blocker.value"); err2 != nil {
+					if err2 := validateBuildWorkerBlockNeedsAttentionResponseBody(actual, path+".blocker.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -56031,9 +56031,9 @@ func validateBuildWorkerBlockerResponseBody(body *BuildWorkerBlockerResponseBody
 	return
 }
 
-// ValidateBuildWorkerBlockAttachedAttentionResponseBody runs the validations
-// defined on BuildWorkerBlockAttached_attention
-func ValidateBuildWorkerBlockAttachedAttentionResponseBody(body *BuildWorkerBlockAttachedAttentionResponseBody) (err error) {
+// ValidateBuildWorkerBlockNeedsAttentionResponseBody runs the validations
+// defined on BuildWorkerBlockNeeds_attention
+func ValidateBuildWorkerBlockNeedsAttentionResponseBody(body *BuildWorkerBlockNeedsAttentionResponseBody) (err error) {
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
 	}
@@ -56045,10 +56045,10 @@ func ValidateBuildWorkerBlockAttachedAttentionResponseBody(body *BuildWorkerBloc
 	return
 }
 
-// validateBuildWorkerBlockAttachedAttentionResponseBody checks
-// BuildWorkerBlockAttached_attention and reports errors using the path
-// supplied by its caller
-func validateBuildWorkerBlockAttachedAttentionResponseBody(body *BuildWorkerBlockAttachedAttentionResponseBody, path string) (err error) {
+// validateBuildWorkerBlockNeedsAttentionResponseBody checks
+// BuildWorkerBlockNeeds_attention and reports errors using the path supplied
+// by its caller
+func validateBuildWorkerBlockNeedsAttentionResponseBody(body *BuildWorkerBlockNeedsAttentionResponseBody, path string) (err error) {
 	if body.Reason == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
 	}

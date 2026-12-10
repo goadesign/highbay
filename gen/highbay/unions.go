@@ -1407,10 +1407,10 @@ func (u *BuildSetupState) UnmarshalJSON(data []byte) error {
 
 // BuildWorkerBlock holds exactly one of its branch values.
 type BuildWorkerBlock struct {
-	kind              BuildWorkerBlockKind
-	endedManaged      *EndedManagedWorker
-	attachedAttention *BuildWorkerBlockBranchAttachedAttention
-	unavailable       *UnavailableBuildWorker
+	kind           BuildWorkerBlockKind
+	endedManaged   *EndedManagedWorker
+	needsAttention *BuildWorkerBlockBranchNeedsAttention
+	unavailable    *UnavailableBuildWorker
 }
 
 // BuildWorkerBlockKind records which BuildWorkerBlock branch is selected.
@@ -1419,8 +1419,8 @@ type BuildWorkerBlockKind string
 const (
 	// BuildWorkerBlockKindEndedManaged identifies the ended_managed branch.
 	BuildWorkerBlockKindEndedManaged BuildWorkerBlockKind = "ended_managed"
-	// BuildWorkerBlockKindAttachedAttention identifies the attached_attention branch.
-	BuildWorkerBlockKindAttachedAttention BuildWorkerBlockKind = "attached_attention"
+	// BuildWorkerBlockKindNeedsAttention identifies the needs_attention branch.
+	BuildWorkerBlockKindNeedsAttention BuildWorkerBlockKind = "needs_attention"
 	// BuildWorkerBlockKindUnavailable identifies the unavailable branch.
 	BuildWorkerBlockKindUnavailable BuildWorkerBlockKind = "unavailable"
 )
@@ -1454,27 +1454,27 @@ func (u *BuildWorkerBlock) SetEndedManaged(v *EndedManagedWorker) {
 	}
 }
 
-// NewBuildWorkerBlockAttachedAttention constructs BuildWorkerBlock with the attached_attention branch set.
-func NewBuildWorkerBlockAttachedAttention(v *BuildWorkerBlockBranchAttachedAttention) BuildWorkerBlock {
+// NewBuildWorkerBlockNeedsAttention constructs BuildWorkerBlock with the needs_attention branch set.
+func NewBuildWorkerBlockNeedsAttention(v *BuildWorkerBlockBranchNeedsAttention) BuildWorkerBlock {
 	return BuildWorkerBlock{
-		kind:              BuildWorkerBlockKindAttachedAttention,
-		attachedAttention: v,
+		kind:           BuildWorkerBlockKindNeedsAttention,
+		needsAttention: v,
 	}
 }
 
-// AsAttachedAttention returns the value when the attached_attention branch is selected.
-func (u BuildWorkerBlock) AsAttachedAttention() (_ *BuildWorkerBlockBranchAttachedAttention, ok bool) {
-	if u.kind != BuildWorkerBlockKindAttachedAttention {
+// AsNeedsAttention returns the value when the needs_attention branch is selected.
+func (u BuildWorkerBlock) AsNeedsAttention() (_ *BuildWorkerBlockBranchNeedsAttention, ok bool) {
+	if u.kind != BuildWorkerBlockKindNeedsAttention {
 		return
 	}
-	return u.attachedAttention, true
+	return u.needsAttention, true
 }
 
-// SetAttachedAttention selects the attached_attention branch and stores v.
-func (u *BuildWorkerBlock) SetAttachedAttention(v *BuildWorkerBlockBranchAttachedAttention) {
+// SetNeedsAttention selects the needs_attention branch and stores v.
+func (u *BuildWorkerBlock) SetNeedsAttention(v *BuildWorkerBlockBranchNeedsAttention) {
 	*u = BuildWorkerBlock{
-		kind:              BuildWorkerBlockKindAttachedAttention,
-		attachedAttention: v,
+		kind:           BuildWorkerBlockKindNeedsAttention,
+		needsAttention: v,
 	}
 }
 
@@ -1515,7 +1515,7 @@ func (u BuildWorkerBlock) Value() (any, error) {
 	case "":
 		return nil, goa.InvalidEnumValueError("kind", "", []any{
 			string(BuildWorkerBlockKindEndedManaged),
-			string(BuildWorkerBlockKindAttachedAttention),
+			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
 		})
 	case BuildWorkerBlockKindEndedManaged:
@@ -1523,11 +1523,11 @@ func (u BuildWorkerBlock) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
 		}
 		return u.endedManaged, nil
-	case BuildWorkerBlockKindAttachedAttention:
-		if u.attachedAttention == nil {
+	case BuildWorkerBlockKindNeedsAttention:
+		if u.needsAttention == nil {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
 		}
-		return u.attachedAttention, nil
+		return u.needsAttention, nil
 	case BuildWorkerBlockKindUnavailable:
 		if u.unavailable == nil {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
@@ -1536,7 +1536,7 @@ func (u BuildWorkerBlock) Value() (any, error) {
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(BuildWorkerBlockKindEndedManaged),
-			string(BuildWorkerBlockKindAttachedAttention),
+			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
 		})
 	}
@@ -1603,12 +1603,12 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetEndedManaged(v)
-	case string(BuildWorkerBlockKindAttachedAttention):
-		var v *BuildWorkerBlockBranchAttachedAttention
+	case string(BuildWorkerBlockKindNeedsAttention):
+		var v *BuildWorkerBlockBranchNeedsAttention
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetAttachedAttention(v)
+		u.SetNeedsAttention(v)
 	case string(BuildWorkerBlockKindUnavailable):
 		var v *UnavailableBuildWorker
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -1621,7 +1621,7 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 		}
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{
 			string(BuildWorkerBlockKindEndedManaged),
-			string(BuildWorkerBlockKindAttachedAttention),
+			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
 		})
 	}

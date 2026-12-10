@@ -14043,14 +14043,14 @@ func marshalHighbayBuildWorkerBlockerToBuildWorkerBlockerResponseBody(v *highbay
 			u := res.Blocker
 			u.SetEndedManaged((*EndedManagedWorkerResponseBody)(obj))
 			res.Blocker = u
-		case "attached_attention":
-			actual, _ := v.Blocker.AsAttachedAttention()
-			var obj *BuildWorkerBlockAttachedAttentionResponseBody
+		case "needs_attention":
+			actual, _ := v.Blocker.AsNeedsAttention()
+			var obj *BuildWorkerBlockNeedsAttentionResponseBody
 			if actual != nil {
-				obj = marshalHighbayBuildWorkerBlockAttachedAttentionToBuildWorkerBlockAttachedAttentionResponseBody(actual)
+				obj = marshalHighbayBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionResponseBody(actual)
 			}
 			u := res.Blocker
-			u.SetAttachedAttention((*BuildWorkerBlockAttachedAttentionResponseBody)(obj))
+			u.SetNeedsAttention((*BuildWorkerBlockNeedsAttentionResponseBody)(obj))
 			res.Blocker = u
 		case "unavailable":
 			actual, _ := v.Blocker.AsUnavailable()
@@ -14076,11 +14076,11 @@ func marshalHighbayEndedManagedWorkerToEndedManagedWorkerResponseBody(v *highbay
 	return res
 }
 
-// marshalHighbayBuildWorkerBlockAttachedAttentionToBuildWorkerBlockAttachedAttentionResponseBody
-// builds a value of type *BuildWorkerBlockAttachedAttentionResponseBody from a
-// value of type *highbay.BuildWorkerBlockBranchAttachedAttention.
-func marshalHighbayBuildWorkerBlockAttachedAttentionToBuildWorkerBlockAttachedAttentionResponseBody(v *highbay.BuildWorkerBlockBranchAttachedAttention) *BuildWorkerBlockAttachedAttentionResponseBody {
-	res := &BuildWorkerBlockAttachedAttentionResponseBody{
+// marshalHighbayBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionResponseBody
+// builds a value of type *BuildWorkerBlockNeedsAttentionResponseBody from a
+// value of type *highbay.BuildWorkerBlockBranchNeedsAttention.
+func marshalHighbayBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionResponseBody(v *highbay.BuildWorkerBlockBranchNeedsAttention) *BuildWorkerBlockNeedsAttentionResponseBody {
+	res := &BuildWorkerBlockNeedsAttentionResponseBody{
 		Reason: v.Reason,
 	}
 

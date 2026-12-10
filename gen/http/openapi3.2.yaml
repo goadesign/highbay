@@ -51566,11 +51566,11 @@ components:
                             kind:
                                 type: string
                                 enum:
-                                    - attached_attention
+                                    - needs_attention
                             reason:
                                 type: string
-                                description: The request or condition observed in the attached session.
-                                example: auth
+                                description: The request or condition observed in the session.
+                                example: permission
                                 enum:
                                     - auth
                                     - permission
@@ -51578,9 +51578,9 @@ components:
                                     - silent
                                     - unknown
                                     - error
-                          description: A session the owner attached needs attention. The worker's handle identifies the session to open.
+                          description: A managed or attached session needs the owner. The worker's handle identifies the terminal to open.
                           example:
-                            reason: auth
+                            reason: permission
                           required:
                             - reason
                             - kind

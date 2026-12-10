@@ -2014,9 +2014,9 @@ type (
 		// The service a Builder is assigned to.
 		ServiceKey *string
 	}
-	// BuildWorkerBlockAttachedAttention is a nested type used by the generated JSON contract.
-	BuildWorkerBlockAttachedAttention = struct {
-		// The request or condition observed in the attached session.
+	// BuildWorkerBlockNeedsAttention is a nested type used by the generated JSON contract.
+	BuildWorkerBlockNeedsAttention = struct {
+		// The request or condition observed in the session.
 		Reason string
 	}
 	// BuildWorkerBlocker is a nested type used by the generated JSON contract.

@@ -105,7 +105,7 @@ export function WorkspaceBuildStage({
   const buildChangeIDs = new Set(activeTarget.agreements.map((item) => item.change_id));
   const attachedWorkers = targetProgress.running_attached_workers.map(buildWorkerName);
   const unavailableWorkers = worker_blockers
-    .filter(({ blocker }) => blocker.kind !== "attached_attention")
+    .filter(({ blocker }) => blocker.kind !== "needs_attention")
     .map(({ worker }) => buildWorkerName(worker));
   const unavailableNames = new Intl.ListFormat("en").format(unavailableWorkers);
   const autoVerifyFailure = activeAutoVerifyFailure(targetProgress);

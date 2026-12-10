@@ -769,6 +769,10 @@ build's base commit: they write the Story table `eval/design/story_tests.go`
 and `eval/gen/`, including `eval/gen/topology/cluster_gen.go` and the
 evaluator program `eval/gen/cmd/<system>-evals/main.go`.
 
+The evaluator declares the `scripted-model` profile when the system runs
+a Goa-AI agent with scripted replies. Systems with no such agent declare
+`service-test`. The result records the declared profile for promotion checks.
+
 `highbay gen -dir eval` generates the same files from a shell. It takes this
 path when `eval/go.mod` names the module `<system>/eval` and replaces
 `<system>` with `..`. It reads the system's authored design at `..`, writes
