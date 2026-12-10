@@ -202,14 +202,26 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
 }
 
 .agent-work-dot {
+  position: relative;
   inline-size: 7px;
   block-size: 7px;
+  flex: none;
   border-radius: 50%;
   background: var(--accent);
 }
 
 .agent-work-dot[data-pulse="true"] {
-  animation: live-work-pulse 1.6s ease-in-out infinite;
+  animation: highbay-beacon-core 2.1s ease-in-out infinite;
+}
+
+.agent-work-dot[data-pulse="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  pointer-events: none;
+  animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .agent-work-age {
@@ -313,6 +325,7 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
 }
 
 .delivery-indicator {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -336,7 +349,17 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
 }
 
 .delivery-status[data-animated="true"] .delivery-indicator {
-  animation: live-work-pulse 1.5s ease-in-out infinite;
+  animation: highbay-beacon-core 2.1s ease-in-out infinite;
+}
+
+.delivery-status[data-animated="true"] .delivery-indicator::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent);
+  pointer-events: none;
+  animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .delivery-copy {
@@ -444,14 +467,15 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
   gap: var(--s2);
 }
 
-@keyframes live-work-pulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.45; transform: scale(0.85); }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .agent-work-dot[data-pulse="true"],
   .delivery-status[data-animated="true"] .delivery-indicator {
     animation: none;
+  }
+
+  .agent-work-dot[data-pulse="true"]::after,
+  .delivery-status[data-animated="true"] .delivery-indicator::after {
+    animation: none;
+    display: none;
   }
 }

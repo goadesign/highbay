@@ -490,6 +490,7 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
 }
 
 .live-team-pip {
+  position: relative;
   inline-size: 7px;
   block-size: 7px;
   margin-block-start: 5px;
@@ -497,12 +498,22 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
   border-radius: 50%;
   background: var(--pip-live);
   box-shadow: 0 0 0 3px var(--success-soft);
-  animation: highbay-pulse 2.4s ease-in-out infinite;
 }
-
-@keyframes highbay-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 var(--success-soft); }
-  50% { box-shadow: 0 0 0 5px var(--success-soft); }
+.live-team-pip[data-pulse="true"] {
+  animation: highbay-beacon-core 2.1s ease-in-out infinite;
+}
+.live-team-pip[data-pulse="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pip-live);
+  pointer-events: none;
+  animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .live-team-pip[data-pulse="true"] { animation: none; }
+  .live-team-pip[data-pulse="true"]::after { animation: none; display: none; }
 }
 
 .live-team-status {

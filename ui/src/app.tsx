@@ -8,7 +8,7 @@ import type { PausableBuild, SetAsideSelection } from "./features/build/build-vi
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import { Button, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
-import { activeCrewFaces, roleNeedsRecovery } from "./domain/roles";
+import { activeCrewFaces, hasLiveManagedWork, roleNeedsRecovery } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
@@ -785,9 +785,11 @@ export function bootstrapViewsPage() {
           })}
           showAgents={projectHasChanges || hasActiveAgent || agents.state.open || unansweredYouMessage !== undefined || hasBlockedRole}
           agentsAttention={unansweredYouMessage !== undefined || hasBlockedRole}
+          agentsWorking={!disconnected && hasLiveManagedWork(team.roles)}
           activeFaces={activeCrewFaces(team.roles)}
           buildStatus={barBuild?.label}
           buildStatusAttention={barBuild?.attention}
+          buildStatusPulse={barBuild?.pulse}
           statusUnknown={unreadable.length > 0}
           onPauseBuild={targetProgress?.paused === false && targetProgress.setup.progress.state !== "stopped" ? () => {
             buildToPause = {

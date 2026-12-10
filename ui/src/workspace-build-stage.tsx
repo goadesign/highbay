@@ -79,6 +79,7 @@ export function WorkspaceBuildStage({
             <BuildChannelActivity
               messages={activityMessages}
               roles={team.roles}
+              offline={disconnected}
               serviceTitles={serviceTitles}
               singleServiceKey={singleServiceKey}
               agentsChannelOpen={agentsChannelOpen}
@@ -179,6 +180,7 @@ export function WorkspaceBuildStage({
       pipelineSteps={buildPipelineSteps(openBuild, targetProgress, currentDetails, usesTester, {
         services,
         testerRole,
+        roles: team.roles,
       })}
       preparationSteps={buildPreparationSteps(targetProgress)}
       services={services}
@@ -206,6 +208,7 @@ export function WorkspaceBuildStage({
           messages={activityMessages}
           roles={team.roles}
           omitHeartbeatHandles={inlineWorkerHandles}
+          offline={disconnected}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           agentsChannelOpen={agentsChannelOpen}

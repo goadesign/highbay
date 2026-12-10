@@ -1,6 +1,6 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import {
-  ROLE_TITLES, describeRoleAttention, roleMatchesChangeScope, roleNeedsUserInput, roleOwesErrorRecovery,
+  ROLE_TITLES, describeRoleAttention, roleHasLiveWork, roleMatchesChangeScope, roleNeedsUserInput, roleOwesErrorRecovery,
 } from "../../domain/roles";
 import type {
   BuildAgreement, BuilderSliceProgress, BuildTargetProgress, BuildWorker, ChangeBuild, TeamRoleState,
@@ -37,6 +37,7 @@ export interface BuildPipelineStep {
   label: string;
   detail: string;
   status: "done" | "active" | "pending" | "attention";
+  pulse: boolean;
 }
 
 // agreementKey keeps a saved agreement distinct from every other revision of its change.
@@ -153,10 +154,12 @@ export interface BuildStageWorkers {
   inlineWorkerHandles: ReadonlySet<string>;
 }
 
-// WorkspaceBuildBarStatus describes the top-bar build pill's text and tone.
+// WorkspaceBuildBarStatus describes the top-bar build pill's text, tone, and
+// whether active server-owned or managed background work is running.
 export interface WorkspaceBuildBarStatus {
   label: string;
   attention: boolean;
+  pulse: boolean;
 }
 
 // scopedBlockedRoleDetail is the single predicate shared across the top-bar
@@ -229,11 +232,13 @@ export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined)
   return target.auto_verify_failure;
 }
 
-// buildBarStatus computes the top-bar build pill label and tone from the same
-// scoped blocked-worker rule as the Build screen. Active verification always
-// takes precedence; unrelated roles or already-accepted workers never trigger
-// attention, and a blocked worker only flips the pill when no other required
-// build worker is actively progressing.
+// buildBarStatus computes the top-bar build pill label, tone, and live-pulse
+// eligibility from the same scoped worker rule as the Build screen. Active
+// verification always takes precedence; unrelated roles or already-accepted
+// workers never trigger attention, a blocked worker only flips the pill when
+// no other required build worker is actively progressing, and the pip pulses
+// only while server preparation, submitted-test checking, verification, or a
+// managed in-scope build worker is actively running.
 export function buildBarStatus(
   openBuild: WorkspaceOpenBuild | undefined,
   targetProgress: BuildTargetProgress | undefined,
@@ -243,14 +248,14 @@ export function buildBarStatus(
   if (openBuild === undefined || targetProgress === undefined) return undefined;
   const latestRun = targetProgress.latest_run;
   if (latestRun?.state === "running") {
-    return { label: "Verifying", attention: false };
+    return { label: "Verifying", attention: false, pulse: true };
   }
   const building = !targetProgress.paused && targetProgress.setup.progress.state !== "stopped";
   if (!building || (latestRun?.state === "passed" && latestRun.inputs_current)) {
     return undefined;
   }
   if (activeAutoVerifyFailure(targetProgress) !== undefined) {
-    return { label: "Build needs attention", attention: true };
+    return { label: "Build needs attention", attention: true, pulse: false };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
   const currentDetails = saved?.state === "started" && saved.target_progress?.target.id === targetProgress.target.id
@@ -275,12 +280,15 @@ export function buildBarStatus(
   const hasBlockedWorker = relevantWorkers.some((role) => scopedBlockedRoleDetail(role, buildChangeIDs) !== undefined);
   const hasProgressingWorker = relevantWorkers.some((role) => role.state === "working" || role.state === "starting");
   if (targetProgress.setup.progress.state === "ready" && hasBlockedWorker && !hasProgressingWorker) {
-    return { label: "Build needs attention", attention: true };
+    return { label: "Build needs attention", attention: true, pulse: false };
   }
+  const hasLiveManagedWorker = relevantWorkers.some((role) => role.terminal_managed && roleHasLiveWork(role));
+  const checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported";
+  const pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
   const label = openBuild.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
     ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}`
     : "Building";
-  return { label, attention: false };
+  return { label, attention: false, pulse };
 }
 
 // buildStageWorkers derives Tester visibility, role matching, and inline worker
@@ -329,7 +337,11 @@ export function buildPipelineSteps(
   target: BuildTargetProgress,
   saved: ChangeBuild["build"] | null,
   usesTester: boolean,
-  workers?: { services?: readonly { checked: boolean; builder?: TeamRoleState }[]; testerRole?: TeamRoleState },
+  workers?: {
+    services?: readonly { checked: boolean; builder?: TeamRoleState }[];
+    testerRole?: TeamRoleState;
+    roles?: readonly TeamRoleState[];
+  },
 ): readonly BuildPipelineStep[] {
   const buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id));
   const setup = target.setup.progress;
@@ -339,6 +351,7 @@ export function buildPipelineSteps(
     label: "Prepare",
     detail: setup.state === "ready" ? "Ready" : setup.state === "stopped" ? "Stopped" : preparingHeadings[setup.step],
     status: setup.state === "ready" ? "done" : setup.state === "stopped" ? "attention" : "active",
+    pulse: setup.state === "preparing",
   };
 
   const slices = setupDone && saved?.state === "started" && saved.target_progress?.target.id === target.target.id
@@ -361,6 +374,20 @@ export function buildPipelineSteps(
     : blockedBuilders.length < uncheckedRows.length
       ? (blockedBuilders.length === 1 ? "1 needs help" : `${blockedBuilders.length} need help`)
       : blockedBuilders[0];
+  const servicesStatus: BuildPipelineStep["status"] = !setupDone
+    ? "pending"
+    : allServicesChecked
+      ? "done"
+      : blockedBuilderDetail !== undefined || hasServiceAttention
+        ? "attention"
+        : target.paused ? "pending" : "active";
+  const hasActiveManagedBuilder = uncheckedRows.length > 0
+    ? uncheckedRows.some((row) =>
+        row.builder !== undefined && row.builder.terminal_managed &&
+        roleMatchesChangeScope(row.builder, undefined, buildChangeIDs) && roleHasLiveWork(row.builder))
+    : (workers?.roles ?? []).some((role) =>
+        role.role === "builder" && role.terminal_managed &&
+        roleMatchesChangeScope(role, undefined, buildChangeIDs) && roleHasLiveWork(role));
   const servicesStep: BuildPipelineStep = {
     key: "services",
     label: totalSlices === 1 ? "Service" : "Services",
@@ -375,33 +402,34 @@ export function buildPipelineSteps(
             : totalSlices !== undefined && checkedSlices !== undefined
               ? `${checkedSlices} of ${totalSlices} checked`
               : "Building",
-    status: !setupDone
-      ? "pending"
-      : allServicesChecked
-        ? "done"
-        : blockedBuilderDetail !== undefined || hasServiceAttention
-          ? "attention"
-          : target.paused ? "pending" : "active",
+    status: servicesStatus,
+    pulse: servicesStatus === "active" && hasActiveManagedBuilder,
   };
 
   const steps: BuildPipelineStep[] = [prepareStep, servicesStep];
   if (usesTester) {
     const tester = buildTesterStatus(saved, true);
     if (!setupDone) {
-      steps.push({ key: "tests", label: "Tests", detail: "Waiting", status: "pending" });
+      steps.push({ key: "tests", label: "Tests", detail: "Waiting", status: "pending", pulse: false });
     } else if (tester !== undefined) {
       const blockedTesterDetail = !tester.ready && !target.paused
         ? scopedBlockedRoleDetail(workers?.testerRole, buildChangeIDs)
         : undefined;
+      const testsStatus: BuildPipelineStep["status"] = tester.ready
+        ? "done"
+        : blockedTesterDetail !== undefined || tester.attention
+          ? "attention"
+          : target.paused ? "pending" : "active";
+      const hasActiveManagedTester = workers?.testerRole !== undefined &&
+        workers.testerRole.terminal_managed &&
+        roleMatchesChangeScope(workers.testerRole, undefined, buildChangeIDs) &&
+        roleHasLiveWork(workers.testerRole);
       steps.push({
         key: "tests",
         label: "Tests",
         detail: blockedTesterDetail ?? tester.label,
-        status: tester.ready
-          ? "done"
-          : blockedTesterDetail !== undefined || tester.attention
-            ? "attention"
-            : target.paused ? "pending" : "active",
+        status: testsStatus,
+        pulse: testsStatus === "active" && (tester.state === "reported" || hasActiveManagedTester),
       });
     }
   }
@@ -432,6 +460,7 @@ export function buildPipelineSteps(
         : verifyAttention
           ? "attention"
           : "pending",
+    pulse: verifyRunning,
   });
   return steps;
 }

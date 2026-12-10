@@ -11,7 +11,7 @@ import {
 } from "../domain/conversation";
 import {
   ROLE_TITLES, SENDER_INITIALS, canRestartErroredRole, formatMessageSender, formatRelativeTime, formatSenderName,
-  isAttachedRoleSession, messageSenderInitial, roleNeedsRecovery,
+  isAttachedRoleSession, messageSenderInitial, roleHasLiveWork, roleNeedsRecovery,
 } from "../domain/roles";
 import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
 import { Icon } from "./icon";
@@ -352,6 +352,7 @@ interface LiveTeamCardProps {
   singleServiceKey?: string;
   heartbeat?: React.ReactNode;
   heartbeatActive?: boolean;
+  heartbeatPulse?: boolean;
   actionLabel?: string;
   visibleTerminalHandle?: string;
   channelOpen?: boolean;
@@ -371,6 +372,7 @@ export function LiveTeamCard({
   singleServiceKey,
   heartbeat,
   heartbeatActive = false,
+  heartbeatPulse = false,
   actionLabel,
   visibleTerminalHandle,
   channelOpen,
@@ -511,7 +513,9 @@ export function LiveTeamCard({
         <div className="live-team-foot" data-foot-only={visible.length === 0 || undefined}>
           {heartbeat === undefined && !heartbeatActive ? null : (
             <div className="live-team-status">
-              {heartbeatActive ? <span className="live-team-pip" aria-hidden="true" /> : null}
+              {heartbeatActive ? (
+                <span className="live-team-pip" data-pulse={heartbeatPulse || undefined} aria-hidden="true" />
+              ) : null}
               {heartbeat}
             </div>
           )}
@@ -534,7 +538,7 @@ export function summarizeWorkingRoles(
   serviceTitles?: ReadonlyMap<string, string>,
   singleServiceKey?: string,
 ): string | undefined {
-  const active = roles.filter((role) => role.state === "working" || role.state === "starting");
+  const active = roles.filter(roleHasLiveWork);
   if (active.length === 0) return undefined;
   const builders = active.filter((role) => role.role === "builder");
   const others = active.filter((role) => role.role !== "builder");

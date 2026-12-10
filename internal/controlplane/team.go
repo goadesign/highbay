@@ -112,11 +112,16 @@ type (
 		RegisterBuildRoles(context.Context, BuildFolders) error
 		Supervise(context.Context, AssignmentReader) error
 	}
-	// WorkspaceTeam pairs the roles and unanswered requests from the same
-	// observed Project channel so the owner sees one current attention list.
+	// WorkspaceTeam pairs the roles, pending in-flight operation keys, and
+	// unanswered requests from the same observed Project channel so the owner
+	// sees one current attention list.
 	WorkspaceTeam struct {
 		// Snapshot contains the roles and history version for the project read.
 		Snapshot *genhighbay.TeamSnapshot
+		// PendingActivities marks role slots (keyed by RoleActivityKey) whose
+		// exposed Activity is an in-flight Highbay operation that has not
+		// completed yet.
+		PendingActivities map[string]bool
 		// ChannelRequests holds each retained unanswered request once.
 		ChannelRequests []*genhighbay.WorkspaceAgentRequest
 		// ChannelHistoryIncomplete indicates that older posts are unavailable.
@@ -284,13 +289,23 @@ func (a TeamAssignments) HasWorkForWorker(role, handle string) bool {
 	return a.HasWork(role)
 }
 
+// RoleActivityKey identifies one role slot inside WorkspaceTeam.PendingActivities.
+func RoleActivityKey(role, handle string) string {
+	return role + "\x00" + handle
+}
+
 // GetTeam reads only the project owner's current snapshot and creates no team.
 func (c *ControlPlane) GetTeam(ctx context.Context) (*genhighbay.TeamSnapshot, error) {
 	team, err := c.ownedTeam(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return team.ReadTeam(ctx)
+	wt, err := team.ReadWorkspaceTeam(ctx)
+	if err != nil {
+		return nil, err
+	}
+	c.retireSettledDesignWorkForRoles(ctx, wt.Snapshot, wt.PendingActivities)
+	return wt.Snapshot, nil
 }
 
 // GetTeamConversation returns the project's Chorus conversation as the team

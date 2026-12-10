@@ -220,12 +220,23 @@
 }
 
 .workspace-run-pip {
+  position: relative;
   inline-size: 7px;
   block-size: 7px;
   flex: none;
   border-radius: 50%;
   background: var(--pip-live);
   box-shadow: 0 0 0 3px var(--success-soft);
+}
+.workspace-run-pip[data-pulse="true"] { animation: highbay-beacon-core 2.1s ease-in-out infinite; }
+.workspace-run-pip[data-pulse="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pip-live);
+  pointer-events: none;
+  animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 .workspace-run[data-attention="true"] { border-color: var(--warning); color: var(--warning); }
 .workspace-run[data-attention="true"] .workspace-run-pip { background: var(--warning); box-shadow: 0 0 0 3px var(--warning-soft); }
@@ -282,20 +293,11 @@
   cursor: pointer;
   white-space: nowrap;
 }
-.workspace-crew:hover {
-  background: var(--surface-2);
-}
-.workspace-crew[data-open="true"] {
-  background: var(--surface-2);
-  border-color: var(--border-strong);
-}
-.workspace-crew[data-attention="true"] {
-  border-color: var(--accent-border);
-}
-.workspace-crew:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+.workspace-crew:hover { background: var(--surface-2); }
+.workspace-crew[data-open="true"] { background: var(--surface-2); border-color: var(--border-strong); }
+.workspace-crew[data-attention="true"] { border-color: var(--accent-border); }
+.workspace-crew[data-working="true"] { border-color: color-mix(in srgb, var(--pip-live) 42%, var(--border)); }
+.workspace-crew:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .workspace-crew-attention {
   inline-size: 7px;
   block-size: 7px;
@@ -304,25 +306,34 @@
   background: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.workspace-crew-faces {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
+.workspace-crew-live {
+  position: relative;
+  inline-size: 7px;
+  block-size: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--pip-live);
+  box-shadow: 0 0 0 3px var(--success-soft);
 }
-.workspace-crew-faces .role-avatar {
-  inline-size: auto;
-  min-inline-size: 20px;
-  block-size: 20px;
-  font-size: 9.5px;
+.workspace-crew-live[data-pulse="true"] { animation: highbay-beacon-core 2.1s ease-in-out infinite; }
+.workspace-crew-live[data-pulse="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--pip-live);
+  pointer-events: none;
+  animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
-.workspace-crew .icon {
-  width: 13px;
-  height: 13px;
-  color: var(--muted);
-  transition: transform 140ms ease-out;
-}
-.workspace-crew[data-open="true"] .icon {
-  transform: rotate(180deg);
+.workspace-crew-faces { display: inline-flex; align-items: center; gap: 3px; }
+.workspace-crew-faces .role-avatar { inline-size: auto; min-inline-size: 20px; block-size: 20px; font-size: 9.5px; }
+.workspace-crew .icon { width: 13px; height: 13px; color: var(--muted); transition: transform 140ms ease-out; }
+.workspace-crew[data-open="true"] .icon { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) {
+  .workspace-run-pip[data-pulse="true"],
+  .workspace-crew-live[data-pulse="true"] { animation: none; }
+  .workspace-run-pip[data-pulse="true"]::after,
+  .workspace-crew-live[data-pulse="true"]::after { animation: none; display: none; }
 }
 
 .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) {
@@ -618,26 +629,10 @@ button.workspace-link:disabled {
 }
 
 /* Recovery & Reference Surfaces */
-.workspace-reference {
-  display: grid;
-  gap: var(--s5);
-}
-
-.workspace-reference h2 {
-  margin: 0;
-  font-size: 1rem;
-}
-
-.workspace-reference p,
-.workspace-reference dl {
-  margin: var(--s2) 0 0;
-}
-
-.workspace-reference dl {
-  display: grid;
-  gap: var(--s2);
-}
-
+.workspace-reference { display: grid; gap: var(--s5); }
+.workspace-reference h2 { margin: 0; font-size: 1rem; }
+.workspace-reference p, .workspace-reference dl { margin: var(--s2) 0 0; }
+.workspace-reference dl { display: grid; gap: var(--s2); }
 .workspace-reference dt { font-weight: 650; }
 .workspace-reference dd { margin: 0; color: var(--muted); }
 

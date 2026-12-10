@@ -435,6 +435,7 @@
   font-weight: 600;
 }
 .build-prep-mark {
+  position: relative;
   display: inline-grid;
   place-items: center;
   inline-size: 18px;
@@ -457,16 +458,19 @@
   border-color: var(--accent);
   background: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
-  animation: build-prep-pulse 1.5s ease-in-out infinite;
 }
-@keyframes build-prep-pulse {
-  0%, 100% { box-shadow: 0 0 0 2px var(--accent-soft); }
-  50% { box-shadow: 0 0 0 6px var(--accent-soft); }
+.build-prep-steps > li[data-status="active"][data-animated="true"] .build-prep-mark {
+  animation: highbay-beacon-core 2.1s ease-in-out infinite;
 }
-@media (prefers-reduced-motion: reduce) {
-  .build-prep-steps > li[data-status="active"] .build-prep-mark {
-    animation: none;
-  }
+.build-prep-steps > li[data-status="active"][data-animated="true"] .build-prep-mark::after,
+.build-pipeline > li[data-status="active"][data-animated="true"] .build-prep-mark::after {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  border-radius: inherit;
+  background: var(--accent);
+  pointer-events: none;
+  animation: highbay-step-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
 }
 
 .needs-you-nav {
@@ -517,7 +521,7 @@
   box-shadow: inset 0 0 0 3px var(--surface), 0 0 0 2px var(--accent-soft);
 }
 .build-pipeline > li[data-status="active"][data-animated="true"] .build-prep-mark {
-  animation: build-prep-pulse 1.5s ease-in-out infinite;
+  animation: highbay-beacon-core 2.1s ease-in-out infinite;
 }
 .build-pipeline > li[data-status="attention"] {
   border-color: var(--warning);
@@ -673,7 +677,10 @@
   font-weight: 400;
 }
 @media (prefers-reduced-motion: reduce) {
-  .build-pipeline > li[data-status="active"] .build-prep-mark { animation: none; }
+  .build-prep-steps > li[data-status="active"][data-animated="true"] .build-prep-mark,
+  .build-pipeline > li[data-status="active"][data-animated="true"] .build-prep-mark { animation: none; }
+  .build-prep-steps > li[data-status="active"][data-animated="true"] .build-prep-mark::after,
+  .build-pipeline > li[data-status="active"][data-animated="true"] .build-prep-mark::after { animation: none; display: none; }
 }
 
 .build-membership {
