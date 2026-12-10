@@ -10,7 +10,7 @@ export interface AgreedFlowVerification {
   story: string;
   title: string;
   address: WorkspaceAddress;
-  status: "passed" | "failed" | "uncovered" | "unmapped" | "not_reported" | "running" | "not_completed";
+  status: VerificationSummary["status"] | "uncovered" | "unmapped" | "not_reported" | "running" | "not_completed";
   summary: string;
   explanation?: string;
 }
@@ -22,10 +22,22 @@ interface VerifiedScenario {
 
 interface VerificationFlow {
   key: string;
+  flowKey?: string;
+  story?: string;
   title: string;
   address?: WorkspaceAddress;
   changes: AgreedChangeSummary[];
   scenarios: VerifiedScenario[];
+}
+
+interface VerificationSummary {
+  status: "passed" | "failed" | "incomplete";
+  summary: string;
+}
+
+interface AdditionalVerificationSummary extends VerificationSummary {
+  kind: "unchanged" | "unmapped";
+  title: string;
 }
 
 const outcomeTitles: Record<VerificationScenario["outcome"], string> = {
@@ -119,10 +131,10 @@ export function verificationFlows(run: VerificationReviewResult): VerificationFl
     let group = byFlow.get(key);
     if (group === undefined) {
       group = {
-        key, title: flow?.title ?? "Tests",
+        key, flowKey: flow?.key, story: flow === undefined ? undefined : test?.story, title: flow?.title ?? "Tests",
         address: flow === undefined ? undefined : {
           kind: "change", id: run.change_id, proposal: {
-            revision: run.request_revision, design: { kind: "overview", flowKey: flow.key },
+            revision: run.request_revision, saved: true, design: { kind: "overview", flowKey: flow.key },
           },
         },
         touching: new Set(),
@@ -237,30 +249,19 @@ export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFl
         });
         continue;
       }
-      const failed = scenarios.filter((scenario) => scenario.outcome !== "passed");
-      if (failed.length > 0) {
-        const first = failed[0];
-        const firstDiag = first.error ?? first.checks?.find((check) => !check.passed)?.diagnostic;
-        rows.push({
-          key: dedupeKey,
-          story: recordedStory.name,
-          title: flow.title,
-          address,
-          status: "failed",
-          summary: `${failed.length} of ${scenarios.length} ${scenarios.length === 1 ? "test" : "tests"} failed`,
-          explanation: firstDiag,
-        });
-        continue;
-      }
-      const firstExplanation = scenarios.map((scenario) => explanations.get(scenario.id)).find((text) => text !== undefined);
+      const summary = summarizeTestOutcomes(scenarios);
+      const problem = scenarios.find(({ outcome }) => outcome === "failed") ??
+        scenarios.find(({ outcome }) => outcome !== "passed");
+      const explanation = problem === undefined
+        ? scenarios.map((scenario) => explanations.get(scenario.id)).find((text) => text !== undefined)
+        : problem.error ?? problem.checks?.find((check) => !check.passed)?.diagnostic;
       rows.push({
         key: dedupeKey,
         story: recordedStory.name,
         title: flow.title,
         address,
-        status: "passed",
-        summary: `${scenarios.length} ${scenarios.length === 1 ? "test" : "tests"} passed`,
-        explanation: firstExplanation,
+        ...summary,
+        explanation,
       });
     }
   }
@@ -281,4 +282,40 @@ export function verificationEarlierFailures(
     if (Number.isFinite(currentTime) && Number.isFinite(entryTime) && entryTime > currentTime) return false;
     return entry.state.type === "completed" && !entry.state.value.report.passed;
   });
+}
+
+// verificationAdditionalTests summarizes the report rows outside the agreed
+// changed flows, keeping unmapped tests separate from mapped existing flows.
+export function verificationAdditionalTests(
+  changedFlowKeys: readonly string[],
+  groups: readonly VerificationFlow[],
+): AdditionalVerificationSummary[] {
+  const changedKeys = new Set(changedFlowKeys);
+  const unchanged = groups.filter(({ flowKey }) => flowKey !== undefined && !changedKeys.has(flowKey));
+  const unmapped = groups.find(({ flowKey }) => flowKey === undefined);
+  const summaries: AdditionalVerificationSummary[] = [];
+  if (unchanged.length > 0) {
+    const title = unchanged.length === 1 ? unchanged[0].title : "Existing flows";
+    const scenarios = unchanged.flatMap((group) => group.scenarios.map(({ scenario }) => scenario));
+    summaries.push({ kind: "unchanged", title, ...summarizeTestOutcomes(scenarios) });
+  }
+  if (unmapped !== undefined) {
+    const scenarios = unmapped.scenarios.map(({ scenario }) => scenario);
+    summaries.push({ kind: "unmapped", title: "Other tests", ...summarizeTestOutcomes(scenarios) });
+  }
+  return summaries;
+}
+
+// summarizeTestOutcomes preserves the recorded outcome for every reported case.
+function summarizeTestOutcomes(scenarios: readonly VerificationScenario[]): VerificationSummary {
+  const counts: Record<VerificationScenario["outcome"], number> = { passed: 0, failed: 0, not_run: 0, harness_error: 0 };
+  for (const scenario of scenarios) counts[scenario.outcome]++;
+  const status = counts.failed > 0 ? "failed" : counts.passed === scenarios.length ? "passed" : "incomplete";
+  const summary = [
+    [counts.passed, "passed"],
+    [counts.failed, "failed"],
+    [counts.not_run, "did not run"],
+    [counts.harness_error, "could not run"],
+  ].flatMap(([count, label]) => count === 0 ? [] : [`${count} ${count === 1 ? "test" : "tests"} ${label}`]).join(" · ");
+  return { status, summary };
 }

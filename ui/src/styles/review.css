@@ -48,6 +48,7 @@
 }
 .ui-ledger-icon[data-tone="ok"] { color: var(--success); }
 .ui-ledger-icon[data-tone="warn"] { color: var(--warning); }
+.ui-ledger-icon[data-tone="danger"] { color: var(--danger); }
 
 .ui-ledger-body {
   flex: 1;
@@ -250,7 +251,7 @@
   grid-column: 1 / -1;
   width: 100%;
   margin: 0;
-  padding: var(--s2) var(--s3) var(--s2) calc(var(--s3) + 3px);
+  padding: var(--s2) var(--s3) var(--s2) calc(var(--s3) + 6px);
   border: 1px solid var(--accent-border);
   border-radius: var(--r-lg);
   background: var(--surface);
@@ -262,21 +263,12 @@
 .agent-you-callout::before {
   content: "";
   position: absolute;
-  inset-block: 0;
-  inset-inline-start: 0;
+  inset-block: 10px;
+  inset-inline-start: 4px;
   inline-size: 3px;
+  border-radius: 3px;
   background: var(--accent);
   pointer-events: none;
-}
-
-main:where([data-layout="split"], [data-layout="project"]) > .agent-you-callout {
-  margin-block-end: 0;
-}
-
-main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect"]) > .agent-you-callout {
-  width: calc(100% - 2 * clamp(16px, 3vw, 40px));
-  max-inline-size: calc(1520px - 2 * clamp(16px, 3vw, 40px));
-  margin: var(--s4) auto 0;
 }
 
 .agent-you-head {

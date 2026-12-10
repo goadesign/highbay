@@ -50,11 +50,13 @@ export function WorkspaceBar({
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
   const crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle";
+  const showBackChevron = address.kind === "needs-you" || (address.kind !== "project-design" && subject !== undefined);
   return (
     <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
         <WorkspaceLink address={{ kind: "project" }} title={`Go to ${project}`}
           current={address.kind === "project"} onNavigate={onNavigate}>
+          {showBackChevron ? <span className="workspace-back" aria-hidden="true"><Icon name="chevron" /></span> : null}
           <span className="workspace-mark" aria-hidden="true">H</span>
           <span className="workspace-project-name">{project}</span>
         </WorkspaceLink>
@@ -63,40 +65,35 @@ export function WorkspaceBar({
             <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
             <strong className="workspace-location">Needs you</strong>
           </>
-        ) : address.kind === "project-design" ? (
-          <>
-            <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
-            <strong className="workspace-location">Current design</strong>
-          </>
-        ) : subject === undefined ? null : (
+        ) : address.kind === "project-design" || subject === undefined ? null : (
           <>
             <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
             <span className="workspace-subject" title={subject}>{subject}</span>
             {merged ? <span className="workspace-agreed">Merged</span> : agreed ? <span className="workspace-agreed">Agreed</span> : null}
           </>
         )}
-        {buildStatus !== undefined && buildAddress !== undefined ? (
-          <span className="workspace-run" data-attention={buildStatusAttention || undefined}>
-            <WorkspaceLink address={buildAddress} onNavigate={onNavigate} title="Open active build">
-              <span
-                className="workspace-run-pip"
-                data-pulse={!disconnected && !buildStatusAttention && buildStatusPulse || undefined}
-                aria-hidden="true"
-              />
-              <span className="workspace-run-label">{buildStatus}</span>
-            </WorkspaceLink>
-            {onPauseBuild === undefined ? null : (
-              <button className="workspace-run-stop" type="button" aria-label="Pause build"
-                disabled={pauseBuildDisabled} onClick={onPauseBuild}><Icon name="pause" />Pause</button>
-            )}
-          </span>
-        ) : null}
-        {pausedBuild === undefined ? null : (
-          <span className="workspace-run">
-            <WorkspaceLink address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>
-          </span>
-        )}
       </nav>
+      {buildStatus !== undefined && buildAddress !== undefined ? (
+        <span className="workspace-run" data-attention={buildStatusAttention || undefined}>
+          <WorkspaceLink address={buildAddress} onNavigate={onNavigate} title="Open active build">
+            <span
+              className="workspace-run-pip"
+              data-pulse={!disconnected && !buildStatusAttention && buildStatusPulse || undefined}
+              aria-hidden="true"
+            />
+            <span className="workspace-run-label">{buildStatus}</span>
+          </WorkspaceLink>
+          {onPauseBuild === undefined ? null : (
+            <button className="workspace-run-stop" type="button" aria-label="Pause build"
+              disabled={pauseBuildDisabled} onClick={onPauseBuild}><Icon name="pause" />Pause</button>
+          )}
+        </span>
+      ) : null}
+      {pausedBuild === undefined ? null : (
+        <span className="workspace-run">
+          <WorkspaceLink address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>
+        </span>
+      )}
       <nav className="workspace-nav" aria-label="Workspace">
         {reviewCount > 0 || statusUnknown ? (
           <WorkspaceLink address={{ kind: "needs-you" }} onNavigate={onNavigate}
@@ -156,25 +153,31 @@ export function WorkspaceBar({
 export interface ChangeHeaderProps {
   stage: WorkspaceBarStage;
   stageAddresses?: Partial<Record<WorkspaceBarStage, WorkspaceAddress>>;
+  build?: { complete: boolean; attention: boolean };
   merged?: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
 // ChangeHeader renders the change-scoped Discover → Design → Build → Validate
 // stepper directly beneath the invariant global top bar.
-export function ChangeHeader({ stage, stageAddresses, merged = false, onNavigate }: ChangeHeaderProps) {
+export function ChangeHeader({ stage, stageAddresses, build, merged = false, onNavigate }: ChangeHeaderProps) {
   const stageIndex = stages.indexOf(stage);
   return (
     <div className="change-header">
       <ol className="workspace-journey" aria-label="Change stages">
         {stages.map((step, index) => {
           const current = step === stage;
-          const done = index < stageIndex || (merged && step === "Validate");
+          const buildStep = step === "Build" && !merged ? build : undefined;
+          const attention = buildStep?.attention === true;
+          const showAttentionIcon = attention && index < stageIndex;
+          const done = !attention && buildStep?.complete !== false &&
+            (index < stageIndex || (merged && step === "Validate"));
           const target = stageAddresses?.[step];
           return (
             <li
               key={step}
               data-done={done || undefined}
+              data-attention={attention || undefined}
               data-current={current || undefined}
               aria-current={target === undefined && current ? "step" : undefined}
             >
@@ -184,12 +187,12 @@ export function ChangeHeader({ stage, stageAddresses, merged = false, onNavigate
                   current={current ? "step" : undefined}
                   onNavigate={onNavigate}
                 >
-                  {done ? <Icon name="check" /> : null}
+                  {done ? <Icon name="check" /> : showAttentionIcon ? <Icon name="warn" /> : null}
                   {step}
                 </WorkspaceLink>
               ) : (
                 <>
-                  {done ? <Icon name="check" /> : null}
+                  {done ? <Icon name="check" /> : showAttentionIcon ? <Icon name="warn" /> : null}
                   {step}
                 </>
               )}

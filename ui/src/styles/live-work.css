@@ -13,6 +13,10 @@ main:where([data-layout="split"], [data-layout="project"]) > .stage-live-region 
   margin-block-end: 0;
 }
 
+main[data-layout="split"] > .stage-live-region {
+  order: -2;
+}
+
 main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect"]) > .stage-live-region {
   width: calc(100% - 2 * clamp(16px, 3vw, 40px));
   max-inline-size: calc(1520px - 2 * clamp(16px, 3vw, 40px));

@@ -14,7 +14,7 @@ import { LiveTrialPanel, type LiveTrialDraft } from "./live-trial-panel";
 import { VerificationEvidencePanel, VerificationGroups } from "./verification-evidence";
 import {
   agreementAddress, formatVerificationEnvironment, verificationAgreedFlows,
-  verificationEarlierFailures, verificationFlows, verificationHeading, verificationTime,
+  verificationAdditionalTests, verificationEarlierFailures, verificationFlows, verificationHeading, verificationTime,
 } from "./verification-model";
 
 // PreviousVerifiedResult contains the exact agreements on the earlier mergeable result.
@@ -102,9 +102,9 @@ export function VerdictView({
   tabs.push({ id: "evidence", label: "Evidence & runs", target: evidenceAddress });
 
   const agreedFlows = verificationAgreedFlows(result);
-  const hasUnmappedFailure = !passed && verificationFlows(result).some(
-    (group) => group.key === "" && group.scenarios.some(({ scenario }) => scenario.outcome !== "passed"),
-  );
+  const hasMappedFlows = agreedFlows.length > 0 && story.state === "recorded" && story.mapping.state === "mapped";
+  const additionalTests = hasMappedFlows
+    ? verificationAdditionalTests(story.changed_flow_keys, verificationFlows(result)) : [];
   const flowTitleCounts = new Map<string, number>();
   for (const flow of agreedFlows) {
     flowTitleCounts.set(flow.title, (flowTitleCounts.get(flow.title) ?? 0) + 1);
@@ -136,7 +136,7 @@ export function VerdictView({
       <div className="verdict-title-row">
         <h1>{heading}</h1>
         {merged === undefined && result.state.type === "completed" ? (
-          <Badge variant={passed ? "success" : "destructive"}>
+          <Badge variant="outline">
             {formatVerificationEnvironment(result.state.value.environment)}
           </Badge>
         ) : null}
@@ -288,8 +288,8 @@ export function VerdictView({
                       {agreedFlows.map((flow) => (
                         <LedgerRow
                           key={flow.key}
-                          icon={flow.status === "passed" ? "check" : flow.status === "failed" ? "warn" : "info"}
-                          tone={flow.status === "passed" ? "ok" : flow.status === "failed" ? "warn" : undefined}
+                          icon={flow.status === "passed" ? "check" : flow.status === "failed" ? "close" : "info"}
+                          tone={flow.status === "passed" ? "ok" : flow.status === "failed" ? "danger" : undefined}
                         >
                           <div className="verdict-flow-row">
                             <div className="verdict-flow-head">
@@ -315,6 +315,28 @@ export function VerdictView({
                   </section>
                 ) : null}
 
+                {additionalTests.length === 0 ? null : (
+                  <Ledger label="Additional tests">
+                    {additionalTests.map((group) => (
+                      <LedgerRow
+                        key={group.kind}
+                        icon={group.status === "passed" ? "check" : group.status === "failed" ? "close" : "info"}
+                        tone={group.status === "passed" ? "ok" : group.status === "failed" ? "danger" : undefined}
+                      >
+                        <div className="verdict-flow-head">
+                          <span className="verdict-flow-title">
+                            <WorkspaceLink address={evidenceAddress} onNavigate={onNavigate}>{group.title}</WorkspaceLink>
+                            {group.kind === "unchanged" ? <span className="verdict-flow-story">Unchanged</span> : null}
+                          </span>
+                          <Badge variant={group.status === "passed" ? "success" : group.status === "failed" ? "destructive" : "outline"}>
+                            {group.summary}
+                          </Badge>
+                        </div>
+                      </LedgerRow>
+                    ))}
+                  </Ledger>
+                )}
+
                 {checkedServices.length > 0 && !checksOnly ? (
                   <section className="verification-record" aria-label="Changed services">
                     <h2 className="stage-eyebrow">Services checked</h2>
@@ -328,7 +350,7 @@ export function VerdictView({
 
                 <div className="verdict-results-card">
                   {checksSummary === null
-                    ? (agreedFlows.length === 0 || hasUnmappedFailure || (story.state === "recorded" && story.mapping.state !== "mapped")
+                    ? (!hasMappedFlows
                       ? <VerificationGroups result={result} onNavigate={onNavigate} preview />
                       : null)
                     : (

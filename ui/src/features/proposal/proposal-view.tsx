@@ -441,6 +441,7 @@ export function ProposalView({
         <ProposalPreview
           snapshot={snapshot}
           flows={walkFlows}
+          questionsToAnswer={questionsToAnswer}
           disabled={disabled}
           onWalk={onWalk}
           designAddress={designAddress}
@@ -661,12 +662,13 @@ export function ProposalReadFallback({
 
 // ProposalPreview renders DDD's walk-ready split: cases to check and flow rows beside sticky C4 architecture.
 function ProposalPreview({
-  snapshot, flows, disabled, onWalk, designAddress, onNavigate,
+  snapshot, flows, questionsToAnswer, disabled, onWalk, designAddress, onNavigate,
   isSubjectOpen, onToggleCorrection, renderCorrectionBox,
   metadata, activity, boundary, original,
 }: {
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
+  questionsToAnswer: ReadonlySet<string>;
   disabled: boolean;
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
@@ -762,6 +764,7 @@ function ProposalPreview({
                 key={item.key}
                 flow={item}
                 snapshot={snapshot}
+                openDecisionKeys={questionsToAnswer}
                 heading={<LinkButton variant="text" onClick={() => onWalk(startFlow(item))}>{item.title}</LinkButton>}
                 contractAddress={(serviceKey) => designAddress({ kind: "contracts", serviceKey })}
                 correction={{

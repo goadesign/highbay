@@ -42,8 +42,10 @@
 
 .doc-nav h2 {
   margin: 12px 8px 4px;
-  color: var(--text);
-  font: 650 13px/1.3 var(--font);
+  color: var(--faint);
+  font: 600 11px/1.2 var(--font);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
 }
 
 .doc-desktop-nav {

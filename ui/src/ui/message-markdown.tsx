@@ -750,6 +750,20 @@ function isEscapablePunctuation(ch: string): boolean {
   return "\\`*_{}[]()#+-.!~@|<>".includes(ch);
 }
 
+// parseMarkdownSymbolKind narrows a regex capture into a typed design symbol kind.
+function parseMarkdownSymbolKind(raw: string): MarkdownSymbolKind | undefined {
+  switch (raw) {
+    case "service":
+    case "method":
+    case "flow":
+    case "event":
+    case "client":
+      return raw;
+    default:
+      return undefined;
+  }
+}
+
 // renderInline parses inline Markdown spans safely without HTML injection.
 function renderInline(line: string, ctx: InlineContext, depth = 0): React.ReactNode[] {
   if (depth > 8) return [line];
@@ -800,12 +814,14 @@ function renderInline(line: string, ctx: InlineContext, depth = 0): React.ReactN
     if (ch === "@" && ctx.symbol !== undefined && (i === 0 || !/[\w/`]/.test(line[i - 1]))) {
       const symMatch = /^@(service|method|flow|event|client):([A-Za-z0-9_.-]*[A-Za-z0-9_-])/.exec(line.slice(i));
       if (symMatch !== null) {
-        flushPlain();
-        const kind = symMatch[1] as MarkdownSymbolKind;
-        const target = symMatch[2];
-        nodes.push(ctx.symbol(kind, target, nextKey("sym")));
-        i += symMatch[0].length;
-        continue;
+        const kind = parseMarkdownSymbolKind(symMatch[1]);
+        if (kind !== undefined) {
+          flushPlain();
+          const target = symMatch[2];
+          nodes.push(ctx.symbol(kind, target, nextKey("sym")));
+          i += symMatch[0].length;
+          continue;
+        }
       }
     }
 

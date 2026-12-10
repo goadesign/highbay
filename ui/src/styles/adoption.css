@@ -59,6 +59,10 @@
   color: var(--text);
   overflow-wrap: anywhere;
 }
+.adoption-meta > code:first-child {
+  padding-inline-start: 0;
+  background: transparent;
+}
 
 .adoption-findings {
   display: grid;
@@ -66,6 +70,13 @@
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.adoption-findings[data-quiet] .adoption-finding {
+  padding-inline: 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
 }
 
 .adoption-finding {

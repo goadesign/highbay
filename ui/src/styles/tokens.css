@@ -9,8 +9,8 @@
   --hover: light-dark(rgba(15, 23, 42, 0.04), rgba(248, 250, 252, 0.05));
   --text: light-dark(#0f172a, #f8fafc);
   --muted: light-dark(#475569, #94a3b8);
-  /* --faint uses #5e6e82 light / #7a8ba0 dark (>= 4.6:1 on --bg, --surface, and --surface-2) for WCAG AA contrast. */
-  --faint: light-dark(#5e6e82, #7a8ba0);
+  /* --faint uses #57667a light / #8192a8 dark (>= 4.5:1 across --bg, --surface, --surface-2, and --surface-3). */
+  --faint: light-dark(#57667a, #8192a8);
   --border: light-dark(#e2e8f0, #232f43);
   --border-strong: light-dark(#cbd5e1, #334155);
   --border-input: light-dark(#94a3b8, #475569);

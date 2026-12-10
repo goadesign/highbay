@@ -523,9 +523,12 @@
     padding-inline: 8px;
     font-size: 12.5px;
   }
+  .ui-diagram-head .workspace-actions .ui-button:first-child {
+    padding-inline-start: 0;
+  }
   .ui-design-diagram-stage,
   .ui-design-diagram-stage[data-diagram-full="true"] {
-    block-size: max(280px, 42dvh);
+    block-size: max(310px, 44dvh);
   }
   .model-legend {
     column-gap: 10px;

@@ -3,7 +3,9 @@
 // identifies unanswered @You messages from agents.
 
 import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
-import { formatSenderName, roleNeedsUserInput } from "./roles";
+import {
+  formatSenderName, roleAttentionKind, type RoleAttentionMap, type ServerRoleAttentionKind,
+} from "./roles";
 
 interface ChannelAttachment {
   name: string;
@@ -196,6 +198,7 @@ export interface MessageDeliveryTracker {
   readonly queuedCount: number;
   readonly currentWork?: string;
   readonly readByAgent: boolean;
+  readonly blockedReason?: ServerRoleAttentionKind;
 }
 
 // resolveAddressedRole selects the primary project role addressed by a user's
@@ -230,6 +233,7 @@ export function messageDeliveryStatus(
   messages: readonly TeamMessage[],
   roles: readonly TeamRoleState[],
   channel?: string,
+  roleAttention: RoleAttentionMap = new Map(),
 ): MessageDeliveryTracker | undefined {
   if (roles.length === 0 || messages.length === 0) return undefined;
   const channelMessages = channel === undefined
@@ -280,17 +284,17 @@ export function messageDeliveryStatus(
     }
   }
   const currentWork = agent.progress?.headline ?? agent.activity;
+  const blockedReason = roleAttentionKind(agent, roleAttention);
 
   if (!readByAgent) {
+    if (blockedReason !== undefined) {
+      return { phase: "blocked", sent, agent, queuedCount, readByAgent: false, blockedReason };
+    }
     switch (agent.state) {
       case "working":
         return { phase: "queued", sent, agent, queuedCount, currentWork, readByAgent: false };
       case "starting":
         return { phase: "waking", sent, agent, queuedCount, readByAgent: false };
-      case "needs_you":
-        return { phase: roleNeedsUserInput(agent) ? "blocked" : "delivering", sent, agent, queuedCount, readByAgent: false };
-      case "error":
-        return { phase: "blocked", sent, agent, queuedCount, readByAgent: false };
       case "ended":
       case "not_started":
         return { phase: "offline", sent, agent, queuedCount, readByAgent: false };
@@ -299,13 +303,12 @@ export function messageDeliveryStatus(
     }
   }
 
+  if (blockedReason !== undefined) {
+    return { phase: "blocked", sent, agent, queuedCount, readByAgent: true, blockedReason };
+  }
   switch (agent.state) {
     case "working":
       return { phase: "working", sent, agent, queuedCount, currentWork, readByAgent: true };
-    case "needs_you":
-      return { phase: roleNeedsUserInput(agent) ? "blocked" : "read", sent, agent, queuedCount, readByAgent: true };
-    case "error":
-      return { phase: "blocked", sent, agent, queuedCount, readByAgent: true };
     default:
       return { phase: "read", sent, agent, queuedCount, readByAgent: true };
   }

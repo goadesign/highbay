@@ -131,17 +131,18 @@ function formatFailureFlowLabel(flowKey: string, flowLabels?: ReadonlyMap<string
 
 // VerificationAttemptSummary renders one verification attempt and its holdout-safe failure reasons.
 function VerificationAttemptSummary({
-  attempt, label, tone, nowMs, serviceTitles, flowLabels,
+  attempt, label, tone, nowMs, showAge = true, serviceTitles, flowLabels,
 }: {
   attempt: VerificationAttempt;
   label: string;
   tone: "failed" | "active" | "neutral";
   nowMs: number;
+  showAge?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   flowLabels?: ReadonlyMap<string, string>;
 }) {
   const acceptedMs = Date.parse(attempt.accepted_at);
-  const age = Number.isFinite(acceptedMs) ? formatRelativeTime(acceptedMs, nowMs) : "";
+  const age = showAge && Number.isFinite(acceptedMs) ? formatRelativeTime(acceptedMs, nowMs) : "";
   return (
     <section className="build-attempt-card" data-tone={tone} role={tone === "failed" ? "alert" : undefined}>
       <div className="build-attempt-head">
@@ -281,8 +282,10 @@ export function BuildDetailPane({
     const work = !service.checked && role !== undefined
       ? resolveScopedRoleLiveWork(role, undefined, workChangeIDs)
       : undefined;
-    const working = !service.checked && inScope && role !== undefined && roleHasLiveWork(role);
+    const allStepsDone = work !== undefined && work.steps.length > 0 && work.steps.every((step) => step.status === "done");
+    const working = !service.checked && !allStepsDone && inScope && role !== undefined && roleHasLiveWork(role);
     const animate = !offline && !paused && working && role.terminal_managed;
+    const serviceBadgeLabel = service.checked ? "Checked" : allStepsDone && selectedRow.status === "active" ? "Finishing" : service.detail;
     // Pin Builder attribution to this slice's own service key so a shared Builder moving
     // to another service never re-labels a completed slice.
     const workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey);
@@ -324,8 +327,8 @@ export function BuildDetailPane({
               : <WorkspaceLink variant="quiet" address={service.address} onNavigate={onNavigate}>{service.title}</WorkspaceLink>}
           </h2>
         </div>
-        <Badge variant={service.checked ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-          {service.checked ? "Checked" : service.detail}
+        <Badge variant={service.checked ? "success" : selectedRow.status === "attention" ? "warning" : allStepsDone ? "default" : selectedRow.status === "active" ? "accent" : "default"}>
+          {serviceBadgeLabel}
         </Badge>
       </div>
       <BuildDetailBlockers recovery={recovery} prompts={attentionPrompts} busy={busy} onOpenTerminal={onOpenTerminal} />
@@ -339,7 +342,6 @@ export function BuildDetailPane({
           )}
           {modelBadge === undefined ? null : <span className="build-detail-model">{modelBadge}</span>}
           {!service.checked && !role.terminal_managed ? <span className="agent-work-external">in your session</span> : null}
-          {!service.checked && work?.stageLabel !== undefined ? <span className="agent-work-stage">{work.stageLabel}</span> : null}
           {!service.checked && age !== "" ? <time className="agent-work-age">{age}</time> : null}
         </div>
       )}
@@ -363,6 +365,7 @@ export function BuildDetailPane({
               : `Repairing verification failure from Attempt #${serviceFailureAttempt.number}`}
             tone="failed"
             nowMs={nowMs}
+            showAge={false}
             serviceTitles={serviceTitles}
             flowLabels={flowLabels}
           />
@@ -393,8 +396,10 @@ export function BuildDetailPane({
     const work = !testerStatus.ready && role !== undefined
       ? resolveScopedRoleLiveWork(role, undefined, workChangeIDs)
       : undefined;
-    const working = !testerStatus.ready && inScope && role !== undefined && roleHasLiveWork(role);
+    const allStepsDone = work !== undefined && work.steps.length > 0 && work.steps.every((step) => step.status === "done");
+    const working = !testerStatus.ready && !allStepsDone && inScope && role !== undefined && roleHasLiveWork(role);
     const animate = !offline && !paused && working && role.terminal_managed;
+    const testerBadgeLabel = testerStatus.ready ? testerStatus.label : allStepsDone && selectedRow.status === "active" ? "Finishing" : testerStatus.label;
     const modelBadge = role === undefined ? undefined : formatRoleModelBadge(role);
     const age = work?.updatedAtMs !== undefined ? formatRelativeTime(work.updatedAtMs, nowMs) : "";
     const blockerText = testerBlocker !== undefined
@@ -412,8 +417,8 @@ export function BuildDetailPane({
           <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
           <h2>Acceptance tests</h2>
         </div>
-        <Badge variant={testerStatus.ready ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
-          {testerStatus.label}
+        <Badge variant={testerStatus.ready ? "success" : selectedRow.status === "attention" ? "warning" : allStepsDone ? "default" : selectedRow.status === "active" ? "accent" : "default"}>
+          {testerBadgeLabel}
         </Badge>
       </div>
       <BuildDetailBlockers recovery={recovery} prompts={attentionPrompts} busy={busy} onOpenTerminal={onOpenTerminal} />
@@ -427,7 +432,6 @@ export function BuildDetailPane({
           )}
           {modelBadge === undefined ? null : <span className="build-detail-model">{modelBadge}</span>}
           {!testerStatus.ready && !role.terminal_managed ? <span className="agent-work-external">in your session</span> : null}
-          {!testerStatus.ready && work?.stageLabel !== undefined ? <span className="agent-work-stage">{work.stageLabel}</span> : null}
           {!testerStatus.ready && age !== "" ? <time className="agent-work-age">{age}</time> : null}
         </div>
       )}
@@ -558,7 +562,7 @@ export function BuildDetailPane({
     ) : null}
     {phase !== "review_ready" && verdict !== undefined && (latest?.state === "failed" || latest?.state === "not_completed" || repair !== undefined) ? (
       <div className="workspace-actions">
-        <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result</WorkspaceLink>
+        <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
       </div>
     ) : null}
     {phase !== "review_ready" && latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (

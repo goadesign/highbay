@@ -176,9 +176,9 @@ export function LiveTrialPanel({
               : <p>The result isn’t running.</p>}
             {availableServiceKeys.length > 1 ? (
               <label className="trial-service-choice">
-                Builder service
+                Service
                 <Select
-                  aria-label="Builder service"
+                  aria-label="Service"
                   value={requestedSubject ?? availableServiceKeys[0]}
                   options={availableServiceKeys.map((key) => ({ value: key, label: key }))}
                   onValueChange={setServiceKey}
@@ -225,91 +225,93 @@ function TrialModel({ model, active, pending, draft, onChangeDraft, onConfigure 
     : current.kind === "gateway" ? current.gateway_addr : `${formatProviderName(current.provider)} · ${current.model_name}`;
   const valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "";
   return (
-    <section className="trial-model">
-      <h2>Model for agents in your app</h2>
-      {current === undefined ? null : current.kind === "none"
-        ? <p>Not configured — agents inside the running app cannot answer until a model is set.</p>
-        : <p>In use · {currentLabel}</p>}
-      {currentLabel === savedLabel ? null : <p>Next start · {savedLabel}</p>}
-      <form className="trial-form" onSubmit={(event) => {
-        event.preventDefault();
-        if (!valid || pending) return;
-        onConfigure(choice.kind === "gateway" ? { gateway_addr: choice.address.trim() }
-          : { provider: choice.provider, model_name: choice.model.trim() });
-      }}>
-        <div className="trial-connection-group">
-          <span>Connection</span>
-          <PillSwitch
-            label="Connection"
-            options={[
-              {
-                key: "direct",
-                label: "Provider",
-                selected: choice.kind === "direct",
-                onSelect: () => setDraft({
-                  kind: "direct",
-                  provider: saved.kind === "direct" ? saved.provider : "anthropic",
-                  model: saved.kind === "direct" ? saved.model_name : "",
-                }),
-              },
-              {
-                key: "gateway",
-                label: "Model gateway",
-                selected: choice.kind === "gateway",
-                onSelect: () => setDraft({
-                  kind: "gateway",
-                  address: saved.kind === "gateway" ? saved.gateway_addr : "",
-                }),
-              },
-            ]}
-          />
-        </div>
-        {choice.kind === "gateway" ? (
-          <label>
-            Gateway address (host:port)
-            <TextInput
-              placeholder="127.0.0.1:8080"
-              value={choice.address}
-              autoCorrect="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              onChange={(event) => setDraft({ kind: "gateway", address: event.target.value })}
+    <section className="trial-model" aria-label="Model for agents in your app">
+      <h3 className="trial-model-heading">Model for agents in your app</h3>
+      <div className="trial-model-body">
+        {current === undefined ? null : current.kind === "none"
+          ? <p>Not configured — agents inside the running app cannot answer until a model is set.</p>
+          : <p>In use · {currentLabel}</p>}
+        {currentLabel === savedLabel ? null : <p>Next start · {savedLabel}</p>}
+        <form className="trial-form" onSubmit={(event) => {
+          event.preventDefault();
+          if (!valid || pending) return;
+          onConfigure(choice.kind === "gateway" ? { gateway_addr: choice.address.trim() }
+            : { provider: choice.provider, model_name: choice.model.trim() });
+        }}>
+          <div className="trial-connection-group">
+            <span>Connection</span>
+            <PillSwitch
+              label="Connection"
+              options={[
+                {
+                  key: "direct",
+                  label: "Provider",
+                  selected: choice.kind === "direct",
+                  onSelect: () => setDraft({
+                    kind: "direct",
+                    provider: saved.kind === "direct" ? saved.provider : "anthropic",
+                    model: saved.kind === "direct" ? saved.model_name : "",
+                  }),
+                },
+                {
+                  key: "gateway",
+                  label: "Model gateway",
+                  selected: choice.kind === "gateway",
+                  onSelect: () => setDraft({
+                    kind: "gateway",
+                    address: saved.kind === "gateway" ? saved.gateway_addr : "",
+                  }),
+                },
+              ]}
             />
-          </label>
-        ) : (
-          <>
+          </div>
+          {choice.kind === "gateway" ? (
             <label>
-              Provider
-              <Select
-                aria-label="Provider"
-                value={choice.provider}
-                options={[
-                  { value: "anthropic", label: "Anthropic" },
-                  { value: "openai", label: "OpenAI" },
-                ]}
-                onValueChange={(provider) => {
-                  if (provider === "anthropic" || provider === "openai") setDraft({ ...choice, provider });
-                }}
-              />
-            </label>
-            <label>
-              Model name
+              Gateway address (host:port)
               <TextInput
-                placeholder="claude-sonnet-4-5"
-                value={choice.model}
+                placeholder="e.g. 127.0.0.1:8080"
+                value={choice.address}
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
-                onChange={(event) => setDraft({ ...choice, model: event.target.value })}
+                onChange={(event) => setDraft({ kind: "gateway", address: event.target.value })}
               />
-              <small className="highbay-muted">Uses the API key in Highbay’s environment; keys are never entered or shown here.</small>
             </label>
-          </>
-        )}
-        <Button type="submit" variant="secondary" disabled={pending || !valid}>
-          {pending ? "Saving…" : "Use for next start"}
-        </Button>
-      </form>
+          ) : (
+            <>
+              <label>
+                Provider
+                <Select
+                  aria-label="Provider"
+                  value={choice.provider}
+                  options={[
+                    { value: "anthropic", label: "Anthropic" },
+                    { value: "openai", label: "OpenAI" },
+                  ]}
+                  onValueChange={(provider) => {
+                    if (provider === "anthropic" || provider === "openai") setDraft({ ...choice, provider });
+                  }}
+                />
+              </label>
+              <label>
+                Model name
+                <TextInput
+                  placeholder="e.g. claude-sonnet-4-5"
+                  value={choice.model}
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  onChange={(event) => setDraft({ ...choice, model: event.target.value })}
+                />
+                <small className="highbay-muted">Uses the API key in Highbay’s environment; keys are never entered or shown here.</small>
+              </label>
+            </>
+          )}
+          <Button type="submit" variant="secondary" disabled={pending || !valid}>
+            {pending ? "Saving…" : "Use for next start"}
+          </Button>
+        </form>
+      </div>
     </section>
   );
 }

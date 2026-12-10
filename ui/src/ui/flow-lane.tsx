@@ -14,6 +14,7 @@ export interface FlowStepLaneProps {
   snapshot: StudioSnapshot;
   heading: React.ReactNode;
   showSummary?: boolean;
+  openDecisionKeys?: ReadonlySet<string>;
   contractAddress: (serviceKey: string) => WorkspaceAddress;
   questionAddress?: (decisionKey: string) => WorkspaceAddress;
   correction?: { label: string; expanded?: boolean; disabled: boolean; onClick: () => void };
@@ -51,17 +52,10 @@ function modelActorNames(modelJSON: string | undefined): ReadonlyMap<string, str
 
 // FlowStepLane shares one flow-card layout across Proposal preview and Inspect overview.
 export function FlowStepLane({
-  flow, snapshot, heading, showSummary = true, contractAddress, questionAddress, correction, request, onNavigate,
+  flow, snapshot, heading, showSummary = true, openDecisionKeys, contractAddress, questionAddress, correction, request, onNavigate,
 }: FlowStepLaneProps) {
   const actorNames = useMemo(() => modelActorNames(snapshot.model_json), [snapshot.model_json]);
-  const answered = new Set(
-    snapshot.decision_answers
-      .filter((answer) => answer.status === "confirmed" || answer.status === "draft")
-      .map((answer) => answer.decision_key),
-  );
-  const questions = snapshot.decisions.filter(
-    (decision) => decision.flow_key === flow.key && !answered.has(decision.key),
-  );
+  const questions = snapshot.decisions.filter((item) => item.flow_key === flow.key && openDecisionKeys?.has(item.key));
   const stepsByKey = new Map(flow.steps.map((step) => [step.key, step]));
   const path = designPath(flow, snapshot.trace_ticks);
   const trace = path?.ticks ?? [];

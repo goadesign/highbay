@@ -30,8 +30,8 @@ export function Ledger({ label, children }: { label: string; children: React.Rea
 
 interface LedgerRowProps {
   index?: number;
-  icon?: "check" | "info" | "warn";
-  tone?: "ok" | "warn";
+  icon?: "check" | "close" | "info" | "warn";
+  tone?: "ok" | "warn" | "danger";
   children: React.ReactNode;
   correction?: { label: string; expanded?: boolean; disabled: boolean; onClick: () => void };
   request?: React.ReactNode;

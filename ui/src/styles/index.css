@@ -1,4 +1,4 @@
-@layer reset, tokens, primitives, frame, review, layouts;
+@layer reset, tokens, primitives, frame, review, layouts, touch;
 @import "../../node_modules/@xterm/xterm/css/xterm.css" layer(reset);
 @import "./reset.css" layer(reset);
 @import "./tokens.css" layer(tokens);
@@ -22,3 +22,4 @@
 @import "./live-work.css" layer(layouts);
 @import "./models.css" layer(layouts);
 @import "./adoption.css" layer(layouts);
+@import "./touch.css" layer(touch);

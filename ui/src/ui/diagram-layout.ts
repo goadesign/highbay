@@ -62,7 +62,7 @@ export function computeDiagramFit(params: {
   const ty = scrollY
     ? padding - box.y * scale
     : height / 2 - (box.y + box.height / 2) * scale;
-  const scrollLeft = !scrollX || sequence ? 0 : clampScroll((canvasWidth - width) / 2, canvasWidth - width);
+  const scrollLeft = !scrollX || sequence || width < 640 ? 0 : clampScroll((canvasWidth - width) / 2, canvasWidth - width);
   const scrollTop = 0;
   return { scale, tx, ty, scrollX, scrollY, canvasWidth, canvasHeight, scrollLeft, scrollTop };
 }

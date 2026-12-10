@@ -309,9 +309,9 @@
 
 .ct-row .workspace-link {
   display: grid;
-  grid-template-columns: minmax(0, 310px) minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 210px) minmax(0, 1fr) auto;
   align-items: baseline;
-  gap: 4px var(--s5);
+  gap: 4px var(--s4);
   padding: 11px 14px;
   border-radius: 0;
   color: var(--text);

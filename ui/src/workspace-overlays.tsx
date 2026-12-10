@@ -14,7 +14,10 @@ import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
 import { Button, Dock, Icon, ModalDialog, RoleAvatar, StageLiveRegion, TerminalPane, Textarea, TextInput } from "./ui";
-import { ROLE_TITLES, activeCrewFaces, formatSenderName, isConfigurableAgentRole } from "./domain/roles";
+import {
+  ROLE_TITLES, activeCrewFaces, formatSenderName, isConfigurableAgentRole,
+  roleNeedsUserInput, serverRoleAttentionByHandle,
+} from "./domain/roles";
 import type { WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, TeamSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
@@ -118,6 +121,7 @@ export interface WorkspaceOverlaysProps {
   buildStatus: string | undefined;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey: string | undefined;
+  settledWorkerHandles?: ReadonlySet<string>;
   adoption: AdoptionController;
   agents: AgentsController;
   companion: CompanionController;
@@ -129,13 +133,14 @@ export interface WorkspaceOverlaysProps {
 export function WorkspaceOverlays({
   address, stage, disconnected = false, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, changes, buildStatus,
-  serviceTitles, singleServiceKey, adoption, agents, companion, onNavigate, onRender,
+  serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const { team } = workspace;
+  const roleAttention = serverRoleAttentionByHandle(workspace.waiting, settledWorkerHandles);
   const agentsState = agents.state;
   const companionState = companion.state;
   const designNote = companionState.designNote;
-  const activeFaces = activeCrewFaces(team.roles);
+  const activeFaces = activeCrewFaces(team.roles, roleAttention);
   const changeUpdates = card?.design_updates;
   const latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision;
   const addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document"
@@ -148,7 +153,7 @@ export function WorkspaceOverlays({
     item.state === "error" ||
     (item.state === "not_started" &&
       (item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed")));
-  const deliveryTracker = agents.deliveryTracker(team);
+  const deliveryTracker = agents.deliveryTracker(team, roleAttention);
   const quickStage = stageKeyFor(stage);
   const showFloatingDelivery = !agentsState.open && !agentsState.quickMessageOpen &&
     deliveryTracker !== undefined && deliveryTracker.phase !== "read";
@@ -397,6 +402,7 @@ export function WorkspaceOverlays({
                       key={terminalRole.handle}
                       role={terminalRole.role}
                       roleState={terminalRole}
+                      roleAttention={roleAttention}
                       changes={changes}
                       autoFocus={agentsState.terminalAutoFocus}
                       restartSeq={agentsState.terminalRevision}
@@ -528,11 +534,21 @@ export function WorkspaceStageBanner({
   const showYouCallout = shouldShowStageYouCallout({
     address, workMode, channelOpen: agents.state.open && agents.state.tab === "channel", match: unansweredMatch,
   });
+  const roleAttention = serverRoleAttentionByHandle(waiting, settledWorkerHandles);
+  const handledByBuildDetail = showBuild && targetProgress !== undefined && !targetProgress.paused
+    ? new Set([
+        ...targetProgress.worker_blockers.map((item) => item.worker.handle),
+        ...team.roles
+          .filter((role) => (role.role === "builder" || role.role === "test_writer") && roleNeedsUserInput(role, roleAttention))
+          .map((role) => role.handle),
+      ])
+    : undefined;
   return (
     <StageLiveRegion
       stage={stageKeyFor(stage)}
       roles={team.roles}
-      settledWorkerHandles={settledWorkerHandles}
+      roleAttention={roleAttention}
+      suppressedBannerHandles={handledByBuildDetail}
       changeID={changeID}
       changeIDs={buildChangeIDs}
       offline={disconnected}

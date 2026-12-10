@@ -4,8 +4,11 @@
 import React from "react";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
 import {
+  formatSenderName, roleAttentionKind, serverRoleAttentionByHandle,
+} from "./domain/roles";
+import {
   activeAutoVerifyFailure, agreementKey, buildPreparationSteps, buildServices,
-  buildStageWorkers, buildWorkerName, builderRoleForSlice, describeWorkerBlocker,
+  buildStageWorkers, buildWorkerName, builderRoleForSlice, describeWorkerAttention, describeWorkerBlocker,
   workerBlockerForService, workerBlockerForTester,
 } from "./features/build/build-model";
 import {
@@ -110,8 +113,12 @@ export function WorkspaceBuildStage({
     recover: verifyNow,
   } : undefined;
 
-  // Surface every managed or attached worker waiting on human input with its own Open terminal action.
-  const attentionPrompts: WorkerAttentionPrompt[] = paused
+  // Surface every managed or attached worker waiting on human input with its
+  // own Open terminal action inside BuildDetailBlockers (both active build
+  // blockers and finished workers asking for permission, e.g. Try it live) so
+  // BuildView stays vertically stable with zero top-banner jumps.
+  const roleAttention = serverRoleAttentionByHandle(workspace.waiting);
+  const blockerPrompts: WorkerAttentionPrompt[] = paused
     ? []
     : worker_blockers
         .filter(({ blocker }) => blocker.kind === "needs_attention")
@@ -123,6 +130,23 @@ export function WorkspaceBuildStage({
             role,
           };
         });
+  const coveredHandles = new Set(worker_blockers.map((item) => item.worker.handle));
+  const extraPrompts: WorkerAttentionPrompt[] = paused
+    ? []
+    : team.roles.flatMap((role) => {
+        if ((role.role !== "builder" && role.role !== "test_writer") || coveredHandles.has(role.handle)) {
+          return [];
+        }
+        const kind = roleAttentionKind(role, roleAttention);
+        if (kind === undefined || kind === "error") return [];
+        const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
+        return [{
+          key: `${role.role}:${role.service_key ?? ""}:${role.handle}`,
+          message: describeWorkerAttention(name, kind),
+          role,
+        }];
+      });
+  const attentionPrompts: WorkerAttentionPrompt[] = [...blockerPrompts, ...extraPrompts];
 
   const evaluation = buildDesign?.targetID === activeTarget.id ? buildDesign.snapshot : undefined;
   const evaluatedServices = new Map(evaluation?.service_contracts.map((service) => [service.service_key, service]));
@@ -182,7 +206,9 @@ export function WorkspaceBuildStage({
     const service = evaluatedServices.get(row.id);
     const viewKey = evaluation?.services_views[0]?.view_key;
     const builder = builderRoleForSlice(team.roles, row, rawServices.length);
-    const blocker = row.checked ? undefined : workerBlockerForService(worker_blockers, row.id, row.workerHandle);
+    const rawBlocker = paused ? undefined : workerBlockerForService(worker_blockers, row.id, row.workerHandle);
+    const blocker = rawBlocker !== undefined && (rawBlocker.blocker.kind === "needs_attention" || !row.checked)
+      ? rawBlocker : undefined;
     return {
       ...row,
       title: service?.title ?? row.title,
@@ -201,6 +227,7 @@ export function WorkspaceBuildStage({
   const agreedFlowKeys = new Set(evaluation?.proposal_flow_keys);
   const agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({
     id: flow.key,
+    story: flow.story,
     title: flow.title,
     address: {
       kind: "change",
@@ -249,6 +276,7 @@ export function WorkspaceBuildStage({
       agreedDesign={included.length === 1 ? (
         <AgreedBuildDesign
           flows={agreedFlows}
+          allFlows={designAddress({ kind: "overview" })}
           onNavigate={onNavigate}
           walk={{ kind: "change", id: openBuild.change_id, proposal: { revision: openBuild.request_revision, saved: true, walk: { kind: "scope" } } }}
           document={designAddress({ kind: "document" })}
