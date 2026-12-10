@@ -258,7 +258,23 @@
   flex: 1;
   display: grid;
   grid-template-columns: minmax(0, var(--split-left)) 1px minmax(0, var(--split-right));
-  min-block-size: min(760px, calc(100dvh - var(--topbar-h) - 50px));
+  min-block-size: min(760px, calc(var(--stage-avail-h) - 50px));
+  min-inline-size: 0;
+}
+
+.ui-split-pane[data-layout="content"] {
+  min-block-size: 0;
+  align-items: start;
+  column-gap: clamp(16px, 2.2vw, 32px);
+}
+
+.ui-split-pane[data-layout="content"] > .ui-split-handle {
+  align-self: stretch;
+  min-block-size: min(280px, var(--stage-avail-h));
+}
+
+.ui-split-pane[data-layout="workbench"] {
+  min-block-size: 0;
 }
 
 .ui-split-pane[data-single="true"] {

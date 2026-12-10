@@ -3,7 +3,7 @@
 import React, { useRef, useState } from "react";
 import {
   Badge, Button, DesignDiagram, DesignStudioHeader, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, RowRequest, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
+  PillSwitch, RowRequest, SplitPane, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
 } from "../../ui";
 import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
@@ -691,7 +691,15 @@ function ProposalPreview({
   const previewViewKey = snapshot.proposal_view_key ?? snapshot.services_views[0]?.view_key ?? snapshot.system_context_views[0]?.view_key;
   return (
     <div className="proposal-preview">
-      <div className="walk-ready-main">
+      <SplitPane
+        storageKey="highbay:design-overview-split"
+        layout="content"
+        defaultRatio={0.56}
+        minRatio={0.34}
+        maxRatio={0.72}
+        label="Resize design overview and architecture panes"
+        primary={
+          <div className="walk-ready-main">
         {caseFlows.length === 0 ? null : (
           <section className="proposal-section" aria-label="Cases to check">
             <div className="walk-section-head">
@@ -795,19 +803,23 @@ function ProposalPreview({
           </section>
         )}
         {original}
-      </div>
-      {previewViewKey === undefined ? null : (
-        <aside className="overview-pane" aria-label="Architecture">
-          <div className="overview-pane-head">
-            <h2>Architecture</h2>
-            <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture <Icon name="arrow" /></LinkButton>
           </div>
-          <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Design scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
-            address={designAddress} onNavigate={onNavigate}
-            diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)}
-            dimUnhighlighted />
-        </aside>
-      )}
+        }
+        secondary={
+          previewViewKey === undefined ? undefined : (
+            <aside className="overview-pane" aria-label="Architecture">
+              <div className="overview-pane-head">
+                <h2>Architecture</h2>
+                <LinkButton variant="text" onClick={() => onNavigate(designAddress({ kind: "architecture" }))}>Open architecture <Icon name="arrow" /></LinkButton>
+              </div>
+              <DesignDiagram embedded scope={snapshot.proposal_view_key !== undefined ? "Design scope" : "Whole system"} snapshot={snapshot} viewKey={previewViewKey}
+                address={designAddress} onNavigate={onNavigate}
+                diffMarks={diagramChanges(snapshot)} highlightedKeys={activeFlow === undefined || path === undefined ? undefined : highlightedPath(activeFlow, path.ticks)}
+                dimUnhighlighted />
+            </aside>
+          )
+        }
+      />
     </div>
   );
 }

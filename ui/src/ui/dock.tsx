@@ -1,8 +1,36 @@
 // The dock keeps a companion view below the workspace bar, with accessible
 // tabs, keyboard resizing, and an expanded view.
-import React, { useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Tabs } from "radix-ui";
 import { Icon } from "./icon";
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+// syncWorkspaceDockMetrics publishes the open dock's rendered height onto the
+// workspace host so CSS derives --stage-avail-h from one measured owner across
+// initial paint, drag-resizes, tab switches, and viewport changes.
+export function syncWorkspaceDockMetrics(dock: HTMLElement | null): () => void {
+  const host = dock?.parentElement;
+  if (dock === null || host === null || host === undefined) return () => {};
+  const update = () => {
+    const dockHeight = Math.ceil(dock.getBoundingClientRect().height);
+    if (dockHeight > 0) {
+      host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
+    }
+  };
+  update();
+  if (typeof ResizeObserver === "undefined") {
+    return () => {
+      host.style.removeProperty("--workspace-dock-h");
+    };
+  }
+  const observer = new ResizeObserver(update);
+  observer.observe(dock);
+  return () => {
+    observer.disconnect();
+    host.style.removeProperty("--workspace-dock-h");
+  };
+}
 
 // DockTabActive tells portaled controls whether their anchor is visible.
 export const DockTabActive = React.createContext(true);
@@ -28,8 +56,9 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
   const [expanded, setExpanded] = useState(false);
   const [height, setHeight] = useState<number>();
   const maxHeight = () => Math.max(180, Math.floor(window.innerHeight * 0.78));
-  const defaultHeight = value === "models" ? Math.min(maxHeight(), 520) : Math.min(maxHeight(), 364);
+  const defaultHeight = value === "models" ? Math.min(maxHeight(), 520) : Math.min(maxHeight(), 348);
   const resize = (pixels: number) => setHeight(Math.min(maxHeight(), Math.max(180, pixels)));
+  useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current), []);
 
   return (
     <aside ref={pane} id="highbay-agents" className="ui-dock" aria-label={label}
