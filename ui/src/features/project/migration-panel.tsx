@@ -11,6 +11,7 @@ import {
   isActiveLegacyCleanup, migrationStatusSummary, partitionRetiredFiles,
   requiresDeliberateCleanupConfirmation, type CleanupStoryReportState,
 } from "../../domain/migration";
+import { formatShortDateTime, formatVerificationEnvironment } from "../../domain/roles";
 import { RepairCheckCard, type RepairAttentionTerminal } from "./test-repair-panel";
 
 export interface RepositoryMigrationPanelProps {
@@ -457,12 +458,12 @@ export function CleanupStoryReportDialog({ report, onClose }: CleanupStoryReport
                 <h3>Verification running</h3>
                 <Badge variant="accent">Running</Badge>
               </div>
-              <p className="repair-copy">Started {run.state.value.started_at}.</p>
+              <p className="repair-copy">Started {formatShortDateTime(run.state.value.started_at)}.</p>
             </div>
           ) : run.state.type === "not_completed" ? (
             <div className="repair-check" data-state="setup_failed">
               <div className="repair-check-head">
-                <h3>Verification stopped during {run.state.value.stage}</h3>
+                <h3>Verification stopped during {run.state.value.stage.replace(/_/g, " ")}</h3>
                 <Badge variant="warning">
                   {run.state.value.kind === "interrupted" ? "Interrupted" : "Did not complete"}
                 </Badge>
@@ -483,7 +484,7 @@ export function CleanupStoryReportDialog({ report, onClose }: CleanupStoryReport
                   {run.state.value.report.counts.failed > 0 ? ` · ${run.state.value.report.counts.failed} failed` : ""}
                   {run.state.value.report.counts.not_run > 0 ? ` · ${run.state.value.report.counts.not_run} not run` : ""}
                   {run.state.value.report.counts.harness_error > 0 ? ` · ${run.state.value.report.counts.harness_error} harness errors` : ""}
-                  {" "}({run.state.value.environment})
+                  {" "}({formatVerificationEnvironment(run.state.value.environment)})
                 </p>
               </div>
 

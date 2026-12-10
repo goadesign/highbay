@@ -12,6 +12,15 @@ import {
   exposureLabels, grpcStatuses, methodWireSummary, type TypeResolver,
 } from "./contracts-value";
 
+const CLIENT_KIND_LABELS: Readonly<Record<string, string>> = {
+  http: "HTTP",
+  grpc: "gRPC",
+  jsonrpc: "JSON-RPC",
+  pulse_stream: "Event stream",
+  pulse_pool: "Job pool",
+  mcp: "MCP",
+};
+
 interface ContractLinks {
   address: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -284,6 +293,12 @@ export function ContractsView({ snapshot, position, address, onNavigate, onAsk }
                 autoCapitalize="none"
                 spellCheck={false}
                 onChange={(event) => setSearch(event.currentTarget.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && search !== "") {
+                    event.preventDefault();
+                    setSearch("");
+                  }
+                }}
               />
             </label>
             {nothingMatched ? <p className="ct-none">No matching service, method, or topic.</p> : (
@@ -813,7 +828,7 @@ function ServiceRecords({ service, snapshot, resolver, address, onNavigate }: Co
                         <code>{target.service_key}</code>
                       </WorkspaceLink>
                     )}
-                    <span className="ct-note">{client.kind} · <code>{client.package_name}</code></span>
+                    <span className="ct-note">{CLIENT_KIND_LABELS[client.kind] ?? client.kind} · <code>{client.package_name}</code></span>
                   </dt>
                   <dd>
                     {client.operations.map((operation) => {

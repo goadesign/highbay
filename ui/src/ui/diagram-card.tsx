@@ -185,8 +185,19 @@ export function DiagramSelectionCard({
   // Service incoming callers (from service.methods[].callers + model incoming links).
   const serviceCallers = service === undefined ? [] : collectServiceCallers(service, record?.incoming ?? [], snapshot.service_contracts);
 
-  // Service outgoing clients + unmodeled outgoing links.
-  const serviceClients = service === undefined ? [] : service.clients;
+  // Service outgoing clients + unmodeled outgoing links, excluding Pulse
+  // streams and pools already shown under Events/Jobs with their typed verbs.
+  const serviceClients = service === undefined ? [] : service.clients.filter((client) => {
+    if (client.kind === "pulse_stream" && (
+      service.publishes.some((event) => event.stream_key === client.target_key) ||
+      service.subscribes.some((event) => event.stream_key === client.target_key)
+    )) return false;
+    if (client.kind === "pulse_pool" && (
+      service.dispatches.some((job) => job.pool_key === client.target_key) ||
+      service.processes.some((job) => job.pool_key === client.target_key)
+    )) return false;
+    return true;
+  });
   const extraOutgoing = service === undefined ? [] : (record?.outgoing ?? []).filter((rel) =>
     !serviceClients.some((client) => client.target_key === rel.peerKey) &&
     !service.publishes.some((event) => event.stream_key === rel.peerKey) &&

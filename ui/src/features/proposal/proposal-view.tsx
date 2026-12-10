@@ -3,10 +3,11 @@
 import React, { useRef, useState } from "react";
 import {
   Badge, Button, DesignDiagram, DesignStudioHeader, FlowStepLane, FlowTimeline, Icon, Ledger, LedgerRow, LinkButton, ModalDialog,
-  PillSwitch, RowRequest, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, type QuestionDraft,
+  PillSwitch, RowRequest, StageLead, StageRail, Textarea, WorkspaceLink, WorkspaceStage, renderMessageMarkdown, type QuestionDraft,
 } from "../../ui";
 import { designChangePosition, designPath, diagramChanges, highlightedPath, startFlow } from "../../domain/design-path";
 import type { DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
+import { formatBranchLabel } from "../../domain/roles";
 import type {
   ChangeCard, ProposedRevision, StudioFlow, StudioSnapshot,
 } from "../../types";
@@ -98,13 +99,17 @@ export function ProposalView({
   const confirmedAnswers = "status" in revision ? revision.answers : undefined;
 
   const questions: ProposalQuestionItem[] = [
-    ...snapshot.decisions.map((item) => ({
-      key: item.key,
-      text: item.prompt,
-      fromFlow: true,
-      answer: answers.find((answer) => answer.decision_key === item.key)?.answer,
-      decision: item,
-    })),
+    ...snapshot.decisions.map((item) => {
+      const record = answers.find((answer) => answer.decision_key === item.key);
+      return {
+        key: item.key,
+        text: item.prompt,
+        fromFlow: true,
+        answer: record?.answer,
+        answerStatus: record?.status,
+        decision: item,
+      };
+    }),
     ...(revision.ambiguities ?? []).map((item) => ({
       key: item.id,
       text: item.question,
@@ -154,8 +159,8 @@ export function ProposalView({
       return [{
         key: `${item.kind}-${item.target_key ?? "review"}`,
         text: match !== undefined
-          ? `The Architect needs to add a question for: ${match.title}`
-          : "The Architect needs to add a question from the design review.",
+          ? `Design review item still needs to be linked to a decision: ${match.title}`
+          : "A design review item still needs to be linked to a decision.",
       }];
     }
     return [];
@@ -247,12 +252,12 @@ export function ProposalView({
           {findings.map((item) => (
             <LedgerRow key={item.id}>
               <strong>{item.title}</strong>
-              <p>{item.skeptic_view}</p>
+              {renderMessageMarkdown(item.skeptic_view, { softBreak: "space" })}
               {item.rechecks.map((check, index) => (
-                <p key={index}><strong>{check.outcome === "passed" ? "Now" : "Recheck failed"}</strong> · {check.observation}</p>
+                <div key={index}><strong>{check.outcome === "passed" ? "Now" : "Recheck failed"}</strong>{renderMessageMarkdown(check.observation, { softBreak: "space" })}</div>
               ))}
               {item.kept_as_designed === undefined ? null : (
-                <p><strong>Kept as designed</strong> · {item.kept_as_designed.reason}</p>
+                <div><strong>Kept as designed</strong>{renderMessageMarkdown(item.kept_as_designed.reason, { softBreak: "space" })}</div>
               )}
               {repairIDs.has(item.id) ? (
                 <p className="overview-status">
@@ -282,7 +287,7 @@ export function ProposalView({
             onDecision(item.key);
           } }}>
             <strong>{item.text}</strong>
-            <p>{item.answer}</p>
+            {item.answer === undefined ? null : renderMessageMarkdown(item.answer, { softBreak: "space" })}
           </LedgerRow>
         ))}
       </Ledger>
@@ -492,7 +497,7 @@ export function ProposalView({
           {agreementBlock}
           {architectPending.length > 0 ? (
             <section className="proposal-section" role="status">
-              <h2>Waiting on the Architect</h2>
+              <h2>{unanswered.length > 0 ? "Also pending before agreement" : "Waiting on the Architect"}</h2>
               <Ledger label="Pending Architect updates">
                 {architectPending.map((item) => (
                   <LedgerRow key={item.key}>
@@ -573,7 +578,7 @@ export function ProposalView({
               <div className="surface-card">{boundary}</div>
             </section>
           )}
-          {submittedRequest}
+          {showInlineStepper && questionFlow === undefined ? null : submittedRequest}
         </StageLead>
         {showInlineStepper ? (
           <StageRail
@@ -832,7 +837,9 @@ function ProposalFlow({ flow, disabled, isSubjectOpen, onToggleCorrection, rende
             request={renderCorrectionBox(step.summary)}
           >
             <strong>{step.summary}</strong>
-            {step.branch_label === undefined ? null : <p>{step.branch_label}</p>}
+            {step.branch_label !== undefined && step.branch_label !== flow.steps[index - 1]?.branch_label ? (
+              <p>{formatBranchLabel(step.branch_label)}</p>
+            ) : null}
             {step.after.length === 0 ? null : (
               <p>After {step.after.map((key) => stepNames.get(key) ?? key).join(" and ")}</p>
             )}

@@ -2,9 +2,9 @@
 import React, { useState } from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import type { AgreedChangeSummary, MergedBranch, VerificationReviewResult, WorkspaceVerdict } from "../../types";
-import { Button, Icon, Ledger, LedgerRow, ModalDialog, StageLead, StageRail, WorkspaceLink, WorkspaceStage } from "../../ui";
+import { Button, Icon, Ledger, LedgerRow, ModalDialog, StageLead, StageRail, WorkspaceLink, WorkspaceStage, renderMessageMarkdown } from "../../ui";
 import { VerificationGroups } from "./verification-evidence";
-import { agreementAddress, verificationHeading, verificationTime } from "./verification-model";
+import { agreementAddress, formatVerificationEnvironment, verificationHeading, verificationTime } from "./verification-model";
 
 // PreviousVerifiedResult contains the exact agreements on the earlier mergeable result.
 export interface PreviousVerifiedResult {
@@ -73,7 +73,7 @@ export function VerdictView({
         <div className="surface-card">
           <p>Commit <code>{merged.head_commit.slice(0, 8)}</code></p>
           {checksSummary ?? (result.state.type === "completed" ?
-            <p className="overview-status">{verificationHeading(result)} · {result.state.value.environment}</p> : null)}
+            <p className="overview-status">{verificationHeading(result)} · {formatVerificationEnvironment(result.state.value.environment)}</p> : null)}
         </div>
         <div className="workspace-actions">
           {nextProposal !== undefined ? <WorkspaceLink variant="primary" address={nextProposal} onNavigate={onNavigate}>Review the next proposal</WorkspaceLink>
@@ -96,7 +96,9 @@ export function VerdictView({
             </>}
             <div className="verdict-evidence-foot">
               <WorkspaceLink variant="accent" address={evidence} onNavigate={onNavigate}>
-                See verification evidence <Icon name="chevron" />
+                {result.state.type === "completed" && passed && result.state.value.report.counts.passed > 1
+                  ? `See all ${result.state.value.report.counts.passed} passing tests`
+                  : "See verification evidence"} <Icon name="chevron" />
               </WorkspaceLink>
             </div>
           </div>
@@ -107,7 +109,7 @@ export function VerdictView({
               <Ledger label="What is still uncertain">
                 {result.state.type === "completed" ? (
                   <LedgerRow icon="info">
-                    <strong>{formatVerificationEnvironment(result.state.value.environment)}</strong>
+                    <strong>Environment: {formatVerificationEnvironment(result.state.value.environment)}</strong>
                   </LedgerRow>
                 ) : null}
                 {checksOnly ? (
@@ -130,7 +132,7 @@ export function VerdictView({
               {lateFindings.map((finding) => (
                 <LedgerRow key={finding.id} icon="warn" tone="warn">
                   <strong>{finding.title}</strong>
-                  <p>{finding.skeptic_view}</p>
+                  {renderMessageMarkdown(finding.skeptic_view, { softBreak: "space" })}
                 </LedgerRow>
               ))}
             </Ledger>
@@ -147,7 +149,9 @@ export function VerdictView({
           <div className="verdict-decide">
             <div className="workspace-actions">
               {onMerge === undefined ? null : <>
-                <Button variant="primary" disabled={pending} onClick={onMerge}>{approvalSaved ? "Merge" : "Approve and merge"}</Button>
+                <Button variant="primary" disabled={pending} onClick={onMerge}>
+                  {pending ? "Merging…" : approvalSaved ? "Merge" : "Approve and merge"}
+                </Button>
                 {branch === undefined ? null : <span className="verification-destination">
                   Merges this result into the checked-out branch (<code>{branch}</code>){!approvalSaved || branchCommit === undefined ? null : <> at <code>{branchCommit.slice(0, 8)}</code></>}.
                   <small>Merging deploys nothing.</small>
@@ -206,19 +210,4 @@ export function VerdictView({
       </>}
     </ModalDialog>
   </WorkspaceStage>;
-}
-
-// formatVerificationEnvironment translates internal suite tokens into plain user-facing descriptions.
-function formatVerificationEnvironment(environment: string): string {
-  const trimmed = environment.trim();
-  switch (trimmed) {
-    case "sim":
-    case "simulation":
-    case "test":
-      return "Environment: simulated dependencies";
-    case "scripted-model":
-      return "Environment: simulated model responses";
-    default:
-      return `Environment: ${trimmed}`;
-  }
 }

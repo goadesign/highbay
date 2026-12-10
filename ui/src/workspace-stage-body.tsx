@@ -43,7 +43,7 @@ import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, saveStoredValue,
-  selectedDesignRevisionFor, stageKeyFor, storedValue,
+  selectedDesignRevisionFor, stageKeyFor, stageWorkCardMode, storedValue,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
@@ -205,8 +205,16 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const agreementNames = new Intl.ListFormat("en");
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
   const activityMessages = team.recent_messages.filter((item) => item.id !== bannerMessageID);
-  const answeringDecision = address.kind === "change" && address.proposal?.decision !== undefined;
-  const shownWorkHandles = address.kind !== "project-design" && !answeringDecision
+  const workMode = stageWorkCardMode({
+    address,
+    stage,
+    openBuild,
+    showBuild,
+    waiting,
+    readyProposals: workspace.ready_proposals,
+    changeID: currentChangeID ?? openBuild?.change_id,
+  });
+  const shownWorkHandles = workMode !== "hidden"
     ? stageWorkRoleHandles(stageKeyFor(stage), team.roles, currentChangeID ?? undefined)
     : undefined;
   const channelActivity = (
@@ -697,6 +705,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
       prominent: target !== undefined || walk?.kind === "scope" ||
         (walk === undefined && (walkFlows.length === 0 || design.snapshot.compared_with !== "none")),
       disabled: proposalDisabled || waitingForProposals,
+      pending: proposalPending,
       launchUnavailable: target === undefined && launchUnavailable,
       launchChoices: target === undefined ? launchChoices : undefined,
       updating: target !== undefined,

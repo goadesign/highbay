@@ -530,7 +530,7 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   const menuViolations = await evaluate(views, "window.__highbayViolations.slice(" + vBeforeMenu + ")");
   if (menuViolations.length > 0) throw new Error("The project menu violated the workspace's content security policy");
 
-  await evaluate(views, "document.querySelector('.workspace-help').click(), true");
+  await evaluate(views, "document.querySelector('.workspace-help').focus(), document.querySelector('.workspace-help').click(), true");
   const reference = await until(views,
     "document.querySelector('#workspace-reference[open]')?.textContent.includes('Event Storming') && document.querySelectorAll('.workspace-reference section').length === 4");
   if (reference.timed_out) throw new Error("Reference did not open with the design and agent guidance");
@@ -551,7 +551,28 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   await evaluate(views, "document.querySelector('#workspace-support-close').click(), true");
   if ((await until(views, backInReference)).timed_out) throw new Error("Close did not return to the Reference Support info button");
   await evaluate(views, "document.querySelector('#workspace-reference-close').click(), true");
-  await until(views, "!document.querySelector('#workspace-reference[open]')");
+  const backOnHelp = await until(views, "!document.querySelector('#workspace-reference[open]') && document.activeElement === document.querySelector('.workspace-help')");
+  if (backOnHelp.timed_out) throw new Error("Closing Reference did not return focus to the How Highbay works button");
+
+  // Opening Support info from the Project options dropdown must defer past menu
+  // close so closing Support info restores focus to Project options, not BODY.
+  await evaluate(views, "document.querySelector('[aria-label=\"Project options\"]').focus(), true");
+  await views.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "ArrowDown", code: "ArrowDown", windowsVirtualKeyCode: 40,
+  }, views.sessionId);
+  if ((await until(views, "Array.from(document.querySelectorAll('[role=menuitem]')).some((el) => el.textContent.includes('Support info'))")).timed_out) {
+    throw new Error("Project options menu did not render Support info");
+  }
+  await evaluate(views, "Array.from(document.querySelectorAll('[role=menuitem]')).find((el) => el.textContent.includes('Support info'))?.click(), true");
+  if ((await until(views, "document.querySelector('#workspace-support[open]') !== null")).timed_out) {
+    throw new Error("Support info did not open from Project options");
+  }
+  await views.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, views.sessionId);
+  if ((await until(views, "!document.querySelector('#workspace-support[open]') && document.activeElement?.getAttribute('aria-label') === 'Project options'")).timed_out) {
+    throw new Error("Escape from Support info opened via Project options did not return focus to Project options");
+  }
 
   // Open a saved change and measure the viewport without layout assumptions.
   const vBeforeChange = await evaluate(views, "window.__highbayViolations.length");
@@ -1420,6 +1441,53 @@ async function runFirstBriefScenario(dt, input, facts) {
     const posted = await until(tab, `document.querySelector('.workspace-messages')?.textContent.includes('Include only missed arrival scans.') &&
       document.querySelector('.workspace-messages')?.textContent.includes('Find parcels with a missing scan.')`);
     if (posted.timed_out) throw new Error("The Project channel did not show the correction and its subject");
+
+    // Long quoted parents must ellipsize inside .channel-body without pushing
+    // the reply prose into horizontal overflow at mid-width viewports (756px).
+    await setViewport(tab, 756, 820, false);
+    const longParentText = "Long parent context describing parcel arrival scan rules and warehouse transfer checkpoints in detail. ".repeat(3).trim();
+    await evaluate(tab, `(() => {
+      const field = document.querySelector('.workspace-channel textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, ${JSON.stringify(longParentText)});
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    })()`);
+    await until(tab, `!document.querySelector('.workspace-channel button[type="submit"]').disabled`);
+    await evaluate(tab, `document.querySelector('.workspace-channel button[type="submit"]').click(), true`);
+    const parentPosted = await until(tab, `Array.from(document.querySelectorAll('.channel-body')).some((el) => el.textContent.includes('warehouse transfer checkpoints'))`);
+    if (parentPosted.timed_out) throw new Error("The long parent message did not appear in Project channel");
+    await evaluate(tab, `(() => {
+      const line = Array.from(document.querySelectorAll('.channel-line')).find((el) => el.textContent.includes('warehouse transfer checkpoints'));
+      line?.querySelector('.channel-reply-action button')?.click();
+      return true;
+    })()`);
+    const replyDraftReady = await until(tab, `document.querySelector('.channel-reply-draft') !== null`);
+    if (replyDraftReady.timed_out) throw new Error("Reply did not open the quoted reply draft");
+    await evaluate(tab, `(() => {
+      const field = document.querySelector('.workspace-channel textarea');
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set.call(field, "Short quoted reply answer.");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      return true;
+    })()`);
+    await until(tab, `!document.querySelector('.workspace-channel button[type="submit"]').disabled`);
+    await evaluate(tab, `document.querySelector('.workspace-channel button[type="submit"]').click(), true`);
+    const quotedRendered = await until(tab, `document.querySelector('.channel-quote .ui-link-button') !== null &&
+      document.querySelector('.workspace-messages')?.textContent.includes('Short quoted reply answer.')`);
+    if (quotedRendered.timed_out) throw new Error("The quoted reply did not appear in Project channel");
+    const channelLayout = await evaluate(tab, `(() => {
+      const transcript = document.querySelector('.workspace-transcript');
+      const body = document.querySelector('.channel-quote')?.closest('.channel-body');
+      return {
+        scrollWidth: transcript.scrollWidth,
+        clientWidth: transcript.clientWidth,
+        bodyRight: body ? body.getBoundingClientRect().right : 0,
+        transcriptRight: transcript.getBoundingClientRect().right,
+      };
+    })()`);
+    if (channelLayout.scrollWidth > channelLayout.clientWidth + 1 || channelLayout.bodyRight > channelLayout.transcriptRight + 1) {
+      throw new Error("Long quoted parent overflowed Project channel at 756px: " + JSON.stringify(channelLayout));
+    }
+    await setViewport(tab, 1280, 820, false);
     await navigate(tab, input.origin + "/views?change=" + encodeURIComponent(id));
     const reopened = await until(tab, `document.querySelector('.ui-ledger')?.textContent.includes('Find parcels with a missing scan.') &&
       document.querySelector('.brief-original')?.textContent.includes('parcel-notes.txt')`);

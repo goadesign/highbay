@@ -22,9 +22,29 @@ export interface ModalDialogProps {
   description?: string;
   variant?: "center" | "sheet";
   dismissible?: boolean;
+  returnFocusTo?: () => HTMLElement | null;
   onClose: () => void;
   children: React.ReactNode;
   footer?: React.ReactNode;
+}
+
+// resolveDialogReturnFocus decides which element should receive focus after
+// ModalDialog closes or unmounts. It returns null whenever focus already moved
+// intentionally to a connected element outside the closing dialog.
+export function resolveDialogReturnFocus(input: {
+  active: Element | null;
+  body: Element | null;
+  documentElement: Element | null;
+  dialog: Node | null;
+  opener: HTMLElement | null;
+  fallback?: () => HTMLElement | null;
+}): HTMLElement | null {
+  const { active, body, documentElement, dialog, opener, fallback } = input;
+  const focusLost = active === null || active === body || active === documentElement ||
+    !active.isConnected || (dialog !== null && dialog.contains(active));
+  if (!focusLost) return null;
+  const target = opener !== null && opener.isConnected ? opener : fallback?.() ?? null;
+  return target !== null && target.isConnected ? target : null;
 }
 
 // ModalDialog synchronizes React open state with HTMLDialogElement.showModal()
@@ -36,6 +56,7 @@ export function ModalDialog({
   description,
   variant = "center",
   dismissible = true,
+  returnFocusTo,
   onClose,
   children,
   footer,
@@ -44,8 +65,29 @@ export function ModalDialog({
   const [portalContainer, setPortalContainer] = useState<HTMLDialogElement>();
   const pressedOutsideRef = useRef(false);
   const notifiedCloseRef = useRef(true);
+  const wasOpenRef = useRef(false);
+  const openerRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
+  const returnFocusToRef = useRef(returnFocusTo);
   onCloseRef.current = onClose;
+  returnFocusToRef.current = returnFocusTo;
+
+  const restoreFocus = (dialog: HTMLDialogElement | null) => {
+    if (!wasOpenRef.current) return;
+    wasOpenRef.current = false;
+    const opener = openerRef.current;
+    openerRef.current = null;
+    if (typeof document === "undefined") return;
+    const target = resolveDialogReturnFocus({
+      active: document.activeElement,
+      body: document.body,
+      documentElement: document.documentElement,
+      dialog,
+      opener,
+      fallback: returnFocusToRef.current,
+    });
+    target?.focus();
+  };
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -55,6 +97,9 @@ export function ModalDialog({
     if (open) {
       if (!dialog.open) {
         pressedOutsideRef.current = false;
+        const active = document.activeElement;
+        openerRef.current = active instanceof HTMLElement && !dialog.contains(active) ? active : null;
+        wasOpenRef.current = true;
         if (typeof dialog.showModal === "function") {
           try {
             dialog.showModal();
@@ -76,8 +121,13 @@ export function ModalDialog({
           dialog.removeAttribute("open");
         }
       }
+      restoreFocus(dialog);
     }
   });
+
+  useEffect(() => () => {
+    restoreFocus(dialogRef.current);
+  }, []);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -95,6 +145,7 @@ export function ModalDialog({
       // arrive after the dialog was already dismissed or reopened.
       if (dialog.open) return;
       notifyClose();
+      restoreFocus(dialog);
     };
     const handleCancel = (event: Event) => {
       if (!dismissible || dialog.querySelector("[data-radix-popper-content-wrapper]") !== null) {
@@ -159,9 +210,9 @@ export function ModalDialog({
         <div className="highbay-modal-surface">
           <div className="highbay-modal-header">
             <div>
-              <h1 id={titleId} className="highbay-modal-title">
+              <h2 id={titleId} className="highbay-modal-title">
                 {title}
-              </h1>
+              </h2>
               {description !== undefined ? (
                 <p id={descId} className="highbay-muted">
                   {description}

@@ -1,6 +1,7 @@
 // Shared flow timeline and pill switchers present causal flow steps and case
 // toggles consistently across Proposal, Question, Walk, and Inspect views.
 import React from "react";
+import { formatBranchLabel } from "../domain/roles";
 import type { StudioFlow } from "../types";
 import { Badge } from "./primitives";
 
@@ -59,9 +60,9 @@ export function FlowTimeline({ flow, activeStepKey, activeBadge = "This question
                   {step.summary || step.key}
                   {isActive ? <> <Badge variant="accent">{activeBadge}</Badge></> : null}
                 </span>
-                {step.branch_label === undefined ? null : (
-                  <span className="ui-flow-note">{step.branch_label}</span>
-                )}
+                {step.branch_label !== undefined && step.branch_label !== flow.steps[index - 1]?.branch_label ? (
+                  <span className="ui-flow-note">{formatBranchLabel(step.branch_label)}</span>
+                ) : null}
                 {step.assumptions.map((item) => (
                   <span key={item} className="ui-flow-note">
                     {item} <Badge variant="outline">Assumed</Badge>

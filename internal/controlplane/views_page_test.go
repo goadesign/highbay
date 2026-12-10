@@ -945,6 +945,13 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 				{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
 			},
 		},
+		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
+			Role:      "skeptic",
+			Handle:    "skeptic-1",
+			Kind:      "message",
+			Summary:   "should Sev-1 canary rollbacks require responder sign-off?",
+			MessageID: new("msg-2"),
+		}},
 		conversation: genhighbay.TeamConversation{
 			ChorusStatus: "connected",
 			Messages:     messages,

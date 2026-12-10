@@ -4,7 +4,7 @@ import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
 import { Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage } from "../../ui";
 import {
-  earlierRunBannerText, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
+  earlierRunBannerText, formatVerificationEnvironment, scenarioOutcome, verificationFlows, verificationHeading, verificationTime,
 } from "./verification-model";
 
 interface VerificationEvidenceProps {
@@ -32,7 +32,7 @@ export function VerificationEvidenceView({
       <header className="verification-heading">
         <h1>{approvalOnly ? "Verification and approval record" : "Verification evidence"}</h1>
         {approvalOnly || onCheckAgain === undefined ? null : <Button variant="secondary" disabled={pending} onClick={onCheckAgain}>
-          Check again
+          {pending ? "Starting check…" : currentResult !== undefined && currentResult.runID !== result.run_id ? "Check current build" : "Check again"}
         </Button>}
       </header>
       {error === undefined ? null : <p role="alert" className="workspace-error">{error}</p>}
@@ -164,7 +164,7 @@ function VerificationRecord({ result }: { result: VerificationReviewResult }) {
         <dt>{result.test_source.source === "written_tests" ? "Tests commit" : "Evaluator commit"}</dt>
         <dd><code>{result.test_source.source === "written_tests" ? result.test_source.commit : result.suite_commit}</code></dd>
         {completed === undefined ? null : <>
-          <dt>Environment</dt><dd>{completed.environment}</dd>
+          <dt>Environment</dt><dd>{formatVerificationEnvironment(completed.environment)}</dd>
           <dt>Report digest</dt><dd><code>{completed.report.report_digest}</code></dd>
         </>}
       </dl>

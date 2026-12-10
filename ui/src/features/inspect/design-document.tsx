@@ -314,7 +314,13 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
             <h2>In this document</h2>
             {!filterableOutline ? null : (
               <TextInput type="search" aria-label="Filter section headings" placeholder="Find a section…" value={outlineQuery}
-                onChange={(event) => setOutlineFilter({ file, query: event.currentTarget.value })} />
+                onChange={(event) => setOutlineFilter({ file, query: event.currentTarget.value })}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && outlineQuery !== "") {
+                    event.preventDefault();
+                    setOutlineFilter({ file, query: "" });
+                  }
+                }} />
             )}
             {matchingHeadings.length > 0 ? null : <p className="highbay-muted">No matching sections.</p>}
             {matchingHeadings.length === 0 ? null : (

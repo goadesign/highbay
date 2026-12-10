@@ -118,7 +118,13 @@ export function DesignParagraph({ words, references, preview, disabled, onChange
             onDone();
             return;
           }
-          if (selected < 0) return;
+          if (selected < 0) {
+            if (event.key === "Escape") {
+              event.preventDefault();
+              onDone();
+            }
+            return;
+          }
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             setActive((selected + (event.key === "ArrowDown" ? 1 : choices.length - 1)) % choices.length);

@@ -705,7 +705,7 @@ var VerificationRun = Type("VerificationRun", func() {
 	Attribute("candidate_commit", String, "Candidate commit the run builds and verifies.")
 	Attribute("suite_commit", String, "Commit of the tests the run uses: the operator's evaluator, or the tests accepted for the change's build.")
 	Attribute("accepted_at", String, "When the run was accepted.", func() { Format(FormatDateTime) })
-	Attribute("inputs_current", Boolean, "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.")
+	Attribute("inputs_current", Boolean, "Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.")
 	Attribute("candidate_binaries_dir", String, "Absolute folder containing the binaries built by this completed run. Returned only to the user when promotion settings are configured, so the user can publish these exact binaries before approval. Agents never receive this private path.", func() { MinLength(1) })
 	Extend(verificationTestProvenance)
 	OneOf("state", "Exactly one of running, completed or not_completed.", func() {

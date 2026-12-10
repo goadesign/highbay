@@ -11,7 +11,7 @@ import {
   type AdoptionService, type AdoptionStrategy,
 } from "./domain/adoption";
 import type { WorkspaceAddress } from "./domain/journey";
-import { describeRoleAttention } from "./domain/roles";
+import { describeRoleAttention, roleNeedsUserInput } from "./domain/roles";
 import { canStartTestRepair, isActiveTestRepair } from "./domain/test-repair";
 import type {
   RepositoryMigration, SubmittedBrief, TeamMessage, TeamRoleState,
@@ -50,8 +50,7 @@ function workerAttentionTerminal(
 ): RepairAttentionTerminal | undefined {
   const role = roles.find((item) => item.role === roleKind && item.has_terminal);
   if (role === undefined) return undefined;
-  const needsAttention = role.state === "needs_you" || role.state === "error" ||
-    (role.attention !== "none" && role.attention !== "unknown");
+  const needsAttention = roleNeedsUserInput(role) || role.state === "error";
   if (!needsAttention) return undefined;
   return {
     detail: role.state === "error"

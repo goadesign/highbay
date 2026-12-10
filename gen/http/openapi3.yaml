@@ -97199,7 +97199,7 @@ components:
                     example: Quae culpa consequatur et possimus vero non.
                 inputs_current:
                     type: boolean
-                    description: Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.
+                    description: Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.
                     example: false
                 request_revision:
                     type: string
@@ -97405,7 +97405,7 @@ components:
                     example: Quasi ut aut qui doloribus dolorum.
                 inputs_current:
                     type: boolean
-                    description: Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. This observation does not establish the current candidate working tree, deployment or approval.
+                    description: Whether this run's agreed revision and selected tests match the current Change Card and the usable build or the stored verification settings. For a Studio build, the run must also match the saved assembled commit and accepted target. This observation does not establish the current candidate working tree, deployment or approval.
                     example: true
                 request_revision:
                     type: string
@@ -97544,7 +97544,7 @@ components:
                     format: date-time
                 inputs_current:
                     type: boolean
-                    description: 'Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. It does not say whether the candidate working tree, deployment or approval is current.'
+                    description: 'Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.'
                     example: true
                 run_id:
                     type: string

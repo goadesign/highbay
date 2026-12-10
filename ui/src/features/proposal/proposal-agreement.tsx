@@ -9,6 +9,7 @@ export interface ProposalAgreementProps {
   state: StudioAgreementReadiness["state"] | undefined;
   prominent: boolean;
   disabled: boolean;
+  pending?: boolean;
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
   updating: boolean;
@@ -25,7 +26,7 @@ export interface ProposalAgreementProps {
 
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement({
-  state, prominent, disabled, launchUnavailable, launchChoices, updating, includes, waitingForProposals,
+  state, prominent, disabled, pending = false, launchUnavailable, launchChoices, updating, includes, waitingForProposals,
   holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
 }: ProposalAgreementProps) {
   const [earlyAgreement, setEarlyAgreement] = useState(false);
@@ -45,7 +46,7 @@ export function ProposalAgreement({
   const preferHold = holdFirst && hold !== null;
   const agree = ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
     disabled={disabled || launchUnavailable} onClick={() => onAgree(false)}>
-    {updating ? "Agree and update build" : "Agree and build"}
+    {pending ? (updating ? "Updating build…" : "Starting build…") : (updating ? "Agree and update build" : "Agree and build")}
   </Button> : reviewing ? <Button variant="secondary" disabled={disabled} onClick={() => setEarlyAgreement(true)}>
     Agree before the review finishes
   </Button> : null;
@@ -68,7 +69,7 @@ export function ProposalAgreement({
       {alternateAgreement}
       {moreActions}
     </div>}
-    {reviewing ? <ModalDialog id="workspace-agree-early" open={earlyAgreement} title="Agree before the review finishes?"
+    <ModalDialog id="workspace-agree-early" open={reviewing && earlyAgreement} title="Agree before the review finishes?"
       onClose={() => setEarlyAgreement(false)} footer={<>
         <Button variant="secondary" disabled={disabled || launchUnavailable}
           onClick={() => { setEarlyAgreement(false); onAgree(true); }}>Agree now</Button>
@@ -78,6 +79,6 @@ export function ProposalAgreement({
       <p>If the review finds an issue afterwards, the build keeps going and you see the issue in Validate, before you approve.</p>
       <p>You can pause the build at any time.</p>
       {launchChoices}
-    </ModalDialog> : null}
+    </ModalDialog>
   </div>;
 }

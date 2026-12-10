@@ -160,6 +160,7 @@ export function QuickMessagePopover({
     const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
     const onEscape = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== "Escape") return;
+      if (document.querySelector("[data-radix-popper-content-wrapper]") !== null) return;
       event.preventDefault();
       onClose();
     };
@@ -210,12 +211,6 @@ export function QuickMessagePopover({
       className="quick-message-popover"
       role="dialog"
       aria-labelledby={titleID}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") {
-          event.stopPropagation();
-          onClose();
-        }
-      }}
     >
       <div className="quick-message-head">
         <div className="quick-message-title" id={titleID}>
@@ -242,7 +237,11 @@ export function QuickMessagePopover({
         </div>
       </div>
       {targetRole?.state === "working" ? (
-        <p className="quick-message-busy">Busy · your message is waiting</p>
+        <p className="quick-message-busy">
+          {tracker?.phase === "queued"
+            ? "Busy · your message is waiting"
+            : "Busy right now · you can still leave a message"}
+        </p>
       ) : null}
 
       {words.trim() === "" && suggestions.length > 0 ? (

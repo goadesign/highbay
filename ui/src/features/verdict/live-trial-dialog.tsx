@@ -2,6 +2,16 @@
 import React, { useState } from "react";
 import type { LiveTargetStatus, LiveTargetTrialRef, ModelConnection, Operations } from "../../types";
 import { Button, LinkButton, ModalDialog, PillSwitch, Select, Textarea, TextInput } from "../../ui";
+import { formatVerificationEnvironment } from "./verification-model";
+
+const PROVIDER_LABELS: Readonly<Record<string, string>> = {
+  anthropic: "Anthropic",
+  openai: "OpenAI",
+};
+
+function formatProviderName(provider: string): string {
+  return PROVIDER_LABELS[provider] ?? provider;
+}
 
 type TrialProvider = NonNullable<Operations["configure_model"]["request"]["provider"]>;
 type ModelDraft = { kind: "direct"; provider: TrialProvider; model: string } |
@@ -14,6 +24,7 @@ interface LiveTrialDialogProps {
   builderServices?: readonly string[];
   fromBuild: boolean;
   checking: boolean;
+  verified?: boolean;
   pending: boolean;
   error?: string;
   notice?: string;
@@ -26,8 +37,8 @@ interface LiveTrialDialogProps {
 
 // LiveTrialDialog matches the observed candidate before showing its endpoints or Stop.
 export function LiveTrialDialog({
-  selection, live, nextModel, builderServices = [], fromBuild, checking, pending, error, notice,
-  onClose, onOpenChannel, onAsk, onStop, onConfigure,
+  selection, live, nextModel, builderServices = [], fromBuild, checking, verified = !fromBuild && !checking,
+  pending, error, notice, onClose, onOpenChannel, onAsk, onStop, onConfigure,
 }: LiveTrialDialogProps) {
   const [serviceKey, setServiceKey] = useState(selection.service_key ?? "");
   const [words, setWords] = useState("");
@@ -60,8 +71,10 @@ export function LiveTrialDialog({
       {preparing ? <p role="status">This result is starting.</p> : null}
       {running === undefined ? null : <>
         {checking
-          ? <p>The assembled build is running locally{running.environment === undefined ? "" : ` (${running.environment})`} while verification continues.</p>
-          : <p>The verified result is running locally{running.environment === undefined ? "" : ` (${running.environment})`}.</p>}
+          ? <p>The assembled build is running locally{running.environment === undefined ? "" : ` (${formatVerificationEnvironment(running.environment)})`} while verification continues.</p>
+          : verified
+            ? <p>The verified result is running locally{running.environment === undefined ? "" : ` (${formatVerificationEnvironment(running.environment)})`}.</p>
+            : <p>The assembled build is running locally{running.environment === undefined ? "" : ` (${formatVerificationEnvironment(running.environment)})`}.</p>}
         {services.length === 0 ? <p><code>{running.url}</code></p> : <dl className="trial-services">
           {services.map((item) => <React.Fragment key={item.service_key}>
             <dt>{item.service_key}</dt>
@@ -121,9 +134,13 @@ export function LiveTrialDialog({
               }}
             />
           </label>
-          <Button type="submit" variant="primary" disabled={pending || !canAskBuilder || words.trim() === ""}>Ask Builder</Button>
+          <Button type="submit" variant="primary" disabled={pending || !canAskBuilder || words.trim() === ""}>
+            {pending ? "Sending…" : "Ask Builder"}
+          </Button>
         </form>
-        <Button variant="ghost" disabled={pending} onClick={() => onStop(running.candidate_commit)}>Stop running result</Button>
+        <Button variant="ghost" disabled={pending} onClick={() => onStop(running.candidate_commit)}>
+          {pending ? "Stopping…" : "Stop running result"}
+        </Button>
       </>}
       {askingStart ? <>
         {observed.state === "running" ? <p>A different result is running.</p>
@@ -142,7 +159,7 @@ export function LiveTrialDialog({
           </label>
         ) : null}
         <Button variant="primary" disabled={pending || !canAskBuilder} onClick={() => void onAsk("Start this result so I can try it.", requestedSubject)}>
-          Ask a Builder to start it
+          {pending ? "Sending…" : "Ask a Builder to start it"}
         </Button>
       </> : null}
       {nextModel === undefined ? null : <TrialModel model={nextModel} active={running?.active_model}
@@ -164,9 +181,9 @@ function TrialModel({ model, active, pending, onConfigure }: {
     : { kind: "direct", provider: saved.kind === "direct" ? saved.provider : "anthropic", model: saved.kind === "direct" ? saved.model_name : "" });
   const current = active?.connection;
   const savedLabel = saved.kind === "none" ? "No model configured"
-    : saved.kind === "gateway" ? saved.gateway_addr : `${saved.provider} · ${saved.model_name}`;
+    : saved.kind === "gateway" ? saved.gateway_addr : `${formatProviderName(saved.provider)} · ${saved.model_name}`;
   const currentLabel = current === undefined ? undefined : current.kind === "none" ? "No model configured"
-    : current.kind === "gateway" ? current.gateway_addr : `${current.provider} · ${current.model_name}`;
+    : current.kind === "gateway" ? current.gateway_addr : `${formatProviderName(current.provider)} · ${current.model_name}`;
   const valid = choice.kind === "gateway" ? choice.address.trim() !== "" : choice.model.trim() !== "";
   return <section className="trial-model">
     <h2>Model for agents in your app</h2>
@@ -242,7 +259,9 @@ function TrialModel({ model, active, pending, onConfigure }: {
           <small className="highbay-muted">Uses the API key in Highbay’s environment; keys are never entered or shown here.</small>
         </label>
       </>}
-      <Button type="submit" variant="secondary" disabled={pending || !valid}>Use for next start</Button>
+      <Button type="submit" variant="secondary" disabled={pending || !valid}>
+        {pending ? "Saving…" : "Use for next start"}
+      </Button>
     </form>
   </section>;
 }

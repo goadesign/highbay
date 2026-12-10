@@ -3,7 +3,7 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { agreementKey, buildHeading } from "./features/build/build-model";
+import { agreementKey, buildBarStatus, buildHeading } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
@@ -23,9 +23,10 @@ import { createCompanionController } from "./workspace-companion-controller";
 import { WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./workspace-overlays";
 import {
   addressForBuildTarget, agreementRowFor, browserLink, browserPause, clearProposalRevisionDrafts,
-  confirmationFor, followProposal, hasMissingAgreementTitle, hasUnsentProposalDraft,
+  confirmationFor, followProposal, hasMissingAgreementTitle, hasUnsentProposalDraft, isTrialVerified,
   proposalAnswerKey, readBookmarkedVerdict, readProposalAnswer,
-  resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor, showsOpenBuild, stageScrollKey,
+  resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor, shouldShowStageYouCallout,
+  showsOpenBuild, stageScrollKey, stageWorkCardMode,
   submittedBatchDecisionKeys, unsentProposalDraftText, verdictAt,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
@@ -750,13 +751,17 @@ export function bootstrapViewsPage() {
       (address.kind === "change" && card?.status === "confirmed" &&
         (address.proposal === undefined || address.proposal.revision === card.request_revision) &&
         selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
-    const activeBuildLabel = openBuild?.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
-      ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}` : "Building";
+    const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles);
     const disconnected = sessionStatus === "ended" || reconnecting;
-    const unansweredYouMessage = agents.unansweredForYouWithContext(team, waiting)?.message;
+    const unansweredYouMatch = agents.unansweredForYouWithContext(team, waiting);
+    const unansweredYouMessage = unansweredYouMatch?.message;
     const hasBlockedRole = !disconnected && team.roles.some(roleNeedsUserInput);
-    const showYouCallout = address.kind !== "needs-you" && unansweredYouMessage !== undefined &&
-      (!agents.state.open || agents.state.tab !== "channel");
+    const workMode = stageWorkCardMode({
+      address, stage, openBuild, showBuild, waiting, readyProposals: workspace.ready_proposals, changeID: current ?? openBuild?.change_id,
+    });
+    const showYouCallout = shouldShowStageYouCallout({
+      address, workMode, channelOpen: agents.state.open && agents.state.tab === "channel", match: unansweredYouMatch,
+    });
     const baseTitle = subject !== undefined ? `${subject} · ${session.project_name} · Highbay` : `${session.project_name} · Highbay`;
     document.title = document.hidden && (unansweredYouMessage !== undefined || hasBlockedRole)
       ? `(1) ${baseTitle}`
@@ -778,8 +783,8 @@ export function bootstrapViewsPage() {
           showAgents={projectHasChanges || hasActiveAgent || agents.state.open || unansweredYouMessage !== undefined || hasBlockedRole}
           agentsAttention={unansweredYouMessage !== undefined || hasBlockedRole}
           activeFaces={activeCrewFaces(team.roles)}
-          buildStatus={latestRun?.state === "running" ? "Verifying" :
-            building && (latestRun?.state !== "passed" || !latestRun.inputs_current) ? activeBuildLabel : undefined}
+          buildStatus={barBuild?.label}
+          buildStatusAttention={barBuild?.attention}
           statusUnknown={unreadable.length > 0}
           onPauseBuild={targetProgress?.paused === false && targetProgress.setup.progress.state !== "stopped" ? () => {
             buildToPause = {
@@ -813,7 +818,8 @@ export function bootstrapViewsPage() {
         )}
         <StageBannerProvider value={
           <WorkspaceStageBanner
-            address={address} stage={stage} team={team} waiting={waiting} changeID={current ?? openBuild?.change_id}
+            address={address} stage={stage} team={team} waiting={waiting}
+            readyProposals={workspace.ready_proposals} changeID={current ?? openBuild?.change_id}
             openBuild={openBuild} showBuild={showBuild} disconnected={disconnected}
             agents={agents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
           />
@@ -823,7 +829,7 @@ export function bootstrapViewsPage() {
           address={address}
           stage={stage}
           workspace={workspace}
-          bannerMessageID={showYouCallout ? unansweredYouMessage.id : undefined}
+          bannerMessageID={showYouCallout ? unansweredYouMessage?.id : undefined}
           disconnected={disconnected}
           disabled={disabled}
           buildBusy={buildBusy}
@@ -919,21 +925,11 @@ export function bootstrapViewsPage() {
           }}
           verdictSetAside={verdictSetAside}
           onCloseVerdictSetAside={() => { verdictSetAside = undefined; render(); }}
-          trialChecking={Boolean(openTrial?.fromBuild && activeServerTarget?.id === openTrial.subject.target_id && latestRun?.state === "running")}
-          card={card}
-          selected={selected}
-          mergedDesign={mergedDesign}
-          session={session}
-          workspace={workspace}
-          changes={changes}
-          buildStatus={heading}
-          serviceTitles={serviceTitles}
-          singleServiceKey={singleServiceKey}
-          adoption={adoption}
-          agents={agents}
-          companion={companion}
-          onNavigate={navigate}
-          onRender={render}
+          trialChecking={Boolean(openTrial?.fromBuild && activeServerTarget?.id === openTrial.subject.target_id && targetProgress?.assembled_commit === openTrial.subject.candidate_commit && latestRun?.state === "running")}
+          trialVerified={isTrialVerified({ openTrial, activeServerTargetID: activeServerTarget?.id, activeAssembledCommit: targetProgress?.assembled_commit, latestRun, verdict })}
+          card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} changes={changes}
+          buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
+          adoption={adoption} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
       </>,
     );

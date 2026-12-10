@@ -1,6 +1,6 @@
 // The workspace bar identifies the open project, shows where the change stands,
 // and keeps active build controls and the team room one click away.
-import React from "react";
+import React, { useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { Icon } from "./icon";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
@@ -21,6 +21,7 @@ export interface WorkspaceBarProps {
   stage?: WorkspaceBarStage;
   stageAddresses?: Partial<Record<WorkspaceBarStage, WorkspaceAddress>>;
   buildStatus?: string;
+  buildStatusAttention?: boolean;
   onPauseBuild?: () => void;
   pauseBuildDisabled?: boolean;
   pausedBuild?: WorkspaceAddress;
@@ -36,9 +37,11 @@ export interface WorkspaceBarProps {
 }
 
 export function WorkspaceBar({
-  project, subject, agreed, reviewCount, statusUnknown, disconnected, address, stage, stageAddresses, buildStatus, onPauseBuild, pauseBuildDisabled, pausedBuild,
+  project, subject, agreed, reviewCount, statusUnknown, disconnected, address, stage, stageAddresses,
+  buildStatus, buildStatusAttention, onPauseBuild, pauseBuildDisabled, pausedBuild,
   showAgents, agentsAttention, activeFaces = [], agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
+  const pendingOption = useRef<(() => void) | undefined>(undefined);
   const stageIndex = stage === undefined ? -1 : stages.indexOf(stage);
   const reachableStages = stage === undefined ? [] : stages.flatMap((step) => {
     const target = stageAddresses?.[step];
@@ -116,7 +119,7 @@ export function WorkspaceBar({
       ) : null}
       <nav className="workspace-nav" aria-label="Workspace">
         {buildStatus === undefined ? null : (
-          <span className="workspace-run">
+          <span className="workspace-run" data-attention={buildStatusAttention || undefined}>
             <span className="workspace-run-pip" aria-hidden="true" />
             <span className="workspace-run-label">{buildStatus}</span>
             {onPauseBuild === undefined ? null : (
@@ -166,9 +169,17 @@ export function WorkspaceBar({
         ) : null}
         <button className="workspace-link workspace-help" type="button" aria-label="Reference"
           title="Reference" onClick={onReference}>?</button>
-        <DropdownMenu label="Project options" trigger={<Icon name="more" />}>
-          <DropdownItem onSelect={onNewChange}>New change</DropdownItem>
-          <DropdownItem onSelect={onSupport}>Support info</DropdownItem>
+        <DropdownMenu
+          label="Project options"
+          trigger={<Icon name="more" />}
+          onClosed={() => {
+            const selected = pendingOption.current;
+            pendingOption.current = undefined;
+            selected?.();
+          }}
+        >
+          <DropdownItem onSelect={() => { pendingOption.current = onNewChange; }}>New change</DropdownItem>
+          <DropdownItem onSelect={() => { pendingOption.current = onSupport; }}>Support info</DropdownItem>
         </DropdownMenu>
       </nav>
     </header>

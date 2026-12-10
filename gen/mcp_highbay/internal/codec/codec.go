@@ -8721,8 +8721,9 @@ type GetBuildResultVerificationRunSummaryTransport struct {
 	State *string `json:"state"`
 	// Whether this run names the agreed request_revision and the tests selected
 	// now: the accepted test commit of the usable build in force, or the evaluator
-	// suite in the stored verification settings. It does not say whether the
-	// candidate working tree, deployment or approval is current.
+	// suite in the stored verification settings. For a Studio build, the run must
+	// also name the saved assembled commit and accepted target. It does not say
+	// whether the candidate working tree, deployment or approval is current.
 	InputsCurrent *bool `json:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
@@ -15803,9 +15804,10 @@ type GetVerificationResultTransport struct {
 	// When the run was accepted.
 	AcceptedAt *string `json:"accepted_at"`
 	// Whether this run's agreed revision and selected tests match the current
-	// Change Card and the usable build or the stored verification settings. This
-	// observation does not establish the current candidate working tree,
-	// deployment or approval.
+	// Change Card and the usable build or the stored verification settings. For a
+	// Studio build, the run must also match the saved assembled commit and
+	// accepted target. This observation does not establish the current candidate
+	// working tree, deployment or approval.
 	InputsCurrent *bool `json:"inputs_current"`
 	// Absolute folder containing the binaries built by this completed run.
 	// Returned only to the user when promotion settings are configured, so the
@@ -16721,8 +16723,9 @@ type ListChangesResultVerificationRunSummaryTransport struct {
 	State *string `json:"state"`
 	// Whether this run names the agreed request_revision and the tests selected
 	// now: the accepted test commit of the usable build in force, or the evaluator
-	// suite in the stored verification settings. It does not say whether the
-	// candidate working tree, deployment or approval is current.
+	// suite in the stored verification settings. For a Studio build, the run must
+	// also name the saved assembled commit and accepted target. It does not say
+	// whether the candidate working tree, deployment or approval is current.
 	InputsCurrent *bool `json:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
@@ -17553,9 +17556,10 @@ type ListVerificationsResultVerificationRunTransport struct {
 	// When the run was accepted.
 	AcceptedAt *string `json:"accepted_at"`
 	// Whether this run's agreed revision and selected tests match the current
-	// Change Card and the usable build or the stored verification settings. This
-	// observation does not establish the current candidate working tree,
-	// deployment or approval.
+	// Change Card and the usable build or the stored verification settings. For a
+	// Studio build, the run must also match the saved assembled commit and
+	// accepted target. This observation does not establish the current candidate
+	// working tree, deployment or approval.
 	InputsCurrent *bool `json:"inputs_current"`
 	// Absolute folder containing the binaries built by this completed run.
 	// Returned only to the user when promotion settings are configured, so the
@@ -22752,9 +22756,10 @@ type ReviewVerificationResultTransport struct {
 	// When the run was accepted.
 	AcceptedAt *string `json:"accepted_at"`
 	// Whether this run's agreed revision and selected tests match the current
-	// Change Card and the usable build or the stored verification settings. This
-	// observation does not establish the current candidate working tree,
-	// deployment or approval.
+	// Change Card and the usable build or the stored verification settings. For a
+	// Studio build, the run must also match the saved assembled commit and
+	// accepted target. This observation does not establish the current candidate
+	// working tree, deployment or approval.
 	InputsCurrent *bool `json:"inputs_current"`
 	// Absolute folder containing the binaries built by this completed run.
 	// Returned only to the user when promotion settings are configured, so the
@@ -26164,9 +26169,10 @@ type VerifyChangeResultTransport struct {
 	// When the run was accepted.
 	AcceptedAt *string `json:"accepted_at"`
 	// Whether this run's agreed revision and selected tests match the current
-	// Change Card and the usable build or the stored verification settings. This
-	// observation does not establish the current candidate working tree,
-	// deployment or approval.
+	// Change Card and the usable build or the stored verification settings. For a
+	// Studio build, the run must also match the saved assembled commit and
+	// accepted target. This observation does not establish the current candidate
+	// working tree, deployment or approval.
 	InputsCurrent *bool `json:"inputs_current"`
 	// Absolute folder containing the binaries built by this completed run.
 	// Returned only to the user when promotion settings are configured, so the

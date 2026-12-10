@@ -1,11 +1,11 @@
 // Inspect reads the evaluated architecture, flows, contracts, and documents of one revision.
 import React, { useEffect, useRef, useState } from "react";
-import { designPath, diagramChanges, highlightedPath } from "../../domain/design-path";
+import { designChangePosition, designPath, diagramChanges, highlightedPath } from "../../domain/design-path";
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
   Badge, Button, DesignDiagram, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
-  type AgreedDiagramExport,
+  renderMessageMarkdown, type AgreedDiagramExport,
 } from "../../ui";
 import type { Transport } from "../../transport";
 import type { StudioChange, StudioSnapshot } from "../../types";
@@ -135,6 +135,8 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
           base={snapshot.compared_with === "confirmed_revision"
             ? "the agreed design"
             : snapshot.base_commit === undefined ? "" : `the checked-out commit (${snapshot.base_commit.slice(0, 7)})`}
+          address={address}
+          onNavigate={onNavigate}
         />
       ) : null}
       {position.kind === "overview" ? (
@@ -391,7 +393,12 @@ function layoutToDraw(saved: string, viewKey: string, draft: string | null): str
 }
 
 // DesignChanges renders DDD's centered Before-and-after diff cards (inspect--before-after.html).
-function DesignChanges({ changes, base }: { changes: StudioChange[]; base: string }) {
+function DesignChanges({ changes, base, address, onNavigate }: {
+  changes: StudioChange[];
+  base: string;
+  address: (design: DesignPosition) => WorkspaceAddress;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
   return (
     <section className="record-column" aria-label="Before and after">
       {base === "" ? null : <p className="overview-status">Compared with {base}.</p>}
@@ -399,21 +406,24 @@ function DesignChanges({ changes, base }: { changes: StudioChange[]; base: strin
         <div className="change-cards">
           {changes.map((change) => {
             const meta = changeLabels[change.change];
+            const target = designChangePosition(change);
             return (
               <article className="change-card" key={JSON.stringify([change.kind, change.parent_key, change.key])}>
                 <div className="change-card-head">
                   <Badge variant={meta.variant}>{meta.label}</Badge>
-                  <h3>{change.title}</h3>
+                  <h3>
+                    <WorkspaceLink address={address(target)} onNavigate={onNavigate}>{change.title}</WorkspaceLink>
+                  </h3>
                 </div>
                 {change.before !== undefined && change.after !== undefined ? (
                   <dl className="change-diff">
-                    <div><dt>Before</dt><dd>{change.before}</dd></div>
-                    <div><dt>After</dt><dd>{change.after}</dd></div>
+                    <div><dt>Before</dt><dd>{renderMessageMarkdown(change.before, { softBreak: "space" })}</dd></div>
+                    <div><dt>After</dt><dd>{renderMessageMarkdown(change.after, { softBreak: "space" })}</dd></div>
                   </dl>
                 ) : change.after !== undefined ? (
-                  <p className="change-card-body">{change.after}</p>
+                  <div className="change-card-body">{renderMessageMarkdown(change.after, { softBreak: "space" })}</div>
                 ) : change.before !== undefined ? (
-                  <p className="change-card-body">{change.before}</p>
+                  <div className="change-card-body">{renderMessageMarkdown(change.before, { softBreak: "space" })}</div>
                 ) : null}
               </article>
             );

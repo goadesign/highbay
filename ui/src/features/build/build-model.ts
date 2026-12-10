@@ -1,5 +1,5 @@
 // Build presentation reads one accepted target and the checks recorded for it.
-import { ROLE_TITLES } from "../../domain/roles";
+import { ROLE_TITLES, describeRoleAttention, roleMatchesChangeScope, roleNeedsUserInput } from "../../domain/roles";
 import type {
   BuildAgreement, BuilderSliceProgress, BuildTargetProgress, BuildWorker, ChangeBuild, TeamRoleState,
   WorkspaceOpenBuild,
@@ -151,6 +151,77 @@ export interface BuildStageWorkers {
   inlineWorkerHandles: ReadonlySet<string>;
 }
 
+// WorkspaceBuildBarStatus describes the top-bar build pill's text and tone.
+export interface WorkspaceBuildBarStatus {
+  label: string;
+  attention: boolean;
+}
+
+// scopedBlockedRoleDetail is the single predicate shared across the top-bar
+// build pill, 4-phase pipeline, service rows, and acceptance-test card: it
+// returns a plain-English attention label only when role belongs to the active
+// build's agreements and either errored or needs verified user input.
+export function scopedBlockedRoleDetail(
+  role: TeamRoleState | undefined,
+  buildChangeIDs: ReadonlySet<string>,
+): string | undefined {
+  if (role === undefined || !roleMatchesChangeScope(role, undefined, buildChangeIDs)) return undefined;
+  if (role.state === "error") return "Stopped with error";
+  if (roleNeedsUserInput(role)) return describeRoleAttention(role.attention);
+  return undefined;
+}
+
+// buildBarStatus computes the top-bar build pill label and tone from the same
+// scoped blocked-worker rule as the Build screen. Active verification always
+// takes precedence; unrelated roles or already-accepted workers never trigger
+// attention, and a blocked worker only flips the pill when no other required
+// build worker is actively progressing.
+export function buildBarStatus(
+  openBuild: WorkspaceOpenBuild | undefined,
+  targetProgress: BuildTargetProgress | undefined,
+  saved: ChangeBuild["build"] | null,
+  roles: readonly TeamRoleState[],
+): WorkspaceBuildBarStatus | undefined {
+  if (openBuild === undefined || targetProgress === undefined) return undefined;
+  const latestRun = targetProgress.latest_run;
+  if (latestRun?.state === "running") {
+    return { label: "Verifying", attention: false };
+  }
+  const building = !targetProgress.paused && targetProgress.setup.progress.state !== "stopped";
+  if (!building || (latestRun?.state === "passed" && latestRun.inputs_current)) {
+    return undefined;
+  }
+  const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
+  const currentDetails = saved?.state === "started" && saved.target_progress?.target.id === targetProgress.target.id
+    ? saved : null;
+  const slices = currentDetails?.slices ?? [];
+  const unresolvedBuilderKeys = new Set(
+    slices.filter((slice) => slice.state !== "checked" || slice.conflict_paths.length > 0 || slice.update_state !== undefined)
+      .map((slice) => slice.service_key),
+  );
+  const testerUnresolved = currentDetails === null
+    ? true
+    : currentDetails.test_writer.tests.state !== "not_used" && currentDetails.test_writer.tests.state !== "accepted";
+  const allSlicesCheckedSummary = openBuild.total_slices !== undefined && openBuild.total_slices > 0 &&
+    openBuild.checked_slices === openBuild.total_slices;
+  const relevantWorkers = roles.filter((role) => {
+    if (role.role !== "builder" && role.role !== "test_writer") return false;
+    if (!roleMatchesChangeScope(role, undefined, buildChangeIDs)) return false;
+    if (role.role === "test_writer") return testerUnresolved;
+    if (slices.length === 0) return !allSlicesCheckedSummary;
+    return role.service_key === undefined || unresolvedBuilderKeys.has(role.service_key);
+  });
+  const hasBlockedWorker = relevantWorkers.some((role) => scopedBlockedRoleDetail(role, buildChangeIDs) !== undefined);
+  const hasProgressingWorker = relevantWorkers.some((role) => role.state === "working" || role.state === "starting");
+  if (targetProgress.setup.progress.state === "ready" && hasBlockedWorker && !hasProgressingWorker) {
+    return { label: "Build needs attention", attention: true };
+  }
+  const label = openBuild.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
+    ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}`
+    : "Building";
+  return { label, attention: false };
+}
+
 // buildStageWorkers derives Tester visibility, role matching, and inline worker
 // handles from one authoritative pass over the active target and GetBuild state.
 export function buildStageWorkers(
@@ -163,10 +234,10 @@ export function buildStageWorkers(
   const currentDetails = saved?.state === "started" && saved.target_progress?.target.id === target.target.id
     ? saved : null;
   const usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used";
-  const testerStatus = target.setup.progress.state === "ready"
+  const baseTesterStatus = target.setup.progress.state === "ready"
     ? buildTesterStatus(currentDetails, usesTester)
     : undefined;
-  const testerRole = testerStatus !== undefined
+  const testerRole = baseTesterStatus !== undefined
     ? roles.find((role) =>
         role.role === "test_writer" && (
           (role.progress?.change_id !== undefined && buildChangeIDs.has(role.progress.change_id)) ||
@@ -174,6 +245,12 @@ export function buildStageWorkers(
         )) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work")
         ?? roles.find((role) => role.role === "test_writer")
     : undefined;
+  const blockedTester = baseTesterStatus !== undefined && !baseTesterStatus.ready && !baseTesterStatus.attention && !target.paused
+    ? scopedBlockedRoleDetail(testerRole, buildChangeIDs)
+    : undefined;
+  const testerStatus = blockedTester === undefined || baseTesterStatus === undefined
+    ? baseTesterStatus
+    : { ...baseTesterStatus, label: blockedTester, active: false, attention: true };
   const inlineWorkerHandles = new Set<string>();
   for (const row of services) {
     if (row.builder !== undefined) inlineWorkerHandles.add(row.builder.handle);
@@ -185,13 +262,15 @@ export function buildStageWorkers(
 }
 
 // buildPipelineSteps projects the live 4-phase build overview (Prepare, Services,
-// optional Tests, Verify) directly from saved target and build state.
+// optional Tests, Verify) directly from saved target, build, and worker attention state.
 export function buildPipelineSteps(
   open: WorkspaceOpenBuild,
   target: BuildTargetProgress,
   saved: ChangeBuild["build"] | null,
   usesTester: boolean,
+  workers?: { services?: readonly { checked: boolean; builder?: TeamRoleState }[]; testerRole?: TeamRoleState },
 ): readonly BuildPipelineStep[] {
+  const buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id));
   const setup = target.setup.progress;
   const setupDone = setup.state === "ready";
   const prepareStep: BuildPipelineStep = {
@@ -210,6 +289,12 @@ export function buildPipelineSteps(
     : open.checked_slices;
   const hasServiceAttention = slices.some((slice) => slice.state === "needs_changes" || slice.conflict_paths.length > 0);
   const allServicesChecked = totalSlices !== undefined && totalSlices > 0 && checkedSlices === totalSlices && !hasServiceAttention;
+  const blockedBuilderDetail = !allServicesChecked && !target.paused
+    ? workers?.services
+        ?.filter((row) => !row.checked)
+        .map((row) => scopedBlockedRoleDetail(row.builder, buildChangeIDs))
+        .find((item) => item !== undefined)
+    : undefined;
   const servicesStep: BuildPipelineStep = {
     key: "services",
     label: totalSlices === 1 ? "Service" : "Services",
@@ -217,16 +302,18 @@ export function buildPipelineSteps(
       ? "Waiting"
       : allServicesChecked
         ? totalSlices === 1 ? "Checked" : `${checkedSlices} of ${totalSlices} checked`
-        : hasServiceAttention
-          ? "Changes needed"
-          : totalSlices !== undefined && checkedSlices !== undefined
-            ? `${checkedSlices} of ${totalSlices} checked`
-            : "Building",
+        : blockedBuilderDetail !== undefined
+          ? blockedBuilderDetail
+          : hasServiceAttention
+            ? "Changes needed"
+            : totalSlices !== undefined && checkedSlices !== undefined
+              ? `${checkedSlices} of ${totalSlices} checked`
+              : "Building",
     status: !setupDone
       ? "pending"
       : allServicesChecked
         ? "done"
-        : hasServiceAttention
+        : blockedBuilderDetail !== undefined || hasServiceAttention
           ? "attention"
           : target.paused ? "pending" : "active",
   };
@@ -237,11 +324,18 @@ export function buildPipelineSteps(
     if (!setupDone) {
       steps.push({ key: "tests", label: "Tests", detail: "Waiting", status: "pending" });
     } else if (tester !== undefined) {
+      const blockedTesterDetail = !tester.ready && !target.paused
+        ? scopedBlockedRoleDetail(workers?.testerRole, buildChangeIDs)
+        : undefined;
       steps.push({
         key: "tests",
         label: "Tests",
-        detail: tester.label,
-        status: tester.ready ? "done" : tester.attention ? "attention" : target.paused ? "pending" : "active",
+        detail: blockedTesterDetail ?? tester.label,
+        status: tester.ready
+          ? "done"
+          : blockedTesterDetail !== undefined || tester.attention
+            ? "attention"
+            : target.paused ? "pending" : "active",
       });
     }
   }

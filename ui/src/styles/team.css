@@ -142,6 +142,7 @@
 
 .channel-body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s1);
   min-inline-size: 0;
   color: var(--text);
@@ -322,6 +323,7 @@
 
 .channel-quote,
 .message-markdown-quote {
+  min-inline-size: 0;
   border-inline-start: 2px solid var(--border-strong);
   margin: 2px 0;
   padding: 3px 8px;

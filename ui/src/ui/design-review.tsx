@@ -4,6 +4,7 @@ import React, { useEffect, useId, useRef } from "react";
 import { RadioGroup } from "radix-ui";
 import { Icon } from "./icon";
 import { Badge, Button, Textarea } from "./primitives";
+import { renderMessageMarkdown } from "./message-markdown";
 
 const designStages = ["Outcomes", "Flows", "Backward check", "System boundary", "Architecture"] as const;
 
@@ -82,16 +83,18 @@ export function RowRequest({
 }: RowRequestProps) {
   const fieldID = useId();
   const helpID = useId();
+  const formRef = useRef<HTMLFormElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const canSend = !disabled && !saving && words.trim() !== "";
 
   useEffect(() => {
     textareaRef.current?.focus();
-    textareaRef.current?.scrollIntoView({ block: "nearest" });
+    (formRef.current ?? textareaRef.current)?.scrollIntoView({ block: "nearest" });
   }, []);
 
   return (
     <form
+      ref={formRef}
       className="row-request"
       onSubmit={(event) => {
         event.preventDefault();
@@ -148,6 +151,7 @@ interface QuestionCardProps {
   progress?: { position: number; count: number };
   options: readonly { label: string; detail?: string; inDraft: boolean }[];
   answer?: string;
+  answerNotice?: React.ReactNode;
   draft: QuestionDraft;
   disabled: boolean;
   submitLabel?: string;
@@ -168,7 +172,7 @@ export interface QuestionDraft {
 
 // QuestionCard keeps the choices unselected until the person reviews their consequences.
 export function QuestionCard({
-  question, explanation, exampleCase, progress, options, answer, draft, disabled,
+  question, explanation, exampleCase, progress, options, answer, answerNotice, draft, disabled,
   submitLabel, submitEnabled, extraActions, impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
@@ -207,8 +211,12 @@ export function QuestionCard({
         ? <p className="ui-question-turn">Question {progress.position} of {progress.count}</p>
         : null}
       <h2 id={id}>{question}</h2>
-      {explanation ? <p className="ui-question-sub">{explanation}</p> : null}
-      {answer === undefined ? null : <p className="ui-question-current">Current answer · <strong>{answer}</strong></p>}
+      {explanation ? <div className="ui-question-sub">{renderMessageMarkdown(explanation, { softBreak: "space" })}</div> : null}
+      {answerNotice !== undefined ? (
+        <p className="ui-question-current" role="status">{answerNotice}</p>
+      ) : answer === undefined ? null : (
+        <p className="ui-question-current">Current answer · <strong>{answer}</strong></p>
+      )}
       <div className="ui-question-box">
         {exampleCase === undefined ? null : (
           <div className="ui-question-case">
@@ -224,7 +232,7 @@ export function QuestionCard({
               </RadioGroup.Item>
               <span>
                 <strong>{item.label}{item.inDraft ? <> <Badge variant="accent">In this draft</Badge></> : null}</strong>
-                {item.detail ? <span>{item.detail}</span> : null}
+                {item.detail ? <div>{renderMessageMarkdown(item.detail, { softBreak: "space" })}</div> : null}
               </span>
             </label>
           ))}
