@@ -338,19 +338,9 @@ func (c *ControlPlane) checkApprovalReport(
 		return approvalChecks{}, fmt.Errorf("promotion target returned report %s for digest %s", report.Digest, p.ReportDigest)
 	}
 	if report.Binding.SuiteCommit != testsCommit {
-		if source == verify.TestsEvaluator {
-			return approvalChecks{}, genhighbay.MakeUnprocessable(fmt.Errorf(
-				"the report ran the tests at %s; this project's stored verification settings name the suite at %s: the builder verifies the candidate again; then approve that run",
-				report.Binding.SuiteCommit,
-				testsCommit,
-			))
-		}
-		return approvalChecks{}, genhighbay.MakeUnprocessable(fmt.Errorf(
-			"the report ran the tests at %s; the tests accepted for revision %s are at %s: the builder verifies the candidate again; then approve that run",
-			report.Binding.SuiteCommit,
-			p.RequestRevision,
-			testsCommit,
-		))
+		return approvalChecks{}, refuseStaleApprovalSuite(
+			build.StudioBuild, source, report.Binding.SuiteCommit, testsCommit, p.RequestRevision,
+		)
 	}
 	expectedArtifacts := report.Binding.Artifacts
 	recordedArtifacts := map[string]string{}

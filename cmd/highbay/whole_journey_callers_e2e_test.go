@@ -191,23 +191,62 @@ func (j *wholeJourney) approvePayload(t *testing.T) *genhighbay.ApproveMergePayl
 	}
 }
 
-// passRun has the builder verify commit for the first change's agreed
-// revision and follows the run until it finishes. The run must pass every
-// scenario of the tests accepted at testsCommit and say that they are the
-// written tests of that commit. It returns the finished run, which stays in
-// the project's runs folder until the journey's cleanup drains it.
-func (j *wholeJourney) passRun(
-	t *testing.T, ctx context.Context, commit, testsCommit string,
+// awaitAutomaticRun reads the user's build and verification history until
+// the server records the run for the checked assembly and accepted suite.
+// A saved start failure ends the wait and names the cause.
+func (j *wholeJourney) awaitAutomaticRun(
+	t *testing.T, ctx context.Context,
 ) *genhighbay.VerificationRun {
 	t.Helper()
-	run, err := genhighbay.DecodeVerificationRun(trustedSuiteCall(t, ctx, j.builder, "verify_change",
-		journeyVerifyArgs(t, j.changeID, j.confirmed, commit)))
-	require.NoError(t, err)
+	startCtx, cancel := context.WithTimeout(ctx, journeyQuickWait)
+	defer cancel()
+	for {
+		workspace, err := j.user.GetWorkspace(startCtx)
+		require.NoError(t, err)
+		require.NotNil(t, workspace.OpenBuild)
+		progress := workspace.OpenBuild.TargetProgress
+		require.NotNil(t, progress)
+		require.NotNil(t, progress.Target)
+		require.Equal(t, j.targetID, progress.Target.ID)
+		require.Equal(t, &j.assembled, progress.AssembledCommit)
+		if failure := progress.AutoVerifyFailure; failure != nil {
+			t.Fatalf("automatic verification of %s with tests %s did not start: %s",
+				j.assembled, j.testsCommit, failure.Reason)
+		}
+
+		history, err := j.user.ListTargetVerifications(startCtx,
+			&genhighbay.ListTargetVerificationsPayload{TargetID: j.targetID})
+		require.NoError(t, err)
+		var selected *genhighbay.VerificationRun
+		for _, run := range history.Runs {
+			if run.TargetID == j.targetID && run.CandidateCommit == j.assembled &&
+				run.SuiteCommit == j.testsCommit && run.RequestRevision == j.confirmed {
+				require.Nil(t, selected, "the server accepts one run for the selected inputs")
+				selected = run
+			}
+		}
+		if selected != nil {
+			return selected
+		}
+		_, err = j.user.WaitForChanges(startCtx, &genhighbay.WaitForChangesPayload{Since: workspace.Version})
+		require.NoError(t, err, "wait for automatic verification of %s with tests %s", j.assembled, j.testsCommit)
+	}
+}
+
+// passAutomaticRun follows the run accepted by the server until it passes
+// every scenario of the selected suite. The journey drains the run during
+// cleanup if an assertion fails before it ends.
+func (j *wholeJourney) passAutomaticRun(
+	t *testing.T, ctx context.Context,
+) *genhighbay.VerificationRun {
+	t.Helper()
+	run := j.awaitAutomaticRun(t, ctx)
 	require.NotEmpty(t, run.RunID)
+	runID := run.RunID
 	// configureProjectWorkspace keeps the project's runs in its state folder.
 	runsDir := filepath.Join(j.state.Dir, "runs")
-	j.t.Cleanup(func() { drainTrustedSuiteRun(runsDir, run.RunID, j.state.Dir, j.dir) })
-	args, err := genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: run.RunID})
+	j.t.Cleanup(func() { drainTrustedSuiteRun(runsDir, runID, j.state.Dir, j.dir) })
+	args, err := genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: runID})
 	require.NoError(t, err)
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
@@ -220,6 +259,7 @@ func (j *wholeJourney) passRun(
 		run, err = genhighbay.DecodeVerificationRun(
 			trustedSuiteCall(t, ctx, j.builder, "get_verification", args))
 		require.NoError(t, err)
+		require.Equal(t, runID, run.RunID)
 	}
 	if stopped, ended := run.State.AsNotCompleted(); ended {
 		t.Fatalf("the run ended without a report: %s at stage %s: %s", stopped.Kind, stopped.Stage, stopped.Summary)
@@ -234,12 +274,14 @@ func (j *wholeJourney) passRun(
 		assert.Equal(t, "passed", s.Outcome, "scenario %s", s.ID)
 	}
 	assert.ElementsMatch(t, journeyScenarios, scenarios, "the starter's scenarios and one per finished flow")
-	assert.Equal(t, commit, run.CandidateCommit)
+	assert.Equal(t, j.targetID, run.TargetID)
+	assert.Equal(t, j.assembled, run.CandidateCommit)
 	assert.Equal(t, j.confirmed, run.RequestRevision)
-	assert.Equal(t, testsCommit, run.SuiteCommit, "the run uses the accepted tests")
+	assert.Equal(t, j.testsCommit, run.SuiteCommit, "the run uses the accepted tests")
+	assert.True(t, run.InputsCurrent)
 	written, ok := run.TestSource.AsWrittenTests()
 	require.True(t, ok, "the run's tests are the written ones: %s", run.TestSource.Kind())
-	assert.Equal(t, testsCommit, written.Commit)
+	assert.Equal(t, j.testsCommit, written.Commit)
 	assert.Equal(t, journeyWrittenTestsNotice, written.Notice)
 	return run
 }

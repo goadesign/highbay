@@ -6324,6 +6324,8 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     window: globalThis.window,
     document: globalThis.document,
     HTMLElement: globalThis.HTMLElement,
+    HTMLFormElement: globalThis.HTMLFormElement,
+    SVGElement: globalThis.SVGElement,
     Element: globalThis.Element,
     Node: globalThis.Node,
   };
@@ -6331,6 +6333,8 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
     window: dom.window,
     document: dom.window.document,
     HTMLElement: dom.window.HTMLElement,
+    HTMLFormElement: dom.window.HTMLFormElement,
+    SVGElement: dom.window.SVGElement,
     Element: dom.window.Element,
     Node: dom.window.Node,
   });
@@ -7487,6 +7491,445 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     false,
     "absent trial is never verified",
   );
+});
+
+test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and dock publishes sticky metrics", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry, globals = {}) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "radix-ui", "@radix-ui/*", "@xterm/*"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      Intl,
+      TextEncoder,
+      navigator: { platform: "MacIntel" },
+      ...globals,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+
+  const baseSnapshot = {
+    subject_kind: "proposal",
+    compared_with: "none",
+    stale: false,
+    refresh_state: "ready",
+    proposal_view_key: "services",
+    proposal_flow_keys: ["checkout"],
+    areas: [],
+    flows: [{
+      key: "checkout",
+      title: "Checkout order",
+      description: "Processes a customer order.",
+      steps: [{
+        key: "step-1",
+        summary: "Accept order",
+        after: [],
+        calls: [],
+        assumptions: [],
+        decisions: [],
+      }],
+      branches: [],
+      examples: [{ key: "ex-1", title: "Valid order", input: "Customer submits order", expect: "Order is saved" }],
+    }],
+    service_contracts: [{
+      service_key: "orders",
+      title: "Orders",
+      description: "Owns customer orders.",
+      transports: ["http"],
+      owned_state: ["orders"],
+      area_keys: [],
+      methods: [],
+      clients: [],
+      publishes: [],
+      subscribes: [],
+      dispatches: [],
+      processes: [],
+      types: [],
+      agents: [],
+      agent_tools: [],
+    }],
+    pulse_streams: [],
+    pulse_pools: [],
+    services_views: [{ view_key: "services", title: "Services", diagram: { nodes: [], edges: [], groups: [] } }],
+    system_context_views: [],
+    trace_ticks: [],
+    changes: [],
+    based_on: [],
+    agreed_predecessors: [],
+    defects_to_recheck: [],
+    design_docs: {
+      files: ["docs/design/index.md"],
+      has_modular_index: true,
+      markdown_files: { "docs/design/index.md": "# System\n\n## Overview\n\nOrders service.\n" },
+      decision_docs: {},
+      service_docs: {},
+      source_files: { "design/orders.go": "package design\n\nvar _ = Service(\"orders\", func() {})\n" },
+      refs: [],
+    },
+    decisions: [],
+    decision_answers: [],
+    skeptic_findings: [],
+    diagnostics: [],
+  };
+  const addr = (position) => ({ kind: "change", id: "chg-orders", proposal: { revision: "rev-1", design: position } });
+  const noop = () => {};
+
+  const { ContractsView } = bundleModule("src/features/inspect/contracts-view.tsx");
+  const contractsHtml = renderToStaticMarkup(React.createElement(ContractsView, {
+    snapshot: baseSnapshot,
+    position: { kind: "contracts", serviceKey: "orders" },
+    address: addr,
+    onNavigate: noop,
+  }));
+  assert.ok(contractsHtml.includes('class="ui-split-pane" data-layout="content"'),
+    "ContractsView uses content SplitPane");
+  assert.ok(contractsHtml.includes('aria-label="Resize contracts list and detail panes"'),
+    "ContractsView renders accessible SplitPane separator");
+
+  const { DesignDocument } = bundleModule("src/features/inspect/design-document.tsx");
+  const docHtml = renderToStaticMarkup(React.createElement(DesignDocument, {
+    snapshot: baseSnapshot,
+    position: { kind: "document", file: "docs/design/index.md" },
+    address: addr,
+    onNavigate: noop,
+  }));
+  assert.ok(docHtml.includes('class="ui-split-pane" data-layout="content"'),
+    "DesignDocument uses content SplitPane");
+  assert.ok(docHtml.includes('aria-label="Resize design document navigation and reading panes"'),
+    "DesignDocument renders accessible SplitPane separator");
+
+  const { SourceView } = bundleModule("src/features/inspect/source-view.tsx");
+  const sourceNoOutlineHtml = renderToStaticMarkup(React.createElement(SourceView, {
+    snapshot: baseSnapshot,
+    position: { kind: "source", file: "design/orders.go" },
+    address: addr,
+    onNavigate: noop,
+    request: async () => ({ ok: false, status: 500 }),
+    onRefresh: noop,
+  }));
+  assert.ok(sourceNoOutlineHtml.includes('class="ui-split-pane" data-layout="workbench" data-single="true"'),
+    "SourceView renders single-pane workbench SplitPane before outline index loads");
+
+  const { ProposalView } = bundleModule("src/features/proposal/proposal-view.tsx");
+  const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, {
+    changeID: "chg-orders",
+    revision: { change_id: "chg-orders", request_revision: "rev-1", summary: "Checkout order", status: "proposed" },
+    snapshot: {
+      ...baseSnapshot,
+      agreement: { state: "ready", blockers: [] },
+    },
+    decisionKey: undefined,
+    questionsToAnswer: new Set(),
+    original: null,
+    draft: { choice: "", words: "" },
+    disabled: false,
+    error: null,
+    activeNote: null,
+    sendingNote: false,
+    agreement: {
+      state: "ready",
+      prominent: true,
+      disabled: false,
+      pending: false,
+      launchUnavailable: false,
+      updating: false,
+      includes: [],
+      waitingForProposals: false,
+      onNavigate: noop,
+      onAgree: noop,
+    },
+    walkFlows: baseSnapshot.flows,
+    designAddress: addr,
+    onNavigate: noop,
+    onWalk: noop,
+    onDecision: noop,
+    onDraft: noop,
+    onAnswerBatch: noop,
+    replacingBuild: false,
+  }));
+  assert.ok(proposalHtml.includes('aria-label="Resize design overview and architecture panes"'),
+    "Design Overview renders resizable SplitPane between flows and architecture");
+
+  const { InspectView } = bundleModule("src/features/inspect/inspect-view.tsx");
+  const inspectHtml = renderToStaticMarkup(React.createElement(InspectView, {
+    snapshot: baseSnapshot,
+    request: async () => ({ ok: false, status: 500 }),
+    onRefresh: noop,
+    position: { kind: "overview" },
+    subject: { title: "Checkout order", changeID: "chg-orders", revision: "rev-1" },
+    onNavigate: noop,
+  }));
+  assert.ok(inspectHtml.includes('aria-label="Resize flows and architecture panes"'),
+    "Inspect Overview renders resizable SplitPane between flows and architecture");
+
+  // Mounted Dock + mounted SourceView JSDOM proofs (#5110 / #5112):
+  // 1) Dock wires syncWorkspaceDockMetrics on mount, updates on ResizeObserver,
+  //    preserves last measured height on a 0-height read, and cleans up on unmount.
+  // 2) SourceView keeps the same <pre> DOM node and scrollTop when an async outline
+  //    arrives (never remounting) and never steals deliberate focus outside .goa-source
+  //    on either outline arrival or deferred declaration resolution.
+  const { JSDOM } = uiRequire("jsdom");
+  const ReactDOM = uiRequire("react-dom");
+  const { createRoot } = uiRequire("react-dom/client");
+  const dom = new JSDOM("<!doctype html><html><body><div id='highbay-workspace-view'></div></body></html>", { url: "http://localhost/" });
+  let observerCallback = null;
+  let disconnected = false;
+  let dockHeight = 348;
+  class MockResizeObserver {
+    constructor(cb) { observerCallback = cb; }
+    observe() {}
+    disconnect() { disconnected = true; }
+  }
+  const origGetRect = dom.window.HTMLElement.prototype.getBoundingClientRect;
+  dom.window.scrollBy = () => {};
+  dom.window.HTMLElement.prototype.getBoundingClientRect = function mockRect() {
+    if (this.id === "highbay-agents") return { height: dockHeight, width: 1200, top: 0, left: 0, bottom: dockHeight, right: 1200 };
+    if (this.classList?.contains("goa-source-code")) return { height: 300, width: 700, top: 100, left: 0, bottom: 400, right: 700 };
+    const lineNum = Number(this.getAttribute?.("data-line"));
+    if (Number.isFinite(lineNum) && lineNum > 0) {
+      const top = 100 + (lineNum - 1) * 20;
+      return { height: 20, width: 600, top, left: 0, bottom: top + 20, right: 600 };
+    }
+    return origGetRect.call(this);
+  };
+  const prevGlobals = {
+    window: globalThis.window,
+    document: globalThis.document,
+    HTMLElement: globalThis.HTMLElement,
+    HTMLFormElement: globalThis.HTMLFormElement,
+    SVGElement: globalThis.SVGElement,
+    Element: globalThis.Element,
+    Node: globalThis.Node,
+    ResizeObserver: globalThis.ResizeObserver,
+    getComputedStyle: globalThis.getComputedStyle,
+    requestAnimationFrame: globalThis.requestAnimationFrame,
+    cancelAnimationFrame: globalThis.cancelAnimationFrame,
+  };
+  const rafQueue = [];
+  const mockRAF = (cb) => { rafQueue.push(cb); return rafQueue.length; };
+  const mockCancelRAF = () => {};
+  const flushRAF = () => {
+    while (rafQueue.length > 0) {
+      const fn = rafQueue.shift();
+      fn(0);
+    }
+  };
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    HTMLFormElement: dom.window.HTMLFormElement,
+    SVGElement: dom.window.SVGElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+    ResizeObserver: MockResizeObserver,
+    getComputedStyle: dom.window.getComputedStyle,
+    requestAnimationFrame: mockRAF,
+    cancelAnimationFrame: mockCancelRAF,
+  });
+  let root = null;
+  try {
+    const domGlobals = {
+      window: dom.window,
+      document: dom.window.document,
+      HTMLElement: dom.window.HTMLElement,
+      Element: dom.window.Element,
+      Node: dom.window.Node,
+      AbortController,
+      ResizeObserver: MockResizeObserver,
+      getComputedStyle: dom.window.getComputedStyle,
+      requestAnimationFrame: mockRAF,
+      cancelAnimationFrame: mockCancelRAF,
+    };
+    const { Dock } = bundleModule("src/ui/dock.tsx", domGlobals);
+    const { SourceView: DomSourceView } = bundleModule("src/features/inspect/source-view.tsx", domGlobals);
+    const host = dom.window.document.getElementById("highbay-workspace-view");
+    root = createRoot(host);
+
+    globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    // 1. Real mounted Dock writes, updates, preserves across 0-height, and removes --workspace-dock-h.
+    React.act(() => {
+      root.render(React.createElement(Dock, {
+        label: "Agents",
+        value: "channel",
+        tabs: [{ id: "channel", label: "Project channel", content: React.createElement("p", null, "Channel") }],
+        onChange: noop,
+        onClose: noop,
+      }));
+    });
+    assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "348px",
+      "mounted Dock publishes its measured height into --workspace-dock-h on the workspace host");
+    dockHeight = 460;
+    observerCallback();
+    assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "460px",
+      "mounted Dock updates --workspace-dock-h when ResizeObserver fires");
+    dockHeight = 0;
+    observerCallback();
+    assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "460px",
+      "zero-height measurement preserves the last measured --workspace-dock-h");
+    React.act(() => { root.render(null); });
+    assert.equal(disconnected, true, "unmounting Dock disconnects ResizeObserver");
+    assert.equal(host.style.getPropertyValue("--workspace-dock-h"), "",
+      "unmounting Dock removes --workspace-dock-h from the workspace host");
+
+    // 2. Real mounted SourceView preserves <pre> scrollTop and external composer focus when outline loads.
+    const longSource = Array.from({ length: 90 }, (_, idx) => `// line ${idx + 1}`).join("\n");
+    const sourceSnapshot = {
+      ...baseSnapshot,
+      change_id: "chg-orders",
+      request_revision: "rev-1",
+      design_docs: {
+        ...baseSnapshot.design_docs,
+        source_files: { "design/orders.go": longSource },
+      },
+    };
+    let resolveIndex;
+    const deferredRequest = () => new Promise((resolve) => { resolveIndex = resolve; });
+    const channelTextarea = dom.window.document.createElement("textarea");
+    channelTextarea.id = "project-channel-draft";
+    dom.window.document.body.append(channelTextarea);
+
+    React.act(() => {
+      root.render(React.createElement(DomSourceView, {
+        snapshot: sourceSnapshot,
+        position: { kind: "source", file: "design/orders.go", line: 74 },
+        address: addr,
+        onNavigate: noop,
+        request: deferredRequest,
+        onRefresh: noop,
+      }));
+    });
+    const preBefore = host.querySelector("pre.goa-source-code");
+    assert.ok(preBefore !== null, "mounted SourceView renders code pane before outline loads");
+    Object.defineProperty(preBefore, "scrollHeight", { configurable: true, value: 1800 });
+    Object.defineProperty(preBefore, "clientHeight", { configurable: true, value: 300 });
+    Object.defineProperty(preBefore, "scrollWidth", { configurable: true, value: 600 });
+    Object.defineProperty(preBefore, "clientWidth", { configurable: true, value: 700 });
+    flushRAF();
+    const initialScrollTop = preBefore.scrollTop;
+    assert.ok(initialScrollTop > 1000, "initial line 74 jump scrolls code pane into upper view");
+
+    // User clicks into Project channel textarea and types while outline index is still in flight.
+    channelTextarea.focus();
+    assert.ok(dom.window.document.activeElement === channelTextarea, "channel textarea holds initial focus");
+
+    await React.act(async () => {
+      resolveIndex({
+        ok: true,
+        result: {
+          target: { type: "revision", value: { change_id: "chg-orders", request_revision: "rev-1" } },
+          services: [{ name: "orders", definition: { file: "design/orders.go", line: 74, column: 1 }, methods: [] }],
+          types: [],
+          symbols: [],
+          references: [],
+        },
+      });
+    });
+    flushRAF();
+
+    assert.ok(host.querySelector(".goa-source-outline") !== null, "outline appears once source index resolves");
+    assert.ok(host.querySelector('[role="separator"]') !== null, "SplitPane renders resize handle once outline loads");
+    const preAfter = host.querySelector("pre.goa-source-code");
+    assert.ok(preAfter === preBefore,
+      "outline arrival keeps the exact <pre> DOM node mounted instead of remounting and resetting scroll");
+    assert.equal(preAfter.scrollTop, initialScrollTop,
+      "outline arrival preserves the exact scrollTop for line 74");
+    assert.ok(dom.window.document.activeElement === channelTextarea,
+      "outline arrival never steals focus from a live Project channel draft outside .goa-source");
+
+    // 3. Deferred declaration jump also scrolls into upper view without stealing external textarea focus.
+    let resolveDecl;
+    React.act(() => {
+      root.render(null);
+    });
+    channelTextarea.focus();
+    React.act(() => {
+      root.render(React.createElement(DomSourceView, {
+        snapshot: sourceSnapshot,
+        position: { kind: "source", declaration: { service: "orders" } },
+        address: addr,
+        onNavigate: noop,
+        request: () => new Promise((resolve) => { resolveDecl = resolve; }),
+        onRefresh: noop,
+      }));
+    });
+    await React.act(async () => {
+      resolveDecl({
+        ok: true,
+        result: {
+          target: { type: "revision", value: { change_id: "chg-orders", request_revision: "rev-1" } },
+          services: [{ name: "orders", definition: { file: "design/orders.go", line: 74, column: 1 }, methods: [] }],
+          types: [],
+          symbols: [],
+          references: [],
+        },
+      });
+    });
+    const declPre = host.querySelector("pre.goa-source-code");
+    Object.defineProperty(declPre, "scrollHeight", { configurable: true, value: 1800 });
+    Object.defineProperty(declPre, "clientHeight", { configurable: true, value: 300 });
+    Object.defineProperty(declPre, "scrollWidth", { configurable: true, value: 600 });
+    Object.defineProperty(declPre, "clientWidth", { configurable: true, value: 700 });
+    flushRAF();
+    assert.ok(declPre.scrollTop > 1000, "deferred declaration resolution scrolls line 74 into upper view");
+    assert.ok(dom.window.document.activeElement === channelTextarea,
+      "deferred declaration jump never steals focus from an active textarea outside .goa-source");
+
+    // 4. An explicit cross-file jump still focuses its target line even when an external navigation button was last focused.
+    const navButton = dom.window.document.createElement("button");
+    navButton.textContent = "Nav";
+    dom.window.document.body.append(navButton);
+    navButton.focus();
+    React.act(() => {
+      root.render(React.createElement(DomSourceView, {
+        snapshot: sourceSnapshot,
+        position: { kind: "source", file: "design/orders.go", line: 12 },
+        address: addr,
+        onNavigate: noop,
+        request: async () => ({ ok: false, status: 500 }),
+        onRefresh: noop,
+      }));
+    });
+    flushRAF();
+    assert.equal(dom.window.document.activeElement?.getAttribute("data-line"), "12",
+      "cross-file source jump still focuses its exact target line when focus was on a navigation button");
+  } finally {
+    if (root !== null) {
+      React.act(() => { root.unmount(); });
+    }
+    delete globalThis.IS_REACT_ACT_ENVIRONMENT;
+    for (const [k, v] of Object.entries(prevGlobals)) {
+      if (v === undefined) delete globalThis[k];
+      else globalThis[k] = v;
+    }
+    dom.window.close();
+  }
+
+  // Verify sticky rail stylesheets consume --sticky-top and --stage-avail-h rather than hardcoded 100dvh.
+  for (const sheet of ["contracts.css", "design-doc.css", "overview.css", "goa-source.css"]) {
+    const css = fs.readFileSync(path.join(dirname, "src/styles", sheet), "utf8");
+    assert.ok(css.includes("var(--stage-avail-h)"), `${sheet} bounds heights via --stage-avail-h`);
+    assert.equal(css.includes("calc(100dvh - var(--topbar-h)"), false,
+      `${sheet} must not hardcode viewport height ignoring open dock`);
+  }
 });
 
 test("Build auto-verify retry, single stage recovery owner, inline role restart, NeedsYou recovery, and truthful delivery status", async () => {

@@ -75,16 +75,14 @@ type (
 		// startedAt is when the user started build 1, as every later read of
 		// that build reports it.
 		startedAt string
-		// assembled and required hold the checked candidate and the Tester's
-		// published coverage requirements for the first build.
+		// targetID, assembled and required identify the first build's target,
+		// checked candidate and published coverage requirements.
+		targetID  genhighbay.BuildTargetID
 		assembled string
 		required  []*genhighbay.RequiredTest
-		// testsCommit is the commit Highbay recorded the accepted tests at that
-		// the run in passed used: the first acceptance's, then the later
-		// acceptance's once the builder verified again.
+		// testsCommit is the selected commit of the Tester's accepted tests.
 		testsCommit string
-		// passed is the newest verification run of the builder's commit against
-		// the tests at testsCommit, as it finished with its passed report.
+		// passed is the most recently observed passing verification run.
 		passed *genhighbay.VerificationRun
 		// muffin and bagel are the agreed revisions of the second and the third
 		// change.
@@ -336,23 +334,24 @@ func (j *wholeJourney) serveProjectWithRuntime(t *testing.T, runtime projectRunt
 		credentialDoer{client: &http.Client{}, header: header},
 		goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil)
 	j.user = &genhighbay.Client{
-		GetTeamEndpoint:              transport.GetTeam(),
-		GetStudioSnapshotEndpoint:    transport.GetStudioSnapshot(),
-		AnswerDecisionsEndpoint:      transport.AnswerDecisions(),
-		ReviewVerificationEndpoint:   transport.ReviewVerification(),
-		ApproveAndMergeEndpoint:      transport.ApproveAndMerge(),
-		ConfirmIntentEndpoint:        transport.ConfirmIntent(),
-		AddToBuildEndpoint:           transport.AddToBuild(),
-		GetWorkspaceEndpoint:         transport.GetWorkspace(),
-		WaitForChangesEndpoint:       transport.WaitForChanges(),
-		RunBaselineCheckEndpoint:     transport.RunBaselineCheck(),
-		StartRepositoryBriefEndpoint: transport.StartRepositoryBrief(),
-		GetBuildEndpoint:             transport.GetBuild(),
-		DropBuildEndpoint:            transport.DropBuild(),
-		GetTestFindingsEndpoint:      transport.GetTestFindings(),
-		ListChangesEndpoint:          transport.ListChanges(),
-		GetChangeEndpoint:            transport.GetChange(),
-		ApproveMergeEndpoint:         transport.ApproveMerge(),
+		GetTeamEndpoint:                 transport.GetTeam(),
+		GetStudioSnapshotEndpoint:       transport.GetStudioSnapshot(),
+		AnswerDecisionsEndpoint:         transport.AnswerDecisions(),
+		ReviewVerificationEndpoint:      transport.ReviewVerification(),
+		ListTargetVerificationsEndpoint: transport.ListTargetVerifications(),
+		ApproveAndMergeEndpoint:         transport.ApproveAndMerge(),
+		ConfirmIntentEndpoint:           transport.ConfirmIntent(),
+		AddToBuildEndpoint:              transport.AddToBuild(),
+		GetWorkspaceEndpoint:            transport.GetWorkspace(),
+		WaitForChangesEndpoint:          transport.WaitForChanges(),
+		RunBaselineCheckEndpoint:        transport.RunBaselineCheck(),
+		StartRepositoryBriefEndpoint:    transport.StartRepositoryBrief(),
+		GetBuildEndpoint:                transport.GetBuild(),
+		DropBuildEndpoint:               transport.DropBuild(),
+		GetTestFindingsEndpoint:         transport.GetTestFindings(),
+		ListChangesEndpoint:             transport.ListChanges(),
+		GetChangeEndpoint:               transport.GetChange(),
+		ApproveMergeEndpoint:            transport.ApproveMerge(),
 	}
 	seen, err := j.user.GetTeam(ctx)
 	require.NoError(t, err, "the user's session reads the team")
@@ -441,6 +440,9 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	assert.True(t, started.InForce)
 	assert.Equal(t, 2, started.RequiredTestCount, "one test per finished flow")
 	assert.Equal(t, genhighbay.WrittenTestProgressKindAssigned, started.TestWriter.Tests.Kind())
+	require.NotNil(t, started.TargetProgress)
+	require.NotNil(t, started.TargetProgress.Target)
+	j.targetID = started.TargetProgress.Target.ID
 	j.startedAt = started.StartedAt
 	j.required = started.RequiredTests
 	base := journeyBranchTip(t, j.dir, testwriter.BaseBranch(1, 0))
@@ -632,8 +634,8 @@ func (j *wholeJourney) sendBackMissingHook(t *testing.T) {
 }
 
 // acceptTests has the test writer write the hook the new flow requires and
-// report again. Highbay accepts the tests and records them on the tests branch,
-// and the builder's assignment, unread again, names that commit.
+// report again. Highbay accepts the tests and records them on the tests branch.
+// The checked candidate is ready for automatic verification.
 func (j *wholeJourney) acceptTests(t *testing.T) {
 	replaceOnce(t, filepath.Join(j.testsFolder, "eval", "acceptance", "acceptance.go"),
 		journeyCookieHook, journeyCookieHook+journeySconeHook)
@@ -649,20 +651,12 @@ func (j *wholeJourney) acceptTests(t *testing.T) {
 	assert.Equal(t, build.TestWriter.Tests, assignment.Progress.Tests)
 	assert.Empty(t, assignment.Findings)
 
-	listed, err := genhighbay.DecodeBuilderAssignmentList(
-		trustedSuiteCall(t, ctx, j.builder, "list_builder_assignments", []byte(`{}`)))
-	require.NoError(t, err)
-	require.Len(t, listed.Assignments, 1)
-	assert.False(t, listed.Assignments[0].Read, "an acceptance makes the builder's assignment unread")
-	built := j.readBuilderAssignment(t, ctx, j.changeID)
-	shown, ok := built.WrittenTests.AsAccepted()
-	require.True(t, ok, "the builder sees the accepted tests: %s", built.WrittenTests.Kind())
-	assert.Equal(t, accepted, shown)
+	assert.Empty(t, j.builderWork(t, ctx), "the checked candidate needs no Builder assignment to start verification")
 	j.testsCommit = accepted.Commit
 }
 
-// verifyAcceptedTests starts verification of the checked assembly and
-// follows it until it passes every scenario of the accepted tests
+// verifyAcceptedTests follows the automatic verification of the checked
+// assembly until it passes every scenario of the accepted tests
 // and says where they came from; the test writer reads it, a caller the policy
 // does not allow is refused, and the builder and the user's page see it as the
 // change's latest verification, passed, with current inputs. After the pass
@@ -675,7 +669,7 @@ func (j *wholeJourney) verifyAcceptedTests(t *testing.T) {
 	assert.Empty(t, runTestGit(t, j.dir, "diff", "--", journeyStoryPath, journeyServicePath),
 		"guide and builder work leave the user's source unchanged")
 
-	run := j.passRun(t, stepContext(t, journeyOwnerWait), j.assembled, j.testsCommit)
+	run := j.passAutomaticRun(t, stepContext(t, journeyOwnerWait))
 	ctx := stepContext(t, journeyQuickWait)
 	args, err := genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: run.RunID})
 	require.NoError(t, err)
@@ -751,13 +745,9 @@ func (j *wholeJourney) approvePassedRun(t *testing.T) {
 }
 
 // acceptLaterTests has the test writer change a comment in its test module
-// after the passing run was approved and report again. Highbay accepts and
-// records the changed tests at a new commit, and the builder's assignment
-// names it; the earlier run, which ran the earlier tests, stays the change's
-// latest verification, still passed, and the builder and the user's page see
-// that its inputs are no longer current. The user's read of the change no
-// longer shows the approval of the earlier tests, and approving that run
-// again is refused with the builder's step.
+// after the passing run was approved and report again. Highbay accepts the
+// changed tests at a new commit. The earlier run remains readable by ID,
+// but its inputs and approval are stale as soon as the new tests are selected.
 func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	replaceOnce(t, filepath.Join(j.testsFolder, "eval", "acceptance", "acceptance.go"),
 		"// PricesScone is the test the Story's finished flow prices-scone requires.\n",
@@ -773,14 +763,7 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	assert.Equal(t, j.testsCommit, strings.TrimSpace(runTestGit(t, j.dir, "rev-parse", accepted.Commit+"^")),
 		"the new tests follow the earlier ones on the tests branch")
 
-	listed, err := genhighbay.DecodeBuilderAssignmentList(
-		trustedSuiteCall(t, ctx, j.builder, "list_builder_assignments", []byte(`{}`)))
-	require.NoError(t, err)
-	require.Len(t, listed.Assignments, 1)
-	assert.False(t, listed.Assignments[0].Read, "the new acceptance makes the builder's assignment unread")
-	shown, ok := j.readBuilderAssignment(t, ctx, j.changeID).WrittenTests.AsAccepted()
-	require.True(t, ok)
-	assert.Equal(t, accepted.Commit, shown.Commit, "the builder sees the new tests")
+	assert.Empty(t, j.builderWork(t, ctx), "accepting new tests leaves verification with the server")
 
 	args, err := genhighbay.EncodeGetVerificationPayload(&genhighbay.GetVerificationPayload{RunID: j.passed.RunID})
 	require.NoError(t, err)
@@ -790,23 +773,36 @@ func (j *wholeJourney) acceptLaterTests(t *testing.T) {
 	completed, ok := earlier.State.AsCompleted()
 	require.True(t, ok)
 	assert.True(t, completed.Report.Passed, "the earlier run still reads passed")
+	assert.Equal(t, j.passed.RunID, earlier.RunID)
 	assert.Equal(t, j.testsCommit, earlier.SuiteCommit, "it ran the earlier tests")
-	notCurrent := &genhighbay.VerificationRunSummary{
-		RunID: j.passed.RunID, State: "passed", InputsCurrent: false, AcceptedAt: earlier.AcceptedAt,
-	}
-	for who, latest := range j.latestVerifications(t, ctx, j.changeID) {
-		assert.Equal(t, notCurrent, latest, "the %s sees the earlier run passed, for tests no longer selected", who)
-	}
+	assert.False(t, earlier.InputsCurrent, "the earlier run did not use the newly accepted tests")
 
 	read, err := j.user.GetChange(ctx, &genhighbay.GetChangePayload{ChangeID: j.changeID})
 	require.NoError(t, err)
 	assert.Nil(t, read.Approval, "the approval of the earlier tests is no longer shown")
 	assert.Nil(t, read.UnverifiedApproval)
-	_, err = j.user.ApproveMerge(ctx, j.approvePayload(t))
+	branch := strings.TrimSpace(runTestGit(t, j.dir, "branch", "--show-current"))
+	head := journeyBranchTip(t, j.dir, branch)
+	approval := j.approvePayload(t)
+	_, err = j.user.ApproveAndMerge(ctx, &genhighbay.ApproveAndMergePayload{
+		ChangeID: approval.ChangeID, RequestRevision: approval.RequestRevision,
+		TargetID: approval.TargetID, RunID: approval.RunID,
+		CandidateCommit: approval.CandidateCommit, ReportDigest: approval.ReportDigest,
+		TargetBranch: branch, ExpectedHeadCommit: head,
+	})
 	var refused *goa.ServiceError
-	require.ErrorAs(t, err, &refused, "approving the run of the earlier tests is refused")
-	assert.Equal(t, "unprocessable", refused.Name)
-	assert.Contains(t, refused.Message, "the report ran the tests at "+j.testsCommit)
-	assert.Contains(t, refused.Message, accepted.Commit, "the refusal names the accepted tests")
-	assert.Contains(t, refused.Message, "the builder verifies the candidate again")
+	require.ErrorAs(t, err, &refused, "the earlier run cannot be approved and merged")
+	// The replacement run can be accepted before this request reaches Highbay.
+	switch refused.Name {
+	case "conflict":
+		assert.Contains(t, refused.Message, "A newer verification was accepted for this target")
+	case "unprocessable":
+		assert.Contains(t, refused.Message, "The verification used tests at "+j.testsCommit)
+		assert.Contains(t, refused.Message, accepted.Commit, "the refusal names the accepted tests")
+		assert.Contains(t, refused.Message, "Highbay starts verification when the current build is ready.")
+	default:
+		t.Fatalf("unexpected refusal of the earlier run: %s: %s", refused.Name, refused.Message)
+	}
+	assert.Equal(t, head, journeyBranchTip(t, j.dir, branch), "the refusal leaves the project branch unchanged")
+	j.testsCommit = accepted.Commit
 }

@@ -4,7 +4,7 @@ import { designChangePosition, designPath, diagramChanges, highlightedPath } fro
 import { findContainingViewKey } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import {
-  Badge, Button, DesignDiagram, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, Select, WorkspaceLink, WorkspaceStage,
+  Badge, Button, DesignDiagram, DesignStudioHeader, FlowStepLane, Icon, Ledger, LedgerRow, Select, SplitPane, WorkspaceLink, WorkspaceStage,
   renderMessageMarkdown, type AgreedDiagramExport,
 } from "../../ui";
 import type { Transport } from "../../transport";
@@ -141,7 +141,15 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
       ) : null}
       {position.kind === "overview" ? (
         <div className="inspect-reading" data-flows={true}>
-          <section className="inspect-list" aria-label="Flows">
+          <SplitPane
+            storageKey="highbay:inspect-overview-split"
+            layout="content"
+            defaultRatio={0.58}
+            minRatio={0.34}
+            maxRatio={0.74}
+            label="Resize flows and architecture panes"
+            primary={
+              <section className="inspect-list" aria-label="Flows">
             <div className="walk-section-head">
               <h2>Flows <small>{snapshot.flows.length}</small></h2>
             </div>
@@ -180,8 +188,10 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
                 }} onNavigate={onNavigate}>Open numbered trace <Icon name="arrow" /></WorkspaceLink>
               )}
             </div>
-          </section>
-          <section className="inspect-record" aria-label="Architecture">
+              </section>
+            }
+            secondary={
+              <section className="inspect-record" aria-label="Architecture">
             <div className="overview-pane">
               <div className="overview-pane-head">
                 <h2>{selectedFlow === undefined ? "Architecture" : selectedFlow.title}</h2>
@@ -200,7 +210,9 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, l
                 highlighted={selectedFlow === undefined || path === undefined ? undefined : highlightedPath(selectedFlow, path.ticks)}
               />
             </div>
-          </section>
+              </section>
+            }
+          />
         </div>
       ) : null}
       {position.kind === "architecture" ? (

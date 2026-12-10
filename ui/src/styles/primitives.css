@@ -308,6 +308,11 @@ summary:focus-visible {
 }
 
 /* Docked Team Room (DDD .hb-room / team-room.css) */
+#highbay-workspace-view:has(> .ui-dock) {
+  --sticky-top: 0px;
+  --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
+}
+
 .ui-dock {
   position: relative;
   flex: none;

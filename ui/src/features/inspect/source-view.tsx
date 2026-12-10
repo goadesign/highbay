@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type { Transport } from "../../transport";
 import type { GoSourceLocation, StudioSnapshot, StudioSourceIndex, StudioSourceSelection } from "../../types";
-import { Button, ModalDialog, Select, TextInput, WorkspaceLink } from "../../ui";
+import { Button, ModalDialog, Select, SplitPane, TextInput, WorkspaceLink } from "../../ui";
 import { tokenizeSource } from "./source-text";
 
 type Position = Extract<DesignPosition, { kind: "source" }>;
@@ -119,10 +119,17 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
     const focus = code.current?.querySelector<HTMLElement>(`[data-line="${line}"]`);
     if (focus === undefined || focus === null || lastJump.current === marker) return;
     // The native dialog restores its previous focus as it closes. Focus
-    // the source after that restoration so search and outline jumps win.
+    // the source after that restoration so search and outline jumps win,
+    // without stealing a deliberate focus move outside the source viewer.
     const frame = requestAnimationFrame(() => {
       lastJump.current = marker;
-      focus.focus({ preventScroll: true });
+      const active = document.activeElement;
+      const userEditingElsewhere = active instanceof HTMLElement &&
+        active.closest(".goa-source") === null &&
+        active.closest(".ui-dock, dialog[open], input, textarea, [contenteditable='true']") !== null;
+      if (!userEditingElsewhere) {
+        focus.focus({ preventScroll: true });
+      }
       const token = focus.querySelector<HTMLElement>('[data-selected-token="true"]');
       scrollSourceLineIntoUpperView(code.current, focus, token);
     });
@@ -159,6 +166,30 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
         onNavigate={onNavigate}>Open Contracts</WorkspaceLink>
     </section>;
   }
+
+  const codePane = file === undefined ? null : text === undefined ? (
+    <p className="goa-source-note" role="status">This file is unavailable in the selected design. Choose a file above.</p>
+  ) : (
+    <pre className="goa-source-code" ref={code} aria-label={file} tabIndex={0}><code>
+      {tokens.map((row, index) => (
+        <span className="goa-source-line" key={index + 1} data-line={index + 1} tabIndex={-1}
+          data-selected={line === index + 1 || undefined}>
+          {row.map((token) => {
+            const location = token.kind === "identifier" ? references.get(`${index + 1}:${token.column}`) : undefined;
+            return (
+              <span key={token.column} data-token={token.kind}
+                data-selected-token={line === index + 1 && column === token.column || undefined}>
+                {location === undefined ? token.text : (
+                  <WorkspaceLink address={jump(location)} onNavigate={openLocation}
+                    title={`Go to definition in ${location.file}, line ${location.line}`}>{token.text}</WorkspaceLink>
+                )}
+              </span>
+            );
+          })}
+        </span>
+      ))}
+    </code></pre>
+  );
 
   return (
     <section className="goa-source" aria-label="Goa source">
@@ -206,35 +237,23 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
         <p className="goa-source-note" role="status">That line is unavailable in this version.</p>
       )}
       <div className="goa-source-workbench" data-outline={outline.length > 0 || undefined}>
-        {outline.length === 0 ? null : (
-          <nav className="goa-source-outline" aria-label="In this file">
-            <h2>In this file</h2>
-            <SourceOutline items={outline} jump={jump} onNavigate={openLocation} />
-          </nav>
-        )}
-        {file === undefined ? null : text === undefined ? (
-          <p className="goa-source-note" role="status">This file is unavailable in the selected design. Choose a file above.</p>
-        ) : (
-          <pre className="goa-source-code" ref={code} aria-label={file} tabIndex={0}><code>
-            {tokens.map((row, index) => (
-              <span className="goa-source-line" key={index + 1} data-line={index + 1} tabIndex={-1}
-                data-selected={line === index + 1 || undefined}>
-                {row.map((token) => {
-                  const location = token.kind === "identifier" ? references.get(`${index + 1}:${token.column}`) : undefined;
-                  return (
-                    <span key={token.column} data-token={token.kind}
-                      data-selected-token={line === index + 1 && column === token.column || undefined}>
-                      {location === undefined ? token.text : (
-                        <WorkspaceLink address={jump(location)} onNavigate={openLocation}
-                          title={`Go to definition in ${location.file}, line ${location.line}`}>{token.text}</WorkspaceLink>
-                      )}
-                    </span>
-                  );
-                })}
-              </span>
-            ))}
-          </code></pre>
-        )}
+        <SplitPane
+          storageKey="highbay:source-split"
+          layout="workbench"
+          defaultRatio={0.2}
+          minRatio={0.12}
+          maxRatio={0.4}
+          label="Resize source outline and code panes"
+          primary={
+            outline.length === 0 ? undefined : (
+              <nav className="goa-source-outline" aria-label="In this file">
+                <h2>In this file</h2>
+                <SourceOutline items={outline} jump={jump} onNavigate={openLocation} />
+              </nav>
+            )
+          }
+          secondary={codePane}
+        />
       </div>
       <ModalDialog id="goa-source-outline" title="In this file" open={outlineOpen} onClose={() => setOutlineOpen(false)}>
         {outlineOpen ? <SourceOutline items={outline} jump={jump} onNavigate={openLocation} /> : null}

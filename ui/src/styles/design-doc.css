@@ -2,18 +2,13 @@
    symbol chips, inline editor, and design updates drawer (ported from DDD design-doc.css). */
 
 .doc-stage {
-  display: grid;
-  grid-template-columns: 210px minmax(0, 770px);
-  column-gap: clamp(24px, 4.5vw, 72px);
-  row-gap: var(--s3);
   padding: 20px clamp(16px, 3vw, 40px) 48px;
-  align-items: start;
 }
 
 .doc-nav {
   position: sticky;
-  inset-block-start: calc(var(--topbar-h) + 16px);
-  max-block-size: calc(100dvh - var(--topbar-h) - 32px);
+  inset-block-start: calc(var(--sticky-top) + 16px);
+  max-block-size: calc(var(--stage-avail-h) - 32px);
   overflow-y: auto;
   display: grid;
   min-inline-size: 0;
@@ -87,6 +82,7 @@
 
 .doc-paper {
   min-inline-size: 0;
+  max-inline-size: 770px;
   font-size: 15px;
   line-height: 1.6;
   color: var(--text);
@@ -117,12 +113,12 @@
 }
 
 .doc-paper [id^="design-section-"] {
-  scroll-margin-block-start: calc(var(--topbar-h) + 56px);
+  scroll-margin-block-start: calc(var(--sticky-top) + 56px);
 }
 
 .doc-filebar {
   position: sticky;
-  inset-block-start: var(--topbar-h);
+  inset-block-start: var(--sticky-top);
   z-index: 2;
   display: flex;
   justify-content: space-between;
@@ -459,7 +455,7 @@
 }
 
 .document-source .ui-textarea {
-  scroll-margin-block-start: calc(var(--topbar-h) + 56px);
+  scroll-margin-block-start: calc(var(--sticky-top) + 56px);
   border: 1px solid transparent;
   background: transparent;
   box-shadow: none;
@@ -651,9 +647,8 @@
   }
 }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .doc-stage {
-    grid-template-columns: minmax(0, 1fr);
     padding: 16px var(--s3) 36px;
   }
 
@@ -661,6 +656,7 @@
     position: static;
     max-block-size: 30dvh;
     padding-block-end: 10px;
+    margin-block-end: var(--s3);
     border-block-end: 1px solid var(--border);
   }
 
