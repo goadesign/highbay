@@ -1,25 +1,28 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import {
-  ROLE_TITLES, describeRoleAttention, roleHasLiveWork, roleMatchesChangeScope, roleNeedsUserInput, roleOwesErrorRecovery,
+  ROLE_TITLES, describeRoleAttention, roleHasLiveWork, roleMatchesChangeScope,
 } from "../../domain/roles";
 import type {
-  BuildAgreement, BuilderSliceProgress, BuildTargetProgress, BuildWorker, ChangeBuild, TeamRoleState,
-  WorkspaceOpenBuild,
+  AutoVerifyFailure, BuildAgreement, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
+  BuildWorker, BuildWorkerBlocker, ChangeBuild, TeamRoleState, WorkspaceOpenBuild,
 } from "../../types";
 
 const sliceStatus: Record<BuilderSliceProgress["state"], string> = {
-  queued: "Next",
-  active: "Being built",
+  queued: "Waiting",
+  active: "Building",
   checked: "Checked",
-  needs_changes: "Changes needed after check",
+  needs_changes: "Repairing",
 };
 
 const updateStatus: Record<NonNullable<BuilderSliceProgress["update_state"]>, string> = {
   updating: "Updating",
   rechecking: "Rechecking",
-  waiting: "Waiting to pick up update",
-  notified: "Messaged · waiting to pick up update",
+  waiting: "Waiting to update",
+  notified: "Notified · waiting",
 };
+
+// BuildRowStatus is the unified visual state shared across left-rail list items and detail headers.
+export type BuildRowStatus = "done" | "active" | "failed" | "attention" | "pending";
 
 // BuildTesterStatus summarizes the build's acceptance-test writer progress.
 export interface BuildTesterStatus {
@@ -31,14 +34,60 @@ export interface BuildTesterStatus {
   attention: boolean;
 }
 
-// BuildPipelineStep describes one phase in the live Build overview bar.
-export interface BuildPipelineStep {
-  key: "prepare" | "services" | "tests" | "verify";
+// BuildStageWorkers captures the resolved saved build details and Tester
+// progress resolved from one pass over the active target and GetBuild state.
+export interface BuildStageWorkers {
+  currentDetails: Extract<ChangeBuild["build"], { state: "started" }> | null;
+  usesTester: boolean;
+  testerStatus?: BuildTesterStatus;
+  testerRole?: TeamRoleState;
+}
+
+// WorkspaceBuildBarStatus describes the top-bar build pill's text, tone, and
+// whether active server-owned or managed background work is running.
+export interface WorkspaceBuildBarStatus {
   label: string;
-  detail: string;
-  status: "done" | "active" | "pending" | "attention";
+  attention: boolean;
   pulse: boolean;
 }
+
+// BuildSetupStepRow describes one ordered server-owned preparation phase.
+export interface BuildSetupStepRow {
+  key: "prepare_base" | "carry_work" | "prepare_workers" | "start_workers";
+  label: string;
+  status: "done" | "active" | "pending";
+}
+
+// BuildServiceSummary describes one service slice row resolved against the current target.
+export interface BuildServiceSummary {
+  id: string;
+  title: string;
+  detail: string;
+  state: BuilderSliceProgress["state"];
+  workerHandle?: string;
+  conflicts: readonly string[];
+  checked: boolean;
+  active: boolean;
+  attention: boolean;
+}
+
+// BuildStageListItem identifies one fixed-height row in the List-Detail Build navigation rail.
+export interface BuildStageListItem {
+  key: string;
+  kind: "prepare" | "service" | "tests" | "verify";
+  title: string;
+  summary: string;
+  status: BuildRowStatus;
+  pulse: boolean;
+  settled: boolean;
+}
+
+const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {
+  prepare_base: "Generating service contracts and code",
+  carry_work: "Carrying checked services forward",
+  prepare_workers: "Preparing working copies",
+  start_workers: "Starting build agents",
+};
 
 // agreementKey keeps a saved agreement distinct from every other revision of its change.
 export function agreementKey(agreement: BuildAgreement): string {
@@ -46,38 +95,100 @@ export function agreementKey(agreement: BuildAgreement): string {
 }
 
 // buildWorkerName shows the role and, for a Builder, its assigned service.
-export function buildWorkerName({ role, service_key }: BuildWorker): string {
-  return service_key === undefined ? ROLE_TITLES[role] : `${ROLE_TITLES[role]} · ${service_key}`;
+export function buildWorkerName(
+  { role, service_key }: BuildWorker,
+  serviceTitles?: ReadonlyMap<string, string>,
+): string {
+  if (service_key === undefined) return ROLE_TITLES[role];
+  const serviceName = serviceTitles?.get(service_key) ?? service_key;
+  return `${ROLE_TITLES[role]} · ${serviceName}`;
+}
+
+// workerBlockerSummary returns a short row-level status label for one server-reported blocker.
+export function workerBlockerSummary(blocker: BuildWorkerBlocker["blocker"]): string {
+  switch (blocker.kind) {
+    case "needs_attention":
+      return blocker.reason === "error" ? "Stopped with error" : describeRoleAttention(blocker.reason);
+    case "ended_managed":
+      return "Stopped";
+    case "unavailable":
+      return "Unavailable";
+  }
+}
+
+// describeWorkerBlocker returns a plain-English reason for one server-reported worker blocker.
+export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: ReadonlyMap<string, string>): string {
+  const name = buildWorkerName(item.worker, serviceTitles);
+  switch (item.blocker.kind) {
+    case "ended_managed":
+      return `${name} stopped before finishing.`;
+    case "unavailable":
+      return `${name} is unavailable.`;
+    case "needs_attention":
+      switch (item.blocker.reason) {
+        case "permission":
+          return `${name} is waiting for permission in its terminal.`;
+        case "auth":
+          return `${name} is waiting for sign-in in its terminal.`;
+        case "question":
+          return `${name} is waiting for your answer in its terminal.`;
+        case "error":
+          return `${name} stopped with an error in its terminal.`;
+        default:
+          return `${name} needs your input in its terminal.`;
+      }
+  }
+}
+
+// workerBlockerForService returns the server-reported blocker for one service slice, if any.
+export function workerBlockerForService(
+  blockers: readonly BuildWorkerBlocker[],
+  serviceKey: string,
+  workerHandle?: string,
+): BuildWorkerBlocker | undefined {
+  return blockers.find(({ worker }) =>
+    worker.role === "builder" && (
+      worker.service_key === serviceKey ||
+      (workerHandle !== undefined && workerHandle !== "" && worker.handle === workerHandle)
+    ));
+}
+
+// workerBlockerForTester returns the server-reported blocker for the acceptance test writer, if any.
+export function workerBlockerForTester(blockers: readonly BuildWorkerBlocker[]): BuildWorkerBlocker | undefined {
+  return blockers.find(({ worker }) => worker.role === "test_writer");
 }
 
 // buildServices shows checks only when they were observed for the displayed target.
-export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["build"] | null) {
+export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["build"] | null): BuildServiceSummary[] {
   if (target.setup.progress.state !== "ready" || saved?.state !== "started" ||
     saved.target_progress?.target.id !== target.target.id) return [];
   const attached = new Set(target.running_attached_workers.map((worker) => worker.service_key));
-  const unavailable = new Set(target.worker_blockers
-    .filter(({ blocker }) => blocker.kind !== "needs_attention")
-    .map(({ worker }) => worker.service_key));
   return (saved.slices ?? []).map((slice) => {
     const onPreviousTarget = slice.adopted_target_id !== undefined && slice.adopted_target_id !== target.target.id;
     const update = slice.update_state ?? (onPreviousTarget ? "waiting" : undefined);
+    const blocker = workerBlockerForService(target.worker_blockers, slice.service_key, slice.worker_handle);
     let detail = sliceStatus[slice.state];
     if (slice.conflict_paths.length > 0) {
-      detail = "The Builder needs to resolve conflicts";
+      detail = "Resolve conflicts";
     } else if (update !== undefined) {
       detail = updateStatus[update];
     } else if (slice.state === "active" || slice.state === "needs_changes") {
       if (target.paused) {
-        detail = attached.has(slice.service_key) ? "Terminal still open" : slice.state === "active" ? "Paused" : "Needs repair";
-      } else if (unavailable.has(slice.service_key)) {
-        detail = slice.state === "active" ? "Builder unavailable" : "Needs repair";
+        detail = attached.has(slice.service_key) ? "Terminal open" : "Paused";
+      } else if (blocker !== undefined) {
+        detail = workerBlockerSummary(blocker.blocker);
+      } else if (target.phase === "repairing") {
+        detail = "Repairing";
       }
     }
     const checked = slice.state === "checked" && update === undefined && slice.conflict_paths.length === 0;
-    const attention = slice.conflict_paths.length > 0 || slice.state === "needs_changes" ||
-      (!target.paused && unavailable.has(slice.service_key) && slice.state === "active");
+    const attention = !checked && (
+      slice.conflict_paths.length > 0 ||
+      (!target.paused && blocker !== undefined) ||
+      (slice.state === "needs_changes" && (target.paused || blocker !== undefined))
+    );
     const active = !checked && !attention && !target.paused &&
-      (slice.state === "active" || update === "updating" || update === "rechecking");
+      (slice.state === "active" || slice.state === "needs_changes" || update === "updating" || update === "rechecking");
     return {
       id: slice.service_key,
       title: slice.service_key,
@@ -145,44 +256,9 @@ export function buildTesterStatus(
   }
 }
 
-// BuildStageWorkers captures the resolved saved build details, Tester card
-// eligibility, and the exact set of worker handles rendered inline on Build so
-// the channel heartbeat footer never drops a worker that has no inline card.
-export interface BuildStageWorkers {
-  currentDetails: Extract<ChangeBuild["build"], { state: "started" }> | null;
-  usesTester: boolean;
-  testerStatus?: BuildTesterStatus;
-  testerRole?: TeamRoleState;
-  inlineWorkerHandles: ReadonlySet<string>;
-}
-
-// WorkspaceBuildBarStatus describes the top-bar build pill's text, tone, and
-// whether active server-owned or managed background work is running.
-export interface WorkspaceBuildBarStatus {
-  label: string;
-  attention: boolean;
-  pulse: boolean;
-}
-
-// scopedBlockedRoleDetail is the single predicate shared across the top-bar
-// build pill, 4-phase pipeline, service rows, and acceptance-test card: it
-// returns a plain-English attention label only when role belongs to the active
-// build's agreements and either errored or needs verified user input.
-export function scopedBlockedRoleDetail(
-  role: TeamRoleState | undefined,
-  buildChangeIDs: ReadonlySet<string>,
-): string | undefined {
-  if (role === undefined || !roleMatchesChangeScope(role, undefined, buildChangeIDs)) return undefined;
-  if (roleOwesErrorRecovery(role)) return "Stopped with error";
-  if (roleNeedsUserInput(role)) return describeRoleAttention(role.attention);
-  return undefined;
-}
-
 // settledBuildWorkerHandles returns Builder or Tester handles whose work on the
-// active build is already settled (every slice for that Builder is checked with
-// no conflicts/updates and no unassigned slices remain, or acceptance tests are
-// accepted/not_used). Keeps StageAttentionBanner and top-bar attention aligned
-// with BuildView even before an assignment refresh transitions to "no_work".
+// active build is already settled. Keeps StageAttentionBanner and top-bar attention
+// aligned with BuildView even before an assignment refresh transitions to "no_work".
 export function settledBuildWorkerHandles(
   target: BuildTargetProgress | undefined,
   saved: ChangeBuild["build"] | null,
@@ -225,7 +301,7 @@ export function settledBuildWorkerHandles(
 
 // activeAutoVerifyFailure returns the persisted auto-verification start error
 // when the target is ready, unpaused, and has no running or current verification.
-export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined) {
+export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined): AutoVerifyFailure | undefined {
   if (target === undefined || target.paused || target.setup.progress.state !== "ready") return undefined;
   const latestRun = target.verification?.latest_attempt;
   if (latestRun?.state === "running" || latestRun?.inputs_current === true) {
@@ -235,12 +311,9 @@ export function activeAutoVerifyFailure(target: BuildTargetProgress | undefined)
 }
 
 // buildBarStatus computes the top-bar build pill label, tone, and live-pulse
-// eligibility from the same scoped worker rule as the Build screen. Active
-// verification always takes precedence; unrelated roles or already-accepted
-// workers never trigger attention, a blocked worker only flips the pill when
-// no other required build worker is actively progressing, and the pip pulses
-// only while server preparation, submitted-test checking, verification, or a
-// managed in-scope build worker is actively running.
+// eligibility from the server-computed target phase and blockers. Raises amber
+// attention only when human action is actually required (worker blockers or
+// blocked verification); autonomous verification failure/repair stays calm.
 export function buildBarStatus(
   openBuild: WorkspaceOpenBuild | undefined,
   targetProgress: BuildTargetProgress | undefined,
@@ -255,10 +328,7 @@ export function buildBarStatus(
   if (targetProgress.paused || phase === "setup_blocked" || phase === "review_ready") {
     return undefined;
   }
-  if (phase === "verification_failed") {
-    return { label: "Verification failed", attention: true, pulse: false };
-  }
-  if (activeAutoVerifyFailure(targetProgress) !== undefined) {
+  if (phase === "verification_blocked" || activeAutoVerifyFailure(targetProgress) !== undefined) {
     return { label: "Build needs attention", attention: true, pulse: false };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
@@ -281,28 +351,30 @@ export function buildBarStatus(
     if (slices.length === 0) return !allSlicesCheckedSummary;
     return role.service_key === undefined || unresolvedBuilderKeys.has(role.service_key);
   });
-  const hasBlockedWorker = relevantWorkers.some((role) => scopedBlockedRoleDetail(role, buildChangeIDs) !== undefined);
-  const hasProgressingWorker = relevantWorkers.some((role) => role.state === "working" || role.state === "starting");
-  if (targetProgress.setup.progress.state === "ready" && hasBlockedWorker && !hasProgressingWorker) {
+  if (targetProgress.setup.progress.state === "ready" && targetProgress.worker_blockers.length > 0) {
     return { label: "Build needs attention", attention: true, pulse: false };
   }
   const hasLiveManagedWorker = relevantWorkers.some((role) => role.terminal_managed && roleHasLiveWork(role));
   const checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported";
   const pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
-  if (phase === "repairing") return { label: "Repairing", attention: false, pulse };
+  if (phase === "repairing") {
+    return { label: "Repairing", attention: false, pulse };
+  }
+  if (phase === "verification_failed") {
+    return { label: "Repairing", attention: false, pulse };
+  }
   const label = openBuild.checked_slices !== undefined && openBuild.total_slices !== undefined && openBuild.total_slices > 1
     ? `Building · ${openBuild.checked_slices} of ${openBuild.total_slices}`
     : "Building";
   return { label, attention: false, pulse };
 }
 
-// buildStageWorkers derives Tester visibility, role matching, and inline worker
-// handles from one authoritative pass over the active target and GetBuild state.
+// buildStageWorkers derives Tester visibility and role matching from one
+// authoritative pass over the active target and GetBuild state.
 export function buildStageWorkers(
   target: BuildTargetProgress,
   saved: ChangeBuild["build"] | null,
   roles: readonly TeamRoleState[],
-  services: readonly { builder?: TeamRoleState }[],
 ): BuildStageWorkers {
   const buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id));
   const currentDetails = saved?.state === "started" && saved.target_progress?.target.id === target.target.id
@@ -319,170 +391,78 @@ export function buildStageWorkers(
         )) ?? roles.find((role) => role.role === "test_writer" && role.assignment !== "no_work")
         ?? roles.find((role) => role.role === "test_writer")
     : undefined;
-  const blockedTester = baseTesterStatus !== undefined && !baseTesterStatus.ready && !baseTesterStatus.attention && !target.paused
-    ? scopedBlockedRoleDetail(testerRole, buildChangeIDs)
+  const serverTesterBlocker = workerBlockerForTester(target.worker_blockers);
+  const blockedTester = baseTesterStatus !== undefined && !baseTesterStatus.ready && !baseTesterStatus.attention &&
+    !target.paused && serverTesterBlocker !== undefined
+    ? workerBlockerSummary(serverTesterBlocker.blocker)
     : undefined;
   const testerStatus = blockedTester === undefined || baseTesterStatus === undefined
     ? baseTesterStatus
     : { ...baseTesterStatus, label: blockedTester, active: false, attention: true };
-  const inlineWorkerHandles = new Set<string>();
-  for (const row of services) {
-    if (row.builder !== undefined) inlineWorkerHandles.add(row.builder.handle);
-  }
-  if (testerStatus !== undefined && testerRole !== undefined) {
-    inlineWorkerHandles.add(testerRole.handle);
-  }
-  return { currentDetails, usesTester, testerStatus, testerRole, inlineWorkerHandles };
+  return { currentDetails, usesTester, testerStatus, testerRole };
 }
 
-// buildPipelineSteps projects the live 4-phase build overview (Prepare, Services,
-// optional Tests, Verify) directly from saved target, build, and worker attention state.
-export function buildPipelineSteps(
-  open: WorkspaceOpenBuild,
-  target: BuildTargetProgress,
-  saved: ChangeBuild["build"] | null,
-  usesTester: boolean,
-  workers?: {
-    services?: readonly { checked: boolean; builder?: TeamRoleState }[];
-    testerRole?: TeamRoleState;
-    roles?: readonly TeamRoleState[];
-  },
-): readonly BuildPipelineStep[] {
-  const buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id));
-  const setup = target.setup.progress;
-  const setupDone = setup.state === "ready";
-  const prepareStep: BuildPipelineStep = {
-    key: "prepare",
-    label: "Prepare",
-    detail: setup.state === "ready" ? "Ready" : setup.state === "stopped" ? "Stopped" : preparingHeadings[setup.step],
-    status: setup.state === "ready" ? "done" : setup.state === "stopped" ? "attention" : "active",
-    pulse: setup.state === "preparing",
-  };
-
-  const slices = setupDone && saved?.state === "started" && saved.target_progress?.target.id === target.target.id
-    ? (saved.slices ?? [])
-    : [];
-  const totalSlices = slices.length > 0 ? slices.length : open.total_slices;
-  const checkedSlices = slices.length > 0
-    ? slices.filter((slice) => slice.state === "checked" && slice.conflict_paths.length === 0 && slice.update_state === undefined).length
-    : open.checked_slices;
-  const hasServiceAttention = slices.some((slice) => slice.state === "needs_changes" || slice.conflict_paths.length > 0);
-  const allServicesChecked = totalSlices !== undefined && totalSlices > 0 && checkedSlices === totalSlices && !hasServiceAttention;
-  const uncheckedRows = workers?.services?.filter((row) => !row.checked) ?? [];
-  const blockedBuilders = !allServicesChecked && !target.paused
-    ? uncheckedRows
-        .map((row) => scopedBlockedRoleDetail(row.builder, buildChangeIDs))
-        .filter((item): item is string => item !== undefined)
-    : [];
-  const blockedBuilderDetail = blockedBuilders.length === 0
-    ? undefined
-    : blockedBuilders.length < uncheckedRows.length
-      ? (blockedBuilders.length === 1 ? "1 needs help" : `${blockedBuilders.length} need help`)
-      : blockedBuilders[0];
-  const servicesStatus: BuildPipelineStep["status"] = !setupDone
-    ? "pending"
-    : allServicesChecked
-      ? "done"
-      : blockedBuilderDetail !== undefined || hasServiceAttention
-        ? "attention"
-        : target.paused ? "pending" : "active";
-  const hasActiveManagedBuilder = uncheckedRows.length > 0
-    ? uncheckedRows.some((row) =>
-        row.builder !== undefined && row.builder.terminal_managed &&
-        roleMatchesChangeScope(row.builder, undefined, buildChangeIDs) && roleHasLiveWork(row.builder))
-    : (workers?.roles ?? []).some((role) =>
-        role.role === "builder" && role.terminal_managed &&
-        roleMatchesChangeScope(role, undefined, buildChangeIDs) && roleHasLiveWork(role));
-  const servicesStep: BuildPipelineStep = {
-    key: "services",
-    label: totalSlices === 1 ? "Service" : "Services",
-    detail: !setupDone
-      ? "Waiting"
-      : allServicesChecked
-        ? totalSlices === 1 ? "Checked" : `${checkedSlices} of ${totalSlices} checked`
-        : blockedBuilderDetail !== undefined
-          ? blockedBuilderDetail
-          : hasServiceAttention
-            ? "Changes needed"
-            : totalSlices !== undefined && checkedSlices !== undefined
-              ? `${checkedSlices} of ${totalSlices} checked`
-              : "Building",
-    status: servicesStatus,
-    pulse: servicesStatus === "active" && hasActiveManagedBuilder,
-  };
-
-  const steps: BuildPipelineStep[] = [prepareStep, servicesStep];
-  if (usesTester) {
-    const tester = buildTesterStatus(saved, true);
-    if (!setupDone) {
-      steps.push({ key: "tests", label: "Tests", detail: "Waiting", status: "pending", pulse: false });
-    } else if (tester !== undefined) {
-      const blockedTesterDetail = !tester.ready && !target.paused
-        ? scopedBlockedRoleDetail(workers?.testerRole, buildChangeIDs)
-        : undefined;
-      const testsStatus: BuildPipelineStep["status"] = tester.ready
-        ? "done"
-        : blockedTesterDetail !== undefined || tester.attention
-          ? "attention"
-          : target.paused ? "pending" : "active";
-      const hasActiveManagedTester = workers?.testerRole !== undefined &&
-        workers.testerRole.terminal_managed &&
-        roleMatchesChangeScope(workers.testerRole, undefined, buildChangeIDs) &&
-        roleHasLiveWork(workers.testerRole);
-      steps.push({
-        key: "tests",
-        label: "Tests",
-        detail: blockedTesterDetail ?? tester.label,
-        status: testsStatus,
-        pulse: testsStatus === "active" && (tester.state === "reported" || hasActiveManagedTester),
-      });
+// buildVerifySummary computes the Verify row status, label, and pulse directly from
+// server phase, verification attempts, and auto-verify failures.
+export function buildVerifySummary(
+  phase: BuildTargetProgress["phase"],
+  verification: BuildVerificationProgress | undefined,
+  autoVerifyFailure: AutoVerifyFailure | undefined,
+  allReady = false,
+  paused = false,
+): { status: BuildRowStatus; summary: string; pulse: boolean; settled: boolean } {
+  const latest = verification?.latest_attempt;
+  const repair = verification?.repair_attempt;
+  if (phase === "review_ready") {
+    const label = latest !== undefined && latest.number > 1 ? `Passed · Attempt #${latest.number}` : "Passed";
+    return { status: "done", summary: label, pulse: false, settled: true };
+  }
+  if (phase === "verifying" || latest?.state === "running") {
+    const label = latest !== undefined ? `Running · Attempt #${latest.number}` : "Running";
+    return { status: "active", summary: label, pulse: true, settled: false };
+  }
+  if (phase === "verification_blocked" || autoVerifyFailure !== undefined) {
+    return { status: "attention", summary: "Could not start", pulse: false, settled: false };
+  }
+  if (phase === "verification_failed") {
+    const label = latest?.state === "not_completed"
+      ? `Did not finish · #${latest.number}`
+      : latest !== undefined ? `Failed · Attempt #${latest.number}` : "Failed";
+    return { status: "failed", summary: label, pulse: false, settled: false };
+  }
+  if (phase === "repairing" && (repair !== undefined || latest?.state === "failed" || latest?.state === "not_completed")) {
+    const cause = repair ?? latest;
+    if (cause !== undefined) {
+      const label = paused ? `Failed · Attempt #${cause.number}` : `Repairing · Attempt #${cause.number}`;
+      return { status: "failed", summary: label, pulse: false, settled: false };
     }
   }
-
-  const latestRun = target.verification?.latest_attempt;
-  const verifyPassed = latestRun?.inputs_current === true && latestRun.state === "passed";
-  const verifyRunning = latestRun?.state === "running";
-  const verifyRunAttention = latestRun?.inputs_current === true &&
-    (latestRun.state === "failed" || latestRun.state === "not_completed");
-  const autoVerifyFailed = activeAutoVerifyFailure(target) !== undefined;
-  const verifyAttention = verifyRunAttention || autoVerifyFailed;
-  steps.push({
-    key: "verify",
-    label: "Verify",
-    detail: verifyPassed
-      ? "Passed"
-      : verifyRunning
-        ? "Running"
-        : verifyRunAttention
-          ? latestRun?.state === "failed" ? "Failed" : "Did not finish"
-          : autoVerifyFailed
-            ? "Could not start"
-            : "Waiting",
-    status: verifyPassed
-      ? "done"
-      : verifyRunning
-        ? "active"
-        : verifyAttention
-          ? "attention"
-          : "pending",
-    pulse: verifyRunning,
-  });
-  return steps;
+  if (allReady && !paused) {
+    return { status: "active", summary: "Starting…", pulse: false, settled: false };
+  }
+  return { status: "pending", summary: "Waiting", pulse: false, settled: false };
 }
 
-// BuildSetupStepRow describes one ordered server-owned preparation phase.
-export interface BuildSetupStepRow {
-  key: "prepare_base" | "carry_work" | "prepare_workers" | "start_workers";
-  label: string;
-  status: "done" | "active" | "pending";
+// defaultSelectedBuildRow chooses the highest-signal stage row to auto-follow
+// in the List-Detail Build view until the user manually clicks another row.
+export function defaultSelectedBuildRow(
+  rows: readonly BuildStageListItem[],
+  phase: BuildTargetProgress["phase"],
+): string | undefined {
+  if (rows.length === 0) return undefined;
+  const findKind = (kind: BuildStageListItem["kind"]) => rows.find((row) => row.kind === kind)?.key;
+  if (phase === "preparing" || phase === "setup_blocked") {
+    return findKind("prepare") ?? rows[0].key;
+  }
+  if (phase === "verifying" || phase === "verification_failed" || phase === "verification_blocked" || phase === "review_ready") {
+    return findKind("verify") ?? rows[0].key;
+  }
+  const blockedWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && (row.status === "attention" || row.status === "failed"));
+  if (blockedWorker !== undefined) return blockedWorker.key;
+  const activeWorker = rows.find((row) => (row.kind === "service" || row.kind === "tests") && row.status === "active");
+  if (activeWorker !== undefined) return activeWorker.key;
+  return findKind("verify") ?? rows[0].key;
 }
-
-const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {
-  prepare_base: "Generating service contracts and code",
-  carry_work: "Carrying checked services forward",
-  prepare_workers: "Preparing working copies",
-  start_workers: "Starting build agents",
-};
 
 // buildPreparationSteps projects the server's active BuildSetupPreparing step
 // into an ordered checklist so the Build screen streams live progress from
@@ -507,21 +487,22 @@ export function buildPreparationSteps(target: BuildTargetProgress): readonly Bui
   }));
 }
 
-// buildHeading describes saved preparation, pause, and current verification results
-// before reporting checked services so Build, Project, and Needs you share one headline.
+// buildHeading describes saved verification outcomes before pause and preparation
+// so pausing after a failure or during repair keeps the failure visible alongside a Paused marker.
 export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgress): string {
   if (target.phase === "review_ready") return "Verification passed";
+  if (target.setup.progress.state === "stopped") return "Build setup stopped";
+  if (target.phase === "verification_failed" || (target.phase === "repairing" && target.paused)) {
+    const cause = target.verification?.repair_attempt ?? target.verification?.latest_attempt;
+    return cause?.state === "not_completed" ? "Verification did not finish" : "Verification failed";
+  }
+  if (target.phase === "verification_blocked") return "Verification could not start";
   if (target.paused) return "Build paused";
   if (target.setup.progress.state === "preparing") {
     return preparingHeadings[target.setup.progress.step];
   }
-  if (target.setup.progress.state === "stopped") return "Build setup stopped";
   if (target.phase === "verifying") return "Running tests against the assembled build";
-  if (target.phase === "verification_failed") {
-    return target.verification?.latest_attempt.state === "not_completed" ? "Verification did not finish" : "Verification failed";
-  }
-  if (target.phase === "verification_blocked") return "Verification could not start";
-  if (target.phase === "repairing") return "Repairing after verification";
+  if (target.phase === "repairing") return "Repairing";
   if (open.total_slices === undefined || open.checked_slices === undefined) return "Build in progress";
   if (open.total_slices === 1) return open.checked_slices === 1 ? "Service checked" : "Building the service";
   return `${open.checked_slices} of ${open.total_slices} services checked`;

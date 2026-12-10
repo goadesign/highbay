@@ -3647,6 +3647,7 @@ test("build preparation steps stream live progress across initial and successor 
 
   const html = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Generating service contracts and code",
+    phase: "preparing",
     preparationSteps: buildPreparationSteps({ ...baseTarget, setup: { progress: { state: "preparing", step: "prepare_base" } } }),
     services: [],
     included: [],
@@ -3655,13 +3656,16 @@ test("build preparation steps stream live progress across initial and successor 
     busy: false,
     onNavigate: () => {},
   }));
-  assert.ok(html.includes('class="build-prep-card"'), "preparing build renders animated setup checklist card");
-  assert.ok(html.includes('data-status="active"'), "active setup phase is marked active");
+  assert.ok(html.includes('class="build-list"') && html.includes('class="build-detail"'),
+    "preparing build renders List-Detail workspace with Prepare row and detail pane");
+  assert.ok(html.includes('data-status="active" data-animated="true"'), "active setup phase mark is animated");
   assert.ok(html.includes("Generate service contracts and code"));
-  assert.ok(html.includes("work starts automatically once ready."));
+  assert.ok(html.includes("Highbay is preparing working copies and build agents automatically."));
 
   const pausedHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Build paused",
+    phase: "preparing",
+    paused: true,
     preparationSteps: buildPreparationSteps({ ...baseTarget, paused: true, setup: { progress: { state: "preparing", step: "prepare_workers" } } }),
     services: [],
     included: [],
@@ -3672,6 +3676,7 @@ test("build preparation steps stream live progress across initial and successor 
     onNavigate: () => {},
   }));
   assert.ok(pausedHtml.includes("work waits until you resume."), "paused preparing build omits auto-start wording");
+  assert.equal(pausedHtml.includes('data-animated="true"'), false, "paused preparing build stays motionless");
 });
 
 test("live report_progress cards, needs_you banner, 4-stage Chorus delivery tracker, Cmd+J messaging, and B2/B4 fixes", async () => {
@@ -4686,8 +4691,13 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   );
   assert.equal(
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r5", state: "failed", inputs_current: true, accepted_at: "2026-12-09T18:07:00Z" }, true)),
+    "Verification failed",
+    "pausing after a failed verification keeps Verification failed primary while BuildView adds a Paused badge",
+  );
+  assert.equal(
+    buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r5b", state: "failed", inputs_current: false, accepted_at: "2026-12-09T18:07:00Z" }, true)),
     "Build paused",
-    "paused build takes precedence over failed run heading",
+    "pausing without a current failed verification shows Build paused",
   );
   assert.equal(
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r6", state: "running", inputs_current: true, accepted_at: "2026-12-09T18:08:00Z" })),
@@ -5743,11 +5753,11 @@ test("live agent work follows single precedence and scopes observed and reported
     return mod.exports;
   };
 
-  const { formatElapsedDuration } = bundleModule("src/domain/roles.ts");
+  const { formatRelativeTime } = bundleModule("src/domain/roles.ts");
   const baseMs = Date.parse("2026-12-09T12:00:00Z");
-  assert.equal(formatElapsedDuration(baseMs, baseMs + 14_000), "14s");
-  assert.equal(formatElapsedDuration(baseMs, baseMs + 124_000), "2m 04s");
-  assert.equal(formatElapsedDuration(baseMs, baseMs + 3_900_000), "1h 05m");
+  assert.equal(formatRelativeTime(baseMs, baseMs + 14_000), "just now");
+  assert.equal(formatRelativeTime(baseMs, baseMs + 124_000), "2 min ago");
+  assert.equal(formatRelativeTime(baseMs, baseMs + 3_900_000), "1 hr ago");
 
   const {
     AgentWorkCard, resolveRoleLiveWork, resolveScopedRoleLiveWork, roleMatchesChangeScope, stageWorkRoleHandles,
@@ -5797,9 +5807,11 @@ test("live agent work follows single precedence and scopes observed and reported
   assert.deepEqual(retained.steps, baseRole.progress.steps);
   assert.equal(retained.sinceMs, undefined);
   assert.equal(resolveRoleLiveWork({ ...baseRole, state: "waiting", progress: undefined }), undefined);
-  const blocked = resolveRoleLiveWork({ ...baseRole, state: "needs_you" });
-  assert.deepEqual(blocked.steps, baseRole.progress.steps);
+  const blocked = resolveRoleLiveWork({ ...baseRole, state: "needs_you", attention: "auth" });
+  assert.deepEqual(blocked.steps, baseRole.progress.steps,
+    "needs_you preserves the active checklist so progress never disappears during a prompt");
   assert.equal(blocked.sinceMs, undefined);
+  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "needs_you", progress: undefined }), undefined);
   const blockedHtml = renderToStaticMarkup(React.createElement(AgentWorkCard, {
     roles: [{ ...baseRole, state: "needs_you", attention: "auth" }],
   }));
@@ -5816,8 +5828,22 @@ test("live agent work follows single precedence and scopes observed and reported
     changeIDs: multiScope,
   }));
   assert.ok(workCardHtml.includes("Wiring warehouse stock checks"), "renders reported progress headline");
+  assert.ok(workCardHtml.includes('data-work-step="" data-status="in_progress" data-animated="true"'),
+    "working managed AgentWorkCard animates its active checklist step mark");
+  assert.equal(workCardHtml.includes("Next: Run check_project"), false,
+    "AgentWorkCard omits redundant Next footer line");
   assert.equal(workCardHtml.includes("Running go"), false, "never stacks observed_activity beside progress");
   assert.equal(workCardHtml.includes("Implementing the change"), false, "never stacks activity beside progress");
+  const pausedNeedsYouHtml = renderToStaticMarkup(React.createElement(AgentWorkCard, {
+    roles: [{ ...baseRole, state: "needs_you", attention: "permission" }],
+    changeID: "chg-orders",
+  }));
+  assert.ok(pausedNeedsYouHtml.includes("Implement reserve handler"),
+    "needs_you AgentWorkCard keeps checklist steps visible");
+  assert.equal(pausedNeedsYouHtml.includes('data-animated="true"'), false,
+    "needs_you AgentWorkCard stays motionless");
+  assert.equal(pausedNeedsYouHtml.includes('data-pulse="true"'), false,
+    "needs_you AgentWorkCard dot stays motionless");
 
   // Progress without change_id stays excluded from scoped views.
   const unscopedProgressRole = {
@@ -5882,7 +5908,8 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   };
 
   const {
-    buildPipelineSteps, buildServices, buildStageWorkers, buildTesterStatus, builderRoleForSlice,
+    buildServices, buildStageWorkers, buildTesterStatus, buildVerifySummary,
+    builderRoleForSlice, defaultSelectedBuildRow,
   } = bundleModule("src/features/build/build-model.ts");
   const { BuildView } = bundleModule("src/features/build/build-view.tsx");
   const baseRole = {
@@ -5953,26 +5980,22 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     target_progress: targetProgress,
   };
 
-  // buildStageWorkers keeps inlineWorkerHandles identical to the cards that actually render.
-  const unreadWorkers = buildStageWorkers(targetProgress, null, [baseRole, testerRole], []);
+  // buildStageWorkers derives Tester visibility strictly from saved GetBuild state.
+  const unreadWorkers = buildStageWorkers(targetProgress, null, [baseRole, testerRole]);
   assert.equal(unreadWorkers.usesTester, false, "unread GetBuild does not infer Tester usage from role registration");
   assert.equal(unreadWorkers.testerStatus, undefined);
   assert.equal(unreadWorkers.testerRole, undefined);
-  assert.equal(unreadWorkers.inlineWorkerHandles.size, 0,
-    "unread GetBuild leaves working Tester in channel footer instead of omitting it without a rendered card");
 
   const notUsedBuild = { ...savedBuild, test_writer: { read: false, report: 0, tests: { state: "not_used" } } };
-  const notUsedWorkers = buildStageWorkers(targetProgress, notUsedBuild, [baseRole, testerRole], [{ builder: baseRole }]);
+  const notUsedWorkers = buildStageWorkers(targetProgress, notUsedBuild, [baseRole, testerRole]);
   assert.equal(notUsedWorkers.usesTester, false);
   assert.equal(notUsedWorkers.testerStatus, undefined);
   assert.equal(notUsedWorkers.testerRole, undefined);
-  assert.deepEqual(Array.from(notUsedWorkers.inlineWorkerHandles), ["builder-orders"]);
 
-  const assignedWorkers = buildStageWorkers(targetProgress, savedBuild, [baseRole, testerRole], [{ builder: baseRole }]);
+  const assignedWorkers = buildStageWorkers(targetProgress, savedBuild, [baseRole, testerRole]);
   assert.equal(assignedWorkers.usesTester, true);
   assert.equal(assignedWorkers.testerStatus?.label, "Writing tests");
   assert.equal(assignedWorkers.testerRole?.handle, "tester-1");
-  assert.deepEqual(Array.from(assignedWorkers.inlineWorkerHandles), ["builder-orders", "tester-1"]);
 
   // Queued slices stay calm (active=false), while active unavailable slices flag attention=true.
   const mixedServices = buildServices(
@@ -5990,17 +6013,11 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   assert.equal(mixedServices[1].active, false, "unavailable active service slice is flagged attention, not active");
   assert.equal(mixedServices[1].attention, true);
 
-  const pipeline = buildPipelineSteps(openBuild, targetProgress, savedBuild, assignedWorkers.usesTester);
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(pipeline.map((step) => [step.key, step.status]))),
-    [["prepare", "done"], ["services", "done"], ["tests", "active"], ["verify", "pending"]],
-  );
   assert.equal(buildTesterStatus(null, true), undefined,
     "unresolved GetBuild never invents an assigned or active Tester phase");
   assert.deepEqual(
-    JSON.parse(JSON.stringify(buildPipelineSteps(openBuild, targetProgress, null, true).map((step) => step.key))),
-    ["prepare", "services", "verify"],
-    "ready build with unresolved GetBuild omits speculative Tests pipeline step",
+    JSON.parse(JSON.stringify(buildVerifySummary("implementing", undefined, undefined))),
+    { status: "pending", summary: "Waiting", pulse: false, settled: false },
   );
   assert.equal(builderRoleForSlice([baseRole], { id: "orders", workerHandle: "builder-orders" }, 1)?.handle, "builder-orders");
 
@@ -6025,10 +6042,10 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   };
   const staleBuildHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Building the service",
-    pipelineSteps: pipeline,
+    phase: "implementing",
     services: [
-      { id: "orders", title: "Orders", detail: "Being built", checked: false, active: true, conflicts: [], builder: staleBuilder },
-      { id: "billing", title: "Billing", detail: "Being built", checked: false, active: true, conflicts: [], builder: unassignedObservedBuilder },
+      { id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [], builder: staleBuilder },
+      { id: "billing", title: "Billing", detail: "Building", checked: false, active: true, conflicts: [], builder: unassignedObservedBuilder },
     ],
     workChangeIDs: twoAgreements,
     included: [
@@ -6041,16 +6058,16 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     busy: false,
   }));
   assert.equal(staleBuildHtml.includes("Stale previous target work"), false,
-    "inline Build worker card suppresses progress scoped outside the active build target");
+    "Build detail pane suppresses progress scoped outside the active build target");
   assert.equal(staleBuildHtml.includes("Running go"), false,
-    "inline Build worker card suppresses observed-only terminal activity for an unassigned Builder");
-  assert.equal(staleBuildHtml.includes('data-pulse="true"'), false,
-    "inline Build worker card suppresses pulsing dot for out-of-scope or unassigned workers");
+    "Build detail pane suppresses observed-only terminal activity for an unassigned Builder");
+  assert.equal(staleBuildHtml.includes('data-animated="true"'), false,
+    "Build stage rows suppress pulsing indicators for out-of-scope or unassigned workers");
 
   const validMemberHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Building the service",
-    pipelineSteps: pipeline,
-    services: [{ id: "orders", title: "Orders", detail: "Being built", checked: false, active: true, conflicts: [], builder: validMemberBuilder }],
+    phase: "implementing",
+    services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [], builder: validMemberBuilder }],
     workChangeIDs: twoAgreements,
     included: [
       { id: "a", title: "First agreement", address: { kind: "change", id: "chg-a" } },
@@ -6061,17 +6078,23 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onNavigate: () => {},
     busy: false,
   }));
-  assert.ok(validMemberHtml.includes("Valid second agreement work") && validMemberHtml.includes('data-pulse="true"'),
-    "inline Build worker card renders live checklist and pulse for valid multi-agreement member");
+  assert.ok(validMemberHtml.includes("Valid second agreement work") && validMemberHtml.includes('data-animated="true"'),
+    "Build detail pane renders live checklist and pulsing mark for valid multi-agreement member");
+  assert.equal(validMemberHtml.includes("Next: Run check_project"), false,
+    "Build checklist omits redundant Next footer line");
 
-  // Healthy inline Build rows are channel-first (clickable agent name, zero repeated Channel/Terminal buttons)
-  // and omit redundant progress subtitles.
-  const waitingForTestsHtml = renderToStaticMarkup(React.createElement(BuildView, {
-    heading: "Service checked",
-    pipelineSteps: pipeline,
-    services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [], builder: baseRole }],
+  // List-Detail auto-follow selects the active Builder or Tester row, exposes channel-first
+  // agent names, omits raw Terminal/Channel buttons, and pins Builder attribution to the slice.
+  const activeServiceHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Building the service",
+    phase: "implementing",
+    services: [{
+      id: "catalog", title: "Catalog", detail: "Building", checked: false, active: true, conflicts: [],
+      builder: { ...baseRole, service_key: "loans" },
+    }],
     testerStatus: assignedWorkers.testerStatus,
     testerRole,
+    serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
     included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
     waiting: [],
     proposals: [],
@@ -6080,29 +6103,25 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onOpenTerminal: () => {},
     busy: false,
   }));
-  assert.equal(waitingForTestsHtml.includes("The Tester’s tests compiled"), false);
-  assert.equal(waitingForTestsHtml.includes("stage-subtitle"), false,
-    "BuildView omits redundant subtitle so live phases and worker headlines lead");
-  assert.ok(waitingForTestsHtml.includes("build-pipeline") && waitingForTestsHtml.includes("Acceptance tests"),
-    "BuildView renders 4-phase pipeline and dedicated Acceptance tests card");
-  assert.ok(waitingForTestsHtml.includes("Wiring warehouse stock checks") && waitingForTestsHtml.includes("Claude Code · sonnet"),
-    "service card renders inline Builder checklist and model badge");
-  assert.ok(waitingForTestsHtml.includes('class="ui-link-button"') && waitingForTestsHtml.includes(">Builder · Orders</button>"),
-    "healthy service card exposes clickable channel-first agent name");
-  assert.ok(waitingForTestsHtml.includes(">Tester</button>"),
-    "healthy Tester card exposes clickable channel-first agent name");
-  assert.equal(waitingForTestsHtml.includes(">Terminal<"), false,
-    "healthy Build cards omit repeated raw Terminal buttons");
-  assert.equal(waitingForTestsHtml.includes(">Channel<"), false,
-    "healthy Build cards omit repeated Channel buttons once agent name focuses channel");
+  assert.ok(activeServiceHtml.includes('role="tablist"') && activeServiceHtml.includes('role="tabpanel"'),
+    "BuildView renders accessible List-Detail tablist and tabpanel");
+  assert.ok(activeServiceHtml.includes("Wiring warehouse stock checks") && activeServiceHtml.includes("Claude Code · sonnet"),
+    "selected service detail pane renders Builder checklist and model badge");
+  assert.ok(activeServiceHtml.includes('class="ui-link-button"') && activeServiceHtml.includes(">Builder · Catalog</button>"),
+    "Builder attribution stays pinned to its slice service key instead of drifting to Builder · Loans");
+  assert.equal(activeServiceHtml.includes("Builder · Loans"), false,
+    "shared Builder's other service_key never bleeds into the Catalog slice pane");
+  assert.equal(activeServiceHtml.includes(">Terminal<"), false,
+    "healthy Build detail omits raw Terminal buttons");
+  assert.equal(activeServiceHtml.includes(">Channel<"), false,
+    "healthy Build detail omits raw Channel buttons once agent name focuses channel");
 
-  // Genuine needs_you blocks show calm status inline without duplicating StageAttentionBanner's terminal button,
-  // and settled (checked) service cards suppress stale blocked/error indicators.
-  const blockedBuilder = { ...baseRole, state: "needs_you", attention: "permission", progress: undefined };
-  const blockedHtml = renderToStaticMarkup(React.createElement(BuildView, {
-    heading: "Building the service",
-    pipelineSteps: pipeline,
-    services: [{ id: "orders", title: "Orders", detail: "Being built", checked: false, active: true, conflicts: [], builder: blockedBuilder }],
+  const waitingForTestsHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Service checked",
+    phase: "implementing",
+    services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [], builder: baseRole }],
+    testerStatus: assignedWorkers.testerStatus,
+    testerRole,
     included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
     waiting: [],
     proposals: [],
@@ -6110,14 +6129,44 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     onFocusAgent: () => {},
     busy: false,
   }));
-  assert.ok(blockedHtml.includes("Waiting for permission in terminal."),
-    "blocked worker renders concise inline status");
-  assert.equal(blockedHtml.includes("Open terminal"), false,
-    "BuildWorkerInline must not duplicate StageAttentionBanner's Open terminal button");
+  assert.ok(waitingForTestsHtml.includes('data-build-row="tests"') && waitingForTestsHtml.includes(">Tester</button>"),
+    "auto-follow selects active Acceptance tests row once services are checked");
+
+  // Genuine needs_attention blockers render a single top-level Open terminal banner
+  // without duplicating Open terminal inside the detail pane, and settled rows clear stale errors.
+  const blockedBuilder = { ...baseRole, state: "needs_you", attention: "permission", progress: undefined };
+  const permissionBlocker = {
+    worker: { role: "builder", handle: "builder-orders", service_key: "orders" },
+    blocker: { kind: "needs_attention", reason: "permission" },
+  };
+  const blockedHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Building the service",
+    phase: "implementing",
+    services: [{
+      id: "orders", title: "Orders", detail: "Needs permission", checked: false, attention: true,
+      conflicts: [], builder: blockedBuilder, blocker: permissionBlocker,
+    }],
+    attentionPrompts: [{
+      key: "builder:orders:builder-orders",
+      message: "Builder · orders is waiting for permission in its terminal.",
+      role: blockedBuilder,
+    }],
+    included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
+    waiting: [],
+    proposals: [],
+    onNavigate: () => {},
+    onFocusAgent: () => {},
+    onOpenTerminal: () => {},
+    busy: false,
+  }));
+  assert.ok(blockedHtml.includes("waiting for permission in its terminal."),
+    "blocked worker renders concise plain-English blocker status");
+  assert.equal((blockedHtml.match(/Open terminal/g) ?? []).length, 1,
+    "blocked worker exposes exactly one Open terminal button without duplicating it in detail pane");
   const settledErrorBuilder = { ...baseRole, state: "error", attention: "none", progress: undefined };
   const settledHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Service checked",
-    pipelineSteps: pipeline,
+    phase: "implementing",
     services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [], builder: settledErrorBuilder }],
     included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
     waiting: [],
@@ -6127,26 +6176,70 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     busy: false,
   }));
   assert.equal(settledHtml.includes("Stopped with an error"), false,
-    "checked service card suppresses stale worker error indicator");
+    "checked service row suppresses stale worker error indicator");
 
+  // Running verification auto-selects Verify and renders attempt number without a 1s stopwatch.
   const verifyingHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Running tests against the assembled build",
-    pipelineSteps: pipeline,
+    phase: "verifying",
     services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [] }],
     testerStatus: { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false },
-    verificationRunning: true,
-    verificationStartedAt: "2026-12-09T12:03:00Z",
+    verification: {
+      latest_attempt: {
+        number: 2, run_id: "r2", target_id: "tgt-1", state: "running",
+        inputs_current: true, accepted_at: "2026-12-09T12:03:00Z", failure_reasons: [],
+      },
+      repair_attempt: {
+        number: 1, run_id: "r1", target_id: "tgt-1", state: "failed",
+        inputs_current: false, accepted_at: "2026-12-09T12:00:00Z",
+        failure_reasons: [{ reason: "Catalog stock check returned 500", service_key: "orders" }],
+      },
+    },
     included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
     waiting: [],
     proposals: [],
     onNavigate: () => {},
     busy: false,
   }));
-  assert.ok(verifyingHtml.includes('aria-label="Verification status"') && verifyingHtml.includes("Running ·"),
-    "running verification renders dedicated live Verification card with elapsed timer");
+  assert.ok(verifyingHtml.includes('data-build-row="verify"') && verifyingHtml.includes("Running verification · Attempt #2"),
+    "running verification auto-selects Verify and displays current attempt number");
+  assert.ok(verifyingHtml.includes("Verifying fix for Attempt #1") && verifyingHtml.includes("Catalog stock check returned 500"),
+    "running re-verification keeps the Attempt #1 failure reason visible until it passes");
+
+  // Passing build renders an in-place Completion Hero with one primary Review verified build CTA
+  // (trying services lives exclusively in Validate as the final step).
+  const passedHtml = renderToStaticMarkup(React.createElement(BuildView, {
+    heading: "Verification passed",
+    phase: "review_ready",
+    services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [] }],
+    testerStatus: { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false },
+    verification: {
+      latest_attempt: {
+        number: 2, run_id: "r2", target_id: "tgt-1", state: "passed",
+        inputs_current: true, accepted_at: "2026-12-09T12:05:00Z", failure_reasons: [],
+      },
+    },
+    verdict: { kind: "change", id: "chg-orders", verdict: "r2" },
+    included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
+    waiting: [],
+    proposals: [],
+    onNavigate: () => {},
+    busy: false,
+  }));
+  assert.ok(passedHtml.includes('class="build-hero"') && passedHtml.includes("Verification passed on Attempt #2") &&
+    passedHtml.includes("Review verified build") && !passedHtml.includes("Try it live"),
+    "review_ready renders the in-place Build Completion Hero with Review verified build only");
+
+  // defaultSelectedBuildRow follows active phase and prioritizes blocked workers.
+  assert.equal(defaultSelectedBuildRow([
+    { key: "service:a", kind: "service", title: "A", summary: "Building", status: "active", pulse: true, settled: false },
+    { key: "service:b", kind: "service", title: "B", summary: "Stopped", status: "attention", pulse: false, settled: false },
+    { key: "verify", kind: "verify", title: "Verify", summary: "Waiting", status: "pending", pulse: false, settled: false },
+  ], "implementing"), "service:b", "defaultSelectedBuildRow auto-selects blocked worker before active worker");
+
   const offlineHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Service checked",
-    pipelineSteps: pipeline,
+    phase: "implementing",
     services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [] }],
     included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
     waiting: [],
@@ -7179,64 +7272,66 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.ok(changedHtml.includes("changed in this revision"), "changed options prompt explains revision change");
   assert.equal(changedHtml.includes("Confirm implementation"), false, "changed options do not offer Confirm implementation");
 
-  // buildPipelineSteps + buildStageWorkers + buildBarStatus (#5015/#5029/#5030):
-  // one scoped blocked-worker predicate governs top-bar pill, phases, service rows, and Tester card.
-  const { buildBarStatus, buildPipelineSteps, buildStageWorkers } = bundleModule("src/features/build/build-model.ts");
+  // buildServices + buildStageWorkers + buildBarStatus:
+  // server-computed target.worker_blockers and phase govern top-bar pill, service rows, and Tester status.
+  const { buildBarStatus, buildServices, buildStageWorkers } = bundleModule("src/features/build/build-model.ts");
   const { WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
   const openBuildFixture = { change_id: "chg-orders", request_revision: "rev-1", total_slices: 1, checked_slices: 0 };
   const targetFixture = {
     target: { id: "tgt-1", agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] },
     paused: false,
     setup: { progress: { state: "ready" } },
-    phase: "implementing", worker_blockers: [],
+    phase: "implementing",
+    worker_blockers: [],
     running_attached_workers: [],
+  };
+  const blockedTargetFixture = {
+    ...targetFixture,
+    worker_blockers: [
+      { worker: { role: "builder", handle: "builder-1", service_key: "orders" }, blocker: { kind: "needs_attention", reason: "error" } },
+      { worker: { role: "test_writer", handle: "tester-1" }, blocker: { kind: "needs_attention", reason: "permission" } },
+    ],
   };
   const savedBuildFixture = {
     state: "started",
     target_progress: { target: { id: "tgt-1", agreements: [{ change_id: "chg-orders", request_revision: "rev-1" }] } },
-    slices: [{ id: "orders", service_key: "orders", state: "active", conflict_paths: [] }],
+    slices: [{ id: "orders", service_key: "orders", state: "active", worker_handle: "builder-1", conflict_paths: [] }],
     test_writer: { tests: { state: "assigned" } },
   };
   const blockedBuilderRole = {
     role: "builder", handle: "builder-1", service_key: "orders", active_change_id: "chg-orders",
-    state: "error", attention: "none", assignment: "work_owed", has_terminal: true, terminal_managed: true,
+    state: "error", attention: "none", assignment: "unread", has_terminal: true, terminal_managed: true,
   };
   const blockedTesterRole = {
     role: "test_writer", handle: "tester-1", active_change_id: "chg-orders",
-    state: "needs_you", attention: "permission", assignment: "work_owed", has_terminal: true, terminal_managed: true,
+    state: "needs_you", attention: "permission", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
   };
   const unrelatedArchitect = {
     role: "guide", handle: "guide-1", active_change_id: "chg-other",
-    state: "needs_you", attention: "permission", assignment: "work_owed", has_terminal: true, terminal_managed: true,
+    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true,
   };
   const unrelatedTester = {
     role: "test_writer", handle: "tester-old", active_change_id: "chg-other",
-    state: "needs_you", attention: "permission", assignment: "work_owed", has_terminal: true, terminal_managed: true,
+    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true,
   };
 
-  const blockedSteps = buildPipelineSteps(openBuildFixture, targetFixture, savedBuildFixture, true, {
-    services: [{ checked: false, builder: blockedBuilderRole }],
-    testerRole: blockedTesterRole,
-  });
-  const serviceStep = blockedSteps.find((step) => step.key === "services");
-  const testsStep = blockedSteps.find((step) => step.key === "tests");
-  assert.equal(serviceStep?.status, "attention", "errored scoped Builder marks Services phase as attention");
-  assert.equal(serviceStep?.detail, "Stopped with error");
-  assert.equal(testsStep?.status, "attention", "permission-blocked scoped Tester marks Tests phase as attention");
-  assert.equal(testsStep?.detail, "Needs permission");
+  const blockedRows = buildServices(blockedTargetFixture, savedBuildFixture);
+  assert.equal(blockedRows[0].attention, true, "server needs_attention error blocker marks service row as attention");
+  assert.equal(blockedRows[0].detail, "Stopped with error");
 
-  // Unrelated worker from another change must never flip active phases or Tester detail card.
-  const unrelatedSteps = buildPipelineSteps(openBuildFixture, targetFixture, savedBuildFixture, true, {
-    services: [],
-    testerRole: unrelatedTester,
-  });
-  assert.equal(unrelatedSteps.find((step) => step.key === "tests")?.status, "active",
-    "unrelated Tester on another change must not preempt current Tests phase");
+  const blockedStageWorkers = buildStageWorkers(blockedTargetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole]);
+  assert.equal(blockedStageWorkers.testerStatus?.label, "Needs permission",
+    "server needs_attention permission blocker updates Acceptance tests label from Writing tests");
+  assert.equal(blockedStageWorkers.testerStatus?.attention, true);
+  assert.equal(blockedStageWorkers.testerStatus?.active, false);
 
-  // #5043: an already-checked service row whose Builder holds a stale error/unknown
-  // assignment must never flip Services to "Stopped with error" while another service
-  // is actively building; an unchecked row with the same error/unknown shape still alerts.
-  const twoSliceOpen = { change_id: "chg-orders", request_revision: "rev-1", total_slices: 2, checked_slices: 1 };
+  const acceptedSaved = { ...savedBuildFixture, test_writer: { tests: { state: "accepted" } } };
+  const acceptedWorkers = buildStageWorkers(blockedTargetFixture, acceptedSaved, [blockedTesterRole]);
+  assert.equal(acceptedWorkers.testerStatus?.label, "Tests accepted",
+    "accepted test result is never overwritten by worker blockers");
+  assert.equal(acceptedWorkers.testerStatus?.ready, true);
+
+  // Checked service rows stay settled even if worker_blockers still carries an older entry.
   const twoSliceSaved = {
     ...savedBuildFixture,
     slices: [
@@ -7244,72 +7339,45 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       { id: "notifications", service_key: "notifications", state: "active", conflict_paths: [] },
     ],
   };
-  const unknownErrorBuilder = {
-    role: "builder", handle: "builder-shipments", service_key: "shipments",
-    state: "error", attention: "none", assignment: "unknown", has_terminal: true, terminal_managed: true,
-  };
-  const workingNotifBuilder = {
-    role: "builder", handle: "builder-notifications", service_key: "notifications", active_change_id: "chg-orders",
-    state: "working", attention: "none", assignment: "work_owed", has_terminal: true, terminal_managed: true,
-  };
-  const checkedErrorSteps = buildPipelineSteps(twoSliceOpen, targetFixture, twoSliceSaved, false, {
-    services: [
-      { checked: true, builder: unknownErrorBuilder },
-      { checked: false, builder: workingNotifBuilder },
-    ],
-  });
-  const checkedErrorServiceStep = checkedErrorSteps.find((step) => step.key === "services");
-  assert.equal(checkedErrorServiceStep?.status, "active",
-    "errored Builder on an already-checked service must not mark Services as attention");
-  assert.equal(checkedErrorServiceStep?.detail, "1 of 2 checked");
+  const checkedRows = buildServices(
+    {
+      ...targetFixture,
+      worker_blockers: [{ worker: { role: "builder", handle: "builder-shipments", service_key: "shipments" }, blocker: { kind: "ended_managed" } }],
+    },
+    twoSliceSaved,
+  );
+  assert.equal(checkedRows[0].checked, true);
+  assert.equal(checkedRows[0].attention, false, "already-checked service row stays settled");
+  assert.equal(checkedRows[1].active, true, "unchecked active sibling row stays active");
 
-  const uncheckedUnknownErrorSteps = buildPipelineSteps(twoSliceOpen, targetFixture, twoSliceSaved, false, {
-    services: [
-      { checked: true, builder: undefined },
-      { checked: false, builder: { ...unknownErrorBuilder, handle: "builder-notifications", service_key: "notifications" } },
-    ],
-  });
-  const uncheckedUnknownServiceStep = uncheckedUnknownErrorSteps.find((step) => step.key === "services");
-  assert.equal(uncheckedUnknownServiceStep?.status, "attention",
-    "errored Builder with unknown assignment on an unchecked service still marks Services as attention");
-  assert.equal(uncheckedUnknownServiceStep?.detail, "Stopped with error");
-
-  const blockedStageWorkers = buildStageWorkers(targetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole], []);
-  assert.equal(blockedStageWorkers.testerStatus?.label, "Needs permission",
-    "blocked scoped Tester updates Acceptance tests card label from Writing tests");
-  assert.equal(blockedStageWorkers.testerStatus?.attention, true);
-  assert.equal(blockedStageWorkers.testerStatus?.active, false);
-
-  const acceptedSaved = { ...savedBuildFixture, test_writer: { tests: { state: "accepted" } } };
-  const acceptedWorkers = buildStageWorkers(targetFixture, acceptedSaved, [blockedTesterRole], []);
-  assert.equal(acceptedWorkers.testerStatus?.label, "Tests accepted",
-    "accepted test result is never overwritten by worker state");
-  assert.equal(acceptedWorkers.testerStatus?.ready, true);
-
-  // Top-bar pill: blocked scoped workers with no progressing build worker -> attention; Verify/progressing/unrelated keep precedence.
+  // Top-bar pill: server worker_blockers raises amber attention; autonomous verification failure/repair stays calm.
   const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.deepEqual(
-    plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole])),
+    plain(buildBarStatus(openBuildFixture, blockedTargetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole])),
     { label: "Build needs attention", attention: true, pulse: false },
-    "top-bar build pill reflects blocked build workers instead of claiming green Building",
+    "top-bar build pill reflects server worker_blockers instead of claiming green Building",
   );
   assert.deepEqual(
-    plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verifying", verification: { latest_attempt: { run_id: "r1", state: "running", inputs_current: true } } }, savedBuildFixture, [blockedTesterRole])),
+    plain(buildBarStatus(openBuildFixture, { ...blockedTargetFixture, phase: "verifying", verification: { latest_attempt: { number: 1, run_id: "r1", target_id: "tgt-1", state: "running", inputs_current: true, accepted_at: "2026-12-09T12:00:00Z", failure_reasons: [] } } }, savedBuildFixture, [blockedTesterRole])),
     { label: "Verifying", attention: false, pulse: true },
-    "active verification takes precedence over blocked worker in top-bar pill",
+    "active verification takes precedence over worker blockers in top-bar pill",
+  );
+  assert.deepEqual(
+    plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed" }, savedBuildFixture, [])),
+    { label: "Repairing", attention: false, pulse: false },
+    "autonomous verification failure stays calm in top-bar pill instead of raising amber attention",
+  );
+  assert.deepEqual(
+    plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "repairing" }, savedBuildFixture, [
+      { ...blockedBuilderRole, state: "working", attention: "none" },
+    ])),
+    { label: "Repairing", attention: false, pulse: true },
+    "autonomous repair stays calm and pulses while managed Builder is working",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [unrelatedArchitect, unrelatedTester])),
     { label: "Building", attention: false, pulse: false },
     "unrelated Architect or prior-change Tester never flips top-bar build pill or causes false pulse",
-  );
-  assert.deepEqual(
-    plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [
-      { ...blockedBuilderRole, state: "working", attention: "none" },
-      blockedTesterRole,
-    ])),
-    { label: "Building", attention: false, pulse: true },
-    "another actively progressing scoped managed build worker keeps Building status and pulses",
   );
 
   const attentionBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
@@ -7354,7 +7422,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     disconnected: false,
     workspace: {
       version: "v1",
-      open_build: { ...openBuildFixture, target_progress: targetFixture },
+      open_build: { ...openBuildFixture, target_progress: blockedTargetFixture },
       team: { team: "commerce", channel: "#commerce", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [blockedBuilderRole, blockedTesterRole] },
       designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [], ready_agreements: [],
       waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [], checkable_merges: [],
@@ -7369,18 +7437,16 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       openTerminal: () => {},
       replyToMessage: () => {},
     },
-    companion: { openLiveTrial: () => {} },
     onNavigate: () => {},
     onRefresh: () => {},
     onUpdateBuild: () => {},
   }));
   assert.ok(
-    blockedBuildHtml.includes('data-attention="true"') &&
+    blockedBuildHtml.includes('data-status="attention"') &&
     blockedBuildHtml.includes("Stopped with error") &&
     blockedBuildHtml.includes("Needs permission") &&
-    !blockedBuildHtml.includes("Being built") &&
     !blockedBuildHtml.includes("Writing tests"),
-    "blocked service and Tester cards replace active Being built / Writing tests labels with attention status",
+    "blocked service and Tester rows replace active Building / Writing tests labels with attention status",
   );
 
   // isTrialVerified (#4982 / #5049 / #5051): never claims a trial candidate is
@@ -8048,11 +8114,13 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     { label: "Build needs attention", attention: true, pulse: false },
     "top bar signals Build needs attention without pulsing when automatic verification could not start",
   );
-  const failedPipeline = buildModel.buildPipelineSteps(openBuild, failedAutoVerifyTarget, null, false);
-  const verifyStep = failedPipeline.find((step) => step.key === "verify");
   assert.deepEqual(
-    JSON.parse(JSON.stringify(verifyStep)),
-    { key: "verify", label: "Verify", detail: "Could not start", status: "attention", pulse: false },
+    JSON.parse(JSON.stringify(buildModel.buildVerifySummary(
+      failedAutoVerifyTarget.phase,
+      failedAutoVerifyTarget.verification,
+      buildModel.activeAutoVerifyFailure(failedAutoVerifyTarget),
+    ))),
+    { status: "attention", summary: "Could not start", pulse: false, settled: false },
   );
   assert.equal(buildModel.buildHeading(openBuild, failedAutoVerifyTarget), "Verification could not start");
 
@@ -8272,41 +8340,23 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   assert.equal(suppressedByBuildHtml, "",
     "StageLiveRegion suppresses stale errored Builder/Tester once buildDetails shows checked/accepted");
 
-  // Multi-service pipeline copy and BuildWorkerInline avoid duplicate stopped copy.
-  const partialBlockedPipeline = buildModel.buildPipelineSteps(
-    { change_id: "chg-orders", request_revision: "rev-1", total_slices: 2, checked_slices: 0 },
-    twoSliceTarget,
-    {
-      ...checkedBillingSaved,
-      slices: [
-        { service_key: "billing", state: "active", worker_handle: "builder-billing", conflict_paths: [] },
-        { service_key: "orders", state: "active", worker_handle: "builder-orders-working", conflict_paths: [] },
-      ],
-    },
-    false,
-    {
-      services: [
-        { checked: false, builder: { ...crashedManagedBuilder, active_change_id: "chg-orders" } },
-        { checked: false, builder: transientSettledRoles[1] },
-      ],
-    },
-  );
-  const partialServicesStep = partialBlockedPipeline.find((step) => step.key === "services");
-  assert.deepEqual(
-    JSON.parse(JSON.stringify(partialServicesStep)),
-    { key: "services", label: "Services", detail: "1 needs help", status: "attention", pulse: false },
-    "Services phase reports concise partial attention without phone truncation when one service stopped while another is building",
-  );
-  const noDupCardHtml = renderToStaticMarkup(React.createElement(buildView.BuildView, {
+  // Multi-service List-Detail Build preserves actual error detail on a needs_attention error blocker.
+  const errorDetailHtml = renderToStaticMarkup(React.createElement(buildView.BuildView, {
     heading: "0 of 2 services checked",
+    phase: "implementing",
     services: [
       {
-        id: "billing", title: "Billing", detail: "Stopped with error", checked: false, attention: true,
-        conflicts: [], builder: { ...crashedManagedBuilder, active_change_id: "chg-orders" },
+        id: "orders", title: "Orders", detail: "Stopped with error", checked: false, attention: true,
+        conflicts: [],
+        builder: { ...liveOscErrorBuilder, active_change_id: "chg-orders" },
+        blocker: {
+          worker: { role: "builder", handle: "builder-orders", service_key: "orders" },
+          blocker: { kind: "needs_attention", reason: "error" },
+        },
       },
       {
-        id: "orders", title: "Orders", detail: "Stopped with error", checked: false, attention: true,
-        conflicts: [], builder: { ...liveOscErrorBuilder, active_change_id: "chg-orders" },
+        id: "billing", title: "Billing", detail: "Building", checked: false, active: true,
+        conflicts: [], builder: transientSettledRoles[1],
       },
     ],
     workChangeIDs: new Set(["chg-orders"]),
@@ -8317,10 +8367,8 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     onNavigate: () => {},
     busy: false,
   }));
-  assert.equal(noDupCardHtml.includes("Stopped with an error."), false,
-    "BuildWorkerInline omits duplicate stopped sentence when service card badge already says Stopped with error");
-  assert.ok(noDupCardHtml.includes("Process exited with code 1"),
-    "BuildWorkerInline keeps an actual error reason when available");
+  assert.ok(errorDetailHtml.includes("Process exited with code 1"),
+    "BuildDetailPane preserves an actual worker error reason when available");
 
   // 3. AgentsController tracks per-role restarting state, preserves another role's error,
   // and clears restart errors on recovery or matching startModelRole.
@@ -8847,9 +8895,11 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   assert.equal(disabledTermHtml.includes('data-pulse="true"'), false,
     "Disabled/offline terminal header pauses role dot pulse");
 
-  // 5. BuildView preparation steps and BuildWorkerInline gate pulse on !offline, !settled, and roleHasLiveWork.
+  // 5. BuildView List-Detail stage marks and checklists gate pulse on !offline, !paused, !settled,
+  //    server-owned work (Prepare, submitted-test check, Verify), or managed live worker activity.
   const prepBase = {
     heading: "Generating service contracts and code",
+    phase: "preparing",
     preparationSteps: [{ key: "prepare_base", label: "Generate service contracts and code", status: "active" }],
     services: [],
     included: [],
@@ -8861,16 +8911,17 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   assert.ok(
     renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: false }))
       .includes('data-status="active" data-animated="true"'),
-    "Online BuildView animates active preparation step",
+    "Online BuildView animates active preparation mark",
   );
   assert.equal(
     renderToStaticMarkup(React.createElement(buildViewMod.BuildView, { ...prepBase, offline: true }))
       .includes('data-animated="true"'),
     false,
-    "Offline BuildView pauses preparation step animation",
+    "Offline BuildView pauses preparation animation",
   );
   const settledWorkerHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
     ...prepBase,
+    phase: "implementing",
     preparationSteps: [],
     workChangeIDs: new Set(["chg-1"]),
     services: [{
@@ -8885,16 +8936,17 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     testerRole: { ...managedBuilder, role: "test_writer", handle: "tester-1", service_key: undefined },
     offline: false,
   }));
-  assert.equal(settledWorkerHtml.includes('class="agent-work-dot"'), false,
-    "Checked service rows and accepted Tester cards never show a pulsing live working dot");
+  assert.equal(settledWorkerHtml.includes('data-animated="true"'), false,
+    "Checked service rows and accepted Tester rows never pulse");
   const activeWorkerHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
     ...prepBase,
+    phase: "implementing",
     preparationSteps: [],
     workChangeIDs: new Set(["chg-1"]),
     services: [{
       id: "orders",
       title: "Orders",
-      detail: "Being built",
+      detail: "Building",
       checked: false,
       active: true,
       conflicts: [],
@@ -8902,75 +8954,53 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     }],
     offline: false,
   }));
-  assert.ok(activeWorkerHtml.includes('class="agent-work-dot" data-pulse="true"'),
-    "Active unchecked managed service row pulses its worker dot");
+  assert.ok(activeWorkerHtml.includes('class="build-status-mark" data-status="active" data-animated="true"'),
+    "Active unchecked managed service row pulses its status mark");
 
-  // 5b. BuildView pipeline steps pulse only during active server-owned work
-  //     (Prepare, submitted-test check, Verify) or when a managed in-scope
-  //     Builder/Tester is actively working — staying motionless while waiting
-  //     for the first worker or with attached-only external workers.
-  const idleWaitingSteps = buildModelMod.buildPipelineSteps(openBuild, readyTarget, startedBuild, true, {
-    services: [{ checked: false, builder: undefined }],
-    testerRole: undefined,
-    roles: [],
-  });
-  assert.equal(idleWaitingSteps.find((s) => s.key === "services")?.status, "active");
-  assert.equal(idleWaitingSteps.find((s) => s.key === "services")?.pulse, false,
-    "Service pipeline dot must stay motionless while waiting for its first worker");
-  assert.equal(idleWaitingSteps.find((s) => s.key === "tests")?.pulse, false,
-    "Tests pipeline dot must stay motionless while waiting for its Tester");
-  const idlePipelineHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
+  const idleWaitingHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
     ...prepBase,
+    phase: "implementing",
     preparationSteps: [],
-    pipelineSteps: idleWaitingSteps,
+    services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [], builder: undefined }],
+    testerStatus: { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false },
     offline: false,
   }));
-  assert.equal(idlePipelineHtml.includes('data-animated="true"'), false,
-    "BuildView must not animate pipeline steps while waiting for workers");
+  assert.equal(idleWaitingHtml.includes('data-animated="true"'), false,
+    "BuildView stays motionless while waiting for workers");
 
-  const attachedPipelineSteps = buildModelMod.buildPipelineSteps(openBuild, readyTarget, startedBuild, true, {
-    services: [{ checked: false, builder: attachedBuilder }],
+  const attachedWorkerHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
+    ...prepBase,
+    phase: "implementing",
+    preparationSteps: [],
+    workChangeIDs: new Set(["chg-1"]),
+    services: [{ id: "orders", title: "Orders", detail: "Building", checked: false, active: true, conflicts: [], builder: attachedBuilder }],
+    testerStatus: { state: "assigned", label: "Writing tests", ready: false, active: true, attention: false },
     testerRole: { ...attachedBuilder, role: "test_writer", handle: "tester-attached", service_key: undefined },
-    roles: [attachedBuilder],
-  });
-  assert.equal(attachedPipelineSteps.find((s) => s.key === "services")?.pulse, false,
-    "Attached external Builder keeps Service pipeline dot motionless");
-  assert.equal(attachedPipelineSteps.find((s) => s.key === "tests")?.pulse, false,
-    "Attached external Tester keeps Tests pipeline dot motionless");
-
-  const activePipelineSteps = buildModelMod.buildPipelineSteps(openBuild, readyTarget, startedBuild, true, {
-    services: [{ checked: false, builder: managedBuilder }],
-    testerRole: { ...managedBuilder, role: "test_writer", handle: "tester-1", service_key: undefined },
-    roles: [managedBuilder],
-  });
-  assert.equal(activePipelineSteps.find((s) => s.key === "services")?.pulse, true,
-    "Active managed Builder pulses Service pipeline dot");
-  assert.equal(activePipelineSteps.find((s) => s.key === "tests")?.pulse, true,
-    "Active managed Tester pulses Tests pipeline dot");
-  const activePipelineHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
-    ...prepBase,
-    preparationSteps: [],
-    pipelineSteps: activePipelineSteps,
     offline: false,
   }));
-  assert.ok(activePipelineHtml.includes('data-status="active" data-animated="true"'),
-    "BuildView animates pipeline steps with active managed workers");
+  assert.equal(attachedWorkerHtml.includes('data-animated="true"'), false,
+    "Attached external workers stay motionless on Build");
 
-  const reportedTestsSteps = buildModelMod.buildPipelineSteps(
-    openBuild, readyTarget, { ...startedBuild, test_writer: { tests: { state: "reported" } } }, true,
-    { services: [{ checked: false, builder: undefined }], roles: [] },
+  const reportedTestsHtml = renderToStaticMarkup(React.createElement(buildViewMod.BuildView, {
+    ...prepBase,
+    phase: "implementing",
+    preparationSteps: [],
+    services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [] }],
+    testerStatus: { state: "reported", label: "Checking submitted tests", ready: false, active: true, attention: false },
+    offline: false,
+  }));
+  assert.ok(reportedTestsHtml.includes('data-status="active" data-animated="true"'),
+    "Server-owned submitted-test checking pulses Acceptance tests mark");
+
+  assert.equal(
+    buildModelMod.buildVerifySummary(
+      "verifying",
+      { latest_attempt: { number: 1, run_id: "r1", target_id: "tgt-1", state: "running", inputs_current: true, accepted_at: "2026-12-09T12:00:00Z", failure_reasons: [] } },
+      undefined,
+    ).pulse,
+    true,
+    "Server-owned Verify phase pulses Verify mark",
   );
-  assert.equal(reportedTestsSteps.find((s) => s.key === "tests")?.pulse, true,
-    "Server-owned submitted-test checking pulses Tests pipeline dot");
-  const preparingSteps = buildModelMod.buildPipelineSteps(openBuild, preparingTarget, null, false, { roles: [] });
-  assert.equal(preparingSteps.find((s) => s.key === "prepare")?.pulse, true,
-    "Server-owned Prepare phase pulses Prepare pipeline dot");
-  const verifyingSteps = buildModelMod.buildPipelineSteps(
-    openBuild, { ...readyTarget, phase: "verifying", verification: { latest_attempt: { run_id: "r1", state: "running", inputs_current: true } } }, startedBuild, false,
-    { roles: [] },
-  );
-  assert.equal(verifyingSteps.find((s) => s.key === "verify")?.pulse, true,
-    "Server-owned Verify phase pulses Verify pipeline dot");
 
   // 6. Embedded views.html <style> uses GPU-composited beacon keyframes with zero box-shadow keyframes
   //    and honors prefers-reduced-motion across all pulsing indicators.
@@ -9198,8 +9228,8 @@ test("Project channel auto-follow, clean question callouts, unified server atten
   }));
   assert.ok(
     buildCardHtml.indexOf("in your session") > -1 &&
-    buildCardHtml.indexOf("in your session") < buildCardHtml.indexOf('class="build-worker-live"'),
-    "BuildWorkerInline places 'in your session' with role/model metadata before live dot and timestamp",
+    buildCardHtml.indexOf("in your session") < buildCardHtml.indexOf('class="agent-work-stage"'),
+    "BuildDetailPane places 'in your session' with role/model metadata before stage and timestamp",
   );
 
   // 8. Real mounted JSDOM ProjectChannel: explicit recipient, stripped @You quote,
@@ -9848,4 +9878,380 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     "design/design.go",
     "defaultSourceFile falls back to first sorted file when source index is absent",
   );
+});
+
+test("BuildView List-Detail supports sticky click selection, keyboard tablist navigation, target reset, and motionless needs_you checklists", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const esbuild = uiRequire("esbuild");
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { createRoot } = uiRequire("react-dom/client");
+  const { JSDOM } = uiRequire("jsdom");
+  const dom = new JSDOM("<!doctype html><html><body><div id=\"root\"></div></body></html>", {
+    url: "http://localhost/views?change=chg-lib",
+  });
+  const domGlobals = {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    HTMLButtonElement: dom.window.HTMLButtonElement,
+    Element: dom.window.Element,
+    Node: dom.window.Node,
+  };
+  const bundleModule = (entry) => {
+    const out = esbuild.buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "react-dom/client", "@goadesign/model-viewer", "@xterm/*"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(out.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      console,
+      Date,
+      Intl,
+      URLSearchParams,
+      queueMicrotask,
+      setTimeout,
+      clearTimeout,
+      setInterval,
+      clearInterval,
+      ...domGlobals,
+      require: (name) => {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "react-dom") return uiRequire("react-dom");
+        if (name === "@goadesign/model-viewer" || name.startsWith("@xterm/")) return {};
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+  const prev = {
+    window: globalThis.window,
+    document: globalThis.document,
+    HTMLElement: globalThis.HTMLElement,
+    Element: globalThis.Element,
+    Node: globalThis.Node,
+    IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT,
+  };
+  Object.assign(globalThis, domGlobals, { IS_REACT_ACT_ENVIRONMENT: true });
+  let root = null;
+  try {
+    const { BuildView } = bundleModule("src/features/build/build-view.tsx");
+    const host = dom.window.document.getElementById("root");
+    root = createRoot(host);
+    const catalogRole = {
+      role: "builder", handle: "builder-catalog", service_key: "catalog",
+      active_change_id: "chg-lib", state: "working", attention: "none", assignment: "nothing_owed",
+      has_terminal: true, terminal_managed: true,
+      progress: {
+        change_id: "chg-lib", stage: "building", headline: "Catalog handler", updated_at: "2026-12-09T12:00:00Z",
+        steps: [
+          { title: "Define catalog handler", status: "done" },
+          { title: "Run catalog tests", status: "in_progress" },
+        ],
+      },
+    };
+    const loansRole = {
+      role: "builder", handle: "builder-loans", service_key: "loans",
+      active_change_id: "chg-lib", state: "needs_you", attention: "permission", assignment: "nothing_owed",
+      has_terminal: true, terminal_managed: true,
+      progress: {
+        change_id: "chg-lib", stage: "building", headline: "Loans handler", updated_at: "2026-12-09T12:01:00Z",
+        steps: [{ title: "Add loan validation", status: "in_progress" }],
+      },
+    };
+    const baseProps = {
+      targetID: "tgt-1",
+      heading: "0 of 2 services checked",
+      phase: "implementing",
+      workChangeIDs: new Set(["chg-lib"]),
+      serviceTitles: new Map([["catalog", "Catalog"], ["loans", "Loans"]]),
+      services: [
+        { id: "catalog", title: "Catalog", detail: "Building", checked: false, active: true, conflicts: [], builder: catalogRole },
+        {
+          id: "loans", title: "Loans", detail: "Needs permission", checked: false, attention: true, conflicts: [],
+          builder: loansRole,
+          blocker: { worker: { role: "builder", handle: "builder-loans", service_key: "loans" }, blocker: { kind: "needs_attention", reason: "permission" } },
+        },
+      ],
+      included: [{ id: "chg-lib", title: "Add holds", address: { kind: "change", id: "chg-lib" } }],
+      waiting: [],
+      proposals: [],
+      onNavigate: () => {},
+      busy: false,
+    };
+
+    // 1. Initial auto-follow picks blocked Loans row, retaining its checklist motionless.
+    React.act(() => { root.render(React.createElement(BuildView, baseProps)); });
+    const detail = () => host.querySelector("#build-stage-detail");
+    assert.equal(detail().getAttribute("data-build-row"), "service:loans",
+      "initial auto-follow selects blocked service row");
+    assert.ok(detail().textContent.includes("Add loan validation"),
+      "needs_you Builder preserves its checklist in Build detail pane");
+    assert.equal(detail().querySelector('[data-animated="true"]'), null,
+      "needs_you Builder checklist stays motionless");
+
+    // 2. Clicking Catalog switches detail pane and sticks even when phase changes to verifying on same targetID.
+    const catalogTab = host.querySelector('[id="build-tab-service:catalog"]');
+    React.act(() => { catalogTab.click(); });
+    assert.equal(detail().getAttribute("data-build-row"), "service:catalog");
+    assert.equal(catalogTab.getAttribute("aria-selected"), "true");
+    assert.ok(detail().querySelector('[data-animated="true"]') !== null,
+      "active working managed Builder animates its in-progress step mark");
+
+    React.act(() => { root.render(React.createElement(BuildView, { ...baseProps, phase: "verifying" })); });
+    assert.equal(detail().getAttribute("data-build-row"), "service:catalog",
+      "manual selection stays sticky across polling updates for the same targetID");
+
+    // 3. Keyboard ArrowDown / End / Home move selection and focus across the left tablist.
+    catalogTab.focus();
+    React.act(() => {
+      catalogTab.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true }));
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "verify", "End key selects Verify row");
+    assert.equal(dom.window.document.activeElement?.id, "build-tab-verify", "End key moves focus to Verify tab");
+    React.act(() => {
+      dom.window.document.activeElement.dispatchEvent(
+        new dom.window.KeyboardEvent("keydown", { key: "Home", bubbles: true, cancelable: true }),
+      );
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "service:catalog", "Home key returns to first row");
+
+    // 4. Changing targetID resets manual selection back to auto-follow, and failure flow keys render human labels.
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps,
+        targetID: "tgt-2",
+        phase: "verification_failed",
+        flowLabels: new Map([["catalog_flow_2", "Catalog · Check book availability"]]),
+        verification: {
+          latest_attempt: {
+            number: 1,
+            run_id: "run-1",
+            state: "failed",
+            accepted_at: "2026-12-09T12:05:00Z",
+            inputs_current: true,
+            failure_reasons: [
+              { reason: "Expected Available.", flow_key: "catalog_flow_2" },
+              { reason: "Timeout checking notices.", flow_key: "notices_flow_3" },
+            ],
+          },
+        },
+      }));
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "verify",
+      "new targetID resets sticky manual selection to defaultSelectedBuildRow");
+    assert.ok(detail().textContent.includes("Catalog · Check book availability"),
+      "mapped flow_key renders its resolved plain-English title");
+    assert.ok(detail().textContent.includes("Notices flow 3"),
+      "unmapped flow_key renders a humanized fallback rather than raw snake_case");
+    assert.equal(/catalog_flow_2|notices_flow_3/.test(detail().textContent), false,
+      "raw snake_case flow_key never leaks into Build verification attempts");
+
+    // 5. ARIA tablist semantics: vertical orientation on ul and presentation on li items.
+    const tablist = host.querySelector("ul.build-list");
+    assert.equal(tablist?.getAttribute("aria-orientation"), "vertical", "vertical stage list declares aria-orientation=vertical");
+    assert.ok(Array.from(tablist?.children ?? []).every((li) => li.getAttribute("role") === "presentation"),
+      "ul[role=tablist] li children declare role=presentation");
+
+    // 6. loadingSlices never hides Verify when workspace overview already carries a verification failure.
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps,
+        targetID: "tgt-loading-fail",
+        loadingSlices: true,
+        services: [],
+        phase: "verification_failed",
+        verification: {
+          latest_attempt: {
+            number: 1, run_id: "run-f", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+            inputs_current: true, failure_reasons: [{ reason: "Stock check failed.", service_key: "catalog" }],
+          },
+        },
+      }));
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "verify",
+      "Verify renders immediately from workspace overview while service details are loading");
+    assert.ok(detail().textContent.includes("Stock check failed.") &&
+      detail().textContent.includes("Highbay is sending these failures to the Builders to repair automatically"),
+      "unblocked verification_failed explains automatic repair handoff immediately");
+
+    // 7. Worker recovery + permission prompts sit inside #build-stage-detail (zero .build-alerts above list)
+    //    and never duplicate permission text or Run verification now buttons.
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps,
+        targetID: "tgt-blockers",
+        phase: "verification_blocked",
+        recovery: { reason: "Automatic verification could not start: docker unreachable", action: "Run verification now", recover: () => {} },
+        autoVerifyFailure: { reason: "docker unreachable", failed_at: "2026-12-09T12:06:00Z" },
+        attentionPrompts: [{ key: "builder:loans:builder-loans", message: "Builder · loans is waiting for permission in its terminal.", role: loansRole }],
+        onOpenTerminal: () => {},
+        onVerifyNow: () => {},
+      }));
+    });
+    assert.equal(host.querySelector(".build-alerts"), null,
+      "recovery and worker attention prompts live inside #build-stage-detail so .build-list never shifts");
+    assert.equal((detail().textContent.match(/Run verification now/g) ?? []).length, 1,
+      "Run verification now is rendered once, not duplicated");
+
+    React.act(() => { host.querySelector('[id="build-tab-service:loans"]')?.click(); });
+    assert.equal(
+      (detail().textContent.match(/Builder · loans is waiting for permission in its terminal\./g) ?? []).length,
+      1,
+      "worker permission prompt is rendered once beside Open terminal, not duplicated below it",
+    );
+
+    // 8. Service repair panel filters failure reasons to that service plus unattributed holdouts.
+    const buildModelMod = bundleModule("src/features/build/build-model.ts");
+    const repairAttempt = {
+      number: 1, run_id: "run-rep", state: "failed", accepted_at: "2026-12-09T12:05:00Z",
+      inputs_current: false,
+      failure_reasons: [
+        { reason: "Orders timeout.", service_key: "orders" },
+        { reason: "Catalog mismatch.", service_key: "catalog" },
+        { reason: "A private acceptance test did not pass." },
+      ],
+    };
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps,
+        targetID: "tgt-repair",
+        phase: "repairing",
+        services: [
+          { id: "catalog", title: "Catalog", detail: "Repairing", checked: false, active: true, conflicts: [], builder: catalogRole },
+        ],
+        verification: { latest_attempt: repairAttempt, repair_attempt: repairAttempt },
+        onFocusAgent: () => {},
+      }));
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "service:catalog");
+    assert.ok(detail().textContent.includes("Catalog mismatch.") && detail().textContent.includes("A private acceptance test did not pass."),
+      "service repair panel keeps its own failures and unattributed holdouts");
+    assert.equal(detail().textContent.includes("Orders timeout."), false,
+      "service repair panel omits failures attributed exclusively to other services");
+
+    // 9. Keyboard focus inside #build-stage-detail survives repairing -> checked -> review_ready,
+    //    and clears cleanly back to auto-follow if the focused element is ever removed.
+    const builderFocusBtn = detail().querySelector(".build-detail-worker button");
+    assert.ok(builderFocusBtn !== null, "Builder focus button renders in detail pane");
+    React.act(() => { builderFocusBtn.focus(); });
+    assert.equal(dom.window.document.activeElement, builderFocusBtn);
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps,
+        targetID: "tgt-repair",
+        phase: "verifying",
+        services: [
+          { id: "catalog", title: "Catalog", detail: "Checked", checked: true, active: false, conflicts: [], builder: catalogRole },
+        ],
+        verification: {
+          latest_attempt: {
+            number: 2, run_id: "run-ver", state: "running", accepted_at: "2026-12-09T12:08:00Z",
+            inputs_current: true, failure_reasons: [],
+          },
+          repair_attempt: repairAttempt,
+        },
+        onFocusAgent: () => {},
+      }));
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "service:catalog",
+      "focus inside #build-stage-detail survives service transitioning to checked during verifying");
+    assert.equal(dom.window.document.activeElement, builderFocusBtn,
+      "Builder button stays mounted and focused when the service becomes checked");
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps,
+        targetID: "tgt-repair",
+        phase: "review_ready",
+        services: [
+          { id: "catalog", title: "Catalog", detail: "Checked", checked: true, active: false, conflicts: [], builder: catalogRole },
+        ],
+        verdict: { kind: "verdict", id: "chg-lib", runID: "run-pass" },
+        verification: {
+          latest_attempt: {
+            number: 2, run_id: "run-pass", state: "passed", accepted_at: "2026-12-09T12:09:00Z",
+            inputs_current: true, failure_reasons: [],
+          },
+        },
+        onFocusAgent: () => {},
+      }));
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "service:catalog",
+      "focus inside #build-stage-detail prevents auto-switching away to Verify on review_ready");
+    assert.equal(dom.window.document.activeElement, builderFocusBtn,
+      "keyboard focus stays on the focused Builder button across checked -> review_ready");
+    assert.ok(host.querySelector(".build-stage-actions")?.textContent?.includes("Review verified build"),
+      "header primary action announces Review verified build while user remains in service detail");
+    // If the focused control is ever unmounted (for example builder role disappears), focusPinned clears
+    // instead of leaving the user stuck on the service panel.
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps,
+        targetID: "tgt-repair",
+        phase: "review_ready",
+        services: [
+          { id: "catalog", title: "Catalog", detail: "Checked", checked: true, active: false, conflicts: [], builder: undefined },
+        ],
+        verdict: { kind: "verdict", id: "chg-lib", runID: "run-pass" },
+        verification: {
+          latest_attempt: {
+            number: 2, run_id: "run-pass", state: "passed", accepted_at: "2026-12-09T12:09:00Z",
+            inputs_current: true, failure_reasons: [],
+          },
+        },
+        onFocusAgent: () => {},
+      }));
+    });
+    assert.equal(detail().getAttribute("data-build-row"), "verify",
+      "unmounting the focused element clears focusPinned and reveals Verify instead of sticking");
+
+    // 10. Paused during repair keeps failure headline + paused copy; all-ready pre-verify says Starting…
+    assert.equal(
+      buildModelMod.buildHeading(
+        { change_id: "chg-lib", request_revision: "r1", started_at: "2026-12-09T12:00:00Z", total_slices: 1, checked_slices: 0 },
+        {
+          target: { id: "tgt-repair", agreements: [], project_commit: "a".repeat(40), started_at: "2026-12-09T12:00:00Z" },
+          phase: "repairing",
+          paused: true,
+          setup: { progress: { state: "ready" } },
+          running_attached_workers: [],
+          worker_blockers: [],
+          verification: { latest_attempt: repairAttempt, repair_attempt: repairAttempt },
+        },
+      ),
+      "Verification failed",
+      "pausing during repair preserves Verification failed headline alongside Paused badge",
+    );
+    assert.deepEqual(
+      structuredClone(buildModelMod.buildVerifySummary("implementing", undefined, undefined, true, false)),
+      { status: "active", summary: "Starting…", pulse: false, settled: false },
+      "all services checked and tests accepted before first attempt shows Starting…",
+    );
+    React.act(() => {
+      root.render(React.createElement(BuildView, {
+        ...baseProps,
+        targetID: "tgt-paused-repair",
+        phase: "repairing",
+        paused: true,
+        services: [{ id: "catalog", title: "Catalog", detail: "Checked", checked: true, conflicts: [] }],
+        verification: { latest_attempt: repairAttempt, repair_attempt: repairAttempt },
+      }));
+    });
+    assert.ok(detail().textContent.includes("Attempt #1 failed — paused") &&
+      detail().textContent.includes("Build is paused.") &&
+      !detail().textContent.includes("repair in progress") &&
+      !detail().textContent.includes("Builders are repairing"),
+      "paused during repair never claims repair is in progress");
+  } finally {
+    if (root !== null) React.act(() => { root.unmount(); });
+    dom.window.close();
+    Object.assign(globalThis, prev);
+  }
 });

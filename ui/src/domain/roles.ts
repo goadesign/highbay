@@ -68,9 +68,9 @@ export function roleNeedsRecovery(
 }
 
 // roleMatchesChangeScope is the single scope predicate shared by AgentWorkCard,
-// stageWorkRoleHandles, BuildWorkerInline, buildStageWorkers, buildPipelineSteps,
-// and buildBarStatus so work lines, pulses, timers, and attention blockers stay
-// bounded to the active change or build.
+// stageWorkRoleHandles, BuildView, buildStageWorkers, and buildBarStatus so
+// work lines, pulses, timers, and attention blockers stay bounded to the active
+// change or build.
 export function roleMatchesChangeScope(
   role: TeamRoleState,
   changeID?: string,
@@ -270,20 +270,6 @@ export function formatRelativeTime(sentAtMs: number, nowMs = Date.now()): string
   const hours = Math.floor(minutes / 60);
   if (hours < 24) return `${hours} hr ago`;
   return new Date(sentAtMs).toLocaleDateString([], { month: "short", day: "numeric" });
-}
-
-// formatElapsedDuration renders a compact live elapsed timer ("18s", "2m 04s",
-// "1h 12m") for active agent turns, server checks, and verification runs.
-export function formatElapsedDuration(sinceMs: number, nowMs = Date.now()): string {
-  if (!Number.isFinite(sinceMs) || sinceMs <= 0) return "";
-  const totalSeconds = Math.max(0, Math.floor((nowMs - sinceMs) / 1000));
-  if (totalSeconds < 60) return `${totalSeconds}s`;
-  const totalMinutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  if (totalMinutes < 60) return `${totalMinutes}m ${String(seconds).padStart(2, "0")}s`;
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  return `${hours}h ${String(minutes).padStart(2, "0")}m`;
 }
 
 const SHORT_CLIENT_NAMES: Readonly<Record<NonNullable<TeamRoleState["attached_client"]>, string>> = {

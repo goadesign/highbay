@@ -1,20 +1,20 @@
 // WorkspaceBuildStage binds the active build target, per-service Builder roles,
-// Tester progress, and verification status into BuildView without duplicating
-// worker rows across the stage banner or channel heartbeat footer.
+// Tester progress, server worker blockers, and persistent verification attempts
+// into the List-Detail BuildView.
 import React from "react";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
 import {
-  activeAutoVerifyFailure, agreementKey, buildPipelineSteps, buildPreparationSteps, buildServices,
-  buildStageWorkers, buildWorkerName, builderRoleForSlice, scopedBlockedRoleDetail,
+  activeAutoVerifyFailure, agreementKey, buildPreparationSteps, buildServices,
+  buildStageWorkers, buildWorkerName, builderRoleForSlice, describeWorkerBlocker,
+  workerBlockerForService, workerBlockerForTester,
 } from "./features/build/build-model";
 import {
-  AgreedBuildDesign, BuildChannelActivity, BuildTestFindings, BuildView, type BuildAgreementRow,
+  AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow, type WorkerAttentionPrompt,
 } from "./features/build/build-view";
 import type {
   BuildAgreement, ChangeBuild, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
-import type { CompanionController } from "./workspace-companion-controller";
 import type { BuildOperation } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 
@@ -38,7 +38,6 @@ export interface WorkspaceBuildStageProps {
   disconnected: boolean;
   bannerMessageID?: string;
   agents: AgentsController;
-  companion: CompanionController;
   serviceTitles: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -49,17 +48,13 @@ export interface WorkspaceBuildStageProps {
 export function WorkspaceBuildStage({
   workspace, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
   included, waitingAgreements, buildDetails, buildDesign, testFindings, testFindingsError,
-  buildError, subjectError, buildBusy, disconnected, bannerMessageID, agents, companion,
+  buildError, subjectError, buildBusy, disconnected, agents,
   serviceTitles, singleServiceKey, onNavigate, onRefresh, onUpdateBuild,
 }: WorkspaceBuildStageProps) {
   const team = workspace.team;
-  const agentsState = agents.state;
   const openBuild = workspace.open_build;
   const targetProgress = openBuild?.target_progress;
-  const assembledCommit = targetProgress?.assembled_commit;
   const readyAgreements = workspace.ready_agreements;
-  const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
-  const activityMessages = team.recent_messages.filter((item) => item.id !== bannerMessageID);
 
   if (targetProgress === undefined || openBuild === undefined || heading === undefined) {
     const pendingAgreements = openBuild === undefined ? [] : [openBuild];
@@ -67,6 +62,7 @@ export function WorkspaceBuildStage({
       return (
         <BuildView
           heading="Preparing the build"
+          phase="preparing"
           services={[]}
           proposals={[]}
           included={pendingAgreements.map(agreementRow)}
@@ -75,21 +71,6 @@ export function WorkspaceBuildStage({
           busy={buildBusy}
           offline={disconnected}
           notice={buildError ?? subjectError ?? undefined}
-          activity={
-            <BuildChannelActivity
-              messages={activityMessages}
-              roles={team.roles}
-              offline={disconnected}
-              serviceTitles={serviceTitles}
-              singleServiceKey={singleServiceKey}
-              agentsChannelOpen={agentsChannelOpen}
-              onOpenChannel={agents.openChannel}
-              onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
-              visibleTerminalHandle={agentsState.visibleTerminalHandle}
-              onToggleTerminal={agents.toggleTerminal}
-              onReplyMessage={(message) => agents.replyToMessage(message, team.roles)}
-            />
-          }
         />
       );
     }
@@ -101,14 +82,16 @@ export function WorkspaceBuildStage({
     );
   }
 
-  const { target: activeTarget, paused, setup, worker_blockers, verification } = targetProgress;
+  const { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress;
   const buildChangeIDs = new Set(activeTarget.agreements.map((item) => item.change_id));
-  const attachedWorkers = targetProgress.running_attached_workers.map(buildWorkerName);
-  const unavailableWorkers = worker_blockers
-    .filter(({ blocker }) => blocker.kind !== "needs_attention")
-    .map(({ worker }) => buildWorkerName(worker));
-  const unavailableNames = new Intl.ListFormat("en").format(unavailableWorkers);
+  const attachedWorkers = targetProgress.running_attached_workers.map((worker) => buildWorkerName(worker, serviceTitles));
+  const startableBlockers = worker_blockers.filter(({ blocker }) => blocker.kind !== "needs_attention");
+  const unavailableNames = new Intl.ListFormat("en").format(
+    startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles)),
+  );
   const autoVerifyFailure = activeAutoVerifyFailure(targetProgress);
+  const startWorkers = () => onUpdateBuild({ operation: "start_build_workers", payload: { target_id: activeTarget.id } });
+  const verifyNow = () => onUpdateBuild({ operation: "verify_build_target", payload: { target_id: activeTarget.id } });
   const recovery = missingAgreementTitle ? {
     reason: "Highbay could not read all saved agreement titles.",
     action: "Retry reading agreements",
@@ -117,18 +100,78 @@ export function WorkspaceBuildStage({
     reason: setup.progress.reason,
     action: "Retry build setup",
     recover: () => onUpdateBuild({ operation: "finish_build_setup", payload: { target_id: activeTarget.id } }),
-  } : unavailableWorkers.length > 0 ? {
-    reason: `${unavailableNames} ${unavailableWorkers.length === 1 ? "is" : "are"} unavailable.`,
+  } : startableBlockers.length > 0 && !paused ? {
+    reason: `${unavailableNames} ${startableBlockers.length === 1 ? "is" : "are"} unavailable.`,
     action: "Start the agents",
-    recover: () => onUpdateBuild({ operation: "start_build_workers", payload: { target_id: activeTarget.id } }),
+    recover: startWorkers,
   } : autoVerifyFailure !== undefined ? {
     reason: `Automatic verification could not start: ${autoVerifyFailure.reason}`,
     action: "Run verification now",
-    recover: () => onUpdateBuild({ operation: "verify_build_target", payload: { target_id: activeTarget.id } }),
+    recover: verifyNow,
   } : undefined;
+
+  // Surface every managed or attached worker waiting on human input with its own Open terminal action.
+  const attentionPrompts: WorkerAttentionPrompt[] = paused
+    ? []
+    : worker_blockers
+        .filter(({ blocker }) => blocker.kind === "needs_attention")
+        .map((item) => {
+          const role = team.roles.find((candidate) => candidate.handle === item.worker.handle);
+          return {
+            key: `${item.worker.role}:${item.worker.service_key ?? ""}:${item.worker.handle}`,
+            message: describeWorkerBlocker(item, serviceTitles),
+            role,
+          };
+        });
 
   const evaluation = buildDesign?.targetID === activeTarget.id ? buildDesign.snapshot : undefined;
   const evaluatedServices = new Map(evaluation?.service_contracts.map((service) => [service.service_key, service]));
+  const flowTitleCounts = new Map<string, number>();
+  for (const flow of evaluation?.flows ?? []) {
+    flowTitleCounts.set(flow.title, (flowTitleCounts.get(flow.title) ?? 0) + 1);
+  }
+  const areaTitles = new Map(evaluation?.areas.map((area) => [area.key, area.title]));
+  const serviceByContainer = new Map<string, string>();
+  for (const contract of evaluation?.service_contracts ?? []) {
+    if (contract.container_key !== undefined) {
+      serviceByContainer.set(contract.container_key, contract.service_key);
+    }
+  }
+  const areaServices = new Map<string, string>();
+  for (const area of evaluation?.areas ?? []) {
+    const svc = area.container_key === undefined ? undefined : serviceByContainer.get(area.container_key);
+    if (svc !== undefined) areaServices.set(area.key, svc);
+  }
+  const flowLabels = new Map<string, string>();
+  const flowServices = new Map<string, ReadonlySet<string>>();
+  for (const flow of evaluation?.flows ?? []) {
+    const touched = new Set<string>();
+    for (const step of flow.steps) {
+      for (const call of step.calls) {
+        if (call.service_key !== "") touched.add(call.service_key);
+      }
+      if (step.area_key !== undefined) {
+        const svc = areaServices.get(step.area_key);
+        if (svc !== undefined) touched.add(svc);
+      }
+    }
+    if (touched.size > 0) flowServices.set(flow.key, touched);
+    const firstSvc = touched.values().next().value;
+    const areaKey = flow.steps.find((step) => step.area_key !== undefined)?.area_key;
+    const qualifier = firstSvc !== undefined
+      ? (serviceTitles.get(firstSvc) ?? firstSvc)
+      : (areaKey !== undefined ? areaTitles.get(areaKey) : undefined);
+    if ((flowTitleCounts.get(flow.title) ?? 0) > 1 && qualifier !== undefined && qualifier !== "") {
+      flowLabels.set(flow.key, `${qualifier} · ${flow.title}`);
+    } else {
+      flowLabels.set(flow.key, flow.title);
+    }
+  }
+  const loadingSlices = setup.progress.state === "ready" &&
+    buildDetails === null &&
+    buildError === undefined &&
+    subjectError === null &&
+    (openBuild.total_slices ?? 0) > 0;
   const designAddress = (design: DesignPosition): WorkspaceAddress => ({
     kind: "change",
     id: openBuild.change_id,
@@ -139,24 +182,21 @@ export function WorkspaceBuildStage({
     const service = evaluatedServices.get(row.id);
     const viewKey = evaluation?.services_views[0]?.view_key;
     const builder = builderRoleForSlice(team.roles, row, rawServices.length);
-    const blocked = !row.checked && !row.attention && !paused
-      ? scopedBlockedRoleDetail(builder, buildChangeIDs)
-      : undefined;
+    const blocker = row.checked ? undefined : workerBlockerForService(worker_blockers, row.id, row.workerHandle);
     return {
       ...row,
-      detail: blocked ?? row.detail,
-      active: blocked === undefined ? row.active : false,
-      attention: blocked !== undefined || row.attention,
       title: service?.title ?? row.title,
       address: service?.container_key === undefined || viewKey === undefined
         ? undefined
         : designAddress({ kind: "architecture", viewKey, selection: service.container_key }),
       builder,
+      blocker,
     };
   });
   const {
-    currentDetails, usesTester, testerStatus, testerRole, inlineWorkerHandles,
-  } = buildStageWorkers(targetProgress, buildDetails, team.roles, services);
+    currentDetails, testerStatus, testerRole,
+  } = buildStageWorkers(targetProgress, buildDetails, team.roles);
+  const testerBlocker = testerStatus?.ready ? undefined : workerBlockerForTester(worker_blockers);
 
   const agreedFlowKeys = new Set(evaluation?.proposal_flow_keys);
   const agreedFlows = evaluation?.flows.filter((flow) => agreedFlowKeys.has(flow.key)).map((flow) => ({
@@ -174,53 +214,38 @@ export function WorkspaceBuildStage({
     address: { kind: "change", id: proposal.change_id, proposal: { revision: proposal.request_revision } } satisfies WorkspaceAddress,
     replacement: activeTarget.agreements.some((item) => item.change_id === proposal.change_id),
   }));
-  const verificationRunning = verification?.latest_attempt.state === "running";
 
   return (
     <BuildView
+      targetID={activeTarget.id}
       heading={heading}
-      pipelineSteps={buildPipelineSteps(openBuild, targetProgress, currentDetails, usesTester, {
-        services,
-        testerRole,
-        roles: team.roles,
-      })}
+      phase={phase}
+      paused={paused}
       preparationSteps={buildPreparationSteps(targetProgress)}
+      loadingSlices={loadingSlices}
       services={services}
       testerStatus={testerStatus}
       testerRole={testerRole}
+      testerBlocker={testerBlocker}
+      verification={verification}
+      autoVerifyFailure={autoVerifyFailure}
+      attentionPrompts={attentionPrompts}
       workChangeIDs={buildChangeIDs}
-      verificationRunning={verificationRunning}
-      verificationStartedAt={verificationRunning ? verification?.latest_attempt.accepted_at : undefined}
       proposals={proposals}
       included={included}
       waiting={waitingAgreements}
       onNavigate={onNavigate}
       offline={disconnected}
       serviceTitles={serviceTitles}
+      flowLabels={flowLabels}
+      flowServices={flowServices}
       singleServiceKey={singleServiceKey}
       onFocusAgent={(role) => agents.focusAgentInChannel(role, undefined, team.recent_messages)}
+      onOpenTerminal={(role) => agents.openTerminal(role)}
+      onVerifyNow={verifyNow}
       busy={buildBusy}
       verdict={buildVerdict}
-      onTry={assembledCommit === undefined ? undefined : () => companion.openLiveTrial({
-        candidate_commit: assembledCommit, target_id: activeTarget.id,
-      }, true)}
       notice={buildError ?? subjectError ?? undefined}
-      activity={
-        <BuildChannelActivity
-          messages={activityMessages}
-          roles={team.roles}
-          omitHeartbeatHandles={inlineWorkerHandles}
-          offline={disconnected}
-          serviceTitles={serviceTitles}
-          singleServiceKey={singleServiceKey}
-          agentsChannelOpen={agentsChannelOpen}
-          onOpenChannel={agents.openChannel}
-          onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
-          visibleTerminalHandle={agentsState.visibleTerminalHandle}
-          onToggleTerminal={agents.toggleTerminal}
-          onReplyMessage={(message) => agents.replyToMessage(message, team.roles)}
-        />
-      }
       agreedDesign={included.length === 1 ? (
         <AgreedBuildDesign
           flows={agreedFlows}

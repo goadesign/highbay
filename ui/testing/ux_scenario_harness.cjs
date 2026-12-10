@@ -436,6 +436,19 @@ async function collectMetrics(tab) {
         text: clean(el.textContent),
       }));
 
+      // Compact stage-list rows in the List-Detail Build view keep per-worker step counts visible.
+      const buildStageRows = Array.from(document.querySelectorAll(".build-list [role='tab'][data-build-stage]"))
+        .filter(visible)
+        .map((el) => ({
+          id: el.id || "",
+          stage: el.getAttribute("data-build-stage") || "",
+          status: el.getAttribute("data-status") || "",
+          settled: el.getAttribute("data-checked") === "true",
+          selected: el.getAttribute("aria-selected") === "true",
+          title: clean(el.querySelector(".build-list-copy strong")?.textContent || ""),
+          summary: clean(el.querySelector(".build-list-copy span:last-child")?.textContent || ""),
+        }));
+
       // Visible failure notices or verification-failed banners.
       const bodyText = clean(document.body ? document.body.innerText : "");
       const failureNotices = Array.from(
@@ -443,13 +456,13 @@ async function collectMetrics(tab) {
       )
         .filter(visible)
         .map((el) => clean(el.textContent))
-        .filter((t) => /verification failed|did not pass|tests failed|unavailable|not running/i.test(t) && t.length <= 240);
+        .filter((t) => /verification fail(?:ed|ure)|attempt #\\d+ failed|did not pass|tests failed|unavailable|not running/i.test(t) && t.length <= 240);
       const uniqueFailures = Array.from(new Set(failureNotices)).slice(0, 12);
 
       // Ticking 1-second stopwatch patterns inside active status chrome.
       const statusEls = Array.from(
         document.querySelectorAll(
-          ".workspace-bar, .agent-work-card, .agent-work-strip, .build-pipeline, .build-services, .build-worker-card, .build-worker-inline, .stage-live-card, .live-team-card, [data-live-status]"
+          ".workspace-bar, .agent-work-card, .agent-work-strip, .build-pipeline, .build-services, .build-list, .build-detail, .build-worker-card, .build-worker-inline, .stage-live-card, .live-team-card, [data-live-status]"
         )
       ).filter(visible);
       const statusText = statusEls.map((el) => clean(el.innerText)).join(" | ");
@@ -585,6 +598,7 @@ async function collectMetrics(tab) {
         anchors,
         checklist_count: checklistSteps.length,
         checklist_steps: checklistSteps,
+        build_stage_rows: buildStageRows,
         recovery_button: Array.from(document.querySelectorAll("main button")).filter(visible)
           .map((button) => clean(button.textContent)).find((label) => /^(Start the agents|Restart Builder)$/i.test(label)) || "",
         checklists_by_worker: checklistsByWorker,
@@ -713,10 +727,10 @@ async function openScenarioStart(tab, origin, scenarioName, state) {
     if (!onBuild) {
       throw new Error(`${scenarioName}: could not locate Build stage navigation`);
     }
-    // Wait for Build stage content and workspace version sync.
+    // Wait for Build stage content (with loaded slices) and workspace version sync.
     const buildReady = await until(
       tab,
-      "document.querySelector('.build-services, .build-list, .build-pipeline, .build-prep-card, main h1') !== null"
+      "document.querySelector('.build-list [data-build-stage=\"service\"], .build-list [data-build-stage=\"prepare\"], .build-services, .build-pipeline, .build-prep-card') !== null"
     );
     if (buildReady.timed_out) {
       throw new Error(`${scenarioName}: Build view did not render`);
@@ -921,7 +935,7 @@ async function visitFailedResult(tab, origin, captureDir, scenarioName, viewport
     tab,
     `(() => {
       const link = Array.from(document.querySelectorAll("a, button")).find((el) =>
-        /^(review result|review & ship|validate)$/i.test((el.textContent || "").trim())
+        /^(review result|review verified build|review & ship|validate)$/i.test((el.textContent || "").trim())
       );
       if (link) { link.click(); return (link.textContent || "").trim(); }
       return "";
@@ -983,7 +997,7 @@ async function approveAndMergeInValidate(tab, captureDir, scenarioName, viewport
     tab,
     `(() => {
       const target = Array.from(document.querySelectorAll("a, button")).find((el) =>
-        /^(review result|review & ship|review and ship|validate)$/i.test((el.textContent || "").trim())
+        /^(review result|review verified build|review & ship|review and ship|validate)$/i.test((el.textContent || "").trim())
       );
       if (!target) return "";
       const txt = (target.textContent || "").trim();

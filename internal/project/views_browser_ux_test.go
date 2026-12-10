@@ -220,6 +220,7 @@ type (
 		CLSTotal         float64           `json:"cls_total"`
 		LayoutShiftCount int               `json:"layout_shift_count"`
 		ChecklistCount   int               `json:"checklist_count"`
+		BuildStageRows   []uxBuildStageRow `json:"build_stage_rows"`
 		RecoveryButton   string            `json:"recovery_button"`
 		FailureNotices   []string          `json:"failure_notices"`
 		StopwatchMatches []string          `json:"stopwatch_matches"`
@@ -230,6 +231,17 @@ type (
 		Diagrams         []uxDiagramMetric `json:"diagrams"`
 		OutlineCount     int               `json:"outline_count"`
 		OpenDiagramLinks int               `json:"open_diagram_links"`
+	}
+
+	// uxBuildStageRow mirrors one visible left-rail row in the List-Detail Build view.
+	uxBuildStageRow struct {
+		ID       string `json:"id"`
+		Stage    string `json:"stage"`
+		Status   string `json:"status"`
+		Settled  bool   `json:"settled"`
+		Selected bool   `json:"selected"`
+		Title    string `json:"title"`
+		Summary  string `json:"summary"`
 	}
 
 	// uxClippedInput identifies a form input clipped by an enclosing container.
@@ -277,6 +289,9 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	require.NoError(t, err, "build uxpreview helper:\n%s", buildOut)
 
 	buildCache := os.Getenv("HIGHBAY_UX_BUILD_CACHE")
+	if buildCache == "" {
+		buildCache = os.Getenv("HIGHBAY_TEST_BUILD_CACHE")
+	}
 	if buildCache == "" {
 		buildCache = filepath.Join(t.TempDir(), "go-cache")
 	}
@@ -355,8 +370,22 @@ func TestUXScenariosInBrowser(t *testing.T) {
 
 			// Assert invariants that already pass on the current workspace.
 			for _, st := range sc.Steps {
+				assert.False(t, st.FailureVanished, "%s/%s verification failure vanished during repair", sc.Scenario, st.StepName)
+				assert.Empty(t, st.Metrics.StopwatchMatches, "%s/%s active stopwatch timers in chrome", sc.Scenario, st.StepName)
+				assert.False(t, st.TickedOver1s, "%s/%s status text ticked over 1s", sc.Scenario, st.StepName)
 				for vpName, m := range st.ViewportMetrics {
 					assert.Equal(t, 0, m.OverflowPx, "%s/%s (%s) horizontal overflow", sc.Scenario, st.StepName, vpName)
+				}
+				if (sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery") &&
+					st.Phase == "transition" && !st.RouteChanged {
+					assert.LessOrEqual(t, st.CLSDelta, 0.01, "%s/%s layout shift CLS %.4f", sc.Scenario, st.StepName, st.CLSDelta)
+					for _, delta := range st.AnchorDeltas {
+						switch delta.Anchor {
+						case "stage_heading", "build_pipeline", "build_services", "acceptance_tests", "verification_card", "first_worker_card":
+							assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
+							assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY)
+						}
+					}
 				}
 			}
 			for _, tab := range sc.DesignTabs {
@@ -371,7 +400,9 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.DraftPreservation.DraftPreserved, "unsent draft must survive a live server update")
 				assert.True(t, sc.DraftPreservation.FocusPreserved, "composer focus must survive a live server update")
 				between := uxMilestone(t, sc, "workers-between-turns")
-				assert.Equal(t, 12, between.Metrics.ChecklistCount, "both checklists stay visible during idle")
+				assert.Equal(t, 6, between.Metrics.ChecklistCount, "selected worker checklist stays visible during idle")
+				assert.Equal(t, 2, countWorkerRowsWithSteps(between.Metrics.BuildStageRows, "of 6 steps"),
+					"both active worker rows retain their 6-step summary during idle")
 				assert.False(t, between.ChecklistVanished)
 			case "identity-wake-spoof":
 				require.NotNil(t, sc.ReplyAction)
@@ -384,8 +415,12 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.Empty(t, restarted.Metrics.RecoveryButton, "the managed Builder resumes without a click")
 				assigned := uxMilestone(t, sc, "repair-assignment-read")
 				assert.Zero(t, assigned.Metrics.ChecklistCount, "reading repair must not restore the previous checklists")
+				assert.Zero(t, countWorkerRowsWithSteps(assigned.Metrics.BuildStageRows, "of 6 steps"),
+					"reading repair must not restore previous worker step summaries")
 				idle := uxMilestone(t, sc, "repair-workers-idle")
-				assert.Equal(t, 18, idle.Metrics.ChecklistCount, "all three repair checklists stay visible during idle")
+				assert.Equal(t, 6, idle.Metrics.ChecklistCount, "selected repair checklist stays visible during idle")
+				assert.Equal(t, 3, countWorkerRowsWithSteps(idle.Metrics.BuildStageRows, "of 6 steps"),
+					"all three repair service rows retain their 6-step summary during idle")
 				assert.False(t, idle.ChecklistVanished)
 			case "design-scale-reading":
 				assert.Len(t, sc.DesignTabs, 6, "must visit all five Design Studio tabs plus a multi-service flow")
@@ -542,6 +577,18 @@ func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
 			}
 		}
 	}
+}
+
+// countWorkerRowsWithSteps counts visible Build service or acceptance-test
+// tabs whose summary contains needle (for example "of 6 steps").
+func countWorkerRowsWithSteps(rows []uxBuildStageRow, needle string) int {
+	count := 0
+	for _, row := range rows {
+		if (row.Stage == "service" || row.Stage == "tests") && strings.Contains(row.Summary, needle) {
+			count++
+		}
+	}
+	return count
 }
 
 // absInt returns the non-negative magnitude of v.

@@ -360,7 +360,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         disconnected={disconnected}
         bannerMessageID={bannerMessageID}
         agents={agents}
-        companion={companion}
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         onNavigate={onNavigate}

@@ -20,7 +20,7 @@ export {
 } from "./stage";
 export {
   AgentWorkCard, RoleLiveWorkBody, StageLiveRegion, resolveRoleLiveWork, resolveScopedRoleLiveWork,
-  roleMatchesChangeScope, stageWorkRoleHandles, useLiveNow, type RoleLiveWork,
+  roleMatchesChangeScope, stageWorkRoleHandles, useCalmNow, type RoleLiveWork,
 } from "./agent-work-card";
 export {
   AgentMessageCallout,

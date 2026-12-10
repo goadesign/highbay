@@ -4,7 +4,7 @@
 // liveness; unmanaged or offline sessions stay motionless without fake progress.
 import React, { useEffect, useState } from "react";
 import {
-  formatElapsedDuration, formatRelativeTime, formatSenderName, roleHasLiveWork, roleMatchesChangeScope, roleNeedsRecovery,
+  formatRelativeTime, formatSenderName, roleHasLiveWork, roleMatchesChangeScope, roleNeedsRecovery,
 } from "../domain/roles";
 export { roleMatchesChangeScope };
 import type { ProgressStep, TeamMessage, TeamRoleState } from "../types";
@@ -17,7 +17,6 @@ export interface RoleLiveWork {
   headline: string;
   stageLabel?: string;
   steps: readonly ProgressStep[];
-  nextStep?: string;
   updatedAtMs?: number;
   sinceMs?: number;
 }
@@ -47,7 +46,7 @@ const STAGE_LABELS: Readonly<Record<string, string>> = {
   building: "Building",
   testing: "Writing tests",
   verifying: "Verifying",
-  fixing: "Fixing",
+  fixing: "Repairing",
 };
 
 function parseTimestampMs(raw: string | undefined): number | undefined {
@@ -56,21 +55,24 @@ function parseTimestampMs(raw: string | undefined): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-// useLiveNow ticks once per second only while active is true so elapsed timers
-// stay visibly alive during active builds and checks with zero idle overhead.
-export function useLiveNow(active: boolean): number {
+// useCalmNow refreshes relative timestamps every 30 seconds while active and
+// visible, avoiding noisy 1-second stopwatch ticking in active stage chrome.
+export function useCalmNow(active: boolean): number {
   const [nowMs, setNowMs] = useState(() => Date.now());
   useEffect(() => {
-    if (!active) return;
+    if (!active || typeof window === "undefined") return;
     setNowMs(Date.now());
-    const timer = window.setInterval(() => setNowMs(Date.now()), 1000);
+    const timer = window.setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) setNowMs(Date.now());
+    }, 30_000);
     return () => window.clearInterval(timer);
   }, [active]);
   return nowMs;
 }
 
 // resolveRoleLiveWork selects the last reported checklist or one current
-// source of activity. A checklist can stay visible between turns.
+// source of activity. A reported checklist stays visible across turn pauses
+// (waiting) and human-input pauses (needs_you) without pulsing.
 export function resolveRoleLiveWork(role: TeamRoleState): RoleLiveWork | undefined {
   if (role.state === "starting") {
     return {
@@ -90,7 +92,6 @@ export function resolveRoleLiveWork(role: TeamRoleState): RoleLiveWork | undefin
       headline: role.progress.headline,
       stageLabel: STAGE_LABELS[role.progress.stage],
       steps: role.progress.steps ?? [],
-      nextStep: role.progress.next_step,
       updatedAtMs: parseTimestampMs(role.progress.updated_at),
       sinceMs: stateSinceMs,
     };
@@ -160,9 +161,9 @@ export function stageWorkRoleHandles(
   return new Set(activeStageWorkRoles(relevant, changeID, changeIDs).map(({ role }) => role.handle));
 }
 
-// RoleLiveWorkBody renders the single-precedence headline, ordered checklist,
-// and next-step note shared by AgentWorkCard and inline Build worker cards.
-export function RoleLiveWorkBody({ work }: { work: RoleLiveWork }) {
+// RoleLiveWorkBody renders the single-precedence headline and ordered checklist
+// shared across live work cards without repeating a redundant Next footer line.
+export function RoleLiveWorkBody({ work, animate = false }: { work: RoleLiveWork; animate?: boolean }) {
   return (
     <>
       <p className="agent-work-headline">{work.headline}</p>
@@ -171,7 +172,9 @@ export function RoleLiveWorkBody({ work }: { work: RoleLiveWork }) {
           {work.steps.map((step, index) => (
             <li
               key={`${index}-${step.title}`}
+              data-work-step=""
               data-status={step.status}
+              data-animated={step.status === "in_progress" && animate || undefined}
               aria-current={step.status === "in_progress" ? "step" : undefined}
             >
               <span className="agent-work-mark" aria-hidden="true">
@@ -187,16 +190,13 @@ export function RoleLiveWorkBody({ work }: { work: RoleLiveWork }) {
           ))}
         </ol>
       )}
-      {work.nextStep === undefined ? null : (
-        <p className="agent-work-next">Next: {work.nextStep}</p>
-      )}
     </>
   );
 }
 
 // AgentWorkCard renders calm, unframed live checklists or single-precedence
-// observed work notes for actively working roles, with ticking elapsed time and
-// zero false motion for unmanaged or offline sessions.
+// observed work notes for actively working roles, with 30s relative freshness
+// and zero false motion for paused, unmanaged, or offline sessions.
 export function AgentWorkCard({
   roles,
   changeID,
@@ -210,7 +210,7 @@ export function AgentWorkCard({
   const active = activeStageWorkRoles(roles, changeID, changeIDs);
   const needsTick = !offline && active.some(({ role, work }) =>
     roleHasLiveWork(role) && (work.sinceMs !== undefined || work.updatedAtMs !== undefined));
-  const nowMs = useLiveNow(needsTick);
+  const nowMs = useCalmNow(needsTick);
   if (active.length === 0) return null;
 
   if (compact) {
@@ -223,7 +223,7 @@ export function AgentWorkCard({
           const timing = !working ? "" : work.updatedAtMs !== undefined
             ? formatRelativeTime(work.updatedAtMs, nowMs)
             : work.sinceMs !== undefined
-              ? formatElapsedDuration(work.sinceMs, nowMs)
+              ? formatRelativeTime(work.sinceMs, nowMs)
               : "";
           const doneCount = work.steps.filter((step) => step.status === "done").length;
           const stepCounter = work.steps.length > 0 ? `${doneCount}/${work.steps.length}` : "";
@@ -260,7 +260,7 @@ export function AgentWorkCard({
         const timing = !working ? "" : work.updatedAtMs !== undefined
           ? formatRelativeTime(work.updatedAtMs, nowMs)
           : work.sinceMs !== undefined
-            ? formatElapsedDuration(work.sinceMs, nowMs)
+            ? formatRelativeTime(work.sinceMs, nowMs)
             : "";
 
         return (
@@ -285,7 +285,7 @@ export function AgentWorkCard({
                 {timing === "" ? null : <time className="agent-work-age">{timing}</time>}
               </div>
             </div>
-            <RoleLiveWorkBody work={work} />
+            <RoleLiveWorkBody work={work} animate={animate} />
           </article>
         );
       })}
