@@ -804,7 +804,7 @@ func teamUnavailableStep(state *project.State, cause string) string {
 	case "stopping":
 		return "the project server is stopping; call the Highbay tool again to start it"
 	case "chorus":
-		return "Chorus is not running or its settings are invalid. Run chorus status to see the error (highbay up installs and starts it), " + retry
+		return "Highbay could not connect to Chorus. Run chorus status to check the server, highbay up to update Chorus, or chorus up to restart it, " + retry
 	case "hc":
 		return "herdr-core (hc), which runs each agent's terminal, did not complete a terminal command; run hc server status to see the error (highbay up installs and starts it), " + retry
 	case "project_state":

@@ -121,10 +121,16 @@ func (s *Server) labelGuideTerminal(
 	}
 	// The session's own terminal is kept: a guide Highbay started calls
 	// this from inside the terminal that already stands for the guide.
-	if err := s.replaceRoleTerminals(ctx, client, "guide", found[0].Address); err != nil {
+	if err := s.replaceWorkerTerminals(ctx, client, record, guide, found[0].Address); err != nil {
 		return false, "", err
 	}
-	if _, err := client.Label(ctx, found[0].Address, roleLabels(record, guide)); err != nil {
+	terminal := found[0]
+	labels := roleLabels(record, guide)
+	swarm, handle := terminal.Labels["chorus.swarm"], terminal.Labels["chorus.handle"]
+	if (swarm != "" && swarm != record.Team) || (handle != "" && handle != guide.Handle) {
+		labels = map[string]string{labelProject: record.ID, labelRole: guide.Role}
+	}
+	if _, err := client.Label(ctx, terminal.Address, labels); err != nil {
 		return false, "", err
 	}
 	managedTerminal := ""
@@ -148,6 +154,8 @@ func (s *Server) forgetEndedGuideTerminals(ctx context.Context) {
 	if err != nil {
 		return
 	}
+	record, roles := s.currentTeam()
+	guide := s.guide(record, roles)
 	for _, terminal := range terminals {
 		if terminal.State == hc.StateLive {
 			continue
@@ -155,7 +163,7 @@ func (s *Server) forgetEndedGuideTerminals(ctx context.Context) {
 		if terminal.Labels[labelManaged] == "true" {
 			err = s.removeTerminal(ctx, client, terminal)
 		} else {
-			_, err = client.Label(ctx, terminal.Address, clearedRoleLabels())
+			_, err = client.Label(ctx, terminal.Address, clearedRoleLabels(record, guide, terminal))
 		}
 		if err != nil && !errors.Is(err, hc.ErrNotFound) {
 			return

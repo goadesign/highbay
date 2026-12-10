@@ -135,7 +135,7 @@ func TestEnsureInstallsVerifiedCompanions(t *testing.T) {
 	hc := makeArchive(t, "herdr-core", "Herdr executable")
 	chorus := makeArchive(t, "chorus", "Chorus executable")
 	hcWant := strings.TrimPrefix(herdrMinimum, "v")
-	chWant := strings.TrimPrefix(chorusMinimum, "v")
+	chWant := strings.TrimPrefix(ChorusMinimum, "v")
 	chFilename := "chorus_" + chWant + "_darwin_arm64.tar.gz"
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -316,7 +316,7 @@ func TestBrewOwnedInstall(t *testing.T) {
 				return []byte("hc " + hcWant), nil
 			}
 		case path == "/brew/opt/chorus/bin/chorus":
-			return []byte("chorus " + chorusMinimum), nil
+			return []byte("chorus " + ChorusMinimum), nil
 		}
 		return probe(ctx, path, args...)
 	}
