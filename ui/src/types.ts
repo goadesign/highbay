@@ -1547,7 +1547,7 @@ export interface WorkspaceAdoption {
 
 export interface WorkspaceAgentRequest {
   handle: string;
-  kind: "auth" | "permission" | "question" | "error" | "message";
+  kind: "auth" | "permission" | "question" | "silent" | "unknown" | "error" | "message";
   message_id?: string;
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
@@ -1562,6 +1562,7 @@ export interface WorkspaceChange {
   action?: "start" | "retry" | "none";
   change_id: string;
   delivery?: BriefDelivery;
+  request_revision?: string;
   state: "brief_saved" | "reading" | "proposal";
   summary: string;
 }
@@ -11188,6 +11189,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "auth",
           "permission",
           "question",
+          "silent",
+          "unknown",
           "error",
           "message"
         ]
@@ -11345,6 +11348,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "delivery": {
         "$ref": "#/$defs/BriefDelivery"
+      },
+      "request_revision": {
+        "type": "string"
       },
       "state": {
         "type": "string",

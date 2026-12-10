@@ -6153,6 +6153,8 @@ type WorkspaceChange struct {
 	Summary string
 	// Current stage of the saved change.
 	State string
+	// The proposed revision when state is proposal.
+	RequestRevision *string
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDelivery
 	// The action the workspace can offer for a saved brief. Absent on a proposal.
@@ -21093,8 +21095,8 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 		}
 	}
 	if value.Kind != nil {
-		if !(*value.Kind == "auth" || *value.Kind == "permission" || *value.Kind == "question" || *value.Kind == "error" || *value.Kind == "message") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"auth", "permission", "question", "error", "message"}))
+		if !(*value.Kind == "auth" || *value.Kind == "permission" || *value.Kind == "question" || *value.Kind == "silent" || *value.Kind == "unknown" || *value.Kind == "error" || *value.Kind == "message") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
 		}
 	}
 	return err
@@ -21171,6 +21173,8 @@ type jsonWorkspaceChangeTransport struct {
 	Summary *string `json:"summary"`
 	// Current stage of the saved change.
 	State *string `json:"state"`
+	// The proposed revision when state is proposal.
+	RequestRevision *string `json:"request_revision,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
 	// The action the workspace can offer for a saved brief. Absent on a proposal.
@@ -27686,8 +27690,8 @@ func validateWorkspaceAgentRequestOriginal(value *WorkspaceAgentRequest) (err er
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 	}
-	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question" || value.Kind == "error" || value.Kind == "message") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question", "error", "message"}))
+	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question" || value.Kind == "silent" || value.Kind == "unknown" || value.Kind == "error" || value.Kind == "message") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
 	}
 	return err
 }
@@ -69634,9 +69638,10 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 	var body *jsonWorkspaceChangeTransport
 	{
 		body = &jsonWorkspaceChangeTransport{
-			ChangeID: &in.ChangeID,
-			Summary:  &in.Summary,
-			State:    &in.State,
+			ChangeID:        &in.ChangeID,
+			Summary:         &in.Summary,
+			State:           &in.State,
+			RequestRevision: in.RequestRevision,
 		}
 		if in.Action != nil {
 			action := jsonBriefActionTransport(*in.Action)
@@ -69674,9 +69679,10 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 	var body *jsonWorkspaceChangeTransport
 	{
 		body = &jsonWorkspaceChangeTransport{
-			ChangeID: &in.ChangeID,
-			Summary:  &in.Summary,
-			State:    &in.State,
+			ChangeID:        &in.ChangeID,
+			Summary:         &in.Summary,
+			State:           &in.State,
+			RequestRevision: in.RequestRevision,
 		}
 		if in.Action != nil {
 			action := jsonBriefActionTransport(*in.Action)
@@ -69718,9 +69724,10 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 	}
 	{
 		out = &WorkspaceChange{
-			ChangeID: *body.ChangeID,
-			Summary:  *body.Summary,
-			State:    *body.State,
+			ChangeID:        *body.ChangeID,
+			Summary:         *body.Summary,
+			State:           *body.State,
+			RequestRevision: body.RequestRevision,
 		}
 		if body.Action != nil {
 			action := BriefAction(*body.Action)
@@ -74803,9 +74810,10 @@ func decodeWorkspaceAttentionTransportToWorkspaceAttention(v *jsonWorkspaceAtten
 
 func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTransport) *WorkspaceChange {
 	res := &WorkspaceChange{
-		ChangeID: *v.ChangeID,
-		Summary:  *v.Summary,
-		State:    *v.State,
+		ChangeID:        *v.ChangeID,
+		Summary:         *v.Summary,
+		State:           *v.State,
+		RequestRevision: v.RequestRevision,
 	}
 	if v.Action != nil {
 		action := BriefAction(*v.Action)
@@ -80700,9 +80708,10 @@ func encodeWorkspaceAttentionToWorkspaceAttentionTransport(v *WorkspaceAttention
 
 func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWorkspaceChangeTransport {
 	res := &jsonWorkspaceChangeTransport{
-		ChangeID: &v.ChangeID,
-		Summary:  &v.Summary,
-		State:    &v.State,
+		ChangeID:        &v.ChangeID,
+		Summary:         &v.Summary,
+		State:           &v.State,
+		RequestRevision: v.RequestRevision,
 	}
 	if v.Action != nil {
 		action := jsonBriefActionTransport(*v.Action)
@@ -106617,6 +106626,13 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 			); err != nil {
 				return err
 			}
+		case "request_revision":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The proposed revision when state is proposal.",
+			); err != nil {
+				return err
+			}
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -106636,6 +106652,7 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 				"action",
 				"change_id",
 				"delivery",
+				"request_revision",
 				"state",
 				"summary",
 			})
@@ -121374,6 +121391,11 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, field string,
 		}
 		if !utf8.ValidString(string(in.State)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "state", false))
+		}
+		if in.RequestRevision != nil {
+			if !utf8.ValidString(string(*in.RequestRevision)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
+			}
 		}
 		if err := checkBriefDeliveryBriefDeliveryValue(in.Delivery, generatedJSONChildPath(field, "delivery", false), active); err != nil {
 			return err

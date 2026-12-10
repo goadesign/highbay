@@ -34,6 +34,7 @@ type teamServiceFixture struct {
 	mu                       sync.Mutex
 	snapshot                 genhighbay.TeamSnapshot
 	pendingActivities        map[string]bool
+	restartingWorkers        map[string]genhighbay.BuildTargetID
 	channelRequests          []*genhighbay.WorkspaceAgentRequest
 	channelHistoryIncomplete bool
 	// conversation is what ReadConversation returns; an empty team, channel or
@@ -140,12 +141,14 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 	snapshot, err := f.ReadTeam(ctx)
 	f.mu.Lock()
 	pending := maps.Clone(f.pendingActivities)
+	restarting := maps.Clone(f.restartingWorkers)
 	requests := f.channelRequests
 	incomplete := f.channelHistoryIncomplete
 	f.mu.Unlock()
 	return WorkspaceTeam{
 		Snapshot:                 snapshot,
 		PendingActivities:        pending,
+		RestartingWorkers:        restarting,
 		ChannelRequests:          requests,
 		ChannelHistoryIncomplete: incomplete,
 	}, err

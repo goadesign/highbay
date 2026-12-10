@@ -12414,6 +12414,8 @@ type WorkspaceChangeResponseBody struct {
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 	// Current stage of the saved change.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// The proposed revision when state is proposal.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for a saved brief. Absent on a proposal.
@@ -55453,8 +55455,8 @@ func ValidateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "error" || *body.Kind == "message") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"auth", "permission", "question", "error", "message"}))
+		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "silent" || *body.Kind == "unknown" || *body.Kind == "error" || *body.Kind == "message") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
 		}
 	}
 	return
@@ -55481,8 +55483,8 @@ func validateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 		}
 	}
 	if body.Kind != nil {
-		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "error" || *body.Kind == "message") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"auth", "permission", "question", "error", "message"}))
+		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "silent" || *body.Kind == "unknown" || *body.Kind == "error" || *body.Kind == "message") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
 		}
 	}
 	return

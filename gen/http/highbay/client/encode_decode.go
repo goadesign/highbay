@@ -17883,9 +17883,10 @@ func unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(v *TeamSnapshotRespo
 // *WorkspaceChangeResponseBody.
 func unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange(v *WorkspaceChangeResponseBody) *highbay.WorkspaceChange {
 	res := &highbay.WorkspaceChange{
-		ChangeID: *v.ChangeID,
-		Summary:  *v.Summary,
-		State:    *v.State,
+		ChangeID:        *v.ChangeID,
+		Summary:         *v.Summary,
+		State:           *v.State,
+		RequestRevision: v.RequestRevision,
 	}
 	if v.Action != nil {
 		action := highbay.BriefAction(*v.Action)

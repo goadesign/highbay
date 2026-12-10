@@ -341,7 +341,7 @@ func assertTrustedSuiteJourney(t *testing.T, client *genmcphighbay.Client, user 
 		require.NotNil(t, read.UnverifiedApproval)
 		assert.Equal(t, want, read.UnverifiedApproval.Approval)
 		assert.Contains(t, read.UnverifiedApproval.Reason, "because the release binaries could not be read")
-		assert.Contains(t, read.UnverifiedApproval.Reason, "Check again in Verification evidence")
+		assert.Contains(t, read.UnverifiedApproval.Reason, "Check again in Evidence & runs")
 		assert.NotContains(t, read.UnverifiedApproval.Reason, "/")
 		response, err := client.ToolsCall(approvalCtx, &genmcphighbay.ToolsCallPayload{
 			Name: "approve_merge", Arguments: approveArgs,

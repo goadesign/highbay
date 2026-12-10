@@ -12,6 +12,7 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 	Attribute("state", String, "Current stage of the saved change.", func() {
 		Enum("brief_saved", "reading", "proposal")
 	})
+	Attribute("request_revision", String, "The proposed revision when state is proposal.")
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
 	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")
 	Required("change_id", "summary", "state")
@@ -69,7 +70,7 @@ var WorkspaceAgentRequest = Type("WorkspaceAgentRequest", func() {
 	Attribute("handle", String, "Chorus handle that identifies the agent.")
 	Attribute("service_key", String, "The agent's assigned service when a Builder is bound to a slice.")
 	Attribute("kind", String, "Reason the agent is waiting for the user.", func() {
-		Enum("auth", "permission", "question", "error", "message")
+		Enum("auth", "permission", "question", "silent", "unknown", "error", "message")
 	})
 	Attribute("summary", String, "A short description of what the agent is waiting for.")
 	Attribute("message_id", String, "Identifier of the exact unanswered Project channel message for a message request.")
