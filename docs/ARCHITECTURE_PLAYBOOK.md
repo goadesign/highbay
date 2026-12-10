@@ -174,7 +174,7 @@ evaluated design and its agreement inputs.
 
 | Owner | Source | What it owns |
 | --- | --- | --- |
-| The `highbay` command | `cmd/highbay` | Dependency checks, global MCP and skill registration, lazy stdio role binding, finding the project's private state folder, server startup and shutdown, authenticated CLI status, stored settings, `highbay gen` |
+| The `highbay` command | `cmd/highbay` | Dependency checks, global MCP and skill registration, coding agents' MCP connections, finding the project's private state folder, server startup and shutdown, authenticated CLI status, stored settings, `highbay gen` |
 | Release installation | `internal/selfupdate` | Stable release lookup, exact version verification, Homebrew dispatch, and the lock held through installation and restart |
 | The server | `internal/project` | The project's identity and port, credentials and browser sessions, the team record, the Skeptic's private folder and family choice, Chorus integration, launch preferences, owned terminals and observed role state |
 | Repository classification | `internal/repoclass` | Read-only, bounded, symlink-safe classification of existing folders (`new`, `not_go`, `scan_incomplete`, `go`, `goa_off_path`, `goa_golden_path`), enclosing Go module discovery, and readiness findings |
@@ -317,16 +317,19 @@ later on `PATH` when its tests run (see
 The dependency installer uses Homebrew for its formulae and verifies
 publisher checksums before installing standalone releases.
 
-The stdio server answers initialization, ping and catalogs from generated
-MCP definitions without creating state or starting a project server. The
-first tool call or resource read binds a role and authenticates the relay to
-the project's HTTP MCP endpoint. An Architect binding can start the server, hand
-over provider settings from its process environment and attach the current
-session. Provider hand-over and live Herdr adoption depend on the client
-forwarding the corresponding settings and terminal context to stdio; that
-forwarding has not been live-verified with real clients.
-Worker bindings require an existing server, matching role registration and
-credential; assignment validity is checked by the assignment operations.
+For an Architect, the stdio server answers discovery from generated MCP
+definitions without creating state. The first tool call or resource read
+attaches to the project's HTTP MCP endpoint or starts the server if needed.
+The binding hands over provider settings from the Architect process
+environment and attaches the current session. Provider hand-over and live
+Herdr adoption depend on the client forwarding the corresponding settings
+and terminal context to stdio. Live verification of that forwarding with
+real clients is pending.
+A worker first confirms the running project's identity and finds the
+credential for its registered role and folder. It relays all requests to
+that server, which negotiates the MCP protocol, filters its catalog by role,
+and handles calls. Worker discovery uses that server's catalog across
+Highbay builds. The assignment operations validate assignments.
 
 Role binding follows physical subtree containment: the innermost
 `.highbay-build` or `.highbay-build-1` to `.highbay-build-4` folder makes a
