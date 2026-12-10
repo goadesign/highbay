@@ -218,9 +218,10 @@ exists) inside the Design studio to review the same revision without losing
 your place. For example, a method exposed over HTTP and gRPC has a separate
 contract for each transport, and **Architecture** lets you zoom, search for a
 service, inspect details, or jump directly to **Source**. When a system spans
-multiple Stories, **All flows** and the generated `docs/design/flows.md`
-document group flows under their enclosing Story headings, and **Contracts**
-qualifies duplicate Area names with their Story.
+multiple Stories, **All flows** and the **Flows** page in **Design doc**
+(synthesized in the browser from the evaluated Stories when the repository has
+no authored `docs/design/flows.md` file) group flows under their enclosing Story
+headings, and **Contracts** qualifies duplicate Area names with their Story.
 
 Open **Walk the design** on a ready proposal to rehearse its flows. Choose a
 case to see the expected outcome, the steps that run together, and the steps

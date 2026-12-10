@@ -3205,6 +3205,113 @@ func EncodeSendTeamMessageError(encoder func(context.Context, http.ResponseWrite
 	}
 }
 
+// EncodeDismissTeamMessageResponse returns an encoder for responses returned
+// by the highbay dismiss_team_message endpoint.
+func EncodeDismissTeamMessageResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		w.WriteHeader(http.StatusNoContent)
+		return nil
+	}
+}
+
+// DecodeDismissTeamMessageRequest returns a decoder for requests sent to the
+// highbay dismiss_team_message endpoint.
+func DecodeDismissTeamMessageRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.TeamMessageRef, error) {
+	return func(r *http.Request) (*highbay.TeamMessageRef, error) {
+		var payload *highbay.TeamMessageRef
+		var (
+			body DismissTeamMessageRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateDismissTeamMessageRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+		payload = NewDismissTeamMessageTeamMessageRef(&body)
+
+		return payload, nil
+	}
+}
+
+// EncodeDismissTeamMessageError returns an encoder for errors returned by the
+// dismiss_team_message highbay endpoint.
+func EncodeDismissTeamMessageError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDismissTeamMessageConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDismissTeamMessageUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "team_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDismissTeamMessageTeamUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewDismissTeamMessageForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeStartTeamAgentsResponse returns an encoder for responses returned by
 // the highbay start_team_agents endpoint.
 func EncodeStartTeamAgentsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -13248,6 +13355,7 @@ func marshalHighbayTeamMessageToTeamMessageResponseBody(v *highbay.TeamMessage) 
 		Text:       v.Text,
 		ReplyTo:    v.ReplyTo,
 		SentAtMs:   v.SentAtMs,
+		Dismissed:  v.Dismissed,
 	}
 	if v.Mentions != nil {
 		res.Mentions = make([]*TeamMessageMentionResponseBody, len(v.Mentions))
@@ -13829,7 +13937,22 @@ func marshalHighbayWorkspaceAgentRequestToWorkspaceAgentRequestResponseBody(v *h
 		ServiceKey: v.ServiceKey,
 		Kind:       v.Kind,
 		Summary:    v.Summary,
-		MessageID:  v.MessageID,
+	}
+	if v.Message != nil {
+		res.Message = marshalHighbayTeamMessageRefToTeamMessageRefResponseBody(v.Message)
+	}
+
+	return res
+}
+
+// marshalHighbayTeamMessageRefToTeamMessageRefResponseBody builds a value of
+// type *TeamMessageRefResponseBody from a value of type
+// *highbay.TeamMessageRef.
+func marshalHighbayTeamMessageRefToTeamMessageRefResponseBody(v *highbay.TeamMessageRef) *TeamMessageRefResponseBody {
+	res := &TeamMessageRefResponseBody{
+		Channel:  v.Channel,
+		Seq:      v.Seq,
+		SentAtMs: v.SentAtMs,
 	}
 
 	return res

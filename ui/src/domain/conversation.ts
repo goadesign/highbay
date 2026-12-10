@@ -2,7 +2,7 @@
 // formats server-resolved role mentions into plain product role labels, and
 // identifies unanswered @You messages from agents.
 
-import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
+import type { TeamMessage, TeamMessageMention, TeamMessageRef, TeamRoleState } from "../types";
 import {
   formatSenderName, roleAttentionKind, type RoleAttentionMap, type ServerRoleAttentionKind,
 } from "./roles";
@@ -135,47 +135,30 @@ export function messageAddressesYou(message: TeamMessage): boolean {
   return /(?:^|[^a-zA-Z0-9_-])@you\b/i.test(message.text);
 }
 
-// UnansweredMessageContext pairs an agent reply or @You message with the user
-// message it directly replied to, when present in the loaded transcript.
-export interface UnansweredMessageContext {
-  readonly message: TeamMessage;
-  readonly quotedParent?: TeamMessage;
-  readonly needsAcknowledgement?: boolean;
+// teamMessageRefID returns the DOM/list identifier combining channel and sequence.
+export function teamMessageRefID(ref: TeamMessageRef): string {
+  return `${ref.channel}:${ref.seq}`;
 }
 
-// latestUnansweredMessageForYouWithContext returns the most recent agent
-// message that mentions @You, DMs the user, or directly replies (reply_to) to
-// a user message, provided no newer user message or dismissal has cleared it.
-export function latestUnansweredMessageForYouWithContext(
-  messages: readonly TeamMessage[],
-  dismissedID: string | null,
-): UnansweredMessageContext | undefined {
-  const byTargetSeq = new Map<string, TeamMessage>();
-  for (const item of messages) {
-    byTargetSeq.set(`${item.target}:${item.seq}`, item);
-  }
-  for (let index = messages.length - 1; index >= 0; index--) {
-    const item = messages[index];
-    if (item.sender_role === "you") return undefined;
-    if (item.sender_role === "service" || item.sender_role === "peer") continue;
-    const parent = item.reply_to === undefined ? undefined : byTargetSeq.get(`${item.target}:${item.reply_to}`);
-    const repliesToUser = parent?.sender_role === "you";
-    if (messageAddressesYou(item) || repliesToUser) {
-      if (item.id === dismissedID) return undefined;
-      return { message: item, quotedParent: repliesToUser ? parent : undefined };
-    }
-  }
-  return undefined;
+// teamMessageRefKey uniquely identifies one message incarnation including its
+// Chorus millisecond send timestamp.
+export function teamMessageRefKey(ref: TeamMessageRef): string {
+  return `${ref.channel}:${ref.seq}:${ref.sent_at_ms}`;
 }
 
-// latestUnansweredMessageForYou returns the most recent agent message to @You
-// or replying to a user message that has not yet been followed by a user reply
-// or dismissed.
-export function latestUnansweredMessageForYou(
-  messages: readonly TeamMessage[],
-  dismissedID: string | null,
-): TeamMessage | undefined {
-  return latestUnansweredMessageForYouWithContext(messages, dismissedID)?.message;
+// teamMessageRefMatches reports whether a loaded TeamMessage matches ref exactly.
+export function teamMessageRefMatches(
+  message: Pick<TeamMessage, "target" | "seq" | "sent_at_ms">,
+  ref: TeamMessageRef,
+): boolean {
+  return message.target === ref.channel && message.seq === ref.seq && message.sent_at_ms === ref.sent_at_ms;
+}
+
+// teamMessageToRef extracts the server-verified TeamMessageRef from a TeamMessage.
+export function teamMessageToRef(
+  message: Pick<TeamMessage, "target" | "seq" | "sent_at_ms">,
+): TeamMessageRef {
+  return { channel: message.target, seq: message.seq, sent_at_ms: message.sent_at_ms };
 }
 
 // MessageDeliveryPhase describes the truthful Chorus delivery and processing

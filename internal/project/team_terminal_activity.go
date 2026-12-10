@@ -79,13 +79,31 @@ func hasRecentRoleWork(now time.Time, step *roleActivity, progress *roleProgress
 }
 
 // activityLine converts a terminal string into one bounded line for the user's
-// workspace. It truncates after whole characters, matching Goa validation.
+// workspace, cutting cleanly on a word boundary before appending an ellipsis.
 func activityLine(text string) string {
+	return truncateWordSafe(text, observedActivityLimit)
+}
+
+// truncateWordSafe normalizes printable text to one line of at most limit runes.
+// When truncation is required, it cuts at the last word boundary in the final
+// two-thirds of the budget and appends "…" so prose never splits mid-word.
+func truncateWordSafe(text string, limit int) string {
 	line := strings.Join(strings.Fields(hc.PrintableText(text)), " ")
+	if limit <= 0 {
+		return ""
+	}
 	count := 0
+	cutIndex := -1
 	for index := range line {
-		if count == observedActivityLimit {
-			return strings.TrimSpace(line[:index])
+		if count == limit-1 {
+			cutIndex = index
+		}
+		if count == limit {
+			prefix := line[:cutIndex]
+			if lastSpace := strings.LastIndexByte(prefix, ' '); lastSpace > 0 && lastSpace >= len(prefix)/3 {
+				prefix = prefix[:lastSpace]
+			}
+			return strings.TrimRight(prefix, " ") + "…"
 		}
 		count++
 	}

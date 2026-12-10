@@ -3389,7 +3389,8 @@ paths:
                                         - single_agent_family
                                     max_parallel_builders: 3
                                     recent_messages:
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -3411,7 +3412,8 @@ paths:
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -3433,7 +3435,8 @@ paths:
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -4212,7 +4215,8 @@ paths:
                                         - single_agent_family
                                     max_parallel_builders: 3
                                     recent_messages:
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -4234,7 +4238,8 @@ paths:
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -4256,7 +4261,8 @@ paths:
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -15306,7 +15312,8 @@ paths:
                                         - single_agent_family
                                     max_parallel_builders: 3
                                     recent_messages:
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -15328,7 +15335,8 @@ paths:
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -15350,7 +15358,8 @@ paths:
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -42466,7 +42475,8 @@ paths:
                                     - single_agent_family
                                 max_parallel_builders: 3
                                 recent_messages:
-                                    - id: Maiores ut modi.
+                                    - dismissed: true
+                                      id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -42488,7 +42498,8 @@ paths:
                                       seq: 5256674202862748998
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
-                                    - id: Maiores ut modi.
+                                    - dismissed: true
+                                      id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -42510,7 +42521,8 @@ paths:
                                       seq: 5256674202862748998
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
-                                    - id: Maiores ut modi.
+                                    - dismissed: true
+                                      id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -42962,7 +42974,8 @@ paths:
                                 channel: Voluptatibus dolor.
                                 chorus_status: unavailable
                                 messages:
-                                    - id: Maiores ut modi.
+                                    - dismissed: true
+                                      id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -42984,7 +42997,8 @@ paths:
                                       seq: 5256674202862748998
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
-                                    - id: Maiores ut modi.
+                                    - dismissed: true
+                                      id: Maiores ut modi.
                                       mentions:
                                         - handle: hf7
                                           role: test_writer
@@ -43007,6 +43021,7 @@ paths:
                                       target: Rerum vel aspernatur corrupti.
                                       text: Occaecati ut quia laborum.
                                 pin:
+                                    dismissed: true
                                     id: Maiores ut modi.
                                     mentions:
                                         - handle: hf7
@@ -43093,6 +43108,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/TeamMessage'
                             example:
+                                dismissed: true
                                 id: Architecto odit et iure veritatis sequi.
                                 mentions:
                                     - handle: hf7
@@ -43169,6 +43185,79 @@ paths:
                                 timeout: false
                 "503":
                     description: 'team_unavailable: Chorus or herdr-core could not accept the message or start an addressed design agent.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: team_unavailable
+                                temporary: false
+                                timeout: false
+    /team/messages/dismiss:
+        post:
+            tags:
+                - highbay
+            summary: dismiss_team_message highbay
+            description: Silently dismiss one Project channel message from Needs you without posting to Chorus or waking any agent. Highbay verifies the message against the observed Chorus channel by channel, sequence number, and Chorus's millisecond send timestamp (sent_at_ms), rejecting channel recreations posted in any later millisecond with conflict. Only the user's browser session may call it.
+            operationId: highbay#dismiss_team_message
+            requestBody:
+                description: Request body for dismiss_team_message.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/TeamMessageRef'
+                        example:
+                            channel: '#e'
+                            sent_at_ms: 8169999617860786661
+                            seq: 5173324593037025971
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: forbidden
+                                temporary: false
+                                timeout: false
+                "409":
+                    description: 'conflict: The named sequence number does not exist yet in the observed Project channel, falls inside an unretained history gap, or belongs to a different message incarnation whose sent_at_ms differs.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: conflict
+                                temporary: false
+                                timeout: false
+                "422":
+                    description: 'unprocessable: The channel does not match this project''s primary Project channel.'
+                    content:
+                        application/vnd.goa.error:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                            example:
+                                fault: false
+                                id: 123abc
+                                message: parameter 'p' must be an integer
+                                name: unprocessable
+                                temporary: false
+                                timeout: false
+                "503":
+                    description: 'team_unavailable: Chorus has not yet been observed for this project or the dismissal preference could not be saved.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -47013,7 +47102,8 @@ paths:
                                         - single_agent_family
                                     max_parallel_builders: 3
                                     recent_messages:
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -47035,7 +47125,8 @@ paths:
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -47057,7 +47148,8 @@ paths:
                                           seq: 5256674202862748998
                                           target: Rerum vel aspernatur corrupti.
                                           text: Occaecati ut quia laborum.
-                                        - id: Maiores ut modi.
+                                        - dismissed: true
+                                          id: Maiores ut modi.
                                           mentions:
                                             - handle: hf7
                                               role: test_writer
@@ -87168,7 +87260,8 @@ components:
                         $ref: '#/components/schemas/TeamMessage'
                     description: 'Chronological messages across the project''s #channel and @you direct messages.'
                     example:
-                        - id: Maiores ut modi.
+                        - dismissed: true
+                          id: Maiores ut modi.
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -87190,7 +87283,8 @@ components:
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
-                        - id: Maiores ut modi.
+                        - dismissed: true
+                          id: Maiores ut modi.
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -87223,7 +87317,8 @@ components:
                 channel: Voluptatibus dolor.
                 chorus_status: unavailable
                 messages:
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -87245,7 +87340,8 @@ components:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -87268,6 +87364,7 @@ components:
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
                 pin:
+                    dismissed: true
                     id: Maiores ut modi.
                     mentions:
                         - handle: hf7
@@ -87299,6 +87396,10 @@ components:
         TeamMessage:
             type: object
             properties:
+                dismissed:
+                    type: boolean
+                    description: True when the project owner silently dismissed this message from Needs you without posting a reply.
+                    example: true
                 id:
                     type: string
                     description: 'Unique message key combining target and sequence (for example #ops-8f3a1c902b4e:12).'
@@ -87370,6 +87471,7 @@ components:
                     example: Occaecati ut quia laborum.
             description: One message in the project's Chorus channel or direct-message thread.
             example:
+                dismissed: true
                 id: Maiores ut modi.
                 mentions:
                     - handle: hf7
@@ -87401,6 +87503,7 @@ components:
                 - text
                 - mentions
                 - sent_at_ms
+                - dismissed
         TeamMessageAttachment:
             type: object
             properties:
@@ -87467,6 +87570,35 @@ components:
             required:
                 - handle
                 - role
+        TeamMessageRef:
+            type: object
+            properties:
+                channel:
+                    type: string
+                    description: Chorus target (#channel or @handle) carrying the message.
+                    example: '#e'
+                    pattern: ^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+                sent_at_ms:
+                    type: integer
+                    description: Unix timestamp in milliseconds recorded by Chorus when the message was posted.
+                    example: 8169999617860786661
+                    format: int64
+                    minimum: 0
+                seq:
+                    type: integer
+                    description: Monotonic sequence number of the message within channel.
+                    example: 5173324593037025971
+                    format: int64
+                    minimum: 1
+            description: Request body for dismiss_team_message.
+            example:
+                channel: '#e'
+                sent_at_ms: 8169999617860786661
+                seq: 5173324593037025971
+            required:
+                - channel
+                - seq
+                - sent_at_ms
         TeamRoleProgress:
             type: object
             properties:
@@ -87749,7 +87881,8 @@ components:
                         $ref: '#/components/schemas/TeamMessage'
                     description: Up to five newest messages in the project's primary Chorus channel, oldest first. Empty before any channel message.
                     example:
-                        - id: Maiores ut modi.
+                        - dismissed: true
+                          id: Maiores ut modi.
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -87771,7 +87904,8 @@ components:
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
-                        - id: Maiores ut modi.
+                        - dismissed: true
+                          id: Maiores ut modi.
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -87793,7 +87927,8 @@ components:
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
-                        - id: Maiores ut modi.
+                        - dismissed: true
+                          id: Maiores ut modi.
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -88022,7 +88157,8 @@ components:
                     - single_agent_family
                 max_parallel_builders: 3
                 recent_messages:
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -88044,7 +88180,8 @@ components:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -88066,7 +88203,8 @@ components:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -100526,10 +100664,8 @@ components:
                         - unknown
                         - error
                         - message
-                message_id:
-                    type: string
-                    description: Identifier of the exact unanswered Project channel message for a message request.
-                    example: Sequi nemo explicabo qui.
+                message:
+                    $ref: '#/components/schemas/TeamMessageRef'
                 role:
                     type: string
                     description: Registered project role that needs the user's attention.
@@ -100553,7 +100689,10 @@ components:
             example:
                 handle: Voluptatem placeat qui dignissimos quia ab impedit.
                 kind: question
-                message_id: Sequi nemo explicabo qui.
+                message:
+                    channel: '#O'
+                    sent_at_ms: 3377362810194745273
+                    seq: 7126676378279291751
                 role: test_writer
                 service_key: Expedita dolores fugit vero.
                 summary: Debitis eligendi ut dignissimos delectus.
@@ -101751,7 +101890,8 @@ components:
                         - single_agent_family
                     max_parallel_builders: 3
                     recent_messages:
-                        - id: Maiores ut modi.
+                        - dismissed: true
+                          id: Maiores ut modi.
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -101773,7 +101913,8 @@ components:
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
-                        - id: Maiores ut modi.
+                        - dismissed: true
+                          id: Maiores ut modi.
                           mentions:
                             - handle: hf7
                               role: test_writer
@@ -101795,7 +101936,8 @@ components:
                           seq: 5256674202862748998
                           target: Rerum vel aspernatur corrupti.
                           text: Occaecati ut quia laborum.
-                        - id: Maiores ut modi.
+                        - dismissed: true
+                          id: Maiores ut modi.
                           mentions:
                             - handle: hf7
                               role: test_writer

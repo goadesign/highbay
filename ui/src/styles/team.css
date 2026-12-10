@@ -73,6 +73,7 @@
 }
 
 .channel-line {
+  position: relative;
   display: grid;
   grid-template-columns: 24px minmax(0, 1fr);
   align-items: start;
@@ -141,6 +142,9 @@
 }
 
 .channel-reply-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-inline-start: auto;
 }
 
@@ -159,7 +163,7 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .channel-line:not(:hover):not(:focus-within) .channel-reply-action {
+  .channel-line:not(:hover):not(:focus-within):not([data-needs-you="true"]) .channel-reply-action {
     opacity: 0;
   }
 }
@@ -559,7 +563,27 @@
 }
 
 .channel-line[data-highlighted="true"] {
+  isolation: isolate;
   border-radius: var(--r-md);
-  background: var(--accent-soft);
   outline: 1px solid var(--accent-border);
+}
+
+.channel-line[data-highlighted="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-soft);
+  pointer-events: none;
+  animation: highbay-focus-wash var(--dur-wash) var(--ease-standard) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .channel-line[data-highlighted="true"] {
+    background: var(--accent-soft);
+  }
+  .channel-line[data-highlighted="true"]::after {
+    display: none;
+  }
 }

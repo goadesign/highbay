@@ -45,21 +45,22 @@ func TestViewsPageKeepsProposalOpenDuringRepair(t *testing.T) {
 	})
 	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision, "summary": card.Summary}, `
 const page = await openPage(origin, { link: input.link });
-const proposal = () => page.$('main a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]');
+const proposal = () => page.$('#highbay-needs-you-tray a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]');
 const count = () => page.$(".workspace-count");
 await until(() => count()?.textContent === "1", "the proposal was not counted");
-page.$('a[href="/views?view=needs-you"]').click();
+page.$('#highbay-needs-you-toggle').click();
 await until(() => count()?.textContent === "1" && proposal(), "the proposal was not listed for review");
 proposal().click();
 await until(() => page.text("main h1") === input.summary, "the proposal did not open for review");
 await control(origin, "act", { key: "file-defect" });
-await until(() => !page.$('a[href="/views?view=needs-you"]') && page.text("main").includes("Expired approval can trigger rollback"),
+await until(() => !page.$('#highbay-needs-you-toggle') && page.text("main").includes("Expired approval can trigger rollback"),
   "the issue did not show on the open proposal or still invited review");
 expect(page.win.location.search.includes("revision=" + input.revision), "the issue displaced the selected proposal");
 page.close();
 const quiet = await openPage(origin, { link: input.link + "-2", search: "?view=needs-you" });
-await until(() => quiet.text("main h1") === "Nothing needs you.", "the defect still counted as a request");
-expect(!quiet.$('.workspace-waiting a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
+await until(() => quiet.win.location.search === "" && quiet.text("#highbay-needs-you-tray").includes("All caught up"),
+  "legacy ?view=needs-you did not normalize to Project Home with an empty Needs you tray");
+expect(!quiet.$('#highbay-needs-you-tray a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
   "the proposal still appeared in Needs you");
 quiet.close();
 `)
@@ -155,9 +156,9 @@ func TestViewsPageKeepsTheQuestionOnItsProposal(t *testing.T) {
 	})
 	runPageScript(t, ps, map[string]any{"revision": first.RequestRevision}, `
 const page = await openPage(origin, { link: input.link });
-const request = await until(() => page.$('a[href="/views?view=needs-you"]'), "Needs you did not open");
+const request = await until(() => page.$('#highbay-needs-you-toggle'), "Needs you did not open");
 request.click();
-const question = await until(() => page.$('a[href*="decision="]'), "the question was not listed");
+const question = await until(() => page.$('#highbay-needs-you-tray a[href*="decision="]'), "the question was not listed");
 expect(question.href.includes("revision=" + input.revision), "the question link omitted the displayed proposal revision");
 question.click();
 await until(() => page.text(".ui-question-card h2") === "How are large refunds handled?", "the named question did not open");
@@ -536,18 +537,23 @@ func TestViewsPageReportsUnreadableWorkspace(t *testing.T) {
 const page = await openPage(origin, { link: input.link });
 const count = () => page.text(".workspace-count");
 await until(() => count() === "2", "the bar did not show both proposals");
-page.$('a[href="/views?view=needs-you"]').click();
-await until(() => page.text("main h1") === "Two things need you.", "the displayed requests disagreed with the bar");
+page.$('#highbay-needs-you-toggle').click();
+await until(() => page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 2,
+  "the displayed requests disagreed with the bar");
 await control(origin, "act", { key: "damage-card" });
-await until(() => count() === "?" && page.text("main h1") === "One thing needs you.", "the warning replaced readable requests");
-expect(page.text("main").includes("Cap refunds") && page.text("main").includes("Could not read this change"), "the workspace omitted a readable proposal or the warning");
-page.$('a[href="/views?change=' + input.unreadable + '"]').click();
+await until(() => count() === "?" && page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 1,
+  "the warning replaced readable requests");
+expect(page.text("#highbay-needs-you-tray").includes("Cap refunds") &&
+  page.text("#highbay-needs-you-tray").includes("One change could not be read right now."),
+  "the workspace omitted a readable proposal or the warning");
+page.$('#highbay-needs-you-tray a[href="/views?change=' + input.unreadable + '"]').click();
 await until(() => page.text("main h1").includes("could not be read"), "the damaged change did not open a recovery view");
 expect(page.$$("main button").some((button) => button.textContent === "Ask Architect to repair"), "no route to the Architect");
 await control(origin, "act", { key: "repair-card" });
 await until(() => count() === "2" && page.text("main h1") === "Record credits", "repair did not restore the selected change and both requests");
-page.$('a[href="/views?view=needs-you"]').click();
-await until(() => page.$('a[href="/views?change=' + input.readable + '&revision=' + input.revision + '"]') && page.text("main h1") === "Two things need you.",
+page.$('#highbay-needs-you-toggle').click();
+await until(() => page.$('#highbay-needs-you-tray a[href="/views?change=' + input.readable + '&revision=' + input.revision + '"]') &&
+  page.$$("#highbay-needs-you-tray .needs-you-tray-list li").length === 2,
   "the workspace lost the other change after repair");
 page.close();
 `)
@@ -892,19 +898,23 @@ page.close();
 //  1. LiveTeamCard orders messages newest-first, formats inline **bold** without
 //     raw asterisks, and expands multi-line Markdown in place;
 //  2. An unanswered @You message renders the top-of-stage AgentMessageCallout
-//     and sets data-attention on Agents;
+//
+// TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest proves:
+//  1. Unanswered @You agent messages surface in the anchored Needs you tray
+//     without injecting an in-flow banner or LiveTeamCard above Proposal reading;
+//  2. Clicking Reply inside the tray opens Project channel with reply_to pre-bound,
+//     while clicking Dismiss sends POST /team/messages/dismiss silently with zero
+//     POST /team/messages calls;
 //  3. Clicking a Proposal flow's edit pen opens an inline .row-request box
 //     beneath that flow lane (submitting on Cmd/Ctrl+Enter) rather than a modal;
 //  4. Opening Project channel on a fresh composer sends manual @Skeptic with
-//     to:"team", replying to a departed Builder's channel post sends to:"team"
-//     plus reply_to without an invalid service-less builder target, and clicking
-//     Reply on the @You callout sends to:"team" plus reply_to with @mention
-//     autocomplete and Cmd/Ctrl+Enter submission.
+//     to:"team", and replying to a departed Builder's channel post sends
+//     to:"team" plus reply_to with @mention autocomplete.
 func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T) {
 	t.Parallel()
 	messages := []*genhighbay.TeamMessage{
 		{
-			ID:         "msg-0",
+			ID:         fixtureTeamChannel + ":1",
 			Seq:        1,
 			Sender:     "builder-departed",
 			SenderRole: "builder",
@@ -914,7 +924,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			SentAtMs:   1_700_000_000_000,
 		},
 		{
-			ID:         "msg-1",
+			ID:         fixtureTeamChannel + ":2",
 			Seq:        2,
 			Sender:     "guide-1",
 			SenderRole: "guide",
@@ -924,7 +934,7 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			SentAtMs:   1_700_000_001_000,
 		},
 		{
-			ID:         "msg-2",
+			ID:         fixtureTeamChannel + ":3",
 			Seq:        3,
 			Sender:     "skeptic-1",
 			SenderRole: "skeptic",
@@ -948,11 +958,15 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			},
 		},
 		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
-			Role:      "skeptic",
-			Handle:    "skeptic-1",
-			Kind:      "message",
-			Summary:   "should Sev-1 canary rollbacks require responder sign-off?",
-			MessageID: new("msg-2"),
+			Role:    "skeptic",
+			Handle:  "skeptic-1",
+			Kind:    "message",
+			Summary: "should Sev-1 canary rollbacks require responder sign-off?",
+			Message: &genhighbay.TeamMessageRef{
+				Channel:  fixtureTeamChannel,
+				Seq:      3,
+				SentAtMs: 1_700_000_002_000,
+			},
 		}},
 		conversation: genhighbay.TeamConversation{
 			ChorusStatus: "connected",
@@ -977,37 +991,34 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 		"change":    card.ChangeID,
 		"revision":  card.RequestRevision,
 		"flowTitle": flowTitle,
+		"channel":   fixtureTeamChannel,
 	}, `
 const page = await openPage(origin, {
   link: input.link,
   search: "?change=" + input.change + "&revision=" + input.revision,
 });
-const callout = await until(() => page.$(".agent-you-callout"), "the @You stage callout did not appear");
-expect(callout.textContent.includes("Skeptic") && callout.textContent.includes("asked you a question") &&
-  callout.textContent.includes("Option A: always require on-call approval."),
-  "the @You callout did not render the Skeptic's full Markdown question");
-expect(!callout.querySelector(".agent-you-body")?.textContent.includes("@You"),
-  "the @You callout leaked a leading @You prefix in its prose");
-expect(!page.$$(".agent-you-callout button").some((btn) => btn.textContent.trim() === "Reply" || btn.textContent.trim() === "Got it"),
-  "direct-question callout with inline reply must not show redundant Reply or ambiguous Got it buttons");
+const needsBtn = await until(() => page.$("#highbay-needs-you-toggle"), "Needs you toggle did not appear");
+expect(page.$(".agent-you-callout") === null && page.$(".live-team-card") === null,
+  "Proposal surface must not inject in-flow AgentMessageCallout or duplicate LiveTeamCard");
 expect(page.$("#highbay-agents-toggle")?.dataset.attention === "true",
   "the Agents bar button did not show its attention indicator");
 
-// LiveTeamCard keeps the other messages newest-first and formats **bold**.
-const lines = page.$$(".live-team-line");
-expect(lines.length === 2 && !page.text(".live-team-card").includes("Sev-1 canary"),
-  "the activity card duplicated the question in the stage banner");
-expect(lines[0].textContent.includes("Architect") && lines[1].textContent.includes("Builder"),
-  "LiveTeamCard was not ordered newest-first");
-expect(!lines[0].textContent.includes("**") && !lines[1].textContent.includes("**") &&
-  lines[0].querySelector("strong")?.textContent !== undefined,
-  "LiveTeamCard leaked raw Markdown ** asterisks");
-const expand = lines[0].querySelector(".live-team-toggle");
-expect(expand !== null && expand.getAttribute("aria-expanded") === "false", "multi-line row had no expand toggle");
-expand.click();
-await until(() => lines[0].querySelector(".live-team-expanded") &&
-  lines[0].textContent.includes("The responder sees the approval step."),
-  "expanding LiveTeamCard row did not reveal full Markdown");
+// Open anchored Needs you tray directly over the active Proposal.
+needsBtn.click();
+const tray = await until(() => page.$("#highbay-needs-you-tray"), "anchored Needs you tray did not open");
+expect(page.text("main h1").length > 0, "opening Needs you tray wiped out the active Proposal");
+expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("should Sev-1 canary"),
+  "Needs you tray did not display the Skeptic's question");
+expect(!tray.textContent.includes("@You") && !tray.textContent.includes("Got it"),
+  "Needs you tray leaked @You or ambiguous Got it copy");
+const expandBtn = Array.from(tray.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Show full message");
+expect(expandBtn !== undefined, "multi-line Skeptic question had no inline expand toggle in Needs you tray");
+expandBtn.click();
+await until(() => tray.textContent.includes("Option A: always require on-call approval."),
+  "expanding tray item did not reveal full Markdown");
+// Close tray via Escape/close button so Proposal interactions proceed unobstructed.
+tray.querySelector('button[aria-label="Close Needs you"]').click();
+await until(() => page.$("#highbay-needs-you-tray") === null, "Needs you tray did not close");
 
 const request = await until(() => page.$$("main button").find((button) => button.textContent.trim() === "Read your request"),
   "the Proposal did not offer its submitted request");
@@ -1048,7 +1059,7 @@ await until(() => composer.value === "", "fresh composer did not clear after sen
 
 // 2. Replying to a departed Builder's retained channel post sends to:"team" + reply_to:1
 //    and @mention autocomplete inserts @Architect cleanly.
-const departedReply = await until(() => page.$('#channel-message-msg-0 button[aria-label="Reply to Builder"]'),
+const departedReply = await until(() => page.$('[id="channel-message-' + input.channel + ':1"] button[aria-label="Reply to Builder"]'),
   "departed Builder channel message did not expose Reply");
 departedReply.click();
 await until(() => page.text(".channel-reply-draft").includes("Replying to Builder"),
@@ -1071,17 +1082,40 @@ expect(departedReq.body.to === "team" && departedReq.body.reply_to === 1 && depa
   "channel reply to departed Builder must send to:team + reply_to without service_key");
 await until(() => composer.value === "", "composer did not clear after departed Builder reply");
 
-// 3. Close dock, then answer the @You callout directly via its inline reply input
-//    (sending to:"team" + reply_to:3 without opening the dock).
+// 3. Close dock, open Needs you tray, click Reply to pre-bind reply_to=3, then submit;
+//    and verify silent Dismiss via the server-owned endpoint posts zero messages.
 page.$("#highbay-agents-toggle").click();
-const inlineReply = await until(() => page.$(".agent-you-callout textarea"),
-  "@You callout inline reply did not reappear after closing Agents dock");
-page.type(inlineReply, "Always require responder approval.");
-inlineReply.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
-const replyReq = await until(() => page.sent("POST", "/team/messages")[3], "Enter did not submit the @You inline reply");
+await until(() => page.$(".workspace-channel textarea") === null, "Agents dock did not close");
+page.$("#highbay-needs-you-toggle").click();
+const trayForReply = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not reopen");
+const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Reply");
+expect(replyBtn !== undefined, "Needs you tray message item had no Reply button");
+replyBtn.click();
+const replyComposer = await until(() => page.$(".workspace-channel textarea"),
+  "clicking Reply in Needs you tray did not open Project channel");
+await until(() => page.text(".channel-reply-draft").includes("Replying to Skeptic"),
+  "clicking Reply in Needs you tray did not pre-bind reply_to=3");
+page.type(replyComposer, "Always require responder approval.");
+replyComposer.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "Enter", metaKey: true, bubbles: true }));
+const replyReq = await until(() => page.sent("POST", "/team/messages")[3], "Cmd+Enter did not submit the Skeptic reply");
 expect(replyReq.body.to === "team" && replyReq.body.reply_to === 3 &&
   replyReq.body.text === "Always require responder approval.",
-  "@You inline reply did not preserve to:team and reply_to=3");
+  "tray Reply did not preserve to:team and reply_to=3");
+
+// 4. Silent Dismiss inside Needs you tray calls POST /team/messages/dismiss without posting to Chorus.
+const messagesBeforeDismiss = page.sent("POST", "/team/messages").length;
+page.$("#highbay-needs-you-toggle").click();
+const trayForDismiss = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not open for dismiss");
+const dismissBtn = trayForDismiss.querySelector('button[aria-label="Dismiss from Needs you"]');
+expect(dismissBtn !== null, "Needs you tray message item had no Dismiss button");
+dismissBtn.click();
+const dismissReq = await until(() => page.sent("POST", "/team/messages/dismiss")[0],
+  "clicking Dismiss did not call POST /team/messages/dismiss");
+expect(dismissReq.body.channel === input.channel && dismissReq.body.seq === 3 &&
+  dismissReq.body.sent_at_ms === 1700000002000,
+  "POST /team/messages/dismiss did not send exact TeamMessageRef");
+expect(page.sent("POST", "/team/messages").length === messagesBeforeDismiss,
+  "silent Dismiss must never post a message to Chorus");
 page.close();
 `)
 }

@@ -257,6 +257,18 @@ type SendTeamMessageRequestBody struct {
 	Context *TeamMessageSubjectRequestBody `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
 }
 
+// DismissTeamMessageRequestBody is the type of the "highbay" service
+// "dismiss_team_message" endpoint HTTP request body.
+type DismissTeamMessageRequestBody struct {
+	// Chorus target (#channel or @handle) carrying the message.
+	Channel *string `form:"channel,omitempty" json:"channel,omitempty" xml:"channel,omitempty"`
+	// Monotonic sequence number of the message within channel.
+	Seq *int `form:"seq,omitempty" json:"seq,omitempty" xml:"seq,omitempty"`
+	// Unix timestamp in milliseconds recorded by Chorus when the message was
+	// posted.
+	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
+}
+
 // StartTeamAgentsRequestBody is the type of the "highbay" service
 // "start_team_agents" endpoint HTTP request body.
 type StartTeamAgentsRequestBody struct {
@@ -1698,6 +1710,9 @@ type SendTeamMessageResponseBody struct {
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
+	// True when the project owner silently dismissed this message from Needs you
+	// without posting a reply.
+	Dismissed bool `form:"dismissed" json:"dismissed" xml:"dismissed"`
 }
 
 // StartTeamAgentsResponseBody is the type of the "highbay" service
@@ -5773,6 +5788,80 @@ type SendTeamMessageUnprocessableResponseBody struct {
 // SendTeamMessageForbiddenResponseBody is the type of the "highbay" service
 // "send_team_message" endpoint HTTP response body for the "forbidden" error.
 type SendTeamMessageForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DismissTeamMessageConflictResponseBody is the type of the "highbay" service
+// "dismiss_team_message" endpoint HTTP response body for the "conflict" error.
+type DismissTeamMessageConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DismissTeamMessageUnprocessableResponseBody is the type of the "highbay"
+// service "dismiss_team_message" endpoint HTTP response body for the
+// "unprocessable" error.
+type DismissTeamMessageUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DismissTeamMessageTeamUnavailableResponseBody is the type of the "highbay"
+// service "dismiss_team_message" endpoint HTTP response body for the
+// "team_unavailable" error.
+type DismissTeamMessageTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// DismissTeamMessageForbiddenResponseBody is the type of the "highbay" service
+// "dismiss_team_message" endpoint HTTP response body for the "forbidden" error.
+type DismissTeamMessageForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name string `form:"name" json:"name" xml:"name"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -12359,6 +12448,9 @@ type TeamMessageResponseBody struct {
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
+	// True when the project owner silently dismissed this message from Needs you
+	// without posting a reply.
+	Dismissed bool `form:"dismissed" json:"dismissed" xml:"dismissed"`
 }
 
 // TeamMessageMentionResponseBody is used to define fields on response body
@@ -12606,9 +12698,20 @@ type WorkspaceAgentRequestResponseBody struct {
 	Kind string `form:"kind" json:"kind" xml:"kind"`
 	// A short description of what the agent is waiting for.
 	Summary string `form:"summary" json:"summary" xml:"summary"`
-	// Identifier of the exact unanswered Project channel message for a message
-	// request.
-	MessageID *string `form:"message_id,omitempty" json:"message_id,omitempty" xml:"message_id,omitempty"`
+	// Exact Project channel message identity (channel, sequence number, and
+	// millisecond send timestamp) for a message request.
+	Message *TeamMessageRefResponseBody `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// TeamMessageRefResponseBody is used to define fields on response body types.
+type TeamMessageRefResponseBody struct {
+	// Chorus target (#channel or @handle) carrying the message.
+	Channel string `form:"channel" json:"channel" xml:"channel"`
+	// Monotonic sequence number of the message within channel.
+	Seq int `form:"seq" json:"seq" xml:"seq"`
+	// Unix timestamp in milliseconds recorded by Chorus when the message was
+	// posted.
+	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
 }
 
 // WorkspaceVerdictResponseBody is used to define fields on response body types.
@@ -24224,6 +24327,7 @@ func NewSendTeamMessageResponseBody(res *highbay.TeamMessage) *SendTeamMessageRe
 		Text:       res.Text,
 		ReplyTo:    res.ReplyTo,
 		SentAtMs:   res.SentAtMs,
+		Dismissed:  res.Dismissed,
 	}
 	if res.Mentions != nil {
 		body.Mentions = make([]*TeamMessageMentionResponseBody, len(res.Mentions))
@@ -29690,6 +29794,65 @@ func NewSendTeamMessageForbiddenResponseBody(res *goa.ServiceError) *SendTeamMes
 	return body
 }
 
+// NewDismissTeamMessageConflictResponseBody builds the HTTP response body from
+// the result of the "dismiss_team_message" endpoint of the "highbay" service.
+func NewDismissTeamMessageConflictResponseBody(res *goa.ServiceError) *DismissTeamMessageConflictResponseBody {
+	body := &DismissTeamMessageConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDismissTeamMessageUnprocessableResponseBody builds the HTTP response body
+// from the result of the "dismiss_team_message" endpoint of the "highbay"
+// service.
+func NewDismissTeamMessageUnprocessableResponseBody(res *goa.ServiceError) *DismissTeamMessageUnprocessableResponseBody {
+	body := &DismissTeamMessageUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDismissTeamMessageTeamUnavailableResponseBody builds the HTTP response
+// body from the result of the "dismiss_team_message" endpoint of the "highbay"
+// service.
+func NewDismissTeamMessageTeamUnavailableResponseBody(res *goa.ServiceError) *DismissTeamMessageTeamUnavailableResponseBody {
+	body := &DismissTeamMessageTeamUnavailableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewDismissTeamMessageForbiddenResponseBody builds the HTTP response body
+// from the result of the "dismiss_team_message" endpoint of the "highbay"
+// service.
+func NewDismissTeamMessageForbiddenResponseBody(res *goa.ServiceError) *DismissTeamMessageForbiddenResponseBody {
+	body := &DismissTeamMessageForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewStartTeamAgentsTeamUnavailableResponseBody builds the HTTP response body
 // from the result of the "start_team_agents" endpoint of the "highbay" service.
 func NewStartTeamAgentsTeamUnavailableResponseBody(res *goa.ServiceError) *StartTeamAgentsTeamUnavailableResponseBody {
@@ -34384,6 +34547,18 @@ func NewSendTeamMessagePayload(body *SendTeamMessageRequestBody) *highbay.SendTe
 	return v
 }
 
+// NewDismissTeamMessageTeamMessageRef builds a highbay service
+// dismiss_team_message endpoint payload.
+func NewDismissTeamMessageTeamMessageRef(body *DismissTeamMessageRequestBody) *highbay.TeamMessageRef {
+	v := &highbay.TeamMessageRef{
+		Channel:  *body.Channel,
+		Seq:      *body.Seq,
+		SentAtMs: *body.SentAtMs,
+	}
+
+	return v
+}
+
 // NewStartTeamAgentsPayload builds a highbay service start_team_agents
 // endpoint payload.
 func NewStartTeamAgentsPayload(body *StartTeamAgentsRequestBody) *highbay.StartTeamAgentsPayload {
@@ -35721,6 +35896,34 @@ func ValidateSendTeamMessageRequestBody(body *SendTeamMessageRequestBody) (err e
 			}
 		}
 
+	}
+	return
+}
+
+// ValidateDismissTeamMessageRequestBody runs the validations defined on
+// DismissTeamMessageRequestBody
+func ValidateDismissTeamMessageRequestBody(body *DismissTeamMessageRequestBody) (err error) {
+	if body.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
+	}
+	if body.Seq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seq", "body"))
+	}
+	if body.SentAtMs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
+	}
+	if body.Channel != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", *body.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if body.Seq != nil {
+		if *body.Seq < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *body.Seq, 1, true))
+		}
+	}
+	if body.SentAtMs != nil {
+		if *body.SentAtMs < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", *body.SentAtMs, 0, true))
+		}
 	}
 	return
 }

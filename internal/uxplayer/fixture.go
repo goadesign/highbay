@@ -151,7 +151,11 @@ var _ = API("library", func() { Title("Community library") })
 	var index strings.Builder
 	index.WriteString("# Library design\n\n")
 	for _, service := range services {
-		files["services/"+service+"/design/design.go"] = serviceSource(service, false)
+		if scenario == "design-failed-eval" {
+			files["services/"+service+"/design/design.go"] = brokenServiceSource(service)
+		} else {
+			files["services/"+service+"/design/design.go"] = serviceSource(service, false)
+		}
 		files["docs/design/"+service+".md"] = fmt.Sprintf("# %s\n\n@service:%s helps members discover the current state.\n", service, service)
 		fmt.Fprintf(&index, "- [%s](%s.md)\n", service, service)
 	}
@@ -426,12 +430,33 @@ func commit(ctx context.Context, dir, summary string, files ...string) error {
 	return err
 }
 
+// brokenServiceSource writes a Golden Path Goa service declaration with an
+// undefined result type so repoclass recognizes the design tree while design
+// evaluation fails cleanly with a real Go compiler diagnostic.
+func brokenServiceSource(service string) string {
+	return fmt.Sprintf(`package design
+import . "goa.design/goa/v3/dsl"
+var Definition = Service(%q, func() {
+	Description("The library's %s service.")
+	Method("status", func() {
+		Description("Read the current state for the member.")
+		Result(MissingStatusType)
+		HTTP(func() { GET("/%s/status"); Response(StatusOK) })
+	})
+})
+`, service, service, service)
+}
+
 // libraryServices keeps the two-service journey on the one-Builder product
 // path. The repair fixture uses three services so two ownership cases can
 // run side by side through the product's parallel Builder path.
 func libraryServices(scenario string) []string {
-	if scenario == "build-turn-pause" {
+	switch scenario {
+	case "build-turn-pause":
 		return fixtureServices[:2]
+	case "design-failed-eval":
+		return fixtureServices[:1]
+	default:
+		return fixtureServices
 	}
-	return fixtureServices
 }

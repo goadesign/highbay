@@ -2,6 +2,7 @@
 // without leaving the originating verdict context.
 import React from "react";
 import type { VerdictAddress, WorkspaceAddress } from "../../domain/journey";
+import { verificationScenarioBadgeVariant } from "../../domain/roles";
 import type { BuildVerificationList, VerificationReviewResult } from "../../types";
 import { Badge, Button, Icon, Ledger, LedgerRow, Select, WorkspaceLink } from "../../ui";
 import {
@@ -140,7 +141,7 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
                 {preview ? null : (
                   <span className="evidence-case-meta">
                     <code className="evidence-case-id">{scenario.id}</code>
-                    <Badge variant={scenario.outcome === "passed" ? "success" : scenario.outcome === "failed" ? "destructive" : "outline"}>
+                    <Badge variant={verificationScenarioBadgeVariant(scenario.outcome)}>
                       {scenarioOutcome(scenario)}
                     </Badge>
                   </span>
@@ -180,7 +181,7 @@ export function VerificationGroups({ result, onNavigate, preview = false }: {
                   {preview ? null : (
                     <span className="evidence-case-meta">
                       {detail === undefined ? null : <code className="evidence-case-id">{scenario.id}</code>}
-                      <Badge variant={scenario.outcome === "passed" ? "success" : scenario.outcome === "failed" ? "destructive" : "outline"}>
+                      <Badge variant={verificationScenarioBadgeVariant(scenario.outcome)}>
                         {scenarioOutcome(scenario)}
                       </Badge>
                     </span>

@@ -5,6 +5,7 @@
 @import "./primitives.css" layer(primitives);
 @import "./controls.css" layer(primitives);
 @import "./frame.css" layer(frame);
+@import "./attention.css" layer(frame);
 @import "./review.css" layer(review);
 @import "./diagram.css" layer(review);
 @import "./overview.css" layer(layouts);

@@ -80,6 +80,13 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 
 	check("describe", "The Architect needs your attention.", nil)
 	guide.State, guide.Attention = "waiting", "none"
+	team.channelRequests = []*genhighbay.WorkspaceAgentRequest{{
+		Role: "guide", Handle: guide.Handle, Kind: "message",
+		Summary: "Should reminders include the due date?",
+		Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 1, SentAtMs: 1700000001000},
+	}}
+	check("describe", "The Architect needs your attention.", nil)
+	team.channelRequests = nil
 	confirmed := saveCard(t, cp, nil)
 	check("build", "Start a build for the current agreement.", confirmed)
 	pending := saveStatusProposal(t, cp, owner, "chg-next")
@@ -118,7 +125,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		}},
 	}))
 	check("agree", "Review and confirm the change.", pending)
-	assert.Len(t, team.calls, 8)
+	assert.Len(t, team.calls, 9)
 	for _, call := range team.calls {
 		assert.Equal(t, "read", call)
 	}

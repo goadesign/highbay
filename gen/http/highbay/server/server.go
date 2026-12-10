@@ -51,6 +51,7 @@ type Server struct {
 	GetTeam                     http.Handler
 	GetTeamConversation         http.Handler
 	SendTeamMessage             http.Handler
+	DismissTeamMessage          http.Handler
 	StartTeamAgents             http.Handler
 	StartTeamRole               http.Handler
 	SetParallelBuilderLimit     http.Handler
@@ -196,6 +197,7 @@ func New(
 			{"GetTeam", "GET", "/team"},
 			{"GetTeamConversation", "GET", "/team/conversation"},
 			{"SendTeamMessage", "POST", "/team/messages"},
+			{"DismissTeamMessage", "POST", "/team/messages/dismiss"},
 			{"StartTeamAgents", "POST", "/team/agents"},
 			{"StartTeamRole", "POST", "/team/roles/{role}/start"},
 			{"SetParallelBuilderLimit", "PUT", "/team/parallel-builders"},
@@ -308,6 +310,7 @@ func New(
 		GetTeam:                     NewGetTeamHandler(e.GetTeam, mux, decoder, encoder, errhandler, formatter),
 		GetTeamConversation:         NewGetTeamConversationHandler(e.GetTeamConversation, mux, decoder, encoder, errhandler, formatter),
 		SendTeamMessage:             NewSendTeamMessageHandler(e.SendTeamMessage, mux, decoder, encoder, errhandler, formatter),
+		DismissTeamMessage:          NewDismissTeamMessageHandler(e.DismissTeamMessage, mux, decoder, encoder, errhandler, formatter),
 		StartTeamAgents:             NewStartTeamAgentsHandler(e.StartTeamAgents, mux, decoder, encoder, errhandler, formatter),
 		StartTeamRole:               NewStartTeamRoleHandler(e.StartTeamRole, mux, decoder, encoder, errhandler, formatter),
 		SetParallelBuilderLimit:     NewSetParallelBuilderLimitHandler(e.SetParallelBuilderLimit, mux, decoder, encoder, errhandler, formatter),
@@ -427,6 +430,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetTeam = m(s.GetTeam)
 	s.GetTeamConversation = m(s.GetTeamConversation)
 	s.SendTeamMessage = m(s.SendTeamMessage)
+	s.DismissTeamMessage = m(s.DismissTeamMessage)
 	s.StartTeamAgents = m(s.StartTeamAgents)
 	s.StartTeamRole = m(s.StartTeamRole)
 	s.SetParallelBuilderLimit = m(s.SetParallelBuilderLimit)
@@ -545,6 +549,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetTeamHandler(mux, h.GetTeam)
 	MountGetTeamConversationHandler(mux, h.GetTeamConversation)
 	MountSendTeamMessageHandler(mux, h.SendTeamMessage)
+	MountDismissTeamMessageHandler(mux, h.DismissTeamMessage)
 	MountStartTeamAgentsHandler(mux, h.StartTeamAgents)
 	MountStartTeamRoleHandler(mux, h.StartTeamRole)
 	MountSetParallelBuilderLimitHandler(mux, h.SetParallelBuilderLimit)
@@ -2227,6 +2232,59 @@ func NewSendTeamMessageHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "send_team_message")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountDismissTeamMessageHandler configures the mux to serve the "highbay"
+// service "dismiss_team_message" endpoint.
+func MountDismissTeamMessageHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/team/messages/dismiss", f)
+}
+
+// NewDismissTeamMessageHandler creates a HTTP handler which loads the HTTP
+// request and calls the "highbay" service "dismiss_team_message" endpoint.
+func NewDismissTeamMessageHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeDismissTeamMessageRequest(mux, decoder)
+		encodeResponse = EncodeDismissTeamMessageResponse(encoder)
+		encodeError    = EncodeDismissTeamMessageError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "dismiss_team_message")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "highbay")
 		payload, err := decodeRequest(r)
 		if err != nil {

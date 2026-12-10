@@ -506,6 +506,7 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 		Mentions:   resolveMessageMentions(message.Text, record, roles),
 		ReplyTo:    message.ReplyTo,
 		SentAtMs:   message.SentAtMs,
+		Dismissed:  messageDismissed(record, target, message),
 	}
 }
 

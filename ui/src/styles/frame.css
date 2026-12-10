@@ -71,7 +71,6 @@
   color: var(--faint);
 }
 
-.workspace-location,
 .workspace-subject {
   flex: 0 1 auto;
   min-inline-size: 0;
@@ -79,10 +78,6 @@
   font-size: 14px;
   font-weight: 600;
   color: var(--text);
-}
-
-.workspace-location {
-  white-space: nowrap;
 }
 
 .workspace-agreed {
@@ -473,27 +468,6 @@ button.workspace-link:disabled {
   outline-offset: 2px;
 }
 
-.workspace-count {
-  min-inline-size: 20px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: var(--r-pill);
-  color: var(--accent-text);
-  background: var(--accent);
-  text-align: center;
-  font: 600 11.5px/18px var(--font);
-  font-variant-numeric: tabular-nums;
-}
-.workspace-link[data-attention="true"] .workspace-count {
-  background: color-mix(in srgb, var(--warning) 20%, var(--surface));
-  color: var(--warning);
-}
-
-.workspace-count[data-dimmed="true"] {
-  color: var(--muted);
-  background: var(--surface-3);
-}
-
 .workspace-help {
   flex: none;
   inline-size: 28px;
@@ -719,10 +693,10 @@ button.workspace-link:disabled {
   .workspace-bar { padding-inline: 8px; gap: 4px; }
   .workspace-where { flex: 1 1 auto; gap: 5px; font-size: 13px; }
   .workspace-where > a { flex: 0 1 auto; min-inline-size: 0; gap: 5px; padding: 0 4px; max-inline-size: 44vw; }
-  .workspace-where:has(.workspace-subject, .workspace-location) > a { flex: 0 0 auto; padding: 0 2px; gap: 3px; }
-  .workspace-where:has(.workspace-subject, .workspace-location) .workspace-back { display: inline-flex; }
-  .workspace-where:has(.workspace-subject, .workspace-location) :is(.workspace-project-name, .workspace-separator[data-location="true"]) { display: none; }
-  .workspace-subject, .workspace-location { flex: 1 1 auto; min-inline-size: 0; font-size: 13px; max-inline-size: none; }
+  .workspace-where:has(.workspace-subject) > a { flex: 0 0 auto; padding: 0 2px; gap: 3px; }
+  .workspace-where:has(.workspace-subject) .workspace-back { display: inline-flex; }
+  .workspace-where:has(.workspace-subject) :is(.workspace-project-name, .workspace-separator[data-location="true"]) { display: none; }
+  .workspace-subject { flex: 1 1 auto; min-inline-size: 0; font-size: 13px; max-inline-size: none; }
   .workspace-nav { gap: 3px; }
   .workspace-nav :is(.workspace-link, .ui-link-button:where([data-variant="navigation"])) { padding: 0 6px; font-size: 12.5px; }
   .workspace-crew { padding: 0 7px; font-size: 12.5px; gap: 5px; }

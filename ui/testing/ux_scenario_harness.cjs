@@ -18,6 +18,9 @@ const POLL_MS = 40;
 const DEFAULT_VIEWPORTS = [
   { name: "desktop", width: 1440, height: 900, mobile: false },
   { name: "phone", width: 390, height: 844, mobile: true },
+  { name: "wide", width: 1920, height: 1080, mobile: false },
+  { name: "laptop", width: 1280, height: 820, mobile: false },
+  { name: "phone-se", width: 390, height: 667, mobile: true },
 ];
 
 const DEFAULT_THEMES = ["light", "dark"];
@@ -163,6 +166,7 @@ async function openTab(dt) {
     console: [],
     exceptions: [],
     lastWaitSince: "",
+    sentMessageRequests: 0,
     allCSPViolations: [],
     seenCSPKeys: new Set(),
   };
@@ -178,6 +182,11 @@ async function openTab(dt) {
           if (since) {
             tab.lastWaitSince = since;
           }
+        } else if (
+          u.pathname === "/team/messages" &&
+          String(message.params.request.method || "").toUpperCase() === "POST"
+        ) {
+          tab.sentMessageRequests++;
         }
       } catch {
         // Non-HTTP URL.
@@ -390,7 +399,7 @@ async function collectMetrics(tab) {
       // and disappeared-anchor layout jumps across live updates.
       const anchorSelectors = [
         { key: "project_name", selector: ".workspace-where > a" },
-        { key: "needs_you", selector: ".workspace-nav a[href*='needs-you']" },
+        { key: "needs_you", selector: "#highbay-needs-you-toggle" },
         { key: "agents_toggle", selector: "#highbay-agents-toggle" },
         { key: "stage_stepper", selector: ".workspace-journey, [aria-label='Change stages'], [aria-label='Stages']" },
         { key: "stage_heading", selector: "main h1, .stage-lead h1, .workspace-stage h1" },
@@ -517,7 +526,10 @@ async function collectMetrics(tab) {
         while (parent && parent !== document.body) {
           const st = getComputedStyle(parent);
           const clipsX = st.overflowX === "hidden" || st.overflowX === "clip" || st.overflowX === "auto" || st.overflowX === "scroll";
-          const clipsY = st.overflowY === "hidden" || st.overflowY === "clip" || st.overflowY === "auto" || st.overflowY === "scroll";
+          // Vertical scroll containers (overflow-y: auto|scroll) naturally hold
+          // below-the-fold page inputs (for example above an open bottom dock on
+          // a 390x667 phone); only non-scrollable overflow-y clipping is unreachable.
+          const clipsY = st.overflowY === "hidden" || st.overflowY === "clip";
           if (clipsX || clipsY) {
             const pr = parent.getBoundingClientRect();
             const topClip = clipsY && r.top < pr.top - 1;
@@ -793,14 +805,15 @@ async function openProjectChannel(tab) {
 }
 
 // measureAndCaptureViewports measures every configured viewport in themes[0]
-// (light) and captures PNG screenshots across every viewport and theme when
-// captureDir is set, then restores viewports[0] / themes[0].
+// (light) and, when captureDir is set, captures PNG screenshots across every
+// configured viewport and theme, then restores viewports[0] / themes[0].
 async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix, viewports, themes) {
   const viewportMetrics = {};
   const captures = [];
+  const activeThemes = captureDir ? themes : [themes[0]];
   for (const vp of viewports) {
-    for (let tIdx = 0; tIdx < themes.length; tIdx++) {
-      const theme = themes[tIdx];
+    for (let tIdx = 0; tIdx < activeThemes.length; tIdx++) {
+      const theme = activeThemes[tIdx];
       await setViewportAndTheme(tab, vp, theme);
       if (tIdx === 0) {
         viewportMetrics[vp.name] = await collectMetrics(tab);
@@ -816,90 +829,469 @@ async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix,
   return { viewportMetrics, captures };
 }
 
-// exerciseIdentityReply opens Needs you, clicks the Architect's waiting message
-// row to open Project channel, clicks Reply on the Architect's message, and
-// sends an answer through the real composer.
-async function exerciseIdentityReply(tab, question, answer) {
-  const opened = await evaluate(
+// closeAgentsDock closes the bottom Agents dock cleanly if open so subsequent
+// transitions measure an unobstructed stage.
+async function closeAgentsDock(tab) {
+  const isOpen = await evaluate(
     tab,
     `(() => {
-      const clickByText = (re) => {
-        const el = Array.from(document.querySelectorAll("a, button")).find((n) => re.test((n.textContent || "").trim()));
-        if (el) { el.click(); return true; }
-        return false;
-      };
-      if (clickByText(/^needs you/i)) return "needs_you";
-      if (clickByText(/^reply$/i)) return "inline_reply";
-      if (clickByText(/^agents/i)) return "agents";
-      return "";
+      const dock = document.querySelector(".ui-dock");
+      if (!dock) return false;
+      const r = dock.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
     })()`
   );
-  if (!opened) {
-    throw new Error("identity-wake-spoof: could not find Needs you or Reply control");
+  if (!isOpen) return;
+  const closedClicked = await evaluate(
+    tab,
+    `(() => {
+      const close =
+        document.querySelector("#highbay-dock-close") ||
+        Array.from(document.querySelectorAll(".ui-dock button[aria-label], .ui-dock button")).find((el) =>
+          /close|hide/i.test((el.getAttribute("aria-label") || el.textContent || "").trim())
+        );
+      if (!close) return false;
+      close.click();
+      return true;
+    })()`
+  );
+  if (!closedClicked) {
+    throw new Error("could not find Close button on .ui-dock");
   }
-  if (opened === "needs_you") {
-    const waiting = await until(tab, "document.querySelector('.workspace-waiting button, .workspace-waiting a') !== null", 5000);
-    if (waiting.timed_out) {
-      throw new Error("identity-wake-spoof: Needs you view showed no waiting row");
+  const dockClosed = await until(
+    tab,
+    `(() => {
+      const dock = document.querySelector(".ui-dock");
+      if (!dock) return true;
+      const r = dock.getBoundingClientRect();
+      return r.width === 0 || r.height === 0;
+    })()`,
+    5000
+  );
+  if (dockClosed.timed_out) {
+    throw new Error("failed to close .ui-dock");
+  }
+  await waitForPaint(tab);
+}
+
+// pauseArrivalToast moves the pointer over the toast header (non-interactive
+// area) so the 7 s auto-tuck timer pauses cleanly during multi-viewport capture
+// without introducing hover styling on buttons.
+async function pauseArrivalToast(tab) {
+  const pos = await evaluate(
+    tab,
+    `(() => {
+      const head = document.querySelector("#highbay-arrival-toast .arrival-toast-head");
+      if (!head) return null;
+      const r = head.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) return null;
+      return { x: Math.round(r.left + Math.min(24, r.width / 4)), y: Math.round(r.top + r.height / 2) };
+    })()`
+  );
+  if (!pos) return false;
+  await tab.dt.send(
+    "Input.dispatchMouseEvent",
+    { type: "mouseMoved", x: pos.x, y: pos.y, pointerType: "mouse" },
+    tab.sessionId
+  );
+  await evaluate(
+    tab,
+    `(() => {
+      const el = document.querySelector("#highbay-arrival-toast");
+      if (el) el.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false }));
+      return Boolean(el);
+    })()`
+  );
+  return true;
+}
+
+// withCompactPhoneViewport appends the compact 390x667 phone viewport once when
+// not already listed so Option 1 overlays are verified on tight vertical screens.
+function withCompactPhoneViewport(viewports) {
+  const hasCompact = viewports.some((vp) => vp.width === 390 && vp.height === 667);
+  if (hasCompact) return viewports;
+  return [...viewports, { name: "phone-se", width: 390, height: 667, mobile: true }];
+}
+
+// exerciseLongNoticeDismiss verifies the full Option 1 inbound attention journey
+// on a three-paragraph (>450 char) @You message: ArrivalToast formatting and
+// zero-CLS arrival, Hide leaving Needs you intact, anchored NeedsYouTray over
+// an intact Center Stage, inline 3-paragraph expansion, silent server-owned
+// Dismiss (zero Chorus posts / zero agent wakes), full page reload persistence,
+// and prefers-reduced-motion token collapse.
+async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, viewports, themes) {
+  const overlayViewports = withCompactPhoneViewport(viewports);
+  const toastReady = await until(tab, "document.querySelector('#highbay-arrival-toast') !== null", 5000);
+  if (toastReady.timed_out) {
+    throw new Error("identity-wake-spoof: ArrivalToast did not appear on long-notice-posted");
+  }
+  await pauseArrivalToast(tab);
+  const toastInspect = await evaluate(
+    tab,
+    `(() => {
+      const el = document.querySelector("#highbay-arrival-toast");
+      if (!el) return null;
+      const body = el.querySelector(".arrival-toast-body");
+      const strong = body?.querySelector("strong");
+      const text = (el.textContent || "").trim();
+      return {
+        visible: el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0,
+        formatted_bold: (strong?.textContent || "").trim() === "reservation hold policy",
+        has_raw_asterisks: text.includes("**"),
+      };
+    })()`
+  );
+  const toastMeasured = await measureAndCaptureViewports(
+    tab,
+    captureDir,
+    scenarioName,
+    "toast-arrival",
+    overlayViewports,
+    themes
+  );
+
+  // Click Hide (✕) on ArrivalToast: must unmount toast while keeping Needs you = 1.
+  const hidClicked = await evaluate(
+    tab,
+    `(() => {
+      const btn = document.querySelector("#highbay-arrival-toast button[aria-label='Hide notification']");
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`
+  );
+  if (!hidClicked) {
+    throw new Error("identity-wake-spoof: ArrivalToast Hide notification button missing");
+  }
+  const hideGone = await until(tab, "document.querySelector('#highbay-arrival-toast') === null", 5000);
+  const hideKept = await evaluate(
+    tab,
+    `(() => {
+      const toggle = document.querySelector("#highbay-needs-you-toggle");
+      return Boolean(toggle && /1/.test(toggle.textContent || ""));
+    })()`
+  );
+
+  // Open the anchored NeedsYouTray without leaving the active screen.
+  const openedTray = await evaluate(
+    tab,
+    `(() => {
+      const toggle = document.querySelector("#highbay-needs-you-toggle");
+      if (!toggle) return false;
+      toggle.click();
+      return true;
+    })()`
+  );
+  if (!openedTray) {
+    throw new Error("identity-wake-spoof: #highbay-needs-you-toggle missing after Hide");
+  }
+  const trayReady = await until(tab, "document.querySelector('#highbay-needs-you-tray') !== null", 5000);
+  if (trayReady.timed_out) {
+    throw new Error("identity-wake-spoof: anchored #highbay-needs-you-tray did not open");
+  }
+  await waitForPaint(tab);
+  const trayInspect = await evaluate(
+    tab,
+    `(() => {
+      const tray = document.querySelector("#highbay-needs-you-tray");
+      const stage = document.querySelector("#highbay-workspace-view main, .workspace-stage, .stage-lead");
+      if (!tray) return null;
+      const summary = tray.querySelector(".needs-you-tray-summary");
+      const strong = summary?.querySelector("strong");
+      const stageRect = stage ? stage.getBoundingClientRect() : null;
+      const text = (tray.textContent || "").trim();
+      return {
+        tray_opened: tray.getBoundingClientRect().width > 0 && tray.getBoundingClientRect().height > 0,
+        center_stage_intact: Boolean(stageRect && stageRect.width > 0 && stageRect.height > 0),
+        formatted_bold: (strong?.textContent || "").trim() === "reservation hold policy",
+        has_raw_asterisks: text.includes("**"),
+      };
+    })()`
+  );
+  const trayMeasured = await measureAndCaptureViewports(
+    tab,
+    captureDir,
+    scenarioName,
+    "needs-you-tray",
+    overlayViewports,
+    themes
+  );
+  const phoneSEOverflow = Math.max(
+    toastMeasured.viewportMetrics["phone-se"]?.overflow_px ?? 0,
+    trayMeasured.viewportMetrics["phone-se"]?.overflow_px ?? 0
+  );
+
+  // Expand all three paragraphs inline inside the open NeedsYouTray.
+  const expanded = await evaluate(
+    tab,
+    `(() => {
+      const tray = document.querySelector("#highbay-needs-you-tray");
+      const btn = Array.from(tray?.querySelectorAll("button") || []).find((b) =>
+        /^show full message$/i.test((b.textContent || "").trim())
+      );
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`
+  );
+  if (!expanded) {
+    throw new Error("identity-wake-spoof: Show full message button missing in NeedsYouTray");
+  }
+  await waitForPaint(tab);
+  const expandedThreeParagraphs = await evaluate(
+    tab,
+    `(() => {
+      const tray = document.querySelector("#highbay-needs-you-tray");
+      const text = tray?.textContent || "";
+      return (
+        text.includes("seventy-two hours") &&
+        text.includes("limited locker capacity") &&
+        text.includes("uniform window") &&
+        text.includes("Show less")
+      );
+    })()`
+  );
+
+  // Record server wake_log and browser POST /team/messages counts before silent Dismiss.
+  const beforeState = await uxRequest(origin, "GET", "/__ux/state");
+  const beforeWakes = (beforeState.wake_log || []).length;
+  const beforeSent = tab.sentMessageRequests;
+  const dismissClicked = await evaluate(
+    tab,
+    `(() => {
+      const btn = document.querySelector("#highbay-needs-you-tray button[aria-label='Dismiss from Needs you']");
+      if (!btn) return false;
+      btn.click();
+      return true;
+    })()`
+  );
+  if (!dismissClicked) {
+    throw new Error("identity-wake-spoof: Dismiss button missing in NeedsYouTray");
+  }
+  await waitForRenderedVersion(tab, origin, `${scenarioName}/after-silent-dismiss`);
+  const trayAllCaughtUp = await until(
+    tab,
+    `(() => {
+      const tray = document.querySelector("#highbay-needs-you-tray");
+      return Boolean(tray && /all caught up/i.test(tray.textContent || ""));
+    })()`,
+    5000
+  );
+  await evaluate(
+    tab,
+    `document.querySelector("#highbay-needs-you-tray button[aria-label='Close Needs you']")?.click(), true`
+  );
+  const needsYouCleared = await until(
+    tab,
+    "document.querySelector('#highbay-needs-you-toggle') === null",
+    5000
+  );
+  const afterState = await uxRequest(origin, "GET", "/__ux/state");
+  const wakeDelta = (afterState.wake_log || []).length - beforeWakes;
+  const sentMessageDelta = tab.sentMessageRequests - beforeSent;
+
+  // Full page reload must preserve silent server-owned dismissal.
+  await navigate(tab, origin + "/views");
+  const reloadedBar = await until(tab, "document.querySelector('.workspace-bar') !== null", 10000);
+  if (reloadedBar.timed_out) {
+    throw new Error("identity-wake-spoof: workspace bar did not render after reload");
+  }
+  await waitForRenderedVersion(tab, origin, `${scenarioName}/after-dismiss-reload`);
+  const persistedAfterReload = await evaluate(
+    tab,
+    "document.querySelector('#highbay-needs-you-toggle') === null && document.querySelector('#highbay-arrival-toast') === null"
+  );
+
+  // Verify prefers-reduced-motion: reduce collapses M3 motion durations to 0ms.
+  await tab.dt.send(
+    "Emulation.setEmulatedMedia",
+    {
+      features: [
+        { name: "prefers-color-scheme", value: themes[0] },
+        { name: "prefers-reduced-motion", value: "reduce" },
+      ],
+    },
+    tab.sessionId
+  );
+  await waitForPaint(tab);
+  const reducedMotionCollapsed = await evaluate(
+    tab,
+    `(() => {
+      const st = getComputedStyle(document.documentElement);
+      const isZero = (v) => v === "0ms" || v === "0s";
+      const durMicro = st.getPropertyValue("--dur-micro").trim();
+      const durShort = st.getPropertyValue("--dur-short").trim();
+      const durMedium = st.getPropertyValue("--dur-medium").trim();
+      const durPanel = st.getPropertyValue("--dur-panel").trim();
+      const durPanelExit = st.getPropertyValue("--dur-panel-exit").trim();
+      const durWash = st.getPropertyValue("--dur-wash").trim();
+      const ySm = st.getPropertyValue("--motion-y-sm").trim();
+      const scaleIn = st.getPropertyValue("--motion-scale-in").trim();
+      return (
+        isZero(durMicro) &&
+        isZero(durShort) &&
+        isZero(durMedium) &&
+        isZero(durPanel) &&
+        isZero(durPanelExit) &&
+        isZero(durWash) &&
+        ySm === "0px" &&
+        scaleIn === "1"
+      );
+    })()`
+  );
+  await tab.dt.send(
+    "Emulation.setEmulatedMedia",
+    {
+      features: [
+        { name: "prefers-color-scheme", value: themes[0] },
+        { name: "prefers-reduced-motion", value: "no-preference" },
+      ],
+    },
+    tab.sessionId
+  );
+  await waitForPaint(tab);
+
+  return {
+    toast_appeared: Boolean(toastInspect?.visible),
+    toast_formatted_bold: Boolean(toastInspect?.formatted_bold),
+    toast_has_raw_asterisks: Boolean(toastInspect?.has_raw_asterisks),
+    hide_unmounted: !hideGone.timed_out,
+    hide_kept_in_needs_you: Boolean(hideKept),
+    tray_opened: Boolean(trayInspect?.tray_opened),
+    center_stage_intact: Boolean(trayInspect?.center_stage_intact),
+    tray_formatted_bold: Boolean(trayInspect?.formatted_bold),
+    tray_has_raw_asterisks: Boolean(trayInspect?.has_raw_asterisks),
+    expanded_three_paragraphs: Boolean(expandedThreeParagraphs),
+    tray_all_caught_up: !trayAllCaughtUp.timed_out,
+    needs_you_cleared: !needsYouCleared.timed_out,
+    wake_delta: wakeDelta,
+    sent_message_delta: sentMessageDelta,
+    persisted_after_reload: Boolean(persistedAfterReload),
+    reduced_motion_collapsed: Boolean(reducedMotionCollapsed),
+    phone_se_overflow_px: phoneSEOverflow,
+    captures: [...toastMeasured.captures, ...trayMeasured.captures],
+  };
+}
+
+// exerciseIdentityReply responds to an Architect @You question via either the
+// ArrivalToast Reply button or the anchored NeedsYouTray Reply button, proving
+// Project channel opens with reply_to pre-bound and composer focused immediately.
+async function exerciseIdentityReply(tab, question, answer, opts = {}) {
+  const prefer = opts.prefer || "needs_you";
+  let opened = "";
+  if (prefer === "arrival_toast") {
+    const toastReady = await until(tab, "document.querySelector('#highbay-arrival-toast') !== null", 5000);
+    if (toastReady.timed_out) {
+      throw new Error("identity-wake-spoof: ArrivalToast did not appear for question reply");
     }
-    const clickedRow = await evaluate(
+    const clicked = await evaluate(
       tab,
       `(() => {
-        const row = Array.from(document.querySelectorAll(".workspace-waiting button, .workspace-waiting a")).find((n) =>
-          /architect/i.test(n.textContent || "")
-        );
-        if (row) { row.click(); return true; }
-        return false;
+        const btn = document.querySelector("#highbay-arrival-toast button[data-variant='primary']");
+        if (!btn || !/^reply$/i.test((btn.textContent || "").trim())) return false;
+        btn.click();
+        return true;
       })()`
     );
-    if (!clickedRow) {
-      throw new Error("identity-wake-spoof: Needs you view had no Architect row");
+    if (!clicked) {
+      throw new Error("identity-wake-spoof: Reply button missing on ArrivalToast");
     }
-    const replyReady = await until(
+    opened = "arrival_toast";
+  } else {
+    const toggleClicked = await evaluate(
       tab,
-      "document.querySelector(\"button[aria-label^='Reply to Architect']\") !== null",
-      8000
+      `(() => {
+        const toggle = document.querySelector("#highbay-needs-you-toggle");
+        if (!toggle) return false;
+        toggle.click();
+        return true;
+      })()`
     );
-    if (replyReady.timed_out) {
-      throw new Error("identity-wake-spoof: Architect message and Reply button did not load in Project channel");
+    if (!toggleClicked) {
+      throw new Error("identity-wake-spoof: #highbay-needs-you-toggle missing");
     }
-    await waitForPaint(tab);
+    const trayReady = await until(
+      tab,
+      "document.querySelector('#highbay-needs-you-tray .needs-you-tray-item[data-kind=\"message\"]') !== null",
+      5000
+    );
+    if (trayReady.timed_out) {
+      throw new Error("identity-wake-spoof: NeedsYouTray showed no waiting message item");
+    }
+    const clickedReply = await evaluate(
+      tab,
+      `(() => {
+        const items = Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-item[data-kind='message']"));
+        const item = items.find((el) => /architect/i.test(el.textContent || ""));
+        const btn = item?.querySelector("button[data-variant='primary']");
+        if (!btn || !/^reply$/i.test((btn.textContent || "").trim())) return false;
+        btn.click();
+        return true;
+      })()`
+    );
+    if (!clickedReply) {
+      throw new Error("identity-wake-spoof: NeedsYouTray had no Architect Reply button");
+    }
+    opened = "needs_you";
   }
+
+  // Reply must pre-bind reply_to and focus the composer automatically without
+  // requiring a second Reply click inside the message list.
+  const replyingShown = await until(
+    tab,
+    "/replying to architect/i.test(document.querySelector('.workspace-channel-compose')?.textContent || '')",
+    8000
+  );
+  if (replyingShown.timed_out) {
+    throw new Error(`identity-wake-spoof: clicking Reply from ${opened} did not pre-bind reply_to in composer`);
+  }
+  const composerFocused = await until(
+    tab,
+    `(() => {
+      const ta = document.querySelector(".workspace-channel-compose textarea");
+      return Boolean(ta && document.activeElement === ta);
+    })()`,
+    3000
+  );
+  const messageLoaded = await until(
+    tab,
+    `Array.from(document.querySelectorAll(".channel-line")).some((line) =>
+      line.querySelector(".channel-body")?.textContent.includes(${JSON.stringify(question)})
+    )`,
+    8000
+  );
+  if (messageLoaded.timed_out) {
+    throw new Error("identity-wake-spoof: Architect question did not load in Project channel");
+  }
+  await waitForPaint(tab);
+
+  if (opts.captureDir && opts.capturePrefix && opts.viewports && opts.themes) {
+    await measureAndCaptureViewports(
+      tab,
+      opts.captureDir,
+      opts.scenarioName,
+      opts.capturePrefix,
+      withCompactPhoneViewport(opts.viewports),
+      opts.themes
+    );
+  }
+
   const sender = await evaluate(
     tab,
     `(() => {
       const row = Array.from(document.querySelectorAll(".channel-line")).find((line) =>
-        line.querySelector(".channel-body")?.textContent.includes(${JSON.stringify(question)}) &&
-        line.querySelector("button[aria-label^='Reply to Architect']")
+        line.querySelector(".channel-body")?.textContent.includes(${JSON.stringify(question)})
       );
-      const replyBtn = row?.querySelector("button[aria-label^='Reply to Architect']");
-      if (!replyBtn) return "";
-      const sender = row.querySelector(".channel-from")?.textContent.trim();
-      replyBtn.click();
-      return sender || "";
+      return row?.querySelector(".channel-from")?.textContent.trim() || "";
     })()`
   );
   if (!sender) {
-    throw new Error("identity-wake-spoof: could not read the sender and click Reply");
+    throw new Error("identity-wake-spoof: could not read Architect sender label in Project channel");
   }
-  const replyingShown = await until(
-    tab,
-    "/replying to architect/i.test(document.querySelector('.workspace-channel-compose')?.textContent || '')",
-    5000
-  );
-  if (replyingShown.timed_out) {
-    throw new Error("identity-wake-spoof: clicking Reply did not attach reply target to composer");
-  }
-  await waitForPaint(tab);
   const typed = await evaluate(
     tab,
     `(() => {
-      const ta =
-        document.querySelector(".workspace-channel-compose textarea") ||
-        Array.from(document.querySelectorAll("textarea")).find((el) => {
-          const r = el.getBoundingClientRect();
-          return r.width > 0 && r.height > 0;
-        });
+      const ta = document.querySelector(".workspace-channel-compose textarea");
       if (!ta) return false;
       ta.focus();
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
@@ -930,7 +1322,6 @@ async function exerciseIdentityReply(tab, question, answer) {
   if (!sent) {
     throw new Error("identity-wake-spoof: failed to click Send reply button");
   }
-  // Wait for POST /team/messages to finish and clear the composer textarea.
   const cleared = await until(
     tab,
     `(() => {
@@ -942,7 +1333,84 @@ async function exerciseIdentityReply(tab, question, answer) {
   if (cleared.timed_out) {
     throw new Error("identity-wake-spoof: composer did not clear after sending reply");
   }
-  return { opened, sender, sent };
+  return {
+    opened,
+    sender,
+    sent,
+    reply_prebound: !replyingShown.timed_out,
+    composer_focused: !composerFocused.timed_out,
+  };
+}
+
+// exploreFailedDesignSubtabs visits all five Design Studio tabs on a broken Goa
+// design, proving Design checks stay visible across All flows, Architecture,
+// and Contracts with zero dead FLOWS 0 / Filter flows chrome while Goa source
+// and Design doc remain readable.
+async function exploreFailedDesignSubtabs(tab, captureDir, scenarioName, viewports, themes) {
+  const specs = [
+    { key: "overview", label: /^all flows$/i, ready: "document.body.innerText.includes('Design checks')" },
+    { key: "architecture", label: /^architecture$/i, ready: "document.body.innerText.includes('Design checks')" },
+    { key: "contracts", label: /^contracts$/i, ready: "document.body.innerText.includes('Design checks')" },
+    { key: "goa_source", label: /^goa source$/i, ready: "document.body.innerText.includes('MissingStatusType')" },
+    { key: "design_doc", label: /^design doc$/i, ready: "document.body.innerText.includes('Library design')" },
+  ];
+  const tabReports = [];
+  const checks = {};
+  for (const item of specs) {
+    await setViewportAndTheme(tab, viewports[0], themes[0]);
+    const clicked = await evaluate(
+      tab,
+      `(() => {
+        const re = new RegExp(${JSON.stringify(item.label.source)}, "i");
+        const candidates = Array.from(document.querySelectorAll(".view-tabs a, .view-tabs button, nav a, [role='tab']"));
+        const el = candidates.find((n) => re.test((n.textContent || "").trim()));
+        if (el) { el.click(); return true; }
+        return false;
+      })()`
+    );
+    if (!clicked) {
+      throw new Error(`${scenarioName}: failed-design tab ${item.key} missing`);
+    }
+    const ready = await until(tab, item.ready, 10000);
+    if (ready.timed_out) {
+      throw new Error(`${scenarioName}: failed-design tab ${item.key} did not render expected content`);
+    }
+    await waitForPaint(tab);
+    checks[item.key] = await evaluate(
+      tab,
+      `(() => {
+        const text = document.body?.innerText || "";
+        return {
+          has_design_checks: text.includes("Design checks"),
+          has_eval_failed_copy: text.includes("This design could not be evaluated."),
+          has_diagnostic: text.includes("MissingStatusType"),
+          has_quick_links: text.includes("Browse Goa source") && text.includes("Read Design doc"),
+          has_dead_flows_chrome:
+            text.includes("Filter flows") ||
+            text.includes("The evaluation contains no flows") ||
+            /\\bFLOWS\\s+0\\b/.test(text),
+          has_dead_arch_placeholder: text.includes("Architecture is available after"),
+          has_source_code: text.includes("services/catalog/design/design.go") && text.includes("MissingStatusType"),
+          has_doc_prose: text.includes("Library design") && text.includes("catalog"),
+        };
+      })()`
+    );
+    const { viewportMetrics, captures } = await measureAndCaptureViewports(
+      tab,
+      captureDir,
+      scenarioName,
+      `failed-${item.key}`,
+      viewports,
+      themes
+    );
+    tabReports.push({
+      tab: item.key,
+      metrics: viewportMetrics[viewports[0].name],
+      viewport_metrics: viewportMetrics,
+      captures,
+    });
+  }
+  return { tabs: tabReports, checks };
 }
 
 // visitFailedResult opens Review result during verification-failed, measures &
@@ -1835,6 +2303,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let sawFailureBeforePass = false;
   let replyAction = null;
   let replacementReply = null;
+  let dismissCheck = null;
+  let failedDesignChecks = null;
   let lookalikeSender = "";
   let draftPreservation = null;
   let validateAction = null;
@@ -1908,12 +2378,37 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   while (!state.done) {
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
+    if (scenarioName === "identity-wake-spoof" && state.step_name === "long-notice-posted" && dismissCheck === null) {
+      dismissCheck = await exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, viewports, themes);
+    }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "question-posted" && replyAction === null) {
-      replyAction = await exerciseIdentityReply(tab, "Should reservations expire at closing time or after 24 hours?", "Expire reservations after 24 hours.");
+      replyAction = await exerciseIdentityReply(
+        tab,
+        "Should reservations expire at closing time or after 24 hours?",
+        "Expire reservations after 24 hours.",
+        {
+          prefer: "arrival_toast",
+          captureDir,
+          capturePrefix: "reply-prebound",
+          scenarioName,
+          viewports,
+          themes,
+        }
+      );
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-user-reply`);
     }
+    if (scenarioName === "identity-wake-spoof" && state.step_name === "answer-observed") {
+      // Close the Agents dock before replacement Architect posts so the replacement
+      // arrival measures an unobstructed stage and tests opening NeedsYouTray.
+      await closeAgentsDock(tab);
+    }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "architect-replaced" && replacementReply === null) {
-      replacementReply = await exerciseIdentityReply(tab, "Should the reminder name the branch library?", "Include the branch library in the reminder.");
+      replacementReply = await exerciseIdentityReply(
+        tab,
+        "Should the reminder name the branch library?",
+        "Include the branch library in the reminder.",
+        { prefer: "needs_you" }
+      );
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-replacement-reply`);
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-failed") {
@@ -1955,14 +2450,17 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
     }
 
-    // 4. Open Project channel on identity replacement / lookalike so channel attribution is measured and captured.
+    // 4. Pause ArrivalToast on new @You arrivals before multi-viewport captures so
+    // the 7 s auto-tuck timer never races screenshot collection, and ensure Project
+    // channel is open on lookalike-posted so peer attribution is captured.
     if (
       scenarioName === "identity-wake-spoof" &&
-      (state.step_name === "architect-replaced" || state.step_name === "lookalike-posted")
+      (state.step_name === "long-notice-posted" || state.step_name === "question-posted")
     ) {
-      await openProjectChannel(tab);
+      await pauseArrivalToast(tab);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "lookalike-posted") {
+      await openProjectChannel(tab);
       lookalikeSender = await evaluate(tab, `Array.from(document.querySelectorAll(".channel-line")).find((line) =>
         line.querySelector(".channel-body")?.textContent.includes("Is this separate participant visible?")
       )?.querySelector(".channel-from")?.textContent.trim() ?? ""`);
@@ -1981,7 +2479,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   }
 
   // Explore post-scenario views (failing loudly if any expected surface is missing).
-  if (scenarioName === "design-scale-reading") {
+  if (scenarioName === "design-scale-reading" || scenarioName === "design-failed-eval") {
     const clickedDesign = await evaluate(
       tab,
       `(() => {
@@ -2000,10 +2498,16 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       12000
     );
     if (studioReady.timed_out) {
-      throw new Error("design-scale-reading: Design Studio did not open");
+      throw new Error(`${scenarioName}: Design Studio did not open`);
     }
     await waitForPaint(tab);
-    extraViews.push(...(await exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes)));
+    if (scenarioName === "design-scale-reading") {
+      extraViews.push(...(await exploreDesignSubtabs(tab, captureDir, scenarioName, viewports, themes)));
+    } else {
+      const explored = await exploreFailedDesignSubtabs(tab, captureDir, scenarioName, viewports, themes);
+      extraViews.push(...explored.tabs);
+      failedDesignChecks = explored.checks;
+    }
   } else if (scenarioName === "verify-repair-recovery") {
     await requireArchitectModelStatus(tab, "Stopped with error");
     const actionable = await until(tab, `(() => {
@@ -2030,9 +2534,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     origin,
     total_steps: stepsReport.length,
     wake_log: finalState.wake_log || [],
+    dismiss_check: dismissCheck,
     reply_action: replyAction,
     replacement_reply: replacementReply,
     lookalike_sender: lookalikeSender,
+    failed_design_checks: failedDesignChecks,
     draft_preservation: draftPreservation,
     validate_action: validateAction,
     steps: stepsReport,
@@ -2057,6 +2563,7 @@ async function main() {
       "verify-repair-recovery",
       "identity-wake-spoof",
       "design-scale-reading",
+      "design-failed-eval",
     ];
     const results = [];
     let activeOrigin = input.origin;

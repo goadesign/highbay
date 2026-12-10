@@ -34,7 +34,8 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 		}},
 		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
 			Role: "builder", Handle: "builder-1", Kind: "message",
-			Summary: "Which amount is allowed?", MessageID: new(fixtureTeamChannel + ":7"),
+			Summary: "Which amount is allowed?",
+			Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 7, SentAtMs: 1700000000000},
 		}},
 		channelHistoryIncomplete: true,
 	}}
@@ -62,8 +63,41 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 	message, ok := workspace.Waiting[2].Request.AsAgent()
 	require.True(t, ok)
 	assert.Equal(t, "message", message.Kind)
-	assert.Equal(t, new(fixtureTeamChannel+":7"), message.MessageID)
+	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 7, SentAtMs: 1700000000000}, message.Message)
 	assert.Equal(t, new(true), workspace.ChannelHistoryIncomplete)
+}
+
+// TestDismissTeamMessageAdvancesWorkspaceVersionAndForwardsOwner checks that
+// dismiss_team_message is CallerUser-only, forwards to the team owner, and
+// immediately changes ChangeList.Version so wait_for_changes wakes sibling tabs.
+func TestDismissTeamMessageAdvancesWorkspaceVersionAndForwardsOwner(t *testing.T) {
+	t.Parallel()
+	ref := &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 12, SentAtMs: 1700000012000}
+	team := &teamServiceFixture{
+		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
+			Role: "guide", Handle: "architect", Kind: "message",
+			Summary: "Should reminders include the due date?",
+			Message: ref,
+		}},
+	}
+	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: "alice", Service: team}})
+	user := WithPrincipal(t.Context(), Principal{ID: "alice", CallerID: "browser", Kind: CallerUser})
+	other := WithPrincipal(t.Context(), Principal{ID: "bob", CallerID: "browser", Kind: CallerUser})
+
+	before, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, before.Waiting, 1)
+
+	assert.False(t, OperationAllowed(CallerGuide, "dismiss_team_message"))
+	assert.True(t, OperationAllowed(CallerUser, "dismiss_team_message"))
+	require.Error(t, cp.DismissTeamMessage(other, ref))
+	require.Error(t, cp.DismissTeamMessage(user, &genhighbay.TeamMessageRef{Channel: "invalid", Seq: 1, SentAtMs: 1}))
+
+	require.NoError(t, cp.DismissTeamMessage(user, ref))
+	after, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, after.Waiting)
+	assert.NotEqual(t, before.Version, after.Version, "silent dismissal must advance workspace version for wait_for_changes")
 }
 
 // TestWorkspaceDeliversOwedWorkerErrors verifies that errored assignment-bearing

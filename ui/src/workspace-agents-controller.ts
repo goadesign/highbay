@@ -1,10 +1,11 @@
-// Docked Agents room controller: Project channel draft/messages, @You attention,
-// role terminals, and immediate-save model choices.
+// Docked Agents room controller: Project channel draft/messages, anchored Needs you
+// tray and arrival toast state, silent server-owned message dismissal, role
+// terminals, and immediate-save model choices.
 import { encodeAttachments } from "./domain/attachments";
 import {
-  decodeRecipient, encodeRecipient, latestUnansweredMessageForYouWithContext,
-  messageDeliveryStatus, replyRecipientForMessage,
-  type ChannelRecipientTarget, type MessageDeliveryTracker, type UnansweredMessageContext,
+  decodeRecipient, encodeRecipient, messageDeliveryStatus, replyRecipientForMessage,
+  teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
+  type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "./domain/conversation";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
@@ -13,10 +14,11 @@ import {
 } from "./domain/roles";
 import type {
   ListTeamAgentOptionsResponseBody, Operations, RoleAgentChoice,
-  TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot, WorkspaceAttention,
+  TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot,
+  WorkspaceAgentRequest, WorkspaceAttention,
 } from "./types";
 import {
-  channelDraftKey, channelRecipientKey, channelReplyKey, dismissedYouMessageKey, saveStoredValue, storedValue,
+  channelDraftKey, channelRecipientKey, channelReplyKey, saveStoredValue, storedValue,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
 
@@ -57,10 +59,18 @@ export function createAgentsController(host: AgentsControllerHost) {
   };
   let restartErrorRole: ConfigurableAgentRole | null = null;
   let restartErrorServiceKey: string | undefined;
+  let quickMessageRestoreFrame: number | null = null;
+  let quickMessageRestoreOpener: HTMLElement | null = null;
+  let hasInitializedWaiting = false;
+  const knownMessageKeys = new Set<string>();
   const state = {
     open: false,
     tab: "channel" as AgentsTab,
     opener: null as HTMLElement | null,
+    needsYouOpen: false,
+    arrivalToastKey: null as string | null,
+    dismissingMessageKey: null as string | null,
+    dismissMessageError: null as string | null,
     optionsChecked: false,
     options: null as ListTeamAgentOptionsResponseBody | null,
     refreshingOptions: false,
@@ -74,14 +84,13 @@ export function createAgentsController(host: AgentsControllerHost) {
     readConversationVersion: undefined as string | undefined,
     channelDraft: restoreChannelDraft(),
     channelFiles: [] as File[],
-    dismissedYouID: storedValue(dismissedYouMessageKey),
     focusComposerSeq: 0,
     focusMessageID: null as string | null,
+    focusMessageMode: "read" as "read" | "reply",
     focusMessageSeq: 0,
     quickMessageOpen: false,
+    quickMessageOpener: null as HTMLElement | null,
     sendingMessage: false,
-    sendingCalloutReply: false,
-    calloutReplyError: null as string | null,
     channelError: null as string | null,
     channelReadError: null as string | null,
     terminal: null as TeamRoleState | null,
@@ -97,6 +106,14 @@ export function createAgentsController(host: AgentsControllerHost) {
     terminalError: null as string | null,
   };
 
+  function cancelQuickMessageRestore() {
+    if (quickMessageRestoreFrame !== null && typeof window !== "undefined") {
+      window.cancelAnimationFrame(quickMessageRestoreFrame);
+    }
+    quickMessageRestoreFrame = null;
+    quickMessageRestoreOpener = null;
+  }
+
   function clearRestartError() {
     state.restartErrorHandle = null;
     state.restartErrorMessage = null;
@@ -108,11 +125,41 @@ export function createAgentsController(host: AgentsControllerHost) {
     roles: readonly TeamRoleState[],
     waiting: readonly WorkspaceAttention[] = [],
   ) {
-    if (state.restartErrorHandle === null) return;
-    const roleAttention = serverRoleAttentionByHandle(waiting);
-    const matching = roles.find((item) => item.handle === state.restartErrorHandle);
-    if (matching === undefined || !roleOwesErrorRecovery(matching, roleAttention)) {
-      clearRestartError();
+    if (state.restartErrorHandle !== null) {
+      const roleAttention = serverRoleAttentionByHandle(waiting);
+      const matching = roles.find((item) => item.handle === state.restartErrorHandle);
+      if (matching === undefined || !roleOwesErrorRecovery(matching, roleAttention)) {
+        clearRestartError();
+      }
+    }
+
+    const activeMessageKeys: string[] = [];
+    for (const { request } of waiting) {
+      if (request.type === "agent" && request.value.kind === "message" && request.value.message !== undefined) {
+        activeMessageKeys.push(teamMessageRefKey(request.value.message));
+      }
+    }
+    const activeSet = new Set(activeMessageKeys);
+    if (!hasInitializedWaiting) {
+      for (const key of activeMessageKeys) knownMessageKeys.add(key);
+      hasInitializedWaiting = true;
+      return;
+    }
+
+    let newestNewKey: string | null = null;
+    for (const key of activeMessageKeys) {
+      if (!knownMessageKeys.has(key)) {
+        newestNewKey = key;
+        knownMessageKeys.add(key);
+      }
+    }
+    if (state.arrivalToastKey !== null && !activeSet.has(state.arrivalToastKey)) {
+      state.arrivalToastKey = null;
+    }
+    const channelVisible = state.open && state.tab === "channel";
+    if (newestNewKey !== null && !channelVisible && !state.needsYouOpen) {
+      state.arrivalToastKey = newestNewKey;
+      state.dismissMessageError = null;
     }
   }
 
@@ -123,6 +170,15 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.readConversationVersion = undefined;
     state.channelReadError = null;
     state.restartingHandle = null;
+    state.needsYouOpen = false;
+    state.arrivalToastKey = null;
+    state.dismissingMessageKey = null;
+    state.dismissMessageError = null;
+    state.quickMessageOpen = false;
+    state.quickMessageOpener = null;
+    cancelQuickMessageRestore();
+    hasInitializedWaiting = false;
+    knownMessageKeys.clear();
     clearRestartError();
   }
 
@@ -180,30 +236,9 @@ export function createAgentsController(host: AgentsControllerHost) {
     };
   }
 
-  function hasAcceptedReply(message: TeamMessage): boolean {
+  function isMessageReplied(_team: TeamSnapshot, ref: TeamMessageRef): boolean {
     return state.acceptedMessages.some((item) =>
-      item.target === message.target && item.sender_role === "you" && item.reply_to === message.seq);
-  }
-
-  function isMessageReplied(team: TeamSnapshot, messageID: string): boolean {
-    const messages = mergedMessages(team);
-    const message = messages.find((item) => item.id === messageID);
-    return message !== undefined && hasAcceptedReply(message);
-  }
-
-  function unansweredForYouWithContext(
-    team: TeamSnapshot, waiting: readonly WorkspaceAttention[],
-  ): UnansweredMessageContext | undefined {
-    const messages = mergedMessages(team);
-    for (const { request } of waiting) {
-      if (request.type !== "agent" || request.value.kind !== "message") continue;
-      const message = messages.find((item) => item.id === request.value.message_id);
-      if (message === undefined || hasAcceptedReply(message)) continue;
-      const quotedParent = messages.find((item) => item.target === message.target &&
-        item.seq === message.reply_to && item.sender_role === "you");
-      return { message, quotedParent, needsAcknowledgement: true };
-    }
-    return latestUnansweredMessageForYouWithContext(messages, state.dismissedYouID);
+      item.target === ref.channel && item.sender_role === "you" && item.reply_to === ref.seq);
   }
 
   function deliveryTracker(
@@ -215,17 +250,42 @@ export function createAgentsController(host: AgentsControllerHost) {
     return messageDeliveryStatus(source, team.roles, team.channel || state.conversation?.channel, roleAttention);
   }
 
-  function dismissYouMessage(messageID: string) {
-    state.dismissedYouID = messageID;
-    state.calloutReplyError = null;
-    saveStoredValue(dismissedYouMessageKey, messageID);
+  function setNeedsYouOpen(open: boolean) {
+    if (state.needsYouOpen === open) return;
+    state.needsYouOpen = open;
+    if (open) {
+      state.arrivalToastKey = null;
+      state.dismissMessageError = null;
+    }
     host.render();
   }
 
-  function clearCalloutReplyError() {
-    if (state.calloutReplyError === null) return;
-    state.calloutReplyError = null;
+  function hideArrivalToast() {
+    if (state.arrivalToastKey === null) return;
+    state.arrivalToastKey = null;
     host.render();
+  }
+
+  async function dismissMessage(ref: TeamMessageRef): Promise<boolean> {
+    const key = teamMessageRefKey(ref);
+    if (state.dismissingMessageKey === key || !host.canAct()) return false;
+    state.dismissingMessageKey = key;
+    state.dismissMessageError = null;
+    host.render();
+    try {
+      const result = await host.request("dismiss_team_message", ref);
+      if (result.ok || result.status === 409) {
+        if (state.arrivalToastKey === key) state.arrivalToastKey = null;
+        state.readConversationVersion = undefined;
+        await host.refresh();
+        return true;
+      }
+      state.dismissMessageError = result.message;
+      return false;
+    } finally {
+      if (state.dismissingMessageKey === key) state.dismissingMessageKey = null;
+      host.render();
+    }
   }
 
   function openQuickMessage(recipient?: ChannelRecipientTarget) {
@@ -234,9 +294,20 @@ export function createAgentsController(host: AgentsControllerHost) {
     }
     if (state.open && state.tab === "channel") {
       state.quickMessageOpen = false;
+      state.quickMessageOpener = null;
+      cancelQuickMessageRestore();
       state.focusComposerSeq++;
       host.render();
       return;
+    }
+    if (!state.quickMessageOpen) {
+      const pendingOpener = quickMessageRestoreOpener;
+      cancelQuickMessageRestore();
+      state.quickMessageOpener = pendingOpener !== null && pendingOpener.isConnected
+        ? pendingOpener
+        : typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
     }
     state.quickMessageOpen = true;
     host.render();
@@ -244,19 +315,34 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function closeQuickMessage() {
     if (!state.quickMessageOpen) return;
+    const opener = state.quickMessageOpener;
     state.quickMessageOpen = false;
+    state.quickMessageOpener = null;
+    cancelQuickMessageRestore();
     host.render();
+    if (typeof window !== "undefined" && opener !== null) {
+      quickMessageRestoreOpener = opener;
+      quickMessageRestoreFrame = window.requestAnimationFrame(() => {
+        quickMessageRestoreFrame = null;
+        quickMessageRestoreOpener = null;
+        if (!state.quickMessageOpen && !(state.open && state.tab === "channel") && opener.isConnected) {
+          opener.focus();
+        }
+      });
+    }
   }
 
   function toggleQuickMessage() {
     if (state.open && state.tab === "channel") {
       state.quickMessageOpen = false;
+      state.quickMessageOpener = null;
+      cancelQuickMessageRestore();
       state.focusComposerSeq++;
       host.render();
       return;
     }
-    state.quickMessageOpen = !state.quickMessageOpen;
-    host.render();
+    if (state.quickMessageOpen) closeQuickMessage();
+    else openQuickMessage();
   }
 
   function focusAgentInChannel(role: TeamRoleState, messageID?: string, recent?: readonly TeamMessage[]) {
@@ -279,10 +365,13 @@ export function createAgentsController(host: AgentsControllerHost) {
     focusChannelMessage(targetID);
   }
 
-  function focusChannelMessage(messageID: string | null) {
+  function focusChannelMessage(messageID: string | null, mode: "read" | "reply" = "read") {
     state.focusMessageID = messageID;
+    state.focusMessageMode = mode;
     state.focusMessageSeq++;
     state.quickMessageOpen = false;
+    state.quickMessageOpener = null;
+    cancelQuickMessageRestore();
     reveal("channel");
   }
 
@@ -309,43 +398,58 @@ export function createAgentsController(host: AgentsControllerHost) {
     reveal("channel");
   }
 
-  async function sendQuickReply(message: TeamMessage, text: string, roles: readonly TeamRoleState[]): Promise<boolean> {
-    const trimmed = text.trim();
-    if (state.sendingCalloutReply || !host.canAct() || trimmed === "") return false;
-    const recipient = replyRecipientForMessage(message, roles);
-    if (recipient === undefined) return false;
-    state.sendingCalloutReply = true;
-    state.calloutReplyError = null;
-    host.render();
-    try {
-      const channelMessage = !message.target.startsWith("@");
-      const result = await host.request("send_team_message", {
-        to: recipient.to,
-        service_key: recipient.to === "builder" ? recipient.serviceKey : undefined,
-        text: trimmed,
-        reply_to: channelMessage ? message.seq : undefined,
-      });
-      if (result.ok) {
-        rememberAcceptedMessage(result.result);
-        resetChannelReadingToLatest(result.result.id);
-        state.dismissedYouID = message.id;
-        saveStoredValue(dismissedYouMessageKey, message.id);
-        void host.refresh();
-        return true;
+  function recipientForAgentRequest(
+    request: WorkspaceAgentRequest,
+    team: TeamSnapshot,
+  ): ChannelRecipientTarget {
+    if (request.message !== undefined) {
+      const ref = request.message;
+      const loaded = mergedMessages(team).find((item) => teamMessageRefMatches(item, ref));
+      if (loaded !== undefined) {
+        const resolved = replyRecipientForMessage(loaded, team.roles);
+        if (resolved !== undefined) return resolved;
       }
-      state.calloutReplyError = result.message;
-      return false;
-    } finally {
-      state.sendingCalloutReply = false;
-      host.render();
     }
+    switch (request.role) {
+      case "guide":
+      case "skeptic":
+      case "test_writer":
+        return { to: request.role };
+      case "builder":
+        return { to: "builder", serviceKey: request.service_key };
+      default:
+        return emptyChannelDraft.recipient;
+    }
+  }
+
+  function replyToMessageRequest(request: WorkspaceAgentRequest, team: TeamSnapshot) {
+    state.needsYouOpen = false;
+    state.arrivalToastKey = null;
+    state.dismissMessageError = null;
+    const ref = request.message;
+    const recipient = recipientForAgentRequest(request, team);
+    const channelMessage = ref !== undefined && !ref.channel.startsWith("@");
+    updateChannelDraft({
+      ...state.channelDraft,
+      recipient,
+      replyTo: channelMessage ? ref.seq : undefined,
+    });
+    state.focusComposerSeq++;
+    focusChannelMessage(ref === undefined ? null : teamMessageRefID(ref), "reply");
   }
 
   function reveal(tab: AgentsTab, opener?: HTMLElement) {
     if (!state.open) {
-      state.opener = opener ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
+      state.opener = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null);
     }
-    if (tab === "channel") state.quickMessageOpen = false;
+    if (tab === "channel") {
+      state.quickMessageOpen = false;
+      state.quickMessageOpener = null;
+      state.arrivalToastKey = null;
+      cancelQuickMessageRestore();
+    }
     state.open = true;
     state.tab = tab;
     host.render();
@@ -405,7 +509,13 @@ export function createAgentsController(host: AgentsControllerHost) {
   function selectTab(tab: AgentsTab) {
     state.tab = tab;
     if (tab === "models" && !state.optionsChecked) void refreshOptions();
-    if (tab === "channel") void host.refresh();
+    if (tab === "channel") {
+      state.quickMessageOpen = false;
+      state.quickMessageOpener = null;
+      state.arrivalToastKey = null;
+      cancelQuickMessageRestore();
+      void host.refresh();
+    }
     host.render();
   }
 
@@ -424,9 +534,10 @@ export function createAgentsController(host: AgentsControllerHost) {
   ): Promise<boolean> {
     const observed = team.conversation_version;
     const newestRequest = waiting.find(({ request }) => request.type === "agent" && request.value.kind === "message");
-    const pendingID = newestRequest?.request.type === "agent" ? newestRequest.request.value.message_id : undefined;
-    const needsMessage = pendingID !== undefined && !team.recent_messages.some((item) => item.id === pendingID) &&
-      !state.conversation?.messages.some((item) => item.id === pendingID);
+    const pendingRef = newestRequest?.request.type === "agent" ? newestRequest.request.value.message : undefined;
+    const needsMessage = pendingRef !== undefined &&
+      !team.recent_messages.some((item) => teamMessageRefMatches(item, pendingRef)) &&
+      !state.conversation?.messages.some((item) => teamMessageRefMatches(item, pendingRef));
     if ((!state.open || state.tab !== "channel") && !needsMessage) return true;
     if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status &&
       observed !== undefined && observed === state.readConversationVersion) {
@@ -524,7 +635,7 @@ export function createAgentsController(host: AgentsControllerHost) {
         resetChannelReadingToLatest(result.result.id);
         // Sending clears the submitted content even if the person chose a new reply.
         const remainingFiles = state.channelFiles.filter((file) => !files.includes(file));
-        if (state.channelDraft === draft) discardDrafts();
+        if (state.channelDraft === draft) updateChannelDraft(emptyChannelDraft);
         else if (state.channelDraft.words === draft.words) {
           updateChannelDraft({ ...state.channelDraft, words: "" });
         }
@@ -651,18 +762,19 @@ export function createAgentsController(host: AgentsControllerHost) {
     rememberChannelReading,
     discardDrafts,
     hasUnsavedDraft,
+    mergedMessages,
     isMessageReplied,
-    unansweredForYouWithContext,
     deliveryTracker,
-    dismissYouMessage,
-    clearCalloutReplyError,
+    setNeedsYouOpen,
+    hideArrivalToast,
+    dismissMessage,
     openQuickMessage,
     closeQuickMessage,
     toggleQuickMessage,
     focusAgentInChannel,
     focusChannelMessage,
     mentionAgentInChannel,
-    sendQuickReply,
+    replyToMessageRequest,
     openChannel,
     openModels,
     toggleChannel,

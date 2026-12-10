@@ -23,7 +23,11 @@ export {
   roleMatchesChangeScope, stageWorkRoleHandles, useCalmNow, type RoleLiveWork,
 } from "./agent-work-card";
 export {
-  AgentMessageCallout,
+  ArrivalToast, NeedsYouTray,
+  type ArrivalToastProps, type NeedsYouTrayProps,
+} from "./attention";
+export { usePresence, type PresenceState } from "./motion";
+export {
   LiveTeamCard,
   RoleAvatar,
   StageAttentionBanner,

@@ -44,12 +44,14 @@ type teamServiceFixture struct {
 	bound        AssignmentReader
 	supervise    func(context.Context, AssignmentReader) error
 	// Action hooks return owner refusals without a terminal or external process.
-	register      func(context.Context, BuildFolders) error
-	start         func(context.Context) (*genhighbay.ProjectTeam, error)
-	ensureSkeptic func(context.Context) error
-	options       func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
-	dismiss       func(context.Context, string) error
-	send          func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
+	register       func(context.Context, BuildFolders) error
+	start          func(context.Context) (*genhighbay.ProjectTeam, error)
+	ensureSkeptic  func(context.Context) error
+	options        func(context.Context) ([]*genhighbay.InstalledAgentOption, error)
+	dismiss        func(context.Context, string) error
+	dismissMessage func(context.Context, *genhighbay.TeamMessageRef) error
+	dismissedRefs  []*genhighbay.TeamMessageRef
+	send           func(context.Context, *genhighbay.SendTeamMessagePayload) (*genhighbay.TeamMessage, error)
 	// choices captures the last selection crossing the CP-to-team owner boundary.
 	choices map[string]*genhighbay.RoleAgentChoice
 	// sent is the last message SendMessage received.
@@ -489,6 +491,44 @@ func (f *teamServiceFixture) DismissNotice(ctx context.Context, notice string) e
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.snapshot.DismissedNotices = append(append([]string{}, f.snapshot.DismissedNotices...), notice)
+	return nil
+}
+
+// DismissMessage records the silent message dismissal and removes any matching
+// pending channel request from the fixture's observed state.
+func (f *teamServiceFixture) DismissMessage(ctx context.Context, ref *genhighbay.TeamMessageRef) error {
+	f.mu.Lock()
+	hook := f.dismissMessage
+	f.mu.Unlock()
+	if hook != nil {
+		if err := hook(ctx, ref); err != nil {
+			return err
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.dismissedRefs = append(f.dismissedRefs, ref)
+	kept := make([]*genhighbay.WorkspaceAgentRequest, 0, len(f.channelRequests))
+	for _, req := range f.channelRequests {
+		if req != nil && req.Message != nil &&
+			req.Message.Channel == ref.Channel &&
+			req.Message.Seq == ref.Seq &&
+			req.Message.SentAtMs == ref.SentAtMs {
+			continue
+		}
+		kept = append(kept, req)
+	}
+	f.channelRequests = kept
+	for _, msg := range f.snapshot.RecentMessages {
+		if msg != nil && msg.Target == ref.Channel && msg.Seq == ref.Seq && msg.SentAtMs == ref.SentAtMs {
+			msg.Dismissed = true
+		}
+	}
+	for _, msg := range f.conversation.Messages {
+		if msg != nil && msg.Target == ref.Channel && msg.Seq == ref.Seq && msg.SentAtMs == ref.SentAtMs {
+			msg.Dismissed = true
+		}
+	}
 	return nil
 }
 

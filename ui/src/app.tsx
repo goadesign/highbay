@@ -7,12 +7,18 @@ import { agreementKey, buildBarStatus, buildHeading, buildStageStatus, settledBu
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
-import { Button, ChangeHeader, StageBannerProvider, WorkspaceBar, type AgreedDiagramExport, type QuestionDraft } from "./ui";
+import {
+  Button, ChangeHeader, StageBannerProvider, WorkspaceBar,
+  type AgreedDiagramExport, type QuestionDraft,
+} from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
 import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
-import { addressFromURL, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
+import {
+  addressFromURL, urlRequestsNeedsYou, workspaceURL,
+  type VerdictAddress, type WorkspaceAddress,
+} from "./domain/journey";
 import type {
   BuildAgreement, ChangeBuild, ChangeRevision,
   Operations, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -21,15 +27,15 @@ import { createAdoptionController } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
-import { WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./workspace-overlays";
+import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./workspace-overlays";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
-  clearProposalRevisionDrafts, collectPendingConfirmations, followProposal,
+  clearProposalRevisionDrafts, collectPendingConfirmations,
   hasMissingAgreementTitle, hasUnsentProposalDraft,
-  proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer,
-  resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor, shouldShowStageYouCallout,
-  showsOpenBuild, stageScrollKey, stageWorkCardMode,
-  submittedBatchDecisionKeys, unsentProposalDraftText, verdictAt, verdictRunKey,
+  proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange,
+  resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor,
+  showsOpenBuild, stageScrollKey,
+  submittedBatchDecisionKeys, unsentProposalDraftText, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
@@ -52,6 +58,7 @@ export function bootstrapViewsPage() {
   const viewRoot = createRoot(viewElement);
   const notices = createRoot(noticesElement);
   let address = addressFromURL(window.location.search);
+  const initialNeedsYou = urlRequestsNeedsYou(window.location.search);
   let lastScrollKey: string | null = null;
   let workspace: WorkspaceOverview | null = null;
   let buildDetails: ChangeBuild["build"] | null = null;
@@ -264,85 +271,29 @@ export function bootstrapViewsPage() {
     } else {
       if (!await companion.refreshLiveTrial(undefined, controller.signal)) return false;
       if (current.kind === "change" && !showsBuild) {
-      if (latest.unreadable.some((item) => item.change_id === current.id)) {
-        subjectError = "Retry or ask the Architect to check the saved design.";
-      } else {
-        const hasProposal = current.proposal !== undefined ||
-          latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") ||
-          latest.merged.some((item) => item.change_id === current.id) ||
-          latest.agreement_summaries.some((item) => item.change_id === current.id);
-        const [briefRead, proposal] = await Promise.all([
-          request("read_submitted_brief", { change_id: current.id }, controller.signal),
-          hasProposal ? request("get_change", { change_id: current.id }, controller.signal) : null,
-        ]);
-        if (controller.signal.aborted) return false;
-        const issue = !briefRead.ok ? briefRead : proposal !== null && !proposal.ok ? proposal : null;
-        if (issue?.kind === "network") {
+        const read = await readSelectedChange(current, latest, selected, controller.signal, request, {
+          editingProposal: () => editingProposal(current),
+          observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
+        });
+        if (read.kind === "aborted") return false;
+        if (read.kind === "network") {
           reconnecting = true;
-          readError = issue.message;
+          readError = read.message;
           render();
           return false;
         }
-        if (issue?.kind === "session") return false;
-        if (!briefRead.ok) {
-          subjectError = briefRead.message;
-        } else if (proposal !== null && !proposal.ok) {
-          subjectError = proposal.message;
-        } else if (proposal === null) {
-          selected = { brief: briefRead.result };
-          subjectError = null;
-        } else if (current.discover === true) {
-          const card = proposal.result;
-          documentDrafts.observe(card.change_id, card.design_updates?.items ?? []);
-          selected = { brief: briefRead.result, card };
-          subjectError = null;
-        } else {
-          const card = proposal.result;
-          documentDrafts.observe(card.change_id, card.design_updates?.items ?? []);
-          const pendingVerdict = verdictAt(current, card, latest.waiting);
-          if (pendingVerdict !== undefined) {
-            workspace = latest;
-            navigate({ kind: "verdict", id: pendingVerdict.change_id, runID: pendingVerdict.run_id });
-            return false;
-          }
-          const published = card.proposed_revision ?? card;
-          const opened = current.proposal;
-          const changed = opened !== undefined && opened.revision !== published.request_revision;
-          const keepDraft = () => changed && !opened.saved && editingProposal(current);
-          const retain = selected?.brief.change_id === current.id &&
-            selected.design?.revision.request_revision === opened?.revision ? selected : null;
-          if (keepDraft() && retain !== null) {
-            selected = { ...retain, newerProposal: published.request_revision };
-            subjectError = null;
-          } else {
-            const requested = changed && (opened.saved || keepDraft()) ? opened.revision : published.request_revision;
-            const snapshot = await request("get_studio_snapshot", {
-              change_id: current.id, request_revision: requested,
-            }, controller.signal);
-            if (controller.signal.aborted) return false;
-            if (!snapshot.ok && snapshot.kind === "session") return false;
-            const resolved = snapshot.ok && snapshot.result.request_revision === requested ? snapshot.result : undefined;
-            if (keepDraft()) {
-              const earlierDesign = requested === opened?.revision ? resolved : undefined;
-              selected = { ...(retain ?? { brief: briefRead.result, card, earlierDesign }), newerProposal: published.request_revision };
-              subjectError = null;
-            } else if (resolved !== undefined) {
-              const revision = requested === published.request_revision ? published :
-                requested === card.request_revision ? card : undefined;
-              selected = revision === undefined ? { brief: briefRead.result, card, earlierDesign: resolved } :
-                { brief: briefRead.result, card, design: { revision, snapshot: resolved } };
-              subjectError = null;
-              if (changed && !opened.saved) {
-                address = followProposal(current, published, resolved);
-                if (refreshRequest?.controller === controller) refreshRequest.address = address;
-                window.history.replaceState(null, "", workspaceURL(address));
-              }
-            } else {
-              subjectError = !snapshot.ok ? snapshot.message : "The design changed while you were opening it.";
-            }
-          }
+        if (read.kind === "verdict") {
+          workspace = latest;
+          navigate({ kind: "verdict", id: read.changeID, runID: read.runID });
+          return false;
         }
-      }
+        if (read.selected !== undefined) selected = read.selected;
+        subjectError = read.subjectError;
+        if (read.followAddress !== undefined) {
+          address = read.followAddress;
+          if (refreshRequest?.controller === controller) refreshRequest.address = address;
+          window.history.replaceState(null, "", workspaceURL(address));
+        }
       }
     }
     if (controller.signal.aborted) return false;
@@ -724,21 +675,13 @@ export function bootstrapViewsPage() {
         selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
     const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles);
     const disconnected = sessionStatus === "ended" || reconnecting;
-    const unansweredYouMatch = agents.unansweredForYouWithContext(team, waiting);
-    const unansweredYouMessage = unansweredYouMatch?.message;
     const settledWorkers = showBuild ? settledBuildWorkerHandles(targetProgress, buildDetails, team.roles) : undefined;
     const agentsAttention = !disconnected && hasAgentAttentionWaiting(
       waiting,
       settledWorkers,
-      (messageID) => agents.isMessageReplied(team, messageID),
+      (ref) => agents.isMessageReplied(team, ref),
     );
-    const workMode = stageWorkCardMode({
-      address, stage, openBuild, showBuild, waiting, readyProposals: workspace.ready_proposals, changeID: current ?? openBuild?.change_id,
-    });
     const mergedVerdict = verdict !== null && verdict.history.merged_branch?.run_id === verdict.result.run_id;
-    const showYouCallout = !mergedVerdict && shouldShowStageYouCallout({
-      address, workMode, channelOpen: agents.state.open && agents.state.tab === "channel", match: unansweredYouMatch,
-    });
     const baseTitle = subject !== undefined ? `${subject} · ${session.project_name} · Highbay` : `${session.project_name} · Highbay`;
     document.title = document.hidden && agentsAttention
       ? `(1) ${baseTitle}`
@@ -746,8 +689,10 @@ export function bootstrapViewsPage() {
     const mergedSubject = mergedVerdict || (!showBuild && address.kind === "change" && workspace.merged.some((item) =>
       item.change_id === current && item.request_revision === (subjectRevision ?? selected?.design?.revision.request_revision ?? card?.request_revision)));
     const showChangeHeader = stage !== undefined &&
-      address.kind !== "project" && address.kind !== "needs-you" && address.kind !== "project-design";
+      address.kind !== "project" && address.kind !== "project-design";
     const showProjectHeader = (address.kind === "project" && showProjectHome) || address.kind === "project-design";
+    const showAgents = projectHasChanges || hasCurrentDesign || address.kind === "project-design" ||
+      hasActiveAgent || team.recent_messages.length > 0 || agents.state.open || agentsAttention;
     const pauseBuildHandler = targetProgress?.paused === false &&
       targetProgress.setup.progress.state !== "stopped" &&
       targetProgress.phase !== "review_ready" ? () => {
@@ -772,19 +717,30 @@ export function bootstrapViewsPage() {
           agreed={agreedSubject}
           merged={mergedSubject}
           address={address}
-          showAgents={projectHasChanges || hasCurrentDesign || address.kind === "project-design" || hasActiveAgent || agents.state.open || agentsAttention || unansweredYouMessage !== undefined}
+          needsYouTray={
+            <WorkspaceNeedsYouTray
+              workspace={workspace}
+              disconnected={disconnected}
+              disabled={disabled}
+              showChannelLink={showAgents}
+              serviceTitles={serviceTitles}
+              singleServiceKey={singleServiceKey}
+              agents={agents}
+              onNavigate={navigate}
+              onRefresh={() => void refresh()}
+            />
+          }
+          showAgents={showAgents}
           agentsAttention={agentsAttention}
           agentsWorking={!disconnected && hasLiveManagedWork(team.roles)}
           buildStatus={!showBuild ? barBuild?.label : undefined}
           buildStatusAttention={!showBuild ? barBuild?.attention : undefined}
           buildStatusPulse={!showBuild ? barBuild?.pulse : undefined}
           buildAddress={!showBuild ? buildAddress : undefined}
-          statusUnknown={unreadable.length > 0}
           onPauseBuild={!showBuild ? pauseBuildHandler : undefined}
           pauseBuildDisabled={buildBusy || missingAgreementTitle}
           pausedBuild={targetProgress?.paused && !showBuild ? buildAddress : undefined}
           disconnected={disconnected}
-          reviewCount={waiting.length}
           agentsOpen={agents.state.open}
           onNavigate={navigate}
           onNewChange={() => {
@@ -831,16 +787,13 @@ export function bootstrapViewsPage() {
           />
         }>
           <WorkspaceStageBody
-          projectName={session.project_name}
           hasCurrentDesign={hasCurrentDesign}
           mergeNotice={mergeNotice === undefined ? undefined : {
             ...mergeNotice,
             onDismiss: () => { mergeNotice = undefined; render(); },
           }}
           address={address}
-          stage={stage}
           workspace={workspace}
-          bannerMessageID={showYouCallout ? unansweredYouMessage?.id : undefined}
           disconnected={disconnected}
           disabled={disabled}
           buildBusy={buildBusy}
@@ -969,7 +922,12 @@ export function bootstrapViewsPage() {
     if (!sessionCtrl.state.confirmedReload && unsaved()) event.preventDefault();
   });
   window.addEventListener("popstate", () => {
+    const requestedNeedsYou = urlRequestsNeedsYou(window.location.search);
     address = addressFromURL(window.location.search);
+    if (requestedNeedsYou) {
+      window.history.replaceState(null, "", workspaceURL(address));
+      agents.state.needsYouOpen = true;
+    }
     selected = null;
     subjectError = null;
     verdictError = null;
@@ -991,9 +949,15 @@ export function bootstrapViewsPage() {
   });
 
   const link = browserLink();
-  if (window.location.hash !== "") window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  if (window.location.hash !== "" || initialNeedsYou) {
+    window.history.replaceState(null, "", initialNeedsYou ? workspaceURL(address) : window.location.pathname + window.location.search);
+  }
   render();
-  void sessionCtrl.signIn(link);
+  void sessionCtrl.signIn(link).then(() => {
+    if (initialNeedsYou && sessionCtrl.isActive()) {
+      agents.setNeedsYouOpen(true);
+    }
+  });
 }
 
 bootstrapViewsPage();

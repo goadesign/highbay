@@ -513,13 +513,14 @@ async function runSessionAndSecurityScenario(dt, input, facts) {
   };
 
   const needsYou = await evaluate(views, "document.querySelector('.workspace-count')?.textContent");
-  await evaluate(views, "document.querySelector('a[href=\"/views?view=needs-you\"]').click(), true");
-  const waiting = await until(views, `document.querySelectorAll('main .workspace-rows a').length === ${Number(needsYou)}`);
+  await evaluate(views, "document.querySelector('#highbay-needs-you-toggle').click(), true");
+  const waiting = await until(views, `document.querySelectorAll('#highbay-needs-you-tray .needs-you-tray-list a').length === ${Number(needsYou)}`);
   if (waiting.timed_out || Number(needsYou) !== input.change_ids.length) {
     throw new Error("Needs you did not show the same requests as the workspace count");
   }
   await captureSessionScreens("needs-you");
-  await evaluate(views, "document.querySelector('.workspace-where a').click(), true");
+  await evaluate(views, "document.querySelector('#highbay-needs-you-tray button[aria-label=\"Close Needs you\"]').click(), true");
+  await until(views, "document.querySelector('#highbay-needs-you-tray') === null");
 
   // The project options menu must open and dismiss using a real keyboard.
   const vBeforeMenu = await evaluate(views, "window.__highbayViolations.length");
@@ -1306,7 +1307,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   const read = await until(tab, "document.querySelector('main h1')?.textContent === 'Architect is reading your request'");
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   if (!read.timed_out) {
-    if (await evaluate(tab, `document.querySelector(".agent-you-callout") !== null`)) {
+    if (await evaluate(tab, `document.querySelector("#highbay-arrival-toast, #highbay-needs-you-toggle") !== null`)) {
       throw new Error("The Skeptic's routine review note appeared as a request for the user");
     }
     const channelBtnExpr = "Array.from(document.querySelectorAll('.workspace-channel-note button')).find((item) => item.textContent === 'Project channel')";

@@ -330,6 +330,11 @@ func (f *workflowTeamFixture) ListInstalledAgentClients(context.Context) ([]stri
 // DismissNotice completes the test-only team operation without a preference store.
 func (f *workflowTeamFixture) DismissNotice(context.Context, string) error { return nil }
 
+// DismissMessage completes the test-only silent message dismissal without side effects.
+func (f *workflowTeamFixture) DismissMessage(context.Context, *genhighbay.TeamMessageRef) error {
+	return nil
+}
+
 // StopWorkers completes immediately because this fixture never starts processes.
 func (f *workflowTeamFixture) StopWorkers(context.Context, controlplane.BuildIdentity) error {
 	return nil

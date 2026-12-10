@@ -12,7 +12,6 @@ export const sessionKey = "highbay.session";
 export const channelDraftKey = "highbay.channel-draft";
 export const channelReplyKey = "highbay.channel-reply";
 export const channelRecipientKey = "highbay.channel-recipient";
-export const dismissedYouMessageKey = "highbay.dismissed-you-message";
 
 export type SessionStatus = "starting" | "active" | "ended" | "signed-out";
 export type AgentsTab = "channel" | "terminals" | "models";
@@ -405,8 +404,6 @@ export function stageScrollKey(
   switch (address.kind) {
     case "project":
       return stage === "Discover" ? "start" : "project";
-    case "needs-you":
-      return "needs-you";
     case "build":
       return "build";
     case "project-design":
@@ -645,6 +642,87 @@ export async function readBookmarkedVerdict(
   return { ok: true, read: { runKey: verdictRunKey(current), result: run, evidenceResult, history: history.result } };
 }
 
+// readSelectedChange loads the submitted brief, Change Card, and evaluated
+// StudioSnapshot for a change address while preserving active edits on older revisions.
+export async function readSelectedChange(
+  current: Extract<WorkspaceAddress, { kind: "change" }>,
+  latest: WorkspaceOverview,
+  existing: SelectedChangeContent | null,
+  signal: AbortSignal,
+  request: WorkspaceRequest,
+  options: {
+    editingProposal: () => boolean;
+    observeUpdates: (changeID: string, items: readonly DesignUpdate[]) => void;
+  },
+): Promise<
+  | { kind: "aborted" }
+  | { kind: "network"; message: string }
+  | { kind: "verdict"; changeID: string; runID: string }
+  | { kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null; followAddress?: WorkspaceAddress }
+> {
+  if (latest.unreadable.some((item) => item.change_id === current.id)) {
+    return { kind: "ok", subjectError: "Retry or ask the Architect to check the saved design." };
+  }
+  const hasProposal = current.proposal !== undefined ||
+    latest.designing.some((item) => item.change_id === current.id && item.state === "proposal") ||
+    latest.merged.some((item) => item.change_id === current.id) ||
+    latest.agreement_summaries.some((item) => item.change_id === current.id);
+  const [briefRead, proposal] = await Promise.all([
+    request("read_submitted_brief", { change_id: current.id }, signal),
+    hasProposal ? request("get_change", { change_id: current.id }, signal) : null,
+  ]);
+  if (signal.aborted) return { kind: "aborted" };
+  const issue = !briefRead.ok ? briefRead : proposal !== null && !proposal.ok ? proposal : null;
+  if (issue?.kind === "network") return { kind: "network", message: issue.message };
+  if (issue?.kind === "session") return { kind: "aborted" };
+  if (!briefRead.ok) return { kind: "ok", subjectError: briefRead.message };
+  if (proposal !== null && !proposal.ok) return { kind: "ok", subjectError: proposal.message };
+  if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
+
+  const card = proposal.result;
+  options.observeUpdates(card.change_id, card.design_updates?.items ?? []);
+  if (current.discover === true) {
+    return { kind: "ok", selected: { brief: briefRead.result, card }, subjectError: null };
+  }
+  const pendingVerdict = verdictAt(current, card, latest.waiting);
+  if (pendingVerdict !== undefined) {
+    return { kind: "verdict", changeID: pendingVerdict.change_id, runID: pendingVerdict.run_id };
+  }
+  const published = card.proposed_revision ?? card;
+  const opened = current.proposal;
+  const changed = opened !== undefined && opened.revision !== published.request_revision;
+  const keepDraft = () => changed && !opened.saved && options.editingProposal();
+  const retain = existing?.brief.change_id === current.id &&
+    existing.design?.revision.request_revision === opened?.revision ? existing : null;
+  if (keepDraft() && retain !== null) {
+    return { kind: "ok", selected: { ...retain, newerProposal: published.request_revision }, subjectError: null };
+  }
+  const requested = changed && (opened.saved || keepDraft()) ? opened.revision : published.request_revision;
+  const snapshot = await request("get_studio_snapshot", {
+    change_id: current.id, request_revision: requested,
+  }, signal);
+  if (signal.aborted || (!snapshot.ok && snapshot.kind === "session")) return { kind: "aborted" };
+  const resolved = snapshot.ok && snapshot.result.request_revision === requested ? snapshot.result : undefined;
+  if (keepDraft()) {
+    const earlierDesign = requested === opened?.revision ? resolved : undefined;
+    return {
+      kind: "ok",
+      selected: { ...(retain ?? { brief: briefRead.result, card, earlierDesign }), newerProposal: published.request_revision },
+      subjectError: null,
+    };
+  }
+  if (resolved === undefined) {
+    return { kind: "ok", subjectError: !snapshot.ok ? snapshot.message : "The design changed while you were opening it." };
+  }
+  const revision = requested === published.request_revision ? published :
+    requested === card.request_revision ? card : undefined;
+  const nextSelected: SelectedChangeContent = revision === undefined
+    ? { brief: briefRead.result, card, earlierDesign: resolved }
+    : { brief: briefRead.result, card, design: { revision, snapshot: resolved } };
+  const followAddress = changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
+  return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
+}
+
 // agreementRowFor formats a confirmed agreement into a row linked to its saved overview.
 export function agreementRowFor(agreement: BuildAgreement, titles: ReadonlyMap<string, string>) {
   const id = agreementKey(agreement);
@@ -693,8 +771,9 @@ export function stageKeyFor(stage: "Discover" | "Design" | "Build" | "Validate" 
 }
 
 // stageWorkCardMode is the single predicate shared by WorkspaceStageBanner and
-// WorkspaceStageBody so concurrent healthy agent updates stay compact and
-// contextual whenever the user owns the active decision, proposal, or verdict.
+// WorkspaceStageBody so live progress cards stay strictly in Discover's
+// dedicated waiting view and Build setup, never popping in-flow above reading
+// surfaces (Work, Current design, Design, Validate, or ready Build).
 export function stageWorkCardMode(input: {
   address: WorkspaceAddress;
   stage?: WorkspaceStageName;
@@ -704,61 +783,14 @@ export function stageWorkCardMode(input: {
   readyProposals?: WorkspaceOverview["ready_proposals"];
   changeID?: string;
 }): StageWorkCardMode {
-  const { address, stage, openBuild, showBuild, waiting = [], readyProposals = [], changeID } = input;
-  if (address.kind === "needs-you" || address.kind === "project-design") return "hidden";
-  if (address.kind === "change" && address.proposal?.decision !== undefined) return "hidden";
-  if (showBuild && openBuild?.target_progress?.setup.progress.state === "ready") return "hidden";
-  if (address.kind === "verdict") return "compact";
-  if (stage === "Design" && address.kind === "change") {
-    if (address.proposal?.walk !== undefined || address.proposal?.design !== undefined) {
-      return "compact";
-    }
-    const targetChangeID = changeID ?? address.id;
-    const viewedRevision = address.proposal?.revision;
-    const hasPendingHumanAction = waiting.some(({ request }) => {
-      switch (request.type) {
-        case "question":
-        case "proposal":
-          return request.value.change_id === targetChangeID &&
-            (viewedRevision === undefined || request.value.request_revision === viewedRevision);
-        case "design_update":
-          return request.value.change_id === targetChangeID;
-        default:
-          return false;
-      }
-    });
-    const hasReadyProposal = readyProposals.some((proposal) =>
-      proposal.change_id === targetChangeID &&
-      (viewedRevision === undefined || proposal.request_revision === viewedRevision),
-    );
-    if (hasPendingHumanAction || hasReadyProposal) {
-      return "compact";
-    }
+  const { address, stage, openBuild, showBuild } = input;
+  if (showBuild && openBuild?.target_progress?.setup.progress.state !== "ready") {
+    return "full";
   }
-  return "full";
-}
-
-// shouldShowStageYouCallout decides whether an unanswered @You message should
-// preempt the top of the stage as a callout banner. Ordinary informational
-// replies stay in Project channel instead of displacing active Design decisions,
-// ready proposals, reading sub-views, or Validate verdicts; owner-directed
-// requests requiring acknowledgement (needsAcknowledgement) still surface.
-export function shouldShowStageYouCallout(input: {
-  address: WorkspaceAddress;
-  workMode: StageWorkCardMode;
-  channelOpen: boolean;
-  match: { needsAcknowledgement?: boolean } | undefined;
-}): boolean {
-  const { address, workMode, channelOpen, match } = input;
-  if (address.kind === "needs-you" || channelOpen || match === undefined) {
-    return false;
+  if (stage === "Discover" && address.kind === "change") {
+    return "full";
   }
-  const humanOwnsStage = workMode === "compact" ||
-    (address.kind === "change" && address.proposal?.decision !== undefined);
-  if (humanOwnsStage && !match.needsAcknowledgement) {
-    return false;
-  }
-  return true;
+  return "hidden";
 }
 
 // collectPendingConfirmations loads pending predecessor proposals and verifies

@@ -7,10 +7,10 @@ import {
   formatRelativeTime, formatSenderName, roleHasLiveWork, roleMatchesChangeScope, type RoleAttentionMap,
 } from "../domain/roles";
 export { roleMatchesChangeScope };
-import type { ProgressStep, TeamMessage, TeamRoleState } from "../types";
+import type { ProgressStep, TeamRoleState } from "../types";
 import { Icon } from "./icon";
 import { LinkButton } from "./primitives";
-import { AgentMessageCallout, RoleAvatar, StageAttentionBanner } from "./team-activity";
+import { RoleAvatar, StageAttentionBanner } from "./team-activity";
 
 export interface RoleLiveWork {
   source: "progress" | "observed" | "activity";
@@ -304,20 +304,11 @@ export interface StageLiveRegionProps {
   disabled?: boolean;
   showWorkCard?: boolean;
   compactWorkCard?: boolean;
-  attentionMessage?: TeamMessage;
-  attentionQuotedParent?: TeamMessage;
-  sendingReply?: boolean;
-  replyError?: string | null;
   restartingHandle?: string | null;
   restartErrorHandle?: string | null;
   restartErrorMessage?: string | null;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
-  onQuickReply?: (message: TeamMessage, text: string) => Promise<boolean>;
-  onClearReplyError?: () => void;
-  onReply: (message: TeamMessage) => void;
-  onOpenChannel: () => void;
-  onDismissMessage: (messageID: string) => void;
   onFocusAgent: (role: TeamRoleState, messageID?: string) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onRestartRole?: (role: TeamRoleState) => void;
@@ -331,9 +322,9 @@ const STAGE_WORK_ROLES: Readonly<Record<StageLiveRegionProps["stage"], readonly 
   validate: ["builder", "test_writer", "guide"],
 };
 
-// StageLiveRegion composes the top-of-stage attention banner (needs_you),
-// unanswered agent reply callout, and stage-relevant live AgentWorkCard into
-// one consistent surface rendered via StageBannerProvider across every stage.
+// StageLiveRegion composes the stage-scoped recovery banner (needs_you for
+// roles belonging to this stage) and stage-relevant live AgentWorkCard without
+// duplicating non-stage inbound attention owned by the anchored Needs you tray.
 export function StageLiveRegion({
   stage,
   roles,
@@ -345,35 +336,26 @@ export function StageLiveRegion({
   disabled = false,
   showWorkCard = true,
   compactWorkCard = false,
-  attentionMessage,
-  attentionQuotedParent,
-  sendingReply = false,
-  replyError = null,
   restartingHandle = null,
   restartErrorHandle = null,
   restartErrorMessage = null,
   serviceTitles,
   singleServiceKey,
-  onQuickReply,
-  onClearReplyError,
-  onReply,
-  onOpenChannel,
-  onDismissMessage,
   onFocusAgent,
   onOpenTerminal,
   onRestartRole,
 }: StageLiveRegionProps) {
   const allowed = STAGE_WORK_ROLES[stage];
   const stageRoles = roles.filter((role) => allowed.includes(role.role));
-  const hasBlocked = !offline && roles.some((role) =>
+  const hasBlocked = !offline && stageRoles.some((role) =>
     !suppressedBannerHandles?.has(role.handle) && roleAttention.has(role.handle));
   const hasWork = showWorkCard && activeStageWorkRoles(stageRoles, changeID, changeIDs).length > 0;
-  if (!hasBlocked && attentionMessage === undefined && !hasWork) return null;
+  if (!hasBlocked && !hasWork) return null;
 
   return (
     <div className="stage-live-region">
       <StageAttentionBanner
-        roles={roles}
+        roles={stageRoles}
         roleAttention={roleAttention}
         suppressedHandles={suppressedBannerHandles}
         offline={offline}
@@ -387,24 +369,6 @@ export function StageLiveRegion({
         onFocusAgent={(role) => onFocusAgent(role)}
         onRestartRole={onRestartRole}
       />
-      {attentionMessage === undefined ? null : (
-        <AgentMessageCallout
-          message={attentionMessage}
-          quotedParent={attentionQuotedParent}
-          roles={roles}
-          serviceTitles={serviceTitles}
-          singleServiceKey={singleServiceKey}
-          sendingReply={sendingReply}
-          replyError={replyError}
-          onQuickReply={onQuickReply}
-          onClearReplyError={onClearReplyError}
-          onReply={onReply}
-          onOpenChannel={onOpenChannel}
-          onDismiss={onDismissMessage}
-          onFocusAgent={onFocusAgent}
-          onOpenTerminal={onOpenTerminal}
-        />
-      )}
       {showWorkCard ? (
         <AgentWorkCard
           roles={stageRoles}

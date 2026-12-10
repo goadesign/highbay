@@ -222,7 +222,7 @@ func TestOperationPolicyCoversEveryTool(t *testing.T) {
 		"get_team": {CallerUser}, "start_team_agents": {CallerUser},
 		// The conversation and each role's terminal belong to the user's session
 		// alone; no agent or management credential reads, posts or types there.
-		"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser},
+		"get_team_conversation": {CallerUser}, "send_team_message": {CallerUser}, "dismiss_team_message": {CallerUser},
 		"restart_team_role":          {CallerUser},
 		"start_team_role":            {CallerUser},
 		"set_parallel_builder_limit": {CallerUser},

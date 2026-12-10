@@ -74,7 +74,7 @@ var WorkspaceAgentRequest = Type("WorkspaceAgentRequest", func() {
 		Enum("auth", "permission", "question", "silent", "unknown", "error", "message")
 	})
 	Attribute("summary", String, "A short description of what the agent is waiting for.")
-	Attribute("message_id", String, "Identifier of the exact unanswered Project channel message for a message request.")
+	Attribute("message", TeamMessageRef, "Exact Project channel message identity (channel, sequence number, and millisecond send timestamp) for a message request.")
 	Required("role", "handle", "kind", "summary")
 })
 

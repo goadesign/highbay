@@ -4,7 +4,8 @@
 // handles, channels, or revision digests.
 
 import type {
-  TeamMessage, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
+  TeamMessage, TeamMessageRef, TeamRoleState, VerificationScenario,
+  WorkspaceAgentRequest, WorkspaceAttention, WorkspaceChange,
 } from "../types";
 
 // AgentRole identifies a role on the Highbay project team.
@@ -145,7 +146,7 @@ export function roleHasLiveWork(role: TeamRoleState): boolean {
 export function hasAgentAttentionWaiting(
   waiting: readonly WorkspaceAttention[],
   settledWorkerHandles?: ReadonlySet<string>,
-  isMessageAnswered?: (messageID: string) => boolean,
+  isMessageAnswered?: (ref: TeamMessageRef) => boolean,
 ): boolean {
   return waiting.some(({ request }) => {
     if (request.type !== "agent") return false;
@@ -154,8 +155,8 @@ export function hasAgentAttentionWaiting(
     }
     if (
       request.value.kind === "message" &&
-      request.value.message_id !== undefined &&
-      isMessageAnswered?.(request.value.message_id) === true
+      request.value.message !== undefined &&
+      isMessageAnswered?.(request.value.message) === true
     ) {
       return false;
     }
@@ -350,6 +351,37 @@ export function formatVerificationEnvironment(environment: string): string {
       return "isolated service tests";
     default:
       return trimmed;
+  }
+}
+
+// verificationScenarioOutcomeLabel translates a VerificationScenario outcome
+// into plain user-facing wording shared by Validate, Evidence & runs, and Cleanup.
+export function verificationScenarioOutcomeLabel(outcome: VerificationScenario["outcome"]): string {
+  switch (outcome) {
+    case "passed":
+      return "Passed";
+    case "failed":
+      return "Failed";
+    case "not_run":
+      return "Did not run";
+    case "harness_error":
+      return "Could not run";
+  }
+}
+
+// verificationScenarioBadgeVariant maps a VerificationScenario outcome to its
+// Badge variant, reserving destructive styling strictly for failing tests.
+export function verificationScenarioBadgeVariant(
+  outcome: VerificationScenario["outcome"],
+): "success" | "destructive" | "outline" {
+  switch (outcome) {
+    case "passed":
+      return "success";
+    case "failed":
+      return "destructive";
+    case "not_run":
+    case "harness_error":
+      return "outline";
   }
 }
 

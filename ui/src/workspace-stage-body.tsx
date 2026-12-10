@@ -3,14 +3,14 @@ import React from "react";
 import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
 import { agreementKey } from "./features/build/build-model";
 import {
-  AgreedBuildDesign, BuildChannelActivity, BuildStartRefused,
+  AgreedBuildDesign, BuildStartRefused,
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
 } from "./features/build/build-view";
 import { WorkspaceBuildStage } from "./workspace-build-stage";
 import {
   WorkspaceAdoptionCards, WorkspaceBriefStage, type AdoptionCardsOptions,
 } from "./workspace-adoption-cards";
-import { NeedsYou, ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
+import { ProjectHome, type ProjectMergeNotice } from "./features/project/project-view";
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
 import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
 import { ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
@@ -20,7 +20,7 @@ import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import type { DocumentEditing } from "./features/inspect/design-document";
 import {
   Button, DesignMarkdown, LaunchChoicesBox, WorkspaceLink, WorkspaceStage,
-  stageWorkRoleHandles, type AgreedDiagramExport, type QuestionDraft,
+  type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import {
   canStartRepositoryBrief, isUnblockedNewWorkspace, isUnsupportedRepository,
@@ -42,19 +42,16 @@ import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, reviseAnswersMessage, saveStoredValue,
-  selectedDesignRevisionFor, stageKeyFor, stageWorkCardMode, storedValue,
+  selectedDesignRevisionFor, storedValue,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
-  projectName: string;
   hasCurrentDesign: boolean;
   mergeNotice?: ProjectMergeNotice;
   address: WorkspaceAddress;
-  stage?: "Discover" | "Design" | "Build" | "Validate";
   workspace: WorkspaceOverview;
-  bannerMessageID?: string;
   disconnected: boolean;
   disabled: boolean;
   buildBusy: boolean;
@@ -153,7 +150,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    projectName, hasCurrentDesign, mergeNotice, address, stage, workspace, bannerMessageID, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
+    hasCurrentDesign, mergeNotice, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildDetails, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
@@ -208,58 +205,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const assembledCommit = targetProgress?.assembled_commit;
   const agreementNames = new Intl.ListFormat("en");
   const agentsChannelOpen = agentsState.open && agentsState.tab === "channel";
-  const activityMessages = team.recent_messages.filter((item) => item.id !== bannerMessageID);
-  const workMode = stageWorkCardMode({
-    address,
-    stage,
-    openBuild,
-    showBuild,
-    waiting,
-    readyProposals: workspace.ready_proposals,
-    changeID: currentChangeID ?? openBuild?.change_id,
-  });
-  const shownWorkHandles = workMode !== "hidden"
-    ? stageWorkRoleHandles(stageKeyFor(stage), team.roles, currentChangeID ?? undefined)
-    : undefined;
-  const channelActivity = (
-    <BuildChannelActivity
-      messages={activityMessages}
-      roles={team.roles}
-      omitHeartbeatHandles={shownWorkHandles}
-      offline={disconnected}
-      serviceTitles={serviceTitles}
-      singleServiceKey={singleServiceKey}
-      agentsChannelOpen={agentsChannelOpen}
-      onOpenChannel={agents.openChannel}
-      onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
-      visibleTerminalHandle={agentsState.visibleTerminalHandle}
-      onToggleTerminal={agents.toggleTerminal}
-      onReplyMessage={(message) => agents.replyToMessage(message, team.roles)}
-    />
-  );
-
-  if (address.kind === "needs-you") {
-    return (
-      <NeedsYou
-        projectName={projectName}
-        workspace={workspace}
-        activeBuild={heading === undefined ? undefined : { title: buildTitle, address: buildAddress, progress: heading }}
-        disconnected={disconnected}
-        disabled={disabled}
-        serviceTitles={serviceTitles}
-        singleServiceKey={singleServiceKey}
-        restartingHandle={agentsState.restartingHandle}
-        restartErrorHandle={agentsState.restartErrorHandle}
-        restartErrorMessage={agentsState.restartErrorMessage}
-        onNavigate={onNavigate}
-        onOpenAgent={agents.openTerminal}
-        onFocusAgent={(role) => agents.focusAgentInChannel(role, undefined, team.recent_messages)}
-        onRestartAgent={(role) => void agents.restartTerminal(role)}
-        onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
-        onRetry={onRefresh}
-      />
-    );
-  }
 
   if (address.kind === "project") {
     const hasBuild = heading !== undefined || waitingAgreements.length > 0 || preparingAgreements.length > 0 || missingAgreementTitle;
@@ -837,7 +782,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         decisionKey={address.proposal?.decision}
         questionsToAnswer={questionsToAnswer}
         original={<OriginalBrief brief={brief} />}
-        activity={channelActivity}
         boundary={boundary === undefined ? undefined : (
           <DesignMarkdown
             markdown={boundary}
@@ -907,7 +851,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         migration={workspaceMigration}
         team={team}
         roleAttention={roleAttention}
-        messages={activityMessages}
+        messages={team.recent_messages}
         adoption={adoption}
         disconnected={disconnected}
         disabled={disabled || subjectError !== null}

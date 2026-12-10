@@ -802,6 +802,39 @@ func BuildSendTeamMessagePayload(highbaySendTeamMessageBody *string) (*highbay.S
 	return v, nil
 }
 
+// BuildDismissTeamMessagePayload builds the payload for the highbay
+// dismiss_team_message endpoint from CLI flags.
+func BuildDismissTeamMessagePayload(highbayDismissTeamMessageBody *string) (*highbay.TeamMessageRef, error) {
+	var err error
+	var body DismissTeamMessageRequestBody
+	{
+		if highbayDismissTeamMessageBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayDismissTeamMessageBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"channel\": \"#e\",\n      \"sent_at_ms\": 8169999617860786661,\n      \"seq\": 5173324593037025971\n   }'")
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", body.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+		if body.Seq < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", body.Seq, 1, true))
+		}
+		if body.SentAtMs < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", body.SentAtMs, 0, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.TeamMessageRef{
+		Channel:  body.Channel,
+		Seq:      body.Seq,
+		SentAtMs: body.SentAtMs,
+	}
+
+	return v, nil
+}
+
 // BuildStartTeamAgentsPayload builds the payload for the highbay
 // start_team_agents endpoint from CLI flags.
 func BuildStartTeamAgentsPayload(highbayStartTeamAgentsBody *string) (*highbay.StartTeamAgentsPayload, error) {
