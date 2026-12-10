@@ -865,7 +865,7 @@ async function exerciseIdentityReply(tab, question, answer) {
     }
     await waitForPaint(tab);
   }
-  const clickedReply = await evaluate(
+  const sender = await evaluate(
     tab,
     `(() => {
       const row = Array.from(document.querySelectorAll(".channel-line")).find((line) =>
@@ -873,12 +873,14 @@ async function exerciseIdentityReply(tab, question, answer) {
         line.querySelector("button[aria-label^='Reply to Architect']")
       );
       const replyBtn = row?.querySelector("button[aria-label^='Reply to Architect']");
-      if (replyBtn) { replyBtn.click(); return true; }
-      return false;
+      if (!replyBtn) return "";
+      const sender = row.querySelector(".channel-from")?.textContent.trim();
+      replyBtn.click();
+      return sender || "";
     })()`
   );
-  if (!clickedReply) {
-    throw new Error("identity-wake-spoof: could not click Reply to Architect button");
+  if (!sender) {
+    throw new Error("identity-wake-spoof: could not read the sender and click Reply");
   }
   const replyingShown = await until(
     tab,
@@ -940,7 +942,7 @@ async function exerciseIdentityReply(tab, question, answer) {
   if (cleared.timed_out) {
     throw new Error("identity-wake-spoof: composer did not clear after sending reply");
   }
-  return { opened, sent };
+  return { opened, sender, sent };
 }
 
 // visitFailedResult opens Review result during verification-failed, measures &
@@ -1731,6 +1733,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let sawFailureBeforePass = false;
   let replyAction = null;
   let replacementReply = null;
+  let lookalikeSender = "";
   let draftPreservation = null;
   let validateAction = null;
 
@@ -1853,6 +1856,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     ) {
       await openProjectChannel(tab);
     }
+    if (scenarioName === "identity-wake-spoof" && state.step_name === "lookalike-posted") {
+      lookalikeSender = await evaluate(tab, `Array.from(document.querySelectorAll(".channel-line")).find((line) =>
+        line.querySelector(".channel-body")?.textContent.includes("Is this separate participant visible?")
+      )?.querySelector(".channel-from")?.textContent.trim() ?? ""`);
+    }
 
     // 5. Capture the immediate post-update frame at the primary viewport/theme.
     let afterCapture = "";
@@ -1909,6 +1917,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     wake_log: finalState.wake_log || [],
     reply_action: replyAction,
     replacement_reply: replacementReply,
+    lookalike_sender: lookalikeSender,
     draft_preservation: draftPreservation,
     validate_action: validateAction,
     steps: stepsReport,
