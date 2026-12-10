@@ -139,17 +139,28 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 func (c *ControlPlane) acceptVerificationRun(
 	ctx context.Context, principal Principal, held buildFile, candidate string, span trace.Span,
 ) (*genhighbay.VerificationRun, error) {
+	run, _, err := c.acceptVerificationRunWithDedupe(ctx, principal, held, candidate, span, false)
+	return run, err
+}
+
+// acceptVerificationRunWithDedupe starts verification for candidate and, when
+// dedupeCurrent is true, atomically skips starting if any run for the exact
+// current build inputs already exists under c.studioRunMu. A successful start
+// clears any saved AutoVerifyFailure on the open build.
+func (c *ControlPlane) acceptVerificationRunWithDedupe(
+	ctx context.Context, principal Principal, held buildFile, candidate string, span trace.Span, dedupeCurrent bool,
+) (*genhighbay.VerificationRun, bool, error) {
 	target := held.newestAcceptedTarget()
 	if target == nil || !held.targetSetupAcceptsWork() {
-		return nil, genhighbay.MakeConflict(errors.New("Finish preparing this build target before verifying it."))
+		return nil, false, genhighbay.MakeConflict(errors.New("Finish preparing this build target before verifying it."))
 	}
 	workspace := c.currentWorkspaceDir()
 	if err := c.checkVerificationCandidate(ctx, workspace, held, candidate); err != nil {
-		return nil, verificationStartInputError(span, held.ChangeID, err)
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
 	verCfg, coverage, err := c.verificationPlan(ctx, principal, held.ChangeID, held.RequestRevision, candidate)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	runID := verifyrun.NewRunID()
 	plan := verCfg.Plan
@@ -166,20 +177,34 @@ func (c *ControlPlane) acceptVerificationRun(
 	c.studioRunMu.Lock()
 	defer c.studioRunMu.Unlock()
 	c.mu.RLock()
-	defer c.mu.RUnlock()
+	rLocked := true
+	defer func() {
+		if rLocked {
+			c.mu.RUnlock()
+		}
+	}()
 	current, err := c.buildForVerificationStart(ctx, principal, workspace, held, target.ID)
 	if err != nil {
-		return nil, verificationStartInputError(span, held.ChangeID, err)
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
 	if current.Number != held.Number || !current.StartedAt.Equal(held.StartedAt) ||
 		current.BaseGeneration != held.BaseGeneration ||
 		(current.StudioBuild && (current.AssembledCommit != candidate ||
 			(!current.TestWriterOnly && !allSlicesCheckedAt(current)))) {
-		return nil, genhighbay.MakeConflict(errors.New("The candidate changed while preparing verification. Review the current build and verify again."))
+		return nil, false, genhighbay.MakeConflict(errors.New("The candidate changed while preparing verification. Review the current build and verify again."))
+	}
+	if dedupeCurrent {
+		exists, existsErr := c.hasCurrentVerificationRunLocked(principal, current)
+		if existsErr != nil {
+			return nil, false, existsErr
+		}
+		if exists {
+			return nil, true, nil
+		}
 	}
 	story, err := c.acceptedVerificationStory(current, target, coverage)
 	if err != nil {
-		return nil, verificationStartInputError(span, held.ChangeID, err)
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
 	req := verifyrun.Request{
 		RunID: runID, Owner: principal.ID, ChangeID: current.ChangeID,
@@ -187,22 +212,63 @@ func (c *ControlPlane) acceptVerificationRun(
 	}
 	inputsCurrent, err := c.currentVerificationInputs(principal, current.ChangeID, req)
 	if err != nil {
-		return nil, verificationStartInputError(span, held.ChangeID, err)
+		return nil, false, verificationStartInputError(span, held.ChangeID, err)
 	}
 	if !inputsCurrent {
-		return nil, genhighbay.MakeConflict(errors.New("The agreed inputs or selected tests changed before the run was accepted. Review the current build and verify again."))
+		return nil, false, genhighbay.MakeConflict(errors.New("The agreed inputs or selected tests changed before the run was accepted. Review the current build and verify again."))
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if _, err := verifyrun.Start(
 		verCfg.RunsDir, req, verCfg.Command, settings, c.buildCacheDir, c.verificationEnv...,
 	); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "start verification run")
-		return nil, fmt.Errorf("start verification: %w", err)
+		return nil, false, fmt.Errorf("start verification: %w", err)
 	}
-	return statusResult(req, verifyrun.State{Kind: verifyrun.StateRunning}, inputsCurrent, nil), nil
+	hasFailure := current.AutoVerifyFailure != nil
+	rLocked = false
+	c.mu.RUnlock()
+	if hasFailure {
+		c.mu.Lock()
+		if latest, found, loadErr := c.cards.loadOpenBuild(); loadErr == nil && found &&
+			latest.ChangeID == current.ChangeID && latest.StartedAt.Equal(current.StartedAt) &&
+			latest.AutoVerifyFailure != nil {
+			latest.AutoVerifyFailure = nil
+			if saveErr := c.cards.saveOpenBuild(latest); saveErr != nil {
+				span.RecordError(saveErr)
+			}
+		}
+		c.mu.Unlock()
+	}
+	return statusResult(req, verifyrun.State{Kind: verifyrun.StateRunning}, inputsCurrent, nil), false, nil
+}
+
+// hasCurrentVerificationRunLocked reports whether any verification run for
+// current's exact inputs already exists on disk. Callers must hold c.mu.RLock.
+func (c *ControlPlane) hasCurrentVerificationRunLocked(principal Principal, current buildFile) (bool, error) {
+	if c.runsDir == "" {
+		return false, nil
+	}
+	runs, err := verifyrun.List(c.runsDir, principal.ID, current.ChangeID)
+	if err != nil {
+		return false, fmt.Errorf("read verification runs before automatic verification: %w", err)
+	}
+	for _, existing := range runs {
+		if existing.Request.Plan.RequestRevision != current.RequestRevision ||
+			existing.Request.AcceptedAt.Before(current.StartedAt) {
+			continue
+		}
+		cur, curErr := c.currentVerificationInputs(principal, current.ChangeID, existing.Request)
+		if curErr != nil {
+			return false, curErr
+		}
+		if cur {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 // checkVerificationCandidate applies the same Git and agreement checks to both

@@ -7153,6 +7153,39 @@ func ValidateGetBuildResultAcceptanceExampleTransport(value *GetBuildResultAccep
 	return err
 }
 
+// GetBuildResultAutoVerifyFailureTransport stores JSON fields until they have been validated.
+type GetBuildResultAutoVerifyFailureTransport struct {
+	// Plain-English reason automatic verification could not start.
+	Reason *string `json:"reason"`
+	// UTC time when automatic verification failed to start.
+	FailedAt *string `json:"failed_at"`
+}
+
+// ValidateGetBuildResultAutoVerifyFailureTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultAutoVerifyFailureTransport(value *GetBuildResultAutoVerifyFailureTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1024, false))
+		}
+	}
+	if value.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *value.FailedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
 // GetBuildResultBuildAgreementTransport stores JSON fields until they have been validated.
 type GetBuildResultBuildAgreementTransport struct {
 	// Identifier of the Change Card.
@@ -7447,6 +7480,10 @@ type GetBuildResultBuildTargetProgressTransport struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `json:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *GetBuildResultAutoVerifyFailureTransport `json:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *GetBuildResultVerificationRunSummaryTransport `json:"latest_run,omitempty"`
@@ -7503,6 +7540,11 @@ func ValidateGetBuildResultBuildTargetProgressTransport(value *GetBuildResultBui
 	}
 	if value.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *value.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.AutoVerifyFailure != nil {
+		if err2 := ValidateGetBuildResultAutoVerifyFailureTransport(value.AutoVerifyFailure); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.LatestRun != nil {
 		if err2 := ValidateGetBuildResultVerificationRunSummaryTransport(value.LatestRun); err2 != nil {
@@ -40433,6 +40475,15 @@ func encodeArchitectBriefFileToGetBriefResultArchitectBriefFileTransport(v *high
 	return res
 }
 
+func encodeAutoVerifyFailureToGetBuildResultAutoVerifyFailureTransport(v *highbay.AutoVerifyFailure) *GetBuildResultAutoVerifyFailureTransport {
+	res := &GetBuildResultAutoVerifyFailureTransport{
+		Reason:   &v.Reason,
+		FailedAt: &v.FailedAt,
+	}
+
+	return res
+}
+
 func encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v *highbay.BaselineCheck) *BeginChangeResultBaselineCheckTransport {
 	res := &BeginChangeResultBaselineCheckTransport{
 		OpID:       &v.OpID,
@@ -40774,6 +40825,9 @@ func encodeBuildTargetProgressToGetBuildResultBuildTargetProgressTransport(v *hi
 			continue
 		}
 		res.UnavailableWorkers[i] = encodeBuildWorkerToGetBuildResultBuildWorkerTransport2(val)
+	}
+	if v.AutoVerifyFailure != nil {
+		res.AutoVerifyFailure = encodeAutoVerifyFailureToGetBuildResultAutoVerifyFailureTransport(v.AutoVerifyFailure)
 	}
 	if v.LatestRun != nil {
 		res.LatestRun = encodeVerificationRunSummaryToGetBuildResultVerificationRunSummaryTransport(v.LatestRun)

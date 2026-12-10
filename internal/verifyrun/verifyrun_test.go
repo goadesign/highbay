@@ -597,3 +597,26 @@ func writeListedRun(t *testing.T, root, runID, owner, changeID string, acceptedA
 		require.NoError(t, os.WriteFile(filepath.Join(dir, resultFile), []byte(resultBody), 0o600))
 	}
 }
+
+func TestStartCleansUpRunDirectoryWhenSupervisorFailsToStart(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	runID := NewRunID()
+	plan := evaluatorPlan
+	plan.WorkDir = filepath.Join(root, runID, "work")
+	_, err := Start(root, Request{
+		RunID:      runID,
+		Owner:      "alice",
+		ChangeID:   "chg-1",
+		AcceptedAt: time.Now().UTC(),
+		Timeout:    time.Minute,
+		Plan:       plan,
+	}, []string{"/nonexistent-highbay-verifier-binary"}, nil, t.TempDir())
+	require.Error(t, err)
+
+	runs, listErr := List(root, "alice", "chg-1")
+	require.NoError(t, listErr)
+	assert.Empty(t, runs, "a failed supervisor launch must not leave an unstarted run directory behind")
+	_, statErr := os.Stat(filepath.Join(root, runID))
+	assert.True(t, os.IsNotExist(statErr), "run directory should be removed when supervisor fails to start")
+}

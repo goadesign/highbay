@@ -643,8 +643,18 @@ func (c *ControlPlane) builderHasWork(ctx context.Context, owner string, held he
 	if held.file.TestWriterOnly {
 		return false, nil
 	}
-	if held.file.StudioBuild && (!allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "") {
-		return true, nil
+	if held.file.StudioBuild {
+		if !allSlicesCheckedAt(held.file) || held.file.AssembledCommit == "" {
+			return true, nil
+		}
+		if held.file.AutoVerifyFailure != nil && held.file.AutoVerifyFailure.AssembledCommit == held.file.AssembledCommit {
+			return false, nil
+		}
+		// Highbay starts verification automatically once all Studio slices and
+		// tests are ready; assembled Studio builds only owe Builder work when an
+		// unrepaired failed verification run needs repair.
+		failed, err := c.latestCurrentStudioFailedRun(ctx, held.file, held.record, owner)
+		return failed != nil, err
 	}
 	runs, err := c.eligibleBuildRuns(ctx, owner, held.file)
 	if err != nil {

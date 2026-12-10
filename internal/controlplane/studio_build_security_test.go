@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -24,6 +25,8 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/scaffold"
+	"github.com/goadesign/highbay/internal/testmodule"
 	"github.com/goadesign/highbay/internal/testwriter"
 	"github.com/goadesign/highbay/internal/verify"
 	"github.com/goadesign/highbay/internal/verifyrun"
@@ -486,39 +489,74 @@ func TestStudioBuildFailedTransplantFindingsSupersededAndModes(t *testing.T) {
 	assert.Contains(t, string(priorCode), "package s1")
 }
 
-// TestStudioBuildTestWriterOnlyTriggerVerification verifies that accepting
-// tests on a |S| == 0 TestWriterOnly build releases reportMu/workingCopyTurn
-// and triggers VerifyChange cleanly without deadlocking.
-func TestStudioBuildTestWriterOnlyTriggerVerification(t *testing.T) {
+// TestStudioBuildReadyTriggerVerification verifies that accepting tests on both
+// a |S| == 0 TestWriterOnly build and an assembled multi-service Studio build
+// releases reportMu/workingCopyTurn and reconciles automatic verification
+// without needing a Builder polling loop.
+func TestStudioBuildReadyTriggerVerification(t *testing.T) {
 	t.Parallel()
-	exporter := tracetest.NewInMemoryExporter()
-	provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
-	t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
+	for _, tc := range []struct {
+		name           string
+		testWriterOnly bool
+	}{
+		{name: "test_writer_only", testWriterOnly: true},
+		{name: "assembled_builder_and_tester", testWriterOnly: false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			exporter := tracetest.NewInMemoryExporter()
+			provider := sdktrace.NewTracerProvider(sdktrace.WithSyncer(exporter))
+			t.Cleanup(func() { assert.NoError(t, provider.Shutdown(context.Background())) })
 
-	cp, revision := newReportFixture(t, Options{
-		TracerProvider:  provider,
-		RunsDir:         t.TempDir(),
-		WrittenTestRuns: &WrittenTestRuns{Timeout: time.Minute},
-	}, &standInCopy{check: accepting})
-	cp.mu.Lock()
-	saved, found, err := cp.cards.loadOpenBuild()
-	require.NoError(t, err)
-	require.True(t, found)
-	saved.StudioBuild = true
-	saved.TestWriterOnly = true
-	saved.AttemptID = "attempt-tw-only"
-	saved.BaseCommits = map[int]string{0: saved.Base}
-	saved.AssembledCommit = saved.Base
-	saved.Roles = buildRolesTestWriterOnly
-	require.NoError(t, cp.cards.saveOpenBuild(saved))
-	cp.mu.Unlock()
+			cp, revision := newReportFixture(t, Options{
+				TracerProvider:  provider,
+				RunsDir:         t.TempDir(),
+				WrittenTestRuns: &WrittenTestRuns{Timeout: time.Minute},
+			}, &standInCopy{check: accepting})
+			cp.mu.Lock()
+			saved, found, err := cp.cards.loadOpenBuild()
+			if err == nil && found {
+				saved.StudioBuild = true
+				saved.TestWriterOnly = tc.testWriterOnly
+				saved.AttemptID = "attempt-" + tc.name
+				saved.BaseCommits = map[int]string{0: saved.Base}
+				saved.AssembledCommit = saved.Base
+				if tc.testWriterOnly {
+					saved.Roles = buildRolesTestWriterOnly
+				} else {
+					saved.Roles = buildRolesBuilderAndTestWriter
+					saved.WorkerSlots = []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder-1"}}
+					saved.Slices = []sliceAssignment{{
+						ServiceKey:  "svc",
+						State:       "checked",
+						WorkerSlot:  0,
+						SliceCommit: saved.Base,
+						TreeDigest:  saved.Base,
+						ProofDigest: "proof-v1",
+					}}
+				}
+				err = cp.cards.saveOpenBuild(saved)
+			}
+			cp.mu.Unlock()
+			require.NoError(t, err)
+			require.True(t, found)
 
-	_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
-	require.NoError(t, err)
-	reportTests(t, cp, revision)
-	waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
-	span := waitForSpan(t, exporter, "highbay.controlplane.trigger_test_writer_only_verification")
-	assert.Equal(t, "highbay.controlplane.trigger_test_writer_only_verification", span.Name)
+			if !tc.testWriterOnly {
+				// Assembled Studio build waiting on Tester owes Builder zero polling work.
+				builderCtx := asCaller("alice@example.com", CallerBuilder)
+				listed, listErr := cp.ListBuilderAssignments(builderCtx)
+				require.NoError(t, listErr)
+				assert.Empty(t, listed.Assignments, "Builder must owe no polling work while waiting on Tester")
+			}
+
+			_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			require.NoError(t, err)
+			reportTests(t, cp, revision)
+			waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
+			span := waitForSpan(t, exporter, "highbay.controlplane.reconcile_auto_verification")
+			assert.Equal(t, "highbay.controlplane.reconcile_auto_verification", span.Name)
+		})
+	}
 }
 
 // TestStudioSliceGenerateCodeRefreshesExternalMocksOnly verifies end-to-end
@@ -904,4 +942,455 @@ func (c *Client) Fetch(arg0 context.Context, arg1 string) (string, error) {
 	betaGen, err := cp.GenerateCode(builderCtx, &genhighbay.GenerateCodePayload{})
 	require.NoError(t, err)
 	assert.Empty(t, betaGen.FilesWritten, "service without external clients writes zero mock files")
+}
+
+// TestStudioBuildAutoVerifyRestartDedupeAndFailure proves the level-triggered
+// automatic verification invariants:
+//   - saving a ready Studio build and restarting ControlPlane reconciles and
+//     starts exactly one verification run via resumeSavedBuildSetup;
+//   - concurrent reconcileAutoVerification calls atomically dedupe under
+//     studioRunMu and start exactly one run;
+//   - an automatic start failure is persisted on the open build (reason +
+//     failed_at), surfaced on BuildTargetProgress.AutoVerifyFailure without
+//     waking Builder polling, preserved across restart, and cleared by the next
+//     successful verification start.
+func TestStudioBuildAutoVerifyRestartDedupeAndFailure(t *testing.T) {
+	const localHighbayVer = "v0.99.0-test"
+	configureStudioGateHighbayProxy(t, localHighbayVer)
+
+	twoFiles, _, _, _ := studioTwoServiceDesign(t)
+	modInput := maps.Clone(twoFiles)
+	modInput["go.mod"] = "module example.com/studiobuild\n\ngo 1.27.3\n\nrequire (\n" +
+		"\tgithub.com/goadesign/highbay " + localHighbayVer + "\n" +
+		"\tgithub.com/goadesign/highbay/story " + testmodule.HighbayVersion(t, "github.com/goadesign/highbay/story") + "\n" +
+		"\tgithub.com/kr/text " + testmodule.KRTextVersion + "\n" +
+		"\tgo.opentelemetry.io/contrib/instrumentation/net/http/otelhttp " + testmodule.HighbayVersion(t, "go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp") + "\n" +
+		"\tgo.opentelemetry.io/otel " + testmodule.HighbayVersion(t, "go.opentelemetry.io/otel") + "\n" +
+		"\tgoa.design/clue " + testmodule.HighbayVersion(t, "goa.design/clue") + "\n" +
+		"\tgoa.design/goa-ai " + testmodule.HighbayVersion(t, "goa.design/goa-ai") + "\n" +
+		"\tgoa.design/goa/v3 " + testmodule.HighbayVersion(t, "goa.design/goa/v3") + "\n" +
+		"\tgoa.design/model " + testmodule.HighbayVersion(t, "goa.design/model") + "\n" +
+		"\tgolang.org/x/sync " + testmodule.HighbayVersion(t, "golang.org/x/sync") + "\n" +
+		")\n"
+	modInput["cmd_dep_anchor.go"] = "package studiobuild\n\nimport (\n" +
+		"\t_ \"github.com/goadesign/highbay/verify/service\"\n" +
+		"\t_ \"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp\"\n" +
+		"\t_ \"go.opentelemetry.io/otel\"\n" +
+		"\t_ \"goa.design/clue/clue\"\n" +
+		"\t_ \"goa.design/clue/health\"\n" +
+		"\t_ \"golang.org/x/sync/errgroup\"\n" +
+		")\n"
+	tidied := testmodule.Tidy(t, modInput)
+
+	// Seed the Studio repository and open build once so all three subtests
+	// exercise the real contract gate and verification runner with fresh runsDirs.
+	buildCacheDir := t.TempDir()
+	reportDir := realTempDir(t)
+	seedRunsDir := realTempDir(t)
+	repo, _, seedCP := newStudioBuildHarness(t, func(opts *Options) {
+		opts.RunsDir = seedRunsDir
+		opts.BuildCacheDir = buildCacheDir
+		opts.WrittenTestRuns = &WrittenTestRuns{
+			ReportDir: reportDir,
+			Command:   []string{"/bin/sh", "-c", "sleep 0.3", "sh"},
+			Timeout:   time.Hour,
+		}
+	})
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte(tidied["go.mod"]), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.sum"), []byte(tidied["go.sum"]), 0o600))
+	productionBuildGit(t, repo, "add", "go.mod", "go.sum")
+	productionBuildGit(t, repo, "commit", "-q", "-m", "Include highbay runtime module")
+	head := strings.TrimSpace(productionBuildGit(t, repo, "rev-parse", "HEAD"))
+
+	sysEval, err := seedCP.evaluator.EvaluateSystem(t.Context(), twoFiles, map[string]string{
+		"go.mod": tidied["go.mod"],
+		"go.sum": tidied["go.sum"],
+	})
+	require.NoError(t, err)
+
+	userCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: studioOwner, Kind: CallerUser})
+	card := confirmStudioChange(t, seedCP, "chg-auto-verify", head, twoFiles, tidied["go.mod"], sysEval.DesignDeps, sysEval)
+	_, err = addSingleAgreement(seedCP, userCtx, &genhighbay.BuildAgreement{
+		ChangeID:        card.ChangeID,
+		RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+
+	saved := mustOpenBuildFile(t, seedCP)
+	g0 := saved.BaseCommits[0]
+	targetID := saved.newestAcceptedTarget().ID
+
+	// Commit a clean candidate descending from g0 without altering immutable design/gen files.
+	productionBuildGit(t, repo, "checkout", "-q", "-B", testwriter.BuilderRole.Branch(saved.Number), g0)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "services", "alpha", "impl.go"), []byte("package alpha\n\nconst Ready = true\n"), 0o600))
+	productionBuildGit(t, repo, "add", "services/alpha/impl.go")
+	productionBuildGit(t, repo, "commit", "-q", "-m", "Implement alpha")
+	candidate := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	productionBuildGit(t, repo, "checkout", "-q", "main")
+
+	// Commit an accepted tests tree inside the existing .highbay-tests worktree.
+	testsWorktree := filepath.Join(repo, testwriter.Folder)
+	require.NoError(t, os.MkdirAll(filepath.Join(testsWorktree, "eval", "gen", "cmd", "studiobuild-evals"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(testsWorktree, "eval", "go.mod"), []byte("module example.com/studiobuild/eval\n\ngo 1.27.3\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(testsWorktree, "eval", "gen", "cmd", "studiobuild-evals", "main.go"), []byte("package main\n\nfunc main() {}\n"), 0o600))
+	productionBuildGit(t, testsWorktree, "add", "eval/go.mod", "eval/gen/cmd/studiobuild-evals/main.go")
+	productionBuildGit(t, testsWorktree, "commit", "-q", "-m", "Accept tests")
+	testsCommit := productionBuildGit(t, testsWorktree, "rev-parse", "HEAD")
+
+	checkedAt := time.Now().UTC()
+	saved.AssembledCommit = candidate
+	for i := range saved.Slices {
+		sl := &saved.Slices[i]
+		sl.State = "checked"
+		sl.SliceCommit = candidate
+		sl.TreeDigest = productionBuildGit(t, repo, "rev-parse", candidate+":services/"+sl.ServiceKey)
+		sl.ProofDigest = computeSliceProofDigest(saved.AttemptID, saved.BaseGeneration, sl.ServiceKey, sl.SliceCommit, sl.TreeDigest, "auto-verify-fixture")
+		sl.LastCheckAt = &checkedAt
+	}
+	saved.ReportNumber = 1
+	saved.TestWriter = testWriterAssignment{
+		State:     testsAccepted,
+		Commit:    testsCommit,
+		CheckedAt: checkedAt,
+	}
+	seedCP.mu.Lock()
+	saveErr := seedCP.cards.saveOpenBuild(saved)
+	seedCP.mu.Unlock()
+	require.NoError(t, saveErr)
+	cardsDir := seedCP.cards.dir
+	workspace := seedCP.activeWorkspaceDir
+
+	// Before any verification run exists on disk (the window while automatic
+	// verification prepares and checks candidate contracts), an assembled Studio
+	// build with accepted tests must owe Builder zero polling work or wakeups.
+	preStartBuilder := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+	preStartList, preListErr := seedCP.ListBuilderAssignments(preStartBuilder)
+	require.NoError(t, preListErr)
+	assert.Empty(t, preStartList.Assignments, "ready assembled Studio build must not wake Builder before run starts")
+	preStartAssign, preAssignErr := seedCP.assignmentGenerations(t.Context())
+	require.NoError(t, preAssignErr)
+	assert.False(t, preStartAssign.BuilderHasWork)
+
+	// Close seedCP while zero runs exist so each subtest reopens cardsDir with a fresh runsDir.
+	require.NoError(t, seedCP.Close())
+
+	openServer := func(t *testing.T, runsDir string, cmd []string) *ControlPlane {
+		t.Helper()
+		cp, openErr := newControlPlaneFixture(Options{
+			CardsDir:      cardsDir,
+			WorkspaceDir:  workspace,
+			RunsDir:       runsDir,
+			BuildCacheDir: buildCacheDir,
+			WrittenTestRuns: &WrittenTestRuns{
+				ReportDir: reportDir,
+				Command:   cmd,
+				Timeout:   time.Hour,
+			},
+			Team: &TeamBinding{Owner: studioOwner, Service: testTeamBinding().Service},
+		})
+		require.NoError(t, openErr)
+		return cp
+	}
+
+	t.Run("restart_reconciles_ready_build_to_exactly_one_run", func(t *testing.T) {
+		runsDir := realTempDir(t)
+		cp := openServer(t, runsDir, []string{"/bin/sh", "-c", "sleep 0.4", "sh"})
+		defer func() { assert.NoError(t, cp.Close()) }()
+
+		var runs []verifyrun.Run
+		require.Eventually(t, func() bool {
+			var listErr error
+			runs, listErr = verifyrun.List(runsDir, studioOwner, card.ChangeID)
+			return listErr == nil && len(runs) == 1
+		}, 60*time.Second, 25*time.Millisecond, "restarted server must reconcile and start exactly one verification run")
+
+		// While the run is in flight, ListBuilderAssignments reports empty.
+		builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+		listed, listErr := cp.ListBuilderAssignments(builderCtx)
+		require.NoError(t, listErr)
+		assert.Empty(t, listed.Assignments)
+
+		// A second reconcile call must dedupe cleanly and keep exactly one run.
+		cp.reconcileAutoVerification(t.Context())
+		after, listErr := verifyrun.List(runsDir, studioOwner, card.ChangeID)
+		require.NoError(t, listErr)
+		assert.Len(t, after, 1)
+	})
+
+	t.Run("concurrent_reconcile_dedupes_atomically", func(t *testing.T) {
+		runsDir := realTempDir(t)
+		// Open with a fresh runsDir so startup reconciliation races alongside
+		// four explicit concurrent reconcileAutoVerification callers.
+		cp := openServer(t, runsDir, []string{"/bin/sh", "-c", "sleep 0.4", "sh"})
+		defer func() { assert.NoError(t, cp.Close()) }()
+
+		const workers = 4
+		start := make(chan struct{})
+		done := make(chan struct{}, workers)
+		for range workers {
+			go func() {
+				<-start
+				cp.reconcileAutoVerification(t.Context())
+				done <- struct{}{}
+			}()
+		}
+		close(start)
+		for range workers {
+			<-done
+		}
+		runs, listErr := verifyrun.List(runsDir, studioOwner, card.ChangeID)
+		require.NoError(t, listErr)
+		if len(runs) != 1 {
+			cur := mustOpenBuildFile(t, cp)
+			t.Fatalf("expected 1 run, got %d; auto_verify_failure=%+v", len(runs), cur.AutoVerifyFailure)
+		}
+	})
+
+	t.Run("failed_auto_start_persists_and_clears_on_next_start", func(t *testing.T) {
+		runsDir := realTempDir(t)
+		cp := openServer(t, runsDir, []string{"/nonexistent-highbay-verifier-binary"})
+
+		// Startup reconcile fails on the nonexistent verifier and persists AutoVerifyFailure.
+		var started *genhighbay.StartedBuild
+		require.Eventually(t, func() bool {
+			build, getErr := cp.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+			if getErr != nil {
+				return false
+			}
+			s, ok := build.Build.AsStarted()
+			if !ok || s.TargetProgress == nil || s.TargetProgress.AutoVerifyFailure == nil {
+				return false
+			}
+			started = s
+			return true
+		}, 60*time.Second, 25*time.Millisecond, "failed automatic start must persist and surface on BuildTargetProgress")
+		assert.NotEmpty(t, started.TargetProgress.AutoVerifyFailure.Reason)
+		_, parseErr := time.Parse(time.RFC3339Nano, started.TargetProgress.AutoVerifyFailure.FailedAt)
+		assert.NoError(t, parseErr)
+
+		// Saved AutoVerifyFailure must not hand recovery to a Builder poll.
+		builderCtx := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "builder", Kind: CallerBuilder})
+		listed, listErr := cp.ListBuilderAssignments(builderCtx)
+		require.NoError(t, listErr)
+		assert.Empty(t, listed.Assignments)
+
+		// Restarting with the persisted failure preserves it until the owner starts verification.
+		require.NoError(t, cp.Close())
+		cp2 := openServer(t, runsDir, []string{"/bin/sh", "-c", "exit 0", "sh"})
+		defer func() { assert.NoError(t, cp2.Close()) }()
+
+		buildAfterRestart, getErr := cp2.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+		require.NoError(t, getErr)
+		startedAfterRestart, ok := buildAfterRestart.Build.AsStarted()
+		require.True(t, ok)
+		require.NotNil(t, startedAfterRestart.TargetProgress.AutoVerifyFailure)
+
+		// Manual owner verification ("Run verification now") starts a run and clears AutoVerifyFailure.
+		runRes, verErr := cp2.VerifyBuildTarget(userCtx, &genhighbay.VerifyBuildTargetPayload{TargetID: genhighbay.BuildTargetID(targetID)})
+		require.NoError(t, verErr)
+		assert.NotEmpty(t, runRes.RunID)
+
+		buildCleared, getErr := cp2.GetBuild(userCtx, &genhighbay.GetBuildPayload{ChangeID: card.ChangeID})
+		require.NoError(t, getErr)
+		startedCleared, ok := buildCleared.Build.AsStarted()
+		require.True(t, ok)
+		assert.Nil(t, startedCleared.TargetProgress.AutoVerifyFailure, "successful verification start must clear saved AutoVerifyFailure")
+	})
+}
+
+// TestCarryTesterWorkUncommittedEvalOnTargetAdvance verifies that carrying
+// uncommitted authored eval/ tests across a target advance works via
+// carryTesterWork and reportChecker, and that conflict refusals never instruct
+// the Tester to "Save" tests.
+func TestCarryTesterWorkUncommittedEvalOnTargetAdvance(t *testing.T) {
+	t.Parallel()
+	repo := t.TempDir()
+	productionBuildGit(t, repo, "init", "-b", "main")
+	productionBuildGit(t, repo, "config", "user.name", "Test")
+	productionBuildGit(t, repo, "config", "user.email", "test@example.com")
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "eval", "design"), 0o700))
+	require.NoError(t, os.MkdirAll(filepath.Join(repo, "services", "orders"), 0o700))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "go.mod"), []byte("module example.com/carrycp\n\ngo 1.24.0\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "eval", "go.mod"), []byte("module example.com/carrycp/eval\n\ngo 1.24.0\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "eval", "flow_test.go"), []byte("package eval\nconst Base = 1\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "services", "orders", "service.go"), []byte("package orders\nconst V = 1\n"), 0o600))
+	productionBuildGit(t, repo, "add", ".")
+	productionBuildGit(t, repo, "commit", "-m", "base0")
+	base0 := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	productionBuildGit(t, repo, "switch", "-c", "target2", base0)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "services", "orders", "service.go"), []byte("package orders\nconst V = 2\n"), 0o600))
+	productionBuildGit(t, repo, "add", "services/orders/service.go")
+	productionBuildGit(t, repo, "commit", "-m", "base1")
+	base1 := productionBuildGit(t, repo, "rev-parse", "HEAD")
+
+	productionBuildGit(t, repo, "switch", "-c", "target-conflict", base0)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "eval", "flow_test.go"), []byte("package eval\nconst Base = 99\n"), 0o600))
+	productionBuildGit(t, repo, "add", "eval/flow_test.go")
+	productionBuildGit(t, repo, "commit", "-m", "conflict-base")
+	conflictBase := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	productionBuildGit(t, repo, "switch", "main")
+
+	wc, err := testwriter.MakeCopy(t.Context(), repo, testwriter.TestsRole, testwriter.TestsRole.Branch(1), base0)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(wc.Project(), "eval", "flow_test.go"), []byte("package eval\nconst Base = 42\n"), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(wc.Project(), "eval", "added_test.go"), []byte("package eval\nconst Added = true\n"), 0o600))
+
+	// Conflict case: refusal must never tell Tester to "Save" tests.
+	conflictBuild := buildFile{
+		Number: 1,
+		Targets: []publishedBuildTarget{
+			{BaseCommit: base0},
+			{BaseCommit: conflictBase},
+		},
+	}
+	carried, conflictErr := carryTesterWork(t.Context(), wc, repo, conflictBuild)
+	require.Error(t, conflictErr)
+	assert.False(t, carried)
+	var offBranch *genhighbay.CopyOffBranch
+	require.ErrorAs(t, conflictErr, &offBranch)
+	assert.NotContains(t, offBranch.Message, "Save")
+	assert.Contains(t, offBranch.Message, "Finish or discard the conflicting test edits in eval/")
+
+	// Clean non-conflicting target advance carries both modified and untracked eval/ files.
+	nextBuild := buildFile{
+		Number: 1,
+		Targets: []publishedBuildTarget{
+			{BaseCommit: base0},
+			{BaseCommit: base1},
+		},
+	}
+	carried, err = carryTesterWork(t.Context(), wc, repo, nextBuild)
+	require.NoError(t, err)
+	assert.True(t, carried)
+	assert.Equal(t, base1, productionBuildGit(t, wc.Project(), "rev-parse", "HEAD"))
+	gotFlow, err := os.ReadFile(filepath.Join(wc.Project(), "eval", "flow_test.go"))
+	require.NoError(t, err)
+	assert.Equal(t, "package eval\nconst Base = 42\n", string(gotFlow))
+	gotAdded, err := os.ReadFile(filepath.Join(wc.Project(), "eval", "added_test.go"))
+	require.NoError(t, err)
+	assert.Equal(t, "package eval\nconst Added = true\n", string(gotAdded))
+
+	// reportChecker.carryReportedTestsCopy advances uncommitted eval/ work onto
+	// a third target base before checking a submitted report, and maps a
+	// conflicting carry to testwriter.AuthorError rather than an internal error.
+	productionBuildGit(t, repo, "switch", "-c", "target3", base1)
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "services", "orders", "service.go"), []byte("package orders\nconst V = 3\n"), 0o600))
+	productionBuildGit(t, repo, "add", "services/orders/service.go")
+	productionBuildGit(t, repo, "commit", "-m", "base2")
+	base2 := productionBuildGit(t, repo, "rev-parse", "HEAD")
+	productionBuildGit(t, repo, "switch", "main")
+
+	checker := &reportChecker{cp: &ControlPlane{activeWorkspaceDir: repo}}
+	thirdBuild := buildFile{
+		Number: 1,
+		Targets: []publishedBuildTarget{
+			{BaseCommit: base0},
+			{BaseCommit: base1},
+			{BaseCommit: base2},
+		},
+	}
+	require.NoError(t, checker.carryReportedTestsCopy(t.Context(), thirdBuild))
+	assert.Equal(t, base2, productionBuildGit(t, wc.Project(), "rev-parse", "HEAD"))
+	gotFlow, err = os.ReadFile(filepath.Join(wc.Project(), "eval", "flow_test.go"))
+	require.NoError(t, err)
+	assert.Equal(t, "package eval\nconst Base = 42\n", string(gotFlow))
+
+	badReportBuild := buildFile{
+		Number: 1,
+		Targets: []publishedBuildTarget{
+			{BaseCommit: base0},
+			{BaseCommit: base1},
+			{BaseCommit: base2},
+			{BaseCommit: conflictBase},
+		},
+	}
+	reportConflictErr := checker.carryReportedTestsCopy(t.Context(), badReportBuild)
+	var authorErr *testwriter.AuthorError
+	require.ErrorAs(t, reportConflictErr, &authorErr)
+	assert.NotContains(t, authorErr.Finding.Message, "Save")
+
+	// Drive a full ReportTestsFinished -> reportChecker.judgeReport cycle on a
+	// real repository worktree whose target base advanced after test authoring,
+	// proving judgeReport itself invokes carryReportedTestsCopy unconditionally
+	// (even with an injected buildCopyFactory) and advances highbay/tests-1 onto
+	// the new target base before Check/Record while keeping uncommitted eval/ work.
+	t.Run("judgeReport_carries_real_tests_worktree_across_target_advance", func(t *testing.T) {
+		rRepo, rProject, rCP := reviewProject(t, Options{})
+		c1 := buildableChange(t, rCP, "chg-report-carry")
+		saveStudioWorkerBuildFixture(t, rCP, c1)
+		testsDir := filepath.Join(rProject, testwriter.TestsRole.Folder)
+
+		origBranch := productionBuildGit(t, rRepo, "rev-parse", "--abbrev-ref", "HEAD")
+		base0 := productionBuildGit(t, rRepo, "rev-parse", "highbay/tests-1")
+		productionBuildGit(t, rRepo, "switch", "-c", "carry-target-2", base0)
+		require.NoError(t, os.WriteFile(filepath.Join(rRepo, "carry_base_update.txt"), []byte("target-2\n"), 0o600))
+		productionBuildGit(t, rRepo, "add", "carry_base_update.txt")
+		productionBuildGit(t, rRepo, "commit", "-m", "Advance target base")
+		base1 := productionBuildGit(t, rRepo, "rev-parse", "HEAD")
+		productionBuildGit(t, rRepo, "switch", origBranch)
+
+		nextTargetID, idErr := newStudioAttemptID()
+		require.NoError(t, idErr)
+
+		// Seed a second accepted target on the open build and write uncommitted
+		// authored eval/ work in the Tester's real working copy before reporting.
+		rCP.mu.Lock()
+		saved, found, loadErr := rCP.cards.loadOpenBuild()
+		var saveErr error
+		if loadErr == nil && found {
+			var t0 publishedBuildTarget
+			if len(saved.Targets) > 0 {
+				t0 = saved.Targets[0]
+			}
+			t0.BaseCommit = base0
+			t1 := t0
+			t1.ID = nextTargetID
+			t1.BaseCommit = base1
+			saved.Targets = []publishedBuildTarget{t0, t1}
+			saved.TestWriter.Read = true
+			saveErr = rCP.cards.saveOpenBuild(saved)
+		}
+		rCP.mu.Unlock()
+		require.NoError(t, loadErr)
+		require.True(t, found)
+		require.NoError(t, saveErr)
+
+		authoredPath := filepath.Join(testsDir, "eval", "authored_during_advance_test.go")
+		require.NoError(t, os.WriteFile(authoredPath, []byte("package eval\n\nconst CarriedByJudgeReport = true\n"), 0o600))
+
+		var checkedBase string
+		var carriedAtCheck string
+		rCP.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) {
+			return &standInCopy{
+				check: func(context.Context, int) (testwriter.Verdict, error) {
+					checkedBase = productionBuildGit(t, testsDir, "rev-parse", "HEAD")
+					raw, readErr := os.ReadFile(authoredPath)
+					if readErr == nil {
+						carriedAtCheck = string(raw)
+					}
+					return testwriter.Verdict{}, nil
+				},
+				record: func(ctx context.Context, _ int, checkedTip string) (string, error) {
+					return checkedTip, nil
+				},
+			}, nil
+		}
+
+		_, repErr := rCP.ReportTestsFinished(
+			asCaller("alice@example.com", CallerTestWriter),
+			&genhighbay.ReportTestsFinishedPayload{
+				ChangeID:        c1.ChangeID,
+				RequestRevision: c1.RequestRevision,
+			},
+		)
+		require.NoError(t, repErr)
+		waitForNamedTests(t, rCP, c1.ChangeID, genhighbay.WrittenTestProgressKindAccepted)
+
+		assert.Equal(t, base1, checkedBase, "judgeReport must carry highbay/tests-1 onto base1 before Check")
+		assert.Equal(t, "package eval\n\nconst CarriedByJudgeReport = true\n", carriedAtCheck)
+		updatedBaseFile, err := os.ReadFile(filepath.Join(testsDir, "carry_base_update.txt"))
+		require.NoError(t, err)
+		assert.Equal(t, "target-2\n", string(updatedBaseFile))
+	})
 }

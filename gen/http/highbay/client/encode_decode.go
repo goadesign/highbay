@@ -18211,6 +18211,9 @@ func unmarshalBuildTargetProgressResponseBodyToHighbayBuildTargetProgress(v *Bui
 		}
 		res.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
+	if v.AutoVerifyFailure != nil {
+		res.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(v.AutoVerifyFailure)
+	}
 	if v.LatestRun != nil {
 		res.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(v.LatestRun)
 	}
@@ -18295,6 +18298,18 @@ func unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(v *BuildWorkerResponse
 		Role:       *v.Role,
 		Handle:     *v.Handle,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+// unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure builds a
+// value of type *highbay.AutoVerifyFailure from a value of type
+// *AutoVerifyFailureResponseBody.
+func unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(v *AutoVerifyFailureResponseBody) *highbay.AutoVerifyFailure {
+	res := &highbay.AutoVerifyFailure{
+		Reason:   *v.Reason,
+		FailedAt: *v.FailedAt,
 	}
 
 	return res

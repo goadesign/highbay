@@ -240,7 +240,7 @@ func Start(
 	settings []modelsettings.Settings,
 	buildCacheDir string,
 	extraEnv ...string,
-) (int, error) {
+) (pid int, retErr error) {
 	if buildCacheDir == "" {
 		return 0, errors.New("build cache directory is required")
 	}
@@ -281,14 +281,21 @@ func Start(
 	if err := os.Mkdir(dir, 0o700); err != nil {
 		return 0, fmt.Errorf("create run directory: %w", err)
 	}
+	started := false
 	// The lock is taken before request.json exists and is passed, still
 	// held, to the supervisor, so no reader ever sees an accepted run that
-	// nobody holds.
+	// nobody holds. Remove dir before releasing lock on any failed start so
+	// no unstarted run directory leaks into List as a phantom died run.
 	lock, err := os.OpenFile(filepath.Join(dir, lockFile), os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
 	if err != nil {
-		return 0, fmt.Errorf("create run lock: %w", err)
+		return 0, errors.Join(fmt.Errorf("create run lock: %w", err), os.RemoveAll(dir))
 	}
 	defer lock.Close()
+	defer func() {
+		if !started {
+			retErr = errors.Join(retErr, os.RemoveAll(dir))
+		}
+	}()
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return 0, fmt.Errorf("lock run: %w", err)
 	}
@@ -311,6 +318,7 @@ func Start(
 	if err := cmd.Start(); err != nil {
 		return 0, fmt.Errorf("start verification supervisor: %w", err)
 	}
+	started = true
 	go reap(cmd)
 	return cmd.Process.Pid, nil
 }

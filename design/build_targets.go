@@ -116,6 +116,18 @@ var BuildWaitingAgreement = Type("BuildWaitingAgreement", func() {
 	Description("An agreement the owner sees waiting to enter a build.")
 })
 
+// AutoVerifyFailure records why automatic verification could not start on the
+// current assembled candidate so the owner can retry from the Build screen.
+var AutoVerifyFailure = Type("AutoVerifyFailure", func() {
+	Description("Saved reason and timestamp from the last automatic verification start that failed on the current assembled candidate. Cleared when verification starts or the candidate changes.")
+	Attribute("reason", String, "Plain-English reason automatic verification could not start.", func() {
+		MinLength(1)
+		MaxLength(1024)
+	})
+	Attribute("failed_at", String, "UTC time when automatic verification failed to start.", func() { Format(FormatDateTime) })
+	Required("reason", "failed_at")
+})
+
 // BuildTargetProgress reports an open build's membership and saved controls.
 var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Description("The newest accepted target and the current state of its build. A worker still on an earlier target keeps its copy until its own next step.")
@@ -126,6 +138,7 @@ var BuildTargetProgress = Type("BuildTargetProgress", func() {
 	Attribute("running_attached_workers", ArrayOf(BuildWorker), "User-owned worker sessions still observed running after a pause.")
 	Attribute("unavailable_workers", ArrayOf(BuildWorker), "Assigned workers observed unavailable after setup completed.")
 	Attribute("assembled_commit", String, "Exact candidate available for verification or trial when the target has assembled.", func() { Pattern("^([0-9a-f]{40}|[0-9a-f]{64})$") })
+	Attribute("auto_verify_failure", AutoVerifyFailure, "Saved failure when automatic verification could not start on the current assembled candidate; omitted once verification starts or before automatic verification runs.")
 	Attribute("latest_run", VerificationRunSummary, "Most recently accepted verification run of this target, including its observed state.")
 	Required("target", "setup", "paused", "running_attached_workers", "unavailable_workers")
 })

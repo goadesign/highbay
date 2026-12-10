@@ -2553,6 +2553,10 @@ type AddToBuildResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2577,6 +2581,10 @@ type PauseBuildResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2601,6 +2609,10 @@ type ResumeBuildResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2625,6 +2637,10 @@ type FinishBuildSetupResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2649,6 +2665,10 @@ type StartBuildWorkersResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2791,6 +2811,10 @@ type RebuildFromScratchResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -2869,6 +2893,10 @@ type RunChecksAgainResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -12562,6 +12590,10 @@ type BuildTargetProgressResponseBody struct {
 	// Exact candidate available for verification or trial when the target has
 	// assembled.
 	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
 	// Most recently accepted verification run of this target, including its
 	// observed state.
 	LatestRun *VerificationRunSummaryResponseBody `form:"latest_run,omitempty" json:"latest_run,omitempty" xml:"latest_run,omitempty"`
@@ -12601,6 +12633,15 @@ type BuildWorkerResponseBody struct {
 	Handle *string `form:"handle,omitempty" json:"handle,omitempty" xml:"handle,omitempty"`
 	// The service a Builder is assigned to.
 	ServiceKey *string `form:"service_key,omitempty" json:"service_key,omitempty" xml:"service_key,omitempty"`
+}
+
+// AutoVerifyFailureResponseBody is used to define fields on response body
+// types.
+type AutoVerifyFailureResponseBody struct {
+	// Plain-English reason automatic verification could not start.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+	// UTC time when automatic verification failed to start.
+	FailedAt *string `form:"failed_at,omitempty" json:"failed_at,omitempty" xml:"failed_at,omitempty"`
 }
 
 // VerificationRunSummaryResponseBody is used to define fields on response body
@@ -30467,6 +30508,9 @@ func NewAddToBuildBuildTargetProgressOK(body *AddToBuildResponseBody) *highbay.B
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
+	if body.AutoVerifyFailure != nil {
+		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
+	}
 	if body.LatestRun != nil {
 		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
@@ -30741,6 +30785,9 @@ func NewPauseBuildBuildTargetProgressOK(body *PauseBuildResponseBody) *highbay.B
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
+	if body.AutoVerifyFailure != nil {
+		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
+	}
 	if body.LatestRun != nil {
 		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
@@ -30819,6 +30866,9 @@ func NewResumeBuildBuildTargetProgressOK(body *ResumeBuildResponseBody) *highbay
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.AutoVerifyFailure != nil {
+		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
 	if body.LatestRun != nil {
 		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
@@ -30914,6 +30964,9 @@ func NewFinishBuildSetupBuildTargetProgressOK(body *FinishBuildSetupResponseBody
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
+	if body.AutoVerifyFailure != nil {
+		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
+	}
 	if body.LatestRun != nil {
 		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
@@ -31007,6 +31060,9 @@ func NewStartBuildWorkersBuildTargetProgressOK(body *StartBuildWorkersResponseBo
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.AutoVerifyFailure != nil {
+		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
 	if body.LatestRun != nil {
 		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
@@ -31466,6 +31522,9 @@ func NewRebuildFromScratchBuildTargetProgressOK(body *RebuildFromScratchResponse
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
 	}
+	if body.AutoVerifyFailure != nil {
+		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
+	}
 	if body.LatestRun != nil {
 		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
 	}
@@ -31794,6 +31853,9 @@ func NewRunChecksAgainBuildTargetProgressOK(body *RunChecksAgainResponseBody) *h
 			continue
 		}
 		v.UnavailableWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	if body.AutoVerifyFailure != nil {
+		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
 	}
 	if body.LatestRun != nil {
 		v.LatestRun = unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(body.LatestRun)
@@ -37395,6 +37457,11 @@ func ValidateAddToBuildResponseBody(body *AddToBuildResponseBody) (err error) {
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, "body.auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -37452,6 +37519,11 @@ func ValidatePauseBuildResponseBody(body *PauseBuildResponseBody) (err error) {
 	}
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, "body.auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
@@ -37511,6 +37583,11 @@ func ValidateResumeBuildResponseBody(body *ResumeBuildResponseBody) (err error) 
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, "body.auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -37569,6 +37646,11 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, "body.auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -37626,6 +37708,11 @@ func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) 
 	}
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, "body.auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
@@ -37971,6 +38058,11 @@ func ValidateRebuildFromScratchResponseBody(body *RebuildFromScratchResponseBody
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, "body.auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -38165,6 +38257,11 @@ func ValidateRunChecksAgainResponseBody(body *RunChecksAgainResponseBody) (err e
 	}
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, "body.auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
@@ -55180,6 +55277,11 @@ func ValidateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, "body.auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, "body.latest_run"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -55237,6 +55339,11 @@ func validateBuildTargetProgressResponseBody(body *BuildTargetProgressResponseBo
 	}
 	if body.AssembledCommit != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, path+".auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if body.LatestRun != nil {
 		if err2 := validateVerificationRunSummaryResponseBody(body.LatestRun, path+".latest_run"); err2 != nil {
@@ -55451,6 +55558,52 @@ func validateBuildWorkerResponseBody(body *BuildWorkerResponseBody, path string)
 		if utf8.RuneCountInString(*body.ServiceKey) > 128 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".service_key", *body.ServiceKey, utf8.RuneCountInString(*body.ServiceKey), 128, false))
 		}
+	}
+	return
+}
+
+// ValidateAutoVerifyFailureResponseBody runs the validations defined on
+// AutoVerifyFailure
+func ValidateAutoVerifyFailureResponseBody(body *AutoVerifyFailureResponseBody) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", "body"))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1024, false))
+		}
+	}
+	if body.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.failed_at", *body.FailedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateAutoVerifyFailureResponseBody checks AutoVerifyFailure and reports
+// errors using the path supplied by its caller
+func validateAutoVerifyFailureResponseBody(body *AutoVerifyFailureResponseBody, path string) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", path))
+	}
+	if body.FailedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("failed_at", path))
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1024, false))
+		}
+	}
+	if body.FailedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".failed_at", *body.FailedAt, goa.FormatDateTime))
 	}
 	return
 }

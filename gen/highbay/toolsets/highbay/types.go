@@ -1817,6 +1817,13 @@ type (
 		// Absolute path to the saved file.
 		Path string
 	}
+	// AutoVerifyFailure is a nested type used by the generated JSON contract.
+	AutoVerifyFailure = struct {
+		// Plain-English reason automatic verification could not start.
+		Reason string
+		// UTC time when automatic verification failed to start.
+		FailedAt string
+	}
 	// BaselineCheck is a nested type used by the generated JSON contract.
 	BaselineCheck = struct {
 		// Server-issued operation ID. Use it to open the check's recorded output.
@@ -1971,6 +1978,10 @@ type (
 		// Exact candidate available for verification or trial when the target has
 		// assembled.
 		AssembledCommit *string
+		// Saved failure when automatic verification could not start on the current
+		// assembled candidate; omitted once verification starts or before automatic
+		// verification runs.
+		AutoVerifyFailure *AutoVerifyFailure
 		// Most recently accepted verification run of this target, including its
 		// observed state.
 		LatestRun *VerificationRunSummary

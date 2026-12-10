@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"go.opentelemetry.io/otel/trace"
 
@@ -100,17 +101,27 @@ func (build buildFile) newestAcceptedTarget() *buildTarget {
 // latest accepted target. A concurrent newer target owns its own setup.
 func (c *ControlPlane) saveBuildTargetSetup(targetID string, setup buildTargetSetup) error {
 	c.mu.Lock()
-	defer c.mu.Unlock()
 	saved, found, err := c.cards.loadOpenBuild()
 	if err != nil || !found {
+		c.mu.Unlock()
 		return err
 	}
 	current := saved.newestAcceptedTarget()
 	if current == nil || current.ID != targetID {
+		c.mu.Unlock()
 		return nil
 	}
 	saved.TargetSetup = setup
-	return c.cards.saveOpenBuild(saved)
+	if err := c.cards.saveOpenBuild(saved); err != nil {
+		c.mu.Unlock()
+		return err
+	}
+	shouldReconcile := setup.State == "ready" && readyForAutoVerification(saved, c.storedEvaluator())
+	c.mu.Unlock()
+	if shouldReconcile {
+		c.scheduleAutoVerification()
+	}
+	return nil
 }
 
 // saveBuildTargetPreparingStep records the active preparation sub-step only
@@ -188,6 +199,12 @@ func (build buildFile) targetProgress(team *genhighbay.TeamSnapshot) *genhighbay
 		progress.PreviousTarget = buildTargetResult(&build.Targets[count-2].buildTarget)
 	} else if build.AssembledCommit != "" && build.TargetSetup.State == "ready" {
 		progress.AssembledCommit = &build.AssembledCommit
+		if build.AutoVerifyFailure != nil && build.AutoVerifyFailure.AssembledCommit == build.AssembledCommit {
+			progress.AutoVerifyFailure = &genhighbay.AutoVerifyFailure{
+				Reason:   build.AutoVerifyFailure.Reason,
+				FailedAt: build.AutoVerifyFailure.FailedAt.UTC().Format(time.RFC3339Nano),
+			}
+		}
 	}
 	switch build.TargetSetup.State {
 	case "preparing":

@@ -874,7 +874,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					result.Unread = append(result.Unread, repairUnread...)
 				} else {
 					for _, ws := range saved.WorkerSlots {
-						slotWork := studioSlotHasWork(saved, ws.Slot, builderWork)
 						activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
 						if activeIdx >= 0 {
 							sl := saved.Slices[activeIdx]
@@ -884,25 +883,6 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 									return TeamAssignments{}, gErr
 								}
 								result.Unread = append(result.Unread, owed)
-							}
-						} else if slotWork {
-							if !saved.Builder.Read {
-								generation, gErr := assignmentGeneration(struct {
-									Change, Revision string
-									Started          time.Time
-									Slot             int
-									Assembled        string
-									Accepted         string
-								}{
-									saved.ChangeID, saved.RequestRevision, saved.StartedAt,
-									ws.Slot, saved.AssembledCommit, saved.TestWriter.Commit,
-								})
-								if gErr != nil {
-									return TeamAssignments{}, gErr
-								}
-								result.Unread = append(result.Unread, AssignmentGeneration{
-									Role: "builder", Handle: ws.Handle, Generation: generation,
-								})
 							}
 						}
 					}
