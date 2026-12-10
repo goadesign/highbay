@@ -1,10 +1,11 @@
-// The workspace bar identifies the open project, shows where the change stands,
-// and keeps active build controls and the team room one click away.
+// The workspace bar provides invariant global navigation (Project, location,
+// cross-scope build shortcut, Needs you, and constant-width Agents toggle),
+// while ChangeHeader anchors the four-stage Discover → Validate stepper inside
+// a change so global controls never drift horizontally across live updates.
 import React, { useRef } from "react";
 import { DropdownItem, DropdownMenu } from "./dropdown";
 import { Icon } from "./icon";
 import { workspaceURL, type WorkspaceAddress } from "../domain/journey";
-import type { CrewFace } from "../domain/roles";
 
 const stages = ["Discover", "Design", "Build", "Validate"] as const;
 
@@ -14,22 +15,21 @@ export interface WorkspaceBarProps {
   project: string;
   subject?: string;
   agreed?: boolean;
+  merged?: boolean;
   reviewCount: number;
   statusUnknown: boolean;
   disconnected: boolean;
   address: WorkspaceAddress;
-  stage?: WorkspaceBarStage;
-  stageAddresses?: Partial<Record<WorkspaceBarStage, WorkspaceAddress>>;
   buildStatus?: string;
   buildStatusAttention?: boolean;
   buildStatusPulse?: boolean;
+  buildAddress?: WorkspaceAddress;
   onPauseBuild?: () => void;
   pauseBuildDisabled?: boolean;
   pausedBuild?: WorkspaceAddress;
   showAgents: boolean;
   agentsAttention?: boolean;
   agentsWorking?: boolean;
-  activeFaces?: readonly CrewFace[];
   agentsOpen: boolean;
   onAgents: () => void;
   onNavigate: (address: WorkspaceAddress) => void;
@@ -38,18 +38,18 @@ export interface WorkspaceBarProps {
   onReference: () => void;
 }
 
+// WorkspaceBar keeps Project name, Needs you, and Agents at invariant horizontal
+// positions across live updates: cross-scope build status lives in the left
+// context rail, and the Agents toggle uses a fixed-width status beacon.
 export function WorkspaceBar({
-  project, subject, agreed, reviewCount, statusUnknown, disconnected, address, stage, stageAddresses,
-  buildStatus, buildStatusAttention, buildStatusPulse = false, onPauseBuild, pauseBuildDisabled, pausedBuild,
-  showAgents, agentsAttention, agentsWorking = false, activeFaces = [], agentsOpen, onAgents, onNavigate, onNewChange, onSupport, onReference,
+  project, subject, agreed, merged = false, reviewCount, statusUnknown, disconnected, address,
+  buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
+  onPauseBuild, pauseBuildDisabled, pausedBuild,
+  showAgents, agentsAttention, agentsWorking = false, agentsOpen, onAgents,
+  onNavigate, onNewChange, onSupport, onReference,
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
-  const stageIndex = stage === undefined ? -1 : stages.indexOf(stage);
-  const reachableStages = stage === undefined ? [] : stages.flatMap((step) => {
-    const target = stageAddresses?.[step];
-    return target === undefined ? [] : [{ step, target, current: step === stage }];
-  });
-  const hasStagePicker = reachableStages.length > 1;
+  const crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle";
   return (
     <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
@@ -59,95 +59,55 @@ export function WorkspaceBar({
           <span className="workspace-project-name">{project}</span>
         </WorkspaceLink>
         {address.kind === "needs-you" ? (
-          <><span className="workspace-separator" data-location="true" aria-hidden="true">/</span><strong className="workspace-location">Needs you</strong></>
+          <>
+            <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
+            <strong className="workspace-location">Needs you</strong>
+          </>
+        ) : address.kind === "project-design" ? (
+          <>
+            <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
+            <strong className="workspace-location">Current design</strong>
+          </>
         ) : subject === undefined ? null : (
           <>
-            <span className="workspace-separator" aria-hidden="true">/</span>
+            <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
             <span className="workspace-subject" title={subject}>{subject}</span>
-            {agreed ? <span className="workspace-agreed">Agreed</span> : null}
+            {merged ? <span className="workspace-agreed">Merged</span> : agreed ? <span className="workspace-agreed">Agreed</span> : null}
           </>
         )}
-      </nav>
-      {stage !== undefined ? (
-        <>
-          <ol className="workspace-journey" data-picker={hasStagePicker || undefined} aria-label="Change stages">
-            {stages.map((step, index) => {
-              const current = step === stage;
-              const target = stageAddresses?.[step];
-              return (
-                <li
-                  key={step}
-                  data-done={index < stageIndex || undefined}
-                  data-current={current || undefined}
-                  aria-current={target === undefined && current ? "step" : undefined}
-                >
-                  {target !== undefined ? (
-                    <WorkspaceLink
-                      address={target}
-                      current={current ? "step" : undefined}
-                      onNavigate={onNavigate}
-                    >
-                      {index < stageIndex ? <Icon name="check" /> : null}
-                      {step}
-                    </WorkspaceLink>
-                  ) : (
-                    <>
-                      {index < stageIndex ? <Icon name="check" /> : null}
-                      {step}
-                    </>
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-          {hasStagePicker ? (
-            <div className="workspace-stage-picker">
-              <DropdownMenu
-                label={`Change stage: ${stage}`}
-                trigger={<><span>{stage}</span><Icon name="caret" /></>}
-              >
-                {reachableStages.map(({ step, target, current }) => (
-                  <DropdownItem key={step} onSelect={() => onNavigate(target)}>
-                    <span className="workspace-stage-option" data-current={current || undefined}>
-                      {current ? <Icon name="check" /> : null}
-                      {step}
-                    </span>
-                  </DropdownItem>
-                ))}
-              </DropdownMenu>
-            </div>
-          ) : null}
-        </>
-      ) : null}
-      <nav className="workspace-nav" aria-label="Workspace">
-        {buildStatus === undefined ? null : (
+        {buildStatus !== undefined && buildAddress !== undefined ? (
           <span className="workspace-run" data-attention={buildStatusAttention || undefined}>
-            <span
-              className="workspace-run-pip"
-              data-pulse={!disconnected && !buildStatusAttention && buildStatusPulse || undefined}
-              aria-hidden="true"
-            />
-            <span className="workspace-run-label">{buildStatus}</span>
+            <WorkspaceLink address={buildAddress} onNavigate={onNavigate} title="Open active build">
+              <span
+                className="workspace-run-pip"
+                data-pulse={!disconnected && !buildStatusAttention && buildStatusPulse || undefined}
+                aria-hidden="true"
+              />
+              <span className="workspace-run-label">{buildStatus}</span>
+            </WorkspaceLink>
             {onPauseBuild === undefined ? null : (
               <button className="workspace-run-stop" type="button" aria-label="Pause build"
                 disabled={pauseBuildDisabled} onClick={onPauseBuild}><Icon name="pause" />Pause</button>
             )}
           </span>
+        ) : null}
+        {pausedBuild === undefined ? null : (
+          <span className="workspace-run">
+            <WorkspaceLink address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>
+          </span>
         )}
-        {pausedBuild === undefined ? null : <WorkspaceLink address={pausedBuild} onNavigate={onNavigate}>Build paused</WorkspaceLink>}
-        {reviewCount > 0 || statusUnknown || address.kind === "needs-you" ? (
+      </nav>
+      <nav className="workspace-nav" aria-label="Workspace">
+        {reviewCount > 0 || statusUnknown ? (
           <WorkspaceLink address={{ kind: "needs-you" }} onNavigate={onNavigate}
             current={address.kind === "needs-you"}
             attention={reviewCount > 0 && address.kind !== "needs-you"}
-            muted={reviewCount === 0 && !statusUnknown}
             label={disconnected && reviewCount > 0 ? `Needs you, last known count ${reviewCount}`
               : statusUnknown ? "Needs you, count unavailable" : undefined}>
             Needs you
-            {reviewCount > 0 || statusUnknown ? (
-              <span className="workspace-count" data-dimmed={disconnected || statusUnknown}>
-                {statusUnknown && (!disconnected || reviewCount === 0) ? "?" : reviewCount}
-              </span>
-            ) : null}
+            <span className="workspace-count" data-dimmed={disconnected || statusUnknown}>
+              {statusUnknown && (!disconnected || reviewCount === 0) ? "?" : reviewCount}
+            </span>
           </WorkspaceLink>
         ) : null}
         {showAgents ? (
@@ -157,25 +117,19 @@ export function WorkspaceBar({
             type="button"
             data-open={agentsOpen || undefined}
             data-attention={agentsAttention || undefined}
-            data-working={!disconnected && agentsWorking && !agentsAttention || undefined}
-            aria-label={agentsAttention ? "Agents, needs attention" : !disconnected && agentsWorking ? "Agents, working" : undefined}
+            data-working={crewTone === "working" || undefined}
+            aria-label={agentsAttention ? "Agents, needs attention" : crewTone === "working" ? "Agents, working" : undefined}
             aria-expanded={agentsOpen}
             aria-controls={agentsOpen ? "highbay-agents" : undefined}
             onClick={onAgents}
           >
-            {activeFaces.length === 0 ? null : (
-              <span className="workspace-crew-faces" aria-hidden="true">
-                {activeFaces.map((face) => (
-                  <span key={face.key} className="role-avatar" data-role={face.role} data-initial={face.initial} />
-                ))}
-              </span>
-            )}
+            <span
+              className="workspace-crew-dot"
+              data-tone={crewTone}
+              data-pulse={crewTone === "working" || undefined}
+              aria-hidden="true"
+            />
             Agents
-            {agentsAttention ? (
-              <span className="workspace-crew-attention" aria-hidden="true" />
-            ) : !disconnected && agentsWorking ? (
-              <span className="workspace-crew-live" data-pulse="true" aria-hidden="true" />
-            ) : null}
             <Icon name="caret" />
           </button>
         ) : null}
@@ -191,10 +145,59 @@ export function WorkspaceBar({
           }}
         >
           <DropdownItem onSelect={() => { pendingOption.current = onNewChange; }}>New change</DropdownItem>
+          <DropdownItem onSelect={() => { pendingOption.current = onReference; }}>Reference</DropdownItem>
           <DropdownItem onSelect={() => { pendingOption.current = onSupport; }}>Support info</DropdownItem>
         </DropdownMenu>
       </nav>
     </header>
+  );
+}
+
+export interface ChangeHeaderProps {
+  stage: WorkspaceBarStage;
+  stageAddresses?: Partial<Record<WorkspaceBarStage, WorkspaceAddress>>;
+  merged?: boolean;
+  onNavigate: (address: WorkspaceAddress) => void;
+}
+
+// ChangeHeader renders the change-scoped Discover → Design → Build → Validate
+// stepper directly beneath the invariant global top bar.
+export function ChangeHeader({ stage, stageAddresses, merged = false, onNavigate }: ChangeHeaderProps) {
+  const stageIndex = stages.indexOf(stage);
+  return (
+    <div className="change-header">
+      <ol className="workspace-journey" aria-label="Change stages">
+        {stages.map((step, index) => {
+          const current = step === stage;
+          const done = index < stageIndex || (merged && step === "Validate");
+          const target = stageAddresses?.[step];
+          return (
+            <li
+              key={step}
+              data-done={done || undefined}
+              data-current={current || undefined}
+              aria-current={target === undefined && current ? "step" : undefined}
+            >
+              {target !== undefined ? (
+                <WorkspaceLink
+                  address={target}
+                  current={current ? "step" : undefined}
+                  onNavigate={onNavigate}
+                >
+                  {done ? <Icon name="check" /> : null}
+                  {step}
+                </WorkspaceLink>
+              ) : (
+                <>
+                  {done ? <Icon name="check" /> : null}
+                  {step}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

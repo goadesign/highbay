@@ -1806,6 +1806,9 @@ type GetWorkspaceResponseBody struct {
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -2508,6 +2511,9 @@ type DeferProposalResponseBody struct {
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -2717,6 +2723,9 @@ type SetAsideChangeResponseBody struct {
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -2776,6 +2785,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
@@ -24295,6 +24307,7 @@ func NewRunBaselineCheckResponseBody(res *highbay.BaselineCheck) *RunBaselineChe
 func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceResponseBody {
 	body := &GetWorkspaceResponseBody{
 		Version:                  res.Version,
+		HasCurrentDesign:         res.HasCurrentDesign,
 		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
 		TargetBranch:             res.TargetBranch,
 		TargetBranchCommit:       res.TargetBranchCommit,
@@ -25400,6 +25413,7 @@ func NewReportTestsFinishedResponseBody(res *highbay.TestWriterAssignmentSummary
 func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposalResponseBody {
 	body := &DeferProposalResponseBody{
 		Version:                  res.Version,
+		HasCurrentDesign:         res.HasCurrentDesign,
 		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
 		TargetBranch:             res.TargetBranch,
 		TargetBranchCommit:       res.TargetBranchCommit,
@@ -25810,6 +25824,7 @@ func NewStartBuildWorkersResponseBody(res *highbay.BuildTargetProgress) *StartBu
 func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChangeResponseBody {
 	body := &SetAsideChangeResponseBody{
 		Version:                  res.Version,
+		HasCurrentDesign:         res.HasCurrentDesign,
 		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
 		TargetBranch:             res.TargetBranch,
 		TargetBranchCommit:       res.TargetBranchCommit,
@@ -25970,6 +25985,7 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *RestoreSetAsideChangeResponseBody {
 	body := &RestoreSetAsideChangeResponseBody{
 		Version:                  res.Version,
+		HasCurrentDesign:         res.HasCurrentDesign,
 		ChannelHistoryIncomplete: res.ChannelHistoryIncomplete,
 		TargetBranch:             res.TargetBranch,
 		TargetBranchCommit:       res.TargetBranchCommit,

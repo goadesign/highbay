@@ -1806,6 +1806,9 @@ type GetWorkspaceResponseBody struct {
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries,omitempty" json:"agreement_summaries,omitempty" xml:"agreement_summaries,omitempty"`
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*MergedChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign *bool `form:"has_current_design,omitempty" json:"has_current_design,omitempty" xml:"has_current_design,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -2508,6 +2511,9 @@ type DeferProposalResponseBody struct {
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries,omitempty" json:"agreement_summaries,omitempty" xml:"agreement_summaries,omitempty"`
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*MergedChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign *bool `form:"has_current_design,omitempty" json:"has_current_design,omitempty" xml:"has_current_design,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -2717,6 +2723,9 @@ type SetAsideChangeResponseBody struct {
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries,omitempty" json:"agreement_summaries,omitempty" xml:"agreement_summaries,omitempty"`
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*MergedChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign *bool `form:"has_current_design,omitempty" json:"has_current_design,omitempty" xml:"has_current_design,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -2776,6 +2785,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries,omitempty" json:"agreement_summaries,omitempty" xml:"agreement_summaries,omitempty"`
 	// Agreed changes whose passing result is present in the project branch.
 	Merged []*MergedChangeResponseBody `form:"merged,omitempty" json:"merged,omitempty" xml:"merged,omitempty"`
+	// True when the project has a merged change or a committed Goa Golden Path
+	// repository design readable under Current design.
+	HasCurrentDesign *bool `form:"has_current_design,omitempty" json:"has_current_design,omitempty" xml:"has_current_design,omitempty"`
 	// Actual requests requiring the project owner's attention, drawn from readable
 	// project state.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting,omitempty" json:"waiting,omitempty" xml:"waiting,omitempty"`
@@ -27880,6 +27892,7 @@ func NewRunBaselineCheckForbidden(body *RunBaselineCheckForbiddenResponseBody) *
 func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
 		Version:                  *body.Version,
+		HasCurrentDesign:         *body.HasCurrentDesign,
 		ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
 		TargetBranch:             body.TargetBranch,
 		TargetBranchCommit:       body.TargetBranchCommit,
@@ -30647,6 +30660,7 @@ func NewReportTestsFinishedForbidden(body *ReportTestsFinishedForbiddenResponseB
 func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
 		Version:                  *body.Version,
+		HasCurrentDesign:         *body.HasCurrentDesign,
 		ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
 		TargetBranch:             body.TargetBranch,
 		TargetBranchCommit:       body.TargetBranchCommit,
@@ -31477,6 +31491,7 @@ func NewStartBuildWorkersForbidden(body *StartBuildWorkersForbiddenResponseBody)
 func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
 		Version:                  *body.Version,
+		HasCurrentDesign:         *body.HasCurrentDesign,
 		ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
 		TargetBranch:             body.TargetBranch,
 		TargetBranchCommit:       body.TargetBranchCommit,
@@ -31666,6 +31681,7 @@ func NewSetAsideChangeForbidden(body *SetAsideChangeForbiddenResponseBody) *goa.
 func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResponseBody) *highbay.WorkspaceOverview {
 	v := &highbay.WorkspaceOverview{
 		Version:                  *body.Version,
+		HasCurrentDesign:         *body.HasCurrentDesign,
 		ChannelHistoryIncomplete: body.ChannelHistoryIncomplete,
 		TargetBranch:             body.TargetBranch,
 		TargetBranchCommit:       body.TargetBranchCommit,
@@ -36225,6 +36241,9 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	if body.Merged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("merged", "body"))
 	}
+	if body.HasCurrentDesign == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("has_current_design", "body"))
+	}
 	if body.Waiting == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("waiting", "body"))
 	}
@@ -37629,6 +37648,9 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 	if body.Merged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("merged", "body"))
 	}
+	if body.HasCurrentDesign == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("has_current_design", "body"))
+	}
 	if body.Waiting == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("waiting", "body"))
 	}
@@ -38127,6 +38149,9 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 	if body.Merged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("merged", "body"))
 	}
+	if body.HasCurrentDesign == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("has_current_design", "body"))
+	}
 	if body.Waiting == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("waiting", "body"))
 	}
@@ -38269,6 +38294,9 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 	}
 	if body.Merged == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("merged", "body"))
+	}
+	if body.HasCurrentDesign == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("has_current_design", "body"))
 	}
 	if body.Waiting == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("waiting", "body"))

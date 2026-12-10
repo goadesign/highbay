@@ -8,14 +8,13 @@ import { WorkspaceReference } from "./features/project/project-view";
 import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
 import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
-import { LiveTrialDialog } from "./features/verdict/live-trial-dialog";
 import { ProjectChannel } from "./features/agents/project-channel";
 import { DeliveryStatusLine, QuickMessagePopover } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
 import { Button, Dock, Icon, ModalDialog, RoleAvatar, StageLiveRegion, TerminalPane, Textarea, TextInput } from "./ui";
-import { ROLE_TITLES, formatSenderName, isConfigurableAgentRole } from "./domain/roles";
+import { ROLE_TITLES, activeCrewFaces, formatSenderName, isConfigurableAgentRole } from "./domain/roles";
 import type { WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, TeamSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
@@ -110,8 +109,6 @@ export interface WorkspaceOverlaysProps {
   onClosePauseBuild: () => void;
   verdictSetAside: SetAsideSelection | undefined;
   onCloseVerdictSetAside: () => void;
-  trialChecking: boolean;
-  trialVerified: boolean;
   card: ChangeCard | undefined;
   selected: SelectedChangeContent | null;
   mergedDesign: StudioSnapshot | null;
@@ -131,14 +128,14 @@ export interface WorkspaceOverlaysProps {
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
   address, stage, disconnected = false, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
-  trialChecking, trialVerified, card, selected, mergedDesign, session, workspace, changes, buildStatus,
+  card, selected, mergedDesign, session, workspace, changes, buildStatus,
   serviceTitles, singleServiceKey, adoption, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const { team } = workspace;
   const agentsState = agents.state;
   const companionState = companion.state;
-  const openTrial = companionState.liveTrial;
   const designNote = companionState.designNote;
+  const activeFaces = activeCrewFaces(team.roles);
   const changeUpdates = card?.design_updates;
   const latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision;
   const addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document"
@@ -151,8 +148,6 @@ export function WorkspaceOverlays({
     item.state === "error" ||
     (item.state === "not_started" &&
       (item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed")));
-  const builderServices = team.roles.flatMap((item) =>
-    item.role === "builder" && item.service_key !== undefined && item.service_key !== "" ? [item.service_key] : []);
   const deliveryTracker = agents.deliveryTracker(team);
   const quickStage = stageKeyFor(stage);
   const showFloatingDelivery = !agentsState.open && !agentsState.quickMessageOpen &&
@@ -199,35 +194,6 @@ export function WorkspaceOverlays({
         onClose={adoption.closeCleanupStoryReport}
       />
       <SetAsideDialog selection={verdictSetAside} busy={buildBusy} onClose={onCloseVerdictSetAside} />
-      {openTrial === undefined ? null : (
-        <LiveTrialDialog
-          key={openTrial.subject.candidate_commit}
-          selection={openTrial.subject}
-          fromBuild={openTrial.fromBuild}
-          checking={trialChecking}
-          verified={trialVerified}
-          live={companionState.trialLive}
-          nextModel={companionState.trialModel}
-          builderServices={builderServices}
-          error={companionState.trialError}
-          notice={companionState.trialNotice}
-          pending={companionState.trialPending || disabled}
-          onClose={companion.closeLiveTrial}
-          onOpenChannel={() => { companion.closeLiveTrial(); agents.openChannel(); }}
-          onAsk={(text, service) => {
-            if (builderServices.length > 1 && (service === undefined || !builderServices.includes(service))) {
-              return Promise.resolve(false);
-            }
-            return companion.updateLiveTrial("send_team_message", {
-              to: "builder",
-              text,
-              context: { type: "live_target", value: { ...openTrial.subject, service_key: service } },
-            }, "Request sent to the Builder.");
-          }}
-          onStop={(candidate_commit) => void companion.updateLiveTrial("stop_live_target", { candidate_commit })}
-          onConfigure={(model) => void companion.updateLiveTrial("configure_model", model, "Model saved for the next start.")}
-        />
-      )}
       <ModalDialog
         id="highbay-workspace-editable-file"
         open={companionState.editablePath?.path !== undefined}
@@ -360,6 +326,11 @@ export function WorkspaceOverlays({
         <Dock<AgentsTab>
           label="Agents"
           value={agentsState.tab}
+          headerExtra={activeFaces.length === 0 ? undefined : (
+            <span className="workspace-crew-faces" aria-hidden="true">
+              {activeFaces.map((face) => <RoleAvatar key={face.key} role={face.role} initial={face.initial} />)}
+            </span>
+          )}
           onClose={() => agents.close()}
           onChange={agents.selectTab}
           tabs={[

@@ -1,6 +1,6 @@
 // The same form saves the first request and later changes.
 import React, { useId, useRef, useState } from "react";
-import { Button, FileInput, Textarea } from "../../ui";
+import { Button, FileInput, Icon, Textarea } from "../../ui";
 import { attachmentError, formatBytes } from "../../domain/attachments";
 import type { BriefDraft } from "./brief-model";
 
@@ -100,7 +100,7 @@ export function BriefComposer({
           event.currentTarget.value = "";
         }} />
         <Button variant="ghost" type="button" disabled={disallowEditing} onClick={() => input.current?.click()}>
-          Attach files
+          <Icon name="paperclip" /> Attach files
         </Button>
         <Button type="submit" variant="primary" disabled={!canSubmit}>
           {saving ? "Starting…" : pending ? "Check saved request" : submitLabel}

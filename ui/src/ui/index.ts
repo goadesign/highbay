@@ -31,4 +31,4 @@ export {
   summarizeWorkingRoles,
 } from "./team-activity";
 export { TerminalPane } from "./terminal";
-export { WorkspaceBar, WorkspaceLink } from "./workspace-bar";
+export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";

@@ -45,12 +45,13 @@ interface DockProps<T extends string> {
   label: string;
   value: T;
   tabs: readonly DockTab<T>[];
+  headerExtra?: React.ReactNode;
   onChange: (tab: T) => void;
   onClose: () => void;
 }
 
 // Dock shows one tab at a time and lets the person resize or expand its panel.
-export function Dock<T extends string>({ label, value, tabs, onChange, onClose }: DockProps<T>) {
+export function Dock<T extends string>({ label, value, tabs, headerExtra, onChange, onClose }: DockProps<T>) {
   const pane = useRef<HTMLElement>(null);
   const drag = useRef<{ y: number; height: number } | null>(null);
   const [expanded, setExpanded] = useState(false);
@@ -101,6 +102,7 @@ export function Dock<T extends string>({ label, value, tabs, onChange, onClose }
           <Tabs.List aria-label={label} className="ui-dock-tab-list">
             {tabs.map((tab) => <Tabs.Trigger key={tab.id} value={tab.id} className="ui-dock-tab">{tab.label}</Tabs.Trigger>)}
           </Tabs.List>
+          {headerExtra === undefined ? null : <div className="ui-dock-extra">{headerExtra}</div>}
           <button type="button" className="ui-dock-window" onClick={() => setExpanded(!expanded)}
             aria-label={(expanded ? "Restore " : "Maximize ") + label}>
             <Icon name={expanded ? "restore" : "maximize"} />

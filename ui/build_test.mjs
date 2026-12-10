@@ -241,13 +241,14 @@ test("dismissed notices are an array of enum values in types and results", () =>
 
   const { decode } = generatedConsumer(openApi).ROUTES.get_workspace;
   const overview = {
-    version: "version", designing: [], merged: [], waiting: [], unreadable: [], ready_proposals: [],
+    version: "version", designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
     ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [],
     checkable_merges: [],
   };
   const snapshot = { team: "team", channel: "#team", roles: [], recent_messages: [], saved_choices: {},
     max_parallel_builders: 4, chorus_status: "connected" };
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: [] } }), true);
+  assert.equal(decode({ ...overview, has_current_design: undefined, team: { ...snapshot, dismissed_notices: [] } }), false);
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices } }), true);
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: choices[0] } }), false);
   assert.equal(decode({ ...overview, team: { ...snapshot, dismissed_notices: ["unknown_notice"] } }), false);
@@ -955,7 +956,7 @@ test("Discover views derive manual actions strictly from server brief.action and
   assert.equal(runningSavedHtml.includes("No serving entry point found"), false, "already-scoped saved request must omit service notice");
   assert.equal(runningSavedHtml.includes("You can write and save your request"), false, "saved request running card must not tell the user to save it again");
   assert.equal(runningSavedHtml.includes("notify the Architect"), false, "saved request running card must stay factual even for standalone checks");
-  assert.ok(runningSavedHtml.includes("Running GOWORK=off go test ./... on commit aaaaaaa."));
+  assert.ok(runningSavedHtml.includes("Running existing tests on commit aaaaaaa."));
 
   // WorkspaceStageBody itself decides whether to hide the no-serving-entrypoint
   // notice and set saved-request baseline copy when rendering a saved request.
@@ -1110,7 +1111,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     "WorkspaceStageBody must suppress the no-entrypoint notice when the open saved request already has a service");
   assert.equal(scopedStageHtml.includes("You can write and save your request"), false,
     "WorkspaceStageBody must pass saved-request running copy to AdoptionPanel");
-  assert.ok(scopedStageHtml.includes("Running GOWORK=off go test ./... on commit aaaaaaa."));
+  assert.ok(scopedStageHtml.includes("Running existing tests on commit aaaaaaa."));
   assert.ok(scopedStageHtml.includes("cmd/orders"));
 
   const unscopedBlockedHtml = renderToStaticMarkup(React.createElement(WorkspaceStageBody, {
@@ -4141,9 +4142,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(neverOpenedCtrl.unansweredForYouWithContext(plainReplyTeam, [])?.quotedParent?.seq, 27,
     "plain reply to accepted send resolves its quoted parent even if Channel was never opened");
 
-  // 8. B2 regression: LiveTrialDialog onAsk sends service_key ONLY inside context.value (never top-level duplicate)
-  // and B4(3) regression: Terminals roster includes eligible not_started Builder.
-  const sentTrialCalls = [];
+  // 8. B4(3) regression: Terminals roster includes eligible not_started Builder
+  // and Agents dock header carries active crew faces off the invariant top bar.
   const overlayEl = ov.WorkspaceOverlays({
     address: { kind: "project" },
     disabled: false,
@@ -4152,7 +4152,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     onClosePauseBuild: () => {},
     verdictSetAside: undefined,
     onCloseVerdictSetAside: () => {},
-    trialChecking: false,
     card: undefined,
     selected: null,
     mergedDesign: null,
@@ -4186,31 +4185,175 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     },
     companion: {
       state: {
-        liveTrial: { subject: { change_id: "chg-1", candidate_commit: "a".repeat(40), target_id: "tgt-1" }, fromBuild: false },
-        trialLive: { running: true, services: [] },
-        trialModel: null, trialError: null, trialNotice: null, trialPending: false,
+        trialCommit: undefined,
+        trialLive: undefined,
+        trialModel: undefined, trialError: undefined, trialNotice: undefined, trialPending: false,
         designNote: null, sendingDesignNote: false, editablePath: null, openDesignUpdates: null,
         referenceOpen: false, supportOpen: false, supportInfo: null, supportError: null, supportLoading: false,
       },
-      closeLiveTrial: () => {},
-      updateLiveTrial: async (op, payload) => { sentTrialCalls.push({ op, payload }); return true; },
+      updateLiveTrial: async () => true,
       closeSupport: () => {}, refreshSupport: () => {}, copySupport: () => {},
     },
     onNavigate: () => {},
     onRender: () => {},
   });
   const children = React.Children.toArray(overlayEl.props.children);
-  const trialDialog = children.find((el) => el && typeof el === "object" && el.props && typeof el.props.onAsk === "function");
-  assert.ok(trialDialog, "LiveTrialDialog should be mounted");
-  await trialDialog.props.onAsk("Please inspect beta timeout", "beta");
-  assert.equal(sentTrialCalls.length, 1);
-  assert.equal(sentTrialCalls[0].op, "send_team_message");
-  assert.equal("service_key" in sentTrialCalls[0].payload, false, "B2: LiveTrialDialog must not duplicate top-level service_key alongside live_target context");
-  assert.equal(sentTrialCalls[0].payload.context.value.service_key, "beta", "B2: live_target context carries the selected second Builder service");
   const dockEl = children.find((el) => el && typeof el === "object" && el.props && Array.isArray(el.props.tabs));
+  assert.ok(dockEl.props.headerExtra, "Agents dock header renders active crew faces moved off the top bar");
   const terminalsTab = dockEl.props.tabs.find((tab) => tab.id === "terminals");
   const terminalsHtml = renderToStaticMarkup(terminalsTab.content);
   assert.ok(terminalsHtml.includes("Builder · Beta"), "B4(3): Terminals roster must include eligible not_started Builder");
+
+  // B2 regression: inline Validate Try it live sends service_key ONLY inside live_target context.
+  const stageMod = bundleModule("src/workspace-stage-body.tsx");
+  const sentTrialCalls = [];
+  const trialCommit = "a".repeat(40);
+  const verdictEl = stageMod.WorkspaceStageBody({
+    projectName: "Demo",
+    hasCurrentDesign: false,
+    address: { kind: "verdict", id: "chg-1", runID: "run-1", tab: "try" },
+    stage: "Validate",
+    workspace: {
+      version: "1",
+      team: {
+        team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
+        saved_choices: {}, dismissed_notices: [], recent_messages: [],
+        roles: [
+          { role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true },
+          { role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true },
+        ],
+      },
+      designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [],
+      ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
+      agreement_summaries: [], checkable_merges: [],
+    },
+    disconnected: false,
+    disabled: false,
+    buildBusy: false,
+    showBuild: false,
+    heading: undefined,
+    buildTitle: "",
+    buildAddress: { kind: "build" },
+    buildVerdict: undefined,
+    building: false,
+    missingAgreementTitle: false,
+    agreementRow: () => ({ id: "1", title: "Demo", address: { kind: "project" } }),
+    included: [],
+    waitingAgreements: [],
+    preparingAgreements: [],
+    setAsideAgreements: [],
+    buildDetails: null,
+    buildDesign: null,
+    testFindings: null,
+    testFindingsError: undefined,
+    buildError: undefined,
+    buildOutcome: undefined,
+    refusedStart: undefined,
+    refusedAgreement: undefined,
+    mergedDesign: null,
+    verdict: {
+      runKey: JSON.stringify(["chg-1", "run-1", "run-1"]),
+      result: {
+        run_id: "run-1",
+        change_id: "chg-1",
+        request_revision: "rev-1",
+        target_id: "tgt-1",
+        agreements: [{ change_id: "chg-1", request_revision: "rev-1", summary: "Add checkout" }],
+        accepted_at: "2026-12-09T19:00:00Z",
+        candidate_commit: trialCommit,
+        suite_commit: "b".repeat(40),
+        inputs_current: true,
+        test_source: { source: "evaluator" },
+        state: {
+          type: "completed",
+          value: {
+            suite_id: "suite",
+            environment: "sim",
+            report: { report_digest: "c".repeat(64), passed: true, counts: { required: 1, passed: 1, failed: 0, not_run: 0, harness_error: 0 }, scenarios: [] },
+          },
+        },
+        review: {
+          approval: { state: "available" },
+          binary_digests: {},
+          story_context: { state: "not_recorded" },
+        },
+      },
+      history: { runs: [] },
+    },
+    verdictError: null,
+    verdictActionError: undefined,
+    verdictPending: false,
+    onSelectVerdictSetAside: () => {},
+    onMergeVerdict: () => {},
+    onCheckTargetAgain: () => {},
+    selected: null,
+    subjectError: null,
+    proposalError: null,
+    proposalPending: false,
+    currentChangeID: "chg-1",
+    questionDraft: { choice: "", words: "" },
+    unsentAnswer: "",
+    onDraftAnswer: () => {},
+    historyButton: undefined,
+    exportAgreed: async () => ({ ok: false, kind: "network", message: "" }),
+    request: async () => ({ ok: false, kind: "network", message: "" }),
+    documentDrafts: { read: () => "", status: () => ({ accepted: false, sending: false, error: null, retry: () => {} }) },
+    buildLaunchDraft: null,
+    onChangeBuildLaunchChoice: () => {},
+    onChangeBuildLaunchPermissions: () => {},
+    onAgreeProposal: () => {},
+    onUpdateProposal: () => {},
+    waking: false,
+    wakeMessage: null,
+    startingSavedBrief: false,
+    startSavedBriefMessage: null,
+    savedServiceChoices: {},
+    savedStrategyChoices: {},
+    onChangeSavedService: () => {},
+    onChangeSavedStrategy: () => {},
+    onStartSavedBrief: () => {},
+    onSendBrief: () => {},
+    composer: null,
+    adoption: {},
+    serviceTitles: new Map(),
+    singleServiceKey: undefined,
+    agents: { state: { open: false, tab: "channel" }, openChannel: () => {} },
+    companion: {
+      state: {
+        trialCommit,
+        trialLive: { live_target: { state: "running", candidate_commit: trialCommit, url: "http://127.0.0.1:8101", started_at: "2026-12-09T19:00:00Z", prompts: [], services: [] } },
+        trialModel: undefined,
+        trialReadError: undefined,
+        trialActionError: undefined,
+        trialNotice: undefined,
+        trialPending: false,
+        designNote: null,
+        sentWalkNote: null,
+        sendingDesignNote: false,
+        editablePath: null,
+        designUpdatePending: false,
+        savingLayout: false,
+        layoutError: null,
+      },
+      trialDraftFor: () => ({ serviceKey: "", words: "", modelDraft: null }),
+      setTrialDraft: () => {},
+      updateLiveTrial: async (commit, op, payload) => { sentTrialCalls.push({ commit, op, payload }); return true; },
+    },
+    onNavigate: () => {},
+    onRefresh: () => {},
+    onRender: () => {},
+    onUpdateBuild: () => {},
+  });
+  assert.ok(verdictEl.props.liveTrial && typeof verdictEl.props.liveTrial.onAsk === "function",
+    "Validate Try it live passes inline liveTrial controller");
+  await verdictEl.props.liveTrial.onAsk("Please inspect beta timeout", "beta");
+  assert.equal(sentTrialCalls.length, 1);
+  assert.equal(sentTrialCalls[0].commit, trialCommit);
+  assert.equal(sentTrialCalls[0].op, "send_team_message");
+  assert.equal("service_key" in sentTrialCalls[0].payload, false,
+    "B2: inline LiveTrialPanel must not duplicate top-level service_key alongside live_target context");
+  assert.equal(sentTrialCalls[0].payload.context.value.service_key, "beta",
+    "B2: live_target context carries the selected second Builder service");
 });
 
 test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStepper, DesignStudioHeader, and DDD diagram card", () => {
@@ -4616,7 +4759,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   const entry = `
     export { buildHeading } from "./src/features/build/build-model.ts";
     export { earlierRunBannerText } from "./src/features/verdict/verification-model.ts";
-    export { VerificationEvidenceView } from "./src/features/verdict/verification-evidence.tsx";
+    export { VerificationEvidencePanel } from "./src/features/verdict/verification-evidence.tsx";
     export { BriefView } from "./src/features/brief/brief-view.tsx";
     export { default as React } from "react";
     export { renderToStaticMarkup } from "react-dom/server";
@@ -4646,10 +4789,10 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     URLSearchParams,
     Intl,
   });
-  const { buildHeading, earlierRunBannerText, VerificationEvidenceView, BriefView, React, renderToStaticMarkup } = module.exports;
+  const { buildHeading, earlierRunBannerText, VerificationEvidencePanel, BriefView, React, renderToStaticMarkup } = module.exports;
   const buildModel = { buildHeading };
   const verificationModel = { earlierRunBannerText };
-  const evidenceMod = { VerificationEvidenceView };
+  const evidenceMod = { VerificationEvidencePanel };
   const briefMod = { BriefView };
 
   const baseOpen = {
@@ -4754,8 +4897,8 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   assert.ok(verificationModel.earlierRunBannerText(earlierPass, currentRunning).includes("newer check is running"));
   assert.ok(verificationModel.earlierRunBannerText(earlierPass, undefined).includes("latest build check"));
 
-  const evidenceHtml = renderToStaticMarkup(React.createElement(evidenceMod.VerificationEvidenceView, {
-    address: { kind: "verdict", id: "chg-1", runID: "passed-old", evidence: { kind: "runs", runID: "passed-old" } },
+  const evidenceHtml = renderToStaticMarkup(React.createElement(evidenceMod.VerificationEvidencePanel, {
+    address: { kind: "verdict", id: "chg-1", runID: "passed-old", tab: "evidence", evidenceRunID: "passed-old" },
     result: {
       ...earlierPass,
       review: {
@@ -4771,9 +4914,9 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     pending: false,
   }));
   assert.equal(evidenceHtml.includes("Approve and merge"), false,
-    "VerificationEvidenceView omits Approve and merge claim when current build run failed");
+    "VerificationEvidencePanel omits Approve and merge claim when current build run failed");
   assert.ok(evidenceHtml.includes("the current check on this build did not pass"),
-    "VerificationEvidenceView explains that the current build check did not pass");
+    "VerificationEvidencePanel explains that the current build check did not pass");
 
   // 3. Discover brief view avoids repeating "Reading the brief" directly under "Architect is reading your request".
   const briefTeamReading = {
@@ -5626,8 +5769,9 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
   assert.equal(designOnlyLinks.Build, undefined);
   assert.equal(designOnlyLinks.Validate, undefined);
 
-  // 3. WorkspaceBar renders clickable stage links and removes the Inspect link.
-  const { WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
+  // 3. WorkspaceBar stays invariant (no Inspect link, no stage stepper drift),
+  //    and ChangeHeader renders clickable Discover/Design/Build/Validate links below it.
+  const { ChangeHeader, WorkspaceBar } = bundleModule("src/ui/workspace-bar.tsx");
   const barHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
     project: "Commerce",
     subject: "Add checkout",
@@ -5635,8 +5779,6 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
     statusUnknown: false,
     disconnected: false,
     address: { kind: "change", id: "chg-orders" },
-    stage: "Build",
-    stageAddresses: buildLinks,
     showAgents: false,
     agentsOpen: false,
     onAgents: () => {},
@@ -5646,55 +5788,35 @@ test("Top-bar Discover/Design/Build/Validate links replace Inspect and Goa sourc
     onReference: () => {},
   }));
   assert.ok(!barHtml.includes(">Inspect<"), "top bar no longer renders the separate Inspect link");
-  assert.ok(barHtml.includes('href="/views?change=chg-orders&amp;stage=discover"'), "Discover stage is clickable");
-  assert.ok(barHtml.includes('href="/views?change=chg-orders&amp;revision=rev-2&amp;version=saved&amp;view=overview"'), "Design stage is clickable");
-  assert.ok(barHtml.includes('href="/views?change=chg-orders"'), "Build stage is clickable");
-  assert.ok(barHtml.includes('href="/views?change=chg-orders&amp;verdict=run-9"'), "Validate stage is clickable");
-  assert.ok(barHtml.includes('data-current="true"') && barHtml.includes('aria-current="step"'), "current stage keeps semantic current markers");
-  assert.ok(barHtml.includes('class="workspace-stage-picker"') && barHtml.includes('aria-label="Change stage: Build"'),
-    "narrow viewports expose a stage picker when multiple stages are reachable");
-  assert.ok(barHtml.includes('data-picker="true"'), "stage list switches to compact picker on narrow viewports");
+  assert.ok(!barHtml.includes('class="workspace-journey"'), "top bar moves the stage stepper into ChangeHeader");
 
-  // Single-stage Discover omits the compact stage picker.
-  const singleStageBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
-    project: "Commerce",
-    subject: "Add checkout",
-    reviewCount: 0,
-    statusUnknown: false,
-    disconnected: false,
-    address: { kind: "change", id: "chg-orders", discover: true },
-    stage: "Discover",
-    stageAddresses: { Discover: { kind: "change", id: "chg-orders", discover: true } },
-    showAgents: false,
-    agentsOpen: false,
-    onAgents: () => {},
+  const headerHtml = renderToStaticMarkup(React.createElement(ChangeHeader, {
+    stage: "Build",
+    stageAddresses: buildLinks,
     onNavigate: () => {},
-    onNewChange: () => {},
-    onSupport: () => {},
-    onReference: () => {},
   }));
-  assert.equal(singleStageBarHtml.includes('class="workspace-stage-picker"'), false,
-    "single reachable stage omits redundant narrow stage picker");
+  assert.ok(headerHtml.includes('href="/views?change=chg-orders&amp;stage=discover"'), "Discover stage is clickable");
+  assert.ok(headerHtml.includes('href="/views?change=chg-orders&amp;revision=rev-2&amp;version=saved&amp;view=overview"'), "Design stage is clickable");
+  assert.ok(headerHtml.includes('href="/views?change=chg-orders"'), "Build stage is clickable");
+  assert.ok(headerHtml.includes('href="/views?change=chg-orders&amp;verdict=run-9"'), "Validate stage is clickable");
+  assert.ok(headerHtml.includes('data-current="true"') && headerHtml.includes('aria-current="step"'), "current stage keeps semantic current markers");
+
+  const mergedHeaderHtml = renderToStaticMarkup(React.createElement(ChangeHeader, {
+    stage: "Validate",
+    stageAddresses: { Validate: { kind: "verdict", id: "chg-orders", runID: "run-9" } },
+    merged: true,
+    onNavigate: () => {},
+  }));
+  assert.ok(mergedHeaderHtml.includes('data-done="true"') && !mergedHeaderHtml.includes(">Merged<"),
+    "merged ChangeHeader checks off Validate without duplicating the global bar Merged badge");
 
   // Unreachable stages render as inert text rather than links.
-  const designBarHtml = renderToStaticMarkup(React.createElement(WorkspaceBar, {
-    project: "Commerce",
-    subject: "Add checkout",
-    reviewCount: 0,
-    statusUnknown: false,
-    disconnected: false,
-    address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } },
+  const designHeaderHtml = renderToStaticMarkup(React.createElement(ChangeHeader, {
     stage: "Design",
     stageAddresses: designOnlyLinks,
-    showAgents: false,
-    agentsOpen: false,
-    onAgents: () => {},
     onNavigate: () => {},
-    onNewChange: () => {},
-    onSupport: () => {},
-    onReference: () => {},
   }));
-  assert.ok(designBarHtml.includes("<li>Build</li>") && designBarHtml.includes("<li>Validate</li>"),
+  assert.ok(designHeaderHtml.includes("<li>Build</li>") && designHeaderHtml.includes("<li>Validate</li>"),
     "unreachable future stages stay non-clickable text");
 
   // 4. Goa source scroll places jumped lines near the upper quarter of the code pane, not the bottom edge.
@@ -6700,13 +6822,13 @@ test("stageWorkCardMode keeps Design decisions, ready proposals, reading sub-vie
   );
 });
 
-test("LiveTrialDialog stays truthful about verification state and formats environments, providers, and pending actions", () => {
+test("LiveTrialPanel stays truthful about verification state and formats environments, providers, and pending actions", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
   const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const built = buildSync({
-    entryPoints: [path.join(dirname, "src/features/verdict/live-trial-dialog.tsx")],
+    entryPoints: [path.join(dirname, "src/features/verdict/live-trial-panel.tsx")],
     bundle: true,
     format: "cjs",
     platform: "node",
@@ -6726,7 +6848,7 @@ test("LiveTrialDialog stays truthful about verification state and formats enviro
       return uiRequire(name);
     },
   });
-  const { LiveTrialDialog } = mod.exports;
+  const { LiveTrialPanel } = mod.exports;
 
   const baseLive = {
     live_target: {
@@ -6743,16 +6865,16 @@ test("LiveTrialDialog stays truthful about verification state and formats enviro
     selection: { target_id: "tgt-1", candidate_commit: "abc1234" },
     live: baseLive,
     nextModel: { connection: { kind: "direct", provider: "openai", model_name: "gpt-5" } },
-    fromBuild: true,
     checking: false,
     pending: false,
-    onClose: () => {},
+    draft: { serviceKey: "", words: "", modelDraft: null },
+    onChangeDraft: () => {},
     onAsk: async () => true,
     onStop: () => {},
     onConfigure: () => {},
   };
 
-  const unverifiedHtml = renderToStaticMarkup(React.createElement(LiveTrialDialog, { ...commonProps, verified: false }));
+  const unverifiedHtml = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: false }));
   assert.ok(unverifiedHtml.includes("The assembled build is running locally (simulated dependencies)."),
     "unverified trial never claims verified and translates sim environment");
   assert.equal(unverifiedHtml.includes("The verified result is running locally"), false,
@@ -6760,11 +6882,11 @@ test("LiveTrialDialog stays truthful about verification state and formats enviro
   assert.ok(unverifiedHtml.includes("Anthropic · claude-sonnet-4-5") && unverifiedHtml.includes("OpenAI · gpt-5"),
     "provider names render with proper casing");
 
-  const verifiedHtml = renderToStaticMarkup(React.createElement(LiveTrialDialog, { ...commonProps, fromBuild: false, verified: true }));
+  const verifiedHtml = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: true }));
   assert.ok(verifiedHtml.includes("The verified result is running locally (simulated dependencies)."),
     "verified trial displays verified wording");
 
-  const pendingHtml = renderToStaticMarkup(React.createElement(LiveTrialDialog, { ...commonProps, verified: false, pending: true }));
+  const pendingHtml = renderToStaticMarkup(React.createElement(LiveTrialPanel, { ...commonProps, verified: false, pending: true }));
   assert.ok(pendingHtml.includes("Sending…") && pendingHtml.includes("Stopping…") && pendingHtml.includes("Saving…"),
     "pending state surfaces explicit busy copy on Ask, Stop, and Save buttons");
 });
@@ -6913,8 +7035,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   }));
   assert.equal(walkHtml.includes("ui-split"), false, "WalkView does not mount an empty SplitPane when no diagram exists");
 
-  // VerificationEvidenceView: re-check button clearly says "Check current build" on older runs and "Check again" on current.
-  const { VerificationEvidenceView } = bundleModule("src/features/verdict/verification-evidence.tsx");
+  // VerificationEvidencePanel: re-check button clearly says "Check current build" on older runs and "Check again" on current.
+  const { VerificationEvidencePanel } = bundleModule("src/features/verdict/verification-evidence.tsx");
   const makeVerdictRun = (runID, passed, inputsCurrent) => ({
     run_id: runID,
     target_id: "tgt-1",
@@ -6946,10 +7068,10 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   });
   const oldRun = makeVerdictRun("run-old", false, false);
   const newRun = makeVerdictRun("run-new", true, true);
-  const olderEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidenceView, {
+  const olderEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidencePanel, {
     result: oldRun,
     history: { current_target_id: "tgt-1", runs: [newRun, oldRun] },
-    address: { kind: "verdict", id: "chg-orders", runID: "run-old", evidence: { kind: "runs", runID: "run-old" } },
+    address: { kind: "verdict", id: "chg-orders", runID: "run-old", tab: "evidence", evidenceRunID: "run-old" },
     currentResult: { kind: "verdict", id: "chg-orders", runID: "run-new" },
     pending: false,
     onNavigate: () => {},
@@ -6957,10 +7079,10 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   }));
   assert.ok(olderEvidenceHtml.includes("Check current build"), "older run labels re-check action as Check current build");
   assert.ok(olderEvidenceHtml.includes("simulated dependencies"), "evidence header translates sim environment");
-  const currentEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidenceView, {
+  const currentEvidenceHtml = renderToStaticMarkup(React.createElement(VerificationEvidencePanel, {
     result: newRun,
     history: { current_target_id: "tgt-1", runs: [newRun, oldRun] },
-    address: { kind: "verdict", id: "chg-orders", runID: "run-new", evidence: { kind: "runs", runID: "run-new" } },
+    address: { kind: "verdict", id: "chg-orders", runID: "run-new", tab: "evidence", evidenceRunID: "run-new" },
     currentResult: { kind: "verdict", id: "chg-orders", runID: "run-new" },
     pending: false,
     onNavigate: () => {},
@@ -7386,9 +7508,9 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     reviewCount: 1,
     statusUnknown: false,
     disconnected: false,
-    address: { kind: "change", id: "chg-orders" },
-    stage: "Build",
+    address: { kind: "project" },
     buildStatus: "Build needs attention",
+    buildAddress: { kind: "change", id: "chg-orders" },
     buildStatusAttention: true,
     showAgents: true,
     agentsOpen: false,
@@ -7449,130 +7571,22 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     "blocked service and Tester rows replace active Building / Writing tests labels with attention status",
   );
 
-  // isTrialVerified (#4982 / #5049 / #5051): never claims a trial candidate is
-  // verified unless a passed current run proves the exact target and candidate commit.
-  const { isTrialVerified } = bundleModule("src/workspace-route.ts");
-  const commitA = "a".repeat(40);
-  const commitB = "b".repeat(40);
-  const buildTrial = { fromBuild: true, subject: { target_id: "tgt-1", candidate_commit: commitA } };
+  // verdictRunKey keeps tab switches on the same run flicker-free while separating earlier runs.
+  const { verdictRunKey } = bundleModule("src/workspace-route.ts");
   assert.equal(
-    isTrialVerified({
-      openTrial: buildTrial,
-      activeServerTargetID: "tgt-1",
-      activeAssembledCommit: commitA,
-      latestRun: { inputs_current: true, state: "passed" },
-      verdict: null,
-    }),
-    true,
-    "build trial is verified when target, assembled commit, inputs_current, and passed state all match",
+    verdictRunKey({ kind: "verdict", id: "chg-1", runID: "run-1" }),
+    verdictRunKey({ kind: "verdict", id: "chg-1", runID: "run-1", tab: "try" }),
+    "switching Overview -> Try it live keeps the same run key",
   );
   assert.equal(
-    isTrialVerified({
-      openTrial: buildTrial,
-      activeServerTargetID: "tgt-1",
-      activeAssembledCommit: commitA,
-      latestRun: { inputs_current: true, state: "running" },
-      verdict: null,
-    }),
-    false,
-    "running verification run is never verified",
+    verdictRunKey({ kind: "verdict", id: "chg-1", runID: "run-1" }),
+    verdictRunKey({ kind: "verdict", id: "chg-1", runID: "run-1", tab: "evidence" }),
+    "switching Overview -> Evidence & runs on the current run keeps the same run key",
   );
-  assert.equal(
-    isTrialVerified({
-      openTrial: buildTrial,
-      activeServerTargetID: "tgt-1",
-      activeAssembledCommit: commitA,
-      latestRun: { inputs_current: true, state: "failed" },
-      verdict: null,
-    }),
-    false,
-    "failed verification run is never verified",
-  );
-  assert.equal(
-    isTrialVerified({
-      openTrial: buildTrial,
-      activeServerTargetID: "tgt-1",
-      activeAssembledCommit: commitA,
-      latestRun: { inputs_current: true, state: "not_completed" },
-      verdict: null,
-    }),
-    false,
-    "incomplete verification run is never verified",
-  );
-  assert.equal(
-    isTrialVerified({
-      openTrial: buildTrial,
-      activeServerTargetID: "tgt-1",
-      activeAssembledCommit: commitA,
-      latestRun: { inputs_current: false, state: "passed" },
-      verdict: null,
-    }),
-    false,
-    "stale verification run (inputs_current=false) is never verified",
-  );
-  assert.equal(
-    isTrialVerified({
-      openTrial: buildTrial,
-      activeServerTargetID: "tgt-2",
-      activeAssembledCommit: commitA,
-      latestRun: { inputs_current: true, state: "passed" },
-      verdict: null,
-    }),
-    false,
-    "passed run on another build target does not verify the open trial",
-  );
-  assert.equal(
-    isTrialVerified({
-      openTrial: buildTrial,
-      activeServerTargetID: "tgt-1",
-      activeAssembledCommit: commitB,
-      latestRun: { inputs_current: true, state: "passed" },
-      verdict: null,
-    }),
-    false,
-    "same target with a newer assembled commit does not verify an earlier open trial dialog",
-  );
-  assert.equal(
-    isTrialVerified({
-      openTrial: buildTrial,
-      activeServerTargetID: "tgt-1",
-      activeAssembledCommit: undefined,
-      latestRun: { inputs_current: true, state: "passed" },
-      verdict: null,
-    }),
-    false,
-    "missing assembled commit never claims verified",
-  );
-  const verdictTrial = { fromBuild: false, subject: { target_id: "tgt-1", candidate_commit: commitA } };
-  const passedVerdict = {
-    address: "/verdict",
-    result: { candidate_commit: commitA, state: { type: "completed", value: { report: { passed: true } } } },
-  };
-  assert.equal(
-    isTrialVerified({ openTrial: verdictTrial, verdict: passedVerdict }),
-    true,
-    "verdict trial is verified when completed verdict passed for the exact candidate commit",
-  );
-  assert.equal(
-    isTrialVerified({
-      openTrial: verdictTrial,
-      verdict: { address: "/verdict", result: { candidate_commit: commitA, state: { type: "completed", value: { report: { passed: false } } } } },
-    }),
-    false,
-    "failed verdict is never verified",
-  );
-  assert.equal(
-    isTrialVerified({
-      openTrial: verdictTrial,
-      verdict: { ...passedVerdict, result: { ...passedVerdict.result, candidate_commit: commitB } },
-    }),
-    false,
-    "passed verdict for another candidate commit does not verify the trial",
-  );
-  assert.equal(
-    isTrialVerified({ openTrial: undefined, verdict: passedVerdict }),
-    false,
-    "absent trial is never verified",
+  assert.notEqual(
+    verdictRunKey({ kind: "verdict", id: "chg-1", runID: "run-1", tab: "evidence" }),
+    verdictRunKey({ kind: "verdict", id: "chg-1", runID: "run-1", tab: "evidence", evidenceRunID: "run-0" }),
+    "selecting an earlier run in Evidence & runs changes the run key",
   );
 });
 
@@ -8707,7 +8721,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   assert.equal(rolesMod.activeCrewFaces([progressRole]).length, 1);
   assert.equal(teamMod.summarizeWorkingRoles([progressRole]), "Architect is working");
 
-  // 2. WorkspaceBar: Agents live pulse, Build run pulse, attention priority, and offline silence.
+  // 2. WorkspaceBar: constant-width Agents dot, cross-scope Build run pip, attention priority, and offline silence.
   const barProps = {
     project: "Shop",
     reviewCount: 0,
@@ -8717,7 +8731,6 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     showAgents: true,
     agentsAttention: false,
     agentsWorking: true,
-    activeFaces: rolesMod.activeCrewFaces([progressRole]),
     agentsOpen: false,
     onAgents: () => {},
     onNavigate: () => {},
@@ -8726,8 +8739,8 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     onReference: () => {},
   };
   const liveBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, barProps));
-  assert.ok(liveBarHtml.includes('class="workspace-crew-live" data-pulse="true"'),
-    "WorkspaceBar renders pulsing Agents live beacon when managed work is active");
+  assert.ok(liveBarHtml.includes('class="workspace-crew-dot" data-tone="working" data-pulse="true"'),
+    "WorkspaceBar renders constant-width pulsing Agents beacon when managed work is active");
   assert.ok(liveBarHtml.includes('data-working="true"'),
     "WorkspaceBar marks Agents button data-working=true during live managed work");
   assert.ok(liveBarHtml.includes('aria-label="Agents, working"'),
@@ -8738,17 +8751,18 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     agentsAttention: true,
     agentsWorking: true,
   }));
-  assert.ok(attentionBarHtml.includes('class="workspace-crew-attention"'),
-    "Attention indicator takes precedence when an agent needs input");
+  assert.ok(attentionBarHtml.includes('class="workspace-crew-dot" data-tone="attention"'),
+    "Attention indicator takes precedence on the constant-width Agents dot when an agent needs input");
   assert.ok(attentionBarHtml.includes('aria-label="Agents, needs attention"'),
     "WorkspaceBar announces attention state on the Agents button");
-  assert.equal(attentionBarHtml.includes("workspace-crew-live"), false,
+  assert.equal(attentionBarHtml.includes('data-pulse="true"'), false,
     "Agents live pulse yields cleanly when attention indicator is shown");
 
   const offlineBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
     disconnected: true,
     buildStatus: "Building",
+    buildAddress: { kind: "build" },
     buildStatusAttention: false,
     buildStatusPulse: true,
   }));
@@ -8761,6 +8775,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     ...barProps,
     agentsWorking: false,
     buildStatus: "Building",
+    buildAddress: { kind: "build" },
     buildStatusAttention: false,
     buildStatusPulse: false,
   }));
@@ -8773,18 +8788,20 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     ...barProps,
     agentsWorking: false,
     buildStatus: "Verifying",
+    buildAddress: { kind: "build" },
     buildStatusAttention: false,
     buildStatusPulse: true,
   }));
   assert.ok(verifyBarHtml.includes('class="workspace-run-pip" data-pulse="true"'),
     "Active verification pulses the top-bar Build run pip even with no active workers");
-  assert.equal(verifyBarHtml.includes("workspace-crew-live"), false,
+  assert.ok(verifyBarHtml.includes('class="workspace-crew-dot" data-tone="idle"'),
     "Agents pill stays quiet during verification when no workers are active");
 
   const buildAttentionBarHtml = renderToStaticMarkup(React.createElement(barMod.WorkspaceBar, {
     ...barProps,
     agentsWorking: false,
     buildStatus: "Build needs attention",
+    buildAddress: { kind: "build" },
     buildStatusAttention: true,
     buildStatusPulse: true,
   }));
@@ -9016,7 +9033,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   for (const block of keyframeBlocks) {
     assert.equal(/box-shadow/i.test(block), false, `keyframe must not animate box-shadow: ${block}`);
   }
-  assert.ok(/\.workspace-crew-live\[data-pulse=(?:"true"|true)\]/.test(css),
+  assert.ok(/\.workspace-crew-dot\[data-pulse=(?:"true"|true)\]/.test(css),
     "embedded CSS styles top-bar Agents live pulse");
   assert.ok(/\.workspace-run-pip\[data-pulse=(?:"true"|true)\]/.test(css),
     "embedded CSS styles top-bar Build run pip pulse");
@@ -9487,7 +9504,6 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     });
     return mod.exports;
   };
-
   // 1. Diagram viewport math keeps fixed sequence scale, clamps C4 into readable bounds,
   //    enables horizontal scroll for wide phone diagrams, and preserves user zoom on resize.
   const layoutMod = bundleModule("src/ui/diagram-layout.ts");
@@ -10254,4 +10270,536 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     dom.window.close();
     Object.assign(globalThis, prev);
   }
+});
+
+test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab Validate overview/try/evidence", async () => {
+  const uiRequire = createRequire(path.join(dirname, "package.json"));
+  const React = uiRequire("react");
+  const jsxRuntime = uiRequire("react/jsx-runtime");
+  const { renderToStaticMarkup } = uiRequire("react-dom/server");
+  const bundleModule = (entry) => {
+    const built = buildSync({
+      entryPoints: [path.join(dirname, entry)],
+      bundle: true,
+      format: "cjs",
+      platform: "node",
+      write: false,
+      external: ["react", "react/jsx-runtime", "react-dom", "@radix-ui/*", "@xterm/*", "@goadesign/model-viewer"],
+    });
+    const mod = { exports: {} };
+    vm.runInNewContext(built.outputFiles[0].text, {
+      module: mod,
+      exports: mod.exports,
+      URL,
+      URLSearchParams,
+      Intl,
+      require(name) {
+        if (name === "react") return React;
+        if (name === "react/jsx-runtime") return jsxRuntime;
+        if (name === "@goadesign/model-viewer") {
+          return { ModelViewer: React.forwardRef(() => React.createElement("div", { className: "mdl-viewer" })) };
+        }
+        return uiRequire(name);
+      },
+    });
+    return mod.exports;
+  };
+
+  // 1. Clean Validate URLs round-trip Overview, Try it live, and Evidence & runs (with optional earlier run).
+  const { addressFromURL, workspaceURL } = bundleModule("src/domain/journey.ts");
+  assert.equal(workspaceURL({ kind: "verdict", id: "chg-1", runID: "run-2" }), "/views?change=chg-1&verdict=run-2");
+  assert.equal(workspaceURL({ kind: "verdict", id: "chg-1", runID: "run-2", tab: "try" }), "/views?change=chg-1&verdict=run-2&tab=try");
+  assert.equal(
+    workspaceURL({ kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" }),
+    "/views?change=chg-1&verdict=run-2&tab=evidence&run=run-1",
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(addressFromURL("?change=chg-1&verdict=run-2&tab=try"))),
+    { kind: "verdict", id: "chg-1", runID: "run-2", tab: "try" },
+  );
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(addressFromURL("?change=chg-1&verdict=run-2&tab=evidence&run=run-1"))),
+    { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" },
+  );
+
+  // 2. ProjectTabsHeader & post-merge confirmation banner on Project Home.
+  const { ProjectHome, ProjectTabsHeader } = bundleModule("src/features/project/project-view.tsx");
+  const tabsOffHtml = renderToStaticMarkup(React.createElement(ProjectTabsHeader, {
+    projectName: "Shop",
+    activeTab: "work",
+    hasCurrentDesign: false,
+    onNavigate: () => {},
+  }));
+  assert.equal(tabsOffHtml.includes("Current design"), false, "ProjectTabsHeader hides Current design tab before committed design exists");
+  const tabsOnHtml = renderToStaticMarkup(React.createElement(ProjectTabsHeader, {
+    projectName: "Shop",
+    activeTab: "design",
+    hasCurrentDesign: true,
+    onNavigate: () => {},
+  }));
+  assert.ok(tabsOnHtml.includes("project-header-band") && tabsOnHtml.includes("Work") &&
+    tabsOnHtml.includes("Current design") && tabsOnHtml.includes('aria-current="page"'),
+    "ProjectTabsHeader renders Work and Current design tabs inside a fixed header band with active aria-current");
+
+  const homeHtml = renderToStaticMarkup(React.createElement(ProjectHome, {
+    hasCurrentDesign: true,
+    mergeNotice: {
+      summary: "Add refund limit",
+      branch: "main",
+      commit: "abcdef1234567890",
+      designDocPath: "docs/design/index.md",
+      onDismiss: () => {},
+    },
+    workspace: {
+      version: "1",
+      designing: [],
+      merged: [{ change_id: "chg-1", target_id: "tgt-1", run_id: "run-2", summary: "Add refund limit" }],
+      unreadable: [],
+      waiting: [],
+      ready_proposals: [],
+      ready_agreements: [],
+      waiting_agreements: [],
+      preparing_agreements: [],
+      set_aside_agreements: [],
+      agreement_summaries: [],
+      checkable_merges: [],
+      team: { team: "t", channel: "#t", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+    },
+    composer: null,
+    build: null,
+    setAside: null,
+    mergeChecks: [],
+    onNavigate: () => {},
+    onRetry: () => {},
+  }));
+  assert.ok(homeHtml.includes("Merged into main") && homeHtml.includes("Add refund limit") && homeHtml.includes("abcdef12"),
+    "Project Home shows post-merge confirmation banner with branch, title, and short commit");
+  assert.ok(homeHtml.includes("Read merged design doc") && homeHtml.includes("section=review-and-verification"),
+    "Project Home merge banner links directly to the merged design doc verification section");
+
+  // 3. Validate 3-tab Overview shows every agreed flow truthfully, keeps Approve and merge in the
+  //    right decision rail above the fold even with 15 flows, anchors header/tabs to verdict=,
+  //    and deduplicates merged headings/commits.
+  const { VerdictView } = bundleModule("src/features/verdict/verdict-view.tsx");
+  const { verificationAgreedFlows, verificationEarlierFailures } = bundleModule("src/features/verdict/verification-model.ts");
+  const passedResult = {
+    run_id: "run-2",
+    change_id: "chg-1",
+    request_revision: "rev-1",
+    target_id: "tgt-1",
+    agreements: [{ change_id: "chg-1", request_revision: "rev-1", summary: "Add refund limit" }],
+    accepted_at: "2026-12-10T10:05:00Z",
+    candidate_commit: "c".repeat(40),
+    suite_commit: "d".repeat(40),
+    inputs_current: true,
+    test_source: { source: "evaluator" },
+    state: {
+      type: "completed",
+      value: {
+        suite_id: "suite",
+        environment: "sim",
+        report: {
+          report_digest: "e".repeat(64),
+          passed: true,
+          counts: { required: 1, passed: 1, failed: 0, not_run: 0, harness_error: 0 },
+          scenarios: [{ id: "refund_flow_ok", outcome: "passed" }],
+        },
+      },
+    },
+    review: {
+      approval: { state: "available" },
+      binary_digests: { refunds: "b".repeat(64) },
+      story_context: {
+        state: "recorded",
+        build_number: 1,
+        build_started_at: "2026-12-10T10:00:00Z",
+        changed_flow_keys: ["approve_refund", "audit_export"],
+        checked_services: ["refunds", "audit"],
+        stories: [{
+          name: "refunds",
+          flows: [
+            { key: "approve_refund", title: "Approve refund" },
+            { key: "audit_export", title: "Export audit log" },
+          ],
+        }],
+        mapping: {
+          state: "mapped",
+          required_tests: [{ story: "refunds", flow_key: "approve_refund", scenario: "refund_flow_ok", touching_agreements: [] }],
+        },
+        test_coverage: {
+          state: "recorded",
+          report: 1,
+          answers: [],
+          examples: [],
+          coverage_statements: [{ scenario: "refund_flow_ok", explanation: "Enforces the $500 refund cap.", question_ids: [], example_ids: [] }],
+        },
+      },
+    },
+  };
+  const earlierFailed = {
+    ...passedResult,
+    run_id: "run-1",
+    accepted_at: "2026-12-10T10:01:00Z",
+    inputs_current: false,
+    state: {
+      type: "completed",
+      value: {
+        suite_id: "suite",
+        environment: "sim",
+        report: {
+          report_digest: "f".repeat(64),
+          passed: false,
+          counts: { required: 1, passed: 0, failed: 1, not_run: 0, harness_error: 0 },
+          scenarios: [{ id: "refund_flow_ok", outcome: "failed", error: "Cap exceeded" }],
+        },
+      },
+    },
+  };
+  const earlierStopped = {
+    ...passedResult,
+    run_id: "run-0",
+    accepted_at: "2026-12-10T10:00:30Z",
+    inputs_current: false,
+    state: { type: "not_completed", value: { summary: "Cancelled before running." } },
+  };
+  const liveTrialStub = {
+    live: { live_target: { state: "none" } },
+    nextModel: undefined,
+    builderServices: ["refunds"],
+    checking: false,
+    verified: true,
+    pending: false,
+    draft: { serviceKey: "", words: "", modelDraft: null },
+    onChangeDraft: () => {},
+    onOpenChannel: () => {},
+    onAsk: async () => true,
+    onStop: () => {},
+    onConfigure: () => {},
+  };
+  // 3a. verificationAgreedFlows never makes false uncovered or waiting claims.
+  assert.equal(verificationEarlierFailures(passedResult, { current_target_id: "tgt-1", runs: [passedResult, earlierFailed, earlierStopped] }).length, 1,
+    "verificationEarlierFailures counts only completed failed attempts, not stopped runs");
+  const evalSuiteResult = {
+    ...passedResult,
+    review: {
+      ...passedResult.review,
+      story_context: { ...passedResult.review.story_context, mapping: { state: "not_recorded_for_evaluator" } },
+    },
+  };
+  const evalFlows = verificationAgreedFlows(evalSuiteResult);
+  assert.ok(evalFlows.every((flow) => flow.status === "unmapped" && flow.summary === "Flow mapping not recorded" && !flow.summary.includes("Not covered")),
+    "evaluator suite without flow mapping never claims Not covered by a test");
+  const evalOverviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    result: evalSuiteResult,
+    history: { current_target_id: "tgt-1", runs: [evalSuiteResult] },
+    onNavigate: () => {},
+    pending: false,
+  }));
+  assert.ok(evalOverviewHtml.includes("Enforces the $500 refund cap.") && !evalOverviewHtml.includes("Not covered by a test"),
+    "evaluator suite overview keeps the test list visible alongside agreed flows");
+  const stoppedFlows = verificationAgreedFlows(earlierStopped);
+  assert.ok(stoppedFlows.every((flow) => flow.status === "not_completed" && flow.summary === "Did not finish"),
+    "not_completed runs label flows Did not finish instead of Waiting for verification");
+  const missingReportResult = {
+    ...passedResult,
+    state: {
+      type: "completed",
+      value: {
+        ...passedResult.state.value,
+        report: { ...passedResult.state.value.report, scenarios: [] },
+      },
+    },
+  };
+  const missingReportFlows = verificationAgreedFlows(missingReportResult);
+  assert.equal(missingReportFlows[0].status, "not_reported");
+  assert.equal(missingReportFlows[0].summary, "Not reported in this run");
+  assert.equal(missingReportFlows[1].status, "uncovered");
+  assert.equal(missingReportFlows[1].summary, "Not covered by a test");
+
+  // 3b. Overview renders repaired attempt wording, covered/uncovered flows, and places Approve and merge
+  //     inside StageRail with data-primary-decision="true" even with 15 agreed flows.
+  const overviewHtml = renderToStaticMarkup(React.createElement(VerdictView, {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    result: passedResult,
+    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed, earlierStopped] },
+    currentResult: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    branch: "main",
+    branchCommit: "1".repeat(40),
+    liveTrial: liveTrialStub,
+    onNavigate: () => {},
+    onMerge: () => {},
+    pending: false,
+  }));
+  assert.ok(overviewHtml.includes("Overview") && overviewHtml.includes("Try it live") && overviewHtml.includes("Evidence &amp; runs"),
+    "Validate renders all three tabs on a passing verification");
+  assert.ok(overviewHtml.includes("Approve refund") && overviewHtml.includes("1 test passed") && overviewHtml.includes("Enforces the $500 refund cap."),
+    "Validate Overview renders covered agreed flow with its test count and explanation");
+  assert.ok(overviewHtml.includes("Export audit log") && overviewHtml.includes("Not covered by a test"),
+    "Validate Overview honestly labels an uncovered agreed flow as Not covered by a test");
+  assert.ok(overviewHtml.includes("1 earlier failed attempt on this build was repaired.") && overviewHtml.includes("Inspect earlier run"),
+    "Validate Overview counts only repaired failed attempts and uses attempt terminology");
+  const fifteenFlows = Array.from({ length: 15 }, (_, idx) => ({ key: `flow_${idx + 1}`, title: `Flow ${idx + 1}` }));
+  const fifteenResult = {
+    ...passedResult,
+    review: {
+      ...passedResult.review,
+      story_context: {
+        ...passedResult.review.story_context,
+        changed_flow_keys: fifteenFlows.map((item) => item.key),
+        stories: [{ name: "refunds", flows: fifteenFlows }],
+        mapping: {
+          state: "mapped",
+          required_tests: fifteenFlows.map((item) => ({ story: "refunds", flow_key: item.key, scenario: "refund_flow_ok", touching_agreements: [] })),
+        },
+      },
+    },
+  };
+  const fifteenHtml = renderToStaticMarkup(React.createElement(VerdictView, {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    result: fifteenResult,
+    history: { current_target_id: "tgt-1", runs: [fifteenResult] },
+    branch: "main",
+    branchCommit: "1".repeat(40),
+    liveTrial: liveTrialStub,
+    onNavigate: () => {},
+    onMerge: () => {},
+    pending: false,
+  }));
+  const railIdx = fifteenHtml.indexOf('class="stage-rail"');
+  const decideIdx = fifteenHtml.indexOf('data-primary-decision="true"');
+  const mergeIdx = fifteenHtml.indexOf("Approve and merge");
+  const agreedIdx = fifteenHtml.indexOf("What you agreed to");
+  assert.ok(railIdx > 0 && decideIdx > railIdx && mergeIdx > decideIdx && agreedIdx > mergeIdx,
+    "With 15 flows, Approve and merge stays at the top of StageRail ahead of What you agreed to");
+
+  // 3c. Inspecting an earlier failed run keeps Validate header and Try it live tab anchored to verdict=.
+  const earlierEvidenceHtml = renderToStaticMarkup(React.createElement(VerdictView, {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence", evidenceRunID: "run-1" },
+    result: passedResult,
+    evidenceResult: earlierFailed,
+    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
+    currentResult: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    liveTrial: liveTrialStub,
+    onNavigate: () => {},
+    pending: false,
+  }));
+  assert.ok(earlierEvidenceHtml.includes("<h1>1 test passed</h1>") && earlierEvidenceHtml.includes("Try it live") &&
+    earlierEvidenceHtml.includes("<h2>1 test failed</h2>") && earlierEvidenceHtml.includes("Cap exceeded"),
+    "Inspecting an earlier failed run changes only the Evidence panel while keeping the passing header and Try it live tab");
+  const sameRunEvidenceHtml = renderToStaticMarkup(React.createElement(VerdictView, {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "evidence" },
+    result: passedResult,
+    evidenceResult: passedResult,
+    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
+    currentResult: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    liveTrial: liveTrialStub,
+    onNavigate: () => {},
+    pending: false,
+  }));
+  assert.equal(sameRunEvidenceHtml.includes("<h2>1 test passed</h2>"), false,
+    "Evidence panel omits duplicate heading when showing the same run as the Validate page header");
+
+  // 3d. Merged verdict avoids repeating Merged badge and duplicate short commit, and ChangeHeader omits extra Merged badge.
+  const mergedHtml = renderToStaticMarkup(React.createElement(VerdictView, {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2" },
+    result: passedResult,
+    history: { current_target_id: "tgt-1", runs: [passedResult] },
+    merged: { branch: "main", head_commit: "abcdef1234567890", run_id: "run-2", merged_agreements: passedResult.agreements },
+    onNavigate: () => {},
+    pending: false,
+  }));
+  assert.equal((mergedHtml.match(/abcdef12/g) ?? []).length, 1, "Merged verdict displays the short commit hash only once");
+  assert.equal(mergedHtml.includes("Merged · abcdef12"), false, "Merged verdict omits redundant Merged badge beside Merged heading");
+  const { ChangeHeader } = bundleModule("src/ui/workspace-bar.tsx");
+  const mergedHeaderHtml = renderToStaticMarkup(React.createElement(ChangeHeader, {
+    stage: "Validate",
+    merged: true,
+    onNavigate: () => {},
+  }));
+  assert.equal(mergedHeaderHtml.includes("Merged"), false, "ChangeHeader omits duplicate Merged badge already shown in the global bar");
+
+  // 3e. Try it live keeps user drafts across tab switches and preserves action errors across background refreshes.
+  const tryTabHtml = renderToStaticMarkup(React.createElement(VerdictView, {
+    address: { kind: "verdict", id: "chg-1", runID: "run-2", tab: "try" },
+    result: passedResult,
+    history: { current_target_id: "tgt-1", runs: [passedResult, earlierFailed] },
+    liveTrial: {
+      ...liveTrialStub,
+      nextModel: { connection: { kind: "none" } },
+      draft: { serviceKey: "refunds", words: "Check refund cap", modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } },
+    },
+    onNavigate: () => {},
+    pending: false,
+  }));
+  assert.ok(tryTabHtml.includes('id="live-trial-panel"') && tryTabHtml.includes("Ask a Builder to start it") && tryTabHtml.includes('value="gpt-5"'),
+    "Validate Try it live tab renders LiveTrialPanel inline and restores preserved draft state");
+  const { createCompanionController } = bundleModule("src/workspace-companion-controller.ts");
+  let configureCalls = 0;
+  const companion = createCompanionController({
+    request: async (op) => {
+      if (op === "configure_model") {
+        configureCalls += 1;
+        return { ok: false, kind: "error", status: 422, message: "The model could not be saved." };
+      }
+      if (op === "get_live_target") return { ok: true, result: { live_target: { state: "none" } } };
+      if (op === "get_model_connection") return { ok: true, result: { connection: { kind: "none" } } };
+      return { ok: true, result: {} };
+    },
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    readError: () => null,
+    announceStatus: () => {},
+    openChannel: () => {},
+    getMergedDesign: () => null,
+    setMergedDesign: () => {},
+  });
+  companion.setTrialDraft("c".repeat(40), { words: "Try refund flow", modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" } });
+  const ac = new AbortController();
+  const savedOk = await companion.updateLiveTrial("c".repeat(40), "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
+  assert.equal(savedOk, false);
+  assert.equal(configureCalls, 1);
+  assert.equal(companion.state.trialActionError, "The model could not be saved.");
+  await companion.refreshLiveTrial("c".repeat(40), ac.signal);
+  assert.equal(companion.state.trialActionError, "The model could not be saved.",
+    "refreshLiveTrial succeeding must not clear a prior action error");
+  await companion.refreshLiveTrial(undefined, ac.signal);
+  await companion.refreshLiveTrial("c".repeat(40), ac.signal);
+  assert.equal(companion.state.trialActionError, "The model could not be saved.",
+    "leaving and returning to Try it live on the same commit preserves action error");
+  assert.equal(companion.trialDraftFor("c".repeat(40)).words, "Try refund flow",
+    "leaving and returning to Try it live preserves Ask a Builder draft");
+  assert.deepEqual(companion.trialDraftFor("c".repeat(40)).modelDraft, { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
+    "leaving and returning to Try it live preserves model draft");
+
+  // 3f. Typing newer words or editing the model while a send/configure is in flight must not be erased on success.
+  let resolveSend;
+  let resolveConfig;
+  const inflightCompanion = createCompanionController({
+    request: (op) => new Promise((resolve) => {
+      if (op === "send_team_message") resolveSend = () => resolve({ ok: true, result: {} });
+      else if (op === "configure_model") resolveConfig = () => resolve({ ok: true, result: {} });
+      else resolve({ ok: true, result: {} });
+    }),
+    refresh: async () => true,
+    render: () => {},
+    canAct: () => true,
+    readError: () => null,
+    announceStatus: () => {},
+    openChannel: () => {},
+    getMergedDesign: () => null,
+    setMergedDesign: () => {},
+  });
+  const commit = "c".repeat(40);
+  inflightCompanion.setTrialDraft(commit, {
+    words: "Try ordering a book.",
+    modelDraft: { kind: "direct", provider: "anthropic", model: "claude-sonnet-4-5" },
+  });
+  const sendPromise = inflightCompanion.updateLiveTrial(commit, "send_team_message", { to: "builder", text: "Try ordering a book." });
+  // Edit draft while send is still in flight.
+  inflightCompanion.setTrialDraft(commit, { words: "And then try returning it." });
+  resolveSend();
+  await sendPromise;
+  assert.equal(inflightCompanion.trialDraftFor(commit).words, "And then try returning it.",
+    "text typed while send_team_message is in flight is preserved on success");
+
+  // Unedited draft clears cleanly on send success.
+  const clearSendPromise = inflightCompanion.updateLiveTrial(commit, "send_team_message", { to: "builder", text: "And then try returning it." });
+  resolveSend();
+  await clearSendPromise;
+  assert.equal(inflightCompanion.trialDraftFor(commit).words, "",
+    "unedited Ask a Builder draft clears cleanly when send succeeds");
+
+  const configPromise = inflightCompanion.updateLiveTrial(commit, "configure_model", { provider: "anthropic", model_name: "claude-sonnet-4-5" });
+  inflightCompanion.setTrialDraft(commit, { modelDraft: { kind: "direct", provider: "openai", model: "gpt-5" } });
+  resolveConfig();
+  await configPromise;
+  assert.deepEqual(inflightCompanion.trialDraftFor(commit).modelDraft, { kind: "direct", provider: "openai", model: "gpt-5" },
+    "model edits made while configure_model is in flight are preserved on success");
+
+  const clearConfigPromise = inflightCompanion.updateLiveTrial(commit, "configure_model", { provider: "openai", model_name: "gpt-5" });
+  resolveConfig();
+  await clearConfigPromise;
+  assert.equal(inflightCompanion.trialDraftFor(commit).modelDraft, null,
+    "unedited model draft clears cleanly when configure_model succeeds");
+
+  // 4. Leading @You is stripped cleanly in NeedsYou cards and ProjectChannel body lines addressed to you.
+  const { NeedsYou } = bundleModule("src/features/project/project-view.tsx");
+  const needsYouHtml = renderToStaticMarkup(React.createElement(NeedsYou, {
+    projectName: "Shop",
+    disconnected: false,
+    workspace: {
+      version: "1",
+      designing: [],
+      merged: [],
+      unreadable: [],
+      waiting: [{
+        request: {
+          type: "agent",
+          value: {
+            kind: "message",
+            handle: "guide-1",
+            role: "guide",
+            message_id: "#shop:1",
+            summary: "@You Should reservations expire at closing time?",
+          },
+        },
+      }],
+      ready_proposals: [],
+      ready_agreements: [],
+      waiting_agreements: [],
+      preparing_agreements: [],
+      set_aside_agreements: [],
+      agreement_summaries: [],
+      checkable_merges: [],
+      team: { team: "t", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+    },
+    onNavigate: () => {},
+    onOpenAgent: () => {},
+    onOpenChannel: () => {},
+    onRetry: () => {},
+  }));
+  assert.ok(needsYouHtml.includes("Should reservations expire at closing time?") && !needsYouHtml.includes("@You"),
+    "NeedsYou strips redundant leading @You prefix from agent question summaries");
+
+  const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
+  const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
+    active: true,
+    conversation: {
+      channel: "#shop",
+      messages: [{
+        id: "#shop:1",
+        seq: 1,
+        target: "#shop",
+        sender: "guide-1",
+        sender_role: "guide",
+        text: "@You Should reservations expire at closing time?",
+        mentions: [{ handle: "you", role: "you" }],
+        sent_at_ms: 1733800000000,
+      }],
+    },
+    team: { team: "t", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1, saved_choices: {}, dismissed_notices: [], recent_messages: [], roles: [] },
+    words: "",
+    files: [],
+    recipient: { to: "team" },
+    focusSeq: 0,
+    readingPosition: { firstVisibleID: null, seenID: null, scrollTop: 0, following: true, hasOffscreenLatest: false, followSeq: 0 },
+    onRememberReading: () => {},
+    busy: false,
+    disabled: false,
+    message: null,
+    readError: null,
+    replyTo: undefined,
+    onReply: () => {},
+    onRecipient: () => {},
+    onRefresh: () => {},
+    onTerminal: () => {},
+    onWords: () => {},
+    onFiles: () => {},
+    onSend: () => {},
+  }));
+  assert.ok(channelHtml.includes("Should reservations expire at closing time?") &&
+    channelHtml.includes("channel-addressed-you") && !channelHtml.includes("@You"),
+    "ProjectChannel moves leading @You addressing into a subtle header cue and keeps message prose clean");
 });

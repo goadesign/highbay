@@ -125,6 +125,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("checkable_merges", ArrayOf(BuildTarget), "Merged targets whose agreements changed no service and whose checks can run again. Empty while a build is open.")
 	Attribute("agreement_summaries", ArrayOf(AgreedChangeSummary), "Saved titles for the exact agreements shown by this read.")
 	Attribute("merged", ArrayOf(MergedChange), "Agreed changes whose passing result is present in the project branch.")
+	Attribute("has_current_design", Boolean, "True when the project has a merged change or a committed Goa Golden Path repository design readable under Current design.")
 	Attribute("waiting", ArrayOf(WorkspaceAttention), "Actual requests requiring the project owner's attention, drawn from readable project state.")
 	Attribute("channel_history_incomplete", Boolean, "True when Chorus no longer supplies all older Project channel posts, so unanswered messages may be missing.")
 	Attribute("unreadable", ArrayOf(UnreadableWorkspaceChange), "Saved Change Cards and pending briefs that could not be read.")
@@ -136,5 +137,5 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
 	Attribute("migration", RepositoryMigration, "The migration holding a saved feature, including its cleanup decision when the migration lands.")
 	Required("version", "team", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
-		"set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "waiting", "unreadable")
+		"set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable")
 })

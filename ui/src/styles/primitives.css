@@ -228,7 +228,7 @@ summary:focus-visible {
 .ui-button[data-variant="primary"]:disabled {
   opacity: 1;
   background-color: var(--surface-2);
-  border-color: var(--border);
+  border-color: var(--border-strong);
   color: var(--muted);
 }
 .ui-button[data-variant="secondary"] {
@@ -435,6 +435,14 @@ summary:focus-visible {
 .ui-dock-window:hover {
   color: var(--text);
   background: var(--hover);
+}
+
+.ui-dock-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-block-end: 4px;
 }
 
 .ui-dock-window {

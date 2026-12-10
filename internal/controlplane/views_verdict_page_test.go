@@ -329,8 +329,8 @@ expect(!page.$$("main button").some((btn) => btn.textContent.includes("Approve a
 const evidenceLink = page.$$("main a").find((link) => link.textContent.includes("See verification evidence"));
 expect(evidenceLink !== undefined, "failed verdict lost the See verification evidence link");
 evidenceLink.click();
-await until(() => page.$('main[data-view="verification-evidence"]'), "evidence view did not open");
-page.win.history.pushState(null, "", "/views?change=" + input.change + "&verdict=failed-build&view=evidence&run=passed-build");
+await until(() => page.$('main[data-view="verdict"] .verification-evidence'), "evidence tab did not open");
+page.win.history.pushState(null, "", "/views?change=" + input.change + "&verdict=failed-build&tab=evidence&run=passed-build");
 page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
 await until(() => page.$(".verdict-current-banner") !== null, "earlier passed run banner did not appear");
 const banner = page.text(".verdict-current-banner");

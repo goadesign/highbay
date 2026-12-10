@@ -22,12 +22,16 @@ type ProposalAddress = { revision: string; saved?: true } & (
   { design: DesignPosition; decision?: never; walk?: never }
 );
 
-// VerdictAddress keeps the originating verdict fixed while another run is read.
+// VerdictTab names the three inline sections inside Validate.
+export type VerdictTab = "overview" | "try" | "evidence";
+
+// VerdictAddress keeps the originating verdict fixed while switching Validate tabs or reading another run.
 export interface VerdictAddress {
   kind: "verdict";
   id: string;
   runID: string;
-  evidence?: { kind: "runs"; runID: string } | { kind: "approval" };
+  tab?: VerdictTab;
+  evidenceRunID?: string;
 }
 
 // WorkspaceAddress is what an ordinary link or a history entry opens.
@@ -42,11 +46,14 @@ export type WorkspaceAddress =
 export function workspaceURL(address: WorkspaceAddress): string {
   if (address.kind === "verdict") {
     const query = new URLSearchParams({ change: address.id, verdict: address.runID });
-    if (address.evidence?.kind === "runs") {
-      query.set("view", "evidence");
-      if (address.evidence.runID !== address.runID) query.set("run", address.evidence.runID);
+    if (address.tab === "try") {
+      query.set("tab", "try");
+    } else if (address.tab === "evidence") {
+      query.set("tab", "evidence");
+      if (address.evidenceRunID !== undefined && address.evidenceRunID !== address.runID) {
+        query.set("run", address.evidenceRunID);
+      }
     }
-    if (address.evidence?.kind === "approval") query.set("view", "approval");
     return "/views?" + query;
   }
   if (address.kind === "project-design") {
@@ -87,10 +94,16 @@ export function addressFromURL(search: string): WorkspaceAddress {
   if (change !== null && change !== "") {
     const runID = query.get("verdict");
     if (runID !== null && runID !== "") {
-      const section = query.get("view");
-      return { kind: "verdict", id: change, runID,
-        evidence: section === "evidence" ? { kind: "runs", runID: query.get("run") || runID }
-          : section === "approval" ? { kind: "approval" } : undefined };
+      const rawTab = query.get("tab");
+      const tab: VerdictTab | undefined = rawTab === "try" ? "try" : rawTab === "evidence" ? "evidence" : undefined;
+      const run = query.get("run") || undefined;
+      return {
+        kind: "verdict",
+        id: change,
+        runID,
+        tab,
+        evidenceRunID: tab === "evidence" && run !== undefined && run !== runID ? run : undefined,
+      };
     }
     const revision = query.get("revision");
     if (revision !== null && revision !== "") {

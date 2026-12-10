@@ -118,6 +118,13 @@
   color: var(--accent);
 }
 
+.channel-addressed-you {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
 .channel-message-head time {
   color: var(--muted);
   font-size: 12px;

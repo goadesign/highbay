@@ -1,7 +1,19 @@
 // Verification views use the report and Story captured for the selected run.
 import type { WorkspaceAddress } from "../../domain/journey";
 import { formatShortDateTime, formatVerificationEnvironment } from "../../domain/roles";
-import type { AgreedChangeSummary, VerificationReviewResult, VerificationRun, VerificationScenario } from "../../types";
+import type {
+  AgreedChangeSummary, BuildVerificationList, VerificationReviewResult, VerificationRun, VerificationScenario,
+} from "../../types";
+
+export interface AgreedFlowVerification {
+  key: string;
+  story: string;
+  title: string;
+  address: WorkspaceAddress;
+  status: "passed" | "failed" | "uncovered" | "unmapped" | "not_reported" | "running" | "not_completed";
+  summary: string;
+  explanation?: string;
+}
 
 interface VerifiedScenario {
   scenario: VerificationScenario;
@@ -129,4 +141,144 @@ export function verificationFlows(run: VerificationReviewResult): VerificationFl
     ...group,
     changes: run.agreements.filter((agreement) => touching.has(JSON.stringify([agreement.change_id, agreement.request_revision]))),
   }));
+}
+
+// verificationAgreedFlows pairs every changed agreed flow from the recorded
+// Story context with its observed test outcome. It reports "Not covered by a
+// test" only when Highbay recorded the flow-to-test mapping and no test was
+// mapped to that flow.
+export function verificationAgreedFlows(run: VerificationReviewResult): AgreedFlowVerification[] {
+  const { story_context: story } = run.review;
+  if (story.state !== "recorded" || story.changed_flow_keys.length === 0) return [];
+  const changedKeys = new Set(story.changed_flow_keys);
+  const mappingRecorded = story.mapping.state === "mapped";
+  const tests = story.mapping.state === "mapped" ? story.mapping.required_tests : [];
+  const coverage = story.test_coverage.state === "recorded" ? story.test_coverage.coverage_statements : [];
+  const explanations = new Map(coverage.map((item) => [item.scenario, item.explanation]));
+  const scenariosByID = new Map(
+    run.state.type === "completed"
+      ? run.state.value.report.scenarios.map((scenario) => [scenario.id, scenario])
+      : [],
+  );
+  const seen = new Set<string>();
+  const rows: AgreedFlowVerification[] = [];
+  for (const recordedStory of story.stories) {
+    for (const flow of recordedStory.flows) {
+      if (!changedKeys.has(flow.key)) continue;
+      const dedupeKey = JSON.stringify([recordedStory.name, flow.key]);
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
+      const address: WorkspaceAddress = {
+        kind: "change",
+        id: run.change_id,
+        proposal: {
+          revision: run.request_revision,
+          saved: true,
+          design: { kind: "overview", flowKey: flow.key },
+        },
+      };
+      if (run.state.type === "running") {
+        rows.push({
+          key: dedupeKey,
+          story: recordedStory.name,
+          title: flow.title,
+          address,
+          status: "running",
+          summary: "Waiting for verification",
+        });
+        continue;
+      }
+      if (run.state.type === "not_completed") {
+        rows.push({
+          key: dedupeKey,
+          story: recordedStory.name,
+          title: flow.title,
+          address,
+          status: "not_completed",
+          summary: "Did not finish",
+        });
+        continue;
+      }
+      if (!mappingRecorded) {
+        rows.push({
+          key: dedupeKey,
+          story: recordedStory.name,
+          title: flow.title,
+          address,
+          status: "unmapped",
+          summary: "Flow mapping not recorded",
+        });
+        continue;
+      }
+      const mapped = tests.filter((item) => item.story === recordedStory.name && item.flow_key === flow.key);
+      if (mapped.length === 0) {
+        rows.push({
+          key: dedupeKey,
+          story: recordedStory.name,
+          title: flow.title,
+          address,
+          status: "uncovered",
+          summary: "Not covered by a test",
+        });
+        continue;
+      }
+      const scenarios = mapped.flatMap((item) => {
+        const scenario = scenariosByID.get(item.scenario);
+        return scenario === undefined ? [] : [scenario];
+      });
+      if (scenarios.length === 0) {
+        rows.push({
+          key: dedupeKey,
+          story: recordedStory.name,
+          title: flow.title,
+          address,
+          status: "not_reported",
+          summary: "Not reported in this run",
+        });
+        continue;
+      }
+      const failed = scenarios.filter((scenario) => scenario.outcome !== "passed");
+      if (failed.length > 0) {
+        const first = failed[0];
+        const firstDiag = first.error ?? first.checks?.find((check) => !check.passed)?.diagnostic;
+        rows.push({
+          key: dedupeKey,
+          story: recordedStory.name,
+          title: flow.title,
+          address,
+          status: "failed",
+          summary: `${failed.length} of ${scenarios.length} ${scenarios.length === 1 ? "test" : "tests"} failed`,
+          explanation: firstDiag,
+        });
+        continue;
+      }
+      const firstExplanation = scenarios.map((scenario) => explanations.get(scenario.id)).find((text) => text !== undefined);
+      rows.push({
+        key: dedupeKey,
+        story: recordedStory.name,
+        title: flow.title,
+        address,
+        status: "passed",
+        summary: `${scenarios.length} ${scenarios.length === 1 ? "test" : "tests"} passed`,
+        explanation: firstExplanation,
+      });
+    }
+  }
+  return rows;
+}
+
+// verificationEarlierFailures returns earlier completed failed verification
+// attempts on the same build target that were repaired before the current passing run.
+export function verificationEarlierFailures(
+  run: VerificationReviewResult,
+  history: BuildVerificationList,
+): VerificationRun[] {
+  if (run.state.type !== "completed" || !run.state.value.report.passed) return [];
+  const currentTime = Date.parse(run.accepted_at);
+  return history.runs.filter((entry) => {
+    if (entry.run_id === run.run_id || entry.target_id !== run.target_id) return false;
+    const entryTime = Date.parse(entry.accepted_at);
+    if (Number.isFinite(currentTime) && Number.isFinite(entryTime) && entryTime > currentTime) return false;
+    return entry.state.type === "completed" && !entry.state.value.report.passed;
+  });
 }
