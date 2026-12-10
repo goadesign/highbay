@@ -159,6 +159,8 @@ func TestChorusAutoStartAndServerCompanionFallbackUseLocalBin(t *testing.T) {
 
 // chorusService stands in for Chorus behind its own generated server.
 type chorusService struct {
+	// Service supplies the interface for routes outside this HTTP fixture.
+	genchorus.Service
 	// posted records the last message posted.
 	posted *genchorus.PostMessagePayload
 	// viewed records the last view request.
@@ -199,7 +201,12 @@ func (c *chorusService) PostMessage(_ context.Context, p *genchorus.PostMessageP
 func TestChorusClientSpeaksChorusContract(t *testing.T) {
 	service := &chorusService{}
 	mux := goahttp.NewMuxer()
-	genchorusserver.Mount(mux, genchorusserver.New(genchorus.NewEndpoints(service), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil, nil))
+	handlers := genchorusserver.New(
+		genchorus.NewEndpoints(service), mux, goahttp.RequestDecoder, goahttp.ResponseEncoder, nil, nil, nil, nil,
+	)
+	genchorusserver.MountSwarmsHandler(mux, handlers.Swarms)
+	genchorusserver.MountViewHandler(mux, handlers.View)
+	genchorusserver.MountPostMessageHandler(mux, handlers.PostMessage)
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	client := chorusClient(server.Listener.Addr().String())

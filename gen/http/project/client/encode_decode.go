@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 
 	project "github.com/goadesign/highbay/gen/project"
 	goahttp "goa.design/goa/v3/http"
@@ -23,6 +24,9 @@ import (
 // set to call the "project" service "identity" endpoint
 func (c *Client) BuildIdentityRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: IdentityProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "identity", u.String(), err)
@@ -119,6 +123,9 @@ func DecodeIdentityResponse(decoder func(*http.Response) goahttp.Decoder, restor
 // path set to call the "project" service "ensure_team" endpoint
 func (c *Client) BuildEnsureTeamRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: EnsureTeamProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "ensure_team", u.String(), err)
@@ -215,6 +222,9 @@ func DecodeEnsureTeamResponse(decoder func(*http.Response) goahttp.Decoder, rest
 // path set to call the "project" service "attach_guide" endpoint
 func (c *Client) BuildAttachGuideRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: AttachGuideProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "attach_guide", u.String(), err)
@@ -342,6 +352,9 @@ func DecodeAttachGuideResponse(decoder func(*http.Response) goahttp.Decoder, res
 // set to call the "project" service "status" endpoint
 func (c *Client) BuildStatusRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StatusProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "status", u.String(), err)
@@ -438,6 +451,9 @@ func DecodeStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreB
 // to call the "project" service "stop" endpoint
 func (c *Client) BuildStopRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StopProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "stop", u.String(), err)
@@ -521,6 +537,9 @@ func DecodeStopResponse(decoder func(*http.Response) goahttp.Decoder, restoreBod
 // and path set to call the "project" service "stop_for_upgrade" endpoint
 func (c *Client) BuildStopForUpgradeRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: StopForUpgradeProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "stop_for_upgrade", u.String(), err)
@@ -635,6 +654,9 @@ func DecodeStopForUpgradeResponse(decoder func(*http.Response) goahttp.Decoder, 
 // path set to call the "project" service "browser_link" endpoint
 func (c *Client) BuildBrowserLinkRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: BrowserLinkProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "browser_link", u.String(), err)
@@ -732,6 +754,9 @@ func DecodeBrowserLinkResponse(decoder func(*http.Response) goahttp.Decoder, res
 // endpoint
 func (c *Client) BuildExchangeBrowserLinkRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ExchangeBrowserLinkProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "exchange_browser_link", u.String(), err)
@@ -844,6 +869,9 @@ func DecodeExchangeBrowserLinkResponse(decoder func(*http.Response) goahttp.Deco
 // and path set to call the "project" service "get_browser_session" endpoint
 func (c *Client) BuildGetBrowserSessionRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetBrowserSessionProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "get_browser_session", u.String(), err)
@@ -955,6 +983,9 @@ func DecodeGetBrowserSessionResponse(decoder func(*http.Response) goahttp.Decode
 // and path set to call the "project" service "get_update_status" endpoint
 func (c *Client) BuildGetUpdateStatusRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetUpdateStatusProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "get_update_status", u.String(), err)
@@ -1066,6 +1097,9 @@ func DecodeGetUpdateStatusResponse(decoder func(*http.Response) goahttp.Decoder,
 // path set to call the "project" service "apply_update" endpoint
 func (c *Client) BuildApplyUpdateRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ApplyUpdateProjectPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("POST", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("project", "apply_update", u.String(), err)

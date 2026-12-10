@@ -45,8 +45,14 @@ func chorusClient(host string) *genchorus.Client {
 		Transport:     &http.Transport{Proxy: nil},
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
-	client := genchorusclient.NewClient("http", host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false)
-	return genchorus.NewClient(client.Swarms(), client.View(), client.PostMessage())
+	client := genchorusclient.NewClient(
+		"http", host, doer, goahttp.RequestEncoder, goahttp.ResponseDecoder, false, nil, nil,
+	)
+	return &genchorus.Client{
+		SwarmsEndpoint:      client.Swarms(),
+		ViewEndpoint:        client.View(),
+		PostMessageEndpoint: client.PostMessage(),
+	}
 }
 
 // parseChorusStatusHost decodes the JSON output of `chorus status -json` and

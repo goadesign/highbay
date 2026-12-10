@@ -44,6 +44,8 @@ goa.design/goa/v3 v3.36.1-0.20261126175405-92d328af82bf h1:dI6iyhthKvCtj9epvYPgL
 goa.design/goa/v3 v3.36.1-0.20261126175405-92d328af82bf/go.mod h1:bbgAkS/u3NS9Cc4WsYPXvfebbvvVoa9sqhXHfRuA0xU=
 goa.design/goa/v3 v3.36.1-0.20261127003656-164e9345c403 h1:+nTRFhOufl+znRfg+JjqL+Ae3ZzqahatgNwL8BIJx0s=
 goa.design/goa/v3 v3.36.1-0.20261127003656-164e9345c403/go.mod h1:bbgAkS/u3NS9Cc4WsYPXvfebbvvVoa9sqhXHfRuA0xU=
+goa.design/goa/v3 v3.37.0 h1:XEnqMFHte0lXNYv1qYz3JqombIM+eVKK/igA6h+7dks=
+goa.design/goa/v3 v3.37.0/go.mod h1:IvDMWgcyZhUAjZSqbjaTErO5NXQug0QQo/Bi1eQGr9c=
 golang.org/x/mod v0.42.0 h1:ICeL3t2L30ljSPHHxDnR4fqVcBt/zR2zJAb9juavmQg=
 golang.org/x/mod v0.42.0/go.mod h1:u5fzIrRInkL8MaO1cbRkUHT64v303YIT5KEqpNr7jRs=
 golang.org/x/mod v0.43.0 h1:MFuq5J6s35W9D3IjkwyWc9vHh0nENOrt5K8Iof4ofmg=
@@ -72,6 +74,8 @@ google.golang.org/genproto/googleapis/rpc v0.0.0-20261019180522-ce908d29299b h1:
 google.golang.org/genproto/googleapis/rpc v0.0.0-20261019180522-ce908d29299b/go.mod h1:OaIUM3+LpYcK2GXM4FTmhWoIq371Owdr+Cc7/BsYHHc=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20261123191846-1e707ab9fbc2 h1:FCWn4wv5of/ooWpbWDIeOXqI3+h2MGnV7SvvcJ8f+bQ=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20261123191846-1e707ab9fbc2/go.mod h1:OaIUM3+LpYcK2GXM4FTmhWoIq371Owdr+Cc7/BsYHHc=
+google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 h1:+HvG6t+1Owr+0YLuHo6vnpgP1MvAqlpovMQ2QIMKNsg=
+google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972/go.mod h1:OaIUM3+LpYcK2GXM4FTmhWoIq371Owdr+Cc7/BsYHHc=
 google.golang.org/grpc v1.84.0 h1:soMyaPJ8pAak5PIQ0DGBUir0XRo2fRoMqhNWMLlLxO0=
 google.golang.org/grpc v1.84.0/go.mod h1:ljCht0DrxQrXBDRTZp52Qxh3Ffk8CdYm2sj4O2QN2C0=
 google.golang.org/grpc v1.85.0 h1:BPBCfuVRQ1qvBhKDOq9uvQllMvO59rKsYhXpp7Dd8vw=

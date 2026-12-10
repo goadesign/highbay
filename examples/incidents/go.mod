@@ -14,7 +14,7 @@ require (
 	go.temporal.io/sdk v1.52.0
 	goa.design/clue v1.3.0
 	goa.design/goa-ai v0.91.0
-	goa.design/goa/v3 v3.36.1-0.20261127003656-164e9345c403
+	goa.design/goa/v3 v3.37.0
 	goa.design/model v1.16.12-0.20261210090312-0623a7b2ccea
 	goa.design/pulse v1.11.1
 	golang.org/x/sync v0.25.0
@@ -113,6 +113,6 @@ require (
 	google.golang.org/genai v1.79.1 // indirect
 	google.golang.org/genproto v0.0.0-20261026165753-2ffab32bce7e // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20261123191846-1e707ab9fbc2 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261123191846-1e707ab9fbc2 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )

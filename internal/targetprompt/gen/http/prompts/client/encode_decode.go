@@ -16,6 +16,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"path"
 
 	prompts "github.com/goadesign/highbay/internal/targetprompt/gen/prompts"
 	goahttp "goa.design/goa/v3/http"
@@ -25,6 +26,9 @@ import (
 // path set to call the "prompts" service "list_prompts" endpoint
 func (c *Client) BuildListPromptsRequest(ctx context.Context, v any) (*http.Request, error) {
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListPromptsPromptsPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
 	req, err := http.NewRequest("GET", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("prompts", "list_prompts", u.String(), err)
@@ -130,6 +134,10 @@ func (c *Client) BuildOverridePromptRequest(ctx context.Context, v any) (*http.R
 
 	rawPath := fmt.Sprintf("/prompts/%v", url.PathEscape(fmt.Sprint(promptID)))
 	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: OverridePromptPromptsPath(promptID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
 	req, err := http.NewRequest("PUT", u.String(), nil)
 	if err != nil {
 		return nil, goahttp.ErrInvalidURL("prompts", "override_prompt", u.String(), err)
