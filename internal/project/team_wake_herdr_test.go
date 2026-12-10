@@ -11,6 +11,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync/atomic"
 	"syscall"
 	"testing"
@@ -115,11 +117,24 @@ done`
 
 	mail := &wakeMailbox{changed: make(chan struct{}, 1)}
 	mail.sequence.Store(1)
-	driverCtx, stopDriver := context.WithCancel(ctx)
 	bindings := hcdriver.NewBindings(core, "/bin/zsh", func(pid int) bool {
 		err := syscall.Kill(pid, 0)
 		return err == nil || errors.Is(err, syscall.EPERM)
+	}, func(pid int) string {
+		start, err := exec.CommandContext(ctx, "ps", "-p", strconv.Itoa(pid), "-o", "lstart=").Output()
+		if err != nil {
+			return ""
+		}
+		return strings.TrimSpace(string(start))
 	})
+	// Bind the launched role before delivering messages so wake uses its verified process.
+	require.EventuallyWithT(t, func(c *assert.CollectT) {
+		assert.NoError(c, bindings.Bind(ctx, terminal.Address, record.Team, role.Handle))
+	}, 5*time.Second, 25*time.Millisecond)
+	ownsTerminal, err := bindings.ManagedTerminalCheck()(ctx, record.Team, role.Handle)
+	require.NoError(t, err)
+	require.True(t, ownsTerminal, "the assigned Architect must have a verified live process")
+	driverCtx, stopDriver := context.WithCancel(ctx)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
