@@ -110,6 +110,15 @@ expect(page.sent("POST", pausePath).length === 0, "opening the pause dialog paus
 await clickButton(page, "Pause build", "#pause-build[open]");
 await until(() => page.sent("POST", pausePath).length === 1, "pause did not name the preparing target");
 await until(() => page.text("main h1") === "Build paused", "the paused target did not appear");
+const pausedPage = page.$("main").cloneNode(true);
+for (const service of pausedPage.querySelectorAll('[data-build-stage="service"]')) service.closest("li").remove();
+const words = [];
+const text = page.win.document.createTreeWalker(pausedPage, page.win.NodeFilter.SHOW_TEXT);
+while (text.nextNode()) words.push(text.currentNode.textContent);
+expect((words.join(" ").match(/\bpaused\b/gi) ?? []).length === 1,
+  "the paused build should show its state once outside the service rows");
+expect(button(page, "Resume build", ".build-stage-actions") !== undefined,
+  "Resume build did not take the Pause slot");
 page.close();
 
 await control(origin, "act", {key: "finish-preparation"});

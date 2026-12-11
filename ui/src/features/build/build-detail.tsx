@@ -216,11 +216,9 @@ export function BuildDetailPane({
         </div>
         <Badge variant={setupStopped ? "warning" : "accent"}>{setupStopped ? "Stopped" : "Preparing"}</Badge>
       </div>
-      <p className="build-detail-note">
-        {paused
-          ? "Build is paused — setup is finishing in the background; work waits until you resume."
-          : "Your agreement is saved. Highbay is preparing working copies and build agents automatically."}
-      </p>
+      {paused ? null : (
+        <p className="build-detail-note">Your agreement is saved. Highbay is preparing working copies and build agents automatically.</p>
+      )}
       <BuildChecklist
         steps={preparationSteps.map((step) => ({
           title: step.label,
@@ -422,7 +420,7 @@ export function BuildDetailPane({
         label={latest?.state === "running"
           ? `Verifying fix for Attempt #${repair.number}`
           : paused
-            ? `Attempt #${repair.number} failed — paused`
+            ? `Attempt #${repair.number} failed`
             : `Attempt #${repair.number} failed — repairing`}
         tone="failed"
         nowMs={nowMs}
@@ -441,19 +439,11 @@ export function BuildDetailPane({
         flowLabels={flowLabels}
       />
     ) : null}
-    {phase === "verification_failed" ? (
-      <p className="build-detail-note">
-        {paused
-          ? "Build is paused. Resume when you're ready for Builders to repair the failure above."
-          : "Highbay sends these failures to the Builders for repair."}
-      </p>
+    {!paused && phase === "verification_failed" ? (
+      <p className="build-detail-note">Highbay sends these failures to the Builders for repair.</p>
     ) : null}
-    {phase === "repairing" ? (
-      <p className="build-detail-note">
-        {paused
-          ? "Build is paused. Resume when you're ready for Builders to repair the failure above."
-          : "Builders are repairing the failure above. Highbay will run verification again once updated slices are checked."}
-      </p>
+    {!paused && phase === "repairing" ? (
+      <p className="build-detail-note">Builders are repairing the failure above. Highbay will run verification again once updated slices are checked.</p>
     ) : null}
     {autoVerifyFailure !== undefined && !hasRecovery && phase !== "review_ready" ? (
       <Alert variant="warning" role="alert">
@@ -468,17 +458,15 @@ export function BuildDetailPane({
         <WorkspaceLink variant="accent" address={verdict} onNavigate={onNavigate}>Review result <Icon name="arrow" /></WorkspaceLink>
       </div>
     ) : null}
-    {phase !== "review_ready" && latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (
+    {!paused && phase !== "review_ready" && latest === undefined && repair === undefined && autoVerifyFailure === undefined ? (
       <p className="build-detail-note">
-        {paused
-          ? "Build is paused. Verification waits until you resume."
-          : allReady
-            ? (testerStatus === undefined
-                ? "All services are checked. Verification is starting automatically."
-                : "All services are checked and acceptance tests are accepted. Verification is starting automatically.")
-            : (testerStatus === undefined
-                ? "Verification runs automatically once every service is checked."
-                : "Verification runs automatically once every service is checked and acceptance tests are accepted.")}
+        {allReady
+          ? (testerStatus === undefined
+            ? "All services are checked. Verification is starting automatically."
+            : "All services are checked and acceptance tests are accepted. Verification is starting automatically.")
+          : (testerStatus === undefined
+            ? "Verification runs automatically once every service is checked."
+            : "Verification runs automatically once every service is checked and acceptance tests are accepted.")}
       </p>
     ) : null}
   </>;

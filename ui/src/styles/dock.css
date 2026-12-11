@@ -169,6 +169,7 @@
   display: none;
   opacity: 0;
   pointer-events: none;
+  transition: none;
 }
 
 @starting-style {

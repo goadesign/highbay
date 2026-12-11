@@ -163,17 +163,6 @@
   overflow-wrap: anywhere;
 }
 
-.build-resume {
-  display: grid;
-  gap: var(--s3);
-  justify-items: start;
-  padding: var(--s4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
-}
-
 .build-test-findings {
   display: grid;
   gap: var(--s2);

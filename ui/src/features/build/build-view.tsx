@@ -61,7 +61,6 @@ interface BuildRunControls {
   title: string;
   pause?: () => void;
   resume?: () => void;
-  attachedWorkers: readonly string[];
   rebuild?: BuildRebuild;
 }
 
@@ -458,7 +457,11 @@ export function BuildView({
               Review result <Icon name="arrow" />
             </WorkspaceLink>
           ) : null}
-          {controls?.pause === undefined ? null : (
+          {controls?.resume !== undefined ? (
+            <Button variant={recovery === undefined ? "primary" : "secondary"} disabled={busy} onClick={controls.resume}>
+              Resume build
+            </Button>
+          ) : controls?.pause === undefined ? null : (
             <Button variant="secondary" aria-label="Pause build" disabled={busy} onClick={controls.pause}>
               <Icon name="pause" /> Pause
             </Button>
@@ -469,22 +472,11 @@ export function BuildView({
           )}
         </div>
       </header>
-      {notice !== undefined || controls?.resume !== undefined ? (
+      {notice === undefined ? null : (
         <div className="build-alerts">
-          {notice === undefined ? null : <Alert variant="warning" role="alert"><p>{notice}</p></Alert>}
-          {controls?.resume === undefined ? null : (
-            <div className="build-resume">
-              <p>Paused until you resume the build.</p>
-              {controls.attachedWorkers.length === 0 ? null : (
-                <p>Still open in your terminals: {new Intl.ListFormat("en").format(controls.attachedWorkers)}</p>
-              )}
-              <Button variant={recovery === undefined ? "primary" : "secondary"} disabled={busy} onClick={controls.resume}>
-                Resume build
-              </Button>
-            </div>
-          )}
+          <Alert variant="warning" role="alert"><p>{notice}</p></Alert>
         </div>
-      ) : null}
+      )}
       <div className="build-workspace">
         <div className="build-sidebar">
           <ul className="build-list" role="tablist" aria-orientation="vertical" aria-label="Build stages">

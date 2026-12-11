@@ -84,7 +84,6 @@ export function WorkspaceBuildStage({
   }
 
   const { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress;
-  const attachedWorkers = targetProgress.running_attached_workers.map((worker) => buildWorkerName(worker, serviceTitles));
   const startableBlockers = worker_blockers.filter(({ blocker }) => blocker.kind !== "needs_attention");
   const unavailableNames = new Intl.ListFormat("en").format(
     startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles)),
@@ -270,7 +269,6 @@ export function WorkspaceBuildStage({
       ) : undefined}
       controls={{
         title: buildTitle,
-        attachedWorkers,
         pause: onPauseBuild !== undefined && !missingAgreementTitle ? onPauseBuild : undefined,
         resume: paused && !missingAgreementTitle
           ? () => onUpdateBuild({ operation: "resume_build", payload: { target_id: activeTarget.id } })
