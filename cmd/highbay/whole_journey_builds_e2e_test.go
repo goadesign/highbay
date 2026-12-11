@@ -194,7 +194,8 @@ func (j *wholeJourney) refuseSecondBuild(t *testing.T) {
 
 // mergePassedRun has the user merge the verified assembly and accepted tests
 // through the page's action. The project history contains both commits, the
-// workspace records the closed merge, and build 1 leaves neither worker work.
+// workspace and build detail report the same landing. Neither worker keeps
+// an assignment from build 1.
 func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	page, err := j.user.GetBuild(stepContext(t, journeyQuickWait),
 		&genhighbay.GetBuildPayload{ChangeID: j.changeID})
@@ -238,8 +239,10 @@ func (j *wholeJourney) mergePassedRun(t *testing.T) {
 	assert.Equal(t, &genhighbay.BranchCommit{Branch: target, HeadCommit: j.merged}, workspace.Merged[0].Landing)
 	closed, err := j.user.GetBuild(ctx, &genhighbay.GetBuildPayload{ChangeID: j.changeID})
 	require.NoError(t, err)
-	assert.Equal(t, genhighbay.ChangeBuildStateKindNotStarted, closed.Build.Kind(),
-		"closing the merged build leaves change 1 with no open build")
+	landing, ok := closed.Build.AsMerged()
+	require.True(t, ok, "the completed build shows its recorded landing")
+	assert.Equal(t, j.confirmed, landing.RequestRevision)
+	assert.Equal(t, workspace.Merged[0], landing, "the build and workspace show the same recorded landing")
 	// continueAfterMerge starts the waiting second agreement asynchronously, so
 	// each worker has either no assignment yet or only (j.muffinID, j.muffin).
 	builderWork := j.builderWork(t, ctx)
