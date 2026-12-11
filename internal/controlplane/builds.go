@@ -118,10 +118,7 @@ func (c *ControlPlane) GetBuild(ctx context.Context, p *genhighbay.GetBuildPaylo
 		return nil, err
 	}
 	if _, notStarted := result.Build.AsNotStarted(); notStarted {
-		landing, err := c.changeMerge(ctx, record, state, found && !buildDropped(provenance, saved))
-		if err != nil {
-			return nil, err
-		}
+		landing := state.mergedAgreements()[p.ChangeID].change(record)
 		if landing != nil && landing.RequestRevision == record.agreedRevision() {
 			result.Build = genhighbay.NewChangeBuildStateMerged(landing)
 		}

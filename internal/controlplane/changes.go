@@ -416,14 +416,18 @@ func (c *ControlPlane) readProjectChanges(
 	var merged []*genhighbay.MergedChange
 	var migration *genhighbay.RepositoryMigration
 	var waitingEnhancement, blockingDefect *genhighbay.WorkspaceProposal
-	var observedMerge *buildMerge
+	var observed map[string]mergedAgreement
 	if held != nil {
-		observedMerge = observedBuildMerge(held.Taking)
+		observed = projectBuild.observedAgreements(observedBuildMerge(held.Taking))
 	}
-	landings := projectBuild.mergedAgreements(observedMerge)
+	recorded := projectBuild.mergedAgreements()
 	for i, record := range records {
-		landing := landings[record.card.ChangeID].change(record)
-		items[i].LastMerge = landing
+		id := record.card.ChangeID
+		items[i].LastMerge = recorded[id].change(record)
+		landing := items[i].LastMerge
+		if agreement, found := observed[id]; found {
+			landing = agreement.change(record)
+		}
 		if landing != nil {
 			merged = append(merged, landing)
 		}

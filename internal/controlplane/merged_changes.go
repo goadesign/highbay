@@ -1,43 +1,49 @@
 // This file reads the exact target and revision that landed for each change.
 package controlplane
 
-import (
-	"context"
-	"slices"
-	"strings"
-
-	genhighbay "github.com/goadesign/highbay/gen/highbay"
-	"github.com/goadesign/highbay/internal/verifyrun"
-)
+import genhighbay "github.com/goadesign/highbay/gen/highbay"
 
 // mergedAgreement binds one agreement to the passed result that landed it.
 type mergedAgreement struct {
+	// revision identifies the agreement included in the landed target.
 	revision string
-	proof    *buildMerge
+	// proof identifies the target and passed run that landed.
+	proof *buildMerge
 }
 
-// mergedAgreements selects the latest landing for each member of the exact
-// landed target. A newer observed merge takes precedence over saved history.
-func (state projectBuilds) mergedAgreements(observed *buildMerge) map[string]mergedAgreement {
+// mergedAgreements selects each change's most recent recorded landing.
+func (state projectBuilds) mergedAgreements() map[string]mergedAgreement {
 	merges := make(map[string]mergedAgreement)
 	for _, build := range state.Finished {
 		if target := build.mergedTarget(); target != nil {
-			for _, agreement := range target.Agreements {
-				merges[agreement.ChangeID] = mergedAgreement{revision: agreement.RequestRevision, proof: build.Merge}
-			}
-		}
-	}
-	if observed != nil && state.Current != nil {
-		for _, target := range state.Current.Targets {
-			if target.ID == observed.TargetID {
-				for _, agreement := range target.Agreements {
-					merges[agreement.ChangeID] = mergedAgreement{revision: agreement.RequestRevision, proof: observed}
-				}
-				break
-			}
+			target.recordMergedAgreements(merges, build.Merge)
 		}
 	}
 	return merges
+}
+
+// observedAgreements selects the members of the open target that reached Git
+// before its landing was recorded.
+func (state projectBuilds) observedAgreements(proof *buildMerge) map[string]mergedAgreement {
+	if proof == nil || state.Current == nil {
+		return nil
+	}
+	for _, target := range state.Current.Targets {
+		if target.ID == proof.TargetID {
+			merges := make(map[string]mergedAgreement, len(target.Agreements))
+			target.recordMergedAgreements(merges, proof)
+			return merges
+		}
+	}
+	return nil
+}
+
+// recordMergedAgreements assigns the landing to the exact revisions in the
+// target. Reviewing builds in order lets a later landing replace an older one.
+func (target buildTarget) recordMergedAgreements(merges map[string]mergedAgreement, proof *buildMerge) {
+	for _, agreement := range target.Agreements {
+		merges[agreement.ChangeID] = mergedAgreement{revision: agreement.RequestRevision, proof: proof}
+	}
 }
 
 // change renders a selected landing with the title of the exact agreed revision.
@@ -54,52 +60,6 @@ func (landing mergedAgreement) change(record storedChangeCard) *genhighbay.Merge
 		TargetID: genhighbay.BuildTargetID(landing.proof.TargetID), RunID: landing.proof.RunID,
 		Landing: landing.proof.Landing,
 	}
-}
-
-// changeMerge reads a change's latest landing without reading unrelated
-// verification runs. Callers capture the record and project builds together.
-func (c *ControlPlane) changeMerge(
-	ctx context.Context, record storedChangeCard, state projectBuilds, active bool,
-) (*genhighbay.MergedChange, error) {
-	var observed *buildMerge
-	if active && c.usableBuild(*state.Current) && slices.ContainsFunc(state.Current.Targets,
-		func(target publishedBuildTarget) bool {
-			return slices.ContainsFunc(target.Agreements, func(agreement buildAgreement) bool {
-				return agreement.ChangeID == record.card.ChangeID
-			})
-		}) {
-		passed, err := c.eligibleBuildRuns(ctx, record.owner, *state.Current)
-		if err != nil {
-			return nil, err
-		}
-		if len(passed) > 0 {
-			observed, err = c.projectBuildMerge(ctx, passed)
-			if err != nil {
-				return nil, err
-			}
-		}
-	}
-	return state.mergedAgreements(observed)[record.card.ChangeID].change(record), nil
-}
-
-// projectBuildMerge checks whether Git holds one of the build's passed results.
-// An observed merge identifies its run and target without a saved branch landing.
-func (c *ControlPlane) projectBuildMerge(ctx context.Context, passed []verifyrun.Run) (*buildMerge, error) {
-	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
-	defer cancel()
-	repo, _, err := resolveStarterRepo(work, c.currentWorkspaceDir())
-	if err != nil {
-		return nil, err
-	}
-	head, err := runGitRead(work, repo, "rev-parse", "--verify", "HEAD^{commit}")
-	if err != nil {
-		return nil, err
-	}
-	merged, err := buildRunTaken(work, repo, strings.TrimSpace(string(head)), passed)
-	if err != nil || merged == nil {
-		return nil, err
-	}
-	return &buildMerge{TargetID: merged.Request.StoryContext.TargetID, RunID: merged.Request.RunID}, nil
 }
 
 // landedApproval reports the saved approval of this exact landing, including

@@ -1765,8 +1765,9 @@ type ApproveMergeResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *ApproveMergeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *ApproveMergeResultMergedChangeTransport `json:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -4658,8 +4659,9 @@ type ConfirmIntentResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *ConfirmIntentResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *ConfirmIntentResultMergedChangeTransport `json:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -6548,8 +6550,9 @@ type DeclineRevisionResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *DeclineRevisionResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *DeclineRevisionResultMergedChangeTransport `json:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -9234,9 +9237,9 @@ type GetBuildResultTransport struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop *bool `json:"drafted_before_drop"`
-	// started carries the usable open build. merged names the landed result for
-	// the current agreed revision after the build closes or when another change
-	// anchored that build. not_started means neither applies.
+	// started carries the usable open build, including a merge already observed in
+	// Git. merged names the recorded landing for the current agreed revision.
+	// not_started means neither applies.
 	Build *GetBuildResultChangeBuildStateTransport `json:"build"`
 }
 
@@ -11291,8 +11294,9 @@ type GetChangeResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *GetChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *GetChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -17274,8 +17278,9 @@ type ListChangesResultChangeSummaryTransport struct {
 	// The Change Card's most recently accepted verification run; absent when none
 	// was started.
 	LatestVerification *ListChangesResultVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
-	// The most recent landed result for this change, if one exists. Its
-	// request_revision may precede the current request_revision.
+	// The latest landing Highbay recorded for this change, if one exists. It may
+	// name an earlier request_revision. get_build reports the open build's own
+	// result.
 	LastMerge *ListChangesResultMergedChangeTransport `json:"last_merge,omitempty"`
 	// request_revision of the revision the guide proposed beside this confirmed
 	// change, while it waits for the user to adopt or decline it; absent
@@ -20909,8 +20914,9 @@ type ProposeChangeResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *ProposeChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *ProposeChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -26159,8 +26165,9 @@ type ReviseChangeResultTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *ReviseChangeResultUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *ReviseChangeResultMergedChangeTransport `json:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This

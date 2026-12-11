@@ -21,9 +21,9 @@ import (
 // named by its terminal ID or found by the session's process IDs, Highbay
 // labels that terminal as the guide: the page can then open it, and Chorus
 // can wake it. Such a terminal is the user's own; Highbay never ends it. A
-// session anywhere else, such as an editor, attaches without a terminal if
-// a managed Architect is not already running. A conflict preserves the live
-// Architect's terminal and credential.
+// session anywhere else, such as an editor, can attach only when no project
+// terminal runs the Architect. A conflict preserves the live Architect's
+// terminal and credential.
 func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePayload) (*genproject.AttachGuideResult, error) {
 	if err := managementOnly(ctx, "attach_guide"); err != nil {
 		return nil, err
@@ -73,7 +73,7 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	return &genproject.AttachGuideResult{Team: record.Team, Handle: guide.Handle, HasTerminal: attached}, nil
 }
 
-// admitGuideWithoutTerminal consults the managed role before letting a
+// admitGuideWithoutTerminal checks live project terminals before letting a
 // terminal-less session claim it. The team lock keeps launches serialized
 // with this decision. A saved terminal survives a failed Core inspection.
 func (s *Server) admitGuideWithoutTerminal(ctx context.Context, record Record, handle string) error {
@@ -89,7 +89,7 @@ func (s *Server) admitGuideWithoutTerminal(ctx context.Context, record Record, h
 		return teamUnavailable(ctx, "check_guide_terminal", "hc")
 	}
 	for _, terminal := range terminals {
-		if terminal.Labels[labelManaged] == "true" && hc.RoleRunning(terminal, s.team.dependencies.Shell) {
+		if hc.RoleRunning(terminal, s.team.dependencies.Shell) {
 			return genproject.MakeArchitectActive(errors.New(
 				"The Architect is already running in Highbay. Continue with it in Project channel.",
 			))

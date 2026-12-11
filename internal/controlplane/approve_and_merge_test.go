@@ -373,6 +373,40 @@ func TestMergeEvidencePaths(t *testing.T) {
 	}
 }
 
+// TestOpenBuildMergedInGit checks that an observed merge appears in the live
+// build and workspace before a recorded landing exists for the card.
+func TestOpenBuildMergedInGit(t *testing.T) {
+	t.Parallel()
+	f := newUnapprovedMergeFixture(t)
+	f.writeReport(t, passingReport)
+	productionBuildGit(t, f.repo, "merge", "--ff-only", f.payload.CandidateCommit)
+
+	build, err := f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
+	require.NoError(t, err)
+	open, ok := build.Build.AsStarted()
+	require.True(t, ok)
+	observed, ok := open.Taking.AsMerged()
+	require.True(t, ok)
+	assert.Equal(t, f.payload.RunID, observed.RunID)
+	assert.Equal(t, f.payload.TargetID, observed.TargetID)
+
+	project, err := f.cp.GetWorkspace(f.ctx)
+	require.NoError(t, err)
+	require.Len(t, project.Merged, 1)
+	assert.Equal(t, f.payload.RequestRevision, project.Merged[0].RequestRevision)
+	assert.Equal(t, observed.RunID, project.Merged[0].RunID)
+	assert.Nil(t, project.Merged[0].Landing)
+
+	change, err := f.cp.GetChange(f.ctx, &genhighbay.GetChangePayload{ChangeID: f.payload.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, change.LastMerge)
+	assert.Nil(t, change.LandedApproval)
+	list, err := f.cp.ListChanges(f.ctx)
+	require.NoError(t, err)
+	require.Len(t, list.Changes, 1)
+	assert.Nil(t, list.Changes[0].LastMerge)
+}
+
 // TestChangeListNamesTheMergeTarget checks that the list shows the branch an
 // open build would merge into, and that a branch switch changes its version
 // so the page never offers a stale target.

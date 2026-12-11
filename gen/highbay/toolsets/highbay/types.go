@@ -86,8 +86,9 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
-		// The most recent landed result for this change, returned by get_change when
-		// available. Its request_revision can be older than the one in force.
+		// The latest landing Highbay recorded for this change, returned by get_change
+		// when available. It may name an earlier request_revision. get_build reports
+		// the open build's own result.
 		LastMerge *MergedChange
 		// The owner's recorded approval of the exact target and run in last_merge,
 		// returned by get_change when the change has that approval saved. This
@@ -299,8 +300,9 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
-		// The most recent landed result for this change, returned by get_change when
-		// available. Its request_revision can be older than the one in force.
+		// The latest landing Highbay recorded for this change, returned by get_change
+		// when available. It may name an earlier request_revision. get_build reports
+		// the open build's own result.
 		LastMerge *MergedChange
 		// The owner's recorded approval of the exact target and run in last_merge,
 		// returned by get_change when the change has that approval saved. This
@@ -407,8 +409,9 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
-		// The most recent landed result for this change, returned by get_change when
-		// available. Its request_revision can be older than the one in force.
+		// The latest landing Highbay recorded for this change, returned by get_change
+		// when available. It may name an earlier request_revision. get_build reports
+		// the open build's own result.
 		LastMerge *MergedChange
 		// The owner's recorded approval of the exact target and run in last_merge,
 		// returned by get_change when the change has that approval saved. This
@@ -538,9 +541,9 @@ type (
 		// revision or saved record of its draft. add_to_build rechecks concurrent
 		// changes.
 		DraftedBeforeDrop bool
-		// started carries the usable open build. merged names the landed result for
-		// the current agreed revision after the build closes or when another change
-		// anchored that build. not_started means neither applies.
+		// started carries the usable open build, including a merge already observed in
+		// Git. merged names the recorded landing for the current agreed revision.
+		// not_started means neither applies.
 		Build ChangeBuildState
 	}
 	// GetBuilderAssignmentPayload defines the JSON payload for the highbay.get_builder_assignment tool.
@@ -655,8 +658,9 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
-		// The most recent landed result for this change, returned by get_change when
-		// available. Its request_revision can be older than the one in force.
+		// The latest landing Highbay recorded for this change, returned by get_change
+		// when available. It may name an earlier request_revision. get_build reports
+		// the open build's own result.
 		LastMerge *MergedChange
 		// The owner's recorded approval of the exact target and run in last_merge,
 		// returned by get_change when the change has that approval saved. This
@@ -1216,8 +1220,9 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
-		// The most recent landed result for this change, returned by get_change when
-		// available. Its request_revision can be older than the one in force.
+		// The latest landing Highbay recorded for this change, returned by get_change
+		// when available. It may name an earlier request_revision. get_build reports
+		// the open build's own result.
 		LastMerge *MergedChange
 		// The owner's recorded approval of the exact target and run in last_merge,
 		// returned by get_change when the change has that approval saved. This
@@ -1582,8 +1587,9 @@ type (
 		// or unverified_approval is set. It is never saved to disk or hashed into
 		// request_revision.
 		UnverifiedApproval *UnverifiedApproval
-		// The most recent landed result for this change, returned by get_change when
-		// available. Its request_revision can be older than the one in force.
+		// The latest landing Highbay recorded for this change, returned by get_change
+		// when available. It may name an earlier request_revision. get_build reports
+		// the open build's own result.
 		LastMerge *MergedChange
 		// The owner's recorded approval of the exact target and run in last_merge,
 		// returned by get_change when the change has that approval saved. This
@@ -2337,8 +2343,9 @@ type (
 		// The Change Card's most recently accepted verification run; absent when none
 		// was started.
 		LatestVerification *VerificationRunSummary
-		// The most recent landed result for this change, if one exists. Its
-		// request_revision may precede the current request_revision.
+		// The latest landing Highbay recorded for this change, if one exists. It may
+		// name an earlier request_revision. get_build reports the open build's own
+		// result.
 		LastMerge *MergedChange
 		// request_revision of the revision the guide proposed beside this confirmed
 		// change, while it waits for the user to adopt or decline it; absent

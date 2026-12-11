@@ -1302,7 +1302,7 @@ async function visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewpor
 }
 
 // Reopen the browser link after approval completes and exercise the saved
-// result and the Architect's idle state from the fresh page.
+// result, its verification evidence, and the Architect's idle state.
 async function reopenCompletedProject(tab, origin, captureDir, scenarioName, viewports, themes) {
   const { url } = await uxRequest(origin, "POST", "/__ux/link");
   await navigate(tab, url);
@@ -1321,6 +1321,28 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
   const result = await measureAndCaptureViewports(
     tab, captureDir, scenarioName, "reopened-merged-result", viewports, themes
   );
+
+  await evaluate(tab, `Array.from(document.querySelectorAll(".verdict-tabs a"))
+    .find((link) => link.textContent.trim() === "Evidence & runs")?.click()`);
+  const evidenceReady = await until(tab, `(() => {
+    const rendered = document.querySelector(".verification-evidence");
+    const headings = Array.from(rendered?.querySelectorAll("h2") ?? [], (item) => item.textContent.trim());
+    return headings.includes("Approval on record") && headings.includes("What was verified") &&
+      !Array.from(rendered.querySelectorAll("button")).some((button) => /^check again$/i.test(button.textContent.trim()));
+  })()`, 10000);
+  if (evidenceReady.timed_out) {
+    throw new Error("verify-repair-recovery: the reopened merge did not show its saved verification and approval");
+  }
+  await waitForPaint(tab);
+  const evidence = await measureAndCaptureViewports(
+    tab, captureDir, scenarioName, "reopened-merged-evidence", viewports, themes
+  );
+  await evaluate(tab, `Array.from(document.querySelectorAll(".verdict-tabs a"))
+    .find((link) => link.textContent.trim() === "Overview")?.click()`);
+  const overview = await until(tab, `document.querySelector(".verdict-tabs [aria-current='page']")?.textContent.trim() === "Overview"`, 10000);
+  if (overview.timed_out) {
+    throw new Error("verify-repair-recovery: could not return to the merged overview");
+  }
 
   await openProjectChannel(tab);
   const modelsTab = await evaluate(tab, `(() => {
@@ -1350,6 +1372,12 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
       metrics: result.viewportMetrics[viewports[0].name],
       viewport_metrics: result.viewportMetrics,
       captures: result.captures,
+    },
+    {
+      tab: "reopened_merged_evidence",
+      metrics: evidence.viewportMetrics[viewports[0].name],
+      viewport_metrics: evidence.viewportMetrics,
+      captures: evidence.captures,
     },
     {
       tab: "reopened_architect_idle",

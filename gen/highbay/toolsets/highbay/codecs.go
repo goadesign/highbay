@@ -2887,7 +2887,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
 		JSONType:    "object",
-		Description: "The most recent landed result for this change, returned by get_change when available. Its request_revision can be older than the one in force.",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
@@ -5628,7 +5628,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
 		JSONType:    "object",
-		Description: "The most recent landed result for this change, returned by get_change when available. Its request_revision can be older than the one in force.",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
@@ -7749,7 +7749,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
 		JSONType:    "object",
-		Description: "The most recent landed result for this change, returned by get_change when available. Its request_revision can be older than the one in force.",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
@@ -9593,7 +9593,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build")},
 		JSONType:    "object",
-		Description: "started carries the usable open build. merged names the landed result for the current agreed revision after the build closes or when another change anchored that build. not_started means neither applies.",
+		Description: "started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -12934,7 +12934,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
 		JSONType:    "object",
-		Description: "The most recent landed result for this change, returned by get_change when available. Its request_revision can be older than the one in force.",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
@@ -21115,7 +21115,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge")},
 		JSONType:    "object",
-		Description: "The most recent landed result for this change, if one exists. Its request_revision may precede the current request_revision.",
+		Description: "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge"), tools.FixedField("change_id")},
@@ -23251,7 +23251,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
 		JSONType:    "object",
-		Description: "The most recent landed result for this change, returned by get_change when available. Its request_revision can be older than the one in force.",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
@@ -28701,7 +28701,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
 		JSONType:    "object",
-		Description: "The most recent landed result for this change, returned by get_change when available. Its request_revision can be older than the one in force.",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
@@ -44352,7 +44352,7 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 		case "last_merge":
 			if err := validateProposeChangeResultMergedChangeTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The most recent landed result for this change, returned by get_change when available. Its request_revision can be older than the one in force.",
+				typed[key], "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
 				return err
 			}
@@ -51625,7 +51625,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 		case "last_merge":
 			if err := validateProposeChangeResultMergedChangeTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The most recent landed result for this change, if one exists. Its request_revision may precede the current request_revision.",
+				typed[key], "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
 				return err
 			}
@@ -53367,7 +53367,7 @@ func validateGetBuildResultJSONValue(path string, value any, description string)
 		case "build":
 			if err := validateGetBuildResultRootBuildJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "started carries the usable open build. merged names the landed result for the current agreed revision after the build closes or when another change anchored that build. not_started means neither applies.",
+				typed[key], "started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.",
 			); err != nil {
 				return err
 			}

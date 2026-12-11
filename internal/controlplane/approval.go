@@ -206,7 +206,7 @@ func (c *ControlPlane) approvalEntry(principal Principal, p *genhighbay.ApproveM
 	found := state.Current != nil
 	if found {
 		build = *state.Current
-	} else if landed := state.mergedAgreements(nil)[p.ChangeID]; landed.proof != nil &&
+	} else if landed := state.mergedAgreements()[p.ChangeID]; landed.proof != nil &&
 		landed.revision == p.RequestRevision && landed.proof.TargetID == string(p.TargetID) &&
 		landed.proof.RunID == p.RunID {
 		return genhighbay.MakeConflict(errors.New("This run's build is closed. Its evidence remains available."))

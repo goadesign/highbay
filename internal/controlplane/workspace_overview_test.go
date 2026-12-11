@@ -39,6 +39,7 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 		channelHistoryIncomplete: true,
 	}}
 	cp := newControlPlane(t, Options{Team: team})
+	saveBriefFixture(t, cp, team.Owner, "refunds", "Cap daily refunds.")
 	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
 		return Principal{ID: team.Owner, CallerID: "browser", Kind: CallerUser}, nil
 	}))

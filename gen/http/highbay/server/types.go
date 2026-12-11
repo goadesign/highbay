@@ -706,8 +706,9 @@ type ProposeChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -808,8 +809,9 @@ type ReviseChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -910,8 +912,9 @@ type ConfirmIntentResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -1012,8 +1015,9 @@ type GetChangeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -1114,8 +1118,9 @@ type DeclineRevisionResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -1369,8 +1374,9 @@ type ApproveMergeResponseBody struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApprovalResponseBody `form:"unverified_approval,omitempty" json:"unverified_approval,omitempty" xml:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -2332,9 +2338,9 @@ type DropBuildResponseBody struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop bool `form:"drafted_before_drop" json:"drafted_before_drop" xml:"drafted_before_drop"`
-	// started carries the usable open build. merged names the landed result for
-	// the current agreed revision after the build closes or when another change
-	// anchored that build. not_started means neither applies.
+	// started carries the usable open build, including a merge already observed in
+	// Git. merged names the recorded landing for the current agreed revision.
+	// not_started means neither applies.
 	Build ChangeBuildStateResponseBody `form:"build" json:"build" xml:"build"`
 }
 
@@ -2354,9 +2360,9 @@ type GetBuildResponseBody struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop bool `form:"drafted_before_drop" json:"drafted_before_drop" xml:"drafted_before_drop"`
-	// started carries the usable open build. merged names the landed result for
-	// the current agreed revision after the build closes or when another change
-	// anchored that build. not_started means neither applies.
+	// started carries the usable open build, including a merge already observed in
+	// Git. merged names the recorded landing for the current agreed revision.
+	// not_started means neither applies.
 	Build ChangeBuildStateResponseBody `form:"build" json:"build" xml:"build"`
 }
 
@@ -13016,8 +13022,9 @@ type ChangeSummaryResponseBody struct {
 	// The Change Card's most recently accepted verification run; absent when none
 	// was started.
 	LatestVerification *VerificationRunSummaryResponseBody `form:"latest_verification,omitempty" json:"latest_verification,omitempty" xml:"latest_verification,omitempty"`
-	// The most recent landed result for this change, if one exists. Its
-	// request_revision may precede the current request_revision.
+	// The latest landing Highbay recorded for this change, if one exists. It may
+	// name an earlier request_revision. get_build reports the open build's own
+	// result.
 	LastMerge *MergedChangeResponseBody `form:"last_merge,omitempty" json:"last_merge,omitempty" xml:"last_merge,omitempty"`
 	// request_revision of the revision the guide proposed beside this confirmed
 	// change, while it waits for the user to adopt or decline it; absent

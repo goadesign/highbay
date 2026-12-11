@@ -6435,7 +6435,7 @@ paths:
             tags:
                 - highbay
             summary: list_changes highbay
-            description: List the owner's saved Change Cards for this project, most recently saved first. Each card describes the revision in force, any waiting proposal, the latest verification run, the last landed result, and when the card was last saved. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card fails the list. Agents use it to find a change_id.
+            description: List the owner's saved Change Cards for this project, most recently saved first. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card fails the list. Agents use it to find a change_id.
             operationId: highbay#list_changes
             responses:
                 "200":
@@ -6578,7 +6578,7 @@ paths:
             tags:
                 - highbay
             summary: get_change highbay
-            description: Return the owner's current Change Card, including its request_revision and any waiting proposal. The last_merge and landed_approval fields describe the exact past result that landed and, when recorded, the owner's approval of that result. They can name an earlier revision. The approval and unverified_approval fields describe the current revision's promotion approval against today's test and artifact inputs. Reading changes nothing.
+            description: Return the owner's current Change Card, including its request_revision and any waiting proposal. last_merge gives the latest landing Highbay recorded and can name an earlier revision. landed_approval gives the owner's saved approval of that exact result. get_build reports the open build's own result. The approval and unverified_approval fields describe the current revision's promotion approval against today's test and artifact inputs. Reading changes nothing.
             operationId: highbay#get_change
             parameters:
                 - name: change_id
@@ -10162,7 +10162,7 @@ paths:
             tags:
                 - highbay
             summary: get_build highbay
-            description: Return the usable open build of the owner's change, with its exact revision, assignments and whether its result is building, passed, merged or dropped. If there is no open build for this change and its current agreed revision landed, return merged with the exact revision, target, passed run, and branch and commit when Highbay recorded them. Otherwise return not_started. Reading changes nothing. Live build status may read the project repository.
+            description: Return the usable open build of the owner's change, with its exact revision, assignments and whether its result is building, passed, merged or dropped. This can report a merge observed in Git before Highbay records it. When no usable open build serves the change, return merged if Highbay recorded a landing for the current agreed revision, with its revision, target, passed run, and branch and commit when available. Otherwise return not_started. Reading changes nothing. Live build status may read the project repository.
             operationId: highbay#get_build
             parameters:
                 - name: change_id
@@ -38053,7 +38053,7 @@ paths:
             tags:
                 - project
             summary: attach_guide project
-            description: Attach the invoking coding agent session as this project's Architect. Highbay labels a verified terminal in the project folder for supervision. A session without such a terminal can attach only when the project has no running managed Architect.
+            description: Attach the invoking coding agent session as this project's Architect. Highbay labels a verified terminal in the project folder for supervision. A session outside such a terminal can attach only when no project terminal runs the Architect.
             operationId: project#attach_guide
             requestBody:
                 description: Request body for attach_guide.
@@ -38094,7 +38094,7 @@ paths:
                                 temporary: false
                                 timeout: false
                 "409":
-                    description: 'architect_active: The project already has a running managed Architect. The person can continue with it in Project channel.'
+                    description: 'architect_active: A project terminal already runs the Architect. The person can continue with it in Project channel.'
                     content:
                         application/vnd.goa.error:
                             schema:
@@ -53646,7 +53646,7 @@ components:
             properties:
                 build:
                     type: object
-                    description: started carries the usable open build. merged names the landed result for the current agreed revision after the build closes or when another change anchored that build. not_started means neither applies.
+                    description: started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.
                     example:
                         answers:
                             - answer: Architecto suscipit et vero.

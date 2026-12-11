@@ -1470,7 +1470,9 @@ Change Card exists. Each item has `change_id`, `summary`, `status`
 (`needs_confirmation` or `confirmed`), the `request_revision` in force,
 `proposed_revision` while a proposed revision waits, `saved_at`, and
 `latest_verification`, absent when no run was started. `last_merge` names the
-most recent landed revision and exact verification run, when one landed.
+revision and exact verification run of the latest landing Highbay recorded.
+Use [`get_build`](#get_build) to see the open build's result, including a
+merge Highbay observed in Git before recording it.
 `approval_available` is
 `false` while `initializing_phase` is present, and `false` when the server runs
 no verification, even with a promotion target, the
@@ -1608,11 +1610,12 @@ hidden, `testdata` and `vendor` folders; never `go.mod`, `go.sum` or
 revision's digest when it reads the file. `not_found` (`404`) means no card
 has this `change_id`.
 
-`last_merge` names the latest landed revision, target, and passed run, with
-the branch and commit when Highbay recorded them. It may describe an earlier
-revision of the same change. When the owner approved that exact result,
-`landed_approval` reports the saved decision. A current candidate still
-requires its own live approval.
+`last_merge` names the revision, target, and passed run of the latest landing
+Highbay recorded, with the branch and commit when available. It may describe
+an earlier revision of the same change. When the owner approved that exact
+result, `landed_approval` reports the saved decision. A current candidate
+requires its own live approval. [`get_build`](#get_build) reports a merge
+Highbay observes in Git while its build is open.
 
 The card and a proposed revision also carry the Skeptic's review of that
 revision:
@@ -3419,7 +3422,7 @@ other start checks will pass; `add_to_build` rechecks concurrent changes. `drop_
 returns the same required fact in its `ChangeBuild` result.
 
 `build.state` is `started` when the change has a usable open build.
-With no usable open build, `merged` identifies the latest landed result for
+With no usable open build, `merged` identifies the latest recorded landing for
 the current agreed revision, including its target and passed run.
 `not_started` means neither applies. The `started` result carries:
 
@@ -3427,7 +3430,7 @@ the current agreed revision, including its target and passed run.
 | --- | --- |
 | `request_revision`, `started_at` | The revision built and when. |
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself. |
-| `taking` | How the open build stands with the project folder's branch: `building`, `passed` (with `run_id`, `candidate_commit`, `candidate_branch` `highbay/build-<n>`, `tests`—`evaluator` or `written_tests` with `commit` and `branch` `highbay/tests-<n>`—and `base_in_branch`), `merged`, or `dropped` (with `kept_branches`). |
+| `taking` | How the open build stands with the project folder's branch: `building`, `passed` (with `run_id`, `candidate_commit`, `candidate_branch` `highbay/build-<n>`, `tests` such as `evaluator` or `written_tests` with `commit` and `branch` `highbay/tests-<n>`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
 | `early_agreement_review` | Present on an in-force build when the person waived its proposal's pending review. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
 | `required_tests` | Required for every caller: one `RequiredTest` per finished flow in the saved build Story, in declaration order (`story`, `flow_key`, `scenario`, `hook`, and `example_ids`, the flow's example IDs, when it declares any); empty when none. Later agreement edits do not replace this list. It names requirements, not a mapping from findings to tests or proof of evaluator coverage. |
@@ -3630,9 +3633,10 @@ The project server tracks each registered role's assignments, Herdr Core
 terminal status, and Chorus connection. The browser sends messages through
 Chorus and opens live terminals through the project server. An external coding
 session may attach as the Architect (`guide`) and take terminal input in its
-own client. If a managed Architect is already running, continue with that
-Architect in Project channel. Highbay refuses the editor's attempt to attach
-without a project terminal and keeps the running Architect connected.
+own client. If an Architect is already running in a project terminal, continue
+with that Architect in Project channel. Highbay refuses an editor's attempt
+to attach without a project terminal and keeps the running Architect
+connected.
 
 When the Architect restarts in a Highbay terminal, its replacement joins
 Chorus under the same handle. The conversation keeps its history, and replies

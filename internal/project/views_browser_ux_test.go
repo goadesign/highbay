@@ -444,7 +444,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			case "verify-repair-recovery":
 				require.NotNil(t, sc.ValidateAction)
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")
-				require.Len(t, sc.DesignTabs, 7, "the real merge journey also reopens the saved result and Models")
+				require.Len(t, sc.DesignTabs, 8, "the merge journey reopens the result, its evidence, and Models")
 				uxMilestone(t, sc, "merged-new-brief")
 				ended := uxMilestone(t, sc, "builder-ended")
 				_, hasNeedsYouEnded := ended.Metrics.Anchors["needs_you"]

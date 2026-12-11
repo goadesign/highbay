@@ -513,6 +513,39 @@ func TestAttachGuide(t *testing.T) {
 		}
 	})
 
+	t.Run("refuses a detached editor while a user terminal runs the guide", func(t *testing.T) {
+		server, fakes := teamServer(t)
+		record, _ := server.currentTeam()
+		address := "t7"
+		fakes.core.add(hc.Terminal{
+			Address: address, State: hc.StateLive, Cwd: record.Directory,
+			Foreground: &hc.Foreground{Argv: []string{"/bin/codex"}},
+		})
+		ctx := teamContext(server.state)
+		result, err := server.AttachGuide(ctx, &genproject.AttachGuidePayload{HcTerminalID: &address})
+		require.NoError(t, err)
+		require.True(t, result.HasTerminal)
+		before, present := fakes.core.record(address)
+		require.True(t, present)
+		require.NotContains(t, before.Labels, labelManaged)
+		credential, err := server.state.AgentCredential(result.Handle)
+		require.NoError(t, err)
+
+		detached, err := server.AttachGuide(ctx, &genproject.AttachGuidePayload{Client: new("cursor")})
+		require.Error(t, err)
+		assert.Equal(t, "architect_active", errorName(err))
+		assert.Nil(t, detached)
+		after, present := fakes.core.record(address)
+		require.True(t, present)
+		assert.Equal(t, before, after)
+		assert.Empty(t, fakes.core.kills)
+		reopened, err := Discover(filepath.Dir(server.state.Dir), record.Directory)
+		require.NoError(t, err)
+		reopenedCredential, err := reopened.AgentCredential(result.Handle)
+		require.NoError(t, err)
+		assert.True(t, reopenedCredential == credential, "the active Architect keeps its credential")
+	})
+
 	t.Run("refusals", func(t *testing.T) {
 		server, _ := teamServer(t)
 		_, err := server.AttachGuide(userContext(server.state), &genproject.AttachGuidePayload{})

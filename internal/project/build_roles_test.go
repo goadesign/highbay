@@ -244,7 +244,7 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" ||
 				operation == "pending_answers" || operation == "worked_example" ||
 				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision" ||
-				operation == "needs_decision") {
+				operation == "needs_decision" || operation == "last_merge") {
 				continue
 			}
 			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" ||

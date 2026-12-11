@@ -1249,12 +1249,8 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	c.mu.RLock()
 	record, err := c.ownedCard(principal, p.ChangeID)
 	var builds projectBuilds
-	var active bool
 	if err == nil {
 		builds, err = c.cards.loadProjectBuilds()
-	}
-	if err == nil && builds.Current != nil {
-		active, err = c.activeBuildFound(*builds.Current, true)
 	}
 	c.mu.RUnlock()
 	if err != nil {
@@ -1264,10 +1260,7 @@ func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePay
 	if err != nil {
 		return nil, err
 	}
-	result.LastMerge, err = c.changeMerge(ctx, record, builds, active)
-	if err != nil {
-		return nil, err
-	}
+	result.LastMerge = builds.mergedAgreements()[p.ChangeID].change(record)
 	result.LandedApproval = record.landedApproval(result.LastMerge)
 	if principal.Kind == CallerUser {
 		result.DesignUpdates = record.designUpdateView()

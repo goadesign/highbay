@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
@@ -143,7 +144,7 @@ func (c *ControlPlane) projectStatusCard() (storedChangeCard, *buildFile, bool, 
 		}
 	}
 	if latest.card != nil && latest.proposed == nil {
-		landing := state.mergedAgreements(nil)[latest.card.ChangeID].change(latest)
+		landing := state.mergedAgreements()[latest.card.ChangeID].change(latest)
 		if landing != nil && landing.RequestRevision == latest.agreedRevision() {
 			return latest, nil, true, workCtx, nil
 		}
@@ -213,13 +214,30 @@ func (c *ControlPlane) projectChangeStage(
 	}
 
 	if len(passed) > 0 {
-		merged, err := c.projectBuildMerge(ctx, passed)
+		merged, err := c.projectBuildMerged(ctx, passed)
 		if err != nil {
 			return "", "", err
 		}
-		if merged != nil {
+		if merged {
 			return "merged", "", nil
 		}
 	}
 	return stage, attention, nil
+}
+
+// projectBuildMerged checks the current branch against eligible passes.
+// One read deadline bounds the branch and commit checks.
+func (c *ControlPlane) projectBuildMerged(ctx context.Context, passed []verifyrun.Run) (bool, error) {
+	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
+	defer cancel()
+	repo, _, err := resolveStarterRepo(work, c.currentWorkspaceDir())
+	if err != nil {
+		return false, err
+	}
+	head, err := runGitRead(work, repo, "rev-parse", "--verify", "HEAD^{commit}")
+	if err != nil {
+		return false, err
+	}
+	merged, err := buildRunTaken(work, repo, strings.TrimSpace(string(head)), passed)
+	return merged != nil, err
 }

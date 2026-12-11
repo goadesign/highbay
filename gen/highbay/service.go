@@ -112,11 +112,12 @@ type Service interface {
 	// The agreement stays available for the owner to add to a build.
 	ConfirmIntent(context.Context, *ConfirmIntentPayload) (res *ChangeCard, err error)
 	// Return the owner's current Change Card, including its request_revision and
-	// any waiting proposal. The last_merge and landed_approval fields describe the
-	// exact past result that landed and, when recorded, the owner's approval of
-	// that result. They can name an earlier revision. The approval and
-	// unverified_approval fields describe the current revision's promotion
-	// approval against today's test and artifact inputs. Reading changes nothing.
+	// any waiting proposal. last_merge gives the latest landing Highbay recorded
+	// and can name an earlier revision. landed_approval gives the owner's saved
+	// approval of that exact result. get_build reports the open build's own
+	// result. The approval and unverified_approval fields describe the current
+	// revision's promotion approval against today's test and artifact inputs.
+	// Reading changes nothing.
 	GetChange(context.Context, *GetChangePayload) (res *ChangeCard, err error)
 	// Decline the revision the guide proposed beside a confirmed Checkpoint 1
 	// Change Card. The proposal is removed and the confirmed revision in force
@@ -473,11 +474,11 @@ type Service interface {
 	GetWorkspace(context.Context) (res *WorkspaceOverview, err error)
 	// List the owner's saved Change Cards for this project, most recently saved
 	// first. Each card describes the revision in force, any waiting proposal, the
-	// latest verification run, the last landed result, and when the card was last
-	// saved. The list also includes submitted briefs without a first proposal,
-	// whether the Architect has opened them, and whether this server can record
-	// approvals. An unreadable card fails the list. Agents use it to find a
-	// change_id.
+	// latest verification run, the latest landing Highbay recorded, and when the
+	// card was last saved. An open build's result is available from get_build. The
+	// list also includes submitted briefs without a first proposal, whether the
+	// Architect has opened them, and whether this server can record approvals. An
+	// unreadable card fails the list. Agents use it to find a change_id.
 	ListChanges(context.Context) (res *ChangeList, err error)
 	// Return the current workspace version when it differs from since, or after a
 	// bounded wait when it is unchanged. The version covers saved briefs and
@@ -596,9 +597,10 @@ type Service interface {
 	DropBuild(context.Context, *DropBuildPayload) (res *ChangeBuild, err error)
 	// Return the usable open build of the owner's change, with its exact revision,
 	// assignments and whether its result is building, passed, merged or dropped.
-	// If there is no open build for this change and its current agreed revision
-	// landed, return merged with the exact revision, target, passed run, and
-	// branch and commit when Highbay recorded them. Otherwise return not_started.
+	// This can report a merge observed in Git before Highbay records it. When no
+	// usable open build serves the change, return merged if Highbay recorded a
+	// landing for the current agreed revision, with its revision, target, passed
+	// run, and branch and commit when available. Otherwise return not_started.
 	// Reading changes nothing. Live build status may read the project repository.
 	GetBuild(context.Context, *GetBuildPayload) (res *ChangeBuild, err error)
 	// Return the text of Highbay's findings on the tests of a change's build,
@@ -1757,9 +1759,9 @@ type ChangeBuild struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop bool
-	// started carries the usable open build. merged names the landed result for
-	// the current agreed revision after the build closes or when another change
-	// anchored that build. not_started means neither applies.
+	// started carries the usable open build, including a merge already observed in
+	// Git. merged names the recorded landing for the current agreed revision.
+	// not_started means neither applies.
 	Build ChangeBuildState
 }
 
@@ -1824,8 +1826,9 @@ type ChangeCard struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *UnverifiedApproval
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *MergedChange
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -1945,8 +1948,9 @@ type ChangeSummary struct {
 	// The Change Card's most recently accepted verification run; absent when none
 	// was started.
 	LatestVerification *VerificationRunSummary
-	// The most recent landed result for this change, if one exists. Its
-	// request_revision may precede the current request_revision.
+	// The latest landing Highbay recorded for this change, if one exists. It may
+	// name an earlier request_revision. get_build reports the open build's own
+	// result.
 	LastMerge *MergedChange
 	// request_revision of the revision the guide proposed beside this confirmed
 	// change, while it waits for the user to adopt or decline it; absent
@@ -9184,9 +9188,9 @@ type jsonChangeBuildTransport struct {
 	// revision or saved record of its draft. add_to_build rechecks concurrent
 	// changes.
 	DraftedBeforeDrop *bool `json:"drafted_before_drop"`
-	// started carries the usable open build. merged names the landed result for
-	// the current agreed revision after the build closes or when another change
-	// anchored that build. not_started means neither applies.
+	// started carries the usable open build, including a merge already observed in
+	// Git. merged names the recorded landing for the current agreed revision.
+	// not_started means neither applies.
 	Build *jsonChangeBuildStateTransport `json:"build"`
 }
 
@@ -9292,8 +9296,9 @@ type jsonChangeCardTransport struct {
 	// or unverified_approval is set. It is never saved to disk or hashed into
 	// request_revision.
 	UnverifiedApproval *jsonUnverifiedApprovalTransport `json:"unverified_approval,omitempty"`
-	// The most recent landed result for this change, returned by get_change when
-	// available. Its request_revision can be older than the one in force.
+	// The latest landing Highbay recorded for this change, returned by get_change
+	// when available. It may name an earlier request_revision. get_build reports
+	// the open build's own result.
 	LastMerge *jsonMergedChangeTransport `json:"last_merge,omitempty"`
 	// The owner's recorded approval of the exact target and run in last_merge,
 	// returned by get_change when the change has that approval saved. This
@@ -9626,8 +9631,9 @@ type jsonChangeSummaryTransport struct {
 	// The Change Card's most recently accepted verification run; absent when none
 	// was started.
 	LatestVerification *jsonVerificationRunSummaryTransport `json:"latest_verification,omitempty"`
-	// The most recent landed result for this change, if one exists. Its
-	// request_revision may precede the current request_revision.
+	// The latest landing Highbay recorded for this change, if one exists. It may
+	// name an earlier request_revision. get_build reports the open build's own
+	// result.
 	LastMerge *jsonMergedChangeTransport `json:"last_merge,omitempty"`
 	// request_revision of the revision the guide proposed beside this confirmed
 	// change, while it waits for the user to adopt or decline it; absent
@@ -86938,7 +86944,7 @@ func validateChangeBuildJSONValue(path string, value any, description string) er
 		case "build":
 			if err := validateChangeBuildJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "started carries the usable open build. merged names the landed result for the current agreed revision after the build closes or when another change anchored that build. not_started means neither applies.",
+				typed[key], "started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.",
 			); err != nil {
 				return err
 			}
@@ -88326,7 +88332,7 @@ func validateChangeCardJSONValue(path string, value any, description string) err
 		case "last_merge":
 			if err := validateChangeBuildJSONValue22(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The most recent landed result for this change, returned by get_change when available. Its request_revision can be older than the one in force.",
+				typed[key], "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
 				return err
 			}
@@ -91005,7 +91011,7 @@ func validateChangeListJSONValue3(path string, value any, description string) er
 		case "last_merge":
 			if err := validateChangeBuildJSONValue22(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The most recent landed result for this change, if one exists. Its request_revision may precede the current request_revision.",
+				typed[key], "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.",
 			); err != nil {
 				return err
 			}

@@ -37,8 +37,8 @@ type Service interface {
 	EnsureTeam(context.Context) (res *ProjectTeam, err error)
 	// Attach the invoking coding agent session as this project's Architect.
 	// Highbay labels a verified terminal in the project folder for supervision. A
-	// session without such a terminal can attach only when the project has no
-	// running managed Architect.
+	// session outside such a terminal can attach only when no project terminal
+	// runs the Architect.
 	AttachGuide(context.Context, *AttachGuidePayload) (res *AttachGuideResult, err error)
 	// Read existing project, saved change stage, and observed role state. Creates
 	// nothing and starts no agent. Merge status uses the build owner's read-only
