@@ -84,7 +84,7 @@ export function WorkspaceBuildStage({
 
   const { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress;
   const attachedWorkers = targetProgress.running_attached_workers.map((worker) => buildWorkerName(worker, serviceTitles));
-  const startableBlockers = worker_blockers.filter(({ blocker }) => blocker.kind === "unavailable");
+  const startableBlockers = worker_blockers.filter(({ blocker }) => blocker.kind !== "needs_attention");
   const unavailableNames = new Intl.ListFormat("en").format(
     startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles)),
   );

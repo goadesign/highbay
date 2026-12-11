@@ -445,7 +445,7 @@ export function BuildDetailPane({
       <p className="build-detail-note">
         {paused
           ? "Build is paused. Resume when you're ready for Builders to repair the failure above."
-          : "Highbay sends these failures to the Builders for repair. Any action you need to take appears in Needs you."}
+          : "Highbay sends these failures to the Builders for repair."}
       </p>
     ) : null}
     {phase === "repairing" ? (

@@ -10859,7 +10859,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       },
     },
   };
-  const buildStagePermissionHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+  const buildStageProps = {
     workspace: {
       target_branch: "main",
       has_current_design: true,
@@ -10898,9 +10898,45 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     onNavigate: () => {},
     onRefresh: () => {},
     onUpdateBuild: () => {},
-  }));
+  };
+  const buildStagePermissionHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, buildStageProps));
   assert.equal(buildStagePermissionHtml.includes("Open terminal"), false,
     "WorkspaceBuildStage leaves a finished worker's terminal request with Activity and Needs you");
+
+  const stoppedWorkerBuild = {
+    ...openBuildReady,
+    target_progress: {
+      ...openBuildReady.target_progress,
+      phase: "verification_failed",
+      worker_blockers: [{
+        worker: { role: "builder", handle: "builder-catalog", service_key: "catalog" },
+        blocker: { kind: "ended_managed" },
+      }],
+      verification: {
+        latest_attempt: {
+          ...openBuildReady.target_progress.verification.latest_attempt,
+          state: "failed",
+          failure_reasons: [{ reason: "The catalog check failed." }],
+        },
+      },
+    },
+  };
+  const stoppedWorkerHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+    ...buildStageProps,
+    workspace: {
+      ...buildStageProps.workspace,
+      open_build: stoppedWorkerBuild,
+      waiting: [],
+      team: {
+        ...buildStageProps.workspace.team,
+        roles: [{ ...finishedCatalogBuilder, state: "ended", attention: "none", assignment: "nothing_owed",
+          has_terminal: false, availability: "stopped" }],
+      },
+    },
+    heading: "Verification failed",
+  }));
+  assert.match(stoppedWorkerHtml, /The catalog check failed\.[\s\S]*Start the agents/,
+    "a stopped Builder exposes target-wide recovery below the failed attempt");
 
   // 8. arch_check.mjs rejects hiding global .workspace-run in @media and rejects raw .state === "needs_you", raw role.attention, and runtime `as` casts.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "highbay-arch-guard-"));
