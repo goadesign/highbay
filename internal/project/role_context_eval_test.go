@@ -12,14 +12,14 @@ import (
 
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
 	"github.com/goadesign/highbay/internal/goldenpath"
+	openaisdk "github.com/openai/openai-go/v3"
+	openaioption "github.com/openai/openai-go/v3/option"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/eval"
 	"goa.design/goa-ai/eval/judge"
-	"goa.design/goa-ai/features/model/gateway"
+	"goa.design/goa-ai/features/model/openai"
 	"goa.design/goa-ai/runtime/agent/model"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 // roleQuestionCase supplies the tool results relevant to one decision or review.
@@ -30,17 +30,22 @@ type roleQuestionCase struct {
 	claims []eval.Claim
 }
 
+// roleQuestionModel pins the snapshot used for role responses and their semantic judge.
+const roleQuestionModel = "gpt-5.4-2026-03-05"
+
 // TestRoleContextQuestionJudgment evaluates the actual launch instructions
-// and Golden Path with a model gateway that supports semantic judging.
+// and Golden Path against synthetic briefs using OpenAI for semantic judging.
 func TestRoleContextQuestionJudgment(t *testing.T) {
-	address := os.Getenv("HIGHBAY_ROLE_EVAL_GATEWAY")
-	if address == "" {
-		t.Skip("set HIGHBAY_ROLE_EVAL_GATEWAY to a model-backed Goa-AI gateway")
+	apiKey := os.Getenv("OPENAI_API_KEY")
+	if apiKey == "" {
+		t.Skip("set OPENAI_API_KEY to run the live role evaluation")
 	}
-	conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
-	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, conn.Close()) })
-	client, err := gateway.NewGRPCClient(conn)
+	sdk := openaisdk.NewClient(openaioption.WithAPIKey(apiKey))
+	client, err := openai.New(openai.Options{
+		Client:       &sdk.Responses,
+		DefaultModel: roleQuestionModel,
+		HighModel:    roleQuestionModel,
+	})
 	require.NoError(t, err)
 	semanticJudge, err := judge.New(client, 4096)
 	require.NoError(t, err)
@@ -54,9 +59,13 @@ func TestRoleContextQuestionJudgment(t *testing.T) {
 		t.Run(scenario.ID, func(t *testing.T) {
 			assert.Empty(t, scenario.Error)
 			for _, judgment := range scenario.Judgments {
+				t.Logf("%s: %s (%s)", judgment.ClaimID, judgment.Label, judgment.Rationale)
 				assert.Equal(t, eval.Entailed, judgment.Label, "%s: %s", judgment.ClaimID, judgment.Rationale)
 			}
 			assert.True(t, scenario.Passed)
+			if t.Failed() && scenario.Result != nil {
+				t.Logf("Role response:\n%s", scenario.Result.Output)
+			}
 		})
 	}
 	assert.True(t, report.Passed, "%s", report.Error)
