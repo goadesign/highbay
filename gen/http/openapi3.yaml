@@ -3019,6 +3019,183 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/WorkspaceOverview'
                             example:
+                                activity:
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -3463,7 +3640,6 @@ paths:
                                           text: Occaecati ut quia laborum.
                                     roles:
                                         - active_change_id: Doloribus numquam aliquam.
-                                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                                           activity: Error placeat amet atque et.
                                           activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
@@ -3479,7 +3655,6 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
-                                          launch_brief_id: v
                                           launched:
                                             client: opencode
                                             model: "9"
@@ -3508,7 +3683,6 @@ paths:
                                           state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                         - active_change_id: Doloribus numquam aliquam.
-                                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                                           activity: Error placeat amet atque et.
                                           activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
@@ -3524,7 +3698,6 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
-                                          launch_brief_id: v
                                           launched:
                                             client: opencode
                                             model: "9"
@@ -3890,6 +4063,95 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/WorkspaceOverview'
                             example:
+                                activity:
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -4298,7 +4560,6 @@ paths:
                                           text: Occaecati ut quia laborum.
                                     roles:
                                         - active_change_id: Doloribus numquam aliquam.
-                                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                                           activity: Error placeat amet atque et.
                                           activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
@@ -4314,7 +4575,6 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
-                                          launch_brief_id: v
                                           launched:
                                             client: opencode
                                             model: "9"
@@ -4343,7 +4603,6 @@ paths:
                                           state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                         - active_change_id: Doloribus numquam aliquam.
-                                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                                           activity: Error placeat amet atque et.
                                           activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
@@ -4359,7 +4618,6 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
-                                          launch_brief_id: v
                                           launched:
                                             client: opencode
                                             model: "9"
@@ -15011,6 +15269,139 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/WorkspaceOverview'
                             example:
+                                activity:
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -15404,7 +15795,6 @@ paths:
                                           text: Occaecati ut quia laborum.
                                     roles:
                                         - active_change_id: Doloribus numquam aliquam.
-                                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                                           activity: Error placeat amet atque et.
                                           activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
@@ -15420,7 +15810,6 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
-                                          launch_brief_id: v
                                           launched:
                                             client: opencode
                                             model: "9"
@@ -15449,7 +15838,6 @@ paths:
                                           state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                         - active_change_id: Doloribus numquam aliquam.
-                                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                                           activity: Error placeat amet atque et.
                                           activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
@@ -15465,7 +15853,6 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
-                                          launch_brief_id: v
                                           launched:
                                             client: opencode
                                             model: "9"
@@ -42576,7 +42963,6 @@ paths:
                                       text: Occaecati ut quia laborum.
                                 roles:
                                     - active_change_id: Doloribus numquam aliquam.
-                                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                                       activity: Error placeat amet atque et.
                                       activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
@@ -42592,7 +42978,6 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
-                                      launch_brief_id: v
                                       launched:
                                         client: opencode
                                         model: "9"
@@ -42621,7 +43006,6 @@ paths:
                                       state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                     - active_change_id: Doloribus numquam aliquam.
-                                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                                       activity: Error placeat amet atque et.
                                       activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
@@ -42637,7 +43021,6 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
-                                      launch_brief_id: v
                                       launched:
                                         client: opencode
                                         model: "9"
@@ -42666,7 +43049,6 @@ paths:
                                       state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                     - active_change_id: Doloribus numquam aliquam.
-                                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                                       activity: Error placeat amet atque et.
                                       activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
@@ -42682,7 +43064,6 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
-                                      launch_brief_id: v
                                       launched:
                                         client: opencode
                                         model: "9"
@@ -42711,7 +43092,6 @@ paths:
                                       state_since: "1997-11-01T16:28:56Z"
                                       terminal_managed: false
                                     - active_change_id: Doloribus numquam aliquam.
-                                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                                       activity: Error placeat amet atque et.
                                       activity_since: "2001-05-16T00:18:51Z"
                                       assignment: nothing_owed
@@ -42727,7 +43107,6 @@ paths:
                                         yolo: true
                                       handle: Libero at velit sunt quae.
                                       has_terminal: false
-                                      launch_brief_id: v
                                       launched:
                                         client: opencode
                                         model: "9"
@@ -46846,6 +47225,95 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/WorkspaceOverview'
                             example:
+                                activity:
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: auth
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
                                 adoption:
                                     baseline:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -47222,7 +47690,6 @@ paths:
                                           text: Occaecati ut quia laborum.
                                     roles:
                                         - active_change_id: Doloribus numquam aliquam.
-                                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                                           activity: Error placeat amet atque et.
                                           activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
@@ -47238,7 +47705,6 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
-                                          launch_brief_id: v
                                           launched:
                                             client: opencode
                                             model: "9"
@@ -47267,7 +47733,6 @@ paths:
                                           state_since: "1997-11-01T16:28:56Z"
                                           terminal_managed: false
                                         - active_change_id: Doloribus numquam aliquam.
-                                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                                           activity: Error placeat amet atque et.
                                           activity_since: "2001-05-16T00:18:51Z"
                                           assignment: nothing_owed
@@ -47283,7 +47748,6 @@ paths:
                                             yolo: true
                                           handle: Libero at velit sunt quae.
                                           has_terminal: false
-                                          launch_brief_id: v
                                           launched:
                                             client: opencode
                                             model: "9"
@@ -64480,6 +64944,10 @@ components:
             required:
                 - title
                 - status
+        ProjectActivitySubject:
+            type: object
+            description: Project-wide work that has no change, build target, or verification run.
+            example: {}
         ProjectIdentity:
             type: object
             properties:
@@ -87911,11 +88379,6 @@ components:
                     type: string
                     description: Saved change the role is currently working on, when Highbay knows it.
                     example: Doloribus numquam aliquam.
-                active_target_id:
-                    type: string
-                    description: Exact build target currently assigned to the observed Builder or Tester. Absent when no active assignment can be established.
-                    example: 592dfbd056af2253afdd30b581624d0a
-                    pattern: ^[0-9a-f]{32}$
                 activity:
                     type: string
                     description: Latest observed work step for an active role, when Highbay knows it.
@@ -87980,11 +88443,6 @@ components:
                     type: boolean
                     description: True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.
                     example: false
-                launch_brief_id:
-                    type: string
-                    description: Saved request named in the observed managed Architect's first task. Use the saved request's read state to tell whether that work has started.
-                    example: v
-                    minLength: 1
                 launched:
                     $ref: '#/components/schemas/ManagedAgentLaunch'
                 observed_activity:
@@ -88037,7 +88495,6 @@ components:
             description: Current availability, terminal, activity, and assignment of one registered project role.
             example:
                 active_change_id: Doloribus numquam aliquam.
-                active_target_id: 592dfbd056af2253afdd30b581624d0a
                 activity: Error placeat amet atque et.
                 activity_since: "2001-05-16T00:18:51Z"
                 assignment: nothing_owed
@@ -88053,7 +88510,6 @@ components:
                     yolo: true
                 handle: Libero at velit sunt quae.
                 has_terminal: false
-                launch_brief_id: v
                 launched:
                     client: opencode
                     model: "9"
@@ -88213,7 +88669,6 @@ components:
                     description: Registered roles in Architect, Skeptic, Builder, Tester, and Test repair order; empty before registration.
                     example:
                         - active_change_id: Doloribus numquam aliquam.
-                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                           activity: Error placeat amet atque et.
                           activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
@@ -88229,7 +88684,6 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
-                          launch_brief_id: v
                           launched:
                             client: opencode
                             model: "9"
@@ -88258,7 +88712,6 @@ components:
                           state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
-                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                           activity: Error placeat amet atque et.
                           activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
@@ -88274,7 +88727,6 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
-                          launch_brief_id: v
                           launched:
                             client: opencode
                             model: "9"
@@ -88303,7 +88755,6 @@ components:
                           state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
-                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                           activity: Error placeat amet atque et.
                           activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
@@ -88319,7 +88770,6 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
-                          launch_brief_id: v
                           launched:
                             client: opencode
                             model: "9"
@@ -88348,7 +88798,6 @@ components:
                           state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
-                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                           activity: Error placeat amet atque et.
                           activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
@@ -88364,7 +88813,6 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
-                          launch_brief_id: v
                           launched:
                             client: opencode
                             model: "9"
@@ -88498,7 +88946,6 @@ components:
                       text: Occaecati ut quia laborum.
                 roles:
                     - active_change_id: Doloribus numquam aliquam.
-                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -88514,7 +88961,6 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
-                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"
@@ -88543,7 +88989,6 @@ components:
                       state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
-                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -88559,7 +89004,6 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
-                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"
@@ -88588,7 +89032,6 @@ components:
                       state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
-                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -88604,7 +89047,6 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
-                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"
@@ -88633,7 +89075,6 @@ components:
                       state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
-                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -88649,7 +89090,6 @@ components:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
-                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"
@@ -94935,6 +95375,26 @@ components:
             required:
                 - name
                 - cause
+        VerificationActivitySubject:
+            type: object
+            properties:
+                change_id:
+                    type: string
+                    description: Change Card that owns the run.
+                    example: gt1
+                    minLength: 1
+                run_id:
+                    type: string
+                    description: Exact running or completed verification run.
+                    example: "5"
+                    minLength: 1
+            description: A verification run that can be opened on its owning Change Card.
+            example:
+                change_id: gt1
+                run_id: "5"
+            required:
+                - change_id
+                - run_id
         VerificationAttempt:
             type: object
             properties:
@@ -100875,6 +101335,241 @@ components:
             required:
                 - request_revision
                 - candidate_commit
+        WorkspaceActivity:
+            type: object
+            properties:
+                subject:
+                    type: object
+                    description: The work's project, change, build target, or verification run.
+                    example:
+                        type: verification
+                        value:
+                            change_id: gt1
+                            run_id: "5"
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - project
+                            value:
+                                $ref: '#/components/schemas/ProjectActivitySubject'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - change
+                            value:
+                                type: string
+                                description: Exact change being worked on.
+                                example: od
+                                minLength: 1
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - build
+                            value:
+                                type: string
+                                description: Identity Highbay assigns when it accepts a target. The identity stays fixed while work starts, carries forward, or finishes for that target.
+                                example: 592dfbd056af2253afdd30b581624d0a
+                                pattern: ^[0-9a-f]{32}$
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - verification
+                            value:
+                                $ref: '#/components/schemas/VerificationActivitySubject'
+                          required:
+                            - type
+                            - value
+                work:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WorkspaceActivityWork'
+                    description: The selected work first, followed by the other active roles or operations for this subject.
+                    example:
+                        - actor:
+                            type: agent
+                            value:
+                                handle: v1
+                                headline: Accusantium explicabo adipisci.
+                                state: auth
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                        - actor:
+                            type: agent
+                            value:
+                                handle: v1
+                                headline: Accusantium explicabo adipisci.
+                                state: auth
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                    minItems: 1
+            description: Current observed activity for one subject, with the selected work first and any other work on that subject following.
+            example:
+                subject:
+                    type: verification
+                    value:
+                        change_id: gt1
+                        run_id: "5"
+                work:
+                    - actor:
+                        type: agent
+                        value:
+                            handle: v1
+                            headline: Accusantium explicabo adipisci.
+                            state: auth
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                    - actor:
+                        type: agent
+                        value:
+                            handle: v1
+                            headline: Accusantium explicabo adipisci.
+                            state: auth
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+            required:
+                - subject
+                - work
+        WorkspaceActivityWork:
+            type: object
+            properties:
+                actor:
+                    type: object
+                    description: Agent work or an operation performed by Highbay.
+                    example:
+                        type: agent
+                        value:
+                            handle: v1
+                            headline: Accusantium explicabo adipisci.
+                            state: auth
+                            steps:
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                                - detail: "12"
+                                  status: pending
+                                  title: m8
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - agent
+                            value:
+                                $ref: '#/components/schemas/WorkspaceAgentActivity'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - highbay
+                            value:
+                                type: string
+                                description: An observed Highbay operation, including a passing verification result that does not require action.
+                                example: build_setup
+                                enum:
+                                    - initializing
+                                    - baseline
+                                    - build_setup
+                                    - verification_running
+                                    - verification_passed
+                          required:
+                            - type
+                            - value
+            description: Observed work performed by a registered agent or by Highbay.
+            example:
+                actor:
+                    type: agent
+                    value:
+                        handle: v1
+                        headline: Accusantium explicabo adipisci.
+                        state: auth
+                        steps:
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+                            - detail: "12"
+                              status: pending
+                              title: m8
+            required:
+                - actor
         WorkspaceAdoption:
             type: object
             properties:
@@ -100927,6 +101622,75 @@ components:
             required:
                 - repository
                 - next
+        WorkspaceAgentActivity:
+            type: object
+            properties:
+                handle:
+                    type: string
+                    description: The role's handle in the same workspace's team snapshot.
+                    example: v1
+                    minLength: 1
+                headline:
+                    type: string
+                    description: The latest reported or observed work description when one exists.
+                    example: Accusantium explicabo adipisci.
+                state:
+                    type: string
+                    description: Observed work, startup, or input state for this role.
+                    example: auth
+                    enum:
+                        - starting
+                        - waiting_to_open
+                        - reading
+                        - working
+                        - stopped
+                        - stopped_before_open
+                        - auth
+                        - permission
+                        - question
+                        - silent
+                        - error
+                        - input
+                steps:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ProgressStep'
+                    description: Ordered steps the role reported for this work. Empty until the role reports a checklist.
+                    example:
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+                        - detail: "12"
+                          status: pending
+                          title: m8
+            description: A registered agent's observed work for the selected subject and reported checklist.
+            example:
+                handle: v1
+                headline: Accusantium explicabo adipisci.
+                state: auth
+                steps:
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+            required:
+                - handle
+                - state
+                - steps
         WorkspaceAgentRequest:
             type: object
             properties:
@@ -101425,6 +102189,100 @@ components:
         WorkspaceOverview:
             type: object
             properties:
+                activity:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/WorkspaceActivity'
+                    description: Current observed work grouped by subject, newest subject first. Empty when no work is observed.
+                    example:
+                        - subject:
+                            type: verification
+                            value:
+                                change_id: gt1
+                                run_id: "5"
+                          work:
+                            - actor:
+                                type: agent
+                                value:
+                                    handle: v1
+                                    headline: Accusantium explicabo adipisci.
+                                    state: auth
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                            - actor:
+                                type: agent
+                                value:
+                                    handle: v1
+                                    headline: Accusantium explicabo adipisci.
+                                    state: auth
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                        - subject:
+                            type: verification
+                            value:
+                                change_id: gt1
+                                run_id: "5"
+                          work:
+                            - actor:
+                                type: agent
+                                value:
+                                    handle: v1
+                                    headline: Accusantium explicabo adipisci.
+                                    state: auth
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                            - actor:
+                                type: agent
+                                value:
+                                    handle: v1
+                                    headline: Accusantium explicabo adipisci.
+                                    state: auth
+                                    steps:
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
+                                        - detail: "12"
+                                          status: pending
+                                          title: m8
                 adoption:
                     $ref: '#/components/schemas/WorkspaceAdoption'
                 agreement_summaries:
@@ -101870,6 +102728,95 @@ components:
                           request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
             description: The project owner's readable changes, team, open build, and requests for attention at one read.
             example:
+                activity:
+                    - subject:
+                        type: verification
+                        value:
+                            change_id: gt1
+                            run_id: "5"
+                      work:
+                        - actor:
+                            type: agent
+                            value:
+                                handle: v1
+                                headline: Accusantium explicabo adipisci.
+                                state: auth
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                        - actor:
+                            type: agent
+                            value:
+                                handle: v1
+                                headline: Accusantium explicabo adipisci.
+                                state: auth
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                    - subject:
+                        type: verification
+                        value:
+                            change_id: gt1
+                            run_id: "5"
+                      work:
+                        - actor:
+                            type: agent
+                            value:
+                                handle: v1
+                                headline: Accusantium explicabo adipisci.
+                                state: auth
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                        - actor:
+                            type: agent
+                            value:
+                                handle: v1
+                                headline: Accusantium explicabo adipisci.
+                                state: auth
+                                steps:
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
+                                    - detail: "12"
+                                      status: pending
+                                      title: m8
                 adoption:
                     baseline:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -102246,7 +103193,6 @@ components:
                           text: Occaecati ut quia laborum.
                     roles:
                         - active_change_id: Doloribus numquam aliquam.
-                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                           activity: Error placeat amet atque et.
                           activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
@@ -102262,7 +103208,6 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
-                          launch_brief_id: v
                           launched:
                             client: opencode
                             model: "9"
@@ -102291,7 +103236,6 @@ components:
                           state_since: "1997-11-01T16:28:56Z"
                           terminal_managed: false
                         - active_change_id: Doloribus numquam aliquam.
-                          active_target_id: 592dfbd056af2253afdd30b581624d0a
                           activity: Error placeat amet atque et.
                           activity_since: "2001-05-16T00:18:51Z"
                           assignment: nothing_owed
@@ -102307,7 +103251,6 @@ components:
                             yolo: true
                           handle: Libero at velit sunt quae.
                           has_terminal: false
-                          launch_brief_id: v
                           launched:
                             client: opencode
                             model: "9"
@@ -102660,6 +103603,7 @@ components:
             required:
                 - version
                 - team
+                - activity
                 - designing
                 - ready_proposals
                 - ready_agreements

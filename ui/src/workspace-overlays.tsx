@@ -523,11 +523,8 @@ export function WorkspaceOverlays({
       <WorkspaceActivity
         address={address}
         workspace={workspace}
-        roleAttention={roleAttention}
         delivery={backgroundDelivery}
         changes={changes}
-        changeWithPendingUpdate={address.kind === "change" && card?.change_id === address.id &&
-          (changeUpdates?.pending_count ?? 0) > 0 ? card.change_id : undefined}
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
         agents={agents}

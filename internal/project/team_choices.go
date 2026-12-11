@@ -33,7 +33,7 @@ type (
 	// a later wake can match against the terminal.
 	roleTask struct {
 		instruction string
-		key         string
+		key         launchTaskKey
 	}
 )
 

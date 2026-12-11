@@ -19,7 +19,7 @@ import {
 import {
   Alert, Badge, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
-  renderMessageMarkdown, useCalmNow,
+  renderMessageMarkdown,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -440,6 +440,7 @@ export function BuildView({
           {notice === undefined ? null : <Alert variant="warning" role="alert"><p>{notice}</p></Alert>}
           {controls?.resume === undefined ? null : (
             <div className="build-resume">
+              <p>Paused until you resume the build.</p>
               {controls.attachedWorkers.length === 0 ? null : (
                 <p>Still open in your terminals: {new Intl.ListFormat("en").format(controls.attachedWorkers)}</p>
               )}
@@ -673,4 +674,18 @@ export function SetAsideDialog({ selection, busy, onClose }: {
     </>}
   </ModalDialog>;
   return typeof document === "undefined" ? dialog : createPortal(dialog, document.body);
+}
+
+// useCalmNow refreshes verification attempt ages while the page is visible.
+function useCalmNow(active: boolean): number {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!active || typeof window === "undefined") return;
+    setNowMs(Date.now());
+    const timer = window.setInterval(() => {
+      if (typeof document === "undefined" || !document.hidden) setNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, [active]);
+  return nowMs;
 }

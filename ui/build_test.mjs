@@ -242,7 +242,7 @@ test("dismissed notices are an array of enum values in types and results", () =>
 
   const { decode } = generatedConsumer(openApi).ROUTES.get_workspace;
   const overview = {
-    version: "version", designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
+    version: "version", activity: [], designing: [], merged: [], has_current_design: false, waiting: [], unreadable: [], ready_proposals: [],
     ready_agreements: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [], agreement_summaries: [],
     checkable_merges: [],
   };
@@ -3908,12 +3908,14 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const stopped = renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     workspace: {
       designing: [], merged: [], waiting: [],
+      activity: [{
+        subject: { type: "change", value: "chg-updating" },
+        work: [{ actor: { type: "agent", value: { handle: stoppedArchitect.handle, state: "stopped", steps: [] } } }],
+      }],
       team: { roles: [stoppedArchitect], recent_messages: [], channel: "#team" },
     },
     address: { kind: "change", id: "chg-updating" },
-    roleAttention: new Map(),
     changes: [{ change_id: "chg-updating", summary: "Update receipts" }],
-    changeWithPendingUpdate: "chg-updating",
     serviceTitles: new Map(),
     agents: { state: {} },
     disabled: false,
@@ -5819,7 +5821,6 @@ test("live agent work follows single precedence and scopes observed and reported
   assert.equal(formatRelativeTime(baseMs, baseMs + 124_000), "2 min ago");
   assert.equal(formatRelativeTime(baseMs, baseMs + 3_900_000), "1 hr ago");
 
-  const { resolveRoleLiveWork } = bundleModule("src/ui/role-live-work.ts");
   const baseRole = {
     role: "builder",
     service_key: "orders",
@@ -5847,22 +5848,6 @@ test("live agent work follows single precedence and scopes observed and reported
       ],
     },
   };
-  const fromProgress = resolveRoleLiveWork(baseRole);
-  assert.equal(fromProgress.headline, "Wiring warehouse stock checks");
-
-  const fromObserved = resolveRoleLiveWork({ ...baseRole, progress: undefined });
-  assert.equal(fromObserved.headline, "Running go");
-
-  const fromActivity = resolveRoleLiveWork({ ...baseRole, progress: undefined, observed_activity: undefined });
-  assert.equal(fromActivity.headline, "Implementing the change");
-
-  const retained = resolveRoleLiveWork({ ...baseRole, state: "waiting" });
-  assert.deepEqual(retained.steps, baseRole.progress.steps);
-  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "waiting", progress: undefined }), undefined);
-  const blocked = resolveRoleLiveWork({ ...baseRole, state: "needs_you", attention: "auth" });
-  assert.deepEqual(blocked.steps, baseRole.progress.steps,
-    "needs_you preserves the active checklist so progress never disappears during a prompt");
-  assert.equal(resolveRoleLiveWork({ ...baseRole, state: "needs_you", progress: undefined }), undefined);
   // Progress without change_id stays excluded from scoped views.
   const unscopedProgressRole = {
     ...baseRole,

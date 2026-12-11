@@ -1854,6 +1854,9 @@ type GetWorkspaceResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
+	// Current observed work grouped by subject, newest subject first. Empty when
+	// no work is observed.
+	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
@@ -2561,6 +2564,9 @@ type DeferProposalResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
+	// Current observed work grouped by subject, newest subject first. Empty when
+	// no work is observed.
+	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
@@ -2773,6 +2779,9 @@ type SetAsideChangeResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
+	// Current observed work grouped by subject, newest subject first. Empty when
+	// no work is observed.
+	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
@@ -2835,6 +2844,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
+	// Current observed work grouped by subject, newest subject first. Empty when
+	// no work is observed.
+	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
@@ -12320,12 +12332,6 @@ type TeamRoleStateResponseBody struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability string `form:"availability" json:"availability" xml:"availability"`
-	// Exact build target currently assigned to the observed Builder or Tester.
-	// Absent when no active assignment can be established.
-	ActiveTargetID *string `form:"active_target_id,omitempty" json:"active_target_id,omitempty" xml:"active_target_id,omitempty"`
-	// Saved request named in the observed managed Architect's first task. Use the
-	// saved request's read state to tell whether that work has started.
-	LaunchBriefID *string `form:"launch_brief_id,omitempty" json:"launch_brief_id,omitempty" xml:"launch_brief_id,omitempty"`
 	// Registered role.
 	Role string `form:"role" json:"role" xml:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -12591,6 +12597,51 @@ type TeamSnapshotResponseBody struct {
 	DismissedNotices []string `form:"dismissed_notices" json:"dismissed_notices" xml:"dismissed_notices"`
 	// Whether Highbay's local Chorus connection is healthy.
 	ChorusStatus string `form:"chorus_status" json:"chorus_status" xml:"chorus_status"`
+}
+
+// WorkspaceActivityResponseBody is used to define fields on response body
+// types.
+type WorkspaceActivityResponseBody struct {
+	// The work's project, change, build target, or verification run.
+	Subject WorkspaceActivitySubjectResponseBody `form:"subject" json:"subject" xml:"subject"`
+	// The selected work first, followed by the other active roles or operations
+	// for this subject.
+	Work []*WorkspaceActivityWorkResponseBody `form:"work" json:"work" xml:"work"`
+}
+
+// ProjectActivitySubjectResponseBody is used to define fields on response body
+// types.
+type ProjectActivitySubjectResponseBody struct {
+}
+
+// VerificationActivitySubjectResponseBody is used to define fields on response
+// body types.
+type VerificationActivitySubjectResponseBody struct {
+	// Change Card that owns the run.
+	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
+	// Exact running or completed verification run.
+	RunID string `form:"run_id" json:"run_id" xml:"run_id"`
+}
+
+// WorkspaceActivityWorkResponseBody is used to define fields on response body
+// types.
+type WorkspaceActivityWorkResponseBody struct {
+	// Agent work or an operation performed by Highbay.
+	Actor WorkspaceActivityActorResponseBody `form:"actor" json:"actor" xml:"actor"`
+}
+
+// WorkspaceAgentActivityResponseBody is used to define fields on response body
+// types.
+type WorkspaceAgentActivityResponseBody struct {
+	// The role's handle in the same workspace's team snapshot.
+	Handle string `form:"handle" json:"handle" xml:"handle"`
+	// Observed work, startup, or input state for this role.
+	State string `form:"state" json:"state" xml:"state"`
+	// The latest reported or observed work description when one exists.
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// Ordered steps the role reported for this work. Empty until the role reports
+	// a checklist.
+	Steps []*ProgressStepResponseBody `form:"steps" json:"steps" xml:"steps"`
 }
 
 // WorkspaceChangeResponseBody is used to define fields on response body types.
@@ -22172,6 +22223,395 @@ func (u *VerificationTestSourceResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkspaceActivityActorResponseBody holds exactly one of its branch values.
+type WorkspaceActivityActorResponseBody struct {
+	kind    WorkspaceActivityActorResponseBodyKind
+	agent   *WorkspaceAgentActivityResponseBody
+	highbay string
+}
+
+// WorkspaceActivityActorResponseBodyKind records which WorkspaceActivityActorResponseBody branch is selected.
+type WorkspaceActivityActorResponseBodyKind string
+
+const (
+	// WorkspaceActivityActorResponseBodyKindAgent identifies the agent branch.
+	WorkspaceActivityActorResponseBodyKindAgent WorkspaceActivityActorResponseBodyKind = "agent"
+	// WorkspaceActivityActorResponseBodyKindHighbay identifies the highbay branch.
+	WorkspaceActivityActorResponseBodyKindHighbay WorkspaceActivityActorResponseBodyKind = "highbay"
+)
+
+// Kind returns the selected branch.
+func (u WorkspaceActivityActorResponseBody) Kind() WorkspaceActivityActorResponseBodyKind {
+	return u.kind
+}
+
+// NewWorkspaceActivityActorResponseBodyAgent constructs WorkspaceActivityActorResponseBody with the agent branch set.
+func NewWorkspaceActivityActorResponseBodyAgent(v *WorkspaceAgentActivityResponseBody) WorkspaceActivityActorResponseBody {
+	return WorkspaceActivityActorResponseBody{
+		kind:  WorkspaceActivityActorResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u WorkspaceActivityActorResponseBody) AsAgent() (_ *WorkspaceAgentActivityResponseBody, ok bool) {
+	if u.kind != WorkspaceActivityActorResponseBodyKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *WorkspaceActivityActorResponseBody) SetAgent(v *WorkspaceAgentActivityResponseBody) {
+	*u = WorkspaceActivityActorResponseBody{
+		kind:  WorkspaceActivityActorResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// NewWorkspaceActivityActorResponseBodyHighbay constructs WorkspaceActivityActorResponseBody with the highbay branch set.
+func NewWorkspaceActivityActorResponseBodyHighbay(v string) WorkspaceActivityActorResponseBody {
+	return WorkspaceActivityActorResponseBody{
+		kind:    WorkspaceActivityActorResponseBodyKindHighbay,
+		highbay: v,
+	}
+}
+
+// AsHighbay returns the value when the highbay branch is selected.
+func (u WorkspaceActivityActorResponseBody) AsHighbay() (_ string, ok bool) {
+	if u.kind != WorkspaceActivityActorResponseBodyKindHighbay {
+		return
+	}
+	return u.highbay, true
+}
+
+// SetHighbay selects the highbay branch and stores v.
+func (u *WorkspaceActivityActorResponseBody) SetHighbay(v string) {
+	*u = WorkspaceActivityActorResponseBody{
+		kind:    WorkspaceActivityActorResponseBodyKindHighbay,
+		highbay: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkspaceActivityActorResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkspaceActivityActorResponseBodyKindAgent),
+			string(WorkspaceActivityActorResponseBodyKindHighbay),
+		})
+	case WorkspaceActivityActorResponseBodyKindAgent:
+		if u.agent == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
+		}
+		return u.agent, nil
+	case WorkspaceActivityActorResponseBodyKindHighbay:
+		return u.highbay, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkspaceActivityActorResponseBodyKindAgent),
+			string(WorkspaceActivityActorResponseBodyKindHighbay),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkspaceActivityActorResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkspaceActivityActorResponseBodyKindAgent):
+		var v *WorkspaceAgentActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(WorkspaceActivityActorResponseBodyKindHighbay):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetHighbay(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkspaceActivityActorResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkspaceActivityActorResponseBodyKindAgent),
+			string(WorkspaceActivityActorResponseBodyKindHighbay),
+		})
+	}
+	return nil
+}
+
+// WorkspaceActivitySubjectResponseBody holds exactly one of its branch values.
+type WorkspaceActivitySubjectResponseBody struct {
+	kind         WorkspaceActivitySubjectResponseBodyKind
+	project      *ProjectActivitySubjectResponseBody
+	change       string
+	build        string
+	verification *VerificationActivitySubjectResponseBody
+}
+
+// WorkspaceActivitySubjectResponseBodyKind records which WorkspaceActivitySubjectResponseBody branch is selected.
+type WorkspaceActivitySubjectResponseBodyKind string
+
+const (
+	// WorkspaceActivitySubjectResponseBodyKindProject identifies the project branch.
+	WorkspaceActivitySubjectResponseBodyKindProject WorkspaceActivitySubjectResponseBodyKind = "project"
+	// WorkspaceActivitySubjectResponseBodyKindChange identifies the change branch.
+	WorkspaceActivitySubjectResponseBodyKindChange WorkspaceActivitySubjectResponseBodyKind = "change"
+	// WorkspaceActivitySubjectResponseBodyKindBuild identifies the build branch.
+	WorkspaceActivitySubjectResponseBodyKindBuild WorkspaceActivitySubjectResponseBodyKind = "build"
+	// WorkspaceActivitySubjectResponseBodyKindVerification identifies the verification branch.
+	WorkspaceActivitySubjectResponseBodyKindVerification WorkspaceActivitySubjectResponseBodyKind = "verification"
+)
+
+// Kind returns the selected branch.
+func (u WorkspaceActivitySubjectResponseBody) Kind() WorkspaceActivitySubjectResponseBodyKind {
+	return u.kind
+}
+
+// NewWorkspaceActivitySubjectResponseBodyProject constructs WorkspaceActivitySubjectResponseBody with the project branch set.
+func NewWorkspaceActivitySubjectResponseBodyProject(v *ProjectActivitySubjectResponseBody) WorkspaceActivitySubjectResponseBody {
+	return WorkspaceActivitySubjectResponseBody{
+		kind:    WorkspaceActivitySubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) AsProject() (_ *ProjectActivitySubjectResponseBody, ok bool) {
+	if u.kind != WorkspaceActivitySubjectResponseBodyKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *WorkspaceActivitySubjectResponseBody) SetProject(v *ProjectActivitySubjectResponseBody) {
+	*u = WorkspaceActivitySubjectResponseBody{
+		kind:    WorkspaceActivitySubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// NewWorkspaceActivitySubjectResponseBodyChange constructs WorkspaceActivitySubjectResponseBody with the change branch set.
+func NewWorkspaceActivitySubjectResponseBodyChange(v string) WorkspaceActivitySubjectResponseBody {
+	return WorkspaceActivitySubjectResponseBody{
+		kind:   WorkspaceActivitySubjectResponseBodyKindChange,
+		change: v,
+	}
+}
+
+// AsChange returns the value when the change branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) AsChange() (_ string, ok bool) {
+	if u.kind != WorkspaceActivitySubjectResponseBodyKindChange {
+		return
+	}
+	return u.change, true
+}
+
+// SetChange selects the change branch and stores v.
+func (u *WorkspaceActivitySubjectResponseBody) SetChange(v string) {
+	*u = WorkspaceActivitySubjectResponseBody{
+		kind:   WorkspaceActivitySubjectResponseBodyKindChange,
+		change: v,
+	}
+}
+
+// NewWorkspaceActivitySubjectResponseBodyBuild constructs WorkspaceActivitySubjectResponseBody with the build branch set.
+func NewWorkspaceActivitySubjectResponseBodyBuild(v string) WorkspaceActivitySubjectResponseBody {
+	return WorkspaceActivitySubjectResponseBody{
+		kind:  WorkspaceActivitySubjectResponseBodyKindBuild,
+		build: v,
+	}
+}
+
+// AsBuild returns the value when the build branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) AsBuild() (_ string, ok bool) {
+	if u.kind != WorkspaceActivitySubjectResponseBodyKindBuild {
+		return
+	}
+	return u.build, true
+}
+
+// SetBuild selects the build branch and stores v.
+func (u *WorkspaceActivitySubjectResponseBody) SetBuild(v string) {
+	*u = WorkspaceActivitySubjectResponseBody{
+		kind:  WorkspaceActivitySubjectResponseBodyKindBuild,
+		build: v,
+	}
+}
+
+// NewWorkspaceActivitySubjectResponseBodyVerification constructs WorkspaceActivitySubjectResponseBody with the verification branch set.
+func NewWorkspaceActivitySubjectResponseBodyVerification(v *VerificationActivitySubjectResponseBody) WorkspaceActivitySubjectResponseBody {
+	return WorkspaceActivitySubjectResponseBody{
+		kind:         WorkspaceActivitySubjectResponseBodyKindVerification,
+		verification: v,
+	}
+}
+
+// AsVerification returns the value when the verification branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) AsVerification() (_ *VerificationActivitySubjectResponseBody, ok bool) {
+	if u.kind != WorkspaceActivitySubjectResponseBodyKindVerification {
+		return
+	}
+	return u.verification, true
+}
+
+// SetVerification selects the verification branch and stores v.
+func (u *WorkspaceActivitySubjectResponseBody) SetVerification(v *VerificationActivitySubjectResponseBody) {
+	*u = WorkspaceActivitySubjectResponseBody{
+		kind:         WorkspaceActivitySubjectResponseBodyKindVerification,
+		verification: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkspaceActivitySubjectResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkspaceActivitySubjectResponseBodyKindProject),
+			string(WorkspaceActivitySubjectResponseBodyKindChange),
+			string(WorkspaceActivitySubjectResponseBodyKindBuild),
+			string(WorkspaceActivitySubjectResponseBodyKindVerification),
+		})
+	case WorkspaceActivitySubjectResponseBodyKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivitySubjectResponseBody")
+		}
+		return u.project, nil
+	case WorkspaceActivitySubjectResponseBodyKindChange:
+		return u.change, nil
+	case WorkspaceActivitySubjectResponseBodyKindBuild:
+		return u.build, nil
+	case WorkspaceActivitySubjectResponseBodyKindVerification:
+		if u.verification == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivitySubjectResponseBody")
+		}
+		return u.verification, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkspaceActivitySubjectResponseBodyKindProject),
+			string(WorkspaceActivitySubjectResponseBodyKindChange),
+			string(WorkspaceActivitySubjectResponseBodyKindBuild),
+			string(WorkspaceActivitySubjectResponseBodyKindVerification),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkspaceActivitySubjectResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkspaceActivitySubjectResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkspaceActivitySubjectResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkspaceActivitySubjectResponseBodyKindProject):
+		var v *ProjectActivitySubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	case string(WorkspaceActivitySubjectResponseBodyKindChange):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChange(v)
+	case string(WorkspaceActivitySubjectResponseBodyKindBuild):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBuild(v)
+	case string(WorkspaceActivitySubjectResponseBodyKindVerification):
+		var v *VerificationActivitySubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerification(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkspaceActivitySubjectResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkspaceActivitySubjectResponseBodyKindProject),
+			string(WorkspaceActivitySubjectResponseBodyKindChange),
+			string(WorkspaceActivitySubjectResponseBodyKindBuild),
+			string(WorkspaceActivitySubjectResponseBodyKindVerification),
+		})
+	}
+	return nil
+}
+
 // WorkspaceRequestResponseBody holds exactly one of its branch values.
 type WorkspaceRequestResponseBody struct {
 	kind         WorkspaceRequestResponseBodyKind
@@ -24581,6 +25021,18 @@ func NewGetWorkspaceResponseBody(res *highbay.WorkspaceOverview) *GetWorkspaceRe
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
 	}
+	if res.Activity != nil {
+		body.Activity = make([]*WorkspaceActivityResponseBody, len(res.Activity))
+		for i, val := range res.Activity {
+			if val == nil {
+				body.Activity[i] = nil
+				continue
+			}
+			body.Activity[i] = marshalHighbayWorkspaceActivityToWorkspaceActivityResponseBody(val)
+		}
+	} else {
+		body.Activity = []*WorkspaceActivityResponseBody{}
+	}
 	if res.Designing != nil {
 		body.Designing = make([]*WorkspaceChangeResponseBody, len(res.Designing))
 		for i, val := range res.Designing {
@@ -25705,6 +26157,18 @@ func NewDeferProposalResponseBody(res *highbay.WorkspaceOverview) *DeferProposal
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
 	}
+	if res.Activity != nil {
+		body.Activity = make([]*WorkspaceActivityResponseBody, len(res.Activity))
+		for i, val := range res.Activity {
+			if val == nil {
+				body.Activity[i] = nil
+				continue
+			}
+			body.Activity[i] = marshalHighbayWorkspaceActivityToWorkspaceActivityResponseBody(val)
+		}
+	} else {
+		body.Activity = []*WorkspaceActivityResponseBody{}
+	}
 	if res.Designing != nil {
 		body.Designing = make([]*WorkspaceChangeResponseBody, len(res.Designing))
 		for i, val := range res.Designing {
@@ -26116,6 +26580,18 @@ func NewSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *SetAsideChan
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
 	}
+	if res.Activity != nil {
+		body.Activity = make([]*WorkspaceActivityResponseBody, len(res.Activity))
+		for i, val := range res.Activity {
+			if val == nil {
+				body.Activity[i] = nil
+				continue
+			}
+			body.Activity[i] = marshalHighbayWorkspaceActivityToWorkspaceActivityResponseBody(val)
+		}
+	} else {
+		body.Activity = []*WorkspaceActivityResponseBody{}
+	}
 	if res.Designing != nil {
 		body.Designing = make([]*WorkspaceChangeResponseBody, len(res.Designing))
 		for i, val := range res.Designing {
@@ -26276,6 +26752,18 @@ func NewRestoreSetAsideChangeResponseBody(res *highbay.WorkspaceOverview) *Resto
 	}
 	if res.Team != nil {
 		body.Team = marshalHighbayTeamSnapshotToTeamSnapshotResponseBody(res.Team)
+	}
+	if res.Activity != nil {
+		body.Activity = make([]*WorkspaceActivityResponseBody, len(res.Activity))
+		for i, val := range res.Activity {
+			if val == nil {
+				body.Activity[i] = nil
+				continue
+			}
+			body.Activity[i] = marshalHighbayWorkspaceActivityToWorkspaceActivityResponseBody(val)
+		}
+	} else {
+		body.Activity = []*WorkspaceActivityResponseBody{}
 	}
 	if res.Designing != nil {
 		body.Designing = make([]*WorkspaceChangeResponseBody, len(res.Designing))

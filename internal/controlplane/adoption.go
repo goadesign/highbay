@@ -190,27 +190,27 @@ func (c *ControlPlane) readWorkspaceAdoption(ctx context.Context) (*genhighbay.W
 	return workspaceAdoption(insp, target, saved, active), nil
 }
 
-// adoptionVersion covers first-use facts the browser has to refresh. The
-// waiting read observes Git and private state without reclassifying sources.
-func (c *ControlPlane) adoptionVersion(ctx context.Context) (string, error) {
+// adoptionVersion covers first-use facts the browser has to refresh and
+// reports an active baseline check from that same read. It does not classify sources.
+func (c *ControlPlane) adoptionVersion(ctx context.Context) (version string, checking bool, err error) {
 	c.workspaceMu.RLock()
 	defer c.workspaceMu.RUnlock()
 	c.mu.RLock()
 	_, initialized, err := c.readWorkspaceRecord()
 	if err != nil || initialized {
 		c.mu.RUnlock()
-		return "", err
+		return "", false, err
 	}
 	saved, err := c.cards.loadAdoption()
 	active := c.activeAdoptionBaseline
 	c.mu.RUnlock()
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	dir := c.activeWorkspaceDir
 	ref, prefix, commit, err := currentProjectCommit(ctx, dir)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	var status []byte
 	if commit != "" {
@@ -221,7 +221,7 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (string, error) {
 		status = []byte(tree)
 	}
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	raw, err := json.Marshal(struct {
 		Prefix, Commit string
@@ -230,10 +230,11 @@ func (c *ControlPlane) adoptionVersion(ctx context.Context) (string, error) {
 		Active         string
 	}{prefix, commit, status, saved, active})
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:]), nil
+	checking = saved.Baseline != nil && saved.Baseline.State == "running" && saved.Baseline.OpID == active
+	return hex.EncodeToString(sum[:]), checking, nil
 }
 
 // workspaceAdoption projects current facts beside the last decisions and

@@ -604,8 +604,8 @@ func (s *Server) runRole(
 	labels[labelManaged] = "true"
 	labels[labelAssignedChorusIdentity] = "true"
 	labels[labelLaunchClient] = choice.Client
-	if launch.firstTask != nil && launch.firstTask.key != "" {
-		labels[labelLaunchTask] = launch.firstTask.key
+	if launch.firstTask != nil && launch.firstTask.key.Kind != "" {
+		labels[labelLaunchTask] = launch.firstTask.key.String()
 	}
 	labels[labelLaunchSkipPermissions] = strconv.FormatBool(choice.Yolo)
 	if choice.Model != nil {

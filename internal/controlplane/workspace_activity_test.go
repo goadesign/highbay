@@ -1,0 +1,132 @@
+// These tests cover exact subject selection and delivery over the workspace read.
+package controlplane
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild verifies that two
+// reporters working on different changes both appear under the same target.
+func TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild(t *testing.T) {
+	t.Parallel()
+	state, targetID := activityBuildFixture()
+
+	activity := selectWorkspaceActivity(state, false)
+	require.Len(t, activity, 1)
+	target, ok := activity[0].Subject.AsBuild()
+	require.True(t, ok)
+	assert.Equal(t, targetID, target)
+	require.Len(t, activity[0].Work, 2)
+	for i, handle := range []string{"builder-credits", "builder-refunds"} {
+		agent, ok := activity[0].Work[i].Actor.AsAgent()
+		require.True(t, ok)
+		assert.Equal(t, handle, agent.Handle)
+		require.Len(t, agent.Steps, 1)
+		assert.Equal(t, "Check the saved agreement", agent.Steps[0].Title)
+	}
+}
+
+// TestWorkspaceActivityExcludesPreviousTargetProgress proves that a worker
+// observed before a successor is prepared cannot describe the successor.
+func TestWorkspaceActivityExcludesPreviousTargetProgress(t *testing.T) {
+	t.Parallel()
+	state, previousID := activityBuildFixture()
+	nextID := genhighbay.BuildTargetID(strings.Repeat("b", 32))
+	state.target.PreviousTarget = state.target.Target
+	next := *state.target.Target
+	next.ID = nextID
+	state.target.Target = &next
+	state.target.Setup.Progress = genhighbay.NewBuildSetupStatePreparing(
+		&genhighbay.BuildSetupPreparing{Step: "carry_work"},
+	)
+	for _, observed := range state.workspaceTeam.ObservedWork {
+		assert.Equal(t, previousID, observed.AssignedTarget)
+	}
+
+	activity := selectWorkspaceActivity(state, false)
+	require.Len(t, activity, 1)
+	target, ok := activity[0].Subject.AsBuild()
+	require.True(t, ok)
+	assert.Equal(t, nextID, target)
+	require.Len(t, activity[0].Work, 1)
+	operation, ok := activity[0].Work[0].Actor.AsHighbay()
+	require.True(t, ok, "setup can report activity while earlier worker progress is hidden")
+	assert.Equal(t, genhighbay.WorkspaceOperationActivity("build_setup"), operation)
+}
+
+// TestWorkspaceActivityLaunchChangesWaitVersion changes only the private
+// launch observation, proving the selected activity wakes an open browser.
+func TestWorkspaceActivityLaunchChangesWaitVersion(t *testing.T) {
+	t.Parallel()
+	const handle = "architect"
+	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{{
+		Role: "guide", Handle: handle, Availability: "running", State: "waiting",
+		Attention: "none", Assignment: "no_work",
+	}}}}
+	cp := newControlPlane(t, Options{Team: &TeamBinding{Owner: "alice", Service: team}})
+	user := WithPrincipal(t.Context(), Principal{ID: "alice", CallerID: "browser", Kind: CallerUser})
+	saveBriefFixture(t, cp, "alice", "refunds", "Cap daily refunds.")
+	saveBriefFixture(t, cp, "alice", "credits", "Track store credits.")
+	before, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, before.Activity)
+
+	team.mu.Lock()
+	team.observedWork = map[string]ObservedWorkspaceWork{
+		handle: {LaunchTask: ArchitectTask{Kind: ArchitectBrief, ChangeID: "credits"}},
+	}
+	team.mu.Unlock()
+	changed, err := cp.WaitForChanges(user, &genhighbay.WaitForChangesPayload{Since: before.Version})
+	require.NoError(t, err)
+	require.NotEqual(t, before.Version, changed.Version)
+	after, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, changed.Version, after.Version)
+	require.Len(t, after.Activity, 1)
+	changeID, ok := after.Activity[0].Subject.AsChange()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange("credits"), changeID)
+	agent, ok := after.Activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	assert.Equal(t, "waiting_to_open", agent.State)
+}
+
+// activityBuildFixture provides exact observations for two changes in one target.
+func activityBuildFixture() (*projectChanges, genhighbay.BuildTargetID) {
+	target, _ := viewsBuildTargetFixture("refunds", "agreed-refunds", "Cap refunds", "main")
+	target.Target.Agreements = append(target.Target.Agreements,
+		&genhighbay.BuildAgreement{ChangeID: "credits", RequestRevision: "agreed-credits"},
+	)
+	id := target.Target.ID
+	worker := func(changeID, stamp string) *genhighbay.TeamRoleState {
+		return &genhighbay.TeamRoleState{
+			Handle: "builder-" + changeID, Role: "builder", Availability: "running",
+			State: "working", Assignment: "nothing_owed", Attention: "none",
+			Progress: &genhighbay.TeamRoleProgress{
+				ChangeID: &changeID, Stage: "building", Headline: "Implementing the agreement", UpdatedAt: stamp,
+				Steps: []*genhighbay.ProgressStep{{Title: "Check the saved agreement", Status: "in_progress"}},
+			},
+		}
+	}
+	return &projectChanges{
+		target: target,
+		list: &genhighbay.ChangeList{OpenBuild: &genhighbay.OpenBuildSummary{
+			ChangeID: "credits", RequestRevision: "agreed-credits", StartedAt: "2026-12-10T08:00:00Z",
+		}},
+		workspaceTeam: WorkspaceTeam{
+			Snapshot: &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+				worker("refunds", "2026-12-10T08:01:00Z"), worker("credits", "2026-12-10T08:02:00Z"),
+			}},
+			ObservedWork: map[string]ObservedWorkspaceWork{
+				"builder-refunds": {AssignedTarget: id},
+				"builder-credits": {AssignedTarget: id},
+			},
+		},
+	}, id
+}

@@ -103,7 +103,7 @@ export function ActivityPanel({ row, groups, expanded, onToggle }: ActivityPanel
           </div>
           <div className="activity-panel-details" id={details} hidden={!expanded}>
             {groups.map((group) => (
-              <div className="activity-panel-group" key={group.id}>
+              <div className="activity-panel-group" key={group.id} data-activity-subject={group.id}>
                 {group.title === undefined ? null : <h2 className="activity-panel-subject">{group.title}</h2>}
                 {group.roles.map((role) => (
                   <div className="activity-panel-role" key={role.handle}>

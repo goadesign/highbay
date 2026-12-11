@@ -3102,6 +3102,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           type: "mouseReleased", button: "left", buttons: 0, clickCount: 1, ...disclosure,
         }, tab.sessionId);
       }
+      const buildChecklist = await until(tab,
+        `document.querySelector('.activity-panel-group[data-activity-subject^="build:"] .activity-panel-checklist li') !== null`);
+      if (buildChecklist.timed_out) throw new Error("A Builder's live checklist must appear under the active Build subject");
     }
 
     // 4. Hover ArrivalToast on new @You arrivals before multi-viewport captures so

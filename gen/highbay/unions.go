@@ -6745,6 +6745,395 @@ func (u *VerificationTestSource) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkspaceActivityActor holds exactly one of its branch values.
+type WorkspaceActivityActor struct {
+	kind    WorkspaceActivityActorKind
+	agent   *WorkspaceAgentActivity
+	highbay WorkspaceOperationActivity
+}
+
+// WorkspaceActivityActorKind records which WorkspaceActivityActor branch is selected.
+type WorkspaceActivityActorKind string
+
+const (
+	// WorkspaceActivityActorKindAgent identifies the agent branch.
+	WorkspaceActivityActorKindAgent WorkspaceActivityActorKind = "agent"
+	// WorkspaceActivityActorKindHighbay identifies the highbay branch.
+	WorkspaceActivityActorKindHighbay WorkspaceActivityActorKind = "highbay"
+)
+
+// Kind returns the selected branch.
+func (u WorkspaceActivityActor) Kind() WorkspaceActivityActorKind {
+	return u.kind
+}
+
+// NewWorkspaceActivityActorAgent constructs WorkspaceActivityActor with the agent branch set.
+func NewWorkspaceActivityActorAgent(v *WorkspaceAgentActivity) WorkspaceActivityActor {
+	return WorkspaceActivityActor{
+		kind:  WorkspaceActivityActorKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u WorkspaceActivityActor) AsAgent() (_ *WorkspaceAgentActivity, ok bool) {
+	if u.kind != WorkspaceActivityActorKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *WorkspaceActivityActor) SetAgent(v *WorkspaceAgentActivity) {
+	*u = WorkspaceActivityActor{
+		kind:  WorkspaceActivityActorKindAgent,
+		agent: v,
+	}
+}
+
+// NewWorkspaceActivityActorHighbay constructs WorkspaceActivityActor with the highbay branch set.
+func NewWorkspaceActivityActorHighbay(v WorkspaceOperationActivity) WorkspaceActivityActor {
+	return WorkspaceActivityActor{
+		kind:    WorkspaceActivityActorKindHighbay,
+		highbay: v,
+	}
+}
+
+// AsHighbay returns the value when the highbay branch is selected.
+func (u WorkspaceActivityActor) AsHighbay() (_ WorkspaceOperationActivity, ok bool) {
+	if u.kind != WorkspaceActivityActorKindHighbay {
+		return
+	}
+	return u.highbay, true
+}
+
+// SetHighbay selects the highbay branch and stores v.
+func (u *WorkspaceActivityActor) SetHighbay(v WorkspaceOperationActivity) {
+	*u = WorkspaceActivityActor{
+		kind:    WorkspaceActivityActorKindHighbay,
+		highbay: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkspaceActivityActor) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkspaceActivityActor) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkspaceActivityActorKindAgent),
+			string(WorkspaceActivityActorKindHighbay),
+		})
+	case WorkspaceActivityActorKindAgent:
+		if u.agent == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivityActor")
+		}
+		return u.agent, nil
+	case WorkspaceActivityActorKindHighbay:
+		return u.highbay, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkspaceActivityActorKindAgent),
+			string(WorkspaceActivityActorKindHighbay),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkspaceActivityActor) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkspaceActivityActor) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkspaceActivityActor")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkspaceActivityActorKindAgent):
+		var v *WorkspaceAgentActivity
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(WorkspaceActivityActorKindHighbay):
+		var v WorkspaceOperationActivity
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetHighbay(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkspaceActivityActor")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkspaceActivityActorKindAgent),
+			string(WorkspaceActivityActorKindHighbay),
+		})
+	}
+	return nil
+}
+
+// WorkspaceActivitySubject holds exactly one of its branch values.
+type WorkspaceActivitySubject struct {
+	kind         WorkspaceActivitySubjectKind
+	project      *ProjectActivitySubject
+	change       WorkspaceActivitySubjectBranchChange
+	build        BuildTargetID
+	verification *VerificationActivitySubject
+}
+
+// WorkspaceActivitySubjectKind records which WorkspaceActivitySubject branch is selected.
+type WorkspaceActivitySubjectKind string
+
+const (
+	// WorkspaceActivitySubjectKindProject identifies the project branch.
+	WorkspaceActivitySubjectKindProject WorkspaceActivitySubjectKind = "project"
+	// WorkspaceActivitySubjectKindChange identifies the change branch.
+	WorkspaceActivitySubjectKindChange WorkspaceActivitySubjectKind = "change"
+	// WorkspaceActivitySubjectKindBuild identifies the build branch.
+	WorkspaceActivitySubjectKindBuild WorkspaceActivitySubjectKind = "build"
+	// WorkspaceActivitySubjectKindVerification identifies the verification branch.
+	WorkspaceActivitySubjectKindVerification WorkspaceActivitySubjectKind = "verification"
+)
+
+// Kind returns the selected branch.
+func (u WorkspaceActivitySubject) Kind() WorkspaceActivitySubjectKind {
+	return u.kind
+}
+
+// NewWorkspaceActivitySubjectProject constructs WorkspaceActivitySubject with the project branch set.
+func NewWorkspaceActivitySubjectProject(v *ProjectActivitySubject) WorkspaceActivitySubject {
+	return WorkspaceActivitySubject{
+		kind:    WorkspaceActivitySubjectKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u WorkspaceActivitySubject) AsProject() (_ *ProjectActivitySubject, ok bool) {
+	if u.kind != WorkspaceActivitySubjectKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *WorkspaceActivitySubject) SetProject(v *ProjectActivitySubject) {
+	*u = WorkspaceActivitySubject{
+		kind:    WorkspaceActivitySubjectKindProject,
+		project: v,
+	}
+}
+
+// NewWorkspaceActivitySubjectChange constructs WorkspaceActivitySubject with the change branch set.
+func NewWorkspaceActivitySubjectChange(v WorkspaceActivitySubjectBranchChange) WorkspaceActivitySubject {
+	return WorkspaceActivitySubject{
+		kind:   WorkspaceActivitySubjectKindChange,
+		change: v,
+	}
+}
+
+// AsChange returns the value when the change branch is selected.
+func (u WorkspaceActivitySubject) AsChange() (_ WorkspaceActivitySubjectBranchChange, ok bool) {
+	if u.kind != WorkspaceActivitySubjectKindChange {
+		return
+	}
+	return u.change, true
+}
+
+// SetChange selects the change branch and stores v.
+func (u *WorkspaceActivitySubject) SetChange(v WorkspaceActivitySubjectBranchChange) {
+	*u = WorkspaceActivitySubject{
+		kind:   WorkspaceActivitySubjectKindChange,
+		change: v,
+	}
+}
+
+// NewWorkspaceActivitySubjectBuild constructs WorkspaceActivitySubject with the build branch set.
+func NewWorkspaceActivitySubjectBuild(v BuildTargetID) WorkspaceActivitySubject {
+	return WorkspaceActivitySubject{
+		kind:  WorkspaceActivitySubjectKindBuild,
+		build: v,
+	}
+}
+
+// AsBuild returns the value when the build branch is selected.
+func (u WorkspaceActivitySubject) AsBuild() (_ BuildTargetID, ok bool) {
+	if u.kind != WorkspaceActivitySubjectKindBuild {
+		return
+	}
+	return u.build, true
+}
+
+// SetBuild selects the build branch and stores v.
+func (u *WorkspaceActivitySubject) SetBuild(v BuildTargetID) {
+	*u = WorkspaceActivitySubject{
+		kind:  WorkspaceActivitySubjectKindBuild,
+		build: v,
+	}
+}
+
+// NewWorkspaceActivitySubjectVerification constructs WorkspaceActivitySubject with the verification branch set.
+func NewWorkspaceActivitySubjectVerification(v *VerificationActivitySubject) WorkspaceActivitySubject {
+	return WorkspaceActivitySubject{
+		kind:         WorkspaceActivitySubjectKindVerification,
+		verification: v,
+	}
+}
+
+// AsVerification returns the value when the verification branch is selected.
+func (u WorkspaceActivitySubject) AsVerification() (_ *VerificationActivitySubject, ok bool) {
+	if u.kind != WorkspaceActivitySubjectKindVerification {
+		return
+	}
+	return u.verification, true
+}
+
+// SetVerification selects the verification branch and stores v.
+func (u *WorkspaceActivitySubject) SetVerification(v *VerificationActivitySubject) {
+	*u = WorkspaceActivitySubject{
+		kind:         WorkspaceActivitySubjectKindVerification,
+		verification: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkspaceActivitySubject) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkspaceActivitySubject) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkspaceActivitySubjectKindProject),
+			string(WorkspaceActivitySubjectKindChange),
+			string(WorkspaceActivitySubjectKindBuild),
+			string(WorkspaceActivitySubjectKindVerification),
+		})
+	case WorkspaceActivitySubjectKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivitySubject")
+		}
+		return u.project, nil
+	case WorkspaceActivitySubjectKindChange:
+		return u.change, nil
+	case WorkspaceActivitySubjectKindBuild:
+		return u.build, nil
+	case WorkspaceActivitySubjectKindVerification:
+		if u.verification == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivitySubject")
+		}
+		return u.verification, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkspaceActivitySubjectKindProject),
+			string(WorkspaceActivitySubjectKindChange),
+			string(WorkspaceActivitySubjectKindBuild),
+			string(WorkspaceActivitySubjectKindVerification),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkspaceActivitySubject) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkspaceActivitySubject) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkspaceActivitySubject")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkspaceActivitySubjectKindProject):
+		var v *ProjectActivitySubject
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	case string(WorkspaceActivitySubjectKindChange):
+		var v WorkspaceActivitySubjectBranchChange
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChange(v)
+	case string(WorkspaceActivitySubjectKindBuild):
+		var v BuildTargetID
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBuild(v)
+	case string(WorkspaceActivitySubjectKindVerification):
+		var v *VerificationActivitySubject
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerification(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkspaceActivitySubject")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkspaceActivitySubjectKindProject),
+			string(WorkspaceActivitySubjectKindChange),
+			string(WorkspaceActivitySubjectKindBuild),
+			string(WorkspaceActivitySubjectKindVerification),
+		})
+	}
+	return nil
+}
+
 // WorkspaceRequest holds exactly one of its branch values.
 type WorkspaceRequest struct {
 	kind         WorkspaceRequestKind

@@ -233,10 +233,10 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
 		Status: &hc.Status{State: "idle"}, Reported: true,
 	}}, "project")
-	role := observed.roleState(now, idle, "")
+	role, _, _, waitingWork := observed.observeRole(now, idle, "")
 	assert.Equal(t, "waiting", role.State)
 	assert.Equal(t, billingProgress, role.Progress)
-	assert.Equal(t, new(genhighbay.BuildTargetID("target-1")), role.ActiveTargetID)
+	assert.Equal(t, genhighbay.BuildTargetID("target-1"), waitingWork.AssignedTarget)
 	assert.Equal(t, orderProgress, observed.roleState(now, sibling, "").Progress)
 	observed.applyTerminals(hc.Event{Terminal: "t2", Change: hc.StatusChanged{
 		Status: &hc.Status{State: "blocked", Kind: "auth"}, Reported: true,
@@ -253,8 +253,8 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 		sibling.Handle: orders, idle.Handle: {BuildIdentity: build, TargetID: "target-2", ServiceKey: "notices"},
 	}
 	observed.assignmentsRead(tasks, true)
-	reassigned := observed.roleState(now, idle, "")
-	assert.Equal(t, new(genhighbay.BuildTargetID("target-2")), reassigned.ActiveTargetID)
+	reassigned, _, _, newWork := observed.observeRole(now, idle, "")
+	assert.Equal(t, genhighbay.BuildTargetID("target-2"), newWork.AssignedTarget)
 	assert.Nil(t, reassigned.Progress, "the new target must not show the previous target's checklist")
 	observed.recordRoleProgress(idle.Role, idle.Handle, billingProgress, new(tasks.WorkerTasks[idle.Handle]))
 	observed.clearWorkerActivity(idle)
@@ -262,7 +262,8 @@ func TestBuilderProgressFollowsAssignment(t *testing.T) {
 	assert.Equal(t, orderProgress, observed.roleState(now, sibling, "").Progress)
 	tasks.Paused = true
 	observed.assignmentsRead(tasks, true)
-	assert.Nil(t, observed.roleState(now, idle, "").ActiveTargetID, "paused work has no active target")
+	_, _, _, pausedWork := observed.observeRole(now, idle, "")
+	assert.Empty(t, pausedWork.AssignedTarget, "paused work has no active target")
 }
 
 // TestReadWorkspaceTeamReportsPendingActivityState verifies that

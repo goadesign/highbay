@@ -1523,13 +1523,19 @@ files, a deployment or an approval.
 #### `get_workspace`
 
 `GET /workspace/overview` for the browser session of the project owner.
-Returns required `version`, `team`, `designing`, `ready_proposals`,
+Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `ready_agreements`, `waiting_agreements`, `preparing_agreements`,
 `set_aside_agreements`, `checkable_merges`, `agreement_summaries`, `merged`,
 `has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `channel_history_incomplete`.
 
+- `activity` groups observed agent work and Highbay operations by project,
+  change, exact build target, or verification run. The most recently active
+  subject comes first, and each subject lists its selected work first. A
+  report for an earlier target cannot appear on the current build. Passing
+  results that need your review appear in `waiting`. A change in activity can
+  wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under
   **Current design**.
@@ -3717,8 +3723,6 @@ read.
 | `assignment` | `unread` when the role owes a read, `nothing_owed` when a working role owes none, `no_work` when the build needs nothing from the role, or `unknown`. The Architect reads `no_work`. |
 | `choice` | The role's saved agent choice, when set. |
 | `active_change_id` | The Change Card the active role is currently working on, when Highbay knows it. |
-| `active_target_id` | The exact build target assigned to this Builder or Tester, when the role has an active assignment. |
-| `launch_brief_id` | The saved request named in the observed managed Architect's first task. The request's saved read state records when the Architect opens it. |
 | `activity` | Plain-English description of the active role's latest observed step while working. |
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
 | `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |

@@ -6,7 +6,6 @@ package project
 
 import (
 	"maps"
-	"strings"
 	"sync"
 	"time"
 
@@ -292,7 +291,7 @@ func (o *teamObservation) workerTerminalsLocked(role teamRole) []observedTermina
 // roleState derives one role's public state at now. shell is the user's login
 // shell, which tells a running agent from a terminal back at its prompt.
 func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) *genhighbay.TeamRoleState {
-	state, _, _ := o.observeRole(now, role, shell)
+	state, _, _, _ := o.observeRole(now, role, shell)
 	return state
 }
 
@@ -300,7 +299,10 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 // ownership together. It does not infer ownership for ambiguous terminals.
 func (o *teamObservation) observeRole(
 	now time.Time, role teamRole, shell string,
-) (state *genhighbay.TeamRoleState, activityPending bool, recovery workerRecovery) {
+) (
+	state *genhighbay.TeamRoleState, activityPending bool, recovery workerRecovery,
+	work controlplane.ObservedWorkspaceWork,
+) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	terminals := o.workerTerminalsLocked(role)
@@ -327,9 +329,7 @@ func (o *teamObservation) observeRole(
 			state.ServiceKey = &serviceKey
 		}
 	}
-	if work := o.currentWorkerTask(role.Role, role.Handle); work.TargetID != "" {
-		state.ActiveTargetID = new(genhighbay.BuildTargetID(work.TargetID))
-	}
+	work.AssignedTarget = genhighbay.BuildTargetID(o.currentWorkerTask(role.Role, role.Handle).TargetID)
 	var live []observedTerminal
 	var since time.Time
 	for _, terminal := range terminals {
@@ -345,10 +345,7 @@ func (o *teamObservation) observeRole(
 			launch = terminals
 		}
 		if len(launch) == 1 && launch[0].Labels[labelManaged] == "true" {
-			key := launch[0].Labels[labelLaunchTask]
-			if briefID, ok := strings.CutPrefix(key, string(controlplane.ArchitectBrief)+":"); ok && briefID != "" {
-				state.LaunchBriefID = &briefID
-			}
+			work.LaunchTask = controlplane.ArchitectTask(parseLaunchTaskKey(launch[0].Labels[labelLaunchTask]))
 		}
 	}
 	step := o.currentRoleActivity(state)
@@ -424,7 +421,7 @@ func (o *teamObservation) observeRole(
 			}
 		}
 	}
-	return state, step != nil && step.pending && state.Activity != nil, recovery
+	return state, step != nil && step.pending && state.Activity != nil, recovery, work
 }
 
 // readManagedLaunch reports the selection from the observed terminal. A terminal

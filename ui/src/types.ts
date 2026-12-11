@@ -544,6 +544,8 @@ export interface ProgressStep {
   title: string;
 }
 
+export type ProjectActivitySubject = Record<string, never>;
+
 export interface PromotionApproval {
   agreements: AgreedChangeSummary[];
   approved_by: string;
@@ -1285,7 +1287,6 @@ export interface TeamRoleProgress {
 
 export interface TeamRoleState {
   active_change_id?: string;
-  active_target_id?: string;
   activity?: string;
   activity_since?: string;
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
@@ -1296,7 +1297,6 @@ export interface TeamRoleState {
   choice?: RoleAgentChoice;
   handle: string;
   has_terminal: boolean;
-  launch_brief_id?: string;
   launched?: ManagedAgentLaunch;
   observed_activity?: string;
   progress?: TeamRoleProgress;
@@ -1456,6 +1456,11 @@ export interface UpdateStatusResult {
   update_available: boolean;
 }
 
+export interface VerificationActivitySubject {
+  change_id: string;
+  run_id: string;
+}
+
 export interface VerificationAttempt {
   accepted_at: string;
   failure_reasons: VerificationFailure[];
@@ -1553,10 +1558,26 @@ export interface VerifiedBuildTarget {
   target: BuildTarget;
 }
 
+export interface WorkspaceActivity {
+  subject: ({ "type": "project"; "value": ProjectActivitySubject } | { "type": "change"; "value": string } | { "type": "build"; "value": string } | { "type": "verification"; "value": VerificationActivitySubject });
+  work: WorkspaceActivityWork[];
+}
+
+export interface WorkspaceActivityWork {
+  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "build_setup" | "verification_running" | "verification_passed" });
+}
+
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
   next: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "send_request";
   repository: RepositoryInspection;
+}
+
+export interface WorkspaceAgentActivity {
+  handle: string;
+  headline?: string;
+  state: "starting" | "waiting_to_open" | "reading" | "working" | "stopped" | "stopped_before_open" | "auth" | "permission" | "question" | "silent" | "error" | "input";
+  steps: ProgressStep[];
 }
 
 export interface WorkspaceAgentRequest {
@@ -1598,6 +1619,7 @@ export interface WorkspaceOpenBuild {
 }
 
 export interface WorkspaceOverview {
+  activity: WorkspaceActivity[];
   adoption?: WorkspaceAdoption;
   agreement_summaries: AgreedChangeSummary[];
   channel_history_incomplete?: boolean;
@@ -5912,6 +5934,10 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ProjectActivitySubject": {
+    "type": "object",
+    "additionalProperties": false
+  },
   "PromotionApproval": {
     "type": "object",
     "required": [
@@ -9329,9 +9355,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "active_change_id": {
         "type": "string"
       },
-      "active_target_id": {
-        "type": "string"
-      },
       "activity": {
         "type": "string"
       },
@@ -9390,9 +9413,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "has_terminal": {
         "type": "boolean"
-      },
-      "launch_brief_id": {
-        "type": "string"
       },
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"
@@ -10353,6 +10373,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "VerificationActivitySubject": {
+    "type": "object",
+    "required": [
+      "change_id",
+      "run_id"
+    ],
+    "properties": {
+      "change_id": {
+        "type": "string"
+      },
+      "run_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "VerificationAttempt": {
     "type": "object",
     "required": [
@@ -11264,6 +11300,162 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WorkspaceActivity": {
+    "type": "object",
+    "required": [
+      "subject",
+      "work"
+    ],
+    "properties": {
+      "subject": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "project"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/ProjectActivitySubject"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "change"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "build"
+                ]
+              },
+              "value": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "verification"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationActivitySubject"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      "work": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkspaceActivityWork"
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkspaceActivityWork": {
+    "type": "object",
+    "required": [
+      "actor"
+    ],
+    "properties": {
+      "actor": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "agent"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceAgentActivity"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "highbay"
+                ]
+              },
+              "value": {
+                "type": "string",
+                "enum": [
+                  "initializing",
+                  "baseline",
+                  "build_setup",
+                  "verification_running",
+                  "verification_passed"
+                ]
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkspaceAdoption": {
     "type": "object",
     "required": [
@@ -11287,6 +11479,46 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "repository": {
         "$ref": "#/$defs/RepositoryInspection"
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkspaceAgentActivity": {
+    "type": "object",
+    "required": [
+      "handle",
+      "state",
+      "steps"
+    ],
+    "properties": {
+      "handle": {
+        "type": "string"
+      },
+      "headline": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string",
+        "enum": [
+          "starting",
+          "waiting_to_open",
+          "reading",
+          "working",
+          "stopped",
+          "stopped_before_open",
+          "auth",
+          "permission",
+          "question",
+          "silent",
+          "error",
+          "input"
+        ]
+      },
+      "steps": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProgressStep"
+        }
       }
     },
     "additionalProperties": false
@@ -11547,6 +11779,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "required": [
       "version",
       "team",
+      "activity",
       "designing",
       "ready_proposals",
       "ready_agreements",
@@ -11561,6 +11794,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "unreadable"
     ],
     "properties": {
+      "activity": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/WorkspaceActivity"
+        }
+      },
       "adoption": {
         "$ref": "#/$defs/WorkspaceAdoption"
       },

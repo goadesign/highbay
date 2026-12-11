@@ -79,9 +79,9 @@ func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {
 		observeCore(t, server, fakes)
 	}
 	end("t1")
-	stopped := server.team.observed.roleState(server.now(), guide, server.team.dependencies.Shell)
+	stopped, _, _, work := server.team.observed.observeRole(server.now(), guide, server.team.dependencies.Shell)
 	assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
-	assert.Equal(t, new(task.ChangeID), stopped.LaunchBriefID)
+	assert.Equal(t, task, work.LaunchTask)
 	require.NoError(t, server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}))
 	require.Len(t, fakes.core.runs, 2)
 	replacement := fakes.core.runs[1].Argv[len(fakes.core.runs[1].Argv)-1]

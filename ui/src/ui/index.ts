@@ -18,7 +18,6 @@ export { ModalDialog } from "./dialog";
 export {
   StageLead, StageRail, WorkspaceStage, useNarrowViewport, type StageLayout,
 } from "./stage";
-export { resolveRoleLiveWork, useCalmNow } from "./role-live-work";
 export {
   ArrivalToast, NeedsYouTray,
   type ArrivalToastProps, type NeedsYouTrayProps,

@@ -116,7 +116,13 @@ func (s *Server) readTeam(
 	guideClient := s.team.observed.attachedGuideClient()
 	observed := controlplane.WorkspaceTeam{Snapshot: result}
 	for _, role := range roles {
-		state, activityPending, recovery := s.team.observed.observeRole(now, role, s.team.dependencies.Shell)
+		state, activityPending, recovery, work := s.team.observed.observeRole(now, role, s.team.dependencies.Shell)
+		if work != (controlplane.ObservedWorkspaceWork{}) {
+			if observed.ObservedWork == nil {
+				observed.ObservedWork = make(map[string]controlplane.ObservedWorkspaceWork)
+			}
+			observed.ObservedWork[role.Handle] = work
+		}
 		if activityPending {
 			if observed.PendingActivities == nil {
 				observed.PendingActivities = make(map[string]bool)

@@ -179,7 +179,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
 | `ActivityPanel`, `ActivityPanelAction`, `ActivityPanelGroup`, `ActivityPanelRole`, `ActivityPanelRow` | Render the workspace shell’s one activity disclosure, a separate recovery action, and grouped observed work with links to Project channel. |
 | `useCheckSettling` | Animate a mounted check once when it first becomes complete. |
-| `RoleAvatar`, `resolveRoleLiveWork`, `useCalmNow`, `renderProseWithMentions` | Render role identity and select the reported checklist or observed terminal activity. Match the work to its accepted subject before displaying it. |
+| `RoleAvatar`, `renderProseWithMentions` | Render role identity and display Project channel prose. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |
 | `TerminalPane` | Attach to a role's existing terminal with focused `OSC 52` + copy-shortcut clipboard writes and an explicit keyboard exit. |
