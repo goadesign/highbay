@@ -4,8 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Popover as Primitive } from "radix-ui";
 import {
-  channelMessageContent, stripLeadingYouMention,
-  teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
+  stripLeadingYouMention, teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
 import { formatRelativeTime, formatSenderName } from "../domain/roles";
@@ -200,13 +199,7 @@ export function NeedsYouTray({
                       const loaded = ref === undefined
                         ? undefined
                         : messages.find((item) => teamMessageRefMatches(item, ref));
-                      const parsed = loaded !== undefined ? channelMessageContent(loaded.text) : undefined;
-                      const rawProse = parsed !== undefined
-                        ? stripLeadingYouMention(parsed.prose)
-                        : stripLeadingYouMention(req.summary);
-                      const displayProse = rawProse === "" ? "Attached a file in Project channel." : rawProse;
-                      const hasMoreContent = ref !== undefined &&
-                        (displayProse.length > 140 || displayProse.includes("\n") || (parsed?.files.length ?? 0) > 0);
+                      const preview = stripLeadingYouMention(req.summary);
                       const when = ref !== undefined ? formatRelativeTime(ref.sent_at_ms) : "";
                       const refKey = ref !== undefined ? teamMessageRefKey(ref) : null;
                       const dismissing = refKey !== null && dismissingMessageKeys?.has(refKey) === true;
@@ -218,9 +211,9 @@ export function NeedsYouTray({
                             {when === "" ? null : <time className="needs-you-tray-when">{when}</time>}
                           </div>
                           <div className="needs-you-tray-summary">
-                            <p>{renderProseWithMentions(displayProse, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
+                            <p>{renderProseWithMentions(preview, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
                           </div>
-                          {hasMoreContent ? (
+                          {ref === undefined ? null : (
                             <div className="needs-you-tray-open">
                               <LinkButton
                                 variant="quiet"
@@ -232,7 +225,7 @@ export function NeedsYouTray({
                                 Read message
                               </LinkButton>
                             </div>
-                          ) : null}
+                          )}
                           <div className="needs-you-tray-actions">
                             <Button
                               variant="secondary"
@@ -499,11 +492,8 @@ export function ArrivalToast({
   const req = active.request;
   const ref = active.request.message;
   const name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
-  const rawProse = active.message !== undefined
-    ? stripLeadingYouMention(channelMessageContent(active.message.text).prose)
-    : stripLeadingYouMention(req.summary);
-  const prose = rawProse === "" ? "Attached a file in Project channel." : rawProse;
-  const asksQuestion = prose.includes("?");
+  const preview = stripLeadingYouMention(req.summary);
+  const asksQuestion = preview.includes("?");
 
   return (
     <aside
@@ -540,7 +530,7 @@ export function ArrivalToast({
         </button>
       </div>
       <p className="arrival-toast-body">
-        {renderProseWithMentions(prose, active.message?.mentions ?? [], serviceTitles, singleServiceKey)}
+        {renderProseWithMentions(preview, active.message?.mentions ?? [], serviceTitles, singleServiceKey)}
       </p>
       {dismissError === null ? null : (
         <p className="workspace-error arrival-toast-error" role="alert">{dismissError}</p>

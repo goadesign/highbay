@@ -1009,6 +1009,8 @@ const tray = await until(() => page.$("#highbay-needs-you-tray"), "anchored Need
 expect(page.text("main h1").length > 0, "opening Needs you tray wiped out the active Proposal");
 expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("should Sev-1 canary"),
   "Needs you tray did not display the Skeptic's question");
+expect(tray.querySelector(".needs-you-tray-summary").textContent === "should Sev-1 canary rollbacks require responder sign-off?",
+  "Needs you must preview the addressed paragraph");
 expect(!tray.textContent.includes("@You") && !tray.textContent.includes("Got it") && !tray.textContent.includes("Show full message"),
   "Needs you tray leaked @You, ambiguous Got it copy, or inline Show full message toggle");
 const readBtn = Array.from(tray.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Read message");
@@ -1089,6 +1091,8 @@ page.$("#highbay-agents-toggle").click();
 await until(() => page.$(".workspace-channel textarea") === null, "Agents dock did not close");
 page.$("#highbay-needs-you-toggle").click();
 const trayForReply = await until(() => page.$("#highbay-needs-you-tray"), "Needs you tray did not reopen");
+expect(!trayForReply.querySelector(".needs-you-tray-summary").textContent.includes("Option A:"),
+  "loading Project channel must preserve the addressed preview");
 const replyBtn = Array.from(trayForReply.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Reply");
 expect(replyBtn !== undefined, "Needs you tray message item had no Reply button");
 replyBtn.click();
