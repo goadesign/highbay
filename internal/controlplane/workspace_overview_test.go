@@ -266,6 +266,77 @@ func TestWorkspaceOffersAnAnswerOnAnUnfinishedFlow(t *testing.T) {
 	}
 }
 
+// TestWorkspaceNamesTheSameLiveProposalAsGetChange pins the revision that
+// lets the Design view apply workspace questions and a Change Card together.
+func TestWorkspaceNamesTheSameLiveProposalAsGetChange(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, buildFixtureOptions(t, Options{}))
+	user := asCaller(cp.team.Owner, CallerUser)
+
+	original := saveProposedCardFixture(t, cp, cp.team.Owner, "receipts", "Email receipts", refundAnalysis("Email receipts"))
+	blocked := saveProposedCardFixture(t, cp, cp.team.Owner, "credits", "Limit store credits", refundAnalysis("Limit store credits",
+		&genhighbay.CP1AnalysisAmbiguity{
+			Question: "Which limit applies to credits?", Options: []string{"$50", "$100"},
+		},
+	))
+	built := buildableChange(t, cp, "refunds")
+	saveAssignedBuildFixture(t, cp, built)
+	update := proposeRevision(t, cp, built.ChangeID, built.RequestRevision, "Require approval for larger refunds")
+	require.NotNil(t, update.ProposedRevision)
+
+	agreed := buildableChange(t, cp, "notifications")
+	discard := proposeRevision(t, cp, agreed.ChangeID, agreed.RequestRevision, "Send notices after a delay")
+	require.NotNil(t, discard.ProposedRevision)
+	_, err := cp.DeclineRevision(user, &genhighbay.DeclineRevisionPayload{
+		ChangeID: agreed.ChangeID, RequestRevision: discard.ProposedRevision.RequestRevision,
+	})
+	require.NoError(t, err)
+
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.NotNil(t, workspace.OpenBuild)
+	require.Equal(t, built.ChangeID, workspace.OpenBuild.ChangeID)
+	for _, proposal := range workspace.ReadyProposals {
+		assert.NotEqual(t, blocked.ChangeID, proposal.ChangeID, "an open question blocks agreement")
+	}
+	for _, tc := range []struct {
+		name     string
+		changeID string
+		revision string
+	}{
+		{name: "before agreement", changeID: original.ChangeID, revision: original.RequestRevision},
+		{name: "update during a build", changeID: built.ChangeID, revision: update.ProposedRevision.RequestRevision},
+		{name: "blocked proposal", changeID: blocked.ChangeID, revision: blocked.RequestRevision},
+		{name: "declined proposal", changeID: agreed.ChangeID},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: tc.changeID})
+			require.NoError(t, err)
+			// The browser compares its workspace row with this exact revision.
+			var revision string
+			switch {
+			case card.ProposedRevision != nil:
+				revision = card.ProposedRevision.RequestRevision
+			case card.Status == StatusNeedsConfirmation:
+				revision = card.RequestRevision
+			}
+			require.Equal(t, tc.revision, revision)
+			var rows []string
+			for _, item := range workspace.Designing {
+				if item.ChangeID == tc.changeID && item.State == "proposal" {
+					require.NotNil(t, item.RequestRevision)
+					rows = append(rows, *item.RequestRevision)
+				}
+			}
+			if revision == "" {
+				assert.Empty(t, rows)
+				return
+			}
+			assert.Equal(t, []string{revision}, rows)
+		})
+	}
+}
+
 // TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement reports each
 // revision where the owner can read it, even after rerunning the merged checks.
 func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) {
