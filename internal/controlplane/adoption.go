@@ -68,7 +68,13 @@ func (c *ControlPlane) requireAdoptionOwner(ctx context.Context) error {
 // inspectAdoption confirms the bound directory identity and reads its current
 // repository. The caller holds workspaceMu through the inspection.
 func (c *ControlPlane) inspectAdoption(ctx context.Context) (repoclass.Inspection, adoptionTarget, error) {
-	dir, dev, ino := c.activeWorkspaceDir, c.boundWorkspaceDev, c.boundWorkspaceIno
+	return c.inspectAdoptionDirectory(ctx, c.activeWorkspaceDir, c.boundWorkspaceDev, c.boundWorkspaceIno)
+}
+
+// inspectAdoptionDirectory reads one workspace whose directory identity the caller owns.
+func (c *ControlPlane) inspectAdoptionDirectory(
+	ctx context.Context, dir string, dev, ino uint64,
+) (repoclass.Inspection, adoptionTarget, error) {
 	_, root, err := openModuleRootWithIdentity(dir, dev, ino)
 	if err != nil {
 		return repoclass.Inspection{}, adoptionTarget{}, err

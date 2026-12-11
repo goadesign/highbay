@@ -4,6 +4,7 @@ package controlplane
 import (
 	"context"
 	"fmt"
+	"sync"
 	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -51,6 +52,9 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 	}
 	var oldest briefRecord
 	var migration briefRecord
+	readAdoption := sync.OnceValues(func() (*genhighbay.WorkspaceAdoption, error) {
+		return c.architectTaskAdoption(ctx, cards)
+	})
 	for _, brief := range briefs.pending {
 		if briefNeedsMigration(brief) {
 			saved := brief.Delivery.Migration
@@ -62,7 +66,19 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 		if brief.ArchitectReadAt != nil || brief.Outcomes != nil {
 			continue
 		}
-		if brief.Delivery != nil && brief.Delivery.State != "sent" && brief.Delivery.State != "retry" {
+		if brief.Delivery != nil {
+			// The initial wake reads this while delivery is claimed, before it can be marked sent.
+			switch brief.Delivery.State {
+			case "sending", "sent", "retry":
+			default:
+				continue
+			}
+		}
+		adoption, err := readAdoption()
+		if err != nil {
+			return ArchitectTask{}, err
+		}
+		if requireBriefAdoption(brief, adoption) != nil {
 			continue
 		}
 		if oldest.ChangeID == "" || brief.SubmittedAt.Before(oldest.SubmittedAt) {
@@ -106,4 +122,28 @@ func (c *ControlPlane) NextArchitectTask(ctx context.Context) (ArchitectTask, er
 		Kind: ArchitectMigration, ChangeID: migration.ChangeID,
 		StartingCommit: migration.Delivery.Migration.Target.Commit,
 	}, nil
+}
+
+// architectTaskAdoption reads the repository requirements for opening a brief.
+// Before an established design the bound directory is the initial directory.
+// Its immutable identity lets this read use the card lock without acquiring
+// the workspace lock that may already surround an initial delivery.
+func (c *ControlPlane) architectTaskAdoption(
+	ctx context.Context, cards []storedChangeCard,
+) (*genhighbay.WorkspaceAdoption, error) {
+	_, initialized, err := c.readWorkspaceRecord()
+	if err != nil || initialized || hasSavedWorkspaceDesign(cards) {
+		return nil, err
+	}
+	inspection, target, err := c.inspectAdoptionDirectory(
+		ctx, c.initialWorkspaceRoot, c.initialWorkspaceDev, c.initialWorkspaceIno,
+	)
+	if err != nil || inspection.Class == "" {
+		return nil, err
+	}
+	saved, err := c.cards.loadAdoption()
+	if err != nil {
+		return nil, err
+	}
+	return workspaceAdoption(inspection, target, saved, c.activeAdoptionBaseline), nil
 }
