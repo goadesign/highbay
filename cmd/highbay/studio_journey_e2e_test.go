@@ -17,6 +17,7 @@ import (
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
+	"github.com/goadesign/highbay/internal/designversion"
 	"github.com/goadesign/highbay/internal/project"
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
@@ -114,7 +115,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 	require.NoError(t, err)
 	require.NotEmpty(t, snapshot.ModelJSON)
 	require.Len(t, snapshot.Decisions, 1)
-	_, err = j.user.AnswerDecisions(ctx, &genhighbay.AnswerDecisionsPayload{
+	answer, err := j.user.AnswerDecisions(ctx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID: change, RequestRevision: revision,
 		Answers: []*genhighbay.DecisionSubmission{{
 			DecisionKey: snapshot.Decisions[0].Key,
@@ -122,6 +123,31 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		}},
 	})
 	require.NoError(t, err)
+
+	require.Len(t, answer.Receipts, 1)
+	queued, ok := answer.Receipts[0].Destination.AsQueued()
+	require.True(t, ok, "the draft option needs work from the Architect")
+
+	// The Guide opens the saved answer and works from its prepared source.
+	takeArgs, err := genhighbaytools.MarshalTakeDesignUpdatePayload(&genhighbaytools.TakeDesignUpdatePayload{
+		ChangeID: change,
+	})
+	require.NoError(t, err)
+	assignment, err := genhighbay.DecodeDesignUpdateAssignment(
+		trustedSuiteCall(t, stepContext(t, journeyStepWait), j.guide, "take_design_update", takeArgs))
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok, "the Guide took the waiting answer")
+	require.Equal(t, queued.UpdateID, work.UpdateID)
+	require.Equal(t, revision, work.RequestRevision)
+	input, err := os.OpenRoot(work.InputDirectory)
+	require.NoError(t, err)
+	files, readErr := designversion.ReadDraft(work.InputDirectory, input)
+	require.NoError(t, input.Close())
+	require.NoError(t, readErr)
+	for name, content := range files {
+		writeJourneyFile(t, filepath.Join(draft.DraftFolder, name), content)
+	}
 
 	story := filepath.Join(draft.DraftFolder, "design/stories/routing.go")
 	replaceOnce(t, story, `DraftOption("Routed")`, `Option("Routed", func() {
@@ -135,6 +161,7 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		Prompt:           "Route support tickets to a queue and return a receipt starting with routed.",
 		RevisionNote:     "The user chose Routed for the receipt.",
 		StoryRefreshOpID: refresh.OpID,
+		DesignUpdateID:   &work.UpdateID,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:            "Assign the submitted ticket to its queue and return a routed receipt after audit records it.",
 			Ambiguities:        []*genhighbay.CP1AnalysisAmbiguity{},
@@ -148,14 +175,42 @@ func (j *wholeJourney) agreeStudioJourney(t *testing.T, design map[string]string
 		trustedSuiteCall(t, stepContext(t, journeyQuickWait), j.guide, "revise_change", args))
 	require.NoError(t, err)
 	require.NotEqual(t, revision, revised.RequestRevision)
-	_, err = j.user.AnswerDecisions(ctx, &genhighbay.AnswerDecisionsPayload{
+	// Reopen the person's saved answer before agreeing to the design it produced.
+	saved, err := j.user.GetChange(stepContext(t, journeyQuickWait), &genhighbay.GetChangePayload{ChangeID: change})
+	require.NoError(t, err)
+	require.NotNil(t, saved.DesignUpdates)
+	require.Len(t, saved.DesignUpdates.Items, 1)
+	update := saved.DesignUpdates.Items[0]
+	require.Equal(t, queued.UpdateID, update.UpdateID)
+	applied, ok := update.Status.AsApplied()
+	require.True(t, ok, "the same answer receipt must show the applied design")
+	require.Equal(t, revised.RequestRevision, applied.RequestRevision)
+	require.Zero(t, saved.DesignUpdates.PendingCount)
+
+	// The exploratory answer had no promise. The new proposal asks the person
+	// to confirm the option and its newly modeled commitment.
+	modeled, err := j.user.GetStudioSnapshot(stepContext(t, journeyQuickWait), &genhighbay.GetStudioSnapshotPayload{
+		ChangeID: &change, RequestRevision: &revised.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.Len(t, modeled.DecisionAnswers, 1)
+	earlier := modeled.DecisionAnswers[0]
+	require.Equal(t, "options_updated", earlier.Status)
+	require.Equal(t, "Routed", earlier.Answer)
+	choice, err := j.user.AnswerDecisions(stepContext(t, journeyQuickWait), &genhighbay.AnswerDecisionsPayload{
 		ChangeID: change, RequestRevision: revised.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
-			DecisionKey: snapshot.Decisions[0].Key,
+			DecisionKey: earlier.DecisionKey,
 			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Routed"),
 		}},
 	})
 	require.NoError(t, err)
+	require.Len(t, choice.Receipts, 1)
+	recorded, ok := choice.Receipts[0].Destination.AsRecorded()
+	require.True(t, ok, "choosing the modeled commitment records it on the revised proposal")
+	require.Equal(t, "confirmed", recorded.Status)
+	require.Equal(t, new("The receipt says the request was routed."), recorded.Commitment)
+
 	j.reviewStudioJourney(t, revised.RequestRevision)
 	confirmed, err := j.user.ConfirmIntent(stepContext(t, journeyQuickWait), &genhighbay.ConfirmIntentPayload{
 		ChangeID: change, RequestRevision: revised.RequestRevision,
