@@ -823,7 +823,6 @@ func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
 		assert.Empty(t, st.Metrics.StopwatchMatches, "%s/%s active stopwatch timers in chrome", sc.Scenario, st.StepName)
 		assert.False(t, st.TickedOver1s, "%s/%s status text ticked over 1s", sc.Scenario, st.StepName)
 		for vpName, m := range st.ViewportMetrics {
-			assert.Empty(t, m.RawHandles, "%s/%s (%s) leaked raw agent handles", sc.Scenario, st.StepName, vpName)
 			assert.Empty(t, m.RawAtTokens, "%s/%s (%s) leaked raw @service/@flow tokens", sc.Scenario, st.StepName, vpName)
 			assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) leaked snake_case branch IDs", sc.Scenario, st.StepName, vpName)
 			assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped text inputs", sc.Scenario, st.StepName, vpName)
@@ -853,7 +852,7 @@ func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
 
 // unexpectedRawHandles filters out only the intentional unassigned-peer handle
 // rendered on identity-wake-spoof's lookalike-posted milestone so every other
-// raw handle leak fails regular CI unconditionally.
+// raw handle leak fails the shared step check in both regular and strict runs.
 func unexpectedRawHandles(sc uxScenarioReport, stepName string, handles []string) []string {
 	if len(handles) == 0 {
 		return nil
