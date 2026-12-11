@@ -171,12 +171,10 @@ func registeredTeamRoles(agents map[string]agentRecord) []teamRole {
 		for handle, agent := range agents {
 			if agent.Role == role {
 				group = append(group, teamRole{
-					Role:              role,
-					Handle:            handle,
-					Folder:            agent.Folder,
-					ServiceKey:        agent.ServiceKey,
-					ManagedStopped:    agent.ManagedStopped,
-					HasManagedBinding: agent.Terminal != "",
+					Role:       role,
+					Handle:     handle,
+					Folder:     agent.Folder,
+					ServiceKey: agent.ServiceKey,
 				})
 			}
 		}

@@ -6,6 +6,7 @@ package project
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -278,6 +279,46 @@ func TestReopenedGuideIgnoresOrphanedWatch(t *testing.T) {
 			assert.Equal(t, 2, len(fakes.core.runs), "the reply starts a replacement for the stopped Architect")
 		})
 	}
+}
+
+// TestManagedGuideEndSurvivesBindingWriteFailure checks the two writes in
+// order. The orphaned watch stays excluded after a fresh server opens.
+func TestManagedGuideEndSurvivesBindingWriteFailure(t *testing.T) {
+	server, fakes := teamServer(t)
+	_, err := server.SendMessage(userContext(server.state),
+		&genhighbay.SendTeamMessagePayload{To: "guide", Text: "Start this design."}, nil)
+	require.NoError(t, err)
+	record, roles := server.currentTeam()
+	guide := server.guide(record, roles)
+	address := managedGuideAddress(server)
+	_, err = fakes.core.Kill(t.Context(), address)
+	require.NoError(t, err)
+	require.NoError(t, fakes.core.Remove(t.Context(), address))
+
+	path := filepath.Join(server.state.Dir, "project.json")
+	backup := path + ".test-backup"
+	require.NoError(t, os.Rename(path, backup))
+	require.NoError(t, os.Mkdir(path, 0o700))
+	assert.Error(t, server.state.confirmManagedTerminalEnded(address), "the legacy binding cannot be saved")
+	require.NoError(t, os.Remove(path))
+	require.NoError(t, os.Rename(backup, path))
+	require.NoError(t, server.Close())
+
+	saved, err := Discover(filepath.Dir(server.state.Dir), record.Directory)
+	require.NoError(t, err)
+	reopened, err := NewServer(saved, func() {}, server.team.dependencies)
+	require.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+	reopened.now = server.now
+	require.Equal(t, address, managedGuideAddress(reopened))
+	require.True(t, saved.sessions[guide.Handle].Retired, "retirement is durable before clearing the binding")
+	observeCore(t, reopened, fakes)
+	reopened.team.observed.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{{
+		Handle: guide.Handle, LastSeenUnix: reopened.now().Unix(), WatchingOnThisServer: true,
+	}}}, true)
+	assert.Equal(t, genhighbay.RoleAvailability("stopped"), roleOf(t, reopened, "guide").Availability)
+	reopened.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Snapshot{}, record.ID)
+	assert.Empty(t, managedGuideAddress(reopened), "the confirmed end releases the old binding")
 }
 
 // TestStartAgentsDoesNotDuplicateAnAttachedGuide checks that choosing a

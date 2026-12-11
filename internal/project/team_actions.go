@@ -416,7 +416,12 @@ func (s *Server) currentTeam() (Record, []teamRole) {
 	if record.Team == "" {
 		record.Team = teamName(filepath.Base(record.Directory), record.ID)
 	}
-	return record, registeredTeamRoles(record.Agents)
+	roles := registeredTeamRoles(record.Agents)
+	for i, role := range roles {
+		roles[i].ManagedStopped = s.state.sessions[role.Handle].Retired
+		roles[i].HasManagedBinding = s.state.managedTerminalLocked(role.Handle, record.Agents[role.Handle]) != ""
+	}
+	return record, roles
 }
 
 // saveTeamName saves the project's Chorus team name the first time the team

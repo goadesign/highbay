@@ -714,11 +714,10 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal,
 		"a live terminal that no longer belongs to the managed guide loses its saved address")
 
-	// A bound address identifies a managed session for any registered role.
+	// The discoverable record still stores only the managed guide binding.
 	assert.NoError(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t-12"}))
-	assert.NoError(t, validateAgent("builder-1", agentRecord{Role: "builder", Folder: record.Directory, Terminal: "t-12"}))
-	assert.NoError(t, validateAgent("skeptic-1", agentRecord{Role: "skeptic", Folder: record.Directory, Terminal: "t-12"}))
-	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t-12", ManagedStopped: true}))
+	assert.Error(t, validateAgent("builder-1", agentRecord{Role: "builder", Folder: record.Directory, Terminal: "t-12"}))
+	assert.Error(t, validateAgent("skeptic-1", agentRecord{Role: "skeptic", Folder: record.Directory, Terminal: "t-12"}))
 	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "bad term"}))
 	assert.Error(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "bad\nterm"}))
 }
@@ -746,7 +745,7 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Equal(t, "skeptic", skepticRun.Labels[labelRole])
 		assert.Equal(t, server.state.SkepticDir(), skepticRun.Cwd)
 		assert.Equal(t, "/bin/codex", skepticRun.Argv[0], "skeptic must choose codex when guide already uses claude")
-		assert.Equal(t, agentRecord{Role: "skeptic", Folder: server.state.SkepticDir(), Terminal: "t2"}, server.state.Record.Agents[skepticHandle])
+		assert.Equal(t, agentRecord{Role: "skeptic", Folder: server.state.SkepticDir()}, server.state.Record.Agents[skepticHandle])
 		assert.NotContains(t, server.state.Record.SavedChoices, "skeptic")
 
 		// Discover from inside SkepticDir resolves back to the owning project State.

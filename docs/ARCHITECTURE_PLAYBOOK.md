@@ -233,9 +233,11 @@ terminal's identity and status from Herdr Core, and ends the approved terminal.
 It then asks the same server to stop through its idle check. The existing
 server owns the decision about ongoing project work throughout the upgrade.
 
-Highbay records the end of the exact managed terminal in its agent's project
-record. The running server records ends confirmed by Herdr Core, including
-while an upgrade is refused. After a successful stop, the launcher records
+The project state store keeps managed agent lifetimes in a private file.
+The guide's live address stays with its credential registration so stdio
+relays can find it across builds. The running server records ends confirmed
+by Herdr Core, including when an upgrade is refused. After a successful stop,
+the launcher records
 confirmed ends while it holds the start lock and the card store is idle.
 Starting a new managed terminal or attaching an editor session takes over
 the role. A Chorus watcher that outlives the old terminal cannot do so.

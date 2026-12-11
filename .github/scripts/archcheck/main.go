@@ -125,6 +125,7 @@ func checkDir(root string) error {
 			if strings.HasPrefix(rel, "internal/project/") {
 				checkRoleAvailabilityOwner(rel, fset, file, &findings)
 			}
+			checkManagedSessionWriters(rel, fset, file, &findings)
 		}
 		return nil
 	})
@@ -132,6 +133,40 @@ func checkDir(root string) error {
 		checkGoaDesign(unit.fset, unit.file, methodPrefixes, &findings)
 	}
 	return errors.Join(err, errors.Join(findings...))
+}
+
+// checkManagedSessionWriters restricts the CLI lifecycle writes to commands
+// that own the project start lock and wait for the card store to be idle.
+func checkManagedSessionWriters(rel string, fset *token.FileSet, file *ast.File, findings *[]error) {
+	for _, declaration := range file.Decls {
+		var name string
+		if decl, ok := declaration.(*ast.FuncDecl); ok {
+			name = decl.Name.Name
+		}
+		projectStop := rel == "cmd/highbay/project_stop.go" && name == "stopProjectAgents"
+		downCleanup := rel == "cmd/highbay/down.go" && name == "cleanStoppedProjectTerminals"
+		ast.Inspect(declaration, func(node ast.Node) bool {
+			selector, ok := node.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			switch selector.Sel.Name {
+			case "RecordStoppedManagedTerminals":
+				if projectStop || downCleanup {
+					return true
+				}
+			case "ReleaseUnavailableManagedBindings":
+				if projectStop {
+					return true
+				}
+			default:
+				return true
+			}
+			*findings = append(*findings, fmt.Errorf("%s: only project stop and down may record CLI-managed terminal ends",
+				fset.Position(selector.Pos())))
+			return true
+		})
+	}
 }
 
 // checkRoleAvailabilityOwner keeps Chorus presence behind the role classifier.

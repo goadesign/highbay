@@ -42,6 +42,9 @@ type View = genhighbay.TeamSnapshot
 		write(t, root, "internal/project/team_availability.go", `package project
 func roleAvailability(o observation) { o.present() }
 `)
+		write(t, root, "cmd/highbay/project_stop.go", `package main
+func stopProjectAgents(s state) { s.RecordStoppedManagedTerminals(nil) }
+`)
 		write(t, root, "internal/project/views_browser_ux_test.go", `package project
 import _ "github.com/goadesign/highbay/internal/uxplayer"
 `)
@@ -65,6 +68,12 @@ func main() {}
 			rel:  "internal/project/team_workers.go",
 			src:  "package project\nfunc start(o observation) { o.present() }\n",
 			want: "use role availability to decide whether an agent can act",
+		},
+		{
+			name: "managed session write outside stop",
+			rel:  "cmd/highbay/status.go",
+			src:  "package main\nfunc status(s state) { s.RecordStoppedManagedTerminals(nil) }\n",
+			want: "only project stop and down may record CLI-managed terminal ends",
 		},
 		{
 			name: "preposition-suffixed Goa type name",

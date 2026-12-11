@@ -33,6 +33,8 @@ type (
 		Dir string
 		// Record is read or changed under mu after the start lock or card-store lock is acquired.
 		Record Record
+		// sessions holds the project's managed-agent lifecycle record under mu.
+		sessions map[string]managedAgentSession
 		// mu serializes the running server's credential and record changes.
 		mu sync.Mutex
 	}
@@ -69,10 +71,7 @@ type (
 		Role       string `json:"role"`
 		Folder     string `json:"folder"`
 		ServiceKey string `json:"service_key,omitempty"`
-		// Terminal is the address of the managed terminal Highbay started.
-		Terminal string `json:"terminal,omitempty"`
-		// ManagedStopped records retired managed ownership until a new session takes the role.
-		ManagedStopped bool `json:"managed_stopped,omitempty"`
+		Terminal   string `json:"terminal,omitempty"`
 	}
 	// dismissedMessage records one Project channel message silently dismissed
 	// from Needs you, matched by channel, sequence number, and Chorus's
@@ -891,8 +890,8 @@ func validateAgent(actor string, agent agentRecord) error {
 	if agent.ServiceKey != "" && (agent.Role != "builder" || !validTeamName(agent.ServiceKey)) {
 		return errors.New("agent service_key is valid only for builder workers")
 	}
-	if agent.Terminal != "" && (agent.ManagedStopped || !validTerminalAddress(agent.Terminal)) {
-		return errors.New("agent terminal must name a running managed session")
+	if agent.Terminal != "" && (agent.Role != "guide" || !validTerminalAddress(agent.Terminal)) {
+		return errors.New("agent terminal is valid only for a managed guide")
 	}
 	return nil
 }
