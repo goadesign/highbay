@@ -198,6 +198,6 @@
 }
 
 @media (max-width: 360px) {
-  .ui-dock-tab-list { gap: 0; justify-content: space-evenly; }
-  .ui-dock-tab { padding-inline: calc(var(--s1) / 2); }
+  .ui-dock-tab-list { flex-wrap: nowrap; gap: 0; justify-content: space-between; }
+  .ui-dock-tab { padding-inline: 2px; font-size: 12px; }
 }

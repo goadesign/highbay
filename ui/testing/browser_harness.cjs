@@ -1357,10 +1357,12 @@ async function runFirstBriefScenario(dt, input, facts) {
     const dockHeaderFits = `(() => {
       const header = document.querySelector(".ui-dock-header");
       const bounds = header.getBoundingClientRect();
-      const buttons = Array.from(header.querySelectorAll("button"), (button) => button.getBoundingClientRect());
-      return buttons.length === 5 && buttons.every((button, index) =>
-        button.left >= bounds.left && button.right <= bounds.right &&
-        (index === 0 || buttons[index - 1].right <= button.left + 0.5));
+      const buttons = Array.from(header.querySelectorAll("button"));
+      const boxes = buttons.map((button) => button.getBoundingClientRect());
+      return buttons.length === 5 && boxes.every((box, index) =>
+        box.left >= bounds.left && box.right <= bounds.right &&
+        buttons[index].scrollWidth <= buttons[index].clientWidth &&
+        (index === 0 || boxes[index - 1].right <= box.left + 0.5));
     })()`;
     if (!await evaluate(tab, dockHeaderFits)) {
       const controls = await evaluate(tab, `Array.from(document.querySelectorAll(".ui-dock-header button"), (button) => {
