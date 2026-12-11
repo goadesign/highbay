@@ -4,6 +4,7 @@ package project
 
 import (
 	"context"
+	"time"
 
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/hc"
@@ -74,6 +75,18 @@ func UpgradeAgentBlocker(terminal hc.Terminal, shell string) string {
 		}
 	}
 	return "agent_state_unknown"
+}
+
+// SilentAgentTerminal reports whether a live agent has passed its startup
+// window without ever reporting status. Both the workspace and the launcher
+// use it. A terminal with a missing current report may still be active.
+func SilentAgentTerminal(terminal hc.Terminal, shell string, now time.Time) bool {
+	if terminal.Reported || terminal.Status != nil || terminal.CreatedMS == 0 ||
+		terminal.Reason == "spawn_pending" || terminal.PID == 0 && terminal.Reason != "" ||
+		!hc.RoleRunning(terminal, shell) {
+		return false
+	}
+	return now.Sub(time.UnixMilli(int64(terminal.CreatedMS))) >= teamSilentBound
 }
 
 // ManagedTerminalRoleTitle displays a managed terminal's registered role.

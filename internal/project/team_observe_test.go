@@ -204,6 +204,14 @@ func TestRoleState(t *testing.T) {
 			want: want{state: "needs_you", attention: "silent", terminal: true},
 		},
 		{
+			name: "a prior report with no current root status",
+			terminals: []hc.Terminal{live(func(t *hc.Terminal) {
+				t.Status = nil
+				t.CreatedMS = uint64(now.Add(-teamSilentBound).UnixMilli())
+			})},
+			want: want{state: "unknown", attention: "none", terminal: true},
+		},
+		{
 			name:      "agent exited to its shell",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Foreground = &hc.Foreground{Argv: []string{"-zsh"}} })},
 			want:      want{state: "ended", attention: "none", terminal: true},

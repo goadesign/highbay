@@ -439,12 +439,16 @@ every project's state folder is `<UserConfigDir>/highbay/operator`:
 **Starting, attaching and failures.** A start lock serializes simultaneous
 commands. A running server is attached to only after it proves the project's
 identity and reports the build it started from, the SHA-256 of its
-executable, which must be that of the `highbay` attaching. A server another
-build started, such as the one still running after a new `highbay` is
-installed, is refused with `highbay: this project's server was started by
-another build of highbay; run highbay stop, then highbay`; `highbay stop` stops a
-server of any build. A record left by a server that died is stale and is
-removed by the next start. With `hc` available, the server runs in its own
+executable. If the server runs a different build, `highbay` asks whether
+project work and managed agents are idle before restarting it. When a managed
+agent has run for a minute without reporting activity, `highbay` names it and
+asks for permission to end it. Answer `y` while the agent is waiting for you.
+Declining or running with piped input leaves the agent and server running.
+The old server still checks for active project work after the approved agent
+ends. You can also stop a server of any build with `highbay stop`.
+
+A record left by a server that died is stale and is removed by the next start.
+With `hc` available, the server runs in its own
 Herdr terminal labeled `highbay_project=<project id>`. Without `hc`, it runs
 as a detached background process and sends its output to the private
 `serve-startup.log` in the state folder. Both survive the launching shell.
@@ -2404,7 +2408,7 @@ folder fails closed while preserving the saved record and staging directory.
 | --- | --- |
 | `unprocessable` (`422`) | `module_path` or `dir` is invalid. |
 | `conflict` (`409`) | The workspace already holds a project or durable work based on it, the child destination exists, or the in-place destination contains an entry the operation cannot preserve. |
-| `not_implemented` (`501`) | The `highbay` binary was built without an exact module version. Install a tagged or pseudo-versioned release, stop the running project server with `highbay stop` in the project folder (it keeps the version it started with, and a new `highbay` refuses to attach to an older server), restart the coding agent so its `highbay stdio` is the new build, then call `init_project` again. |
+| `not_implemented` (`501`) | The `highbay` binary was built without an exact module version. Install a tagged or pseudo-versioned release, restart the project server with [`highbay`](#highbay-and-highbay-stop), restart the coding agent so its `highbay stdio` uses the installed build, then call `init_project` again. |
 
 #### `generate_code`
 
