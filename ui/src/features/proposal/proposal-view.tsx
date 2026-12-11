@@ -17,7 +17,7 @@ import {
   DecisionImpactRail, DecisionStepper, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
-import { AnswerReceipt, type ReceiptChoice } from "./answer-receipt";
+import { AnswerReceipt, savedReceiptChoices } from "./answer-receipt";
 
 interface ProposalViewProps {
   changeID: string;
@@ -29,6 +29,7 @@ interface ProposalViewProps {
   questionsToAnswer: ReadonlySet<string>;
   original: React.ReactNode;
   updateNotice?: React.ReactNode;
+  unsentAnswer?: string;
   designUpdatesAction?: React.ReactNode;
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
@@ -60,7 +61,7 @@ interface ProposalViewProps {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, questionsToAnswer, original, updateNotice, designUpdatesAction, boundary, privateSources,
+  changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, questionsToAnswer, original, updateNotice, unsentAnswer, designUpdatesAction, boundary, privateSources,
   disabled, error, draft, activeNote, sendingNote, onDraft, onOpenCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate,
   onDecision, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
@@ -130,29 +131,7 @@ export function ProposalView({
   ];
   const answered = questions.filter((item) => item.answer !== undefined);
   const unanswered = questions.filter((item) => questionsToAnswer.has(item.key));
-  const receiptChoices = new Map<string, ReceiptChoice>();
-  function addReceiptChoice(key: string, answer: string, updateID?: string) {
-    receiptChoices.set(key, { key, updateID, question: questions.find((item) => item.key === key)?.text, answer });
-  }
-  if (receipt?.kind === "recorded") {
-    const item = answered.find((question) => question.key === receipt.decisionKey);
-    if (item?.answer !== undefined) addReceiptChoice(item.key, item.answer);
-  } else if (receiptUpdate !== undefined) {
-    if (receiptUpdate.input.kind === "answer") {
-      for (const choice of receiptUpdate.input.choices) addReceiptChoice(choice.decision_key, choice.answer, receiptUpdate.update_id);
-    }
-    const reply = receiptUpdate.reply;
-    if (reply !== undefined) addReceiptChoice(reply.decision_key, reply.answer, receiptUpdate.update_id);
-  }
-  if (receipt !== undefined) {
-    const openedRevision = receiptUpdate?.base.from.kind === "revision"
-      ? receiptUpdate.base.from.request_revision : receiptUpdate?.reply?.seen_revision ?? revision.request_revision;
-    for (const answer of answers) {
-      if (answer.status === "confirmed" && answer.seen_revision === openedRevision && !receiptChoices.has(answer.decision_key)) {
-        addReceiptChoice(answer.decision_key, answer.answer);
-      }
-    }
-  }
+  const receiptChoices = savedReceiptChoices(receipt, receiptUpdate, snapshot);
   const stagedQuestion = questions.find((item) => {
     const key = proposalDecisionStorageKey(changeID, revision.request_revision, item.key);
     const saved = inlineDrafts[key] ?? readProposalAnswer(key);
@@ -281,6 +260,9 @@ export function ProposalView({
           if (key === editingAnswer) finishEdit();
           else setAnswerEdit({ scope: editScope, key });
         }} onNavigate={onNavigate} />
+      {updateNotice}
+      {updateNotice === undefined || !unsentAnswer || editingAnswer !== undefined ? null
+        : <Textarea aria-label="Unsent answer" value={unsentAnswer} readOnly rows={3} />}
       {openEdit?.error === undefined ? null : <p className="workspace-error" role="alert">{openEdit.error}</p>}
       {laterAnswer === undefined ? null : (
         <div className="answer-receipt-confirm">
@@ -443,7 +425,7 @@ export function ProposalView({
   </>;
 
   const statusNotices = <>
-    {updateNotice}
+    {savedReceipt === null ? updateNotice : undefined}
     {snapshot.stale ? <p className="overview-status">Showing the last evaluated design.</p> : null}
     {error === null ? null : <p className="workspace-error" role="alert">{error}</p>}
     {onOpenCurrent === undefined && onOpenAgreed === undefined ? null : (
@@ -684,11 +666,12 @@ export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
 
 // ProposalReadFallback keeps a saved answer accessible when its original form is unavailable.
 export function ProposalReadFallback({
-  error, answer, notice, earlierDesign, decisionKey, onRetry, onOpenCurrent, onAsk,
+  error, answer, notice, receipt, earlierDesign, decisionKey, onRetry, onOpenCurrent, onAsk,
 }: {
   error: string | null;
   answer: string;
   notice?: React.ReactNode;
+  receipt?: React.ReactNode;
   earlierDesign?: StudioSnapshot;
   decisionKey?: string;
   onRetry?: () => void;
@@ -708,6 +691,7 @@ export function ProposalReadFallback({
             <p role="alert">{error}</p>
           </>
         )}
+        {receipt}
         {answer === "" ? null : <Textarea aria-label="Unsent answer" value={answer} readOnly rows={3} />}
         {notice}
         {onRetry === undefined ? null : (

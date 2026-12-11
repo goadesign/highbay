@@ -3195,6 +3195,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
     export { TerminalPane } from "./src/ui/terminal.tsx";
     export { ProposalView, nextUnansweredDecisionKey } from "./src/features/proposal/proposal-view.tsx";
+    export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
     export { QuestionCard } from "./src/ui/design-review.tsx";
@@ -3253,7 +3254,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     Intl,
   });
   const {
-    DesignDiagram, TerminalPane, ProposalView, nextUnansweredDecisionKey,
+    DesignDiagram, TerminalPane, ProposalView, AnswerReceipt, nextUnansweredDecisionKey,
     WorkspaceStageBody, createAdoptionController, React, renderToStaticMarkup,
   } = module.exports;
 
@@ -3485,6 +3486,30 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     "retired flat proposal-question-row table must not render");
   assert.equal(proposalHtml.includes('class="ui-badge">Answer<'), false,
     "Answer control must not be a static unclickable Badge");
+
+  const failedReceipt = {
+    changeID: "chg-1",
+    update: {
+      update_id: "update-1",
+      accepted_at: "2026-01-01T00:00:00Z",
+      status: { state: "needs_attention", attention: { kind: "cannot_apply", reason: "The selected contact is unavailable." } },
+    },
+    compact: false,
+    disabled: false,
+    onChange: () => {},
+    onNavigate: () => {},
+  };
+  const failedChoices = [
+    { key: "q1", question: "First question?", answer: "Yes", updateID: "update-1" },
+    { key: "q2", question: "Second question?", answer: "No", updateID: "update-1" },
+  ];
+  const failedGroup = renderToStaticMarkup(React.createElement(AnswerReceipt, { ...failedReceipt, choices: failedChoices }));
+  assert.ok(failedGroup.includes('aria-label="Change answer to First question?"') &&
+    failedGroup.includes('aria-label="Change answer to Second question?"') && !failedGroup.includes("Choose again"),
+  "a failed group offers the replacement for each addressed choice without another chooser");
+  const failedSingle = renderToStaticMarkup(React.createElement(AnswerReceipt, { ...failedReceipt, choices: failedChoices.slice(0, 1) }));
+  assert.ok(failedSingle.includes("Choose again") && !failedSingle.includes("Change answer to"),
+    "one failed choice has a single recovery action");
 
   // 3b. A choice sends the active question and identifies the next unanswered one.
   const recordedAnswers = [];

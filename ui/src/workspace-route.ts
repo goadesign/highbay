@@ -706,7 +706,7 @@ export async function readSelectedChange(
   const retain = existing?.brief.change_id === current.id &&
     existing.design?.revision.request_revision === opened?.revision ? existing : null;
   if (keepDraft() && retain !== null) {
-    return { kind: "ok", selected: { ...retain, newerProposal: published.request_revision }, subjectError: null };
+    return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
   }
   const requested = changed && (opened.saved || keepDraft()) ? opened.revision : published.request_revision;
   const snapshot = await request("get_studio_snapshot", {
@@ -718,7 +718,7 @@ export async function readSelectedChange(
     const earlierDesign = requested === opened?.revision ? resolved : undefined;
     return {
       kind: "ok",
-      selected: { ...(retain ?? { brief: briefRead.result, card, earlierDesign }), newerProposal: published.request_revision },
+      selected: { ...(retain ?? { brief: briefRead.result, earlierDesign }), card, newerProposal: published.request_revision },
       subjectError: null,
     };
   }

@@ -1,8 +1,8 @@
 // The answer receipt stays beside the question and follows its saved update.
 import React from "react";
 import { designChangePosition, formatChangedDocTitle } from "../../domain/design-path";
-import type { WorkspaceAddress } from "../../domain/journey";
-import type { DesignUpdate, StudioChange } from "../../types";
+import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journey";
+import type { DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import { Button, Icon, WorkspaceLink, renderMessageMarkdown } from "../../ui";
 
 export interface ReceiptChoice {
@@ -10,6 +10,36 @@ export interface ReceiptChoice {
   updateID?: string;
   question?: string;
   answer: string;
+}
+
+// savedReceiptChoices reads accepted words and labels without substituting a
+// later choice for one recorded by the addressed update.
+export function savedReceiptChoices(
+  receipt: AnswerReceiptAddress | undefined, update: DesignUpdate | undefined, snapshot: StudioSnapshot | undefined,
+): ReadonlyMap<string, ReceiptChoice> {
+  const choices = new Map<string, ReceiptChoice>();
+  if (receipt === undefined) return choices;
+  const answers = snapshot?.decision_answers ?? [];
+  function add(key: string, answer: string, updateID?: string) {
+    choices.set(key, { key, answer, updateID, question: snapshot?.decisions.find((item) => item.key === key)?.prompt });
+  }
+  if (receipt.kind === "recorded") {
+    const answer = answers.find((item) => item.decision_key === receipt.decisionKey);
+    if (answer !== undefined) add(answer.decision_key, answer.answer);
+  } else if (update !== undefined) {
+    if (update.input.kind === "answer") {
+      for (const choice of update.input.choices) add(choice.decision_key, choice.answer, update.update_id);
+    }
+    if (update.reply !== undefined) add(update.reply.decision_key, update.reply.answer, update.update_id);
+  }
+  const openedRevision = update?.base.from.kind === "revision"
+    ? update.base.from.request_revision : update?.reply?.seen_revision ?? snapshot?.request_revision;
+  for (const answer of answers) {
+    if (answer.status === "confirmed" && answer.seen_revision === openedRevision && !choices.has(answer.decision_key)) {
+      add(answer.decision_key, answer.answer);
+    }
+  }
+  return choices;
 }
 
 interface AnswerReceiptProps {
@@ -31,6 +61,8 @@ export function AnswerReceipt({
   const failure = status?.state === "needs_attention" && status.attention.kind === "cannot_apply"
     ? status.attention.reason : undefined;
   const canChange = status === undefined || status.state === "pending" || status.state === "applying";
+  const failedChoices = failure === undefined ? [] : choices.filter((choice) => choice.updateID === update?.update_id);
+  const singleFailure = failedChoices.length === 1 ? failedChoices[0] : undefined;
   return (
     <section className="answer-receipt" aria-label="Your answers" data-compact={compact || undefined}
       data-answer-update={update?.update_id}>
@@ -52,9 +84,11 @@ export function AnswerReceipt({
               {choice.question === undefined ? null : <span>{choice.question}</span>}
               <strong>{choice.answer}</strong>
             </div>
-            {canChange || choice.updateID === undefined ? <Button variant="ghost" disabled={disabled} aria-expanded={editing === choice.key}
+            {canChange || choice.updateID === undefined || (failedChoices.length > 1 && failedChoices.includes(choice)) ? (
+              <Button variant="ghost" disabled={disabled} aria-expanded={editing === choice.key}
               aria-label={choice.question === undefined ? "Change answer" : "Change answer to " + choice.question}
-              onClick={() => onChange(choice.key)}>Change</Button> : null}
+              onClick={() => onChange(choice.key)}>Change</Button>
+            ) : null}
           </li>
         ))}
       </ul>
@@ -80,10 +114,9 @@ export function AnswerReceipt({
         <div className="answer-receipt-result">
           <strong>Couldn’t apply these answers</strong>
           {renderMessageMarkdown(failure, { softBreak: "space" })}
-          <Button variant="secondary" disabled={disabled} onClick={() => {
-            const first = choices.find((choice) => choice.updateID === update?.update_id);
-            if (first !== undefined) onChange(first.key);
-          }}>Choose again</Button>
+          {singleFailure === undefined ? null : (
+            <Button variant="secondary" disabled={disabled} onClick={() => onChange(singleFailure.key)}>Choose again</Button>
+          )}
         </div>
       )}
       {status?.state === "cancelled" || status?.state === "not_applied" ? (

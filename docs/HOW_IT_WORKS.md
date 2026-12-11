@@ -215,6 +215,7 @@ the updated design is ready, the answer links to the parts that changed.
 
 Use **Change** to replace a waiting answer. If the Architect has already
 taken it, Highbay asks whether you want to send another answer after that work.
+The receipt still shows the result when work finishes while you have an unsent draft.
 
 The Skeptic independently checks the evaluated design for missed outcomes,
 failure modes, trust boundaries, and choices that need an answer. The

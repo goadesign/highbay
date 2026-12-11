@@ -14,6 +14,7 @@ import { ProjectHome, type ProjectMergeNotice } from "./features/project/project
 import { VerdictView, type VerdictLiveTrial } from "./features/verdict/verdict-view";
 import { ProposalReadFallback, ProposalVersionNotice, ProposalView } from "./features/proposal/proposal-view";
 import { ProposalAgreement, type ProposalAgreementProps } from "./features/proposal/proposal-agreement";
+import { AnswerReceipt, savedReceiptChoices } from "./features/proposal/answer-receipt";
 import { SentWalkCorrection, WalkCorrection, WalkView } from "./features/walk/walk-view";
 import { InspectView } from "./features/inspect/inspect-view";
 import type { keepDocumentDrafts } from "./features/inspect/document-drafts";
@@ -504,10 +505,14 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
   const card = selected?.card;
   const successor = card?.proposed_revision;
   const changeUpdates = card?.design_updates;
+  const receipt = address.kind === "change" ? address.proposal?.receipt : undefined;
+  const receiptUpdate = receipt?.kind === "update"
+    ? changeUpdates?.items.find((item) => item.update_id === receipt.updateID)
+    : undefined;
   const newerProposal = selected?.newerProposal;
   const revisionNotice = newerProposal === undefined || address.kind !== "change" ? undefined :
     <ProposalVersionNotice onReview={() => onNavigate({
-      kind: "change", id: address.id, proposal: { revision: newerProposal },
+      kind: "change", id: address.id, proposal: { revision: newerProposal, receipt },
     })} />;
 
   if (revisionNotice === undefined && address.kind === "change" &&
@@ -768,10 +773,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         />
       );
     }
-    const receipt = address.proposal?.receipt;
-    const receiptUpdate = receipt?.kind === "update"
-      ? savedCard?.design_updates?.items.find((item) => item.update_id === receipt.updateID)
-      : undefined;
     return (
       <ProposalView
         key={changeID}
@@ -779,6 +780,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         revision={design.revision}
         snapshot={design.snapshot}
         updateNotice={revisionNotice}
+        unsentAnswer={unsentAnswer}
         designUpdatesAction={historyButton}
         decisionKey={address.proposal?.decision}
         receipt={receipt}
@@ -886,6 +888,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
 
   return (
     <ProposalReadFallback error={subjectError} answer={unsentAnswer} notice={revisionNotice}
+      receipt={address.kind !== "change" || receiptUpdate === undefined ? undefined : (
+        <AnswerReceipt changeID={address.id} update={receiptUpdate}
+          choices={[...savedReceiptChoices(receipt, receiptUpdate, selected?.earlierDesign).values()]}
+          compact={false} disabled onChange={() => {}} onNavigate={onNavigate} />
+      )}
       earlierDesign={selected?.earlierDesign} decisionKey={address.kind === "change" ? address.proposal?.decision : undefined}
       onRetry={subjectError === null || disabled ? undefined : onRefresh}
       onOpenCurrent={address.kind === "change" && address.proposal !== undefined ? () => onNavigate({ kind: "change", id: address.id }) : undefined}

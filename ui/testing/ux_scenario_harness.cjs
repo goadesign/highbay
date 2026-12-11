@@ -2934,6 +2934,16 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   return before;
 }
 
+// typeAnswerDraft edits words in the open answer field without submitting them.
+async function typeAnswerDraft(tab, words) {
+  await evaluate(tab, `(() => {
+    const field = document.querySelector(".ui-question-card textarea");
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    setter.call(field, ${JSON.stringify(words)});
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+}
+
 // changeTakenAnswer requires explicit permission to send a second update.
 async function changeTakenAnswer(tab) {
   const url = await evaluate(tab, "location.href");
@@ -2960,12 +2970,7 @@ async function changeTakenAnswer(tab) {
   await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
   const editLater = await until(tab, 'document.querySelector(".ui-question-card textarea") !== null');
   if (editLater.timed_out) throw new Error("answer-receipt: the later answer cannot be edited");
-  await evaluate(tab, `(() => {
-    const field = document.querySelector(".ui-question-card textarea");
-    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
-    setter.call(field, "Check branch hours.");
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  })()`);
+  await typeAnswerDraft(tab, "Check branch hours.");
   await navigate(tab, url);
   const reopened = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(first)} &&
     document.querySelector(".answer-receipt").innerText.includes("One full day")`);
@@ -2988,6 +2993,13 @@ async function changeTakenAnswer(tab) {
   await navigate(tab, url);
   const originalReceipt = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(first)}`);
   if (originalReceipt.timed_out) throw new Error("answer-receipt: the original update did not reopen");
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const editOriginal = await until(tab, 'document.querySelector(".ui-question-card textarea") !== null');
+  if (editOriginal.timed_out) throw new Error("answer-receipt: the original editor did not open");
+  await typeAnswerDraft(tab, "Check how long the original hold lasts.");
+  await evaluate(tab, 'document.querySelector(".ui-question-skip button").click()');
+  const closed = await until(tab, '!document.querySelector(".ui-question-card")');
+  if (closed.timed_out) throw new Error("answer-receipt: closing the editor kept it open");
 }
 
 async function runScenario(dt, input, activeOrigin, scenarioName) {
@@ -3293,6 +3305,15 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`);
     if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
     sameAnswerAnchors(answerBefore, await answerAnchors(tab, ".answer-receipt", viewports, themes));
+    const draft = `document.querySelector('textarea[aria-label="Unsent answer"]')?.value === "Check how long the original hold lasts."`;
+    const intact = await until(tab, draft);
+    if (intact.timed_out) throw new Error("answer-receipt: application hid the unsent draft on this update");
+    if (await evaluate(tab, 'document.querySelector(".proposal-agreement-note")?.textContent.includes("when the Architect finishes")')) {
+      throw new Error("answer-receipt: the applied receipt still says the Architect must finish");
+    }
+    await navigate(tab, await evaluate(tab, "location.href"));
+    const reopened = await until(tab, `document.querySelector(".answer-receipt-result")?.innerText.includes("Applied") && ${draft}`);
+    if (reopened.timed_out) throw new Error("answer-receipt: reload must keep both the Applied result and its unsent draft");
   }
 
   // Explore post-scenario views (failing loudly if any expected surface is missing).
