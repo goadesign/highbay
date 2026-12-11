@@ -1485,6 +1485,18 @@ async function exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, 
   }
   await waitForPaint(tab);
 
+  const previews = await evaluate(tab, `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-item"))
+    .filter(item => Array.from(item.querySelectorAll("button")).some(button => button.textContent.trim() === "Read message"))
+    .map(item => item.querySelector(".needs-you-tray-summary")?.textContent.trim())`);
+  const expected = [
+    "Should bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?",
+    "Mentioned you in Project channel.",
+  ];
+  const missing = expected.filter(preview => !previews.includes(preview));
+  if (missing.length > 0) {
+    throw new Error(`identity-wake-spoof: missing preview with Read message for address-only post: ${JSON.stringify(missing)}`);
+  }
+
   const scaleViewportNames = new Set(["desktop", "laptop", "phone", "phone-se"]);
   const scaleViewports = withCompactPhoneViewport(viewports).filter((vp) => scaleViewportNames.has(vp.name));
   const activeThemes = captureDir ? themes : [themes[0]];
