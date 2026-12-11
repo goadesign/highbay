@@ -1,0 +1,199 @@
+// This file selects activity from the saved work and observed roles in one workspace read.
+package controlplane
+
+import (
+	"cmp"
+	"slices"
+	"strings"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+)
+
+// activityWork records work and its source time while selecting each subject's current entry.
+type activityWork struct {
+	subject genhighbay.WorkspaceActivitySubject
+	key     string
+	work    *genhighbay.WorkspaceActivityWork
+	at      time.Time
+}
+
+// selectWorkspaceActivity relates live role work to its exact saved subject.
+// A report bound to an old build target cannot describe its successor.
+func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*genhighbay.WorkspaceActivity {
+	project := genhighbay.NewWorkspaceActivitySubjectProject(&genhighbay.ProjectActivitySubject{})
+	briefs := make(map[string]briefRecord, len(state.pendingBriefs))
+	for _, brief := range state.pendingBriefs {
+		briefs[brief.ChangeID] = brief
+	}
+	updates := make(map[string]*savedDesignUpdate)
+	for _, record := range state.records {
+		update := record.firstUnfinishedDesignUpdate()
+		if update != nil && (update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindPending ||
+			update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying) {
+			updates[record.card.ChangeID] = update
+		}
+	}
+	attention := make(map[string]string, len(state.terminalRequests))
+	for _, request := range state.terminalRequests {
+		attention[request.Handle] = request.Kind
+	}
+	var entries []activityWork
+	for _, role := range state.workspaceTeam.Snapshot.Roles {
+		facts := state.workspaceTeam.ObservedWork[role.Handle]
+		work, changeID := selectAgentActivity(role, facts.LaunchTask, briefs, updates, attention[role.Handle])
+		if work == nil {
+			continue
+		}
+		subject, key := project, "project"
+		if role.Role == "builder" || role.Role == "test_writer" {
+			if state.target != nil && !state.target.Paused && facts.AssignedTarget == state.target.Target.ID {
+				subject = genhighbay.NewWorkspaceActivitySubjectBuild(facts.AssignedTarget)
+				key = "build:" + string(facts.AssignedTarget)
+			} else if attention[role.Handle] == "" {
+				continue
+			} else {
+				work.Headline = nil
+				work.Steps = []*genhighbay.ProgressStep{}
+			}
+		} else if changeID != "" {
+			subject = genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID))
+			key = "change:" + changeID
+		}
+		entries = append(entries, activityWork{
+			subject: subject, key: key, at: roleActivityTime(role),
+			work: &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorAgent(work)},
+		})
+	}
+
+	// Server-owned operations join the same ordered work without a second read.
+	operation := func(
+		subject genhighbay.WorkspaceActivitySubject, key string,
+		kind genhighbay.WorkspaceOperationActivity, at time.Time,
+	) {
+		entries = append(entries, activityWork{
+			subject: subject, key: key, at: at,
+			work: &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorHighbay(kind)},
+		})
+	}
+	if state.list.InitializingPhase != nil {
+		operation(project, "project", "initializing", time.Time{})
+	} else if baselineChecking {
+		operation(project, "project", "baseline", time.Time{})
+	}
+	if open, target := state.list.OpenBuild, state.target; open != nil && target != nil && !target.Paused {
+		if _, preparing := target.Setup.Progress.AsPreparing(); preparing {
+			subject := genhighbay.NewWorkspaceActivitySubjectBuild(target.Target.ID)
+			operation(subject, "build:"+string(target.Target.ID), "build_setup", activityTimestamp(open.StartedAt))
+		}
+		if check := target.Verification; check != nil {
+			attempt := check.LatestAttempt
+			passing := state.workspacePassingBuild()
+			if attempt.TargetID == target.Target.ID && (attempt.State == "running" ||
+				(attempt.State == "passed" && attempt.InputsCurrent && (passing == nil || passing.RunID != attempt.RunID))) {
+				subject := genhighbay.NewWorkspaceActivitySubjectVerification(&genhighbay.VerificationActivitySubject{
+					ChangeID: open.ChangeID, RunID: attempt.RunID,
+				})
+				kind := genhighbay.WorkspaceOperationActivity("verification_running")
+				if attempt.State == "passed" {
+					kind = "verification_passed"
+				}
+				operation(subject, "run:"+attempt.RunID, kind, activityTimestamp(attempt.AcceptedAt))
+			}
+		}
+	}
+
+	slices.SortStableFunc(entries, func(a, b activityWork) int { return b.at.Compare(a.at) })
+	groups := make(map[string]*genhighbay.WorkspaceActivity)
+	result := make([]*genhighbay.WorkspaceActivity, 0)
+	for _, entry := range entries {
+		group := groups[entry.key]
+		if group == nil {
+			group = &genhighbay.WorkspaceActivity{Subject: entry.subject}
+			groups[entry.key] = group
+			result = append(result, group)
+		}
+		group.Work = append(group.Work, entry.work)
+	}
+	return result
+}
+
+// selectAgentActivity describes live or actionable role work without claiming that
+// an ended terminal is still applying an update or reading a request.
+func selectAgentActivity(
+	role *genhighbay.TeamRoleState, launch ArchitectTask, briefs map[string]briefRecord,
+	updates map[string]*savedDesignUpdate, attention string,
+) (*genhighbay.WorkspaceAgentActivity, string) {
+	changeID := ""
+	if role.Progress != nil {
+		changeID = derefString(role.Progress.ChangeID)
+	} else if role.ActiveChangeID != nil {
+		changeID = *role.ActiveChangeID
+	}
+	if changeID == "" && role.Progress == nil && launch.Kind == ArchitectBrief {
+		if _, present := briefs[launch.ChangeID]; present {
+			changeID = launch.ChangeID
+		}
+	}
+	if changeID == "" && role.Progress == nil && launch.Kind == ArchitectDesignUpdate {
+		if update := updates[launch.ChangeID]; update != nil && update.Item.UpdateID == launch.UpdateID {
+			changeID = launch.ChangeID
+		}
+	}
+	brief, hasBrief := briefs[changeID]
+	unopened := role.Role == "guide" && hasBrief && brief.ArchitectReadAt == nil
+	reading := role.Role == "guide" && hasBrief && brief.ArchitectReadAt != nil && brief.Outcomes == nil && role.Progress == nil
+	kind := "working"
+	switch {
+	case role.Availability == "stopped":
+		worker := role.Role == "builder" || role.Role == "test_writer"
+		if attention == "" && !unopened && !worker && (role.Role != "guide" || len(updates) == 0) {
+			return nil, ""
+		}
+		kind = "stopped"
+		if unopened {
+			kind = "stopped_before_open"
+		}
+	case attention == "unknown":
+		kind = "input"
+	case attention != "":
+		kind = attention
+	case reading && (role.State == "working" || role.State == "starting"):
+		kind = "reading"
+	case role.State == "starting":
+		kind = "starting"
+	case unopened && (role.Availability == "running" || role.Availability == "connected"):
+		kind = "waiting_to_open"
+	}
+	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle, State: kind, Steps: []*genhighbay.ProgressStep{}}
+	if kind != "stopped" && kind != "stopped_before_open" && kind != "error" && role.Progress != nil &&
+		(role.State == "working" || role.State == "waiting" || attention != "") {
+		result.Headline = &role.Progress.Headline
+		result.Steps = nonNilSlice(role.Progress.Steps)
+	}
+	if kind == "working" && result.Headline == nil {
+		if role.State != "working" {
+			return nil, ""
+		}
+		headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
+		if headline == "" {
+			return nil, ""
+		}
+		result.Headline = &headline
+	}
+	return result, changeID
+}
+
+// roleActivityTime orders roles using only timestamps already observed in the snapshot.
+func roleActivityTime(role *genhighbay.TeamRoleState) time.Time {
+	if role.Progress != nil {
+		return activityTimestamp(role.Progress.UpdatedAt)
+	}
+	return activityTimestamp(cmp.Or(derefString(role.ActivitySince), derefString(role.StateSince)))
+}
+
+// activityTimestamp orders a missing or unknown time after observed times.
+func activityTimestamp(raw string) time.Time {
+	at, _ := time.Parse(time.RFC3339Nano, raw)
+	return at
+}

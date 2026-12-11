@@ -38,6 +38,8 @@ type projectChanges struct {
 	waitingEnhancement *genhighbay.WorkspaceProposal
 	blockingDefect     *genhighbay.WorkspaceProposal
 	workspaceTeam      WorkspaceTeam
+	terminalRequests   []*genhighbay.WorkspaceAgentRequest
+	activity           []*genhighbay.WorkspaceActivity
 	testRepair         *genhighbay.TestRepair
 	migration          *genhighbay.RepositoryMigration
 	storyRefreshState  string
@@ -288,6 +290,7 @@ func (c *ControlPlane) readProjectChanges(
 	initializing := c.initPhase.Load()
 	approvalAvailable := false
 	var adoption string
+	var baselineChecking bool
 	var (
 		story      storyEvaluationVersion
 		draftState *string
@@ -301,7 +304,7 @@ func (c *ControlPlane) readProjectChanges(
 			}
 		}
 		if !hasSavedWorkspaceDesign(records) {
-			adoption, err = c.adoptionVersion(ctx)
+			adoption, baselineChecking, err = c.adoptionVersion(ctx)
 			if err != nil {
 				return nil, err
 			}
@@ -451,6 +454,21 @@ func (c *ControlPlane) readProjectChanges(
 			}
 		}
 	}
+	state := &projectChanges{
+		list: &genhighbay.ChangeList{
+			Changes: items, Designing: designing, ApprovalAvailable: approvalAvailable,
+			InitializingPhase: initializing, DraftState: draftState, TargetBranch: targetBranch, OpenBuild: openBuild,
+		},
+		records: records, pendingBriefs: briefs.pending, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
+		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
+		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
+		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyRefreshState: story.State,
+		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
+	}
+	if team != nil {
+		state.terminalRequests = workspaceTerminalRequests(state)
+		state.activity = selectWorkspaceActivity(state, baselineChecking)
+	}
 	raw, err := json.Marshal(struct {
 		Adoption                 string                                  `json:"adoption,omitempty"`
 		TestRepair               *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
@@ -478,8 +496,9 @@ func (c *ControlPlane) readProjectChanges(
 		CheckableMerges          []*genhighbay.BuildTarget               `json:"checkable_merges"`
 		UnreadableFiles          []string                                `json:"unreadable_files,omitempty"`
 		Unreadable               []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
+		Activity                 []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
 	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, workspaceTeam.ChannelRequests, workspaceTeam.ChannelHistoryIncomplete, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
-		openBuild, target, agreements, checkable, unreadableNames, unknown})
+		openBuild, target, agreements, checkable, unreadableNames, unknown, state.activity})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)
@@ -490,23 +509,8 @@ func (c *ControlPlane) readProjectChanges(
 	for _, pending := range designing {
 		pending.Delivery = deliveries[pending.ChangeID].result()
 	}
-	list := &genhighbay.ChangeList{
-		Changes:           items,
-		Designing:         designing,
-		Version:           hex.EncodeToString(sum[:]),
-		ApprovalAvailable: approvalAvailable,
-		InitializingPhase: initializing,
-		DraftState:        draftState,
-		TargetBranch:      targetBranch,
-		OpenBuild:         openBuild,
-	}
-	return &projectChanges{
-		list: list, records: records, pendingBriefs: briefs.pending, held: held, heldID: saved.ChangeID, target: target, agreements: agreements,
-		checkableMerges: checkable, mergedChanges: merged, targetBranchCommit: targetBranchCommit,
-		waitingEnhancement: waitingEnhancement, blockingDefect: blockingDefect,
-		workspaceTeam: workspaceTeam, testRepair: testRepair, migration: migration, storyRefreshState: story.State,
-		unreadableCards: unreadable, unreadableBriefs: briefs.unreadable, unknown: unknown,
-	}, nil
+	state.list.Version = hex.EncodeToString(sum[:])
+	return state, nil
 }
 
 // briefSummary takes the first line of a saved brief for lists without changing the brief.

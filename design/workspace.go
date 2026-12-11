@@ -118,6 +118,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Description("The project owner's readable changes, team, open build, and requests for attention at one read.")
 	Attribute("version", String, "Opaque current workspace version to pass to wait_for_changes.")
 	Attribute("team", TeamSnapshot, "The project team's last observed role states and Chorus connectivity.")
+	Attribute("activity", ArrayOf(WorkspaceActivity), "Current observed work grouped by subject, newest subject first. Empty when no work is observed.")
 	Attribute("designing", ArrayOf(WorkspaceChange), "Accepted briefs and changes whose first agreement is still being designed or reviewed.")
 	Attribute("ready_proposals", ArrayOf(WorkspaceProposal), "Proposals available for agreement, including proposals the owner chose to review later.")
 	Attribute("ready_agreements", ArrayOf(BuildAgreement), "Exact ordered agreements currently eligible to add. A caller can submit a prefix of this list.")
@@ -138,6 +139,6 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Attribute("adoption", WorkspaceAdoption, "Repository setup before the first design. Absent once the project is initialized or has established design work, and while initialization is active.")
 	Attribute("test_repair", TestRepair, "Saved baseline test repair when the owner has started one.")
 	Attribute("migration", RepositoryMigration, "The migration holding a saved feature, including its cleanup decision when the migration lands.")
-	Required("version", "team", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
+	Required("version", "team", "activity", "designing", "ready_proposals", "ready_agreements", "waiting_agreements", "preparing_agreements",
 		"set_aside_agreements", "checkable_merges", "agreement_summaries", "merged", "has_current_design", "waiting", "unreadable")
 })

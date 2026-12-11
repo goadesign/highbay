@@ -396,6 +396,12 @@
   background: color-mix(in srgb, var(--accent-soft) 45%, var(--surface));
 }
 
+.build-attempt-age {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .build-attempt-head {
   display: flex;
   flex-wrap: wrap;

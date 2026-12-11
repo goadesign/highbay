@@ -1,6 +1,6 @@
 // Shared page stage frames keep solo forms, lead-and-rail decisions, wide
 // design overviews, and split rehearsals on one centralized layout system.
-import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const NARROW_VIEWPORT_QUERY = "(max-width: 900px)";
 
@@ -27,13 +27,6 @@ export function useNarrowViewport(): boolean {
   return narrow;
 }
 
-const StageBannerContext = createContext<React.ReactNode>(null);
-
-// StageBannerProvider renders a stage-aligned top banner (such as an unanswered
-// @You callout) inside whichever WorkspaceStage <main> is active so it aligns
-// flush with the stage frame and scrolls naturally when the dock is open.
-export const StageBannerProvider = StageBannerContext.Provider;
-
 export type StageLayout = "solo" | "split" | "overview" | "wide" | "project" | "recovery" | "inspect" | "walk";
 
 interface WorkspaceStageProps {
@@ -50,7 +43,6 @@ interface WorkspaceStageProps {
 export function WorkspaceStage({
   layout = "solo", view, section, motionKey, question, readyWalk, children,
 }: WorkspaceStageProps) {
-  const banner = useContext(StageBannerContext);
   const frame = useRef<HTMLElement>(null);
   const previousMotionKey = useRef(motionKey);
   useLayoutEffect(() => {
@@ -71,7 +63,6 @@ export function WorkspaceStage({
   if (layout === "walk") {
     return (
       <main ref={frame} className="walk-page" data-layout={layout} data-view={view} data-section={section}>
-        {banner}
         {children}
       </main>
     );
@@ -79,7 +70,6 @@ export function WorkspaceStage({
   if (layout === "inspect") {
     return (
       <main ref={frame} className="inspect-page" data-layout={layout} data-view={view} data-section={section}>
-        {banner}
         {children}
       </main>
     );
@@ -87,7 +77,6 @@ export function WorkspaceStage({
   return (
     <main ref={frame} className="workspace-main" data-layout={layout} data-view={view}
       data-section={section} data-question={question || undefined} data-ready-walk={readyWalk}>
-      {banner}
       {children}
     </main>
   );

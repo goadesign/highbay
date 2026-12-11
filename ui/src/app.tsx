@@ -8,7 +8,7 @@ import type { PausableBuild, SetAsideSelection } from "./features/build/build-vi
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
 import {
-  Button, ChangeHeader, StageBannerProvider, WorkspaceBar,
+  Button, ChangeHeader, WorkspaceBar,
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
@@ -27,7 +27,7 @@ import { createAdoptionController } from "./workspace-adoption-controller";
 import { createAgentsController } from "./workspace-agents-controller";
 import { createBriefController } from "./workspace-brief-controller";
 import { createCompanionController } from "./workspace-companion-controller";
-import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays, WorkspaceStageBanner } from "./workspace-overlays";
+import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
   clearProposalRevisionDrafts, collectPendingConfirmations,
@@ -776,15 +776,6 @@ export function bootstrapViewsPage() {
         {proposalError === null || address.kind !== "change" || address.proposal?.walk === undefined ? null : (
           <p className="recovery-banner" role="alert">{proposalError}</p>
         )}
-        <StageBannerProvider value={mergedVerdict ? null :
-          <WorkspaceStageBanner
-            address={address} stage={stage} team={team} waiting={waiting}
-            changeID={current ?? openBuild?.change_id}
-            openBuild={openBuild} showBuild={showBuild} settledWorkerHandles={settledWorkers}
-            disconnected={disconnected} disabled={disabled}
-            agents={agents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}
-          />
-        }>
           <WorkspaceStageBody
           hasCurrentDesign={hasCurrentDesign}
           mergeNotice={mergeNotice === undefined ? undefined : {
@@ -874,7 +865,6 @@ export function bootstrapViewsPage() {
           onRender={render}
           onUpdateBuild={(action, before) => void updateBuild(action, before)}
         />
-        </StageBannerProvider>
         <WorkspaceOverlays
           address={address}
           stage={stage}

@@ -1854,6 +1854,9 @@ type GetWorkspaceResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// Current observed work grouped by subject, newest subject first. Empty when
+	// no work is observed.
+	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
 	Designing []*WorkspaceChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
@@ -2561,6 +2564,9 @@ type DeferProposalResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// Current observed work grouped by subject, newest subject first. Empty when
+	// no work is observed.
+	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
 	Designing []*WorkspaceChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
@@ -2773,6 +2779,9 @@ type SetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// Current observed work grouped by subject, newest subject first. Empty when
+	// no work is observed.
+	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
 	Designing []*WorkspaceChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
@@ -2835,6 +2844,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
+	// Current observed work grouped by subject, newest subject first. Empty when
+	// no work is observed.
+	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
 	Designing []*WorkspaceChangeResponseBody `form:"designing,omitempty" json:"designing,omitempty" xml:"designing,omitempty"`
@@ -12587,6 +12599,51 @@ type TeamSnapshotResponseBody struct {
 	ChorusStatus *string `form:"chorus_status,omitempty" json:"chorus_status,omitempty" xml:"chorus_status,omitempty"`
 }
 
+// WorkspaceActivityResponseBody is used to define fields on response body
+// types.
+type WorkspaceActivityResponseBody struct {
+	// The work's project, change, build target, or verification run.
+	Subject *WorkspaceActivitySubjectResponseBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
+	// The selected work first, followed by the other active roles or operations
+	// for this subject.
+	Work []*WorkspaceActivityWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
+}
+
+// ProjectActivitySubjectResponseBody is used to define fields on response body
+// types.
+type ProjectActivitySubjectResponseBody struct {
+}
+
+// VerificationActivitySubjectResponseBody is used to define fields on response
+// body types.
+type VerificationActivitySubjectResponseBody struct {
+	// Change Card that owns the run.
+	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
+	// Exact running or completed verification run.
+	RunID *string `form:"run_id,omitempty" json:"run_id,omitempty" xml:"run_id,omitempty"`
+}
+
+// WorkspaceActivityWorkResponseBody is used to define fields on response body
+// types.
+type WorkspaceActivityWorkResponseBody struct {
+	// Agent work or an operation performed by Highbay.
+	Actor *WorkspaceActivityActorResponseBody `form:"actor,omitempty" json:"actor,omitempty" xml:"actor,omitempty"`
+}
+
+// WorkspaceAgentActivityResponseBody is used to define fields on response body
+// types.
+type WorkspaceAgentActivityResponseBody struct {
+	// The role's handle in the same workspace's team snapshot.
+	Handle *string `form:"handle,omitempty" json:"handle,omitempty" xml:"handle,omitempty"`
+	// Observed work, startup, or input state for this role.
+	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
+	// The latest reported or observed work description when one exists.
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// Ordered steps the role reported for this work. Empty until the role reports
+	// a checklist.
+	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
+}
+
 // WorkspaceChangeResponseBody is used to define fields on response body types.
 type WorkspaceChangeResponseBody struct {
 	// Server-issued identifier used to open the brief or evaluated Change Card.
@@ -22166,6 +22223,395 @@ func (u *VerificationTestSourceResponseBody) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkspaceActivityActorResponseBody holds exactly one of its branch values.
+type WorkspaceActivityActorResponseBody struct {
+	kind    WorkspaceActivityActorResponseBodyKind
+	agent   *WorkspaceAgentActivityResponseBody
+	highbay string
+}
+
+// WorkspaceActivityActorResponseBodyKind records which WorkspaceActivityActorResponseBody branch is selected.
+type WorkspaceActivityActorResponseBodyKind string
+
+const (
+	// WorkspaceActivityActorResponseBodyKindAgent identifies the agent branch.
+	WorkspaceActivityActorResponseBodyKindAgent WorkspaceActivityActorResponseBodyKind = "agent"
+	// WorkspaceActivityActorResponseBodyKindHighbay identifies the highbay branch.
+	WorkspaceActivityActorResponseBodyKindHighbay WorkspaceActivityActorResponseBodyKind = "highbay"
+)
+
+// Kind returns the selected branch.
+func (u WorkspaceActivityActorResponseBody) Kind() WorkspaceActivityActorResponseBodyKind {
+	return u.kind
+}
+
+// NewWorkspaceActivityActorResponseBodyAgent constructs WorkspaceActivityActorResponseBody with the agent branch set.
+func NewWorkspaceActivityActorResponseBodyAgent(v *WorkspaceAgentActivityResponseBody) WorkspaceActivityActorResponseBody {
+	return WorkspaceActivityActorResponseBody{
+		kind:  WorkspaceActivityActorResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// AsAgent returns the value when the agent branch is selected.
+func (u WorkspaceActivityActorResponseBody) AsAgent() (_ *WorkspaceAgentActivityResponseBody, ok bool) {
+	if u.kind != WorkspaceActivityActorResponseBodyKindAgent {
+		return
+	}
+	return u.agent, true
+}
+
+// SetAgent selects the agent branch and stores v.
+func (u *WorkspaceActivityActorResponseBody) SetAgent(v *WorkspaceAgentActivityResponseBody) {
+	*u = WorkspaceActivityActorResponseBody{
+		kind:  WorkspaceActivityActorResponseBodyKindAgent,
+		agent: v,
+	}
+}
+
+// NewWorkspaceActivityActorResponseBodyHighbay constructs WorkspaceActivityActorResponseBody with the highbay branch set.
+func NewWorkspaceActivityActorResponseBodyHighbay(v string) WorkspaceActivityActorResponseBody {
+	return WorkspaceActivityActorResponseBody{
+		kind:    WorkspaceActivityActorResponseBodyKindHighbay,
+		highbay: v,
+	}
+}
+
+// AsHighbay returns the value when the highbay branch is selected.
+func (u WorkspaceActivityActorResponseBody) AsHighbay() (_ string, ok bool) {
+	if u.kind != WorkspaceActivityActorResponseBodyKindHighbay {
+		return
+	}
+	return u.highbay, true
+}
+
+// SetHighbay selects the highbay branch and stores v.
+func (u *WorkspaceActivityActorResponseBody) SetHighbay(v string) {
+	*u = WorkspaceActivityActorResponseBody{
+		kind:    WorkspaceActivityActorResponseBodyKindHighbay,
+		highbay: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkspaceActivityActorResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkspaceActivityActorResponseBodyKindAgent),
+			string(WorkspaceActivityActorResponseBodyKindHighbay),
+		})
+	case WorkspaceActivityActorResponseBodyKindAgent:
+		if u.agent == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
+		}
+		return u.agent, nil
+	case WorkspaceActivityActorResponseBodyKindHighbay:
+		return u.highbay, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkspaceActivityActorResponseBodyKindAgent),
+			string(WorkspaceActivityActorResponseBodyKindHighbay),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkspaceActivityActorResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkspaceActivityActorResponseBodyKindAgent):
+		var v *WorkspaceAgentActivityResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetAgent(v)
+	case string(WorkspaceActivityActorResponseBodyKindHighbay):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetHighbay(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkspaceActivityActorResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkspaceActivityActorResponseBodyKindAgent),
+			string(WorkspaceActivityActorResponseBodyKindHighbay),
+		})
+	}
+	return nil
+}
+
+// WorkspaceActivitySubjectResponseBody holds exactly one of its branch values.
+type WorkspaceActivitySubjectResponseBody struct {
+	kind         WorkspaceActivitySubjectResponseBodyKind
+	project      *ProjectActivitySubjectResponseBody
+	change       string
+	build        string
+	verification *VerificationActivitySubjectResponseBody
+}
+
+// WorkspaceActivitySubjectResponseBodyKind records which WorkspaceActivitySubjectResponseBody branch is selected.
+type WorkspaceActivitySubjectResponseBodyKind string
+
+const (
+	// WorkspaceActivitySubjectResponseBodyKindProject identifies the project branch.
+	WorkspaceActivitySubjectResponseBodyKindProject WorkspaceActivitySubjectResponseBodyKind = "project"
+	// WorkspaceActivitySubjectResponseBodyKindChange identifies the change branch.
+	WorkspaceActivitySubjectResponseBodyKindChange WorkspaceActivitySubjectResponseBodyKind = "change"
+	// WorkspaceActivitySubjectResponseBodyKindBuild identifies the build branch.
+	WorkspaceActivitySubjectResponseBodyKindBuild WorkspaceActivitySubjectResponseBodyKind = "build"
+	// WorkspaceActivitySubjectResponseBodyKindVerification identifies the verification branch.
+	WorkspaceActivitySubjectResponseBodyKindVerification WorkspaceActivitySubjectResponseBodyKind = "verification"
+)
+
+// Kind returns the selected branch.
+func (u WorkspaceActivitySubjectResponseBody) Kind() WorkspaceActivitySubjectResponseBodyKind {
+	return u.kind
+}
+
+// NewWorkspaceActivitySubjectResponseBodyProject constructs WorkspaceActivitySubjectResponseBody with the project branch set.
+func NewWorkspaceActivitySubjectResponseBodyProject(v *ProjectActivitySubjectResponseBody) WorkspaceActivitySubjectResponseBody {
+	return WorkspaceActivitySubjectResponseBody{
+		kind:    WorkspaceActivitySubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// AsProject returns the value when the project branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) AsProject() (_ *ProjectActivitySubjectResponseBody, ok bool) {
+	if u.kind != WorkspaceActivitySubjectResponseBodyKindProject {
+		return
+	}
+	return u.project, true
+}
+
+// SetProject selects the project branch and stores v.
+func (u *WorkspaceActivitySubjectResponseBody) SetProject(v *ProjectActivitySubjectResponseBody) {
+	*u = WorkspaceActivitySubjectResponseBody{
+		kind:    WorkspaceActivitySubjectResponseBodyKindProject,
+		project: v,
+	}
+}
+
+// NewWorkspaceActivitySubjectResponseBodyChange constructs WorkspaceActivitySubjectResponseBody with the change branch set.
+func NewWorkspaceActivitySubjectResponseBodyChange(v string) WorkspaceActivitySubjectResponseBody {
+	return WorkspaceActivitySubjectResponseBody{
+		kind:   WorkspaceActivitySubjectResponseBodyKindChange,
+		change: v,
+	}
+}
+
+// AsChange returns the value when the change branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) AsChange() (_ string, ok bool) {
+	if u.kind != WorkspaceActivitySubjectResponseBodyKindChange {
+		return
+	}
+	return u.change, true
+}
+
+// SetChange selects the change branch and stores v.
+func (u *WorkspaceActivitySubjectResponseBody) SetChange(v string) {
+	*u = WorkspaceActivitySubjectResponseBody{
+		kind:   WorkspaceActivitySubjectResponseBodyKindChange,
+		change: v,
+	}
+}
+
+// NewWorkspaceActivitySubjectResponseBodyBuild constructs WorkspaceActivitySubjectResponseBody with the build branch set.
+func NewWorkspaceActivitySubjectResponseBodyBuild(v string) WorkspaceActivitySubjectResponseBody {
+	return WorkspaceActivitySubjectResponseBody{
+		kind:  WorkspaceActivitySubjectResponseBodyKindBuild,
+		build: v,
+	}
+}
+
+// AsBuild returns the value when the build branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) AsBuild() (_ string, ok bool) {
+	if u.kind != WorkspaceActivitySubjectResponseBodyKindBuild {
+		return
+	}
+	return u.build, true
+}
+
+// SetBuild selects the build branch and stores v.
+func (u *WorkspaceActivitySubjectResponseBody) SetBuild(v string) {
+	*u = WorkspaceActivitySubjectResponseBody{
+		kind:  WorkspaceActivitySubjectResponseBodyKindBuild,
+		build: v,
+	}
+}
+
+// NewWorkspaceActivitySubjectResponseBodyVerification constructs WorkspaceActivitySubjectResponseBody with the verification branch set.
+func NewWorkspaceActivitySubjectResponseBodyVerification(v *VerificationActivitySubjectResponseBody) WorkspaceActivitySubjectResponseBody {
+	return WorkspaceActivitySubjectResponseBody{
+		kind:         WorkspaceActivitySubjectResponseBodyKindVerification,
+		verification: v,
+	}
+}
+
+// AsVerification returns the value when the verification branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) AsVerification() (_ *VerificationActivitySubjectResponseBody, ok bool) {
+	if u.kind != WorkspaceActivitySubjectResponseBodyKindVerification {
+		return
+	}
+	return u.verification, true
+}
+
+// SetVerification selects the verification branch and stores v.
+func (u *WorkspaceActivitySubjectResponseBody) SetVerification(v *VerificationActivitySubjectResponseBody) {
+	*u = WorkspaceActivitySubjectResponseBody{
+		kind:         WorkspaceActivitySubjectResponseBodyKindVerification,
+		verification: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkspaceActivitySubjectResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkspaceActivitySubjectResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(WorkspaceActivitySubjectResponseBodyKindProject),
+			string(WorkspaceActivitySubjectResponseBodyKindChange),
+			string(WorkspaceActivitySubjectResponseBodyKindBuild),
+			string(WorkspaceActivitySubjectResponseBodyKindVerification),
+		})
+	case WorkspaceActivitySubjectResponseBodyKindProject:
+		if u.project == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivitySubjectResponseBody")
+		}
+		return u.project, nil
+	case WorkspaceActivitySubjectResponseBodyKindChange:
+		return u.change, nil
+	case WorkspaceActivitySubjectResponseBodyKindBuild:
+		return u.build, nil
+	case WorkspaceActivitySubjectResponseBodyKindVerification:
+		if u.verification == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivitySubjectResponseBody")
+		}
+		return u.verification, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(WorkspaceActivitySubjectResponseBodyKindProject),
+			string(WorkspaceActivitySubjectResponseBodyKindChange),
+			string(WorkspaceActivitySubjectResponseBodyKindBuild),
+			string(WorkspaceActivitySubjectResponseBodyKindVerification),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u WorkspaceActivitySubjectResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *WorkspaceActivitySubjectResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "WorkspaceActivitySubjectResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(WorkspaceActivitySubjectResponseBodyKindProject):
+		var v *ProjectActivitySubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetProject(v)
+	case string(WorkspaceActivitySubjectResponseBodyKindChange):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChange(v)
+	case string(WorkspaceActivitySubjectResponseBodyKindBuild):
+		var v string
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetBuild(v)
+	case string(WorkspaceActivitySubjectResponseBodyKindVerification):
+		var v *VerificationActivitySubjectResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetVerification(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "WorkspaceActivitySubjectResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(WorkspaceActivitySubjectResponseBodyKindProject),
+			string(WorkspaceActivitySubjectResponseBodyKindChange),
+			string(WorkspaceActivitySubjectResponseBodyKindBuild),
+			string(WorkspaceActivitySubjectResponseBodyKindVerification),
+		})
+	}
+	return nil
+}
+
 // WorkspaceRequestResponseBody holds exactly one of its branch values.
 type WorkspaceRequestResponseBody struct {
 	kind         WorkspaceRequestResponseBodyKind
@@ -28229,6 +28675,14 @@ func NewGetWorkspaceWorkspaceOverviewOK(body *GetWorkspaceResponseBody) *highbay
 		InitializingPhase:        body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
+	for i, val := range body.Activity {
+		if val == nil {
+			v.Activity[i] = nil
+			continue
+		}
+		v.Activity[i] = unmarshalWorkspaceActivityResponseBodyToHighbayWorkspaceActivity(val)
+	}
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
 	for i, val := range body.Designing {
 		if val == nil {
@@ -31015,6 +31469,14 @@ func NewDeferProposalWorkspaceOverviewOK(body *DeferProposalResponseBody) *highb
 		InitializingPhase:        body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
+	for i, val := range body.Activity {
+		if val == nil {
+			v.Activity[i] = nil
+			continue
+		}
+		v.Activity[i] = unmarshalWorkspaceActivityResponseBodyToHighbayWorkspaceActivity(val)
+	}
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
 	for i, val := range body.Designing {
 		if val == nil {
@@ -31846,6 +32308,14 @@ func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *hig
 		InitializingPhase:        body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
+	for i, val := range body.Activity {
+		if val == nil {
+			v.Activity[i] = nil
+			continue
+		}
+		v.Activity[i] = unmarshalWorkspaceActivityResponseBodyToHighbayWorkspaceActivity(val)
+	}
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
 	for i, val := range body.Designing {
 		if val == nil {
@@ -32036,6 +32506,14 @@ func NewRestoreSetAsideChangeWorkspaceOverviewOK(body *RestoreSetAsideChangeResp
 		InitializingPhase:        body.InitializingPhase,
 	}
 	v.Team = unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(body.Team)
+	v.Activity = make([]*highbay.WorkspaceActivity, len(body.Activity))
+	for i, val := range body.Activity {
+		if val == nil {
+			v.Activity[i] = nil
+			continue
+		}
+		v.Activity[i] = unmarshalWorkspaceActivityResponseBodyToHighbayWorkspaceActivity(val)
+	}
 	v.Designing = make([]*highbay.WorkspaceChange, len(body.Designing))
 	for i, val := range body.Designing {
 		if val == nil {
@@ -36628,6 +37106,9 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	if body.Team == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("team", "body"))
 	}
+	if body.Activity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("activity", "body"))
+	}
 	if body.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
 	}
@@ -36667,6 +37148,13 @@ func ValidateGetWorkspaceResponseBody(body *GetWorkspaceResponseBody) (err error
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Activity {
+		if e != nil {
+			if err2 := validateWorkspaceActivityResponseBody(e, "body.activity[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	for _, e := range body.Designing {
@@ -38049,6 +38537,9 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 	if body.Team == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("team", "body"))
 	}
+	if body.Activity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("activity", "body"))
+	}
 	if body.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
 	}
@@ -38088,6 +38579,13 @@ func ValidateDeferProposalResponseBody(body *DeferProposalResponseBody) (err err
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Activity {
+		if e != nil {
+			if err2 := validateWorkspaceActivityResponseBody(e, "body.activity[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	for _, e := range body.Designing {
@@ -38550,6 +39048,9 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 	if body.Team == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("team", "body"))
 	}
+	if body.Activity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("activity", "body"))
+	}
 	if body.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
 	}
@@ -38589,6 +39090,13 @@ func ValidateSetAsideChangeResponseBody(body *SetAsideChangeResponseBody) (err e
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Activity {
+		if e != nil {
+			if err2 := validateWorkspaceActivityResponseBody(e, "body.activity[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	for _, e := range body.Designing {
@@ -38696,6 +39204,9 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 	if body.Team == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("team", "body"))
 	}
+	if body.Activity == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("activity", "body"))
+	}
 	if body.Designing == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("designing", "body"))
 	}
@@ -38735,6 +39246,13 @@ func ValidateRestoreSetAsideChangeResponseBody(body *RestoreSetAsideChangeRespon
 	if body.Team != nil {
 		if err2 := validateTeamSnapshotResponseBody(body.Team, "body.team"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Activity {
+		if e != nil {
+			if err2 := validateWorkspaceActivityResponseBody(e, "body.activity[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	for _, e := range body.Designing {
@@ -55480,6 +55998,271 @@ func validateTeamSnapshotResponseBody(body *TeamSnapshotResponseBody, path strin
 	if body.ChorusStatus != nil {
 		if !(*body.ChorusStatus == "connected" || *body.ChorusStatus == "unavailable") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".chorus_status", *body.ChorusStatus, []any{"connected", "unavailable"}))
+		}
+	}
+	return
+}
+
+// ValidateWorkspaceActivityResponseBody runs the validations defined on
+// WorkspaceActivity
+func ValidateWorkspaceActivityResponseBody(body *WorkspaceActivityResponseBody) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
+	}
+	if body.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "change":
+				actual, _ := body.Subject.AsChange()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			case "build":
+				actual, _ := body.Subject.AsBuild()
+				err = goa.MergeErrors(err, goa.ValidatePattern("body.subject.value", actual, "^[0-9a-f]{32}$"))
+			case "verification":
+				actual, _ := body.Subject.AsVerification()
+				if actual != nil {
+					if err2 := validateVerificationActivitySubjectResponseBody(actual, "body.subject.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if len(body.Work) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.work", body.Work, len(body.Work), 1, true))
+	}
+	for _, e := range body.Work {
+		if e != nil {
+			if err2 := validateWorkspaceActivityWorkResponseBody(e, "body.work[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateWorkspaceActivityResponseBody checks WorkspaceActivity and reports
+// errors using the path supplied by its caller
+func validateWorkspaceActivityResponseBody(body *WorkspaceActivityResponseBody, path string) (err error) {
+	if body.Subject == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("subject", path))
+	}
+	if body.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", path))
+	}
+	if body.Subject != nil {
+
+		if err2 := body.Subject.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Subject.Kind()) {
+			case "change":
+				actual, _ := body.Subject.AsChange()
+				if utf8.RuneCountInString(actual) < 1 {
+					err = goa.MergeErrors(err, goa.InvalidLengthError(path+".subject.value", actual, utf8.RuneCountInString(actual), 1, true))
+				}
+			case "build":
+				actual, _ := body.Subject.AsBuild()
+				err = goa.MergeErrors(err, goa.ValidatePattern(path+".subject.value", actual, "^[0-9a-f]{32}$"))
+			case "verification":
+				actual, _ := body.Subject.AsVerification()
+				if actual != nil {
+					if err2 := validateVerificationActivitySubjectResponseBody(actual, path+".subject.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	if len(body.Work) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".work", body.Work, len(body.Work), 1, true))
+	}
+	for _, e := range body.Work {
+		if e != nil {
+			if err2 := validateWorkspaceActivityWorkResponseBody(e, path+".work[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateVerificationActivitySubjectResponseBody runs the validations defined
+// on VerificationActivitySubject
+func ValidateVerificationActivitySubjectResponseBody(body *VerificationActivitySubjectResponseBody) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", "body"))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	return
+}
+
+// validateVerificationActivitySubjectResponseBody checks
+// VerificationActivitySubject and reports errors using the path supplied by
+// its caller
+func validateVerificationActivitySubjectResponseBody(body *VerificationActivitySubjectResponseBody, path string) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", path))
+	}
+	if body.RunID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("run_id", path))
+	}
+	if body.ChangeID != nil {
+		if utf8.RuneCountInString(*body.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
+		}
+	}
+	if body.RunID != nil {
+		if utf8.RuneCountInString(*body.RunID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".run_id", *body.RunID, utf8.RuneCountInString(*body.RunID), 1, true))
+		}
+	}
+	return
+}
+
+// ValidateWorkspaceActivityWorkResponseBody runs the validations defined on
+// WorkspaceActivityWork
+func ValidateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkResponseBody) (err error) {
+	if body.Actor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actor", "body"))
+	}
+	if body.Actor != nil {
+
+		if err2 := body.Actor.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Actor.Kind()) {
+			case "agent":
+				actual, _ := body.Actor.AsAgent()
+				if actual != nil {
+					if err2 := validateWorkspaceAgentActivityResponseBody(actual, "body.actor.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "highbay":
+				actual, _ := body.Actor.AsHighbay()
+				if !(actual == "initializing" || actual == "baseline" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// validateWorkspaceActivityWorkResponseBody checks WorkspaceActivityWork and
+// reports errors using the path supplied by its caller
+func validateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkResponseBody, path string) (err error) {
+	if body.Actor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actor", path))
+	}
+	if body.Actor != nil {
+
+		if err2 := body.Actor.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Actor.Kind()) {
+			case "agent":
+				actual, _ := body.Actor.AsAgent()
+				if actual != nil {
+					if err2 := validateWorkspaceAgentActivityResponseBody(actual, path+".actor.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "highbay":
+				actual, _ := body.Actor.AsHighbay()
+				if !(actual == "initializing" || actual == "baseline" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateWorkspaceAgentActivityResponseBody runs the validations defined on
+// WorkspaceAgentActivity
+func ValidateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResponseBody) (err error) {
+	if body.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", "body"))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", "body"))
+	}
+	if body.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
+	}
+	if body.Handle != nil {
+		if utf8.RuneCountInString(*body.Handle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.handle", *body.Handle, utf8.RuneCountInString(*body.Handle), 1, true))
+		}
+	}
+	if body.State != nil {
+		if !(*body.State == "starting" || *body.State == "waiting_to_open" || *body.State == "reading" || *body.State == "working" || *body.State == "stopped" || *body.State == "stopped_before_open" || *body.State == "auth" || *body.State == "permission" || *body.State == "question" || *body.State == "silent" || *body.State == "error" || *body.State == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
+		}
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepResponseBody(e, "body.steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// validateWorkspaceAgentActivityResponseBody checks WorkspaceAgentActivity and
+// reports errors using the path supplied by its caller
+func validateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResponseBody, path string) (err error) {
+	if body.Handle == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("handle", path))
+	}
+	if body.State == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("state", path))
+	}
+	if body.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", path))
+	}
+	if body.Handle != nil {
+		if utf8.RuneCountInString(*body.Handle) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".handle", *body.Handle, utf8.RuneCountInString(*body.Handle), 1, true))
+		}
+	}
+	if body.State != nil {
+		if !(*body.State == "starting" || *body.State == "waiting_to_open" || *body.State == "reading" || *body.State == "working" || *body.State == "stopped" || *body.State == "stopped_before_open" || *body.State == "auth" || *body.State == "permission" || *body.State == "question" || *body.State == "silent" || *body.State == "error" || *body.State == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
+		}
+	}
+	for _, e := range body.Steps {
+		if e != nil {
+			if err2 := validateProgressStepResponseBody(e, path+".steps[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return

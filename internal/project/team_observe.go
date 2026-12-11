@@ -291,7 +291,7 @@ func (o *teamObservation) workerTerminalsLocked(role teamRole) []observedTermina
 // roleState derives one role's public state at now. shell is the user's login
 // shell, which tells a running agent from a terminal back at its prompt.
 func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) *genhighbay.TeamRoleState {
-	state, _, _ := o.observeRole(now, role, shell)
+	state, _, _, _ := o.observeRole(now, role, shell)
 	return state
 }
 
@@ -299,7 +299,10 @@ func (o *teamObservation) roleState(now time.Time, role teamRole, shell string) 
 // ownership together. It does not infer ownership for ambiguous terminals.
 func (o *teamObservation) observeRole(
 	now time.Time, role teamRole, shell string,
-) (state *genhighbay.TeamRoleState, activityPending bool, recovery workerRecovery) {
+) (
+	state *genhighbay.TeamRoleState, activityPending bool, recovery workerRecovery,
+	work controlplane.ObservedWorkspaceWork,
+) {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
 	terminals := o.workerTerminalsLocked(role)
@@ -326,11 +329,23 @@ func (o *teamObservation) observeRole(
 			state.ServiceKey = &serviceKey
 		}
 	}
+	work.AssignedTarget = genhighbay.BuildTargetID(o.currentWorkerTask(role.Role, role.Handle).TargetID)
 	var live []observedTerminal
 	var since time.Time
 	for _, terminal := range terminals {
 		if terminal.State == hc.StateLive {
 			live = append(live, terminal)
+		}
+	}
+	// Keep the first request associated with its managed session even after
+	// the program stops. Multiple competing live terminals prove no identity.
+	if role.Role == "guide" {
+		launch := live
+		if len(launch) == 0 {
+			launch = terminals
+		}
+		if len(launch) == 1 && launch[0].Labels[labelManaged] == "true" {
+			work.LaunchTask = controlplane.ArchitectTask(parseLaunchTaskKey(launch[0].Labels[labelLaunchTask]))
 		}
 	}
 	step := o.currentRoleActivity(state)
@@ -406,7 +421,7 @@ func (o *teamObservation) observeRole(
 			}
 		}
 	}
-	return state, step != nil && step.pending && state.Activity != nil, recovery
+	return state, step != nil && step.pending && state.Activity != nil, recovery, work
 }
 
 // readManagedLaunch reports the selection from the observed terminal. A terminal
@@ -541,17 +556,22 @@ func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *
 		}
 		return entry
 	}
-	if !o.assignmentsKnown || o.assignments.Paused || o.assignments.Merged || o.assignments.Dropped {
-		return nil
-	}
-	work, ok := o.assignments.WorkerTasks[activityKey(state.Role, state.Handle)]
-	if !ok {
-		work = o.assignments.WorkerTasks[state.Role]
-	}
-	if work != *entry.work {
+	if o.currentWorkerTask(state.Role, state.Handle) != *entry.work {
 		return nil
 	}
 	return entry
+}
+
+// currentWorkerTask reads the assignment used to accept work and report its
+// progress. The caller holds the observation's read lock.
+func (o *teamObservation) currentWorkerTask(role, handle string) controlplane.BuildWork {
+	if !o.assignmentsKnown || o.assignments.Paused || o.assignments.Merged || o.assignments.Dropped {
+		return controlplane.BuildWork{}
+	}
+	if work, ok := o.assignments.WorkerTasks[activityKey(role, handle)]; ok {
+		return work
+	}
+	return o.assignments.WorkerTasks[role]
 }
 
 // workBelongsToRole rejects a step or checklist superseded by a newer or

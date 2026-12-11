@@ -9,23 +9,24 @@ import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
 import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
 import { ProjectChannel } from "./features/agents/project-channel";
-import { FloatingDeliveryDock, QuickMessagePopover } from "./features/agents/quick-message";
+import { QuickMessagePopover } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
-import { ArrivalToast, Button, Dock, Icon, ModalDialog, NeedsYouTray, RoleAvatar, StageLiveRegion, TerminalPane, Textarea, TextInput } from "./ui";
+import { ArrivalToast, Button, Dock, Icon, ModalDialog, NeedsYouTray, RoleAvatar, TerminalPane, Textarea, TextInput } from "./ui";
 import { teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import {
   ROLE_TITLES, activeCrewFaces, formatSenderName, isConfigurableAgentRole,
-  roleNeedsUserInput, serverRoleAttentionByHandle,
+  serverRoleAttentionByHandle,
 } from "./domain/roles";
 import type { WorkspaceAddress } from "./domain/journey";
-import type { BrowserSession, ChangeCard, StudioSnapshot, TeamSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
+import type { BrowserSession, ChangeCard, StudioSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
+import { WorkspaceActivity } from "./workspace-activity";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
-  stageKeyFor, stageWorkCardMode,
+  stageKeyFor,
   type AgentsTab, type SelectedChangeContent, type SessionStatus,
 } from "./workspace-route";
 
@@ -156,8 +157,7 @@ export function WorkspaceOverlays({
       (item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed")));
   const deliveryTracker = agents.deliveryTracker(team, roleAttention);
   const quickStage = stageKeyFor(stage);
-  const showFloatingDelivery = !agentsState.open && !agentsState.quickMessageOpen &&
-    deliveryTracker !== undefined && deliveryTracker.phase !== "read";
+  const backgroundDelivery = !agentsState.open && !agentsState.quickMessageOpen ? deliveryTracker : undefined;
   const channelVisible = agentsState.open && agentsState.tab === "channel";
   const waitingMessageKeys = new Set(workspace.waiting.flatMap(({ request }) =>
     request.type === "agent" && request.value.kind === "message" && request.value.message !== undefined
@@ -520,17 +520,18 @@ export function WorkspaceOverlays({
         onOpenChannel={agents.openChannel}
         onStartRole={startRoleFromTracker}
       />
-      {deliveryTracker !== undefined ? (
-        <FloatingDeliveryDock
-          open={showFloatingDelivery}
-          tracker={deliveryTracker}
-          offline={disconnected}
-          serviceTitles={serviceTitles}
-          singleServiceKey={singleServiceKey}
-          onOpenChannel={agents.openChannel}
-          onStartRole={startRoleFromTracker}
-        />
-      ) : null}
+      <WorkspaceActivity
+        address={address}
+        workspace={workspace}
+        delivery={backgroundDelivery}
+        changes={changes}
+        serviceTitles={serviceTitles}
+        singleServiceKey={singleServiceKey}
+        agents={agents}
+        disabled={disabled || disconnected}
+        disconnected={disconnected}
+        onNavigate={onNavigate}
+      />
     </>
   );
 }
@@ -571,78 +572,14 @@ export function WorkspaceNeedsYouTray({
       singleServiceKey={singleServiceKey}
       dismissingMessageKeys={agents.state.dismissingMessageKeys}
       dismissMessageError={agents.state.dismissMessageError}
-      restartingHandle={agents.state.restartingHandle}
-      restartErrorHandle={agents.state.restartErrorHandle}
-      restartErrorMessage={agents.state.restartErrorMessage}
       onNavigate={onNavigate}
       onOpenAgent={agents.openTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
-      onRestartAgent={(role) => void agents.restartTerminal(role)}
+      onOpenRecovery={agents.focusActivityRole}
       onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
       onReplyMessageRequest={(req) => agents.replyToMessageRequest(req, team)}
       onDismissMessage={(ref) => void agents.dismissMessage(ref)}
       onRetry={onRefresh}
-    />
-  );
-}
-
-export interface WorkspaceStageBannerProps {
-  address: WorkspaceAddress;
-  stage?: "Discover" | "Design" | "Build" | "Validate";
-  team: TeamSnapshot;
-  waiting: WorkspaceOverview["waiting"];
-  changeID?: string;
-  openBuild?: WorkspaceOverview["open_build"];
-  showBuild?: boolean;
-  settledWorkerHandles?: ReadonlySet<string>;
-  disconnected: boolean;
-  disabled?: boolean;
-  agents: AgentsController;
-  serviceTitles: ReadonlyMap<string, string>;
-  singleServiceKey: string | undefined;
-}
-
-// WorkspaceStageBanner composes stage-scoped recovery banners and live
-// Discover/Build-setup checklists without injecting banners above reading
-// views (Work, Current design, Design, Validate).
-export function WorkspaceStageBanner({
-  address, stage, team, waiting, changeID, openBuild, showBuild = false, settledWorkerHandles,
-  disconnected, disabled = false, agents, serviceTitles, singleServiceKey,
-}: WorkspaceStageBannerProps) {
-  if (address.kind === "project" || address.kind === "project-design") return null;
-  const targetProgress = openBuild?.target_progress;
-  const buildChangeIDs = showBuild && targetProgress !== undefined
-    ? new Set(targetProgress.target.agreements.map((item) => item.change_id))
-    : undefined;
-  const workMode = stageWorkCardMode({ address, stage, openBuild, showBuild });
-  const roleAttention = serverRoleAttentionByHandle(waiting, settledWorkerHandles);
-  const handledByBuildDetail = showBuild && targetProgress !== undefined && !targetProgress.paused
-    ? new Set([
-        ...targetProgress.worker_blockers.map((item) => item.worker.handle),
-        ...team.roles
-          .filter((role) => (role.role === "builder" || role.role === "test_writer") && roleNeedsUserInput(role, roleAttention))
-          .map((role) => role.handle),
-      ])
-    : undefined;
-  return (
-    <StageLiveRegion
-      stage={stageKeyFor(stage)}
-      roles={team.roles}
-      roleAttention={roleAttention}
-      suppressedBannerHandles={handledByBuildDetail}
-      changeID={changeID}
-      changeIDs={buildChangeIDs}
-      offline={disconnected}
-      disabled={disabled}
-      showWorkCard={workMode === "full"}
-      restartingHandle={agents.state.restartingHandle ?? null}
-      restartErrorHandle={agents.state.restartErrorHandle ?? null}
-      restartErrorMessage={agents.state.restartErrorMessage ?? null}
-      serviceTitles={serviceTitles}
-      singleServiceKey={singleServiceKey}
-      onFocusAgent={(role, messageID) => agents.focusAgentInChannel(role, messageID, team.recent_messages)}
-      onOpenTerminal={agents.openTerminal}
-      onRestartRole={agents.restartTerminal === undefined ? undefined : (role) => void agents.restartTerminal(role)}
     />
   );
 }

@@ -436,11 +436,27 @@ function FittedDiagram({
       resizeObserver.observe(stage);
       resizeObserver.observe(slot);
     }
+    const shell = stage.closest("#highbay-workspace-view");
+    let activityPanel: Element | null = null;
+    const observeActivity = () => {
+      const next = shell?.querySelector(".workspace-activity-panel") ?? null;
+      if (activityPanel === next) return;
+      if (activityPanel !== null) resizeObserver?.unobserve(activityPanel);
+      activityPanel = next;
+      if (activityPanel !== null) resizeObserver?.observe(activityPanel);
+      reposition();
+    };
+    observeActivity();
+    const shellObserver = typeof MutationObserver === "undefined" ? undefined : new MutationObserver(observeActivity);
+    if (shell !== null) shellObserver?.observe(shell, { childList: true });
     window.addEventListener("resize", reposition);
+    window.addEventListener("scroll", reposition, { capture: true, passive: true });
     return () => {
       window.cancelAnimationFrame(frame);
+      shellObserver?.disconnect();
       resizeObserver?.disconnect();
       window.removeEventListener("resize", reposition);
+      window.removeEventListener("scroll", reposition, true);
     };
   }, [effectiveEmbedded, hasSelection, selectedKey, maximized]);
 

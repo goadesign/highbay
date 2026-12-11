@@ -26,6 +26,7 @@ interface ProposalViewProps {
   questionsToAnswer: ReadonlySet<string>;
   original: React.ReactNode;
   updateNotice?: React.ReactNode;
+  designUpdatesAction?: React.ReactNode;
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
   disabled: boolean;
@@ -55,7 +56,7 @@ interface ProposalViewProps {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  changeID, revision, snapshot, decisionKey, questionsToAnswer, original, updateNotice, boundary, privateSources,
+  changeID, revision, snapshot, decisionKey, questionsToAnswer, original, updateNotice, designUpdatesAction, boundary, privateSources,
   disabled, error, draft, activeNote, sendingNote, onDraft, onOpenCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate,
   onDecision, onAnswerBatch, onDefer, replacingBuild, onDecline,
@@ -429,7 +430,7 @@ export function ProposalView({
       designAddress={designAddress}
       onNavigate={onNavigate}
       notices={statusNotices}
-      actions={readyToWalk ? agreementBlock : undefined}
+      actions={designUpdatesAction}
     />
   );
 
@@ -452,6 +453,7 @@ export function ProposalView({
           boundary={boundary}
           original={submittedRequest}
         />
+        {agreementBlock}
         {modals}
       </WorkspaceStage>
     );

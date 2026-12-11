@@ -151,7 +151,7 @@ function checkTypeScript(file, source, classes, docs, errors) {
   if (/\bdecision_answers\s*\.\s*filter\([\s\S]{0,160}\.status\b/.test(source)) {
     errors.push(`${file}: read open questions from workspace.waiting instead of filtering decision_answers by status`);
   }
-  if (!["domain/launch-choices.ts", "ui/agent-work-card.tsx"].includes(file) &&
+  if (file !== "domain/launch-choices.ts" &&
     /\.state\s*===\s*"needs_you"/.test(source)) {
     errors.push(`${file}: read server waiting via serverRoleAttentionByHandle/roleNeedsUserInput instead of raw .state === "needs_you"`);
   }
@@ -177,6 +177,17 @@ function checkTypeScript(file, source, classes, docs, errors) {
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       checkImport(node, node.moduleSpecifier.text);
+    }
+    if (ts.isImportDeclaration(node) && node.importClause?.namedBindings && !node.importClause.isTypeOnly &&
+      ts.isNamedImports(node.importClause.namedBindings)) {
+      for (const member of node.importClause.namedBindings.elements) {
+        if (member.isTypeOnly) continue;
+        const name = (member.propertyName ?? member.name).text;
+        if ((name === "ActivityPanel" && file !== "workspace-activity.tsx") ||
+          (name === "WorkspaceActivity" && file !== "workspace-overlays.tsx")) {
+          report(member, "render the activity panel only in the workspace shell");
+        }
+      }
     }
     if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       const specifier = node.arguments[0];

@@ -40,7 +40,7 @@ func (s *Server) resumeManagedWorkers(
 		if !workerRole(role.Role) {
 			continue
 		}
-		_, _, recovery := s.team.observed.observeRole(s.now(), role, s.team.dependencies.Shell)
+		_, _, recovery, _ := s.team.observed.observeRole(s.now(), role, s.team.dependencies.Shell)
 		if recovery.generation == "" {
 			continue
 		}

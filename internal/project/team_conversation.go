@@ -807,10 +807,10 @@ func (s *Server) startDesignRole(
 	}
 	availability := s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals)
 	if availability != "stopped" {
-		if availability == "running" && firstTask != nil && firstTask.key != "" {
+		if availability == "running" && firstTask != nil && firstTask.key.Kind != "" {
 			for _, terminal := range terminals {
 				if terminal.Labels[labelManaged] == "true" &&
-					terminal.Labels[labelLaunchTask] == firstTask.key &&
+					parseLaunchTaskKey(terminal.Labels[labelLaunchTask]) == firstTask.key &&
 					hc.RoleRunning(terminal, s.team.dependencies.Shell) {
 					return true, nil
 				}

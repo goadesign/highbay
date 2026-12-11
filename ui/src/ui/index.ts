@@ -16,23 +16,20 @@ export { FlowTimeline, PillSwitch } from "./flow-timeline";
 export { Icon } from "./icon";
 export { ModalDialog } from "./dialog";
 export {
-  StageBannerProvider, StageLead, StageRail, WorkspaceStage, useNarrowViewport, type StageLayout,
+  StageLead, StageRail, WorkspaceStage, useNarrowViewport, type StageLayout,
 } from "./stage";
-export {
-  AgentWorkCard, RoleLiveWorkBody, StageLiveRegion, resolveRoleLiveWork, resolveScopedRoleLiveWork,
-  roleMatchesChangeScope, stageWorkRoleHandles, useCalmNow, type RoleLiveWork,
-} from "./agent-work-card";
 export {
   ArrivalToast, NeedsYouTray,
   type ArrivalToastProps, type NeedsYouTrayProps,
 } from "./attention";
 export { isNarrowEditableFocused, useCheckSettling, usePresence, type PresenceState } from "./motion";
 export {
-  LiveTeamCard,
   RoleAvatar,
-  StageAttentionBanner,
   renderProseWithMentions,
-  summarizeWorkingRoles,
 } from "./team-activity";
 export { TerminalPane } from "./terminal";
 export { ChangeHeader, WorkspaceBar, WorkspaceLink } from "./workspace-bar";
+
+export {
+  ActivityPanel, type ActivityPanelAction, type ActivityPanelGroup, type ActivityPanelRole, type ActivityPanelRow,
+} from "./activity-panel";

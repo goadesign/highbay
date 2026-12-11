@@ -693,6 +693,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         (walk === undefined && (walkFlows.length === 0 || design.snapshot.compared_with !== "none")),
       disabled: proposalDisabled || waitingForProposals,
       pending: proposalPending,
+      blockedByDesignUpdate: currentDesign && updateBlocker !== undefined,
       launchUnavailable: target === undefined && launchUnavailable,
       launchChoices: target === undefined ? launchChoices : undefined,
       updating: target !== undefined,
@@ -773,12 +774,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         changeID={changeID}
         revision={design.revision}
         snapshot={design.snapshot}
-        updateNotice={revisionNotice ?? (updateBlocker === undefined ? undefined : (
-          <div className="workspace-actions" role="status">
-            <strong>{updateBlocker.message}</strong>
-            {historyButton}
-          </div>
-        ))}
+        updateNotice={revisionNotice}
+        designUpdatesAction={historyButton}
         decisionKey={address.proposal?.decision}
         questionsToAnswer={questionsToAnswer}
         original={<OriginalBrief brief={brief} />}
@@ -851,7 +848,6 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         migration={workspaceMigration}
         team={team}
         roleAttention={roleAttention}
-        messages={team.recent_messages}
         adoption={adoption}
         disconnected={disconnected}
         disabled={disabled || subjectError !== null}
@@ -863,24 +859,15 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         savedStrategyChoices={savedStrategyChoices}
         activeNote={companionState.designNote}
         sendingNote={companionState.sendingDesignNote}
-        agentsChannelOpen={agentsChannelOpen}
         onChangeSavedService={onChangeSavedService}
         onChangeSavedStrategy={onChangeSavedStrategy}
         onStartSavedBrief={onStartSavedBrief}
         onSendBrief={onSendBrief}
-        onStartArchitect={() => void agents.startModelRole("guide")}
-        startingArchitect={agentsState.teamActionPending}
-        startArchitectError={agentsState.teamActionError}
         onCorrect={(subject) => companion.openDesignNote(changeID, subject)}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}
         onSendNote={() => void companion.sendDesignNote()}
-        visibleTerminalHandle={agentsState.visibleTerminalHandle}
-        onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
         onOpenTerminal={agents.openTerminal}
-        onToggleChannel={agents.toggleChannel}
-        onToggleTerminal={agents.toggleTerminal}
-        onReplyMessage={(message) => agents.replyToMessage(message, team.roles)}
         onNavigate={onNavigate}
         onRefresh={onRefresh}
       />

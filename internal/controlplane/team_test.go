@@ -34,6 +34,7 @@ type teamServiceFixture struct {
 	mu                       sync.Mutex
 	snapshot                 genhighbay.TeamSnapshot
 	pendingActivities        map[string]bool
+	observedWork             map[string]ObservedWorkspaceWork
 	restartingWorkers        map[string]genhighbay.BuildTargetID
 	channelRequests          []*genhighbay.WorkspaceAgentRequest
 	channelHistoryIncomplete bool
@@ -143,6 +144,7 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 	snapshot, err := f.ReadTeam(ctx)
 	f.mu.Lock()
 	pending := maps.Clone(f.pendingActivities)
+	work := maps.Clone(f.observedWork)
 	restarting := maps.Clone(f.restartingWorkers)
 	requests := f.channelRequests
 	incomplete := f.channelHistoryIncomplete
@@ -150,6 +152,7 @@ func (f *teamServiceFixture) ReadWorkspaceTeam(ctx context.Context) (WorkspaceTe
 	return WorkspaceTeam{
 		Snapshot:                 snapshot,
 		PendingActivities:        pending,
+		ObservedWork:             work,
 		RestartingWorkers:        restarting,
 		ChannelRequests:          requests,
 		ChannelHistoryIncomplete: incomplete,

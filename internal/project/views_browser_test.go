@@ -11,6 +11,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"html"
 	"io"
 	"net"
@@ -32,6 +33,7 @@ import (
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/hc"
 	"github.com/goadesign/highbay/verify/candidate"
 )
 
@@ -475,6 +477,7 @@ func checkDiagramExportInBrowser(t *testing.T) {
 	require.NoError(t, err)
 	vp := startViewsProject(t, controlplane.Options{})
 	addDiagramToBrowserSnapshot(t, vp)
+	stopBrowserArchitect(t, vp)
 	link, err := vp.link()
 	require.NoError(t, err)
 	browser := startBrowser(t, executable, t.TempDir())
@@ -487,6 +490,56 @@ func checkDiagramExportInBrowser(t *testing.T) {
 	assert.True(t, facts.Diagram.Retained, "the viewer disappeared or lost its controls after an export failure")
 	assert.True(t, facts.Diagram.Exported, "retry did not export the diagram")
 	browser.stopAndCheck(t)
+}
+
+// stopBrowserArchitect leaves a failed Architect and a working Skeptic so the
+// diagram and recovery checks exercise an expanded panel with multiple roles.
+func stopBrowserArchitect(t *testing.T, vp *viewsProject) {
+	t.Helper()
+	server := vp.server.Load()
+	user := userContext(vp.state)
+	require.NoError(t, server.StartRole(user, &genhighbay.StartTeamRolePayload{Role: "guide"}))
+	_, err := vp.cp.Load().SubmitBrief(user, &genhighbay.SubmitBriefPayload{
+		SubmissionKey: "c2160ba1-a466-44f5-8b72-77fbbb20e5ab",
+		Brief:         "Show stock changes on the order timeline.",
+		Attachments:   []*genhighbay.TeamMessageAttachment{},
+	})
+	require.NoError(t, err)
+	require.NoError(t, server.EnsureSkeptic(t.Context()))
+	client, err := server.team.dependencies.DialTerminals(t.Context())
+	require.NoError(t, err)
+	core, ok := client.(*fakeCore)
+	require.True(t, ok)
+	record, roles := server.currentTeam()
+	guide := server.guide(record, roles)
+	terminals := core.matching(map[string]string{labelRole: "guide", "chorus.handle": guide.Handle}, true)
+	require.Len(t, terminals, 1)
+	terminal := terminals[0]
+	terminal.State, terminal.ExitCode = hc.StateFinished, new(int32(2))
+	core.add(terminal)
+	skeptic := server.skeptic(record, roles)
+	reviewers := core.matching(map[string]string{labelRole: "skeptic", "chorus.handle": skeptic.Handle}, true)
+	require.Len(t, reviewers, 1)
+	reviewer := reviewers[0]
+	reviewer.Reported = true
+	reviewer.Status = &hc.Status{State: "working"}
+	core.add(reviewer)
+	steps := make([]*genhighbay.ProgressStep, 12)
+	for index := range steps {
+		steps[index] = &genhighbay.ProgressStep{
+			Title: fmt.Sprintf("Check the behavior at design step %d", index+1), Status: "pending",
+		}
+	}
+	steps[0].Status = "in_progress"
+	server.RecordRoleProgress("skeptic", skeptic.Handle, &genhighbay.TeamRoleProgress{
+		Stage: "reviewing", Headline: "Reviewing the order design",
+		Steps: steps, UpdatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}, nil)
+	observeCore(t, server, &teamFakes{core: core})
+	work, err := vp.cp.Load().GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, work.Activity, 1)
+	require.Len(t, work.Activity[0].Work, 2)
 }
 
 // addDiagramToBrowserSnapshot adds evaluated fixture views and document text to

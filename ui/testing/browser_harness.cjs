@@ -1101,6 +1101,7 @@ async function runDiagramExportScenario(dt, input, facts) {
     document.activeElement?.getAttribute("aria-label") === "Maximize diagram"`)).timed_out) {
     throw new Error("Second Escape at 390px did not restore Maximize and return focus");
   }
+  await checkArchitectRecoveryAndDiagramShelf(tab);
   await setViewport(tab, 960, 800);
 
   await navigate(tab, input.origin + "/views?view=document");
@@ -1203,6 +1204,70 @@ async function runDiagramExportScenario(dt, input, facts) {
     throw new Error("The generated branch did not reopen at its read-only Markdown section");
   }
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkArchitectRecoveryAndDiagramShelf opens the single recovery control and
+// then clicks diagram details with the activity sheet still expanded at 390px.
+async function checkArchitectRecoveryAndDiagramShelf(tab) {
+  const node = await until(tab, `(() => {
+    const item = document.querySelector("figure svg g[data-node], figure svg g.node");
+    if (!item) return null;
+    const bounds = item.getBoundingClientRect();
+    return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+  })()`);
+  if (node.timed_out) throw new Error("The phone diagram did not show a selectable node");
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.dt.send("Input.dispatchMouseEvent", { ...node.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
+  const panelDisclosure = '.workspace-activity-panel button[aria-expanded="false"]';
+  await evaluate(tab, `document.querySelector(${JSON.stringify(panelDisclosure)})?.click(), true`);
+  if ((await until(tab,
+    `document.querySelector(".activity-panel-header strong")?.textContent.trim() === "Skeptic" &&
+     document.querySelector(".workspace-activity-panel")?.dataset.expanded === "true"`)).timed_out) {
+    throw new Error("The activity panel did not keep the working Skeptic above the stopped Architect");
+  }
+  await evaluate(tab, `document.getElementById("highbay-needs-you-toggle")?.click(), true`);
+  const recoveryRow = `Array.from(document.querySelectorAll('#highbay-needs-you-tray [data-kind="error"]'))
+    .find((row) => row.querySelector("strong")?.textContent.trim() === "Architect")`;
+  if ((await until(tab, `(${recoveryRow}) !== undefined`)).timed_out) {
+    throw new Error("Needs you did not show the stopped Architect");
+  }
+  const recoveryButtons = `Array.from(document.querySelectorAll("button")).filter((button) =>
+    !button.disabled && button.getClientRects().length > 0 && /^(Start|Restart)( Architect)?$/.test(button.textContent.trim()))`;
+  const buttonCount = await evaluate(tab, `(${recoveryButtons}).length`);
+  const panelOwnsRecovery = await evaluate(tab, `(${recoveryButtons}).every((button) => button.closest(".workspace-activity-panel"))`);
+  if (buttonCount !== 1 || !panelOwnsRecovery) {
+    throw new Error(`Expected exactly one enabled Architect recovery action in Team activity, found ${buttonCount} action(s), panel-owned=${panelOwnsRecovery}`);
+  }
+  await evaluate(tab, `(${recoveryRow}).querySelector("button")?.click(), true`);
+  if ((await until(tab, `(${recoveryButtons}).length === 1 &&
+    document.activeElement === (${recoveryButtons})[0] && document.activeElement.hasAttribute("data-activity-recovery")`)).timed_out) {
+    throw new Error("Open activity did not focus the only Architect recovery action");
+  }
+
+  const shelf = await until(tab, `(() => {
+    const panel = document.querySelector(".workspace-activity-panel");
+    const shelf = document.querySelector(".diagram-card-shelf");
+    const button = shelf?.querySelector("button");
+    if (!panel || !shelf || !button) return null;
+    const bounds = button.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    if (shelf.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 1 ||
+        !button.contains(document.elementFromPoint(x, y))) return null;
+    return { x, y };
+  })()`);
+  if (shelf.timed_out) throw new Error("Show details did not stay clickable above the activity panel at 390px");
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.dt.send("Input.dispatchMouseEvent", { ...shelf.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
+  if ((await until(tab, `(() => {
+    const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
+    const activity = document.querySelector(".workspace-activity-panel");
+    return sheet && activity && sheet.getBoundingClientRect().bottom <= activity.getBoundingClientRect().top + 1;
+  })()`)).timed_out) {
+    throw new Error("The selected diagram item's sheet did not open above the activity panel");
+  }
 }
 
 // runFirstBriefScenario opens a new project and uses the actual browser form
@@ -1309,7 +1374,8 @@ async function runFirstBriefScenario(dt, input, facts) {
   const canLaunch = await until(tab, "!document.querySelector('[data-brief-form] button[type=submit]').disabled");
   if (canLaunch.timed_out) throw new Error("Installed agent discovery did not enable Start designing");
   await evaluate(tab, "document.querySelector('[data-brief-form] button[type=submit]').click(), true");
-  const saved = await until(tab, "['Waiting to start the Architect', 'Starting the Architect…', 'Waiting for the Architect to open your request…', 'Architect is reading your request'].includes(document.querySelector('main h1')?.textContent) && location.search.startsWith('?change=')");
+  const saved = await until(tab, "document.querySelector('main h1')?.textContent === 'Designing your request' && location.search.startsWith('?change=')");
+  const savedHeading = await briefHeadingPositions(tab);
   await captureBriefScreens(tab, input.capture_directory, "brief-saved");
   const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
   let opened = false;
@@ -1318,8 +1384,33 @@ async function runFirstBriefScenario(dt, input, facts) {
       { method: "POST", headers: { Authorization: "Bearer " + input.brief_guide } });
     opened = response.ok;
   }
-  const read = await until(tab, "document.querySelector('main h1')?.textContent === 'Architect is reading your request'");
+  const read = await until(tab, `document.querySelector('.workspace-activity-panel')?.innerText.includes('Reading your request')`);
+  const readHeading = await briefHeadingPositions(tab);
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
+  if (opened) {
+    await reportBriefActivity(input.origin, input.brief_guide, id);
+    const checklist = await until(tab, `document.querySelector('.workspace-activity-panel')?.innerText.includes('Check the requested behavior')`);
+    if (checklist.timed_out) throw new Error("The saved request's checklist did not reach the activity panel");
+    const progressHeading = await briefHeadingPositions(tab);
+    if (JSON.stringify(savedHeading) !== JSON.stringify(readHeading) ||
+        JSON.stringify(savedHeading) !== JSON.stringify(progressHeading)) {
+      throw new Error("Starting, reading, or reporting progress moved the Discover heading: " +
+        JSON.stringify({ savedHeading, readHeading, progressHeading }));
+    }
+    const terminalAction = `Array.from(document.querySelectorAll(
+      ".workspace-activity-panel .activity-panel-actions button"
+    )).find((button) => /^(Open|Close) terminal$/.test(button.textContent.trim()))`;
+    await evaluate(tab, `(${terminalAction})?.click(), true`);
+    if ((await until(tab, `document.querySelector('#highbay-agents[data-tab="terminals"]') !== null &&
+      (${terminalAction})?.textContent.trim() === "Close terminal"`)).timed_out) {
+      throw new Error("The activity panel did not open its Architect terminal");
+    }
+    await evaluate(tab, `(${terminalAction})?.click(), true`);
+    if ((await until(tab, `document.querySelector('#highbay-agents[data-tab="terminals"]') === null &&
+      document.activeElement === (${terminalAction}) && document.activeElement.textContent.trim() === "Open terminal"`)).timed_out) {
+      throw new Error("The activity panel did not close its terminal and restore focus to the same action");
+    }
+  }
   if (!read.timed_out) {
     if (await evaluate(tab, `document.querySelector("#highbay-arrival-toast") !== null`)) {
       throw new Error("The Skeptic's routine review note appeared as a request for the user");
@@ -1341,14 +1432,14 @@ async function runFirstBriefScenario(dt, input, facts) {
         }
       }
     }
-    const channelBtnExpr = "Array.from(document.querySelectorAll('.workspace-channel-note button')).find((item) => item.textContent === 'Project channel')";
+    const channelBtnExpr = "document.getElementById('highbay-agents-toggle')";
     await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);
     const channel = await until(tab,
       `document.querySelector('#highbay-agents [aria-selected="true"][role="tab"]')?.textContent === "Project channel" &&
         document.querySelector('.workspace-transcript[aria-label="Channel messages"]') !== null &&
         document.querySelector('.workspace-channel textarea') !== null &&
         document.querySelector('.workspace-channel h2') === null`);
-    if (channel.timed_out) throw new Error("The brief activity link did not open the project channel");
+    if (channel.timed_out) throw new Error("The Agents control did not open Project channel");
     if ((await until(tab, `document.querySelector(".channel-message-head .channel-from")?.textContent === "Skeptic" &&
       document.querySelector(".channel-body")?.textContent.includes("without a scan")`)).timed_out) {
       throw new Error("The channel did not show the Skeptic's message with its sender");
@@ -1674,7 +1765,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.brief-delivery button')).find((b) => b.textContent.trim() === 'Start designing')?.click(), true`);
   const autoSent = await until(tab,
-    `Boolean(document.querySelector('main h1')?.textContent === 'Waiting for the Architect to open your request…')`);
+    `document.querySelector('main h1')?.textContent === 'Designing your request' &&
+      document.querySelector('.workspace-activity-panel')?.innerText.includes('Architect')`);
   if (autoSent.timed_out) {
     throw new Error("Passing baseline did not notify Architect automatically: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
@@ -1693,7 +1785,8 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
     });
     opened = openResp.ok;
   }
-  const read = await until(tab, `document.querySelector('main h1')?.textContent === 'Architect is reading your request'`);
+  if (opened) await reportBriefActivity(input.origin, input.adoption_guide, id);
+  const read = await until(tab, `document.querySelector('.workspace-activity-panel')?.innerText.includes('Check the requested behavior')`);
 
   // Check responsive widths on the adoption view.
   const responsive = [];
@@ -1959,6 +2052,33 @@ async function runMigrationScenario(dt, input, facts) {
     responsive,
   };
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// Measure the same stage anchor at desktop and phone size before each transition.
+async function briefHeadingPositions(tab) {
+  const positions = [];
+  for (const [width, height, mobile] of [[1280, 820, false], [390, 844, true]]) {
+    await setViewport(tab, width, height, mobile);
+    positions.push(await evaluate(tab, `Math.round(document.querySelector("main h1").getBoundingClientRect().top)`));
+  }
+  await setViewport(tab, 1440, 900);
+  return positions;
+}
+
+// Publish a real progress report for the same saved brief through its guide credential.
+async function reportBriefActivity(origin, credential, id) {
+  const response = await fetch(origin + "/team/progress", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + credential, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      change_id: id, stage: "discovering", headline: "Reviewing the saved request",
+      steps: [
+        { title: "Open the saved request", status: "done" },
+        { title: "Check the requested behavior", status: "in_progress" },
+      ],
+    }),
+  });
+  if (!response.ok) throw new Error("The browser fixture could not report Architect progress: " + response.status);
 }
 
 const BRIEF_VIEWPORTS = [

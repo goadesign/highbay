@@ -76,9 +76,6 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
     <WorkspaceStage layout="inspect" view="inspect" section={position.kind} motionKey={position.kind}>
       {subject === undefined ? (
         <header className="inspect-header">
-          {position.kind === "document" && documentHistory !== undefined ? (
-            <div className="doc-updates-slot">{documentHistory}</div>
-          ) : null}
           <nav className="overview-tabs" aria-label="Evaluated design">
             {navigation.map(({ label, view }) => (
               <WorkspaceLink key={view.kind} address={address(view)} onNavigate={onNavigate} current={view.kind === position.kind}>
@@ -113,9 +110,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
               <span>Agreed version</span>
             )
           ) : undefined}
-          actions={position.kind === "document" && documentHistory !== undefined ? (
-            <div className="doc-updates-slot">{documentHistory}</div>
-          ) : undefined}
+          actions={documentHistory}
         />
       )}
       {notice}

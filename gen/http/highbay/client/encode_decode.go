@@ -18428,6 +18428,126 @@ func unmarshalTeamSnapshotResponseBodyToHighbayTeamSnapshot(v *TeamSnapshotRespo
 	return res
 }
 
+// unmarshalWorkspaceActivityResponseBodyToHighbayWorkspaceActivity builds a
+// value of type *highbay.WorkspaceActivity from a value of type
+// *WorkspaceActivityResponseBody.
+func unmarshalWorkspaceActivityResponseBodyToHighbayWorkspaceActivity(v *WorkspaceActivityResponseBody) *highbay.WorkspaceActivity {
+	res := &highbay.WorkspaceActivity{}
+	switch string(v.Subject.Kind()) {
+	case "project":
+		actual, _ := v.Subject.AsProject()
+		var obj *highbay.ProjectActivitySubject
+		if actual != nil {
+			obj = unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject(actual)
+		}
+		u := res.Subject
+		u.SetProject((*highbay.ProjectActivitySubject)(obj))
+		res.Subject = u
+	case "change":
+		actual, _ := v.Subject.AsChange()
+		obj := highbay.WorkspaceActivitySubjectBranchChange(actual)
+
+		u := res.Subject
+		u.SetChange((highbay.WorkspaceActivitySubjectBranchChange)(obj))
+		res.Subject = u
+	case "build":
+		actual, _ := v.Subject.AsBuild()
+		obj := highbay.BuildTargetID(actual)
+
+		u := res.Subject
+		u.SetBuild((highbay.BuildTargetID)(obj))
+		res.Subject = u
+	case "verification":
+		actual, _ := v.Subject.AsVerification()
+		var obj *highbay.VerificationActivitySubject
+		if actual != nil {
+			obj = unmarshalVerificationActivitySubjectResponseBodyToHighbayVerificationActivitySubject(actual)
+		}
+		u := res.Subject
+		u.SetVerification((*highbay.VerificationActivitySubject)(obj))
+		res.Subject = u
+	}
+	res.Work = make([]*highbay.WorkspaceActivityWork, len(v.Work))
+	for i, val := range v.Work {
+		if val == nil {
+			res.Work[i] = nil
+			continue
+		}
+		res.Work[i] = unmarshalWorkspaceActivityWorkResponseBodyToHighbayWorkspaceActivityWork(val)
+	}
+
+	return res
+}
+
+// unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject
+// builds a value of type *highbay.ProjectActivitySubject from a value of type
+// *ProjectActivitySubjectResponseBody.
+func unmarshalProjectActivitySubjectResponseBodyToHighbayProjectActivitySubject(v *ProjectActivitySubjectResponseBody) *highbay.ProjectActivitySubject {
+	res := &highbay.ProjectActivitySubject{}
+
+	return res
+}
+
+// unmarshalVerificationActivitySubjectResponseBodyToHighbayVerificationActivitySubject
+// builds a value of type *highbay.VerificationActivitySubject from a value of
+// type *VerificationActivitySubjectResponseBody.
+func unmarshalVerificationActivitySubjectResponseBodyToHighbayVerificationActivitySubject(v *VerificationActivitySubjectResponseBody) *highbay.VerificationActivitySubject {
+	res := &highbay.VerificationActivitySubject{
+		ChangeID: *v.ChangeID,
+		RunID:    *v.RunID,
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceActivityWorkResponseBodyToHighbayWorkspaceActivityWork
+// builds a value of type *highbay.WorkspaceActivityWork from a value of type
+// *WorkspaceActivityWorkResponseBody.
+func unmarshalWorkspaceActivityWorkResponseBodyToHighbayWorkspaceActivityWork(v *WorkspaceActivityWorkResponseBody) *highbay.WorkspaceActivityWork {
+	res := &highbay.WorkspaceActivityWork{}
+	switch string(v.Actor.Kind()) {
+	case "agent":
+		actual, _ := v.Actor.AsAgent()
+		var obj *highbay.WorkspaceAgentActivity
+		if actual != nil {
+			obj = unmarshalWorkspaceAgentActivityResponseBodyToHighbayWorkspaceAgentActivity(actual)
+		}
+		u := res.Actor
+		u.SetAgent((*highbay.WorkspaceAgentActivity)(obj))
+		res.Actor = u
+	case "highbay":
+		actual, _ := v.Actor.AsHighbay()
+		obj := highbay.WorkspaceOperationActivity(actual)
+
+		u := res.Actor
+		u.SetHighbay((highbay.WorkspaceOperationActivity)(obj))
+		res.Actor = u
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceAgentActivityResponseBodyToHighbayWorkspaceAgentActivity
+// builds a value of type *highbay.WorkspaceAgentActivity from a value of type
+// *WorkspaceAgentActivityResponseBody.
+func unmarshalWorkspaceAgentActivityResponseBodyToHighbayWorkspaceAgentActivity(v *WorkspaceAgentActivityResponseBody) *highbay.WorkspaceAgentActivity {
+	res := &highbay.WorkspaceAgentActivity{
+		Handle:   *v.Handle,
+		State:    *v.State,
+		Headline: v.Headline,
+	}
+	res.Steps = make([]*highbay.ProgressStep, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = unmarshalProgressStepResponseBodyToHighbayProgressStep(val)
+	}
+
+	return res
+}
+
 // unmarshalWorkspaceChangeResponseBodyToHighbayWorkspaceChange builds a value
 // of type *highbay.WorkspaceChange from a value of type
 // *WorkspaceChangeResponseBody.

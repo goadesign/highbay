@@ -4,11 +4,30 @@ package project
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
 )
+
+// launchTaskKey identifies committed work supplied in a managed terminal's first task.
+type launchTaskKey controlplane.ArchitectTask
+
+// String returns the terminal label shared with existing managed sessions.
+func (key launchTaskKey) String() string {
+	base := string(key.Kind) + ":" + key.ChangeID
+	switch key.Kind {
+	case controlplane.ArchitectBrief:
+		return base
+	case controlplane.ArchitectDesignUpdate:
+		return base + ":" + key.UpdateID
+	case controlplane.ArchitectMigration:
+		return base + ":" + string(key.StartingCommit)
+	default:
+		return ""
+	}
+}
 
 // WakeArchitect delivers a saved brief in a new Architect's first task or
 // posts its ID to an Architect who is already running or attached.
@@ -61,24 +80,51 @@ func (s *Server) firstRoleTask(ctx context.Context, role teamRole, assigned *rol
 // architectLaunchTask gives the managed terminal its instruction and the
 // channel the corresponding notice when a different launch already exists.
 func architectLaunchTask(work controlplane.ArchitectTask, adoption *genhighbay.WorkspaceAdoption) (roleTask, string) {
-	key := string(work.Kind) + ":" + work.ChangeID
 	switch work.Kind {
 	case controlplane.ArchitectBrief:
 		notice := architectBriefMessage(work.ChangeID, adoption)
 		return roleTask{
-			key: key,
+			key: launchTaskKey(work),
 			instruction: "Open the saved request before reading any background guidance. " + notice +
 				" Make get_brief your first Highbay call.",
 		}, notice
 	case controlplane.ArchitectDesignUpdate:
 		notice := fmt.Sprintf("A Design update is ready. Call take_design_update for change `%s`.", work.ChangeID)
-		return roleTask{key: key + ":" + work.UpdateID, instruction: notice}, notice
+		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
 	case controlplane.ArchitectMigration:
 		notice := "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it."
-		return roleTask{key: key + ":" + string(work.StartingCommit), instruction: notice}, notice
+		return roleTask{key: launchTaskKey(work), instruction: notice}, notice
 	default:
 		return roleTask{}, ""
 	}
+}
+
+// parseLaunchTaskKey reads the exact work carried by an observed managed terminal.
+func parseLaunchTaskKey(label string) launchTaskKey {
+	kind, identity, ok := strings.Cut(label, ":")
+	if !ok || identity == "" {
+		return launchTaskKey{}
+	}
+	key := launchTaskKey{Kind: controlplane.ArchitectTaskKind(kind)}
+	if key.Kind == controlplane.ArchitectBrief {
+		key.ChangeID = identity
+		return key
+	}
+	separator := strings.LastIndexByte(identity, ':')
+	if separator <= 0 || separator == len(identity)-1 {
+		return launchTaskKey{}
+	}
+	key.ChangeID = identity[:separator]
+	detail := identity[separator+1:]
+	switch key.Kind {
+	case controlplane.ArchitectDesignUpdate:
+		key.UpdateID = detail
+	case controlplane.ArchitectMigration:
+		key.StartingCommit = genhighbay.RepositoryCommit(detail)
+	default:
+		return launchTaskKey{}
+	}
+	return key
 }
 
 // wakeArchitect starts an Architect if needed. It posts the notice unless a

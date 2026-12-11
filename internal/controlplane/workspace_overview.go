@@ -64,6 +64,7 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 	list := state.list
 	overview := &genhighbay.WorkspaceOverview{
 		Version: list.Version, Team: state.workspaceTeam.Snapshot, Unreadable: state.unknown,
+		Activity:         nonNilSlice(state.activity),
 		TestRepair:       state.testRepair,
 		Migration:        state.migration,
 		Designing:        []*genhighbay.WorkspaceChange{},
@@ -118,6 +119,21 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 			})
 		}
 	}
+	for _, requests := range [][]*genhighbay.WorkspaceAgentRequest{state.terminalRequests, state.workspaceTeam.ChannelRequests} {
+		for _, request := range requests {
+			overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+				Request: genhighbay.NewWorkspaceRequestAgent(request),
+			})
+		}
+	}
+	if state.workspaceTeam.ChannelHistoryIncomplete {
+		overview.ChannelHistoryIncomplete = new(true)
+	}
+	return overview
+}
+
+// workspaceTerminalRequests selects the terminal requests shared by Needs you and activity.
+func workspaceTerminalRequests(state *projectChanges) []*genhighbay.WorkspaceAgentRequest {
 	var activeTargetID genhighbay.BuildTargetID
 	if state.target != nil {
 		activeTargetID = state.target.Target.ID
@@ -129,26 +145,17 @@ func (c *ControlPlane) workspaceOverview(ctx context.Context, state *projectChan
 		architectOwesWork: architectOwesWork(state.pendingBriefs, state.records),
 		helperOwesWork:    helperRolesOweWork(state.testRepair != nil && state.testRepair.State == "working", state.pendingBriefs),
 	}
-	for _, role := range overview.Team.Roles {
+	var requests []*genhighbay.WorkspaceAgentRequest
+	for _, role := range state.workspaceTeam.Snapshot.Roles {
 		kind, summary, ok := workspaceRoleAttention(role, attentionCtx)
 		if !ok {
 			continue
 		}
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
-			Request: genhighbay.NewWorkspaceRequestAgent(&genhighbay.WorkspaceAgentRequest{
-				Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey, Kind: kind, Summary: summary,
-			}),
+		requests = append(requests, &genhighbay.WorkspaceAgentRequest{
+			Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey, Kind: kind, Summary: summary,
 		})
 	}
-	for _, request := range state.workspaceTeam.ChannelRequests {
-		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
-			Request: genhighbay.NewWorkspaceRequestAgent(request),
-		})
-	}
-	if state.workspaceTeam.ChannelHistoryIncomplete {
-		overview.ChannelHistoryIncomplete = new(true)
-	}
-	return overview
+	return requests
 }
 
 // workspaceHasCurrentDesign reports whether the project has an evaluated design
@@ -202,7 +209,7 @@ func addWorkspaceBuild(
 		}
 		build.CheckedSlices, build.TotalSlices = &checked, &total
 	}
-	if passed, ok := held.Taking.AsPassed(); ok && target != nil {
+	if passed := state.workspacePassingBuild(); passed != nil {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestVerdict(&genhighbay.WorkspaceVerdict{
 				ChangeID: open.ChangeID, Summary: summary, RequestRevision: open.RequestRevision,
@@ -212,6 +219,15 @@ func addWorkspaceBuild(
 			}),
 		})
 	}
+}
+
+// workspacePassingBuild returns the passing build that needs the owner's verdict.
+func (state *projectChanges) workspacePassingBuild() *genhighbay.BuildPassed {
+	if state.held == nil || state.target == nil || state.target.PreviousTarget != nil {
+		return nil
+	}
+	passed, _ := state.held.Taking.AsPassed()
+	return passed
 }
 
 // appendProposalRequests invites the user to review the saved proposal once

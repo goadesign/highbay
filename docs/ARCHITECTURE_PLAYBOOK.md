@@ -367,6 +367,14 @@ ownership. The control plane supplies the current build and its required
 roles and assignments. Team reads return observed state. Installed agent
 discovery runs when the browser asks for choices or a launch needs them.
 
+When the browser reads the workspace, the control plane selects current
+activity from the saved request, exact worker assignment, and observed
+terminal and verification state. The project server provides those observed
+facts with the team snapshot. The control plane uses the same terminal
+requests and reviewable result for **Needs you**, and includes activity in
+the version that wakes waiting browsers. The workspace renders that
+selection in the activity panel.
+
 The first browser message to the Architect starts the selected coding agent
 through Herdr Core when there is no active Architect. The server then posts the
 message to the project's Chorus channel. A role recipient becomes a mention

@@ -49,7 +49,6 @@ export function DesignStudioHeader({
       <div className="design-studio-title-row">
         <div className="design-studio-lead">
           <h1>{title}</h1>
-          {notices}
         </div>
         {actions === undefined ? null : <div className="design-studio-actions">{actions}</div>}
       </div>
@@ -65,6 +64,7 @@ export function DesignStudioHeader({
           </WorkspaceLink>
         ))}
       </nav>
+      {notices}
     </header>
   );
 }

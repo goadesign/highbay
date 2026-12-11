@@ -199,22 +199,6 @@
   padding: 10px clamp(16px, 3vw, 40px) 0;
 }
 
-.doc-updates-slot .ui-button {
-  min-block-size: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-sm);
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13.5px;
-  font-weight: 500;
-  box-shadow: var(--shadow-card);
-}
-
-.doc-updates-slot .ui-button:hover {
-  background: var(--hover);
-}
-
 .arch-toolbar {
   display: flex;
   flex-wrap: wrap;

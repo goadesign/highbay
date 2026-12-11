@@ -1,11 +1,11 @@
 // BuildDetailPane renders the stable right-hand detail surface for the active
-// List-Detail Build selection: setup preparation, a service slice with its
-// pinned Builder checklist, acceptance tests, or verification attempts,
+// List-Detail Build selection: setup preparation, service slices, acceptance
+// tests, or verification attempts,
 // persistent repair causes, and the in-place completion hero.
 import React from "react";
 import type { WorkspaceAddress } from "../../domain/journey";
 import {
-  formatRelativeTime, formatRoleModelBadge, formatSenderName, roleHasLiveWork,
+  formatRelativeTime, formatRoleModelBadge, formatSenderName,
 } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress,
@@ -17,7 +17,7 @@ import {
 } from "./build-model";
 import {
   Alert, Badge, Button, Icon, LinkButton, RoleAvatar, WorkspaceLink,
-  resolveScopedRoleLiveWork, roleMatchesChangeScope, useCheckSettling,
+  useCheckSettling,
 } from "../../ui";
 
 // BuildServiceDetailRow carries the data required to render one service slice detail pane.
@@ -66,7 +66,6 @@ export interface BuildDetailPaneProps {
   autoVerifyFailure?: AutoVerifyFailure;
   recovery?: BuildDetailRecovery;
   attentionPrompts?: readonly BuildWorkerAttentionNotice[];
-  workChangeIDs?: ReadonlySet<string>;
   serviceTitles?: ReadonlyMap<string, string>;
   flowLabels?: ReadonlyMap<string, string>;
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
@@ -156,7 +155,7 @@ function VerificationAttemptSummary({
           <BuildStatusMark status={tone === "failed" ? "failed" : tone === "active" ? "active" : "done"} animated={tone === "active"} />
           <span>{label}</span>
         </h3>
-        {age === "" ? null : <time className="agent-work-age">{age}</time>}
+        {age === "" ? null : <time className="build-attempt-age">{age}</time>}
       </div>
       {attempt.failure_reasons.length === 0 ? null : (
         <ul className="build-failure-list">
@@ -239,7 +238,7 @@ function BuildDetailBlockers({
 export function BuildDetailPane({
   selectedRow, phase, paused, offline, busy, nowMs, allReady = false, loadingSlices = false, preparationSteps, services,
   testerStatus, testerRole, testerBlocker, verification, autoVerifyFailure, recovery,
-  attentionPrompts = [], workChangeIDs, serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
+  attentionPrompts = [], serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
   onNavigate, onFocusAgent, onOpenTerminal, onVerifyNow,
 }: BuildDetailPaneProps) {
   if (selectedRow === undefined) {
@@ -284,19 +283,11 @@ export function BuildDetailPane({
     const service = services.find((item) => `service:${item.id}` === selectedRow.key);
     if (service === undefined) return null;
     const role = service.builder;
-    const inScope = role !== undefined && roleMatchesChangeScope(role, undefined, workChangeIDs);
-    const work = !service.checked && role !== undefined
-      ? resolveScopedRoleLiveWork(role, undefined, workChangeIDs)
-      : undefined;
-    const allStepsDone = work !== undefined && work.steps.length > 0 && work.steps.every((step) => step.status === "done");
-    const working = !service.checked && !allStepsDone && inScope && role !== undefined && roleHasLiveWork(role);
-    const animate = !offline && !paused && working && role.availability === "running";
-    const serviceBadgeLabel = service.checked ? "Checked" : allStepsDone && selectedRow.status === "active" ? "Finishing" : service.detail;
+    const serviceBadgeLabel = service.checked ? "Checked" : service.detail;
     // Pin Builder attribution to this slice's own service key so a shared Builder moving
     // to another service never re-labels a completed slice.
     const workerLabel = formatSenderName("builder", service.id, serviceTitles, singleServiceKey);
     const modelBadge = role === undefined ? undefined : formatRoleModelBadge(role);
-    const age = work?.updatedAtMs !== undefined ? formatRelativeTime(work.updatedAtMs, nowMs) : "";
     const blockerText = service.blocker !== undefined
       ? describeWorkerBlocker(service.blocker, serviceTitles)
       : undefined;
@@ -333,7 +324,7 @@ export function BuildDetailPane({
               : <WorkspaceLink variant="quiet" address={service.address} onNavigate={onNavigate}>{service.title}</WorkspaceLink>}
           </h2>
         </div>
-        <Badge variant={service.checked ? "success" : selectedRow.status === "attention" ? "warning" : allStepsDone ? "default" : selectedRow.status === "active" ? "accent" : "default"}>
+        <Badge variant={service.checked ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
           {serviceBadgeLabel}
         </Badge>
       </div>
@@ -347,8 +338,7 @@ export function BuildDetailPane({
             <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>{workerLabel}</LinkButton>
           )}
           {modelBadge === undefined ? null : <span className="build-detail-model">{modelBadge}</span>}
-          {!service.checked && role.availability === "connected" ? <span className="agent-work-external">in your session</span> : null}
-          {!service.checked && age !== "" ? <time className="agent-work-age">{age}</time> : null}
+          {!service.checked && role.availability === "connected" ? <span className="build-detail-model">in your session</span> : null}
         </div>
       )}
       {service.checked ? (
@@ -384,30 +374,13 @@ export function BuildDetailPane({
             </ul>
           </Alert>
         )}
-        {work !== undefined ? <>
-          <p className="agent-work-headline">{work.headline}</p>
-          <BuildChecklist steps={work.steps} animate={animate} />
-        </> : blockerText === undefined ? (
-          <p className="build-detail-note">
-            {paused ? "Paused until you resume the build." : "Waiting for the Builder to report its next step."}
-          </p>
-        ) : null}
       </>}
     </>;
   }
 
   if (selectedRow.kind === "tests" && testerStatus !== undefined) {
     const role = testerRole;
-    const inScope = role !== undefined && roleMatchesChangeScope(role, undefined, workChangeIDs);
-    const work = !testerStatus.ready && role !== undefined
-      ? resolveScopedRoleLiveWork(role, undefined, workChangeIDs)
-      : undefined;
-    const allStepsDone = work !== undefined && work.steps.length > 0 && work.steps.every((step) => step.status === "done");
-    const working = !testerStatus.ready && !allStepsDone && inScope && role !== undefined && roleHasLiveWork(role);
-    const animate = !offline && !paused && working && role.availability === "running";
-    const testerBadgeLabel = testerStatus.ready ? testerStatus.label : allStepsDone && selectedRow.status === "active" ? "Finishing" : testerStatus.label;
     const modelBadge = role === undefined ? undefined : formatRoleModelBadge(role);
-    const age = work?.updatedAtMs !== undefined ? formatRelativeTime(work.updatedAtMs, nowMs) : "";
     const blockerText = testerBlocker !== undefined
       ? describeWorkerBlocker(testerBlocker, serviceTitles)
       : undefined;
@@ -423,8 +396,8 @@ export function BuildDetailPane({
           <BuildStatusMark status={selectedRow.status} animated={selectedRow.pulse} />
           <h2>Acceptance tests</h2>
         </div>
-        <Badge variant={testerStatus.ready ? "success" : selectedRow.status === "attention" ? "warning" : allStepsDone ? "default" : selectedRow.status === "active" ? "accent" : "default"}>
-          {testerBadgeLabel}
+        <Badge variant={testerStatus.ready ? "success" : selectedRow.status === "attention" ? "warning" : selectedRow.status === "active" ? "accent" : "default"}>
+          {testerStatus.label}
         </Badge>
       </div>
       <BuildDetailBlockers recovery={recovery} prompts={attentionPrompts} busy={busy} onOpenTerminal={onOpenTerminal} />
@@ -437,8 +410,7 @@ export function BuildDetailPane({
             <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>Tester</LinkButton>
           )}
           {modelBadge === undefined ? null : <span className="build-detail-model">{modelBadge}</span>}
-          {!testerStatus.ready && role.availability === "connected" ? <span className="agent-work-external">in your session</span> : null}
-          {!testerStatus.ready && age !== "" ? <time className="agent-work-age">{age}</time> : null}
+          {!testerStatus.ready && role.availability === "connected" ? <span className="build-detail-model">in your session</span> : null}
         </div>
       )}
       {testerStatus.ready ? (
@@ -455,16 +427,6 @@ export function BuildDetailPane({
         {testerStatus.detail === undefined ? null : <p className="build-detail-note">{testerStatus.detail}</p>}
         {blockerText === undefined || blockerCoveredByBanner ? null : <p className="build-detail-note">{blockerText}</p>}
         {testFeedback}
-        {work !== undefined ? <>
-          <p className="agent-work-headline">{work.headline}</p>
-          <BuildChecklist steps={work.steps} animate={animate} />
-        </> : blockerText === undefined && testFeedback === undefined ? (
-          <p className="build-detail-note">
-            {testerStatus.state === "reported"
-              ? "Checking submitted acceptance tests against the design."
-              : "Waiting for the Tester to submit acceptance tests."}
-          </p>
-        ) : null}
       </>}
     </>;
   }

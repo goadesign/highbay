@@ -98,10 +98,8 @@ export function roleNeedsRecovery(
   return roleAttention.has(role.handle);
 }
 
-// roleMatchesChangeScope is the single scope predicate shared by AgentWorkCard,
-// stageWorkRoleHandles, BuildView, buildStageWorkers, and buildBarStatus so
-// work lines, pulses, timers, and attention blockers stay bounded to the active
-// change or build.
+// roleMatchesChangeScope checks whether role activity belongs to the change or
+// one of the agreements in the build.
 export function roleMatchesChangeScope(
   role: TeamRoleState,
   changeID?: string,

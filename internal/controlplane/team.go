@@ -124,6 +124,9 @@ type (
 		// exposed Activity is an in-flight Highbay operation that has not
 		// completed yet.
 		PendingActivities map[string]bool
+		// ObservedWork pairs a role's observed assignment or managed initial
+		// task with its snapshot. It is internal to workspace activity selection.
+		ObservedWork map[string]ObservedWorkspaceWork
 		// EndedManagedWorkers identifies each exact worker whose managed terminal
 		// ended and has no replacement in the same terminal observation.
 		EndedManagedWorkers map[string]bool
@@ -134,6 +137,11 @@ type (
 		ChannelRequests []*genhighbay.WorkspaceAgentRequest
 		// ChannelHistoryIncomplete indicates that older posts are unavailable.
 		ChannelHistoryIncomplete bool
+	}
+	// ObservedWorkspaceWork records which saved work the observed role owns.
+	ObservedWorkspaceWork struct {
+		AssignedTarget genhighbay.BuildTargetID
+		LaunchTask     ArchitectTask
 	}
 	// BuildFolders selects the roles a build adds to the project-owned team.
 	// Its cases carry only working folders and initial service-slice bindings:

@@ -1523,13 +1523,19 @@ files, a deployment or an approval.
 #### `get_workspace`
 
 `GET /workspace/overview` for the browser session of the project owner.
-Returns required `version`, `team`, `designing`, `ready_proposals`,
+Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 `ready_agreements`, `waiting_agreements`, `preparing_agreements`,
 `set_aside_agreements`, `checkable_merges`, `agreement_summaries`, `merged`,
 `has_current_design`, `waiting`, and `unreadable`, plus optional `open_build`,
 `target_branch`, `target_branch_commit`, `initializing_phase`, `adoption`,
 `test_repair`, `migration`, and `channel_history_incomplete`.
 
+- `activity` groups observed agent work and Highbay operations by project,
+  change, exact build target, or verification run. The most recently active
+  subject comes first, and each subject lists its selected work first. A
+  report for an earlier target cannot appear on the current build. Passing
+  results that need your review appear in `waiting`. A change in activity can
+  wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under
   **Current design**.
@@ -3721,7 +3727,7 @@ read.
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
 | `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
-| `progress` | Latest live checklist reported by this role via [`report_progress`](#report_progress) while active; omitted once idle or cleared. |
+| `progress` | Latest checklist reported by this role via [`report_progress`](#report_progress). A Builder or Tester keeps the checklist between turns for the same assignment. |
 
 ### `get_team_conversation`
 

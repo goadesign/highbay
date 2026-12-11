@@ -8,7 +8,7 @@ import {
   teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
-import { canRestartErroredRole, formatRelativeTime, formatSenderName } from "../domain/roles";
+import { formatRelativeTime, formatSenderName } from "../domain/roles";
 import type {
   TeamMessage, TeamMessageRef, TeamRoleState, WorkspaceAgentRequest, WorkspaceAttention, WorkspaceOverview,
 } from "../types";
@@ -46,13 +46,10 @@ export interface NeedsYouTrayProps {
   singleServiceKey?: string;
   dismissingMessageKeys?: ReadonlySet<string>;
   dismissMessageError?: string | null;
-  restartingHandle?: string | null;
-  restartErrorHandle?: string | null;
-  restartErrorMessage?: string | null;
   onNavigate: (address: WorkspaceAddress) => void;
   onOpenAgent: (role: TeamRoleState) => void;
   onFocusAgent: (role: TeamRoleState, messageID?: string) => void;
-  onRestartAgent?: (role: TeamRoleState) => void;
+  onOpenRecovery: (handle: string) => void;
   onOpenChannel: (messageID?: string) => void;
   onReplyMessageRequest: (request: WorkspaceAgentRequest) => void;
   onDismissMessage: (ref: TeamMessageRef) => void;
@@ -77,13 +74,10 @@ export function NeedsYouTray({
   singleServiceKey,
   dismissingMessageKeys,
   dismissMessageError = null,
-  restartingHandle = null,
-  restartErrorHandle = null,
-  restartErrorMessage = null,
   onNavigate,
   onOpenAgent,
   onFocusAgent,
-  onRestartAgent,
+  onOpenRecovery,
   onOpenChannel,
   onReplyMessageRequest,
   onDismissMessage,
@@ -266,9 +260,6 @@ export function NeedsYouTray({
                     }
 
                     if (req.kind === "error") {
-                      const canRestart = role !== undefined && canRestartErroredRole(role) && onRestartAgent !== undefined;
-                      const restarting = role !== undefined && restartingHandle === role.handle;
-                      const restartError = role !== undefined && restartErrorHandle === role.handle ? restartErrorMessage : null;
                       const detail = role?.activity !== undefined && role.activity !== ""
                         ? role.activity
                         : stripLeadingYouMention(req.summary);
@@ -280,28 +271,16 @@ export function NeedsYouTray({
                             <Badge variant="warning">{agentRequestLabels.error}</Badge>
                           </div>
                           <p className="needs-you-tray-detail">{detail}</p>
-                          {restartError === null || restartError === undefined ? null : (
-                            <p className="workspace-error needs-you-tray-error" role="alert">{restartError}</p>
-                          )}
                           <div className="needs-you-tray-actions">
-                            {canRestart && role !== undefined ? (
-                              <Button
-                                variant="primary"
-                                disabled={disabled || disconnected || restartingHandle !== null}
-                                onClick={() => onRestartAgent(role)}
-                              >
-                                {restarting ? `Restarting ${name}…` : `Restart ${name}`}
-                              </Button>
-                            ) : null}
                             <Button
-                              variant={canRestart ? "ghost" : "secondary"}
+                              variant="secondary"
+                              disabled={disconnected}
                               onClick={() => {
                                 closeForAction();
-                                if (role !== undefined) onFocusAgent(role);
-                                else onOpenChannel();
+                                onOpenRecovery(req.handle);
                               }}
                             >
-                              Open channel
+                              Open activity
                             </Button>
                           </div>
                         </li>

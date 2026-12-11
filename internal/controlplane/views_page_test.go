@@ -613,7 +613,7 @@ const second = await openPage(origin, { storage: {
   key: (index) => keys[index],
   getItem: (key) => savedStorage[key],
 } });
-await until(() => second.text("main h1") === "Waiting to start the Architect", "the browser did not reopen the accepted brief");
+await until(() => second.text("main h1") === "Your request is saved", "the browser did not reopen the accepted brief");
 expect(second.text("#highbay-workspace-status") === "Request saved.", "recovering the saved request claimed Architect delivery");
 expect(second.sent("POST", "/changes/briefs").length === 0, "reloading submitted another brief");
 expect(second.sent("GET", "/changes/brief-submissions/" + writes[0].body.submission_key).length === 1, "recovery did not use the original key");
@@ -623,7 +623,7 @@ expect(!second.beforeUnload(), "a saved brief still triggers the unsaved warning
 const id = new second.win.URLSearchParams(second.win.location.search).get("change");
 const opened = await api(origin, "POST", "/changes/briefs/" + id + "/open", undefined, input.guide);
 expect(opened.status === 200, "the Architect could not open the saved brief");
-await until(() => second.text("main h1") === "Architect is reading your request", "the first Architect read did not update the page");
+await until(() => second.text("main h1") === "Designing your request", "the opened request did not return to the Discover stage");
 expect(second.text(".brief-original").includes("Track parcels") && !second.$(".brief-original details"),
   "the Architect read changed the submitted words");
 
@@ -633,7 +633,7 @@ const next = await until(() => second.$("textarea[name=brief]"), "the project di
 second.type(next, "Notify the warehouse when a parcel arrives.");
 await until(() => !second.$("[data-brief-form] button[type=submit]").disabled, "the later brief did not become ready to send");
 second.$("[data-brief-form] button[type=submit]").click();
-await until(() => second.win.location.search !== "?change=" + id && second.text("main h1") === "Waiting to start the Architect", "the later request did not open a different brief");
+await until(() => second.win.location.search !== "?change=" + id && second.text("main h1") === "Your request is saved", "the later request did not open a different brief");
 second.close();
 `)
 }
@@ -837,9 +837,9 @@ func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
 const page = await openPage(origin, { link: input.link });
 const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the saved brief was not listed");
 row.click();
-const waitingLabel = "Waiting for the Architect to open your request…";
-await until(() => page.text("main h1") === waitingLabel, "the submitted request did not show its unread startup state");
-expect(page.text("main").split(waitingLabel).length === 2, "startup status appears more than once");
+const waitingLabel = "Waiting to open your request";
+await until(() => page.text("main h1") === "Designing your request", "the submitted request did not show its stable heading");
+expect(!page.text("main").includes(waitingLabel), "startup status belongs to the activity panel");
 expect(!page.text("main").includes("inspecting the workspace"), "the brief claimed work that had not been observed");
 expect(page.$(".ui-design-stages [aria-current=step]")?.textContent === "Outcomes", "design stages were not visible on first contact");
 expect(!page.$$("main button").some((btn) => btn.textContent.includes("Send to Architect")),
@@ -847,8 +847,7 @@ expect(!page.$$("main button").some((btn) => btn.textContent.includes("Send to A
 
 await control(origin, "act", { key: "record-outcomes" });
 await until(() => page.text("main h1") === "What the proposal will cover", "the recorded outcomes did not appear");
-expect(page.text(".brief-activity").includes("Architect is drafting the proposal"),
-  "the brief view hid who acts next after outcomes arrived");
+expect(!page.$(".brief-activity"), "Discover must not copy live activity into the stage");
 
 await control(origin, "act", { key: "propose" });
 await until(() => page.text(".ui-question-card h2") === "Where should receipts be delivered?", "the Studio decision did not open inline on the proposal");

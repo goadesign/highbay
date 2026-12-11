@@ -752,13 +752,6 @@ export function hasMissingAgreementTitle(
 // and contextual quick-message prompt suggestions.
 export type StageKey = "project" | "discover" | "design" | "build" | "validate";
 
-// StageWorkCardMode governs whether top-of-stage live agent progress renders:
-// "full" on Discover and Build setup where the user actively waits on agent
-// checklists, and "hidden" on reading stages and ready Build frames that keep
-// their layout stable and surface progress in their own frame or the top bar.
-export type StageWorkCardMode = "hidden" | "full";
-
-// stageKeyFor maps the workspace bar's stage label to its lowercase StageKey.
 export function stageKeyFor(stage: "Discover" | "Design" | "Build" | "Validate" | undefined): StageKey {
   switch (stage) {
     case "Discover": return "discover";
@@ -767,26 +760,6 @@ export function stageKeyFor(stage: "Discover" | "Design" | "Build" | "Validate" 
     case "Validate": return "validate";
     default: return "project";
   }
-}
-
-// stageWorkCardMode is the single predicate shared by WorkspaceStageBanner and
-// WorkspaceStageBody so live progress cards stay strictly in Discover's
-// dedicated waiting view and Build setup, never popping in-flow above reading
-// surfaces (Work, Current design, Design, Validate, or ready Build).
-export function stageWorkCardMode(input: {
-  address: WorkspaceAddress;
-  stage?: WorkspaceStageName;
-  openBuild?: WorkspaceOverview["open_build"];
-  showBuild: boolean;
-}): StageWorkCardMode {
-  const { address, stage, openBuild, showBuild } = input;
-  if (showBuild && openBuild?.target_progress?.setup.progress.state !== "ready") {
-    return "full";
-  }
-  if (stage === "Discover" && address.kind === "change") {
-    return "full";
-  }
-  return "hidden";
 }
 
 // collectPendingConfirmations loads pending predecessor proposals and verifies

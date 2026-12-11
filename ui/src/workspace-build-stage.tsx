@@ -86,7 +86,6 @@ export function WorkspaceBuildStage({
   }
 
   const { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress;
-  const buildChangeIDs = new Set(activeTarget.agreements.map((item) => item.change_id));
   const attachedWorkers = targetProgress.running_attached_workers.map((worker) => buildWorkerName(worker, serviceTitles));
   const startableBlockers = worker_blockers.filter(({ blocker }) => blocker.kind !== "needs_attention");
   const unavailableNames = new Intl.ListFormat("en").format(
@@ -257,7 +256,6 @@ export function WorkspaceBuildStage({
       verification={verification}
       autoVerifyFailure={autoVerifyFailure}
       attentionPrompts={attentionPrompts}
-      workChangeIDs={buildChangeIDs}
       proposals={proposals}
       included={included}
       waiting={waitingAgreements}
