@@ -4,16 +4,17 @@ import { DropdownMenu as Menu } from "radix-ui";
 import { useDialogPortalContainer } from "./dialog";
 
 // DropdownMenu displays actions and can open a follow-up after focus returns to its trigger.
-export function DropdownMenu({ label, trigger, children, onClosed }: {
+export function DropdownMenu({ label, trigger, children, disabled, onClosed }: {
   label: string;
   trigger: React.ReactNode;
   children: React.ReactNode;
+  disabled?: boolean;
   onClosed?: () => void;
 }) {
   const portalContainer = useDialogPortalContainer();
   return (
     <Menu.Root modal={false}>
-      <Menu.Trigger className="workspace-link" aria-label={label}>{trigger}</Menu.Trigger>
+      <Menu.Trigger className="workspace-link" aria-label={label} disabled={disabled}>{trigger}</Menu.Trigger>
       <Menu.Portal container={portalContainer}>
         <Menu.Content className="workspace-options-panel" sideOffset={5} align="end"
           onCloseAutoFocus={onClosed === undefined ? undefined : () => queueMicrotask(onClosed)}>

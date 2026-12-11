@@ -84,7 +84,7 @@ export interface BuildStageListItem {
 
 const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {
   prepare_base: "Generating service code",
-  carry_work: "Carrying services forward",
+  carry_work: "Carrying checked services",
   prepare_workers: "Preparing working copies",
   start_workers: "Starting build agents",
 };
@@ -502,9 +502,9 @@ export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgre
   if (target.setup.progress.state === "stopped") return "Build setup stopped";
   if (target.phase === "verification_failed" || (target.phase === "repairing" && target.paused)) {
     const cause = target.verification?.repair_attempt ?? target.verification?.latest_attempt;
-    return cause?.state === "not_completed" ? "Verification incomplete" : "Verification failed";
+    return cause?.state === "not_completed" ? "Verification did not finish" : "Verification failed";
   }
-  if (target.phase === "verification_blocked") return "Verification blocked";
+  if (target.phase === "verification_blocked") return "Verification could not start";
   if (target.paused) return "Build paused";
   if (target.setup.progress.state === "preparing") {
     return preparingHeadings[target.setup.progress.step];

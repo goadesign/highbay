@@ -11,6 +11,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const buildHeadingCases = require("./build_heading_cases.cjs");
 
 const STEP_TIMEOUT_MS = 20000;
 const POLL_MS = 40;
@@ -2914,6 +2915,63 @@ function sameAnchors(before, after, label) {
   });
 }
 
+// checkMobileBuildHeader checks each production heading with the largest action
+// group, an empty action row, and a Paused badge in the real page's styles.
+async function checkMobileBuildHeader(tab, themes) {
+  await evaluate(tab, 'document.querySelector("[data-build-stage=service]").click()');
+  const resultAction = await until(tab, 'document.querySelector(".build-stage-actions a[data-variant=primary]") !== null');
+  if (resultAction.timed_out) throw new Error("Build header fixture needs the review action beside the other run controls");
+  for (const width of [320, 390]) {
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, { width, height: 844, mobile: true }, theme);
+      const failures = await evaluate(tab, `(() => {
+        const live = document.querySelector(".build-stage-header");
+        const header = live.cloneNode(true);
+        header.inert = true;
+        Object.assign(header.style, {position: "absolute", visibility: "hidden",
+          inlineSize: live.getBoundingClientRect().width + "px"});
+        live.parentElement.append(header);
+        const title = header.querySelector("h1");
+        const actions = header.querySelector(".build-stage-actions");
+        const buttons = Array.from(actions.children);
+        const badge = document.createElement("span");
+        badge.className = "ui-badge";
+        badge.dataset.variant = "default";
+        badge.textContent = "Paused";
+        const failures = [];
+        let headerHeight;
+        for (const titleText of ${JSON.stringify(buildHeadingCases.map(({ title }) => title))}) {
+          title.textContent = titleText;
+          for (const mode of ["actions", "empty", "paused"]) {
+            actions.replaceChildren(...(mode === "empty" ? [] : buttons));
+            if (mode === "paused") title.after(badge);
+            else badge.remove();
+            const frameBounds = header.getBoundingClientRect();
+            const titleBounds = title.getBoundingClientRect();
+            headerHeight ??= frameBounds.height;
+            const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
+            const actionBounds = actions.getBoundingClientRect();
+            const fits = Array.from(actions.children).every(control => {
+              const rect = control.getBoundingClientRect();
+              return rect.height >= 44 && rect.left >= frameBounds.left - 1 && rect.right <= frameBounds.right + 1 &&
+                Math.abs(rect.top - actionBounds.top) <= 1 && Math.abs(rect.bottom - actionBounds.bottom) <= 1;
+            });
+            if (Math.abs(titleBounds.height - lineHeight) > 1 || Math.abs(frameBounds.height - headerHeight) > 1 || !fits ||
+                (mode === "paused" && badge.getBoundingClientRect().right > actionBounds.left)) {
+              failures.push({ title: titleText, mode, lineHeight, titleHeight: titleBounds.height,
+                headerHeight: frameBounds.height, expectedHeaderHeight: headerHeight, actionsFit: fits });
+            }
+          }
+        }
+        header.remove();
+        return failures;
+      })()`);
+      if (failures.length > 0) throw new Error(`Build header at ${width}px/${theme}: ${JSON.stringify(failures)}`);
+    }
+  }
+  await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
+}
+
 // exerciseAnswerReceipt activates actual controls and reopens the saved receipt.
 async function exerciseAnswerReceipt(tab, viewports, themes) {
   const before = await elementAnchors(tab, ".ui-question-card", viewports, themes);
@@ -3363,6 +3421,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     await recordStep(state, "transition", beforeSnapshot, beforeCapture, afterCapture, liveMetrics);
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-passed") {
+      await checkMobileBuildHeader(tab, themes);
+    }
     if (scenarioName === "answer-receipt" && state.step_name === "architect-revised-proposal") {
       answerBefore = await exerciseAnswerReceipt(tab, viewports, themes);
     }

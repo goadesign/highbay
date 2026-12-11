@@ -421,7 +421,7 @@ export function BuildView({
         <div className="build-stage-actions">
           {phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== undefined ? (
             <WorkspaceLink variant="primary" address={verdict} onNavigate={onNavigate}>
-              Review verified build <Icon name="arrow" />
+              Review result <Icon name="arrow" />
             </WorkspaceLink>
           ) : null}
           {controls?.pause === undefined ? null : (
@@ -429,8 +429,9 @@ export function BuildView({
               <Icon name="pause" /> Pause
             </Button>
           )}
-          {rebuild === undefined || busy ? null : (
-            <BuildActionMenu label="Build options" action="Rebuild from scratch" onSelect={() => setBuildToRebuild(rebuild)} />
+          {rebuild === undefined ? null : (
+            <BuildActionMenu label="Build options" action="Rebuild from scratch" disabled={busy}
+              onSelect={() => setBuildToRebuild(rebuild)} />
           )}
         </div>
       </header>
@@ -639,13 +640,15 @@ function BuildChangeMenu({ item, index, count, onSelect }: {
 }
 
 // BuildActionMenu waits for focus to return to the trigger before opening the confirmation.
-function BuildActionMenu({ label, action, onSelect }: { label: string; action: string; onSelect: () => void }) {
+function BuildActionMenu({ label, action, disabled, onSelect }: {
+  label: string; action: string; disabled?: boolean; onSelect: () => void;
+}) {
   const pending = useRef<(() => void) | undefined>(undefined);
-  return <DropdownMenu label={label} trigger={<Icon name="more" />}
+  return <DropdownMenu label={label} trigger={<Icon name="more" />} disabled={disabled}
     onClosed={() => {
       const selected = pending.current;
       pending.current = undefined;
-      selected?.();
+      if (!disabled) selected?.();
     }}>
     <DropdownItem onSelect={() => { pending.current = onSelect; }}>{action}</DropdownItem>
   </DropdownMenu>;

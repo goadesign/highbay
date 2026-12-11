@@ -13,6 +13,7 @@ import { buildSync } from "esbuild";
 import postcss from "postcss";
 import { generateTypesModule } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
+import buildHeadingCases from "./testing/build_heading_cases.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
@@ -4730,7 +4731,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   );
   assert.equal(
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r3", state: "not_completed", inputs_current: true, accepted_at: "2026-12-09T18:07:00Z" })),
-    "Verification incomplete",
+    "Verification did not finish",
   );
   assert.equal(
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r4", state: "failed", inputs_current: false, accepted_at: "2026-12-09T18:07:00Z" })),
@@ -4751,6 +4752,15 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r6", state: "running", inputs_current: true, accepted_at: "2026-12-09T18:08:00Z" })),
     "Verifying the build",
   );
+  for (const example of buildHeadingCases) {
+    assert.equal(buildModel.buildHeading({
+      total_slices: example.total, checked_slices: example.checked,
+    }, {
+      phase: example.phase, paused: example.paused ?? false,
+      setup: { progress: example.setup ?? { state: "ready" } },
+      verification: example.attempt === undefined ? undefined : { latest_attempt: { state: example.attempt } },
+    }), example.title, `the real-browser fixture covers the ${example.phase} heading`);
+  }
 
   // 2. earlierRunBannerText and VerificationEvidenceView never promise Approve and merge unless current run passed on current inputs.
   const makeRun = (runID, commit, inputsCurrent, state) => ({
@@ -7795,7 +7805,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     ))),
     { status: "attention", summary: "Could not start", pulse: false, settled: false },
   );
-  assert.equal(buildModel.buildHeading(openBuild, failedAutoVerifyTarget), "Verification blocked");
+  assert.equal(buildModel.buildHeading(openBuild, failedAutoVerifyTarget), "Verification could not start");
 
   // WorkspaceBuildStage wires "Run verification now" to verify_build_target and shows inline error notices.
   const sentBuildOps = [];
@@ -9951,8 +9961,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "focus inside #build-stage-detail prevents auto-switching away to Verify on review_ready");
     assert.equal(dom.window.document.activeElement, builderFocusBtn,
       "keyboard focus stays on the focused Builder button across checked -> review_ready");
-    assert.ok(host.querySelector(".build-stage-actions")?.textContent?.includes("Review verified build"),
-      "header primary action announces Review verified build while user remains in service detail");
+    assert.ok(host.querySelector(".build-stage-actions")?.textContent?.includes("Review result"),
+      "the header opens the verification result while the user remains in service detail");
     // If the focused control is ever unmounted (for example builder role disappears), focusPinned clears
     // instead of leaving the user stuck on the service panel.
     React.act(() => {
