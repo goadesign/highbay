@@ -1,7 +1,5 @@
-// These tests cover restarting one role, and the rules that keep Highbay
-// from ending or relabeling a session it did not start, from mistaking a
-// guide that is gone for one at work, and from reaching herdr-core after the
-// server closed.
+// These tests cover replacing a stopped agent, protecting the user's
+// running agent, and releasing Herdr Core after the server closes.
 package project
 
 import (
@@ -338,6 +336,84 @@ func TestStartAgentsDoesNotDuplicateAnAttachedGuide(t *testing.T) {
 	assert.Empty(t, fakes.core.runs, "no second guide was started")
 }
 
+// TestGuideActionsRespectAttachedAgent exercises the same availability rule
+// through Models Start, Restart, and a reply to the Architect's question.
+func TestGuideActionsRespectAttachedAgent(t *testing.T) {
+	for _, test := range []struct {
+		foreground  string
+		replacement bool
+	}{
+		{foreground: "-zsh", replacement: true},
+		{foreground: "codex"},
+	} {
+		for _, action := range []string{"start", "restart", "reply"} {
+			t.Run(test.foreground+"/"+action, func(t *testing.T) {
+				server, fakes := teamServer(t)
+				record, _ := server.currentTeam()
+				original := hc.Terminal{
+					Address: "user-terminal", State: hc.StateLive, PID: 42, Cwd: record.Directory,
+					Foreground: &hc.Foreground{Argv: []string{test.foreground}},
+					Labels:     map[string]string{"user.workspace": "planning"},
+				}
+				fakes.core.add(original)
+				attached, err := server.AttachGuide(teamContext(server.state),
+					&genproject.AttachGuidePayload{HcTerminalID: &original.Address})
+				require.NoError(t, err)
+				require.True(t, attached.HasTerminal)
+				labeled, found := fakes.core.record(original.Address)
+				require.True(t, found)
+				require.Equal(t, "guide", labeled.Labels[labelRole])
+
+				user := userContext(server.state)
+				switch action {
+				case "start":
+					err = server.StartRole(user, &genhighbay.StartTeamRolePayload{Role: "guide"})
+					if !test.replacement {
+						assert.Equal(t, "conflict", errorName(err))
+					}
+				case "restart":
+					err = server.RestartRole(user, "guide", nil)
+					if !test.replacement {
+						assert.Equal(t, "role_not_running", errorName(err))
+					}
+				case "reply":
+					channel := "#" + attached.Team
+					seq := 1
+					fakes.chorus.set(func(view *genchorus.SwarmView) {
+						view.Channels = []*genchorus.Channel{{
+							Name: channel, HeadSeq: seq, Messages: []*genchorus.Message{{
+								Seq: seq, Sender: attached.Handle, Text: "@You Should reservations expire?",
+							}},
+						}}
+						view.Agents = []*genchorus.Agent{{Handle: attached.Handle, Channels: []string{channel}}}
+					})
+					observeChorus(t, server, fakes)
+					message, err := server.SendMessage(user, &genhighbay.SendTeamMessagePayload{
+						To: "team", Text: "Expire after one day.", ReplyTo: &seq,
+					}, nil)
+					require.NoError(t, err)
+					assert.Equal(t, &seq, message.ReplyTo)
+					assert.Len(t, fakes.chorus.posted(), 1)
+				}
+				assert.Empty(t, fakes.core.kills, "no action may end a user terminal")
+				assert.Empty(t, fakes.core.removes)
+				remaining, found := fakes.core.record(original.Address)
+				require.True(t, found)
+				if test.replacement {
+					require.NoError(t, err)
+					assert.Equal(t, original, remaining, "release only the attachment labels")
+					require.Len(t, fakes.core.runs, 1)
+					assert.Equal(t, attached.Handle, fakes.core.runs[0].Labels["chorus.handle"])
+					assert.Equal(t, "true", fakes.core.runs[0].Labels[labelManaged])
+				} else {
+					assert.Equal(t, labeled, remaining, "preserve the running agent's attachment")
+					assert.Empty(t, fakes.core.runs)
+				}
+			})
+		}
+	}
+}
+
 // TestRestartRole checks each outcome of restarting one role.
 func TestRestartRole(t *testing.T) {
 	t.Run("a running worker gets a new terminal and keeps its handle", func(t *testing.T) {
@@ -412,14 +488,10 @@ func TestRestartRole(t *testing.T) {
 		want    string
 	}{
 		{
-			name: "a terminal the user attached with a shell in the foreground", role: "guide",
+			name: "a terminal the user attached", role: "guide",
 			arrange: func(t *testing.T, server *Server, fakes *teamFakes) {
 				record, _ := server.currentTeam()
-				fakes.core.add(hc.Terminal{
-					Address: "mine", State: hc.StateLive,
-					Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
-					Labels:     map[string]string{labelProject: record.ID, labelRole: "guide"},
-				})
+				fakes.core.add(hc.Terminal{Address: "mine", State: hc.StateLive, Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}})
 			},
 			want: "role_not_running",
 		},
