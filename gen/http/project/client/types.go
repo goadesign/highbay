@@ -105,8 +105,9 @@ type StatusResponseBody struct {
 	ChangeTitle *string `form:"change_title,omitempty" json:"change_title,omitempty" xml:"change_title,omitempty"`
 	// Action currently needed, empty when none.
 	Attention *string `form:"attention,omitempty" json:"attention,omitempty" xml:"attention,omitempty"`
-	// Observed role states, without terminal addresses or credentials.
-	Roles []*TeamRoleStateResponseBody `form:"roles,omitempty" json:"roles,omitempty" xml:"roles,omitempty"`
+	// Observed role states readable from older project servers, without terminal
+	// addresses or credentials.
+	Roles []*RoleStatusResponseBody `form:"roles,omitempty" json:"roles,omitempty" xml:"roles,omitempty"`
 }
 
 // BrowserLinkResponseBody is the type of the "project" service "browser_link"
@@ -714,8 +715,8 @@ type ProjectTeamRoleResponseBody struct {
 	Running *bool `form:"running,omitempty" json:"running,omitempty" xml:"running,omitempty"`
 }
 
-// TeamRoleStateResponseBody is used to define fields on response body types.
-type TeamRoleStateResponseBody struct {
+// RoleStatusResponseBody is used to define fields on response body types.
+type RoleStatusResponseBody struct {
 	// Registered role.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -1041,13 +1042,13 @@ func NewStatusProjectStatusOK(body *StatusResponseBody) *project.ProjectStatus {
 		ChangeTitle: *body.ChangeTitle,
 		Attention:   *body.Attention,
 	}
-	v.Roles = make([]*project.TeamRoleState, len(body.Roles))
+	v.Roles = make([]*project.RoleStatus, len(body.Roles))
 	for i, val := range body.Roles {
 		if val == nil {
 			v.Roles[i] = nil
 			continue
 		}
-		v.Roles[i] = unmarshalTeamRoleStateResponseBodyToProjectTeamRoleState(val)
+		v.Roles[i] = unmarshalRoleStatusResponseBodyToProjectRoleStatus(val)
 	}
 
 	return v
@@ -1529,7 +1530,7 @@ func ValidateStatusResponseBody(body *StatusResponseBody) (err error) {
 	}
 	for _, e := range body.Roles {
 		if e != nil {
-			if err2 := validateTeamRoleStateResponseBody(e, "body.roles[*]"); err2 != nil {
+			if err2 := validateRoleStatusResponseBody(e, "body.roles[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -2419,9 +2420,8 @@ func validateProjectTeamRoleResponseBody(body *ProjectTeamRoleResponseBody, path
 	return
 }
 
-// ValidateTeamRoleStateResponseBody runs the validations defined on
-// TeamRoleState
-func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err error) {
+// ValidateRoleStatusResponseBody runs the validations defined on RoleStatus
+func ValidateRoleStatusResponseBody(body *RoleStatusResponseBody) (err error) {
 	if body.Role == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
 	}
@@ -2511,9 +2511,9 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 	return
 }
 
-// validateTeamRoleStateResponseBody checks TeamRoleState and reports errors
-// using the path supplied by its caller
-func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path string) (err error) {
+// validateRoleStatusResponseBody checks RoleStatus and reports errors using
+// the path supplied by its caller
+func validateRoleStatusResponseBody(body *RoleStatusResponseBody, path string) (err error) {
 	if body.Role == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("role", path))
 	}

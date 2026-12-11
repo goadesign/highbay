@@ -20,22 +20,21 @@ export function isConfigurableAgentRole(role: AgentRole): role is ConfigurableAg
   return role !== "test_repair" && role !== "legacy_cleanup";
 }
 
-// isAttachedRoleSession reports whether a live terminal belongs to the owner's
-// own external editor/CLI session rather than a Highbay-managed agent process.
-export function isAttachedRoleSession(
-  role: Pick<TeamRoleState, "has_terminal" | "terminal_managed">,
+// canStartRoleSession reports whether the stopped role can start on demand.
+export function canStartRoleSession(
+  role: Pick<TeamRoleState, "role" | "availability" | "assignment">,
 ): boolean {
-  return role.has_terminal && !role.terminal_managed;
+  return role.availability === "stopped" && isConfigurableAgentRole(role.role) &&
+    (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
 }
 
 // canRestartErroredRole reports whether Highbay can restart an errored agent
-// directly from the UI. Exited managed processes report has_terminal=false and
-// terminal_managed=false; only a live attached external session or a
-// non-configurable helper role is excluded.
+// directly from the UI.
 export function canRestartErroredRole(
-  role: Pick<TeamRoleState, "role" | "state" | "has_terminal" | "terminal_managed">,
+  role: Pick<TeamRoleState, "role" | "state" | "availability">,
 ): boolean {
-  return role.state === "error" && isConfigurableAgentRole(role.role) && !isAttachedRoleSession(role);
+  return role.state === "error" && isConfigurableAgentRole(role.role) &&
+    (role.availability === "running" || role.availability === "stopped");
 }
 
 // ServerRoleAttentionKind names every non-message role attention decision
@@ -167,7 +166,7 @@ export function hasAgentAttentionWaiting(
 // hasLiveManagedWork reports whether any Highbay-managed agent has active live
 // work, driving the top-bar Agents pulsating beacon.
 export function hasLiveManagedWork(roles: readonly TeamRoleState[]): boolean {
-  return roles.some((role) => role.terminal_managed && roleHasLiveWork(role));
+  return roles.some((role) => role.availability === "running" && roleHasLiveWork(role));
 }
 
 // ChangeTitle names a saved change for the role's activity text.

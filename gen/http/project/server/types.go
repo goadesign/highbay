@@ -105,8 +105,9 @@ type StatusResponseBody struct {
 	ChangeTitle string `form:"change_title" json:"change_title" xml:"change_title"`
 	// Action currently needed, empty when none.
 	Attention string `form:"attention" json:"attention" xml:"attention"`
-	// Observed role states, without terminal addresses or credentials.
-	Roles []*TeamRoleStateResponseBody `form:"roles" json:"roles" xml:"roles"`
+	// Observed role states readable from older project servers, without terminal
+	// addresses or credentials.
+	Roles []*RoleStatusResponseBody `form:"roles" json:"roles" xml:"roles"`
 }
 
 // BrowserLinkResponseBody is the type of the "project" service "browser_link"
@@ -714,8 +715,8 @@ type ProjectTeamRoleResponseBody struct {
 	Running bool `form:"running" json:"running" xml:"running"`
 }
 
-// TeamRoleStateResponseBody is used to define fields on response body types.
-type TeamRoleStateResponseBody struct {
+// RoleStatusResponseBody is used to define fields on response body types.
+type RoleStatusResponseBody struct {
 	// Registered role.
 	Role string `form:"role" json:"role" xml:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -884,16 +885,16 @@ func NewStatusResponseBody(res *project.ProjectStatus) *StatusResponseBody {
 		Attention:   res.Attention,
 	}
 	if res.Roles != nil {
-		body.Roles = make([]*TeamRoleStateResponseBody, len(res.Roles))
+		body.Roles = make([]*RoleStatusResponseBody, len(res.Roles))
 		for i, val := range res.Roles {
 			if val == nil {
 				body.Roles[i] = nil
 				continue
 			}
-			body.Roles[i] = marshalProjectTeamRoleStateToTeamRoleStateResponseBody(val)
+			body.Roles[i] = marshalProjectRoleStatusToRoleStatusResponseBody(val)
 		}
 	} else {
-		body.Roles = []*TeamRoleStateResponseBody{}
+		body.Roles = []*RoleStatusResponseBody{}
 	}
 	return body
 }

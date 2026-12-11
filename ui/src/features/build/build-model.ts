@@ -384,7 +384,7 @@ export function buildBarStatus(
     if (slices.length === 0) return !allSlicesCheckedSummary;
     return role.service_key === undefined || unresolvedBuilderKeys.has(role.service_key);
   });
-  const hasLiveManagedWorker = relevantWorkers.some((role) => role.terminal_managed && roleHasLiveWork(role));
+  const hasLiveManagedWorker = relevantWorkers.some((role) => role.availability === "running" && roleHasLiveWork(role));
   const checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported";
   const pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
   if (phase === "repairing") {

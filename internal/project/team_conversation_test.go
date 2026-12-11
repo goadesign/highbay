@@ -399,12 +399,13 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 		subscribed bool
 		pinned     bool
 		model      *string
-		wakeGuide  bool
+		wake       string
 	}{
 		{name: "reply to a builder", subscribed: true},
 		{name: "reply to a subscribed author's trimmed pin", subscribed: true, pinned: true},
-		{name: "reply to a person", subscribed: true, model: new("human"), wakeGuide: true},
-		{name: "reply to a departed builder", wakeGuide: true},
+		{name: "reply to a person", subscribed: true, model: new("human"), wake: "guide"},
+		{name: "reply to a departed builder", wake: "guide"},
+		{name: "reply to a stopped Skeptic's question", wake: "skeptic"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server, fakes := teamServer(t)
@@ -413,8 +414,15 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 			_, err := registerTestAgent(server, builder, "builder", t.TempDir())
 			require.NoError(t, err)
 			author := builder
+			note := "A note"
 			if test.model != nil {
 				author = userHandle(record)
+			}
+			if test.wake == "skeptic" {
+				author = teamName("skeptic", record.ID)
+				note = "@You Should approval expire?"
+				_, err = registerTestAgent(server, author, "skeptic", server.state.SkepticDir())
+				require.NoError(t, err)
 			}
 			seq := 4
 			fakes.chorus.set(func(view *genchorus.SwarmView) {
@@ -423,7 +431,7 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 					conversation.Pin = &genchorus.Pin{Seq: seq, Sender: author, Text: "A note"}
 				} else {
 					conversation.Messages = []*genchorus.Message{
-						{Seq: seq, Sender: author, Model: test.model, Text: "A note"},
+						{Seq: seq, Sender: author, Model: test.model, Text: note},
 					}
 				}
 				view.Channels = []*genchorus.Channel{conversation}
@@ -437,13 +445,18 @@ func TestSendMessageRoutesChannelReplies(t *testing.T) {
 			}, nil)
 			require.NoError(t, err)
 			assert.Equal(t, &seq, message.ReplyTo)
-			if test.wakeGuide {
+			if test.wake == "guide" {
 				assert.Equal(t, "@"+teamName("guide", record.ID)+" Could you elaborate?", message.Text)
 				require.Len(t, fakes.core.runs, 1)
 				assert.Equal(t, "guide", fakes.core.runs[0].Labels[labelRole])
 				return
 			}
 			assert.Equal(t, "Could you elaborate?", message.Text)
+			if test.wake == "skeptic" {
+				require.Len(t, fakes.core.runs, 1)
+				assert.Equal(t, author, fakes.core.runs[0].Labels["chorus.handle"])
+				return
+			}
 			assert.Zero(t, len(fakes.core.runs))
 		})
 	}

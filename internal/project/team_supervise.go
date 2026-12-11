@@ -42,9 +42,9 @@ const (
 	// teamRetryDelay is the pause before herdr-core or Chorus is tried again
 	// after a failure. The loops retry for as long as the server runs.
 	teamRetryDelay = 2 * time.Second
-	// guideTerminalCheckTimeout bounds the time one terminal lookup can hold
+	// managedTerminalCheckTimeout bounds the time one terminal lookup can hold
 	// the team lock and pause delivery of other terminal events.
-	guideTerminalCheckTimeout = 2 * time.Second
+	managedTerminalCheckTimeout = 2 * time.Second
 	// teamAssignmentInterval is how often assignments are read when nothing
 	// else prompts a read.
 	teamAssignmentInterval = 30 * time.Second
@@ -191,28 +191,26 @@ func (s *Server) subscribeTerminals(ctx context.Context, project string, changed
 	}
 	return client.SubscribeEvents(ctx, map[string]string{labelProject: project}, func(update hc.StreamUpdate) {
 		s.team.observed.applyTerminals(update, project)
-		s.reconcileObservedGuideTerminal(ctx, client, update, project)
+		s.reconcileObservedManagedTerminals(ctx, client, update, project)
 		signalChange(changed)
 	})
 }
 
-// reconcileObservedGuideTerminal clears the saved address when herdr-core
-// confirms that exact terminal has ended or no longer belongs to the Architect.
+// reconcileObservedManagedTerminals records the end of saved sessions when
+// Herdr Core confirms they ended or the role no longer owns their terminal.
 // A snapshot can predate a completed restart, so it only triggers a lookup.
-func (s *Server) reconcileObservedGuideTerminal(
+func (s *Server) reconcileObservedManagedTerminals(
 	ctx context.Context, client TeamTerminals, update hc.StreamUpdate, project string,
 ) {
 	switch update := update.(type) {
 	case hc.Event:
 		switch change := update.Change.(type) {
 		case hc.Finished, hc.Removed, hc.Lost:
-			if err := s.clearManagedGuideTerminal(update.Terminal); err != nil {
-				teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
-			}
+			s.recordObservedTerminalEnd(ctx, update.Terminal)
 		case hc.LabelsChanged:
-			if !managedGuideLabels(change.Labels, project) {
-				if err := s.clearManagedGuideTerminal(update.Terminal); err != nil {
-					teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
+			for _, binding := range s.state.managedTerminalBindings() {
+				if update.Terminal == binding.address && !binding.matches(change.Labels, project) {
+					s.recordObservedTerminalEnd(ctx, binding.address)
 				}
 			}
 		}
@@ -221,32 +219,37 @@ func (s *Server) reconcileObservedGuideTerminal(
 			return
 		}
 		defer s.team.Unlock()
-		persisted := s.persistedManagedGuideTerminal()
-		if s.team.closed || persisted == "" || s.team.observed.hasLiveManagedGuideTerminal(persisted, project) {
+		if s.team.closed {
 			return
 		}
-
-		// Hold the restart lock while confirming the saved address so a new
-		// launch cannot publish a replacement between the lookup and clear.
-		checkCtx, cancel := context.WithTimeout(ctx, guideTerminalCheckTimeout)
+		// A fresh lookup under the team lock distinguishes a stale snapshot
+		// from a real end without changing a replacement's binding.
+		checkCtx, cancel := context.WithTimeout(ctx, managedTerminalCheckTimeout)
 		defer cancel()
-		terminal, err := client.Get(checkCtx, persisted)
-		if err != nil && !errors.Is(err, hc.ErrNotFound) {
-			teamOutage(ctx, "highbay.team.check_guide_terminal", "hc", err)
-			return
-		}
-		if err == nil && terminal.State == hc.StateLive && managedGuideLabels(terminal.Labels, project) {
-			return
-		}
-		if err := s.clearManagedGuideTerminal(persisted); err != nil {
-			teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
+		for _, binding := range s.state.managedTerminalBindings() {
+			if checkCtx.Err() != nil {
+				return
+			}
+			if s.team.observed.hasLiveManagedTerminal(binding, project) {
+				continue
+			}
+			terminal, err := client.Get(checkCtx, binding.address)
+			if err != nil && !errors.Is(err, hc.ErrNotFound) {
+				teamOutage(ctx, "highbay.team.check_managed_terminal", "hc", err)
+				continue
+			}
+			if err != nil || terminal.State != hc.StateLive || !binding.matches(terminal.Labels, project) {
+				s.recordObservedTerminalEnd(ctx, binding.address)
+			}
 		}
 	}
 }
 
-// managedGuideLabels identifies a Highbay-managed Architect terminal for project.
-func managedGuideLabels(labels map[string]string, project string) bool {
-	return labels[labelProject] == project && labels[labelRole] == "guide" && labels[labelManaged] == "true"
+// recordObservedTerminalEnd persists an observed end and records a write failure.
+func (s *Server) recordObservedTerminalEnd(ctx context.Context, terminal string) {
+	if err := s.state.confirmManagedTerminalEnded(terminal); err != nil {
+		teamOutage(ctx, "highbay.team.record_terminal_end", "project_state", err)
+	}
 }
 
 // followChorus reads the project's swarm from Chorus, waiting for each

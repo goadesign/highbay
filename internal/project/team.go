@@ -134,6 +134,10 @@ type (
 		Handle     string
 		Folder     string
 		ServiceKey string
+		// ManagedStopped is the last recorded lifecycle decision for this handle.
+		ManagedStopped bool
+		// HasManagedBinding reports whether Highbay still owns a saved terminal address.
+		HasManagedBinding bool
 	}
 )
 

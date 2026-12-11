@@ -15,6 +15,12 @@ const longArchitectNotice = "@You Before we finalize the **reservation hold poli
 	"Main Branch keeps holds on the pickup shelf for seventy-two hours after check-in, while Northside and Westview clear unclaimed holds after forty-eight hours to free limited locker capacity during weekend surges.\n\n" +
 	"Nothing is blocked while we prepare the draft, so you can reply if you want one uniform window across every branch or dismiss this update if the current split still matches your plan."
 
+// reopenArchitectScenario starts its browser after a real project-server restart.
+const reopenArchitectScenario = "reopen-architect-delivery"
+
+// reopenedBrief is saved before the predecessor shuts down.
+const reopenedBrief = "Add draft reservations to the library service."
+
 var scenarios = map[string][]step{
 	"build-turn-pause": {
 		{name: "agreement-ready", run: prepareBuild},
@@ -49,6 +55,11 @@ var scenarios = map[string][]step{
 		{name: "lookalike-posted", run: postLookalike},
 		{name: "queue-scale-posted", run: postQueueScaleNotices},
 	},
+	reopenArchitectScenario: {
+		{name: "project-reopened", run: prepareReopenedArchitect},
+		{name: "architect-starting", run: observeReplacementLaunch},
+		{name: "reply-read", run: readReplacementReply},
+	},
 	"design-scale-reading": {
 		{name: "project-ready", run: showDesignProject},
 		{name: "design-evaluated", run: evaluateDesign},
@@ -70,6 +81,81 @@ func startArchitect(ctx context.Context, ws *workspace) error {
 			return role.Handle == ws.guideHandle && role.HasTerminal && role.TerminalManaged
 		})
 	})
+}
+
+// prepareReopenedArchitect saves the person's brief and the original
+// Architect's question before its terminal disappears. Its live Chorus watch
+// outlasts the terminal. Player replaces the project server before the browser opens.
+func prepareReopenedArchitect(ctx context.Context, ws *workspace) error {
+	if err := startArchitect(ctx, ws); err != nil {
+		return err
+	}
+	if _, err := invoke[genhighbay.SubmittedBrief](ctx, ws.user.SubmitBrief(), &genhighbay.SubmitBriefPayload{
+		SubmissionKey: "3145a02a-86aa-4e4c-a6f5-1b0d0a4f04dd",
+		Brief:         reopenedBrief,
+		Attachments:   []*genhighbay.TeamMessageAttachment{},
+	}); err != nil {
+		return err
+	}
+	if err := postArchitectQuestion(ctx, ws); err != nil {
+		return err
+	}
+	terminal, ok := ws.team.Terminal(ws.guideHandle)
+	if !ok {
+		return fmt.Errorf("the original Architect has no terminal to end")
+	}
+	ws.run.endedArchitect = terminal.Address
+	ws.team.RemoveTerminal(terminal.Address)
+	ws.run.summary = "The saved project opens with the Architect's unanswered question."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
+			return role.Handle == ws.guideHandle && !role.HasTerminal
+		})
+	})
+}
+
+// observeReplacementLaunch checks that the browser posted one threaded reply
+// and Highbay started a new managed Architect. It then lets the one-shot
+// orphan watch return without advancing the new Architect's read position.
+func observeReplacementLaunch(ctx context.Context, ws *workspace) error {
+	var replies int
+	for _, event := range ws.team.Observations() {
+		if event.Kind == "user_reply" && event.Recipient == ws.guideHandle && event.ReplyTo == ws.guideQuestion {
+			replies++
+		}
+	}
+	if replies == 0 {
+		return errAwaitInput
+	}
+	if replies != 1 {
+		return fmt.Errorf("expected one reply to the original Architect question, got %d", replies)
+	}
+	terminal, ok := ws.team.Terminal(ws.guideHandle)
+	if !ok || terminal.Address == ws.run.endedArchitect || terminal.Labels["highbay.managed"] != "true" {
+		return fmt.Errorf("one reply reached Chorus but Highbay did not start a replacement Architect")
+	}
+	if err := ws.team.StopWatching(ws.guideHandle); err != nil {
+		return err
+	}
+	ws.run.summary = "The reply launched a replacement Architect."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
+			return role.Handle == ws.guideHandle && role.HasTerminal && role.State == "starting"
+		})
+	})
+}
+
+// readReplacementReply advances the terminal and read position of the new
+// Architect only after Chromium has displayed the starting state.
+func readReplacementReply(ctx context.Context, ws *workspace) error {
+	terminal, ok := ws.team.Terminal(ws.guideHandle)
+	if !ok || terminal.Address == ws.run.endedArchitect {
+		return fmt.Errorf("no replacement Architect is available to read the reply")
+	}
+	if err := ws.team.SetStatus(terminal.Address, "idle"); err != nil {
+		return err
+	}
+	return observeAnswer(ctx, ws)
 }
 
 // postLongArchitectNotice sends a three-paragraph (>450 char) @You update with

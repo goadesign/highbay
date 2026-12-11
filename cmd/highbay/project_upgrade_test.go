@@ -359,7 +359,7 @@ func serveUpgradeFixture(
 		case genprojectserver.StatusProjectPath():
 			assert.NoError(t, json.NewEncoder(w).Encode(genprojectserver.NewStatusResponseBody(&genproject.ProjectStatus{
 				ProjectName: "fixture", Directory: state.Record.Directory, Team: state.Record.Team, Stage: "describe",
-				Roles: []*genproject.TeamRoleState{{
+				Roles: []*genproject.RoleStatus{{
 					Role: "builder", Handle: "builder-example", ServiceKey: new("api"),
 					State: "needs_you", Attention: "silent", Assignment: "unknown",
 				}},

@@ -25,7 +25,8 @@ var fixtureServices = []string{"catalog", "loans", "notices"}
 // prepareRepository creates a committed fixture with its own Git identity.
 func prepareRepository(ctx context.Context, source, dir, scenario, cache string) error {
 	files := map[string]string{"README.md": "# Library\n\nA scripted review project.\n"}
-	if scenario != "identity-wake-spoof" {
+	designFixture := scenario != "identity-wake-spoof" && scenario != reopenArchitectScenario
+	if designFixture {
 		design, err := designFiles(source, scenario)
 		if err != nil {
 			return err
@@ -33,6 +34,22 @@ func prepareRepository(ctx context.Context, source, dir, scenario, cache string)
 		for name, content := range design {
 			files[name] = content
 		}
+	}
+	if scenario == reopenArchitectScenario {
+		files["go.mod"] = "module example.com/library\n\ngo 1.27\n"
+		files["main.go"] = `package main
+
+import "net/http"
+
+func main() {
+	http.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	if err := http.ListenAndServe("127.0.0.1:8080", nil); err != nil {
+		panic(err)
+	}
+}
+`
 	}
 	build := scenario == "build-turn-pause" || scenario == "verify-repair-recovery"
 	if build {
@@ -52,7 +69,7 @@ func prepareRepository(ctx context.Context, source, dir, scenario, cache string)
 			return err
 		}
 	}
-	if scenario != "identity-wake-spoof" {
+	if designFixture {
 		if _, err := command(ctx, dir, "go", "mod", "tidy"); err != nil {
 			return err
 		}
@@ -81,7 +98,10 @@ func prepareRepository(ctx context.Context, source, dir, scenario, cache string)
 		}
 	}
 	paths := []string{"README.md"}
-	if scenario != "identity-wake-spoof" {
+	if scenario == reopenArchitectScenario {
+		paths = append(paths, "go.mod", "main.go")
+	}
+	if designFixture {
 		paths = append(paths, "go.mod", "go.sum", "design", "diagram", "services", "docs")
 	}
 	if build {

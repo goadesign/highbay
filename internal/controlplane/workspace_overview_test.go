@@ -25,12 +25,12 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 	const handle = "repair-0123456789abcdef01234567"
 	team := &TeamBinding{Owner: "alice", Service: &teamServiceFixture{
 		snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
-			{Role: "test_repair", Handle: handle, State: "needs_you", Attention: "permission", Assignment: "no_work", HasTerminal: true},
-			{Role: "guide", Handle: "architect", State: "error", Attention: "none", Assignment: "no_work"},
-			{Role: "builder", Handle: "builder-idle", State: "needs_you", Attention: "silent", Assignment: "no_work", HasTerminal: true},
-			{Role: "builder", Handle: "builder-settled", State: "error", Attention: "none", Assignment: "no_work"},
-			{Role: "test_writer", Handle: "tester-settled", State: "error", Attention: "none", Assignment: "no_work"},
-			{Role: "skeptic", Handle: "skeptic-settled", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "test_repair", Handle: handle, Availability: "connected", State: "needs_you", Attention: "permission", Assignment: "no_work", HasTerminal: true},
+			{Role: "guide", Handle: "architect", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "builder", Handle: "builder-idle", Availability: "connected", State: "needs_you", Attention: "silent", Assignment: "no_work", HasTerminal: true},
+			{Role: "builder", Handle: "builder-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "test_writer", Handle: "tester-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "skeptic", Handle: "skeptic-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
 		}},
 		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
 			Role: "builder", Handle: "builder-1", Kind: "message",
@@ -107,12 +107,12 @@ func TestWorkspaceDeliversOwedWorkerErrors(t *testing.T) {
 	t.Parallel()
 	team := &TeamBinding{Owner: "alice", Service: &teamServiceFixture{
 		snapshot: genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
-			{Role: "builder", Handle: "builder-unread", ServiceKey: new("billing"), State: "error", Attention: "none", Assignment: "unread"},
-			{Role: "test_writer", Handle: "tester-owed", State: "error", Attention: "none", Assignment: "nothing_owed"},
-			{Role: "skeptic", Handle: "skeptic-unknown", State: "error", Attention: "none", Assignment: "unknown"},
-			{Role: "test_repair", Handle: "repair-err", State: "error", Attention: "none", Assignment: "no_work"},
-			{Role: "legacy_cleanup", Handle: "cleanup-err", State: "error", Attention: "none", Assignment: "no_work"},
-			{Role: "builder", Handle: "builder-done", ServiceKey: new("orders"), State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "builder", Handle: "builder-unread", ServiceKey: new("billing"), Availability: "stopped", State: "error", Attention: "none", Assignment: "unread"},
+			{Role: "test_writer", Handle: "tester-owed", Availability: "stopped", State: "error", Attention: "none", Assignment: "nothing_owed"},
+			{Role: "skeptic", Handle: "skeptic-unknown", Availability: "stopped", State: "error", Attention: "none", Assignment: "unknown"},
+			{Role: "test_repair", Handle: "repair-err", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "legacy_cleanup", Handle: "cleanup-err", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
+			{Role: "builder", Handle: "builder-done", ServiceKey: new("orders"), Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
 		}},
 	}}
 	cp := newControlPlane(t, Options{Team: team})
@@ -135,7 +135,7 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	t.Parallel()
 	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
 		Roles: []*genhighbay.TeamRoleState{{
-			Role: "builder", Handle: "builder", State: "needs_you", Attention: "permission",
+			Role: "builder", Handle: "builder", Availability: "connected", State: "needs_you", Attention: "permission",
 		}},
 	}}
 	cp := newControlPlane(t, Options{

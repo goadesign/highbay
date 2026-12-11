@@ -91,6 +91,12 @@ func NewServer(state *State, stop func(), team TeamDependencies) (*Server, error
 	if team.Lifetime == nil || team.DialTerminals == nil || team.ConnectChorus == nil || team.AgentCommand == nil {
 		return nil, errors.New("project server requires a team lifetime, a herdr-core dialer, a Chorus connector and an agent command builder")
 	}
+	state.mu.Lock()
+	loadErr := state.loadManagedSessions()
+	state.mu.Unlock()
+	if loadErr != nil {
+		return nil, fmt.Errorf("read managed agent sessions: %w", loadErr)
+	}
 	credential, err := randomCredential()
 	if err != nil {
 		return nil, err
@@ -526,6 +532,7 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 			if _, err := readCredential(s.state.AgentFile(existing)); err != nil {
 				return "", &teamStateFailure{path: s.state.AgentFile(existing), err: err}
 			}
+			agent.Terminal = registered.Terminal
 			if registered == agent {
 				return existing, nil
 			}
@@ -543,6 +550,7 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 		if _, err := readCredential(s.state.AgentFile(handle)); err != nil {
 			return "", &teamStateFailure{path: s.state.AgentFile(handle), err: err}
 		}
+		agent.Terminal = registered.Terminal
 		if registered == agent {
 			return handle, nil
 		}
@@ -595,7 +603,7 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 func (s *Server) retireAgentLocked(handle string) error {
 	agent, found := s.state.Record.Agents[handle]
 	if !found {
-		return nil
+		return s.state.saveManagedSessionLocked(handle, managedAgentSession{})
 	}
 	path := s.state.AgentFile(handle)
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -612,5 +620,5 @@ func (s *Server) retireAgentLocked(handle string) error {
 		s.state.Record.RetiredAgentRoles = before
 		return s.recordWriteFailure(err)
 	}
-	return nil
+	return s.state.saveManagedSessionLocked(handle, managedAgentSession{})
 }

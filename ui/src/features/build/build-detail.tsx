@@ -290,7 +290,7 @@ export function BuildDetailPane({
       : undefined;
     const allStepsDone = work !== undefined && work.steps.length > 0 && work.steps.every((step) => step.status === "done");
     const working = !service.checked && !allStepsDone && inScope && role !== undefined && roleHasLiveWork(role);
-    const animate = !offline && !paused && working && role.terminal_managed;
+    const animate = !offline && !paused && working && role.availability === "running";
     const serviceBadgeLabel = service.checked ? "Checked" : allStepsDone && selectedRow.status === "active" ? "Finishing" : service.detail;
     // Pin Builder attribution to this slice's own service key so a shared Builder moving
     // to another service never re-labels a completed slice.
@@ -347,7 +347,7 @@ export function BuildDetailPane({
             <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>{workerLabel}</LinkButton>
           )}
           {modelBadge === undefined ? null : <span className="build-detail-model">{modelBadge}</span>}
-          {!service.checked && !role.terminal_managed ? <span className="agent-work-external">in your session</span> : null}
+          {!service.checked && role.availability === "connected" ? <span className="agent-work-external">in your session</span> : null}
           {!service.checked && age !== "" ? <time className="agent-work-age">{age}</time> : null}
         </div>
       )}
@@ -404,7 +404,7 @@ export function BuildDetailPane({
       : undefined;
     const allStepsDone = work !== undefined && work.steps.length > 0 && work.steps.every((step) => step.status === "done");
     const working = !testerStatus.ready && !allStepsDone && inScope && role !== undefined && roleHasLiveWork(role);
-    const animate = !offline && !paused && working && role.terminal_managed;
+    const animate = !offline && !paused && working && role.availability === "running";
     const testerBadgeLabel = testerStatus.ready ? testerStatus.label : allStepsDone && selectedRow.status === "active" ? "Finishing" : testerStatus.label;
     const modelBadge = role === undefined ? undefined : formatRoleModelBadge(role);
     const age = work?.updatedAtMs !== undefined ? formatRelativeTime(work.updatedAtMs, nowMs) : "";
@@ -437,7 +437,7 @@ export function BuildDetailPane({
             <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>Tester</LinkButton>
           )}
           {modelBadge === undefined ? null : <span className="build-detail-model">{modelBadge}</span>}
-          {!testerStatus.ready && !role.terminal_managed ? <span className="agent-work-external">in your session</span> : null}
+          {!testerStatus.ready && role.availability === "connected" ? <span className="agent-work-external">in your session</span> : null}
           {!testerStatus.ready && age !== "" ? <time className="agent-work-age">{age}</time> : null}
         </div>
       )}

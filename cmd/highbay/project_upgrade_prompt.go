@@ -27,7 +27,7 @@ func terminalUpgradeInput() (io.Reader, bool) {
 func nameUpgradeAgents(
 	ctx context.Context, client *genproject.Client, silent []hc.Terminal,
 ) []upgradeAgent {
-	var roles []*genproject.TeamRoleState
+	var roles []*genproject.RoleStatus
 	if slices.ContainsFunc(silent, func(terminal hc.Terminal) bool {
 		return terminal.Labels["highbay.role"] == "builder"
 	}) {

@@ -58,7 +58,7 @@ func TestRebuildFromScratch(t *testing.T) {
 		}, message: "Finish setup for this target"},
 		{name: "attached worker", prepare: func(t *testing.T, _ *genhighbay.RebuildFromScratchPayload) {
 			team.mu.Lock()
-			team.snapshot.Roles = []*genhighbay.TeamRoleState{{Role: "builder", HasTerminal: true, State: "active"}}
+			team.snapshot.Roles = []*genhighbay.TeamRoleState{{Role: "builder", HasTerminal: true, State: "working", Availability: "connected"}}
 			team.mu.Unlock()
 			t.Cleanup(func() {
 				team.mu.Lock()

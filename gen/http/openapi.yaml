@@ -41245,30 +41245,30 @@ definitions:
             roles:
                 type: array
                 items:
-                    $ref: '#/definitions/TeamRoleState'
-                description: Observed role states, without terminal addresses or credentials.
+                    $ref: '#/definitions/RoleStatus'
+                description: Observed role states readable from older project servers, without terminal addresses or credentials.
                 example:
-                    - active_change_id: Doloribus numquam aliquam.
-                      activity: Error placeat amet atque et.
-                      activity_since: "2001-05-16T00:18:51Z"
-                      assignment: nothing_owed
-                      attached_client: cursor
-                      attention: permission
-                      channel_read_seq: 8812636947172678316
+                    - active_change_id: Nemo quia rerum.
+                      activity: Rerum ipsum voluptatum ut sed.
+                      activity_since: "1999-05-11T14:38:52Z"
+                      assignment: unread
+                      attached_client: claude
+                      attention: question
+                      channel_read_seq: 1586972001593170715
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
-                      handle: Libero at velit sunt quae.
+                      handle: Eligendi eos dolorum sunt voluptatem.
                       has_terminal: false
                       launched:
                         client: opencode
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      observed_activity: um1
+                      observed_activity: "1"
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -41285,32 +41285,32 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
-                      role: test_writer
-                      service_key: cd
-                      state: ended
-                      state_since: "1997-11-01T16:28:56Z"
+                      role: skeptic
+                      service_key: j
+                      state: starting
+                      state_since: "1992-09-08T17:31:18Z"
                       terminal_managed: false
-                    - active_change_id: Doloribus numquam aliquam.
-                      activity: Error placeat amet atque et.
-                      activity_since: "2001-05-16T00:18:51Z"
-                      assignment: nothing_owed
-                      attached_client: cursor
-                      attention: permission
-                      channel_read_seq: 8812636947172678316
+                    - active_change_id: Nemo quia rerum.
+                      activity: Rerum ipsum voluptatum ut sed.
+                      activity_since: "1999-05-11T14:38:52Z"
+                      assignment: unread
+                      attached_client: claude
+                      attention: question
+                      channel_read_seq: 1586972001593170715
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
-                      handle: Libero at velit sunt quae.
+                      handle: Eligendi eos dolorum sunt voluptatem.
                       has_terminal: false
                       launched:
                         client: opencode
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      observed_activity: um1
+                      observed_activity: "1"
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -41327,32 +41327,32 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
-                      role: test_writer
-                      service_key: cd
-                      state: ended
-                      state_since: "1997-11-01T16:28:56Z"
+                      role: skeptic
+                      service_key: j
+                      state: starting
+                      state_since: "1992-09-08T17:31:18Z"
                       terminal_managed: false
-                    - active_change_id: Doloribus numquam aliquam.
-                      activity: Error placeat amet atque et.
-                      activity_since: "2001-05-16T00:18:51Z"
-                      assignment: nothing_owed
-                      attached_client: cursor
-                      attention: permission
-                      channel_read_seq: 8812636947172678316
+                    - active_change_id: Nemo quia rerum.
+                      activity: Rerum ipsum voluptatum ut sed.
+                      activity_since: "1999-05-11T14:38:52Z"
+                      assignment: unread
+                      attached_client: claude
+                      attention: question
+                      channel_read_seq: 1586972001593170715
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
-                      handle: Libero at velit sunt quae.
+                      handle: Eligendi eos dolorum sunt voluptatem.
                       has_terminal: false
                       launched:
                         client: opencode
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      observed_activity: um1
+                      observed_activity: "1"
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -41369,32 +41369,32 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
-                      role: test_writer
-                      service_key: cd
-                      state: ended
-                      state_since: "1997-11-01T16:28:56Z"
+                      role: skeptic
+                      service_key: j
+                      state: starting
+                      state_since: "1992-09-08T17:31:18Z"
                       terminal_managed: false
-                    - active_change_id: Doloribus numquam aliquam.
-                      activity: Error placeat amet atque et.
-                      activity_since: "2001-05-16T00:18:51Z"
-                      assignment: nothing_owed
-                      attached_client: cursor
-                      attention: permission
-                      channel_read_seq: 8812636947172678316
+                    - active_change_id: Nemo quia rerum.
+                      activity: Rerum ipsum voluptatum ut sed.
+                      activity_since: "1999-05-11T14:38:52Z"
+                      assignment: unread
+                      attached_client: claude
+                      attention: question
+                      channel_read_seq: 1586972001593170715
                       choice:
                         client: antigravity
                         model: Et voluptates occaecati consequatur eos.
                         program: f
                         thinking: Sapiente vero ut impedit.
                         yolo: true
-                      handle: Libero at velit sunt quae.
+                      handle: Eligendi eos dolorum sunt voluptatem.
                       has_terminal: false
                       launched:
                         client: opencode
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
-                      observed_activity: um1
+                      observed_activity: "1"
                       progress:
                         change_id: f4w
                         headline: "625"
@@ -41411,10 +41411,10 @@ definitions:
                               status: pending
                               title: m8
                         updated_at: "2014-03-11T06:07:44Z"
-                      role: test_writer
-                      service_key: cd
-                      state: ended
-                      state_since: "1997-11-01T16:28:56Z"
+                      role: skeptic
+                      service_key: j
+                      state: starting
+                      state_since: "1992-09-08T17:31:18Z"
                       terminal_managed: false
             stage:
                 type: string
@@ -41439,27 +41439,27 @@ definitions:
             directory: Voluptatum explicabo quasi debitis error quo.
             project_name: Fugiat hic fugit voluptas.
             roles:
-                - active_change_id: Doloribus numquam aliquam.
-                  activity: Error placeat amet atque et.
-                  activity_since: "2001-05-16T00:18:51Z"
-                  assignment: nothing_owed
-                  attached_client: cursor
-                  attention: permission
-                  channel_read_seq: 8812636947172678316
+                - active_change_id: Nemo quia rerum.
+                  activity: Rerum ipsum voluptatum ut sed.
+                  activity_since: "1999-05-11T14:38:52Z"
+                  assignment: unread
+                  attached_client: claude
+                  attention: question
+                  channel_read_seq: 1586972001593170715
                   choice:
                     client: antigravity
                     model: Et voluptates occaecati consequatur eos.
                     program: f
                     thinking: Sapiente vero ut impedit.
                     yolo: true
-                  handle: Libero at velit sunt quae.
+                  handle: Eligendi eos dolorum sunt voluptatem.
                   has_terminal: false
                   launched:
                     client: opencode
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  observed_activity: um1
+                  observed_activity: "1"
                   progress:
                     change_id: f4w
                     headline: "625"
@@ -41476,32 +41476,32 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
-                  role: test_writer
-                  service_key: cd
-                  state: ended
-                  state_since: "1997-11-01T16:28:56Z"
+                  role: skeptic
+                  service_key: j
+                  state: starting
+                  state_since: "1992-09-08T17:31:18Z"
                   terminal_managed: false
-                - active_change_id: Doloribus numquam aliquam.
-                  activity: Error placeat amet atque et.
-                  activity_since: "2001-05-16T00:18:51Z"
-                  assignment: nothing_owed
-                  attached_client: cursor
-                  attention: permission
-                  channel_read_seq: 8812636947172678316
+                - active_change_id: Nemo quia rerum.
+                  activity: Rerum ipsum voluptatum ut sed.
+                  activity_since: "1999-05-11T14:38:52Z"
+                  assignment: unread
+                  attached_client: claude
+                  attention: question
+                  channel_read_seq: 1586972001593170715
                   choice:
                     client: antigravity
                     model: Et voluptates occaecati consequatur eos.
                     program: f
                     thinking: Sapiente vero ut impedit.
                     yolo: true
-                  handle: Libero at velit sunt quae.
+                  handle: Eligendi eos dolorum sunt voluptatem.
                   has_terminal: false
                   launched:
                     client: opencode
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  observed_activity: um1
+                  observed_activity: "1"
                   progress:
                     change_id: f4w
                     headline: "625"
@@ -41518,32 +41518,32 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
-                  role: test_writer
-                  service_key: cd
-                  state: ended
-                  state_since: "1997-11-01T16:28:56Z"
+                  role: skeptic
+                  service_key: j
+                  state: starting
+                  state_since: "1992-09-08T17:31:18Z"
                   terminal_managed: false
-                - active_change_id: Doloribus numquam aliquam.
-                  activity: Error placeat amet atque et.
-                  activity_since: "2001-05-16T00:18:51Z"
-                  assignment: nothing_owed
-                  attached_client: cursor
-                  attention: permission
-                  channel_read_seq: 8812636947172678316
+                - active_change_id: Nemo quia rerum.
+                  activity: Rerum ipsum voluptatum ut sed.
+                  activity_since: "1999-05-11T14:38:52Z"
+                  assignment: unread
+                  attached_client: claude
+                  attention: question
+                  channel_read_seq: 1586972001593170715
                   choice:
                     client: antigravity
                     model: Et voluptates occaecati consequatur eos.
                     program: f
                     thinking: Sapiente vero ut impedit.
                     yolo: true
-                  handle: Libero at velit sunt quae.
+                  handle: Eligendi eos dolorum sunt voluptatem.
                   has_terminal: false
                   launched:
                     client: opencode
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  observed_activity: um1
+                  observed_activity: "1"
                   progress:
                     change_id: f4w
                     headline: "625"
@@ -41560,32 +41560,32 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
-                  role: test_writer
-                  service_key: cd
-                  state: ended
-                  state_since: "1997-11-01T16:28:56Z"
+                  role: skeptic
+                  service_key: j
+                  state: starting
+                  state_since: "1992-09-08T17:31:18Z"
                   terminal_managed: false
-                - active_change_id: Doloribus numquam aliquam.
-                  activity: Error placeat amet atque et.
-                  activity_since: "2001-05-16T00:18:51Z"
-                  assignment: nothing_owed
-                  attached_client: cursor
-                  attention: permission
-                  channel_read_seq: 8812636947172678316
+                - active_change_id: Nemo quia rerum.
+                  activity: Rerum ipsum voluptatum ut sed.
+                  activity_since: "1999-05-11T14:38:52Z"
+                  assignment: unread
+                  attached_client: claude
+                  attention: question
+                  channel_read_seq: 1586972001593170715
                   choice:
                     client: antigravity
                     model: Et voluptates occaecati consequatur eos.
                     program: f
                     thinking: Sapiente vero ut impedit.
                     yolo: true
-                  handle: Libero at velit sunt quae.
+                  handle: Eligendi eos dolorum sunt voluptatem.
                   has_terminal: false
                   launched:
                     client: opencode
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
-                  observed_activity: um1
+                  observed_activity: "1"
                   progress:
                     change_id: f4w
                     headline: "625"
@@ -41602,10 +41602,10 @@ definitions:
                           status: pending
                           title: m8
                     updated_at: "2014-03-11T06:07:44Z"
-                  role: test_writer
-                  service_key: cd
-                  state: ended
-                  state_since: "1997-11-01T16:28:56Z"
+                  role: skeptic
+                  service_key: j
+                  state: starting
+                  state_since: "1992-09-08T17:31:18Z"
                   terminal_managed: false
             stage: merged
             team: Modi ad.
@@ -46276,6 +46276,170 @@ definitions:
             - client
             - program
             - yolo
+    RoleStatus:
+        title: RoleStatus
+        type: object
+        properties:
+            active_change_id:
+                type: string
+                description: Saved change the role is currently working on, when Highbay knows it.
+                example: Nemo quia rerum.
+            activity:
+                type: string
+                description: Latest observed work step for an active role, when Highbay knows it.
+                example: Rerum ipsum voluptatum ut sed.
+            activity_since:
+                type: string
+                description: UTC time when Highbay started the operation described by activity, when known.
+                example: "1999-05-11T14:38:52Z"
+                format: date-time
+            assignment:
+                type: string
+                description: unread when this worker owes an assignment read; nothing_owed when it has work and owes no read; no_work when the open build needs nothing from it; unknown when assignments could not be read. The guide has no assignments (no_work).
+                example: unread
+                enum:
+                    - unread
+                    - nothing_owed
+                    - no_work
+                    - unknown
+            attached_client:
+                type: string
+                description: Coding-agent client observed for a session the person attached, when known.
+                example: claude
+                enum:
+                    - claude
+                    - codex
+                    - antigravity
+                    - cursor
+                    - opencode
+            attention:
+                type: string
+                description: Reported block kind when the role needs the user (for example permission, question, auth, or silent after 60 seconds without progress).
+                example: question
+                enum:
+                    - none
+                    - permission
+                    - question
+                    - auth
+                    - silent
+                    - unknown
+            channel_read_seq:
+                type: integer
+                description: Highest project-channel message sequence number Chorus reports this role has read, when known.
+                example: 1586972001593170715
+                format: int64
+                minimum: 0
+            choice:
+                $ref: '#/definitions/RoleAgentChoice'
+            handle:
+                type: string
+                description: Registered Chorus handle.
+                example: Eligendi eos dolorum sunt voluptatem.
+            has_terminal:
+                type: boolean
+                description: True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.
+                example: false
+            launched:
+                $ref: '#/definitions/ManagedAgentLaunch'
+            observed_activity:
+                type: string
+                description: Short description from the working role's live terminal status or foreground process name. Omitted when the terminal reports no displayable activity.
+                example: "1"
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                minLength: 1
+                maxLength: 120
+            progress:
+                $ref: '#/definitions/TeamRoleProgress'
+            role:
+                type: string
+                description: Registered role.
+                example: skeptic
+                enum:
+                    - guide
+                    - skeptic
+                    - builder
+                    - test_writer
+                    - test_repair
+                    - legacy_cleanup
+            service_key:
+                type: string
+                description: Assigned service slice key when a multi-service builder worker is bound to one service.
+                example: j
+                minLength: 1
+            state:
+                type: string
+                description: Current role state; unknown means herdr-core and Chorus cannot establish it.
+                example: starting
+                enum:
+                    - not_started
+                    - ended
+                    - starting
+                    - needs_you
+                    - working
+                    - waiting
+                    - error
+                    - unknown
+            state_since:
+                type: string
+                description: UTC time for the current role state when known. Uses the terminal's recorded transition time when available, or when Highbay observed the change in the live terminal stream.
+                example: "1992-09-08T17:31:18Z"
+                format: date-time
+            terminal_managed:
+                type: boolean
+                description: True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.
+                example: false
+        description: Observed activity, terminal, attention, and assignment of one registered role. This shape lets the CLI read a running server from before role availability was added.
+        example:
+            active_change_id: Nemo quia rerum.
+            activity: Rerum ipsum voluptatum ut sed.
+            activity_since: "1999-05-11T14:38:52Z"
+            assignment: unread
+            attached_client: claude
+            attention: question
+            channel_read_seq: 1586972001593170715
+            choice:
+                client: antigravity
+                model: Et voluptates occaecati consequatur eos.
+                program: f
+                thinking: Sapiente vero ut impedit.
+                yolo: true
+            handle: Eligendi eos dolorum sunt voluptatem.
+            has_terminal: false
+            launched:
+                client: opencode
+                model: "9"
+                skip_permissions: true
+                thinking: 7yt
+            observed_activity: "1"
+            progress:
+                change_id: f4w
+                headline: "625"
+                next_step: ab3
+                stage: designing
+                steps:
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                    - detail: "12"
+                      status: pending
+                      title: m8
+                updated_at: "2014-03-11T06:07:44Z"
+            role: skeptic
+            service_key: j
+            state: starting
+            state_since: "1992-09-08T17:31:18Z"
+            terminal_managed: false
+        required:
+            - role
+            - handle
+            - has_terminal
+            - terminal_managed
+            - state
+            - attention
+            - assignment
     SaveDiagramLayoutPayload:
         title: SaveDiagramLayoutPayload
         type: object
@@ -64146,6 +64310,15 @@ definitions:
                     - auth
                     - silent
                     - unknown
+            availability:
+                type: string
+                description: Current session available to act for this role, used to offer start, restart, or reconnect guidance.
+                example: unknown
+                enum:
+                    - running
+                    - connected
+                    - stopped
+                    - unknown
             channel_read_seq:
                 type: integer
                 description: Highest project-channel message sequence number Chorus reports this role has read, when known.
@@ -64211,7 +64384,7 @@ definitions:
                 type: boolean
                 description: True when has_terminal is a terminal Highbay started and manages interactively; false when has_terminal is a session the user started outside Highbay (observed passively) or when has_terminal is false.
                 example: false
-        description: Observed terminal, Chorus liveness, attention, and assignment state of one registered project role.
+        description: Current availability, terminal, activity, and assignment of one registered project role.
         example:
             active_change_id: Doloribus numquam aliquam.
             activity: Error placeat amet atque et.
@@ -64219,6 +64392,7 @@ definitions:
             assignment: nothing_owed
             attached_client: cursor
             attention: permission
+            availability: unknown
             channel_read_seq: 8812636947172678316
             choice:
                 client: antigravity
@@ -64256,6 +64430,7 @@ definitions:
             state_since: "1997-11-01T16:28:56Z"
             terminal_managed: false
         required:
+            - availability
             - role
             - handle
             - has_terminal
@@ -64389,6 +64564,7 @@ definitions:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
@@ -64431,6 +64607,7 @@ definitions:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
@@ -64473,6 +64650,7 @@ definitions:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
@@ -64515,6 +64693,7 @@ definitions:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
@@ -64659,6 +64838,7 @@ definitions:
                   assignment: nothing_owed
                   attached_client: cursor
                   attention: permission
+                  availability: unknown
                   channel_read_seq: 8812636947172678316
                   choice:
                     client: antigravity
@@ -64701,6 +64881,7 @@ definitions:
                   assignment: nothing_owed
                   attached_client: cursor
                   attention: permission
+                  availability: unknown
                   channel_read_seq: 8812636947172678316
                   choice:
                     client: antigravity
@@ -64743,6 +64924,7 @@ definitions:
                   assignment: nothing_owed
                   attached_client: cursor
                   attention: permission
+                  availability: unknown
                   channel_read_seq: 8812636947172678316
                   choice:
                     client: antigravity
@@ -64785,6 +64967,7 @@ definitions:
                   assignment: nothing_owed
                   attached_client: cursor
                   attention: permission
+                  availability: unknown
                   channel_read_seq: 8812636947172678316
                   choice:
                     client: antigravity
@@ -75954,6 +76137,7 @@ definitions:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity
@@ -75996,6 +76180,7 @@ definitions:
                       assignment: nothing_owed
                       attached_client: cursor
                       attention: permission
+                      availability: unknown
                       channel_read_seq: 8812636947172678316
                       choice:
                         client: antigravity

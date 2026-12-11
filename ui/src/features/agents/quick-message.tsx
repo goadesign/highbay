@@ -7,7 +7,7 @@ import {
   contextualQuickPrompts, decodeRecipient, encodeRecipient,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
-import { formatSenderName } from "../../domain/roles";
+import { canStartRoleSession, formatSenderName } from "../../domain/roles";
 import type { TeamRoleState } from "../../types";
 import {
   Button, DockTabActive, Icon, LinkButton, RoleAvatar, Select, Textarea,
@@ -52,7 +52,7 @@ export function DeliveryStatusLine({
 }: DeliveryStatusLineProps) {
   const { phase, agent, queuedCount, currentWork } = tracker;
   const name = formatSenderName(agent.role, agent.service_key, serviceTitles, singleServiceKey);
-  const animate = !offline && agent.terminal_managed && (phase === "working" || phase === "waking");
+  const animate = !offline && agent.availability === "running" && (phase === "working" || phase === "waking");
   const countPrefix = queuedCount > 1 ? `${queuedCount} messages sent` : "Sent";
 
   let summary: string;
@@ -65,7 +65,7 @@ export function DeliveryStatusLine({
         : `${name} is busy · your message is waiting`;
       break;
     case "waking":
-      summary = `${countPrefix} · Waking ${name}…`;
+      summary = `${countPrefix} · Starting the ${name}…`;
       break;
     case "delivering":
       summary = `${countPrefix} · Delivering to ${name}…`;
@@ -94,7 +94,9 @@ export function DeliveryStatusLine({
       }
       break;
     case "offline":
-      summary = `${countPrefix} · ${name} is offline`;
+      summary = agent.availability === "unknown"
+        ? `${countPrefix} · ${name} status unavailable`
+        : `${countPrefix} · ${name} isn’t running`;
       break;
     case "read":
       summary = `Read by ${name}`;
@@ -119,7 +121,7 @@ export function DeliveryStatusLine({
         {detail === undefined ? null : <span className="delivery-detail">{detail}</span>}
       </span>
       <span className="delivery-actions">
-        {phase === "offline" && onStartRole !== undefined ? (
+        {phase === "offline" && canStartRoleSession(agent) && onStartRole !== undefined ? (
           <Button variant="secondary" onClick={() => onStartRole(agent)}>{`Start ${name}`}</Button>
         ) : null}
         {compact && onOpenChannel !== undefined ? (

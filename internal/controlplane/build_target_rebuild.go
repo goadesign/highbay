@@ -48,7 +48,7 @@ func (c *ControlPlane) RebuildFromScratch(
 		return nil, genhighbay.MakeUnavailable(err)
 	}
 	for _, role := range snapshot.Roles {
-		if (role.Role == "builder" || role.Role == "test_writer") && role.HasTerminal && !role.TerminalManaged && role.State != "ended" {
+		if (role.Role == "builder" || role.Role == "test_writer") && role.Availability == "connected" {
 			return nil, genhighbay.MakeConflict(errors.New("Close the attached workers before rebuilding their working copies."))
 		}
 	}

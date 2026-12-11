@@ -48,7 +48,7 @@ var ProjectStatus = Type("ProjectStatus", func() {
 	Attribute("change_id", String, "Current change identifier, empty when none exists.")
 	Attribute("change_title", String, "Current change title, empty when none exists.")
 	Attribute("attention", String, "Action currently needed, empty when none.")
-	Attribute("roles", ArrayOf(TeamRoleState), "Observed role states, without terminal addresses or credentials.")
+	Attribute("roles", ArrayOf(RoleStatus), "Observed role states readable from older project servers, without terminal addresses or credentials.")
 	Required("project_name", "directory", "team", "stage", "change_id", "change_title", "attention", "roles")
 })
 

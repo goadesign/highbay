@@ -659,12 +659,12 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	// Finished, LabelsChanged (removing managed label), and Snapshot (absent).
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
 	assert.Equal(t, "t4", server.state.Record.Agents[handle].Terminal)
-	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
+	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
 	assert.Equal(t, "t5", server.state.Record.Agents[handle].Terminal)
-	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, hc.Event{
+	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, hc.Event{
 		Terminal: "t5",
 		Change:   hc.LabelsChanged{Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}},
 	}, record.ID)
@@ -677,17 +677,17 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	fakes.core.mu.Lock()
 	fakes.core.callErr = hc.ErrClosed
 	fakes.core.mu.Unlock()
-	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
 	assert.Equal(t, "t6", server.state.Record.Agents[handle].Terminal, "an unavailable lookup preserves the address")
 
 	fakes.core.mu.Lock()
 	fakes.core.callErr = nil
 	delete(fakes.core.terminals, "t6")
 	fakes.core.mu.Unlock()
-	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
-	// ClearManagedGuideTerminal reloads project.json before writing so CLI stop
+	// RecordStoppedManagedTerminals reloads project.json so CLI stop
 	// paths never clobber fields saved by the server after Discover.
 	stale, err := Discover(filepath.Dir(server.state.Dir), record.Directory)
 	require.NoError(t, err)
@@ -695,24 +695,26 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 		Client: "codex", Program: "/bin/codex",
 	}))
 	assert.Equal(t, "t7", server.state.Record.Agents[handle].Terminal)
-	require.NoError(t, stale.ClearManagedGuideTerminal("t7"))
+	ended, found := fakes.core.record("t7")
+	require.True(t, found)
+	require.NoError(t, stale.RecordStoppedManagedTerminals([]hc.Terminal{ended}))
 	reopened, err = Discover(filepath.Dir(server.state.Dir), record.Directory)
 	require.NoError(t, err)
 	assert.Empty(t, reopened.Record.Agents[handle].Terminal)
 	assert.Equal(t, server.state.Record.SavedChoices, reopened.Record.SavedChoices,
-		"ClearManagedGuideTerminal must preserve fields saved after Discover")
+		"recording the end must preserve fields saved after Discover")
 
 	// The subscriber can miss a relabeling while the terminal keeps running.
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
-	require.Equal(t, "t8", server.persistedManagedGuideTerminal())
+	require.Equal(t, "t8", managedGuideAddress(server))
 	relabeled, err := fakes.core.Label(t.Context(), "t8", map[string]string{labelManaged: ""})
 	require.NoError(t, err)
 	require.Equal(t, hc.StateLive, relabeled.State)
-	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, snapshot, record.ID)
+	server.reconcileObservedManagedTerminals(t.Context(), fakes.core, snapshot, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal,
 		"a live terminal that no longer belongs to the managed guide loses its saved address")
 
-	// validateAgent rejects Terminal on non-guide roles and invalid terminal identifiers.
+	// The discoverable record still stores only the managed guide binding.
 	assert.NoError(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t-12"}))
 	assert.Error(t, validateAgent("builder-1", agentRecord{Role: "builder", Folder: record.Directory, Terminal: "t-12"}))
 	assert.Error(t, validateAgent("skeptic-1", agentRecord{Role: "skeptic", Folder: record.Directory, Terminal: "t-12"}))

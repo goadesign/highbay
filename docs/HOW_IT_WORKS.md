@@ -123,10 +123,12 @@ dock. The Architect receives a plain note. Use `@Skeptic` or `@Tester` to
 address that agent, `@Builder(billing-v2)` to address the Builder for that
 service, or `@all` to address the whole channel. Clicking an agent's name
 focuses its latest message in **Project channel**; open **Agents** and choose
-**Terminals** when you want direct terminal access. A reply reaches the agent
-who wrote the message when they are still in the channel. The browser keeps
-your reading position as messages arrive, shows when your note is sent, read,
-or answered, and remembers unsent words for the project.
+**Terminals** when you want direct terminal access. When you reply to an
+Architect or Skeptic that stopped, Highbay starts a replacement to read the
+reply. Builders and Testers with a current assignment can be started from
+the delivery line. The browser keeps your reading position as messages
+arrive, shows when your note is sent, read, or answered, and remembers unsent
+words for the project.
 
 You can also give the Architect a new request directly in a coding session
 with `/highbay` or `$highbay`. The Architect saves your words through Highbay

@@ -216,9 +216,9 @@ func TestViewsPageLiveTrialRefusesUnassignedBuilderService(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
 	fixture.roles = []*genhighbay.TeamRoleState{
-		{Role: "guide", Handle: "guide-1", State: "waiting", Attention: "none", Assignment: "no_work"},
-		{Role: "builder", Handle: "builder-intake", ServiceKey: new("intake"), State: "waiting", Attention: "none", Assignment: "nothing_owed"},
-		{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+		{Role: "guide", Handle: "guide-1", Availability: "connected", State: "waiting", Attention: "none", Assignment: "no_work"},
+		{Role: "builder", Handle: "builder-intake", ServiceKey: new("intake"), Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+		{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
 	}
 	fixture.live = genhighbay.NewLiveTargetLifecycleRunning(&genhighbay.RunningLiveTarget{
 		CandidateCommit: fixture.current.CandidateCommit,

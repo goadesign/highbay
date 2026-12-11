@@ -98,35 +98,51 @@ func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, 
 	if err := errors.Join(err, start.Close()); err != nil {
 		return nil, err
 	}
+	ws := &workspace{
+		dir: dir, state: state, owner: owner, team: teamfixture.New(),
+		run: scenarioRun{name: name, steps: stepList},
+	}
+	if err := p.startWorkspace(ws); err != nil {
+		return nil, err
+	}
+	if err := ws.connectCallers(ctx); err != nil {
+		ws.cancel()
+		return nil, errors.Join(err, <-ws.finished)
+	}
+	return ws, nil
+}
+
+// startWorkspace boots a new server on the fixture's saved address. The caller
+// must drain any previous server for this workspace before calling it.
+func (p *Player) startWorkspace(ws *workspace) (err error) {
 	life, cancel := context.WithCancel(p.lifetime)
 	defer func() {
 		if err != nil {
 			cancel()
 		}
 	}()
-	team := teamfixture.New()
-	server, err := project.NewServer(state, cancel, team.Dependencies(life))
+	server, err := project.NewServer(ws.state, cancel, ws.team.Dependencies(life))
 	if err != nil {
-		return nil, err
+		return err
 	}
 	opts := controlplane.Options{
-		CardsDir: state.CardsDir(), WorkspaceDir: dir,
+		CardsDir: ws.state.CardsDir(), WorkspaceDir: ws.dir,
 		ObserveWorkspace: controlplane.ObserveLocalWorkspace,
-		Team:             &controlplane.TeamBinding{Owner: owner, Service: server},
+		Team:             &controlplane.TeamBinding{Owner: ws.owner, Service: server},
 		Checker:          candidate.NewContainerRunner(),
 		CheckHelper:      checkCommand(p.config.Executable),
 		CheckTimeout:     30 * time.Second,
 		BuildCacheDir:    p.config.BuildCache,
-		RunsDir:          filepath.Join(root, "runs"),
+		RunsDir:          filepath.Join(filepath.Dir(ws.dir), "runs"),
 		WrittenTestRuns: &controlplane.WrittenTestRuns{
-			ReportDir: filepath.Join(root, "reports"), Command: []string{p.config.Executable},
+			ReportDir: filepath.Join(filepath.Dir(ws.dir), "reports"), Command: []string{p.config.Executable},
 			Timeout: 75 * time.Second,
 		},
 		Stopping: life,
 	}
 	plane, err := controlplane.New(opts)
 	if err != nil {
-		return nil, errors.Join(err, server.Close())
+		return errors.Join(err, server.Close())
 	}
 	planeInUse := false
 	defer func() {
@@ -136,15 +152,13 @@ func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, 
 	}()
 	server.BindStatusReader(plane.ProjectStatus)
 	server.BindShutdownWork(plane.StopWhileIdle)
-	listener, err := net.Listen("tcp", state.Address())
+	listener, err := net.Listen("tcp", ws.state.Address())
 	if err != nil {
-		return nil, fmt.Errorf("listen on fixture loopback address: %w", err)
+		return fmt.Errorf("listen on fixture loopback address: %w", err)
 	}
-	ws := &workspace{
-		dir: dir, state: state, owner: owner, project: server, plane: plane, team: team,
-		cancel: cancel, listener: listener, finished: make(chan error, 1),
-		run: scenarioRun{name: name, steps: stepList},
-	}
+	ws.project, ws.plane = server, plane
+	ws.cancel, ws.listener = cancel, listener
+	ws.finished = make(chan error, 1)
 	app := http.NewServeMux()
 	app.Handle("GET /views", controlplane.ViewsPage())
 	app.Handle("/", controlplane.NewHTTPHandler(plane, server.Authenticate))
@@ -153,13 +167,37 @@ func (p *Player) openWorkspace(ctx context.Context, name string) (_ *workspace, 
 	}
 	planeInUse = true
 	go ws.serve(life, httpServer)
-	// The scripted user takes the browser's normal one-use exchange path.
-	// It does not consume the separate link printed for the person.
-	if err := ws.connectCallers(ctx); err != nil {
-		cancel()
-		return nil, errors.Join(err, <-ws.finished)
+	return nil
+}
+
+// reopenWorkspace starts the same project from disk after the previous server
+// releases the store. The fake Chorus and Herdr instances live across the
+// restart, like their real services. The successor signs in only the user.
+func (p *Player) reopenWorkspace(ctx context.Context, ws *workspace) error {
+	stopErr := ws.project.Stop(ws.management(ctx))
+	if stopErr != nil {
+		ws.cancel()
 	}
-	return ws, nil
+	if err := errors.Join(stopErr, <-ws.finished); err != nil {
+		return fmt.Errorf("drain the fixture project: %w", err)
+	}
+	dir, err := filepath.EvalSymlinks(ws.state.Dir)
+	if err != nil {
+		return err
+	}
+	state, err := project.Open(dir)
+	if err != nil {
+		return err
+	}
+	ws.state = state
+	if err := p.startWorkspace(ws); err != nil {
+		return err
+	}
+	if err := ws.connectUser(ctx); err != nil {
+		ws.cancel()
+		return errors.Join(err, <-ws.finished)
+	}
+	return nil
 }
 
 // serve drains browser requests and stops the real control plane before it
@@ -195,7 +233,13 @@ func (ws *workspace) connectCallers(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	link, err := ws.project.BrowserLink(management)
+	return ws.connectUser(ctx)
+}
+
+// connectUser exchanges its own one-use link without reattaching an agent or
+// consuming the sign-in the scripted browser receives.
+func (ws *workspace) connectUser(ctx context.Context) error {
+	link, err := ws.project.BrowserLink(ws.management(ctx))
 	if err != nil {
 		return err
 	}

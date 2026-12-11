@@ -223,7 +223,7 @@ export function AgentWorkCard({
       {active.map(({ role, work }) => {
         const title = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
         const working = roleHasLiveWork(role);
-        const animate = !offline && working && role.terminal_managed;
+        const animate = !offline && working && role.availability === "running";
         const timing = !working ? "" : work.updatedAtMs !== undefined
           ? formatRelativeTime(work.updatedAtMs, nowMs)
           : work.sinceMs !== undefined
@@ -242,7 +242,7 @@ export function AgentWorkCard({
                 ) : (
                   <strong>{title}</strong>
                 )}
-                {!role.terminal_managed ? (
+                {role.availability === "connected" ? (
                   <span className="agent-work-external">in your session</span>
                 ) : null}
                 {work.stageLabel === undefined ? null : (

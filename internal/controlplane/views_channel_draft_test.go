@@ -29,9 +29,9 @@ func TestViewsPageRestoresChannelDraft(t *testing.T) {
 		snapshot: genhighbay.TeamSnapshot{
 			ChorusStatus: "connected", RecentMessages: messages,
 			Roles: []*genhighbay.TeamRoleState{
-				{Role: "guide", Handle: "guide-1", State: "working", Attention: "none", Assignment: "nothing_owed"},
-				{Role: "skeptic", Handle: "skeptic-1", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
-				{Role: "test_writer", Handle: "tester-1", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+				{Role: "guide", Handle: "guide-1", Availability: "connected", State: "working", Attention: "none", Assignment: "nothing_owed"},
+				{Role: "skeptic", Handle: "skeptic-1", Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
+				{Role: "test_writer", Handle: "tester-1", Availability: "connected", State: "waiting", Attention: "none", Assignment: "nothing_owed"},
 			},
 		},
 		conversation: genhighbay.TeamConversation{Messages: messages},

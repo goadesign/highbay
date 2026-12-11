@@ -49,11 +49,6 @@ type (
 		// assignments.Unread that Highbay has already announced in Chorus during
 		// this server run.
 		notified map[[2]string]bool
-		// guideStopped is when Highbay last ended the guide's terminal;
-		// zero when it has not, or since a guide started or attached again.
-		// Chorus keeps showing the guide as recently active for minutes
-		// after its program is gone, which must not count as a guide.
-		guideStopped time.Time
 		// guideClient records the coding-agent client family reported by the
 		// most recently attached or started guide session.
 		guideClient string
@@ -194,16 +189,16 @@ func (o *teamObservation) terminalsLost() {
 	o.terminals, o.terminalsKnown = nil, false
 }
 
-// hasLiveManagedGuideTerminal reports whether address is currently observed as
-// a live Highbay-managed guide terminal belonging to project.
-func (o *teamObservation) hasLiveManagedGuideTerminal(address, project string) bool {
+// hasLiveManagedTerminal reports whether the saved session still has a live
+// terminal in the current Herdr Core inventory.
+func (o *teamObservation) hasLiveManagedTerminal(binding managedTerminalBinding, project string) bool {
 	o.mu.RLock()
 	defer o.mu.RUnlock()
-	if !o.terminalsKnown || address == "" {
+	if !o.terminalsKnown {
 		return false
 	}
-	terminal, ok := o.terminals[address]
-	return ok && terminal.State == hc.StateLive && managedGuideLabels(terminal.Labels, project)
+	terminal, ok := o.terminals[binding.address]
+	return ok && terminal.State == hc.StateLive && binding.matches(terminal.Labels, project)
 }
 
 // chorusRead records the outcome of a Chorus read. A nil view leaves prior
@@ -314,6 +309,13 @@ func (o *teamObservation) observeRole(
 		Attention:  "none",
 		Assignment: o.workerAssignment(role),
 	}
+	state.Availability = o.roleAvailability(now, role, shell, func(yield func(hc.Terminal) bool) {
+		for _, terminal := range terminals {
+			if !yield(terminal.Terminal) {
+				return
+			}
+		}
+	}, o.terminalsKnown)
 	if role.Role == "builder" {
 		serviceKey := role.ServiceKey
 		if o.assignmentsKnown && len(o.assignments.WorkerSlices) > 0 {
@@ -370,7 +372,7 @@ func (o *teamObservation) observeRole(
 				state.State = "error"
 			}
 		}
-	case (role.Role == "guide" || role.Role == "skeptic") && o.present(now, role.Handle):
+	case state.Availability == "connected":
 		// Chorus presence says the external role is reachable. Work evidence
 		// can coexist with a background watcher.
 		if hasRecentRoleWork(now, step, progress) {
@@ -378,7 +380,7 @@ func (o *teamObservation) observeRole(
 		} else if watching {
 			state.State = "waiting"
 		}
-	case !o.terminalsKnown:
+	case state.Availability == "unknown":
 	default:
 		state.State = "not_started"
 	}
@@ -646,9 +648,8 @@ func (o *teamObservation) workerAssignment(role teamRole) string {
 	return "nothing_owed"
 }
 
-// present reports whether Chorus shows the guide, handle, as registered and
-// listening or recently active. Activity from before Highbay ended the
-// guide's terminal does not count. o.mu is held.
+// present reports whether the assigned handle is registered and listening
+// or recently active in Chorus. Only the role availability owner uses it.
 func (o *teamObservation) present(now time.Time, handle string) bool {
 	if o.view == nil || !o.chorusConnected {
 		return false
@@ -661,25 +662,22 @@ func (o *teamObservation) present(now time.Time, handle string) bool {
 			return true
 		}
 		seen := time.Unix(agent.LastSeenUnix, 0)
-		return now.Sub(seen) < chorusOnlineWindow && seen.After(o.guideStopped)
+		return now.Sub(seen) < chorusOnlineWindow
 	}
 	return false
 }
 
-// guideEnded records that Highbay ended the guide's terminal at now.
-func (o *teamObservation) guideEnded(now time.Time) {
+// guideEnded drops the coding-client display name of the ended guide.
+func (o *teamObservation) guideEnded() {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.guideStopped = now
 	o.guideClient = ""
 }
 
-// guideBegan records that a guide started or attached, so its activity in
-// Chorus counts again, and remembers the session's coding-agent client family.
+// guideBegan remembers the coding client when the guide starts or attaches.
 func (o *teamObservation) guideBegan(client string) {
 	o.mu.Lock()
 	defer o.mu.Unlock()
-	o.guideStopped = time.Time{}
 	if client != "" {
 		o.guideClient = client
 	}

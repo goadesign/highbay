@@ -47,7 +47,7 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 		Team:        team.Team,
 		Stage:       stage,
 		Attention:   attention,
-		Roles:       make([]*genproject.TeamRoleState, 0, len(team.Roles)),
+		Roles:       make([]*genproject.RoleStatus, 0, len(team.Roles)),
 	}
 	if record.card != nil {
 		status.ChangeID = record.card.ChangeID
@@ -57,9 +57,10 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 		}
 	}
 	for _, role := range team.Roles {
-		status.Roles = append(status.Roles, &genproject.TeamRoleState{
+		status.Roles = append(status.Roles, &genproject.RoleStatus{
 			Role:            role.Role,
 			Handle:          role.Handle,
+			ServiceKey:      role.ServiceKey,
 			HasTerminal:     role.HasTerminal,
 			TerminalManaged: role.TerminalManaged,
 			State:           role.State,

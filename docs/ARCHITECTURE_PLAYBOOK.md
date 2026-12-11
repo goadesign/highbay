@@ -233,6 +233,18 @@ terminal's identity and status from Herdr Core, and ends the approved terminal.
 It then asks the same server to stop through its idle check. The existing
 server owns the decision about ongoing project work throughout the upgrade.
 
+The project state store keeps managed agent lifetimes in a private file.
+The guide's live address stays with its credential registration so stdio
+relays can find it across builds. The running server records ends confirmed
+by Herdr Core, including when an upgrade is refused. After a successful stop,
+the launcher records
+confirmed ends while it holds the start lock and the card store is idle.
+Starting a new managed terminal or attaching an editor session takes over
+the role. A Chorus watcher that outlives the old terminal cannot do so.
+Message routing, role actions, and workspace delivery read the same role
+availability. The CLI can still read the running server's existing status
+response across builds.
+
 The management credential lets the CLI read project status, attach an Architect
 session, stop the server and ask for a browser link. User decisions require a
 separate browser session. The server issues a single-use link that expires

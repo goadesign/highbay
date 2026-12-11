@@ -12314,6 +12314,9 @@ type DraftCorrectionResponseBody struct {
 
 // TeamRoleStateResponseBody is used to define fields on response body types.
 type TeamRoleStateResponseBody struct {
+	// Current session available to act for this role, used to offer start,
+	// restart, or reconnect guidance.
+	Availability string `form:"availability" json:"availability" xml:"availability"`
 	// Registered role.
 	Role string `form:"role" json:"role" xml:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to

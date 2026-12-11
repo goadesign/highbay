@@ -3793,6 +3793,13 @@ type RoleAgentChoice struct {
 	Yolo bool
 }
 
+// Running means Highbay manages a live agent that can receive work or be
+// restarted. Connected means an attached session receives work and the user
+// controls it there. Stopped means the role can be started when eligible.
+// Unknown means terminal evidence is unavailable and the user can check Herdr
+// Core before trying again.
+type RoleAvailability string
+
 // The owner checked this run against current approval requirements.
 // approve_merge rechecks them and may refuse a later change; this read saves
 // nothing.
@@ -5261,9 +5268,12 @@ type TeamRoleProgress struct {
 	UpdatedAt string
 }
 
-// Observed terminal, Chorus liveness, attention, and assignment state of one
-// registered project role.
+// Current availability, terminal, activity, and assignment of one registered
+// project role.
 type TeamRoleState struct {
+	// Current session available to act for this role, used to offer start,
+	// restart, or reconnect guidance.
+	Availability RoleAvailability
 	// Registered role.
 	Role string
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -14348,6 +14358,17 @@ func validatejsonRoleAgentChoiceTransport(value *jsonRoleAgentChoiceTransport) (
 	return err
 }
 
+// jsonRoleAvailabilityTransport stores JSON fields until they have been validated.
+type jsonRoleAvailabilityTransport string
+
+// validatejsonRoleAvailabilityTransport checks decoded JSON before it becomes a service value.
+func validatejsonRoleAvailabilityTransport(value jsonRoleAvailabilityTransport) (err error) {
+	if !(string(value) == "running" || string(value) == "connected" || string(value) == "stopped" || string(value) == "unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"running", "connected", "stopped", "unknown"}))
+	}
+	return err
+}
+
 // jsonRunApprovalAvailableTransport stores JSON fields until they have been validated.
 type jsonRunApprovalAvailableTransport struct {
 }
@@ -18511,6 +18532,9 @@ func validatejsonTeamRoleProgressTransport(value *jsonTeamRoleProgressTransport)
 
 // jsonTeamRoleStateTransport stores JSON fields until they have been validated.
 type jsonTeamRoleStateTransport struct {
+	// Current session available to act for this role, used to offer start,
+	// restart, or reconnect guidance.
+	Availability *jsonRoleAvailabilityTransport `json:"availability"`
 	// Registered role.
 	Role *string `json:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -18570,6 +18594,9 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
+	if value.Availability == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("availability", "body"))
+	}
 	if value.Role == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
 	}
@@ -18590,6 +18617,11 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	}
 	if value.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Availability != nil {
+		if !(string(*value.Availability) == "running" || string(*value.Availability) == "connected" || string(*value.Availability) == "stopped" || string(*value.Availability) == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.availability", string(*value.Availability), []any{"running", "connected", "stopped", "unknown"}))
+		}
 	}
 	if value.Role != nil {
 		if !(*value.Role == "guide" || *value.Role == "skeptic" || *value.Role == "builder" || *value.Role == "test_writer" || *value.Role == "test_repair" || *value.Role == "legacy_cleanup") {
@@ -25666,6 +25698,14 @@ func validateRoleAgentChoiceOriginal(value *RoleAgentChoice) (err error) {
 	return err
 }
 
+// validateRoleAvailabilityOriginal checks the original typed value before JSON conversion.
+func validateRoleAvailabilityOriginal(value RoleAvailability) (err error) {
+	if !(string(value) == "running" || string(value) == "connected" || string(value) == "stopped" || string(value) == "unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"running", "connected", "stopped", "unknown"}))
+	}
+	return err
+}
+
 // validateRunApprovalBlockedOriginal checks the original typed value before JSON conversion.
 func validateRunApprovalBlockedOriginal(value *RunApprovalBlocked) (err error) {
 	if utf8.RuneCountInString(value.Reason) < 1 {
@@ -27217,6 +27257,9 @@ func validateTeamRoleProgressOriginal(value *TeamRoleProgress) (err error) {
 
 // validateTeamRoleStateOriginal checks the original typed value before JSON conversion.
 func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
+	if !(string(value.Availability) == "running" || string(value.Availability) == "connected" || string(value.Availability) == "stopped" || string(value.Availability) == "unknown") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.availability", string(value.Availability), []any{"running", "connected", "stopped", "unknown"}))
+	}
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
 	}
@@ -53183,6 +53226,79 @@ func DecodeRoleAgentChoice(data []byte) (out *RoleAgentChoice, err error) {
 	return out, nil
 }
 
+// EncodeRoleAvailability turns a service value into JSON using the field names in the Goa design.
+func EncodeRoleAvailability(in RoleAvailability) ([]byte, error) {
+	if err := checkRoleAvailabilityValue(in); err != nil {
+		return nil, fmt.Errorf("encode RoleAvailability JSON: %w", err)
+	}
+	if err := validateRoleAvailabilityOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RoleAvailability value: %w", err)
+	}
+	var body jsonRoleAvailabilityTransport
+	{
+		body = jsonRoleAvailabilityTransport(in)
+	}
+	if err := validatejsonRoleAvailabilityTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RoleAvailability JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RoleAvailability JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRoleAvailabilityValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRoleAvailabilityValue(in RoleAvailability) error {
+	if err := checkRoleAvailabilityValue(in); err != nil {
+		return fmt.Errorf("validate RoleAvailability value: %w", err)
+	}
+	if err := validateRoleAvailabilityOriginal(in); err != nil {
+		return fmt.Errorf("validate RoleAvailability value: %w", err)
+	}
+
+	var body jsonRoleAvailabilityTransport
+	{
+		body = jsonRoleAvailabilityTransport(in)
+	}
+	if err := validatejsonRoleAvailabilityTransport(body); err != nil {
+		return fmt.Errorf("validate RoleAvailability value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRoleAvailability checks JSON field names from the Goa design and returns a service value.
+func DecodeRoleAvailability(data []byte) (out RoleAvailability, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RoleAvailability JSON: %w", err)
+	}
+	if err := validateAcceptanceExampleJSONValue2("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RoleAvailability JSON: %w", err)
+	}
+	var body jsonRoleAvailabilityTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RoleAvailability JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RoleAvailability JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RoleAvailability JSON after first value: %w", err)
+	}
+	if err := validatejsonRoleAvailabilityTransport(body); err != nil {
+		return out, fmt.Errorf("validate RoleAvailability JSON: %w", err)
+	}
+	{
+		out = RoleAvailability(body)
+	}
+	return out, nil
+}
+
 // EncodeRunApprovalAvailable turns a service value into JSON using the field names in the Goa design.
 func EncodeRunApprovalAvailable(in *RunApprovalAvailable) ([]byte, error) {
 	if err := checkRunApprovalAvailableValue(in); err != nil {
@@ -62851,6 +62967,8 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 			ActivitySince:    in.ActivitySince,
 			ObservedActivity: in.ObservedActivity,
 		}
+		availability := jsonRoleAvailabilityTransport(in.Availability)
+		body.Availability = &availability
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
@@ -62908,6 +63026,8 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 			ActivitySince:    in.ActivitySince,
 			ObservedActivity: in.ObservedActivity,
 		}
+		availability := jsonRoleAvailabilityTransport(in.Availability)
+		body.Availability = &availability
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
@@ -62954,6 +63074,7 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 	}
 	{
 		out = &TeamRoleState{
+			Availability:     RoleAvailability(*body.Availability),
 			Role:             *body.Role,
 			ServiceKey:       body.ServiceKey,
 			Handle:           *body.Handle,
@@ -74407,6 +74528,7 @@ func decodeTeamRoleProgressTransportToTeamRoleProgress(v *jsonTeamRoleProgressTr
 
 func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) *TeamRoleState {
 	res := &TeamRoleState{
+		Availability:     RoleAvailability(*v.Availability),
 		Role:             *v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           *v.Handle,
@@ -80266,6 +80388,8 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 		ActivitySince:    v.ActivitySince,
 		ObservedActivity: v.ObservedActivity,
 	}
+	availability := jsonRoleAvailabilityTransport(v.Availability)
+	res.Availability = &availability
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := teamRoleStateIntTransport(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
@@ -104420,6 +104544,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "availability":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current session available to act for this role, used to offer start, restart, or reconnect guidance.",
+			); err != nil {
+				return err
+			}
 		case "channel_read_seq":
 			if err := validateAgentPolicyJSONValue3(
 				generatedJSONChildPath(path, key, false),
@@ -104512,6 +104643,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"assignment",
 				"attached_client",
 				"attention",
+				"availability",
 				"channel_read_seq",
 				"choice",
 				"handle",
@@ -116813,6 +116945,23 @@ func checkRoleAgentChoiceRoleAgentChoiceValue(in *RoleAgentChoice, field string,
 	return nil
 }
 
+// checkRoleAvailabilityValue checks text and cycles before conversion.
+func checkRoleAvailabilityValue(in RoleAvailability) error {
+	active := make(map[any]bool)
+	if err := checkRoleAvailabilityRoleAvailabilityValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkRoleAvailabilityRoleAvailabilityValue checks one generated value on the active path.
+func checkRoleAvailabilityRoleAvailabilityValue(in RoleAvailability, field string, active map[any]bool) error {
+	if !utf8.ValidString(string(in)) {
+		return fmt.Errorf("%s: invalid UTF-8", field)
+	}
+	return nil
+}
+
 // checkRunApprovalAvailableValue checks text and cycles before conversion.
 func checkRunApprovalAvailableValue(in *RunApprovalAvailable) error {
 	if in == nil {
@@ -120141,6 +120290,9 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, field string, activ
 	active[in] = true
 	defer delete(active, in)
 	if in != nil {
+		if err := checkRoleAvailabilityRoleAvailabilityValue(in.Availability, generatedJSONChildPath(field, "availability", false), active); err != nil {
+			return err
+		}
 		if !utf8.ValidString(string(in.Role)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "role", false))
 		}

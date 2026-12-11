@@ -3691,8 +3691,9 @@ read.
 | `role` | `guide`, `skeptic`, `builder`, or `test_writer`. |
 | `service_key` | For a Builder bound to one service's slice, that service. |
 | `handle` | The role's Chorus handle. |
+| `availability` | `running` for a live Highbay agent, `connected` for a session the user controls, `stopped` when the role can be started if eligible, or `unknown` when terminal evidence is unavailable. |
 | `has_terminal` | Whether the browser can open the role's Herdr Core terminal. |
-| `terminal_managed` | Whether Highbay started and manages `has_terminal` interactively (`false` when observed passively or when `has_terminal` is `false`). |
+| `terminal_managed` | Whether the browser can interact with a Highbay-managed terminal, including one that has returned to its shell. |
 | `state` | `not_started`, `ended`, `starting`, `needs_you`, `working`, `waiting`, `error`, or `unknown`. |
 | `state_since` | UTC time for the current state when known. Uses the terminal's recorded transition time or when Highbay observed the change in the live terminal stream. |
 | `attention` | `none`, `permission`, `question`, `auth`, `silent`, or `unknown`. |

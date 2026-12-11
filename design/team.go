@@ -73,9 +73,9 @@ var TeamRoleProgress = Type("TeamRoleProgress", func() {
 	Required("stage", "headline", "updated_at")
 })
 
-// TeamRoleState contains the observed runtime state of one project role.
-var TeamRoleState = Type("TeamRoleState", func() {
-	Description("Observed terminal, Chorus liveness, attention, and assignment state of one registered project role.")
+// RoleStatus describes the activity and terminal of one registered role.
+var RoleStatus = Type("RoleStatus", func() {
+	Description("Observed activity, terminal, attention, and assignment of one registered role. This shape lets the CLI read a running server from before role availability was added.")
 	Attribute("role", String, "Registered role.", projectAgentRole)
 	Attribute("service_key", String, "Assigned service slice key when a multi-service builder worker is bound to one service.", func() {
 		MinLength(1)
@@ -115,6 +115,20 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	})
 	Attribute("progress", TeamRoleProgress, "Last checklist for this role's current work. A Builder or Tester can wait between turns with a checklist. The state field still describes the terminal's current activity.")
 	Required("role", "handle", "has_terminal", "terminal_managed", "state", "attention", "assignment")
+})
+
+// RoleAvailability identifies the session that can act for a project role.
+var RoleAvailability = Type("RoleAvailability", String, func() {
+	Description("Running means Highbay manages a live agent that can receive work or be restarted. Connected means an attached session receives work and the user controls it there. Stopped means the role can be started when eligible. Unknown means terminal evidence is unavailable and the user can check Herdr Core before trying again.")
+	Enum("running", "connected", "stopped", "unknown")
+})
+
+// TeamRoleState adds the role's availability to its observed activity.
+var TeamRoleState = Type("TeamRoleState", func() {
+	Extend(RoleStatus)
+	Description("Current availability, terminal, activity, and assignment of one registered project role.")
+	Attribute("availability", RoleAvailability, "Current session available to act for this role, used to offer start, restart, or reconnect guidance.")
+	Required("availability")
 })
 
 // TeamSnapshot is rebuilt in memory from the project registry, herdr-core, and Chorus.

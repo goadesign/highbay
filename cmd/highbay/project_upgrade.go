@@ -68,7 +68,11 @@ func (runtime projectRuntime) stopForUpgrade(
 	if err := waitForProjectStop(ctx, state); err != nil {
 		return ended, err
 	}
-	ended.idle, err = stopProjectAgents(ctx, state, func(ctx context.Context) (herdrDownClient, error) {
+	var approved []hc.Terminal
+	for _, agent := range ended.approved {
+		approved = append(approved, agent.terminal)
+	}
+	ended.idle, err = stopProjectAgents(ctx, state, approved, func(ctx context.Context) (herdrDownClient, error) {
 		core, err := runtime.stopHerdr(ctx)
 		if core == nil && err == nil {
 			return nil, errors.New("Herdr Core could not be found")

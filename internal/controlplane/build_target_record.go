@@ -232,8 +232,7 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 			continue
 		}
 		worker := &genhighbay.BuildWorker{Role: role.Role, Handle: role.Handle, ServiceKey: role.ServiceKey}
-		if build.Paused && role.HasTerminal && !role.TerminalManaged &&
-			role.State != "ended" && role.State != "not_started" && role.State != "unknown" {
+		if build.Paused && role.Availability == "connected" {
 			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)
 		}
 		if build.TargetSetup.State != "ready" || (role.Assignment != "unread" && role.Assignment != "nothing_owed") {

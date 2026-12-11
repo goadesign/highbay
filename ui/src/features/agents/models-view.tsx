@@ -10,7 +10,7 @@ import {
   type AgentChoices,
 } from "../../domain/launch-choices";
 import {
-  ROLE_TITLES, describeRoleChip, formatSenderName, isAttachedRoleSession,
+  ROLE_TITLES, canStartRoleSession, describeRoleChip, formatRoleModelBadge, formatSenderName,
   type ConfigurableAgentRole, type RoleAttentionMap,
 } from "../../domain/roles";
 import { AgentChoiceFields, Button } from "../../ui";
@@ -43,8 +43,14 @@ function roleStatusSummary(
   running: boolean;
 } {
   const runningInstances = instances.filter((item) => agentIsRunning(item));
-  const attached = instances.some(isAttachedRoleSession);
-  if (attached) return { label: "Attached in your terminal", running: true };
+  const attached = instances.find((instance) => instance.availability === "connected");
+  if (attached !== undefined) {
+    const client = formatRoleModelBadge(attached);
+    return { label: client === undefined ? "Your attached session" : `Your ${client} session`, running: true };
+  }
+  if (instances.some((instance) => instance.availability === "unknown")) {
+    return { label: "Status unavailable", running: false };
+  }
   if (role === "guide") {
     return {
       label: describeRoleChip(instances[0], role, [], roleAttention).statusLabel,
@@ -137,16 +143,12 @@ export function ModelsView({
                   const status = roleStatusSummary(role, instances, roleAttention);
                   const guideCanStart = role === "guide" && instances.length === 0;
                   const startableInstances = instances.filter((item) => {
-                    const running = agentIsRunning(item);
-                    const attached = isAttachedRoleSession(item);
-                    const assigned = item.role === "guide" || item.assignment === "unread" || item.assignment === "nothing_owed";
                     // Needs you owns recovery for an existing Architect terminal.
                     const guideNeedsRestart = item.role === "guide" && item.state === "error" && item.has_terminal;
-                    return !running && !attached && assigned && !guideNeedsRestart;
+                    return canStartRoleSession(item) && !guideNeedsRestart;
                   });
                   const mismatchedRunning = instances.filter((item) =>
-                    agentIsRunning(item) &&
-                    item.terminal_managed &&
+                    item.availability === "running" &&
                     item.launched !== undefined &&
                     !choicesEqual(item.launched, selected));
 
