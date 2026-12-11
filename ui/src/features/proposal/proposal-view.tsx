@@ -17,7 +17,7 @@ import {
   DecisionImpactRail, DecisionStepper, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
-import { AnswerReceipt, savedReceiptChoices } from "./answer-receipt";
+import { AnswerReceipt, isAwaitingAnswerResult, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 
 interface ProposalViewProps {
   changeID: string;
@@ -29,7 +29,7 @@ interface ProposalViewProps {
   questionsToAnswer: ReadonlySet<string>;
   original: React.ReactNode;
   updateNotice?: React.ReactNode;
-  unsentAnswer?: string;
+  receiptDrafts?: ReceiptDraftActions;
   designUpdatesAction?: React.ReactNode;
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
@@ -46,8 +46,10 @@ interface ProposalViewProps {
   onWalk: (position: WalkPosition) => void;
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
+  onOpenUpdate: (id: string) => void;
   onDecision: (key: string | undefined) => void;
-  onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"], nextDecision?: string) => Promise<{ ok: boolean } | undefined>;
+  onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"], nextDecision?: string, draftUpdateID?: string) =>
+    Promise<{ ok: boolean } | undefined>;
   onChangeAnswer: (updateID: string, answer: DecisionSubmission) => Promise<Outcome<DesignUpdate> | undefined>;
   onDefer?: () => void;
   replacingBuild: boolean;
@@ -61,9 +63,9 @@ interface ProposalViewProps {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, questionsToAnswer, original, updateNotice, unsentAnswer, designUpdatesAction, boundary, privateSources,
+  changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, questionsToAnswer, original, updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources,
   disabled, error, draft, activeNote, sendingNote, onDraft, onOpenCurrent, onOpenAgreed,
-  agreement, walkFlows, onWalk, designAddress, onNavigate,
+  agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenUpdate,
   onDecision, onAnswer, onChangeAnswer, onDefer, replacingBuild, onDecline,
   onCorrect, onDraftNote, onCancelNote, onSendNote,
 }: ProposalViewProps) {
@@ -157,6 +159,11 @@ export function ProposalView({
   const designChecks = snapshot.agreement?.blockers.filter((item) =>
     item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" ||
     item.kind === "missing_specification" || item.kind === "missing_flow_or_example") ?? [];
+  const checksLabel = snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
+    : snapshot.refresh_state === "running" ? "Evaluating the draft…"
+      : "Agreement opens after the design checks pass.";
+  const checksInReceipt = designChecks.length > 0 && receiptChoices.size > 0 && nextQuestion === undefined &&
+    isAwaitingAnswerResult(receiptUpdate);
   const architectPending = snapshot.agreement?.blockers.flatMap((item) => {
     if (item.kind === "decision" && !receiptChoices.has(item.target_key ?? "") &&
       (item.target_key === undefined || !questionsToAnswer.has(item.target_key))) {
@@ -254,15 +261,14 @@ export function ProposalView({
   }
   const savedReceipt = receiptChoices.size === 0 ? null : (
     <>
-      <AnswerReceipt changeID={changeID} update={receiptUpdate} choices={[...receiptChoices.values()]}
+      <AnswerReceipt key={receiptUpdate?.update_id} changeID={changeID} update={receiptUpdate} choices={[...receiptChoices.values()]}
         compact={nextQuestion !== undefined} disabled={disabled} editing={editingAnswer}
+        draftActions={receiptDrafts}
+        checks={checksInReceipt ? { label: checksLabel, onOpen: () => setChecksOpen(true) } : undefined}
         onChange={(key) => {
           if (key === editingAnswer) finishEdit();
           else setAnswerEdit({ scope: editScope, key });
-        }} onNavigate={onNavigate} />
-      {updateNotice}
-      {updateNotice === undefined || !unsentAnswer || editingAnswer !== undefined ? null
-        : <Textarea aria-label="Unsent answer" value={unsentAnswer} readOnly rows={3} />}
+        }} onOpenUpdate={onOpenUpdate} onNavigate={onNavigate} />
       {openEdit?.error === undefined ? null : <p className="workspace-error" role="alert">{openEdit.error}</p>}
       {laterAnswer === undefined ? null : (
         <div className="answer-receipt-confirm">
@@ -270,7 +276,9 @@ export function ProposalView({
           <div className="workspace-actions">
             <Button variant="primary" disabled={disabled} onClick={async () => {
               const question = questions.find((item) => item.key === laterAnswer.decision_key);
-              if (question !== undefined && (await onAnswer(question, laterAnswer.answer))?.ok) {
+              if (question !== undefined && (await onAnswer(
+                question, laterAnswer.answer, undefined, receiptChoices.get(question.key)?.updateID,
+              ))?.ok) {
                 draftChoice(question.key, { choice: "", words: "" }, receiptChoices.get(question.key)?.updateID);
                 finishEdit();
               }
@@ -452,6 +460,7 @@ export function ProposalView({
           <h1 className="highbay-visually-hidden">{revision.summary}</h1>
           {statusNotices}
           {savedReceipt}
+          {savedReceipt === null ? undefined : updateNotice}
           {questionCard}
         </StageLead>
         <StageRail
@@ -545,7 +554,7 @@ export function ProposalView({
         <StageLead>
           {savedReceipt}
           {questionCard}
-          {agreementBlock}
+          {savedReceipt === null ? agreementBlock : updateNotice ?? agreementBlock}
           {architectPending.length > 0 ? (
             <section className="proposal-section" role="status">
               <h2>{unanswered.length > 0 ? "Also pending before agreement" : "Waiting on the Architect"}</h2>
@@ -558,11 +567,9 @@ export function ProposalView({
               </Ledger>
             </section>
           ) : null}
-          {designChecks.length > 0 ? (
+          {designChecks.length > 0 && !checksInReceipt ? (
             <section className="proposal-section surface-card">
-              <p>{snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
-                : snapshot.refresh_state === "running" ? "Evaluating the draft…"
-                  : "Agreement opens after the design checks pass."}</p>
+              <p>{checksLabel}</p>
               <LinkButton variant="text" onClick={() => setChecksOpen(true)}>View design checks</LinkButton>
             </section>
           ) : null}
@@ -657,9 +664,9 @@ export function ProposalView({
 // ProposalVersionNotice gives a person editing an older proposal a way to open the new one.
 export function ProposalVersionNotice({ onReview }: { onReview: () => void }) {
   return (
-    <div className="workspace-actions">
-      <p className="overview-status" role="status">New proposal available</p>
-      <Button variant="secondary" onClick={onReview}>Review updated proposal</Button>
+    <div className="workspace-actions proposal-version-notice">
+      <Button variant="primary" onClick={onReview}>Review updated proposal</Button>
+      <p className="proposal-agreement-note" role="status">New proposal available</p>
     </div>
   );
 }

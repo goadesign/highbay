@@ -34,8 +34,8 @@ import {
   hasMissingAgreementTitle, hasUnsentProposalDraft,
   proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange,
   resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor,
-  showsOpenBuild, stageScrollKey,
-  submittedBatchDecisionKeys, unsentProposalDraftText, verdictRunKey,
+  showsOpenBuild, stageScrollKey, storedValue,
+  unsentProposalDraftText, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type SelectedChangeContent, type VerdictRead,
@@ -461,10 +461,11 @@ export function bootstrapViewsPage() {
   }
 
   async function updateProposal<K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "defer_proposal" | "send_team_message">(
-    operation: K, payload: Operations[K]["request"], next: WorkspaceAddress,
+    operation: K, payload: Operations[K]["request"], next: WorkspaceAddress, submittedDraft?: string,
   ) {
     if (proposalPending || !canAct()) return;
     const before = address;
+    const draftBeforeSend = submittedDraft === undefined ? null : storedValue(submittedDraft);
     proposalPending = true;
     proposalError = null;
     render();
@@ -475,17 +476,16 @@ export function bootstrapViewsPage() {
       saveStoredValue(answer, null);
       if (answerDraft?.key === answer) answerDraft = null;
     }
-    if (result.ok && operation === "answer_decisions") {
-      for (const key of submittedBatchDecisionKeys(payload)) {
-        saveStoredValue(key, null);
-        if (answerDraft?.key === key) answerDraft = null;
-      }
+    if (result.ok && submittedDraft !== undefined && storedValue(submittedDraft) === draftBeforeSend) {
+      saveStoredValue(submittedDraft, null);
+      if (answerDraft?.key === submittedDraft) answerDraft = null;
     }
     if (address !== before) {
       render();
       return result;
     }
-    if (result.ok && "receipts" in result.result && before.kind === "change" && selected?.design !== undefined) {
+    if (result.ok && "receipts" in result.result && before.kind === "change" &&
+        next.kind === "change" && next.proposal !== undefined) {
       const [accepted] = result.result.receipts;
       if (accepted !== undefined) {
         const previous = before.proposal?.receipt;
@@ -497,7 +497,7 @@ export function bootstrapViewsPage() {
           updateID: accepted.destination.kind === "queued" ? accepted.destination.update_id : undefined,
         };
         address = { kind: "change", id: before.id, proposal: {
-          revision: selected.design.revision.request_revision,
+          revision: next.proposal.revision,
           decision: before.proposal?.decision,
           receipt,
         } };

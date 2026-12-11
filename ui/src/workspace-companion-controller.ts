@@ -48,7 +48,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     designNote: null as DesignNoteDraft | null,
     sentWalkNote: null as { location: string; words: string } | null,
     sendingDesignNote: false,
-    openDesignUpdates: null as string | null,
+    openDesignUpdates: null as { changeID: string; updateID?: string } | null,
     designUpdatePending: false,
     designUpdateError: null as string | null,
     editablePath: null as { changeID: string; file: string; path?: string; error?: string } | null,
@@ -210,8 +210,8 @@ export function createCompanionController(host: CompanionControllerHost) {
     host.render();
   }
 
-  function showDesignUpdates(changeID: string) {
-    state.openDesignUpdates = changeID;
+  function showDesignUpdates(changeID: string, updateID?: string) {
+    state.openDesignUpdates = { changeID, updateID };
     state.designUpdateError = null;
     host.render();
   }

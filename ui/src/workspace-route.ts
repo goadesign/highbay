@@ -282,21 +282,6 @@ export function reviseAnswersMessage(
   };
 }
 
-// submittedBatchDecisionKeys returns the storage keys cleared after answer_decisions succeeds.
-export function submittedBatchDecisionKeys(payload: unknown): string[] {
-  if (typeof payload !== "object" || payload === null) return [];
-  if (!("change_id" in payload) || typeof payload.change_id !== "string") return [];
-  if (!("request_revision" in payload) || typeof payload.request_revision !== "string") return [];
-  if (!("answers" in payload) || !Array.isArray(payload.answers)) return [];
-  const keys: string[] = [];
-  for (const item of payload.answers) {
-    if (typeof item === "object" && item !== null && "decision_key" in item && typeof item.decision_key === "string") {
-      keys.push(proposalDecisionStorageKey(payload.change_id, payload.request_revision, item.decision_key));
-    }
-  }
-  return keys;
-}
-
 // confirmationFor sends the stored examples and answers of the proposal the owner selected.
 export function confirmationFor(
   changeID: string,

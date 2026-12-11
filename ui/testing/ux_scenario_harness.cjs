@@ -55,7 +55,10 @@ const BOOTSTRAP_COLLECTORS =
                 value: entry.value || 0,
                 start_time: entry.startTime || 0,
                 activity_only: activityOnly,
-                sources: sources.map(({ node }) => node?.nodeName + "." + (node?.className || "")),
+                sources: sources.map(({ node, previousRect, currentRect }) => {
+                  const move = Math.round(currentRect.y - previousRect.y);
+                  return node?.nodeName + "." + (node?.className || "") + (move === 0 ? "" : " Δy=" + move);
+                }),
               });
             }
           }
@@ -2886,11 +2889,11 @@ async function answerAnchors(tab, selector, viewports, themes) {
   return anchors;
 }
 
-function sameAnswerAnchors(before, after) {
+function sameAnswerAnchors(before, after, label = "question") {
   after.forEach((point, index) => {
     const original = before[index];
     if (Math.abs(point.left - original.left) > 1 || Math.abs(point.top - original.top) > 1) {
-      throw new Error(`answer-receipt: the question moved at ${point.viewport}/${point.theme}: ${JSON.stringify([original,point])}`);
+      throw new Error(`answer-receipt: ${label} moved at ${point.viewport}/${point.theme}: ${JSON.stringify([original,point])}`);
     }
   });
 }
@@ -3115,6 +3118,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   }
 
   let answerBefore;
+  let answerDetailsBefore;
   if (scenarioName === "answer-receipt") {
     const question = await until(tab, 'document.querySelector(".ui-question-pick") !== null');
     if (question.timed_out) throw new Error("answer-receipt: the saved proposal did not open");
@@ -3131,6 +3135,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
     if (scenarioName === "answer-receipt" && state.step_name === "answers-taken") {
       await changeTakenAnswer(tab);
+      answerDetailsBefore = await answerAnchors(tab, ".walk-foot", viewports, themes);
     }
     if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {
       const sentBefore = tab.sentMessageRequests;
@@ -3300,20 +3305,45 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   }
 
   if (scenarioName === "answer-receipt") {
-    const applied = await until(tab, `document.querySelector(".answer-receipt-result")?.innerText.includes("Applied") &&
+    const showsApplied = `document.querySelector(".answer-receipt-result")?.innerText.includes("Applied") &&
       Array.from(document.querySelectorAll(".answer-receipt-links a")).some(link => link.textContent.includes("Reservation holds") &&
-        new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`);
+        new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`;
+    const applied = await until(tab, showsApplied);
     if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
     sameAnswerAnchors(answerBefore, await answerAnchors(tab, ".answer-receipt", viewports, themes));
-    const draft = `document.querySelector('textarea[aria-label="Unsent answer"]')?.value === "Check how long the original hold lasts."`;
-    const intact = await until(tab, draft);
-    if (intact.timed_out) throw new Error("answer-receipt: application hid the unsent draft on this update");
+    sameAnswerAnchors(answerDetailsBefore, await answerAnchors(tab, ".walk-foot", viewports, themes), "Design details");
     if (await evaluate(tab, 'document.querySelector(".proposal-agreement-note")?.textContent.includes("when the Architect finishes")')) {
       throw new Error("answer-receipt: the applied receipt still says the Architect must finish");
     }
-    await navigate(tab, await evaluate(tab, "location.href"));
-    const reopened = await until(tab, `document.querySelector(".answer-receipt-result")?.innerText.includes("Applied") && ${draft}`);
-    if (reopened.timed_out) throw new Error("answer-receipt: reload must keep both the Applied result and its unsent draft");
+    const openDraft = `document.querySelector('.answer-receipt [aria-label^="Unsent change · Open"]')`;
+    const dialog = 'document.querySelector("#workspace-receipt-unsent-change[open]")';
+    const originalWords = "Check how long the original hold lasts.";
+    const originalUpdate = await evaluate(tab, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
+    const requests = tab.decisionAnswerRequests;
+    const originalURL = await evaluate(tab, "location.href");
+    for (const visit of ["live application", "reload"]) {
+      if (visit === "reload") await navigate(tab, originalURL);
+      const closedDraft = await until(tab, `${showsApplied} && ${openDraft} !== null && ${dialog} === null`);
+      if (closedDraft.timed_out) throw new Error(`answer-receipt: the saved draft must stay closed after ${visit}`);
+      await evaluate(tab, `${openDraft}.click()`);
+      const draft = await until(tab, `${dialog}?.querySelector("textarea")?.value === ${JSON.stringify(originalWords)} &&
+        ${dialog}?.querySelector(".highbay-modal-footer button")?.innerText === "Send as a new answer"`);
+      if (draft.timed_out || tab.decisionAnswerRequests !== requests) {
+        throw new Error(`answer-receipt: opening the saved draft after ${visit} must show its original text without sending`);
+      }
+      if (visit === "live application") {
+        await evaluate(tab, `${dialog}.querySelector("button[aria-label='Close Unsent change']").click()`);
+      }
+    }
+    await evaluate(tab, `${dialog}.querySelector(".highbay-modal-footer button").click()`);
+    const sent = await until(tab, `(() => {
+      const receipt = document.querySelector(".answer-receipt");
+      return receipt?.dataset.answerUpdate && receipt.dataset.answerUpdate !== ${JSON.stringify(originalUpdate)} &&
+        receipt.innerText.includes(${JSON.stringify(originalWords)});
+    })()`);
+    if (sent.timed_out || tab.decisionAnswerRequests !== requests + 1) {
+      throw new Error("answer-receipt: sending a saved draft must create a new update on the current proposal");
+    }
   }
 
   // Explore post-scenario views (failing loudly if any expected surface is missing).

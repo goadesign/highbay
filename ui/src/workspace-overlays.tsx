@@ -148,7 +148,10 @@ export function WorkspaceOverlays({
   const latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision;
   const addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document"
     ? address.proposal : undefined;
-  const selectedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : undefined;
+  const addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : undefined;
+  const openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id
+    ? companionState.openDesignUpdates : null;
+  const selectedUpdate = addressedUpdate ?? openedUpdates?.updateID;
   const terminalRole = team.roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
   const terminals = team.roles.filter((item) =>
     item.has_terminal ||
@@ -236,13 +239,13 @@ export function WorkspaceOverlays({
           changeID={card.change_id}
           revision={latestRevision}
           updates={changeUpdates}
-          open={companionState.openDesignUpdates === card.change_id || selectedUpdate !== undefined}
+          open={openedUpdates !== null || addressedUpdate !== undefined}
           selected={selectedUpdate}
           disabled={disabled || companionState.designUpdatePending}
           error={companionState.designUpdateError}
           onClose={() => {
             companionState.openDesignUpdates = null;
-            if (addressedDocument?.design?.kind === "document" && selectedUpdate !== undefined) {
+            if (addressedDocument?.design?.kind === "document" && addressedUpdate !== undefined) {
               onNavigate({
                 kind: "change",
                 id: card.change_id,

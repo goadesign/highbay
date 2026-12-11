@@ -500,7 +500,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				}
 				if st.Phase == "transition" && !st.RouteChanged {
 					if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" ||
-						sc.Scenario == "identity-wake-spoof" || sc.Scenario == "reopen-architect-delivery" {
+						sc.Scenario == "identity-wake-spoof" || sc.Scenario == "reopen-architect-delivery" ||
+						sc.Scenario == "answer-receipt" {
 						assertWorkspaceLayoutShift(t, sc.Scenario, st)
 					}
 					for _, delta := range st.AnchorDeltas {
