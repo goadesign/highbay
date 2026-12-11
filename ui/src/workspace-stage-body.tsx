@@ -564,9 +564,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     const launchUnavailable = agentsState.options === null || buildRoles.some((role) =>
       installedClient(availableAgents, buildChoices[role]) === undefined);
     const boundary = design.snapshot.design_docs.markdown_files["docs/design/boundary/report.md"];
-    const questionsToAnswer = new Set(waiting.flatMap(({ request }) =>
-      request.type === "question" && request.value.change_id === changeID &&
-        request.value.request_revision === requestRevision ? [request.value.decision_key] : []));
+    const { questionsToAnswer } = design;
     const walk = address.proposal?.walk;
     const walkLocation = walk?.kind !== "flow" ? undefined : workspaceURL({
       kind: "change",
@@ -795,6 +793,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         decisionKey={address.proposal?.decision}
         receipt={receipt}
         receiptUpdate={receiptUpdate}
+        designUpdates={changeUpdates?.items ?? []}
         questionsToAnswer={questionsToAnswer}
         original={<OriginalBrief brief={brief} />}
         boundary={boundary === undefined ? undefined : (
