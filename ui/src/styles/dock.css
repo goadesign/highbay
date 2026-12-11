@@ -7,21 +7,13 @@
 .ui-dock {
   position: relative;
   flex: none;
-  block-size: 348px;
+  block-size: min(520px, 60dvh);
   min-block-size: 180px;
   max-block-size: 75dvh;
   border-block-start: 1px solid var(--border-strong);
   background: var(--surface);
   box-shadow: var(--shadow-dock);
   transition: transform var(--dur-panel) var(--ease-decel);
-}
-
-.ui-dock[data-tab="channel"]:not([data-expanded="true"], [data-state="closing"]) {
-  block-size: min(504px, 58dvh);
-}
-
-.ui-dock[data-tab="models"]:not([data-expanded="true"], [data-state="closing"]) {
-  block-size: min(520px, 60dvh);
 }
 
 .ui-dock[data-expanded="true"] {
@@ -184,9 +176,7 @@
 }
 
 @media (max-width: 640px) {
-  .ui-dock:not([data-state="closing"]),
-  .ui-dock[data-tab="channel"]:not([data-expanded="true"], [data-state="closing"]),
-  .ui-dock[data-tab="models"]:not([data-expanded="true"], [data-state="closing"]) { block-size: min(72dvh, 520px); }
+  .ui-dock:not([data-expanded="true"], [data-state="closing"]) { block-size: min(520px, 72dvh); }
 }
 
 @media (max-width: 520px) {
