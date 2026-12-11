@@ -6105,8 +6105,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   assert.ok(waitingForTestsHtml.includes('data-build-row="tests"') && waitingForTestsHtml.includes(">Tester</button>"),
     "auto-follow selects active Acceptance tests row once services are checked");
 
-  // Genuine needs_attention blockers render a single top-level Open terminal banner
-  // without duplicating Open terminal inside the detail pane, and settled rows clear stale errors.
+  // Build rows report the blocked slice. Activity and Needs you own terminal actions.
   const blockedBuilder = { ...baseRole, state: "needs_you", attention: "permission", progress: undefined };
   const permissionBlocker = {
     worker: { role: "builder", handle: "builder-orders", service_key: "orders" },
@@ -6119,23 +6118,15 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
       id: "orders", title: "Orders", detail: "Needs permission", checked: false, attention: true,
       conflicts: [], builder: blockedBuilder, blocker: permissionBlocker,
     }],
-    attentionPrompts: [{
-      key: "builder:orders:builder-orders",
-      message: "Builder · orders is waiting for permission in its terminal.",
-      role: blockedBuilder,
-    }],
     included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
     waiting: [],
     proposals: [],
     onNavigate: () => {},
     onFocusAgent: () => {},
-    onOpenTerminal: () => {},
     busy: false,
   }));
-  assert.ok(blockedHtml.includes("waiting for permission in its terminal."),
-    "blocked worker renders concise plain-English blocker status");
-  assert.equal((blockedHtml.match(/Open terminal/g) ?? []).length, 1,
-    "blocked worker exposes exactly one Open terminal button without duplicating it in detail pane");
+  assert.ok(blockedHtml.includes("Needs permission"), "the stage reports the blocked slice");
+  assert.equal(blockedHtml.includes("Open terminal"), false, "the stage leaves the terminal action with Activity and Needs you");
   const settledErrorBuilder = { ...baseRole, state: "error", attention: "none", progress: undefined };
   const settledHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Service checked",
@@ -9860,11 +9851,10 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.equal(detail().getAttribute("data-build-row"), "verify",
       "Verify renders immediately from workspace overview while service details are loading");
     assert.ok(detail().textContent.includes("Stock check failed.") &&
-      detail().textContent.includes("Highbay is sending these failures to the Builders to repair automatically"),
+      detail().textContent.includes("Highbay sends these failures to the Builders for repair"),
       "unblocked verification_failed explains automatic repair handoff immediately");
 
-    // 7. Worker recovery + permission prompts sit inside #build-stage-detail (zero .build-alerts above list)
-    //    and never duplicate permission text or Run verification now buttons.
+    // 7. Retrying verification has one action within the detail pane.
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
@@ -9872,22 +9862,13 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         phase: "verification_blocked",
         recovery: { reason: "Automatic verification could not start: docker unreachable", action: "Run verification now", recover: () => {} },
         autoVerifyFailure: { reason: "docker unreachable", failed_at: "2026-12-09T12:06:00Z" },
-        attentionPrompts: [{ key: "builder:loans:builder-loans", message: "Builder · loans is waiting for permission in its terminal.", role: loansRole }],
-        onOpenTerminal: () => {},
         onVerifyNow: () => {},
       }));
     });
     assert.equal(host.querySelector(".build-alerts"), null,
-      "recovery and worker attention prompts live inside #build-stage-detail so .build-list never shifts");
+      "recovery lives inside #build-stage-detail so .build-list never shifts");
     assert.equal((detail().textContent.match(/Run verification now/g) ?? []).length, 1,
       "Run verification now is rendered once, not duplicated");
-
-    React.act(() => { host.querySelector('[id="build-tab-service:loans"]')?.click(); });
-    assert.equal(
-      (detail().textContent.match(/Builder · loans is waiting for permission in its terminal\./g) ?? []).length,
-      1,
-      "worker permission prompt is rendered once beside Open terminal, not duplicated below it",
-    );
 
     // 8. Service repair panel filters failure reasons to that service plus unattributed holdouts.
     const buildModelMod = bundleModule("src/features/build/build-model.ts");
@@ -10850,8 +10831,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   assert.ok(replacementHomeHtml.includes('href="/views?change=chg-fresh"'),
     "ProjectChangeRow keeps canonical ?change=<id> for Designing changes not in open_build");
 
-  // 7. Server-owned workspace.waiting drives finished-worker permission prompts inside BuildDetailBlockers
-  //    (zero top-banner jump on BuildView) while surfacing them in StageAttentionBanner on Validate.
+  // 7. Finished workers' terminal requests remain with Activity and Needs you.
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const finishedCatalogBuilder = {
     role: "builder", handle: "builder-catalog", service_key: "catalog",
@@ -10919,9 +10899,8 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     onRefresh: () => {},
     onUpdateBuild: () => {},
   }));
-  assert.ok(buildStagePermissionHtml.includes("Builder · Catalog is waiting for permission in its terminal.") &&
-    buildStagePermissionHtml.includes("Open terminal"),
-    "WorkspaceBuildStage surfaces a finished worker's permission prompt inside BuildDetailBlockers");
+  assert.equal(buildStagePermissionHtml.includes("Open terminal"), false,
+    "WorkspaceBuildStage leaves a finished worker's terminal request with Activity and Needs you");
 
   // 8. arch_check.mjs rejects hiding global .workspace-run in @media and rejects raw .state === "needs_you", raw role.attention, and runtime `as` casts.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "highbay-arch-guard-"));

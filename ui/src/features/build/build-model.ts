@@ -116,8 +116,8 @@ export function workerBlockerSummary(blocker: BuildWorkerBlocker["blocker"]): st
   }
 }
 
-// describeWorkerBlocker returns a plain-English reason for one server-reported worker blocker.
-export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: ReadonlyMap<string, string>): string {
+// describeWorkerBlocker explains why a worker is stopped or unavailable.
+export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: ReadonlyMap<string, string>): string | undefined {
   const name = buildWorkerName(item.worker, serviceTitles);
   switch (item.blocker.kind) {
     case "ended_managed":
@@ -125,28 +125,7 @@ export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: 
     case "unavailable":
       return `${name} is unavailable.`;
     case "needs_attention":
-      return describeWorkerAttention(name, item.blocker.reason);
-  }
-}
-
-// describeWorkerAttention gives both assigned and finished workers the same terminal guidance.
-export function describeWorkerAttention(
-  name: string,
-  reason: Extract<BuildWorkerBlocker["blocker"], { kind: "needs_attention" }>["reason"],
-): string {
-  switch (reason) {
-    case "permission":
-      return `${name} is waiting for permission in its terminal.`;
-    case "auth":
-      return `${name} is waiting for sign-in in its terminal.`;
-    case "question":
-      return `${name} is waiting for your answer in its terminal.`;
-    case "silent":
-      return `${name} is not responding in its terminal.`;
-    case "error":
-      return `${name} stopped with an error in its terminal.`;
-    case "unknown":
-      return `${name} needs your input in its terminal.`;
+      return undefined;
   }
 }
 

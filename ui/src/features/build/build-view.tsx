@@ -10,7 +10,7 @@ import type {
   TeamRoleState,
 } from "../../types";
 import {
-  BuildDetailPane, BuildStatusMark, type BuildDetailRecovery, type BuildServiceDetailRow, type BuildWorkerAttentionNotice,
+  BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow,
 } from "./build-detail";
 import {
   buildVerifySummary, defaultSelectedBuildRow,
@@ -44,7 +44,11 @@ export interface SetAsideSelection {
 export type BuildServiceRow = BuildServiceDetailRow;
 
 // A recovery points to the action available for the observed failure.
-type BuildRecovery = BuildDetailRecovery;
+interface BuildRecovery {
+  reason: string;
+  action: string;
+  recover: () => void;
+}
 
 // BuildRebuild names the saved branch or commit the server will rebuild from.
 interface BuildRebuild {
@@ -67,9 +71,6 @@ export interface PausableBuild {
   pause: () => void;
 }
 
-// WorkerAttentionPrompt surfaces one managed or attached worker waiting on human input in its terminal.
-export type WorkerAttentionPrompt = BuildWorkerAttentionNotice;
-
 interface BuildViewProps {
   targetID?: string;
   heading: string;
@@ -83,7 +84,6 @@ interface BuildViewProps {
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
   autoVerifyFailure?: AutoVerifyFailure;
-  attentionPrompts?: readonly WorkerAttentionPrompt[];
   included: readonly BuildAgreementRow[];
   waiting: readonly BuildAgreementRow[];
   proposals: readonly { id: string; title: string; address: WorkspaceAddress; replacement: boolean }[];
@@ -94,7 +94,6 @@ interface BuildViewProps {
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
   singleServiceKey?: string;
   onFocusAgent?: (role: TeamRoleState) => void;
-  onOpenTerminal?: (role: TeamRoleState) => void;
   onVerifyNow?: () => void;
   verdict?: WorkspaceAddress;
   onAddWaiting?: () => void;
@@ -301,8 +300,8 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, testerRole, testerBlocker, verification, autoVerifyFailure,
-  attentionPrompts = [], included, waiting, proposals, onNavigate,
-  offline = false, serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent, onOpenTerminal,
+  included, waiting, proposals, onNavigate,
+  offline = false, serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, recovery, controls, busy,
 }: BuildViewProps) {
@@ -570,8 +569,7 @@ export function BuildView({
             testerBlocker={testerBlocker}
             verification={verification}
             autoVerifyFailure={autoVerifyFailure}
-            recovery={recovery}
-            attentionPrompts={attentionPrompts}
+            hasRecovery={recovery !== undefined}
             serviceTitles={serviceTitles}
             flowLabels={flowLabels}
             flowServices={flowServices}
@@ -580,9 +578,14 @@ export function BuildView({
             testFeedback={testFeedback}
             onNavigate={onNavigate}
             onFocusAgent={onFocusAgent}
-            onOpenTerminal={onOpenTerminal}
             onVerifyNow={onVerifyNow}
           />
+          {recovery === undefined ? null : (
+            <Alert variant="warning" role="alert">
+              <p>{recovery.reason}</p>
+              <Button variant="primary" disabled={busy} onClick={recovery.recover}>{recovery.action}</Button>
+            </Alert>
+          )}
         </section>
       </div>
     </WorkspaceStage>

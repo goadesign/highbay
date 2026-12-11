@@ -34,25 +34,6 @@
   margin-block-end: var(--s4);
 }
 
-.build-blocker-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2) var(--s3);
-  padding: 12px 14px;
-  border: 1px solid var(--warning);
-  border-radius: var(--r-lg);
-  background: var(--warning-soft);
-  color: var(--text);
-  font-size: 13.5px;
-}
-
-.build-blocker-banner p {
-  margin: 0;
-  flex: 1 1 240px;
-}
-
 .build-workspace {
   display: grid;
   grid-template-columns: minmax(248px, 296px) minmax(0, 1fr);

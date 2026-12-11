@@ -2867,8 +2867,8 @@ async function probeDraftPreservation(tab, stepFn) {
   return { nextState, beforeMetrics, afterMetrics, probe: { exercised: typed, ...after } };
 }
 
-// answerAnchors compares a question and its receipt in the same document slot.
-async function answerAnchors(tab, selector, viewports, themes) {
+// elementAnchors measures a stable content position before and after a live change.
+async function elementAnchors(tab, selector, viewports, themes) {
   const anchors = [];
   for (const viewport of viewports) {
     for (const theme of themes) {
@@ -2881,7 +2881,7 @@ async function answerAnchors(tab, selector, viewports, themes) {
           overflow: document.documentElement.scrollWidth - window.innerWidth } : null;
       })()`);
       if (point === null || point.overflow !== 0) {
-        throw new Error(`answer-receipt: missing or overflowing ${selector} at ${viewport.name}/${theme}`);
+        throw new Error(`Missing or overflowing ${selector} at ${viewport.name}/${theme}`);
       }
       anchors.push({ viewport: viewport.name, theme, ...point });
     }
@@ -2889,18 +2889,18 @@ async function answerAnchors(tab, selector, viewports, themes) {
   return anchors;
 }
 
-function sameAnswerAnchors(before, after, label = "question") {
+function sameAnchors(before, after, label) {
   after.forEach((point, index) => {
     const original = before[index];
     if (Math.abs(point.left - original.left) > 1 || Math.abs(point.top - original.top) > 1) {
-      throw new Error(`answer-receipt: ${label} moved at ${point.viewport}/${point.theme}: ${JSON.stringify([original,point])}`);
+      throw new Error(`${label} moved at ${point.viewport}/${point.theme}: ${JSON.stringify([original,point])}`);
     }
   });
 }
 
 // exerciseAnswerReceipt activates actual controls and reopens the saved receipt.
 async function exerciseAnswerReceipt(tab, viewports, themes) {
-  const before = await answerAnchors(tab, ".ui-question-card", viewports, themes);
+  const before = await elementAnchors(tab, ".ui-question-card", viewports, themes);
   const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
   await setViewportAndTheme(tab, phone, themes[0]);
   const sent = tab.decisionAnswerRequests;
@@ -2925,7 +2925,7 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   if (completed.timed_out || tab.decisionAnswerRequests !== sent + 2) {
     throw new Error("answer-receipt: the second pick did not join the saved receipt");
   }
-  sameAnswerAnchors(before, await answerAnchors(tab, ".answer-receipt", viewports, themes));
+  sameAnchors(before, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
   const url = await evaluate(tab, "location.href");
   await navigate(tab, url);
   const reopened = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(update)} &&
@@ -3119,6 +3119,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
   let answerBefore;
   let answerDetailsBefore;
+  let repairAttemptBefore;
+  const repairAttempt = "#build-stage-detail .build-attempt-card[data-tone='failed']";
   if (scenarioName === "answer-receipt") {
     const question = await until(tab, 'document.querySelector(".ui-question-pick") !== null');
     if (question.timed_out) throw new Error("answer-receipt: the saved proposal did not open");
@@ -3134,7 +3136,27 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
     if (scenarioName === "answer-receipt" && state.step_name === "answers-taken") {
       await changeTakenAnswer(tab);
-      answerDetailsBefore = await answerAnchors(tab, ".walk-foot", viewports, themes);
+      answerDetailsBefore = await elementAnchors(tab, ".walk-foot", viewports, themes);
+    }
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-awaiting-worker") {
+      await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
+      const blocked = await until(tab, `(() => {
+        const pane = document.querySelector("#build-stage-detail");
+        const activity = document.querySelector(".workspace-activity-panel");
+        return pane?.querySelector(".build-attempt-card[data-tone=failed]")?.innerText.includes("Attempt #1") &&
+          /Builder.*loans/.test(activity?.textContent ?? "") &&
+          Array.from(activity.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal");
+      })()`);
+      if (blocked.timed_out) throw new Error("Verify must show the failed attempt while Activity offers the blocked Loans Builder's terminal");
+      const stageTerminal = await evaluate(tab, `Array.from(document.querySelectorAll("#build-stage-detail button"))
+        .some(button => button.textContent.trim() === "Open terminal")`);
+      if (stageTerminal) throw new Error("Verify duplicated the terminal action from Activity and Needs you");
+      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      const needsYou = await until(tab, `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row button"))
+        .some(button => /Builder.*loans/.test(button.textContent))`);
+      if (needsYou.timed_out) throw new Error("Needs you must include the same blocked Loans Builder");
+      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      repairAttemptBefore = await elementAnchors(tab, repairAttempt, viewports, themes);
     }
     if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {
       const sentBefore = tab.sentMessageRequests;
@@ -3262,6 +3284,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
     }
 
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
+      const cleared = await until(tab, 'document.querySelector("#highbay-needs-you-toggle") === null');
+      if (cleared.timed_out) throw new Error("Verify must remove the blocked input prompt once the Builder resumes");
+      sameAnchors(repairAttemptBefore, await elementAnchors(tab, repairAttempt, viewports, themes), "The saved Verify failure");
+      await setViewportAndTheme(tab, primaryVP, primaryTheme);
+    }
+
     if ((scenarioName === "build-turn-pause" && state.step_name === "workers-report-progress") ||
         (scenarioName === "verify-repair-recovery" && state.step_name === "repair-in-progress")) {
       const activity = await until(tab, `document.querySelector('[aria-label="Team activity"]') !== null &&
@@ -3328,8 +3357,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`;
     const applied = await until(tab, showsApplied);
     if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
-    sameAnswerAnchors(answerBefore, await answerAnchors(tab, ".answer-receipt", viewports, themes));
-    sameAnswerAnchors(answerDetailsBefore, await answerAnchors(tab, ".walk-foot", viewports, themes), "Design details");
+    sameAnchors(answerBefore, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
+    sameAnchors(answerDetailsBefore, await elementAnchors(tab, ".walk-foot", viewports, themes), "Design details");
     if (await evaluate(tab, 'document.querySelector(".proposal-agreement-note")?.textContent.includes("when the Architect finishes")')) {
       throw new Error("answer-receipt: the applied receipt still says the Architect must finish");
     }
