@@ -97,7 +97,11 @@ done`
 	}
 	labels := map[string]string{"chorus.swarm": record.Team, "chorus.handle": role.Handle}
 	core := wakeCore{Client: client, labels: labels}
-	require.NoError(t, server.startRole(ctx, core, record, role, roleLaunch{choice: &genhighbay.RoleAgentChoice{}}))
+	server.team.dependencies.DialTerminals = func(context.Context) (TeamTerminals, error) {
+		return core, nil
+	}
+	t.Cleanup(func() { assert.NoError(t, server.Close()) })
+	require.NoError(t, server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide"}))
 	terminals, err := client.List(ctx, hc.ListRequest{Labels: labels})
 	require.NoError(t, err)
 	require.Len(t, terminals, 1)
