@@ -490,9 +490,13 @@ jobs:
 
   protobuf:
     name: Full / protobuf (${{ matrix.os }})
+    needs: compiler-inputs
+    # The check still runs when the archive producer fails or is skipped.
     if: >-
-      github.event_name == 'push' || github.event_name == 'schedule' ||
-      (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","protobuf","native"]'), inputs.suite))
+      ${{ !cancelled() && (
+        github.event_name == 'push' || github.event_name == 'schedule' ||
+        (github.event_name == 'workflow_dispatch' && contains(fromJSON('["all","protobuf","native"]'), inputs.suite))
+      ) }}
     strategy:
       fail-fast: false
       matrix:
@@ -503,10 +507,11 @@ jobs:
       runner: ${{ matrix.os }}
       packages: ./internal/designeval ./verify/suite
       tests: '^Test(GenerateFinalizesGRPC|NativeInfrastructureOutlivesStartup)$'
-      # A cold macOS dispatch compiles the generated evaluator and services
-      # from scratch inside the test on a three-core runner.
-      test-timeout: ${{ inputs.cold && matrix.os == 'macos-latest' && '15m' || '5m' }}
-      job-timeout: ${{ inputs.cold && matrix.os == 'macos-latest' && 20 || 10 }}
+      test-timeout: 5m
+      # Without compiled packages, the test builds the generated evaluator
+      # and services from scratch on a three-core macOS runner.
+      cold-macos-test-timeout: 15m
+      job-timeout: ${{ matrix.os == 'macos-latest' && 20 || 10 }}
       temporal: true
       redis: true
       protobuf-tools: true
