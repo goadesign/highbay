@@ -42,6 +42,9 @@ const (
 	// teamRetryDelay is the pause before herdr-core or Chorus is tried again
 	// after a failure. The loops retry for as long as the server runs.
 	teamRetryDelay = 2 * time.Second
+	// guideTerminalCheckTimeout bounds the time one terminal lookup can hold
+	// the team lock and pause delivery of other terminal events.
+	guideTerminalCheckTimeout = 2 * time.Second
 	// teamAssignmentInterval is how often assignments are read when nothing
 	// else prompts a read.
 	teamAssignmentInterval = 30 * time.Second
@@ -188,16 +191,17 @@ func (s *Server) subscribeTerminals(ctx context.Context, project string, changed
 	}
 	return client.SubscribeEvents(ctx, map[string]string{labelProject: project}, func(update hc.StreamUpdate) {
 		s.team.observed.applyTerminals(update, project)
-		s.reconcileObservedGuideTerminal(ctx, update, project)
+		s.reconcileObservedGuideTerminal(ctx, client, update, project)
 		signalChange(changed)
 	})
 }
 
-// reconcileObservedGuideTerminal clears a persisted managed guide terminal when
-// herdr-core reports that terminal finished, removed, lost, relabeled away from
-// managed guide, or absent/non-live on a fresh snapshot while no team operation
-// is mid-flight.
-func (s *Server) reconcileObservedGuideTerminal(ctx context.Context, update hc.StreamUpdate, project string) {
+// reconcileObservedGuideTerminal clears the saved address when herdr-core
+// confirms that exact terminal has ended or no longer belongs to the Architect.
+// A snapshot can predate a completed restart, so it only triggers a lookup.
+func (s *Server) reconcileObservedGuideTerminal(
+	ctx context.Context, client TeamTerminals, update hc.StreamUpdate, project string,
+) {
 	switch update := update.(type) {
 	case hc.Event:
 		switch change := update.Change.(type) {
@@ -206,28 +210,43 @@ func (s *Server) reconcileObservedGuideTerminal(ctx context.Context, update hc.S
 				teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
 			}
 		case hc.LabelsChanged:
-			if change.Labels[labelProject] != project || change.Labels[labelRole] != "guide" || change.Labels[labelManaged] != "true" {
+			if !managedGuideLabels(change.Labels, project) {
 				if err := s.clearManagedGuideTerminal(update.Terminal); err != nil {
 					teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
 				}
 			}
 		}
 	case hc.Snapshot, hc.Missed:
-		persisted := s.persistedManagedGuideTerminal()
-		if persisted == "" || s.team.observed.hasLiveManagedGuideTerminal(persisted, project) {
-			return
-		}
 		if !s.team.TryLock() {
 			return
 		}
 		defer s.team.Unlock()
-		persisted = s.persistedManagedGuideTerminal()
-		if persisted != "" && !s.team.observed.hasLiveManagedGuideTerminal(persisted, project) {
-			if err := s.clearManagedGuideTerminal(persisted); err != nil {
-				teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
-			}
+		persisted := s.persistedManagedGuideTerminal()
+		if s.team.closed || persisted == "" || s.team.observed.hasLiveManagedGuideTerminal(persisted, project) {
+			return
+		}
+
+		// Hold the restart lock while confirming the saved address so a new
+		// launch cannot publish a replacement between the lookup and clear.
+		checkCtx, cancel := context.WithTimeout(ctx, guideTerminalCheckTimeout)
+		defer cancel()
+		terminal, err := client.Get(checkCtx, persisted)
+		if err != nil && !errors.Is(err, hc.ErrNotFound) {
+			teamOutage(ctx, "highbay.team.check_guide_terminal", "hc", err)
+			return
+		}
+		if err == nil && terminal.State == hc.StateLive && managedGuideLabels(terminal.Labels, project) {
+			return
+		}
+		if err := s.clearManagedGuideTerminal(persisted); err != nil {
+			teamOutage(ctx, "highbay.team.clear_guide_terminal", "project_state", err)
 		}
 	}
+}
+
+// managedGuideLabels identifies a Highbay-managed Architect terminal for project.
+func managedGuideLabels(labels map[string]string, project string) bool {
+	return labels[labelProject] == project && labels[labelRole] == "guide" && labels[labelManaged] == "true"
 }
 
 // followChorus reads the project's swarm from Chorus, waiting for each

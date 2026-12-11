@@ -659,12 +659,12 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	// Finished, LabelsChanged (removing managed label), and Snapshot (absent).
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
 	assert.Equal(t, "t4", server.state.Record.Agents[handle].Terminal)
-	server.reconcileObservedGuideTerminal(t.Context(), hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
+	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, hc.Event{Terminal: "t4", Change: hc.Finished{}}, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
 	assert.Equal(t, "t5", server.state.Record.Agents[handle].Terminal)
-	server.reconcileObservedGuideTerminal(t.Context(), hc.Event{
+	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, hc.Event{
 		Terminal: "t5",
 		Change:   hc.LabelsChanged{Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}},
 	}, record.ID)
@@ -672,8 +672,19 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 
 	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
 	assert.Equal(t, "t6", server.state.Record.Agents[handle].Terminal)
-	server.team.observed.applyTerminals(hc.Snapshot{Terminals: nil}, record.ID)
-	server.reconcileObservedGuideTerminal(t.Context(), hc.Snapshot{Terminals: nil}, record.ID)
+	snapshot := hc.Snapshot{}
+	server.team.observed.applyTerminals(snapshot, record.ID)
+	fakes.core.mu.Lock()
+	fakes.core.callErr = hc.ErrClosed
+	fakes.core.mu.Unlock()
+	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, snapshot, record.ID)
+	assert.Equal(t, "t6", server.state.Record.Agents[handle].Terminal, "an unavailable lookup preserves the address")
+
+	fakes.core.mu.Lock()
+	fakes.core.callErr = nil
+	delete(fakes.core.terminals, "t6")
+	fakes.core.mu.Unlock()
+	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, snapshot, record.ID)
 	assert.Empty(t, server.state.Record.Agents[handle].Terminal)
 
 	// ClearManagedGuideTerminal reloads project.json before writing so CLI stop

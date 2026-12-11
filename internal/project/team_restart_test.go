@@ -5,6 +5,8 @@
 package project
 
 import (
+	"context"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -16,6 +18,61 @@ import (
 	genproject "github.com/goadesign/highbay/gen/project"
 	"github.com/goadesign/highbay/internal/hc"
 )
+
+// restartSnapshotCore records the terminal inventory between removing the old
+// terminal and starting its replacement.
+type restartSnapshotCore struct {
+	TeamTerminals
+	capture bool
+	update  hc.Missed
+}
+
+// Run records the restart gap before delegating the launch.
+func (c *restartSnapshotCore) Run(ctx context.Context, request hc.RunRequest) (hc.Terminal, error) {
+	if c.capture {
+		terminals, err := c.List(ctx, hc.ListRequest{All: true})
+		if err != nil {
+			return hc.Terminal{}, err
+		}
+		c.update = hc.Missed{Seq: 1, Terminals: terminals}
+	}
+	return c.TeamTerminals.Run(ctx, request)
+}
+
+// TestRestartedGuideSurvivesDelayedSnapshot delivers the snapshot from the
+// restart gap after the replacement is live and its address is saved.
+func TestRestartedGuideSurvivesDelayedSnapshot(t *testing.T) {
+	server, fakes := teamServer(t)
+	fixtureAssignments(server, false)
+	core := &restartSnapshotCore{TeamTerminals: fakes.core}
+	server.team.dependencies.DialTerminals = func(context.Context) (TeamTerminals, error) {
+		return core, nil
+	}
+	user := userContext(server.state)
+	_, err := server.StartAgents(user, map[string]*genhighbay.RoleAgentChoice{
+		"guide": {Client: "codex", Program: "/bin/codex"},
+	})
+	require.NoError(t, err)
+	require.Equal(t, "t1", server.persistedManagedGuideTerminal())
+
+	core.capture = true
+	require.NoError(t, server.RestartRole(user, "guide", nil))
+	require.Equal(t, "t2", server.persistedManagedGuideTerminal())
+	require.Equal(t, uint64(1), core.update.Seq)
+	require.Empty(t, core.update.Terminals)
+
+	projectID := server.state.Record.ID
+	server.team.observed.applyTerminals(core.update, projectID)
+	server.reconcileObservedGuideTerminal(t.Context(), core, core.update, projectID)
+	live, found := fakes.core.record("t2")
+	require.True(t, found)
+	require.Equal(t, hc.StateLive, live.State)
+	reopened, err := Discover(filepath.Dir(server.state.Dir), server.state.Record.Directory)
+	require.NoError(t, err)
+	guide := server.guide(reopened.Record, registeredTeamRoles(reopened.Record.Agents))
+	assert.Equal(t, "t2", reopened.Record.Agents[guide.Handle].Terminal,
+		"the live replacement keeps its saved registration")
+}
 
 // guidePresentInChorus makes Chorus show the project's guide as last active
 // at seen, without a watch.
