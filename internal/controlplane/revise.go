@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/designeval"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
@@ -420,7 +421,17 @@ func (c *ControlPlane) saveRevision(
 	} else if len(current.revisionOrder) > 0 {
 		revOrder = recordRevisionOrder(current.revisionOrder, next.card.RequestRevision)
 	}
-	applyRevisionStudioTransitions(priorRev, &next, p.StoryRefreshOpID != nil, appliedAnswers)
+	refreshed := p.StoryRefreshOpID != nil
+	var optionDiagnostics []designeval.OptionDiagnostic
+	if refreshed && next.systemEval != nil {
+		optionDiagnostics, err = current.checkAppliedOptionBaselines(next)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "check applied Design options")
+			return storedChangeCard{}, err
+		}
+	}
+	applyRevisionStudioTransitions(priorRev, &next, refreshed, appliedAnswers, optionDiagnostics)
 	carried := carriedAnswers(revisedFrom, current.answers, next.card)
 	saved := storedChangeCard{
 		card:                 next.card,

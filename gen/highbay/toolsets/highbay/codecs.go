@@ -15412,7 +15412,7 @@ var getStoryRefreshResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
+		Description: "Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
 	},
 }
 var getStudioSnapshotPayloadFields = []tools.FieldMetadata{
@@ -25462,7 +25462,7 @@ var refreshStoryResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("message")},
 		JSONType:    "string",
-		Description: "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
+		Description: "Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
 	},
 }
 var reportDesignUpdateAttentionPayloadFields = []tools.FieldMetadata{
@@ -51330,7 +51330,7 @@ func validateRefreshStoryResultJSONValue(path string, value any, description str
 		case "message":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
+				typed[key], "Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.",
 			); err != nil {
 				return err
 			}

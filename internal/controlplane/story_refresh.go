@@ -194,18 +194,13 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		slices.Equal(current.revisions, revisions) &&
 		(current.state == storyRefreshStateRunning || current.state == storyRefreshStateSucceeded) {
 		state := current.state
-		done := current.done
-		var res *genhighbay.StoryRefresh
-		if state != storyRefreshStateRunning || done == nil {
-			res = storyRefreshResultFromOp(current, wsDir)
-		}
 		c.storyRefreshMu.Unlock()
 		c.mu.RUnlock()
 		c.workspaceMu.RUnlock()
-		if state == storyRefreshStateRunning && done != nil {
-			return c.waitStoryRefresh(ctx, current, wsDir), nil
+		if state == storyRefreshStateRunning {
+			return c.waitStoryRefresh(ctx, key, current)
 		}
-		return res, nil
+		return c.readStoryRefreshResult(key, current)
 	}
 
 	opID, err := newStoryRefreshOpID()
@@ -246,14 +241,14 @@ func (c *ControlPlane) RefreshStory(ctx context.Context) (*genhighbay.StoryRefre
 		prevCancel()
 	}
 	go c.runStoryRefresh(evalCtx, cancel, defaultStoryRefreshTimeout, key, op, files)
-	return c.waitStoryRefresh(ctx, op, wsDir), nil
+	return c.waitStoryRefresh(ctx, key, op)
 }
 
 // waitStoryRefresh waits briefly for op to settle so fast evaluations finish in
 // one tool call, returning op's latest observed state without canceling eval.
 func (c *ControlPlane) waitStoryRefresh(
-	ctx context.Context, op *storyRefreshOp, wsDir string,
-) *genhighbay.StoryRefresh {
+	ctx context.Context, key storyRefreshKey, op *storyRefreshOp,
+) (*genhighbay.StoryRefresh, error) {
 	wait := c.storyRefreshWait
 	if wait == 0 {
 		wait = defaultStoryRefreshWait
@@ -268,10 +263,7 @@ func (c *ControlPlane) waitStoryRefresh(
 		case <-c.serverCtx.Done():
 		}
 	}
-	c.storyRefreshMu.Lock()
-	res := storyRefreshResultFromOp(op, wsDir)
-	c.storyRefreshMu.Unlock()
-	return res
+	return c.readStoryRefreshResult(key, op)
 }
 
 // GetStoryRefresh returns the owner's current in-memory Story refresh
@@ -288,11 +280,7 @@ func (c *ControlPlane) GetStoryRefresh(ctx context.Context) (*genhighbay.StoryRe
 		workspaceDev: wsDev,
 		workspaceIno: wsIno,
 	}
-	c.storyRefreshMu.Lock()
-	op := c.storyRefreshes[key]
-	res := storyRefreshResultFromOp(op, wsDir)
-	c.storyRefreshMu.Unlock()
-	return res, nil
+	return c.readStoryRefreshResult(key, nil)
 }
 
 // storyEvaluation returns what the change list's version covers of owner's
@@ -724,6 +712,93 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 		res.Message += fmt.Sprintf(" Highbay made this draft again from the project folder when the user dropped change %s; edits made before then are gone.", op.madeFrom.Start.Dropped.ChangeID)
 	}
 	return res
+}
+
+// readStoryRefreshResult reads the chosen operation, or the current operation
+// when op is nil. The advice uses current answers on the exact saved revisions
+// the operation evaluated alongside the draft. Answering a Decision can change
+// the advice even if the draft files and Story evaluation stay the same.
+func (c *ControlPlane) readStoryRefreshResult(
+	key storyRefreshKey, op *storyRefreshOp,
+) (*genhighbay.StoryRefresh, error) {
+	c.storyRefreshMu.Lock()
+	if op == nil {
+		op = c.storyRefreshes[key]
+	}
+	result := storyRefreshResultFromOp(op, key.workspaceDir)
+	var revisions []draftDesignRevision
+	var decisions []*genhighbay.StudioDecision
+	if op != nil && op.state == storyRefreshStateSucceeded && op.systemEval != nil {
+		revisions, decisions = op.revisions, op.systemEval.Decisions
+	}
+	c.storyRefreshMu.Unlock()
+	if len(revisions) == 0 || len(decisions) == 0 {
+		return result, nil
+	}
+
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	var advice []string
+	for _, revision := range revisions {
+		if !revision.InDraft {
+			continue
+		}
+		record, found, err := c.cards.load(revision.Ref.ChangeID)
+		if err != nil {
+			return nil, err
+		}
+		if !found || record.owner != key.owner {
+			continue
+		}
+		base := record.latest()
+		if base.card.RequestRevision != revision.Ref.RequestRevision {
+			continue
+		}
+		for _, changed := range changedConfirmedCommitments(base, decisions) {
+			if !slices.Contains(advice, changed) {
+				advice = append(advice, changed)
+			}
+		}
+	}
+	if len(advice) > 0 {
+		result.Message += "\n" + strings.Join(advice, "\n")
+	}
+	return result, nil
+}
+
+// changedConfirmedCommitments compares the same option before and after a
+// draft edit. A relabeling keeps authorization if the exact words still exist.
+func changedConfirmedCommitments(base storedRevision, decisions []*genhighbay.StudioDecision) []string {
+	var advice []string
+	for _, answer := range base.decisionAnswers {
+		if answer.Status != decisionStatusConfirmed || answer.Commitment == nil {
+			continue
+		}
+		original := *answer.Commitment
+		draft := findDecision(decisions, answer.DecisionKey)
+		if draft == nil || optionWithCommitment(draft, original) != nil {
+			continue
+		}
+		before := findDecision(base.systemEval.Decisions, answer.DecisionKey)
+		if before == nil {
+			continue
+		}
+		previous := optionWithCommitment(before, original)
+		if previous == nil {
+			continue
+		}
+		proposed := findDecisionOption(draft.Options, previous.Label)
+		if proposed == nil || proposed.Draft || proposed.Commitment == nil {
+			continue
+		}
+		advice = append(advice, fmt.Sprintf(
+			"Decision %s's confirmed commitment changed from %q to %q. "+
+				"If the meaning is the same, restore %q so the person isn't asked again. "+
+				"If the meaning changed, keep %q and the person will be asked to confirm it.",
+			answer.DecisionKey, original, *proposed.Commitment, original, *proposed.Commitment,
+		))
+	}
+	return advice
 }
 
 // storyRefreshDiagnostic formats a caller-safe diagnostic from err with private

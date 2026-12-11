@@ -878,9 +878,11 @@ type (
 		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string `json:"diagnostic,omitempty"`
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, begins by
-		// naming the dropped change and saying that edits made before then are gone.
+		// Summary of the current Story refresh state and next action. A successful
+		// refresh lists confirmed commitments whose wording this draft changed while
+		// keeping the option label. After a dropped build remakes the draft and until
+		// a revision is saved from it, begins by naming the dropped change and saying
+		// that edits made before then are gone.
 		Message *string `json:"message"`
 	}
 	// GetStudioSnapshotPayloadTransport is the internal JSON transport type for GetStudioSnapshotPayload.
@@ -1586,9 +1588,11 @@ type (
 		Diagnostics []*StudioDesignDiagnosticTransport `json:"diagnostics"`
 		// Safe failure or timeout diagnostic when state is failed; omitted otherwise.
 		Diagnostic *string `json:"diagnostic,omitempty"`
-		// Summary of the current Story refresh state and next action. After a dropped
-		// build remakes the draft and until a revision is saved from it, begins by
-		// naming the dropped change and saying that edits made before then are gone.
+		// Summary of the current Story refresh state and next action. A successful
+		// refresh lists confirmed commitments whose wording this draft changed while
+		// keeping the option label. After a dropped build remakes the draft and until
+		// a revision is saved from it, begins by naming the dropped change and saying
+		// that edits made before then are gone.
 		Message *string `json:"message"`
 	}
 	// ReportDesignUpdateAttentionPayloadTransport is the internal JSON transport type for ReportDesignUpdateAttentionPayload.

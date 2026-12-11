@@ -25,6 +25,124 @@ const (
 	studioOwner = "responder@example.com"
 )
 
+// TestStoryRefreshAdvisesOnChangedConfirmedCommitment lets the Architect restore
+// exact words before saving, while a change in meaning still reopens the decision.
+func TestStoryRefreshAdvisesOnChangedConfirmedCommitment(t *testing.T) {
+	t.Parallel()
+	const (
+		decisionKey = "rollback_gate"
+		selected    = "Record confirmed rollbacks in audit_sink"
+		original    = "Show each rollback only for the member signed in."
+		reworded    = "Show each rollback only for a member signed in."
+		widened     = "Show each rollback to every signed-in member."
+	)
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(studioOwner, CallerGuide)
+	user := asCaller(studioOwner, CallerUser)
+	first := baseStudioSystemEval()
+	findDecisionOption(findDecision(first.Decisions, decisionKey).Options, selected).Commitment = new(original)
+	op := seedStudioRefreshOp(t, cp, studioOwner, "11111111111111111111111111111111", "pending-audit", first)
+	card, err := proposeWithBriefFixture(t, cp, guide, "Keep an audit for each rollback", &genhighbay.ProposeChangePayload{
+		ChangeID:         "chg-rollback-audit",
+		StoryRefreshOpID: &op,
+		Analysis:         studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	answer := func(card *genhighbay.ChangeCard) {
+		t.Helper()
+		_, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			Answers: []*genhighbay.DecisionSubmission{{
+				DecisionKey: decisionKey, Answer: genhighbay.NewDecisionChoiceSelectedOption(selected),
+			}},
+		})
+		require.NoError(t, err)
+	}
+	answer(card)
+	assignment, err := cp.TakeDesignUpdate(guide, &genhighbay.TakeDesignUpdatePayload{ChangeID: card.ChangeID})
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+
+	authored, _, _, module := studioTwoServiceDesign(t)
+	authored["go.mod"], authored["go.sum"] = module, studioBuildSeed.goSum
+	seedDraft := func(id, commitment string) string {
+		t.Helper()
+		evaluation := baseStudioSystemEval()
+		evaluation.Structural.Containers["audit_sink"] = designeval.ContainerSnap{Kind: "service", Fingerprint: "fp-audit-sink"}
+		evaluation.Structural.Calls[designeval.CallSnapKey("commander", "audit_sink", "record_rollback")] =
+			designeval.CallSnap{GRPC: "fp-record-rollback"}
+		option := findDecisionOption(findDecision(evaluation.Decisions, decisionKey).Options, selected)
+		option.Commitment = new(commitment)
+		option.NoStructuralChange = true
+		option.Deltas = []*genhighbay.StudioProposedDelta{}
+		files := maps.Clone(authored)
+		files["docs/design/audit.md"] = "# Rollback audit\n\n" + commitment + "\n"
+		op := seedStudioAuthoredRefreshOp(t, cp, studioOwner, id, commitment, evaluation, files)
+		// The seeded evaluation uses the same saved source order as a real refresh.
+		provenance, exists, err := cp.cards.loadMadeFrom()
+		require.NoError(t, err)
+		require.True(t, exists)
+		cp.mu.RLock()
+		revisions, err := cp.draftRevisionOrder(t.Context(), studioOwner, provenance)
+		cp.mu.RUnlock()
+		require.NoError(t, err)
+		wsDir, wsDev, wsIno := cp.currentWorkspaceTarget()
+		key := storyRefreshKey{owner: studioOwner, workspaceDir: wsDir, workspaceDev: wsDev, workspaceIno: wsIno}
+		cp.storyRefreshMu.Lock()
+		cp.storyRefreshes[key].revisions = revisions
+		cp.storyRefreshMu.Unlock()
+		return op
+	}
+	revise := func(card *genhighbay.ChangeCard, op, note string, update *string) *genhighbay.ChangeCard {
+		t.Helper()
+		result, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+			RevisionNote: note, StoryRefreshOpID: &op, DesignUpdateID: update,
+			Analysis: studioCP1RevisionAnalysis(card.Examples),
+		})
+		require.NoError(t, err)
+		return result
+	}
+	implemented := revise(card, seedDraft("22222222222222222222222222222222", original), "Store the rollback audit", &work.UpdateID)
+	before := readDecisionSnapshot(t, cp, user, implemented.ChangeID, implemented.RequestRevision)
+	confirmed := findAnswerByKey(before.DecisionAnswers, decisionKey)
+	require.NotNil(t, confirmed)
+	require.Equal(t, decisionStatusConfirmed, confirmed.Status)
+	require.Equal(t, &implemented.RequestRevision, confirmed.VerifiedAtRevision)
+
+	seedDraft("33333333333333333333333333333333", reworded)
+	refresh, err := cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	assert.Equal(t, storyRefreshStateSucceeded, refresh.State)
+	assert.Equal(t, new(designeval.OutcomeSucceeded), refresh.EvalOutcome)
+	assert.Empty(t, refresh.Diagnostics)
+	assert.Contains(t, refresh.Message,
+		`Decision rollback_gate's confirmed commitment changed from "`+original+`" to "`+reworded+`".`)
+	assert.Contains(t, refresh.Message, `restore "`+original+`" so the person isn't asked again`)
+
+	restoredOp := seedDraft("44444444444444444444444444444444", original)
+	refresh, err = cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	assert.NotContains(t, refresh.Message, "confirmed commitment changed")
+	restored := revise(implemented, restoredOp, "Clarify the audit presentation", nil)
+	kept := readDecisionSnapshot(t, cp, user, restored.ChangeID, restored.RequestRevision)
+	assert.Equal(t, confirmed, findAnswerByKey(kept.DecisionAnswers, decisionKey))
+
+	widenedOp := seedDraft("55555555555555555555555555555555", widened)
+	refresh, err = cp.GetStoryRefresh(guide)
+	require.NoError(t, err)
+	assert.Contains(t, refresh.Message, `keep "`+widened+`" and the person will be asked to confirm it`)
+	changed := revise(restored, widenedOp, "Widen access to the audit", nil)
+	reopened := readDecisionSnapshot(t, cp, user, changed.ChangeID, changed.RequestRevision)
+	assert.Empty(t, reopened.Diagnostics)
+	assert.Equal(t, decisionStatusOptionsUpdated, findAnswerByKey(reopened.DecisionAnswers, decisionKey).Status)
+	answer(changed)
+	accepted := readDecisionSnapshot(t, cp, user, changed.ChangeID, changed.RequestRevision)
+	assert.Equal(t, new(widened), findAnswerByKey(accepted.DecisionAnswers, decisionKey).Commitment)
+	assert.Equal(t, decisionStatusConfirmed, findAnswerByKey(accepted.DecisionAnswers, decisionKey).Status)
+}
+
 // TestStudioDecisionStateMachineAndStaleRefreshBanner verifies NoStructuralChange
 // immediate confirmation, DraftOption blocking, multi-revision Option delta
 // verification (rejecting partial edits and NoStructuralChange rewrite bypasses

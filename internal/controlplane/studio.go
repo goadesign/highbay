@@ -474,6 +474,7 @@ func applyRevisionStudioTransitions(
 	next *storedRevision,
 	refreshed bool,
 	appliedAnswers map[string]bool,
+	optionDiagnostics []designeval.OptionDiagnostic,
 ) {
 	next.verifiedTransitions = slices.Clone(prior.verifiedTransitions)
 	pendingChecks := maps.Clone(prior.pendingOptionChecks)
@@ -543,7 +544,7 @@ func applyRevisionStudioTransitions(
 			ans.DecisionKey, check.Expectation, check.Before, next.systemEval.Structural,
 		)
 		if len(diags) > 0 {
-			appendOptionMismatchDiagnostics(next.systemEval, diags)
+			optionDiagnostics = append(optionDiagnostics, diags...)
 			ans.Status = decisionStatusPendingArchitect
 			ans.VerifiedAtRevision = nil
 			ans.SupersededBy = nil
@@ -586,6 +587,7 @@ func applyRevisionStudioTransitions(
 	} else {
 		next.pendingOptionChecks = nil
 	}
+	next.systemEval = withOptionMismatchDiagnostics(next.systemEval, optionDiagnostics)
 
 	basisChanged := prior.card != nil && next.card != nil &&
 		!slices.Equal(changeRevisions(prior.card.BasedOn), changeRevisions(next.card.BasedOn))
@@ -775,14 +777,18 @@ func optionExpectationFromItem(flowKey string, opt *genhighbay.StudioDecisionOpt
 	}
 }
 
-// appendOptionMismatchDiagnostics appends option_mismatch diagnostics onto sysEval.
-func appendOptionMismatchDiagnostics(
+// withOptionMismatchDiagnostics adds revision-specific findings without
+// modifying the source evaluation reused by other Story refresh callers.
+func withOptionMismatchDiagnostics(
 	sysEval *designeval.SystemEvaluation,
 	diags []designeval.OptionDiagnostic,
-) {
-	if sysEval == nil || len(diags) == 0 {
-		return
+) *designeval.SystemEvaluation {
+	if len(diags) == 0 {
+		return sysEval
 	}
+	evaluation := *sysEval
+	evaluation.Diagnostics = make([]*genhighbay.StudioDesignDiagnostic, len(sysEval.Diagnostics), len(sysEval.Diagnostics)+len(diags))
+	copy(evaluation.Diagnostics, sysEval.Diagnostics)
 	for _, d := range diags {
 		target := d.TargetKey
 		item := &genhighbay.StudioDesignDiagnostic{
@@ -792,11 +798,12 @@ func appendOptionMismatchDiagnostics(
 		if target != "" {
 			item.TargetKey = &target
 		}
-		sysEval.Diagnostics = append(sysEval.Diagnostics, item)
+		evaluation.Diagnostics = append(evaluation.Diagnostics, item)
 	}
-	if sysEval.Outcome == designeval.OutcomeSucceeded {
-		sysEval.Outcome = designeval.OutcomeSucceededWithDiagnostics
+	if evaluation.Outcome == designeval.OutcomeSucceeded {
+		evaluation.Outcome = designeval.OutcomeSucceededWithDiagnostics
 	}
+	return &evaluation
 }
 
 // findDecision returns the StudioDecision with key, or nil when absent.

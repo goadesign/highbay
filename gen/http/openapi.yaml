@@ -48621,7 +48621,7 @@ definitions:
                     - failed
             message:
                 type: string
-                description: Summary of the current Story refresh state and next action. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.
+                description: Summary of the current Story refresh state and next action. A successful refresh lists confirmed commitments whose wording this draft changed while keeping the option label. After a dropped build remakes the draft and until a revision is saved from it, begins by naming the dropped change and saying that edits made before then are gone.
                 example: Et suscipit soluta repellat.
             op_id:
                 type: string
