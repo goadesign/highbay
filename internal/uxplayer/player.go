@@ -63,7 +63,9 @@ type (
 		failedRun string
 		// endedArchitect identifies the original terminal used in the reopen scenario.
 		endedArchitect string
-		summary        string
+		// answerDraftRefresh names the evaluated draft before its ordinary revision is published.
+		answerDraftRefresh *string
+		summary            string
 	}
 )
 

@@ -152,8 +152,11 @@ export function WorkspaceBuildStage({
       flowLabels.set(flow.key, flow.title);
     }
   }
+  const {
+    currentDetails, testerStatus, testerRole,
+  } = buildStageWorkers(targetProgress, buildDetails, team.roles);
   const loadingSlices = setup.progress.state === "ready" &&
-    buildDetails === null &&
+    currentDetails === null &&
     buildError === undefined &&
     subjectError === null &&
     (openBuild.total_slices ?? 0) > 0;
@@ -180,9 +183,6 @@ export function WorkspaceBuildStage({
       blocker,
     };
   });
-  const {
-    currentDetails, testerStatus, testerRole,
-  } = buildStageWorkers(targetProgress, buildDetails, team.roles);
   const testerBlocker = testerStatus?.ready ? undefined : workerBlockerForTester(worker_blockers);
 
   const agreedFlowKeys = new Set(evaluation?.proposal_flow_keys);

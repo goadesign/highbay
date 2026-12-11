@@ -277,7 +277,7 @@ export function bootstrapViewsPage() {
           editingProposal: () => editingProposal(current),
           observeUpdates: (changeID, items) => documentDrafts.observe(changeID, items),
         });
-        if (read.kind === "aborted") return false;
+        if (read.kind === "aborted" || read.kind === "outdated") return false;
         if (read.kind === "network") {
           reconnecting = true;
           readError = read.message;

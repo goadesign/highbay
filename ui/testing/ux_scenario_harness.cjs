@@ -2981,6 +2981,38 @@ async function checkMobileBuildHeader(tab, themes) {
   await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
 }
 
+// holdProposalOverviews delays two real workspace responses after the browser
+// reads the running evaluation. The next proposal publication can then happen
+// between the first workspace read and the Change Card read that follows it.
+async function holdProposalOverviews(tab, changeID) {
+  await evaluate(tab, `(() => {
+    const fetchPage = window.fetch;
+    const revisions = [];
+    const release = [];
+    let observedEvaluation = false;
+    window.__proposalOverviewHold = {
+      revisions,
+      arm: () => { observedEvaluation = true; },
+      release: index => release[index](),
+      finish: () => {
+        window.fetch = fetchPage;
+        release.forEach(resume => resume());
+      },
+    };
+    window.fetch = async (...args) => {
+      const response = await fetchPage(...args);
+      if (!response.ok) return response;
+      const path = new URL(response.url).pathname;
+      if (path === "/workspace/overview" && observedEvaluation && revisions.length < 2) {
+        const overview = await response.clone().json();
+        revisions.push(overview.designing.find(item => item.change_id === ${JSON.stringify(changeID)})?.request_revision);
+        await new Promise(resolve => release.push(resolve));
+      }
+      return response;
+    };
+  })()`);
+}
+
 // exerciseAnswerReceipt activates actual controls and reopens the saved receipt.
 async function exerciseAnswerReceipt(tab, viewports, themes) {
   const before = await elementAnchors(tab, ".ui-question-card", viewports, themes);
@@ -3321,21 +3353,45 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
     // 3. Advance the real server milestone and synchronize via Highbay's real wait_for_changes digest barrier.
     if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+      await holdProposalOverviews(tab, state.change_id);
       const [stepped, evaluating] = await Promise.all([
-        advanceStep(origin, "answer-receipt/architect-revised-proposal"),
+        advanceStep(origin, "answer-receipt/architect-evaluated-draft"),
         until(tab, `(() => {
           const panel = document.querySelector(".workspace-activity-panel");
           if (!panel?.innerText.includes("Evaluating the draft")) {
             panel?.querySelector(".activity-panel-header > button[aria-expanded=false]")?.click();
             return false;
           }
-          return document.querySelector(".proposal-agreement-reason")?.innerText.includes("View design checks") &&
+          const evaluating = document.querySelector(".proposal-agreement-reason")?.innerText.includes("View design checks") &&
             document.querySelector(".proposal-agreement button:disabled") !== null &&
             document.querySelector(".answer-receipt") === null;
+          if (evaluating) window.__proposalOverviewHold.arm();
+          return evaluating;
         })()`, 15000),
       ]);
       if (evaluating.timed_out) throw new Error("answer-receipt: an ordinary Architect revision must show evaluation in Activity and checks beside disabled Agree");
-      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
+      const held = await until(tab, "window.__proposalOverviewHold.revisions.length === 1");
+      if (held.timed_out) throw new Error("answer-receipt: the previous workspace response did not arrive before publication");
+      state = stepped;
+    } else if (scenarioName === "answer-receipt" && state.step_name === "architect-evaluated-draft") {
+      const question = ".ui-question-card";
+      const before = await elementAnchors(tab, question, [primaryVP], [primaryTheme]);
+      const published = await advanceStep(origin, "answer-receipt/architect-revised-proposal");
+      try {
+        await evaluate(tab, "window.__proposalOverviewHold.release(0)");
+        const fresh = await until(tab, "window.__proposalOverviewHold.revisions.length === 2");
+        if (fresh.timed_out) throw new Error("answer-receipt: the updated workspace response did not arrive after publication");
+        const revisions = await evaluate(tab, "window.__proposalOverviewHold.revisions");
+        if (revisions.some(revision => !revision) || revisions[0] === revisions[1]) {
+          throw new Error("answer-receipt: expected workspace responses on both sides of proposal publication");
+        }
+        const stillReading = await evaluate(tab, 'document.querySelector(".ui-question-pick") !== null');
+        if (!stillReading) throw new Error("answer-receipt: a workspace response for the earlier revision removed the open question");
+        sameAnchors(before, await elementAnchors(tab, question, [primaryVP], [primaryTheme]), "The open question");
+      } finally {
+        await evaluate(tab, "window.__proposalOverviewHold.finish()");
+      }
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${published.step_name}`);
     } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
       const res = await probeDraftPreservation(tab, async () => {
         await advanceStep(origin, `${scenarioName}/workers-finish`);
