@@ -752,11 +752,10 @@ export function hasMissingAgreementTitle(
 // and contextual quick-message prompt suggestions.
 export type StageKey = "project" | "discover" | "design" | "build" | "validate";
 
-// StageWorkCardMode governs how top-of-stage live agent progress appears:
-// "hidden" when the view owns its own inline progress or focused form,
-// "compact" when a human decision, ready proposal, verdict, or reading surface
-// must stay above the fold while agents work concurrently, and "full" when the
-// user is actively waiting on agent progress.
+// StageWorkCardMode governs whether top-of-stage live agent progress renders:
+// "full" on Discover and Build setup where the user actively waits on agent
+// checklists, and "hidden" on reading stages and ready Build frames that keep
+// their layout stable and surface progress in their own frame or the top bar.
 export type StageWorkCardMode = "hidden" | "full";
 
 // stageKeyFor maps the workspace bar's stage label to its lowercase StageKey.

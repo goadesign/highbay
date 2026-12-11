@@ -6,6 +6,23 @@ export interface PresenceState {
   readonly state: "open" | "closing";
 }
 
+const NARROW_TOAST_MEDIA = "(max-width: 680px)";
+const EDITABLE_FOCUS_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
+
+// isNarrowEditableFocused reports whether a phone-width viewport currently has
+// keyboard focus inside an editable control outside the arrival toast, so the
+// toast stays quiet instead of occluding active drafting or virtual keyboards.
+export function isNarrowEditableFocused(): boolean {
+  if (typeof window === "undefined" || typeof document === "undefined") return false;
+  if (typeof window.matchMedia !== "function" || !window.matchMedia(NARROW_TOAST_MEDIA).matches) {
+    return false;
+  }
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement)) return false;
+  if (active.closest("#highbay-arrival-toast") !== null) return false;
+  return active.isContentEditable || active.matches(EDITABLE_FOCUS_SELECTOR);
+}
+
 // usePresence keeps a transient surface mounted long enough for its CSS exit
 // transition/animation to finish, then unmounts cleanly. When reduced motion
 // collapses durations to 0ms or when running in JSDOM (no Web Animations API),

@@ -1009,16 +1009,17 @@ const tray = await until(() => page.$("#highbay-needs-you-tray"), "anchored Need
 expect(page.text("main h1").length > 0, "opening Needs you tray wiped out the active Proposal");
 expect(tray.textContent.includes("Skeptic") && tray.textContent.includes("should Sev-1 canary"),
   "Needs you tray did not display the Skeptic's question");
-expect(!tray.textContent.includes("@You") && !tray.textContent.includes("Got it"),
-  "Needs you tray leaked @You or ambiguous Got it copy");
-const expandBtn = Array.from(tray.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Show full message");
-expect(expandBtn !== undefined, "multi-line Skeptic question had no inline expand toggle in Needs you tray");
-expandBtn.click();
-await until(() => tray.textContent.includes("Option A: always require on-call approval."),
-  "expanding tray item did not reveal full Markdown");
-// Close tray via Escape/close button so Proposal interactions proceed unobstructed.
-tray.querySelector('button[aria-label="Close Needs you"]').click();
-await until(() => page.$("#highbay-needs-you-tray") === null, "Needs you tray did not close");
+expect(!tray.textContent.includes("@You") && !tray.textContent.includes("Got it") && !tray.textContent.includes("Show full message"),
+  "Needs you tray leaked @You, ambiguous Got it copy, or inline Show full message toggle");
+const readBtn = Array.from(tray.querySelectorAll("button")).find((btn) => btn.textContent.trim() === "Read message");
+expect(readBtn !== undefined, "multi-line Skeptic question had no labeled Read message action in Needs you tray");
+readBtn.click();
+await until(() => page.$("#highbay-needs-you-tray") === null, "Read message did not close Needs you tray");
+await until(() => page.text(".workspace-messages").includes("Option A: always require on-call approval."),
+  "Read message did not open Project channel to the full Skeptic question");
+expect(page.sent("POST", "/team/messages").length === 0, "Read message must not send a chat message");
+page.$("#highbay-dock-close").click();
+await until(() => page.$(".workspace-channel") === null, "closing Project channel dock did not return to unobstructed Proposal");
 
 const request = await until(() => page.$$("main button").find((button) => button.textContent.trim() === "Read your request"),
   "the Proposal did not offer its submitted request");

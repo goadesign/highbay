@@ -64,6 +64,9 @@ type (
 		TotalSteps         int                            `json:"total_steps"`
 		WakeLog            []uxWakeObservation            `json:"wake_log"`
 		DismissCheck       *uxDismissCheck                `json:"dismiss_check,omitempty"`
+		PhoneDraftCheck    *uxPhoneDraftCheck             `json:"phone_draft_check,omitempty"`
+		HideCheck          *uxHideCheck                   `json:"hide_check,omitempty"`
+		QueueScaleCheck    *uxQueueScaleCheck             `json:"queue_scale_check,omitempty"`
 		ReplyAction        *uxReplyAction                 `json:"reply_action,omitempty"`
 		ReplacementReply   *uxReplyAction                 `json:"replacement_reply,omitempty"`
 		LookalikeSender    string                         `json:"lookalike_sender,omitempty"`
@@ -78,27 +81,74 @@ type (
 	}
 
 	// uxDismissCheck records the browser verification of Option 1 Arrival Toast,
-	// Hide, anchored Needs you Tray, 3-paragraph expansion, silent server-owned
-	// Dismiss (zero Chorus posts / zero wakes), reload persistence, and reduced motion.
+	// real hover-pause & auto-tuck timing, phone bottom-edge geometry, anchored
+	// Needs you Tray, Read message channel jump, silent server-owned Dismiss
+	// (zero Chorus posts / zero wakes, calm empty tray), and reload persistence.
 	uxDismissCheck struct {
-		ToastAppeared          bool     `json:"toast_appeared"`
-		ToastFormattedBold     bool     `json:"toast_formatted_bold"`
-		ToastHasRawAsterisks   bool     `json:"toast_has_raw_asterisks"`
-		HideUnmounted          bool     `json:"hide_unmounted"`
-		HideKeptInNeedsYou     bool     `json:"hide_kept_in_needs_you"`
-		TrayOpened             bool     `json:"tray_opened"`
-		CenterStageIntact      bool     `json:"center_stage_intact"`
-		TrayFormattedBold      bool     `json:"tray_formatted_bold"`
-		TrayHasRawAsterisks    bool     `json:"tray_has_raw_asterisks"`
-		ExpandedThreeParagraph bool     `json:"expanded_three_paragraphs"`
-		TrayAllCaughtUp        bool     `json:"tray_all_caught_up"`
-		NeedsYouCleared        bool     `json:"needs_you_cleared"`
-		WakeDelta              int      `json:"wake_delta"`
-		SentMessageDelta       int      `json:"sent_message_delta"`
-		PersistedAfterReload   bool     `json:"persisted_after_reload"`
-		ReducedMotionCollapsed bool     `json:"reduced_motion_collapsed"`
-		PhoneSEOverflowPx      int      `json:"phone_se_overflow_px"`
-		Captures               []string `json:"captures"`
+		ToastAppeared               bool     `json:"toast_appeared"`
+		ToastFormattedBold          bool     `json:"toast_formatted_bold"`
+		ToastHasRawAsterisks        bool     `json:"toast_has_raw_asterisks"`
+		HoverPausedPast7s           bool     `json:"hover_paused_past_7s"`
+		AutoTuckedAfterLeave        bool     `json:"auto_tucked_after_leave"`
+		AutoTuckKeptInNeedsYou      bool     `json:"auto_tuck_kept_in_needs_you"`
+		AutoTuckWakeDelta           int      `json:"auto_tuck_wake_delta"`
+		AutoTuckSentDelta           int      `json:"auto_tuck_sent_delta"`
+		PhoneToastAtBottom          bool     `json:"phone_toast_at_bottom"`
+		PhoneToastNoHeadingOverlap  bool     `json:"phone_toast_no_heading_overlap"`
+		TrayOpened                  bool     `json:"tray_opened"`
+		CenterStageIntact           bool     `json:"center_stage_intact"`
+		TrayFormattedBold           bool     `json:"tray_formatted_bold"`
+		TrayHasRawAsterisks         bool     `json:"tray_has_raw_asterisks"`
+		NoShowFullMessage           bool     `json:"no_show_full_message"`
+		ReadMessageOpenedChannel    bool     `json:"read_message_opened_channel"`
+		ReadMessageWakeDelta        int      `json:"read_message_wake_delta"`
+		ReadMessageSentDelta        int      `json:"read_message_sent_delta"`
+		TrayAllCaughtUp             bool     `json:"tray_all_caught_up"`
+		EmptyTrayNoRedundantSubcopy bool     `json:"empty_tray_no_redundant_subtitle"`
+		NeedsYouCleared             bool     `json:"needs_you_cleared"`
+		WakeDelta                   int      `json:"wake_delta"`
+		SentMessageDelta            int      `json:"sent_message_delta"`
+		PersistedAfterReload        bool     `json:"persisted_after_reload"`
+		PhoneSEOverflowPx           int      `json:"phone_se_overflow_px"`
+		Captures                    []string `json:"captures"`
+	}
+
+	// uxPhoneDraftCheck verifies ArrivalToast suppression during focused phone
+	// drafting plus falsifiable prefers-reduced-motion transition collapse.
+	uxPhoneDraftCheck struct {
+		ToastSuppressed            bool     `json:"toast_suppressed"`
+		BadgeIncremented           bool     `json:"badge_incremented"`
+		FocusPreserved             bool     `json:"focus_preserved"`
+		DraftPreserved             bool     `json:"draft_preserved"`
+		TypingContinued            bool     `json:"typing_continued"`
+		CLSDelta                   float64  `json:"cls_delta"`
+		ReducedMotionActiveNonZero bool     `json:"reduced_motion_active_nonzero"`
+		ReducedMotionCollapsed     bool     `json:"reduced_motion_collapsed"`
+		Captures                   []string `json:"captures"`
+	}
+
+	// uxHideCheck records clicking ✕ Hide notification on ArrivalToast.
+	uxHideCheck struct {
+		HideUnmounted      bool `json:"hide_unmounted"`
+		HideKeptInNeedsYou bool `json:"hide_kept_in_needs_you"`
+	}
+
+	// uxQueueScaleViewport records 15+ item NeedsYouTray geometry on one viewport.
+	uxQueueScaleViewport struct {
+		ItemCount           int      `json:"item_count"`
+		FitsViewport        bool     `json:"fits_viewport"`
+		BodyScrollable      bool     `json:"body_scrollable"`
+		HeadPinnedVisible   bool     `json:"head_pinned_visible"`
+		FooterPinnedVisible bool     `json:"footer_pinned_visible"`
+		OverflowPx          int      `json:"overflow_px"`
+		ClippedInputs       int      `json:"clipped_inputs"`
+		RawHandles          []string `json:"raw_handles"`
+	}
+
+	// uxQueueScaleCheck records 15+ item NeedsYouTray measurements across viewports.
+	uxQueueScaleCheck struct {
+		Viewports map[string]uxQueueScaleViewport `json:"viewports"`
+		Captures  []string                        `json:"captures"`
 	}
 
 	// uxFailedDesignCheck records DOM honesty checks on each Design Studio tab
@@ -484,20 +534,42 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.DismissCheck.ToastAppeared, "ArrivalToast must appear for new @You message")
 				assert.True(t, sc.DismissCheck.ToastFormattedBold, "ArrivalToast must render inline Markdown bold")
 				assert.False(t, sc.DismissCheck.ToastHasRawAsterisks, "ArrivalToast must not leak raw Markdown asterisks")
-				assert.True(t, sc.DismissCheck.HideUnmounted, "Hide must unmount ArrivalToast cleanly")
-				assert.True(t, sc.DismissCheck.HideKeptInNeedsYou, "Hide must keep item unread in Needs you")
+				assert.True(t, sc.DismissCheck.HoverPausedPast7s, "hovering ArrivalToast must pause auto-tuck past 7 s")
+				assert.True(t, sc.DismissCheck.AutoTuckedAfterLeave, "moving pointer off ArrivalToast must auto-tuck cleanly")
+				assert.True(t, sc.DismissCheck.AutoTuckKeptInNeedsYou, "auto-tuck must keep the message unread in Needs you")
+				assert.Zero(t, sc.DismissCheck.AutoTuckWakeDelta, "auto-tuck must cause zero agent wakes")
+				assert.Zero(t, sc.DismissCheck.AutoTuckSentDelta, "auto-tuck must send zero POST /team/messages requests")
+				assert.True(t, sc.DismissCheck.PhoneToastAtBottom, "ArrivalToast on phone (<= 680px) must anchor cleanly at the bottom edge")
+				assert.True(t, sc.DismissCheck.PhoneToastNoHeadingOverlap, "ArrivalToast on phone must not overlap the Discover heading")
 				assert.True(t, sc.DismissCheck.TrayOpened, "anchored NeedsYouTray must open on trigger click")
 				assert.True(t, sc.DismissCheck.CenterStageIntact, "anchored NeedsYouTray must preserve active Center Stage underneath")
 				assert.True(t, sc.DismissCheck.TrayFormattedBold, "NeedsYouTray must render inline Markdown bold")
 				assert.False(t, sc.DismissCheck.TrayHasRawAsterisks, "NeedsYouTray must not leak raw Markdown asterisks")
-				assert.True(t, sc.DismissCheck.ExpandedThreeParagraph, "NeedsYouTray must expand all three paragraphs inline")
+				assert.True(t, sc.DismissCheck.NoShowFullMessage, "NeedsYouTray must not unfold prose behind Show full message")
+				assert.True(t, sc.DismissCheck.ReadMessageOpenedChannel, "Read message must close tray and focus the full message in Project channel")
+				assert.Zero(t, sc.DismissCheck.ReadMessageWakeDelta, "Read message must cause zero agent wakes")
+				assert.Zero(t, sc.DismissCheck.ReadMessageSentDelta, "Read message must send zero POST /team/messages requests")
 				assert.True(t, sc.DismissCheck.TrayAllCaughtUp, "open NeedsYouTray must stay calmly open showing All caught up")
+				assert.True(t, sc.DismissCheck.EmptyTrayNoRedundantSubcopy, "connected empty NeedsYouTray must omit redundant subtitle under All caught up")
 				assert.True(t, sc.DismissCheck.NeedsYouCleared, "Needs you trigger must clear once dismissed")
 				assert.Zero(t, sc.DismissCheck.WakeDelta, "silent Dismiss must cause zero agent wakes")
 				assert.Zero(t, sc.DismissCheck.SentMessageDelta, "silent Dismiss must send zero POST /team/messages requests")
 				assert.True(t, sc.DismissCheck.PersistedAfterReload, "silent server-owned Dismiss must survive full page reload")
-				assert.True(t, sc.DismissCheck.ReducedMotionCollapsed, "prefers-reduced-motion: reduce must collapse M3 motion tokens")
 				assert.Zero(t, sc.DismissCheck.PhoneSEOverflowPx, "ArrivalToast and NeedsYouTray must have 0px overflow on 390x667")
+
+				require.NotNil(t, sc.PhoneDraftCheck, "phone focused-draft suppression probe must run")
+				assert.True(t, sc.PhoneDraftCheck.ToastSuppressed, "ArrivalToast must stay suppressed while typing in Discover textarea on 390x667")
+				assert.True(t, sc.PhoneDraftCheck.BadgeIncremented, "Needs you badge must still increment when toast is suppressed on phone")
+				assert.True(t, sc.PhoneDraftCheck.FocusPreserved, "textarea focus must survive @You arrival on 390x667")
+				assert.True(t, sc.PhoneDraftCheck.DraftPreserved, "unsent draft text must survive @You arrival on 390x667")
+				assert.True(t, sc.PhoneDraftCheck.TypingContinued, "focused textarea must continue accepting input on 390x667")
+				assert.LessOrEqual(t, sc.PhoneDraftCheck.CLSDelta, 0.01, "phone focused-draft arrival CLS %.4f", sc.PhoneDraftCheck.CLSDelta)
+				assert.True(t, sc.PhoneDraftCheck.ReducedMotionActiveNonZero, ".needs-you-trigger must have a >0s transition under prefers-reduced-motion: no-preference")
+				assert.True(t, sc.PhoneDraftCheck.ReducedMotionCollapsed, "prefers-reduced-motion: reduce must collapse tokens and .needs-you-trigger transitions to 0s")
+
+				require.NotNil(t, sc.HideCheck, "explicit ArrivalToast Hide button probe must run")
+				assert.True(t, sc.HideCheck.HideUnmounted, "Hide must unmount ArrivalToast cleanly")
+				assert.True(t, sc.HideCheck.HideKeptInNeedsYou, "Hide must keep item unread in Needs you")
 
 				require.NotNil(t, sc.ReplyAction)
 				assert.Equal(t, "arrival_toast", sc.ReplyAction.Opened, "first Architect question reply opens from ArrivalToast")
@@ -513,6 +585,20 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.ReplacementReply.ComposerFocused, "NeedsYouTray Reply must focus the Project channel composer immediately")
 				assert.True(t, sc.ReplacementReply.Sent, "the restarted Architect receives a reply to its own question")
 				assert.Regexp(t, `^@[^\s]+$`, sc.LookalikeSender, "an unassigned peer keeps its own channel label")
+
+				require.NotNil(t, sc.QueueScaleCheck, "15+ item NeedsYouTray scale probe must run")
+				for _, vpName := range []string{"desktop", "laptop", "phone", "phone-se"} {
+					vpCheck, ok := sc.QueueScaleCheck.Viewports[vpName]
+					require.True(t, ok, "missing 15+ scale check for viewport %s", vpName)
+					assert.GreaterOrEqual(t, vpCheck.ItemCount, 15, "%s NeedsYouTray must render at least 15 waiting items", vpName)
+					assert.True(t, vpCheck.FitsViewport, "%s 15+ item NeedsYouTray must fit inside the viewport", vpName)
+					assert.True(t, vpCheck.BodyScrollable, "%s 15+ item NeedsYouTray body must scroll independently", vpName)
+					assert.True(t, vpCheck.HeadPinnedVisible, "%s 15+ item NeedsYouTray header must stay pinned and visible", vpName)
+					assert.True(t, vpCheck.FooterPinnedVisible, "%s 15+ item NeedsYouTray footer must stay pinned and visible", vpName)
+					assert.Zero(t, vpCheck.OverflowPx, "%s 15+ item NeedsYouTray horizontal overflow", vpName)
+					assert.Zero(t, vpCheck.ClippedInputs, "%s 15+ item NeedsYouTray clipped inputs", vpName)
+					assert.Empty(t, vpCheck.RawHandles, "%s 15+ item NeedsYouTray leaked raw handles", vpName)
+				}
 			case "verify-repair-recovery":
 				require.NotNil(t, sc.ValidateAction)
 				assert.True(t, sc.ValidateAction.MergedClicked, "Approve and merge must be exercised in Validate")

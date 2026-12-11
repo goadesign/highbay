@@ -815,6 +815,9 @@ async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix,
     for (let tIdx = 0; tIdx < activeThemes.length; tIdx++) {
       const theme = activeThemes[tIdx];
       await setViewportAndTheme(tab, vp, theme);
+      // Keep any active ArrivalToast hovered after viewport resizes so the 7 s
+      // auto-tuck timer never races multi-viewport capture passes.
+      await hoverArrivalToast(tab);
       if (tIdx === 0) {
         viewportMetrics[vp.name] = await collectMetrics(tab);
       }
@@ -826,6 +829,7 @@ async function measureAndCaptureViewports(tab, captureDir, scenarioName, prefix,
     }
   }
   await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await hoverArrivalToast(tab);
   return { viewportMetrics, captures };
 }
 
@@ -874,10 +878,10 @@ async function closeAgentsDock(tab) {
   await waitForPaint(tab);
 }
 
-// pauseArrivalToast moves the pointer over the toast header (non-interactive
-// area) so the 7 s auto-tuck timer pauses cleanly during multi-viewport capture
+// hoverArrivalToast moves the real DevTools mouse pointer over the toast header
+// (non-interactive area) so Chromium fires genuine pointerenter/:hover events
 // without introducing hover styling on buttons.
-async function pauseArrivalToast(tab) {
+async function hoverArrivalToast(tab) {
   const pos = await evaluate(
     tab,
     `(() => {
@@ -894,15 +898,68 @@ async function pauseArrivalToast(tab) {
     { type: "mouseMoved", x: pos.x, y: pos.y, pointerType: "mouse" },
     tab.sessionId
   );
-  await evaluate(
-    tab,
-    `(() => {
-      const el = document.querySelector("#highbay-arrival-toast");
-      if (el) el.dispatchEvent(new PointerEvent("pointerenter", { bubbles: false }));
-      return Boolean(el);
-    })()`
-  );
   return true;
+}
+
+// movePointerAway moves the real DevTools mouse pointer to the top-left corner
+// outside any overlay so Chromium fires a genuine pointerleave event.
+async function movePointerAway(tab) {
+  await tab.dt.send(
+    "Input.dispatchMouseEvent",
+    { type: "mouseMoved", x: 10, y: 10, pointerType: "mouse" },
+    tab.sessionId
+  );
+}
+
+// measureAndCaptureToastViewports captures the live ArrivalToast across all
+// viewports while re-hovering its header after each viewport resize so the 7 s
+// timer never races multi-viewport captures, and verifies phone (<= 680px)
+// bottom-edge anchoring with zero overlap against the Discover heading.
+async function measureAndCaptureToastViewports(tab, captureDir, scenarioName, prefix, viewports, themes) {
+  const viewportMetrics = {};
+  const captures = [];
+  const phoneChecks = {};
+  const activeThemes = captureDir ? themes : [themes[0]];
+  for (const vp of viewports) {
+    for (let tIdx = 0; tIdx < activeThemes.length; tIdx++) {
+      const theme = activeThemes[tIdx];
+      await setViewportAndTheme(tab, vp, theme);
+      await hoverArrivalToast(tab);
+      await waitForPaint(tab);
+      if (tIdx === 0) {
+        viewportMetrics[vp.name] = await collectMetrics(tab);
+        if (vp.width <= 680) {
+          phoneChecks[vp.name] = await evaluate(
+            tab,
+            `(() => {
+              const toast = document.querySelector("#highbay-arrival-toast");
+              const heading = document.querySelector("main h1, .stage-lead h1, .workspace-stage h1");
+              if (!toast) return { visible: false };
+              const tr = toast.getBoundingClientRect();
+              const hr = heading ? heading.getBoundingClientRect() : null;
+              return {
+                visible: tr.width > 0 && tr.height > 0,
+                at_bottom: tr.top > window.innerHeight / 2 && tr.bottom <= window.innerHeight + 1,
+                within_width: tr.left >= -1 && tr.right <= window.innerWidth + 1,
+                no_heading_overlap: hr === null || tr.top >= hr.bottom,
+                toast_top: Math.round(tr.top),
+                toast_bottom: Math.round(tr.bottom),
+                heading_bottom: hr ? Math.round(hr.bottom) : 0,
+              };
+            })()`
+          );
+        }
+      }
+      if (captureDir) {
+        const rel = path.join(scenarioName, `${prefix}-${vp.name}-${theme}.png`);
+        await capturePNG(tab, path.join(captureDir, rel));
+        captures.push(rel);
+      }
+    }
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await hoverArrivalToast(tab);
+  return { viewportMetrics, captures, phoneChecks };
 }
 
 // withCompactPhoneViewport appends the compact 390x667 phone viewport once when
@@ -914,18 +971,22 @@ function withCompactPhoneViewport(viewports) {
 }
 
 // exerciseLongNoticeDismiss verifies the full Option 1 inbound attention journey
-// on a three-paragraph (>450 char) @You message: ArrivalToast formatting and
-// zero-CLS arrival, Hide leaving Needs you intact, anchored NeedsYouTray over
-// an intact Center Stage, inline 3-paragraph expansion, silent server-owned
-// Dismiss (zero Chorus posts / zero agent wakes), full page reload persistence,
-// and prefers-reduced-motion token collapse.
+// on a three-paragraph (>450 char) @You message: real Chromium 7s hover-pause &
+// pointer-leave auto-tuck, phone bottom-edge non-occluding geometry, anchored
+// NeedsYouTray over intact Center Stage, labeled "Read message" opening Project
+// channel without inline unfolding, silent server-owned Dismiss (zero wakes,
+// calm "All caught up" without redundant subtitle), and full reload persistence.
 async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, viewports, themes) {
   const overlayViewports = withCompactPhoneViewport(viewports);
   const toastReady = await until(tab, "document.querySelector('#highbay-arrival-toast') !== null", 5000);
   if (toastReady.timed_out) {
     throw new Error("identity-wake-spoof: ArrivalToast did not appear on long-notice-posted");
   }
-  await pauseArrivalToast(tab);
+  // 1. Real Chromium hover-pause timing proof: hold real mouse pointer over
+  //    ArrivalToast past its 7 s auto-tuck duration (7.5 s) and confirm it stays mounted.
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await hoverArrivalToast(tab);
+  await sleep(7500);
   const toastInspect = await evaluate(
     tab,
     `(() => {
@@ -941,7 +1002,14 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
       };
     })()`
   );
-  const toastMeasured = await measureAndCaptureViewports(
+  const hoverPausedPast7s = Boolean(toastInspect?.visible);
+  if (!hoverPausedPast7s) {
+    throw new Error("identity-wake-spoof: ArrivalToast did not stay visible while hovered past 7s");
+  }
+
+  // 2. Capture ArrivalToast across all 5 viewports and assert phone (<= 680px)
+  //    bottom-edge placement with zero overlap against the Discover heading.
+  const toastMeasured = await measureAndCaptureToastViewports(
     tab,
     captureDir,
     scenarioName,
@@ -950,29 +1018,26 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     themes
   );
 
-  // Click Hide (✕) on ArrivalToast: must unmount toast while keeping Needs you = 1.
-  const hidClicked = await evaluate(
-    tab,
-    `(() => {
-      const btn = document.querySelector("#highbay-arrival-toast button[aria-label='Hide notification']");
-      if (!btn) return false;
-      btn.click();
-      return true;
-    })()`
-  );
-  if (!hidClicked) {
-    throw new Error("identity-wake-spoof: ArrivalToast Hide notification button missing");
-  }
-  const hideGone = await until(tab, "document.querySelector('#highbay-arrival-toast') === null", 5000);
-  const hideKept = await evaluate(
+  // 3. Real pointer-leave auto-tuck proof: move pointer off toast on desktop
+  //    and assert it auto-tucks on its own within 9.5 s with zero wakes / posts
+  //    while leaving Needs you = 1 intact.
+  const beforeAutoTuckState = await uxRequest(origin, "GET", "/__ux/state");
+  const beforeAutoTuckWakes = (beforeAutoTuckState.wake_log || []).length;
+  const beforeAutoTuckSent = tab.sentMessageRequests;
+  await movePointerAway(tab);
+  const autoTucked = await until(tab, "document.querySelector('#highbay-arrival-toast') === null", 9500);
+  const autoTuckKept = await evaluate(
     tab,
     `(() => {
       const toggle = document.querySelector("#highbay-needs-you-toggle");
       return Boolean(toggle && /1/.test(toggle.textContent || ""));
     })()`
   );
+  const afterAutoTuckState = await uxRequest(origin, "GET", "/__ux/state");
+  const autoTuckWakeDelta = (afterAutoTuckState.wake_log || []).length - beforeAutoTuckWakes;
+  const autoTuckSentDelta = tab.sentMessageRequests - beforeAutoTuckSent;
 
-  // Open the anchored NeedsYouTray without leaving the active screen.
+  // 4. Open anchored NeedsYouTray without leaving the active screen.
   const openedTray = await evaluate(
     tab,
     `(() => {
@@ -983,7 +1048,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     })()`
   );
   if (!openedTray) {
-    throw new Error("identity-wake-spoof: #highbay-needs-you-toggle missing after Hide");
+    throw new Error("identity-wake-spoof: #highbay-needs-you-toggle missing after auto-tuck");
   }
   const trayReady = await until(tab, "document.querySelector('#highbay-needs-you-tray') !== null", 5000);
   if (trayReady.timed_out) {
@@ -1005,6 +1070,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
         center_stage_intact: Boolean(stageRect && stageRect.width > 0 && stageRect.height > 0),
         formatted_bold: (strong?.textContent || "").trim() === "reservation hold policy",
         has_raw_asterisks: text.includes("**"),
+        no_show_full_message: !/show full message/i.test(text),
       };
     })()`
   );
@@ -1021,38 +1087,56 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     trayMeasured.viewportMetrics["phone-se"]?.overflow_px ?? 0
   );
 
-  // Expand all three paragraphs inline inside the open NeedsYouTray.
-  const expanded = await evaluate(
+  // 5. Click labeled "Read message" inside NeedsYouTray: must close the tray,
+  //    open Project channel scrolled/focused on that exact 3-paragraph message,
+  //    and cause zero Chorus posts and zero agent wakes.
+  const beforeReadState = await uxRequest(origin, "GET", "/__ux/state");
+  const beforeReadWakes = (beforeReadState.wake_log || []).length;
+  const beforeReadSent = tab.sentMessageRequests;
+  const clickedRead = await evaluate(
     tab,
     `(() => {
       const tray = document.querySelector("#highbay-needs-you-tray");
       const btn = Array.from(tray?.querySelectorAll("button") || []).find((b) =>
-        /^show full message$/i.test((b.textContent || "").trim())
+        /^read message$/i.test((b.textContent || "").trim())
       );
       if (!btn) return false;
       btn.click();
       return true;
     })()`
   );
-  if (!expanded) {
-    throw new Error("identity-wake-spoof: Show full message button missing in NeedsYouTray");
+  if (!clickedRead) {
+    throw new Error("identity-wake-spoof: Read message button missing in NeedsYouTray");
   }
-  await waitForPaint(tab);
-  const expandedThreeParagraphs = await evaluate(
+  const readMessageOpened = await until(
     tab,
     `(() => {
-      const tray = document.querySelector("#highbay-needs-you-tray");
-      const text = tray?.textContent || "";
+      const trayClosed = document.querySelector("#highbay-needs-you-tray") === null;
+      const messages = document.querySelector(".workspace-messages");
+      const text = messages?.textContent || "";
+      const highlighted = document.querySelector(".channel-line[data-highlighted='true']");
       return (
+        trayClosed &&
+        highlighted !== null &&
         text.includes("seventy-two hours") &&
         text.includes("limited locker capacity") &&
-        text.includes("uniform window") &&
-        text.includes("Show less")
+        text.includes("uniform window")
       );
-    })()`
+    })()`,
+    8000
   );
+  const afterReadState = await uxRequest(origin, "GET", "/__ux/state");
+  const readMessageWakeDelta = (afterReadState.wake_log || []).length - beforeReadWakes;
+  const readMessageSentDelta = tab.sentMessageRequests - beforeReadSent;
+  await closeAgentsDock(tab);
 
-  // Record server wake_log and browser POST /team/messages counts before silent Dismiss.
+  // 6. Re-open NeedsYouTray and silently Dismiss: must keep tray calmly open
+  //    showing "All caught up" alone (no redundant subtitle), zero wakes, zero posts.
+  await evaluate(tab, `document.querySelector("#highbay-needs-you-toggle")?.click(), true`);
+  const trayReopened = await until(tab, "document.querySelector('#highbay-needs-you-tray') !== null", 5000);
+  if (trayReopened.timed_out) {
+    throw new Error("identity-wake-spoof: NeedsYouTray did not reopen for silent Dismiss");
+  }
   const beforeState = await uxRequest(origin, "GET", "/__ux/state");
   const beforeWakes = (beforeState.wake_log || []).length;
   const beforeSent = tab.sentMessageRequests;
@@ -1077,6 +1161,13 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     })()`,
     5000
   );
+  const emptyTrayNoRedundantSubtitle = await evaluate(
+    tab,
+    `(() => {
+      const tray = document.querySelector("#highbay-needs-you-tray");
+      return Boolean(tray && !/everything that needed you is handled/i.test(tray.textContent || ""));
+    })()`
+  );
   await evaluate(
     tab,
     `document.querySelector("#highbay-needs-you-tray button[aria-label='Close Needs you']")?.click(), true`
@@ -1090,7 +1181,7 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   const wakeDelta = (afterState.wake_log || []).length - beforeWakes;
   const sentMessageDelta = tab.sentMessageRequests - beforeSent;
 
-  // Full page reload must preserve silent server-owned dismissal.
+  // 7. Full page reload must preserve silent server-owned dismissal.
   await navigate(tab, origin + "/views");
   const reloadedBar = await until(tab, "document.querySelector('.workspace-bar') !== null", 10000);
   if (reloadedBar.timed_out) {
@@ -1102,7 +1193,129 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     "document.querySelector('#highbay-needs-you-toggle') === null && document.querySelector('#highbay-arrival-toast') === null"
   );
 
-  // Verify prefers-reduced-motion: reduce collapses M3 motion durations to 0ms.
+  return {
+    toast_appeared: Boolean(toastInspect?.visible),
+    toast_formatted_bold: Boolean(toastInspect?.formatted_bold),
+    toast_has_raw_asterisks: Boolean(toastInspect?.has_raw_asterisks),
+    hover_paused_past_7s: hoverPausedPast7s,
+    auto_tucked_after_leave: !autoTucked.timed_out,
+    auto_tuck_kept_in_needs_you: Boolean(autoTuckKept),
+    auto_tuck_wake_delta: autoTuckWakeDelta,
+    auto_tuck_sent_delta: autoTuckSentDelta,
+    phone_toast_at_bottom: Boolean(toastMeasured.phoneChecks["phone-se"]?.at_bottom && toastMeasured.phoneChecks["phone"]?.at_bottom),
+    phone_toast_no_heading_overlap: Boolean(
+      toastMeasured.phoneChecks["phone-se"]?.no_heading_overlap && toastMeasured.phoneChecks["phone"]?.no_heading_overlap
+    ),
+    tray_opened: Boolean(trayInspect?.tray_opened),
+    center_stage_intact: Boolean(trayInspect?.center_stage_intact),
+    tray_formatted_bold: Boolean(trayInspect?.formatted_bold),
+    tray_has_raw_asterisks: Boolean(trayInspect?.has_raw_asterisks),
+    no_show_full_message: Boolean(trayInspect?.no_show_full_message),
+    read_message_opened_channel: !readMessageOpened.timed_out,
+    read_message_wake_delta: readMessageWakeDelta,
+    read_message_sent_delta: readMessageSentDelta,
+    tray_all_caught_up: !trayAllCaughtUp.timed_out,
+    empty_tray_no_redundant_subtitle: Boolean(emptyTrayNoRedundantSubtitle),
+    needs_you_cleared: !needsYouCleared.timed_out,
+    wake_delta: wakeDelta,
+    sent_message_delta: sentMessageDelta,
+    persisted_after_reload: Boolean(persistedAfterReload),
+    phone_se_overflow_px: phoneSEOverflow,
+    captures: [...toastMeasured.captures, ...trayMeasured.captures],
+  };
+}
+
+// probePhoneFocusedDraftSuppression verifies on a real 390x667 phone viewport
+// that focusing Discover's brief textarea with unsent draft suppresses
+// ArrivalToast on a live @You arrival, increments Needs you, preserves focus
+// and draft text, accepts continued typing with CLS <= 0.01, and also runs the
+// falsifiable reduced-motion check against #highbay-needs-you-toggle (which has
+// a real CSS transition under no-preference and collapses to 0s under reduce).
+async function probePhoneFocusedDraftSuppression(tab, origin, captureDir, scenarioName, themes, stepFn) {
+  const phoneSE = { name: "phone-se", width: 390, height: 667, mobile: true };
+  const initialDraft = "Keep holds for 48 hours at Northside";
+  const continuedDraft = initialDraft + " and Westview.";
+  await setViewportAndTheme(tab, phoneSE, themes[0]);
+  const focused = await evaluate(
+    tab,
+    `(() => {
+      const ta = document.querySelector("textarea[name='brief']");
+      if (!ta) return false;
+      ta.focus();
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+      setter.call(ta, ${JSON.stringify(initialDraft)});
+      ta.dispatchEvent(new Event("input", { bubbles: true }));
+      return document.activeElement === ta && ta.value === ${JSON.stringify(initialDraft)};
+    })()`
+  );
+  if (!focused) {
+    throw new Error("identity-wake-spoof: could not focus Discover textarea on 390x667 phone");
+  }
+  await waitForPaint(tab);
+  const beforeMetrics = await collectMetrics(tab);
+  const nextState = await stepFn();
+  await waitForPaint(tab);
+  const afterMetrics = await collectMetrics(tab);
+  const clsDelta = Math.round((afterMetrics.cls_total - beforeMetrics.cls_total) * 10000) / 10000;
+
+  const afterArrival = await evaluate(
+    tab,
+    `(() => {
+      const ta = document.querySelector("textarea[name='brief']");
+      const toast = document.querySelector("#highbay-arrival-toast");
+      const toggle = document.querySelector("#highbay-needs-you-toggle");
+      const focusPreserved = Boolean(ta && document.activeElement === ta);
+      const draftPreserved = Boolean(ta && ta.value === ${JSON.stringify(initialDraft)});
+      let typingContinued = false;
+      if (ta && focusPreserved) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+        setter.call(ta, ${JSON.stringify(continuedDraft)});
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+        typingContinued = document.activeElement === ta && ta.value === ${JSON.stringify(continuedDraft)};
+      }
+      return {
+        toast_suppressed: toast === null,
+        badge_incremented: Boolean(toggle && /1/.test(toggle.textContent || "")),
+        focus_preserved: focusPreserved,
+        draft_preserved: draftPreserved,
+        typing_continued: typingContinued,
+      };
+    })()`
+  );
+
+  const captures = [];
+  if (captureDir) {
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, phoneSE, theme);
+      const rel = path.join(scenarioName, `phone-draft-suppressed-phone-se-${theme}.png`);
+      await capturePNG(tab, path.join(captureDir, rel));
+      captures.push(rel);
+    }
+    await setViewportAndTheme(tab, phoneSE, themes[0]);
+  }
+
+  // Falsifiable reduced-motion check against #highbay-needs-you-toggle (.needs-you-trigger),
+  // which declares a real CSS transition under no-preference and must collapse to 0s under reduce.
+  await tab.dt.send(
+    "Emulation.setEmulatedMedia",
+    {
+      features: [
+        { name: "prefers-color-scheme", value: themes[0] },
+        { name: "prefers-reduced-motion", value: "no-preference" },
+      ],
+    },
+    tab.sessionId
+  );
+  await waitForPaint(tab);
+  const activeTransitionNonZero = await evaluate(
+    tab,
+    `(() => {
+      const el = document.querySelector("#highbay-needs-you-toggle");
+      if (!el) return false;
+      const durations = getComputedStyle(el).transitionDuration.split(",").map((s) => parseFloat(s.trim()) || 0);
+      return durations.some((d) => d > 0);
+    })()`
+  );
   await tab.dt.send(
     "Emulation.setEmulatedMedia",
     {
@@ -1119,27 +1332,21 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
     `(() => {
       const st = getComputedStyle(document.documentElement);
       const isZero = (v) => v === "0ms" || v === "0s";
-      const durMicro = st.getPropertyValue("--dur-micro").trim();
-      const durShort = st.getPropertyValue("--dur-short").trim();
-      const durMedium = st.getPropertyValue("--dur-medium").trim();
-      const durPanel = st.getPropertyValue("--dur-panel").trim();
-      const durPanelExit = st.getPropertyValue("--dur-panel-exit").trim();
-      const durWash = st.getPropertyValue("--dur-wash").trim();
-      const ySm = st.getPropertyValue("--motion-y-sm").trim();
-      const scaleIn = st.getPropertyValue("--motion-scale-in").trim();
-      const agentsToggle = document.querySelector("#highbay-agents-toggle");
-      const toggleStyle = agentsToggle ? getComputedStyle(agentsToggle) : null;
-      const computedAnimZero = toggleStyle !== null && isZero(toggleStyle.animationDuration) && isZero(toggleStyle.transitionDuration);
+      const allZero = (csv) => csv.split(",").every((s) => isZero(s.trim()));
+      const el = document.querySelector("#highbay-needs-you-toggle");
+      const elStyle = el ? getComputedStyle(el) : null;
       return (
-        isZero(durMicro) &&
-        isZero(durShort) &&
-        isZero(durMedium) &&
-        isZero(durPanel) &&
-        isZero(durPanelExit) &&
-        isZero(durWash) &&
-        ySm === "0px" &&
-        scaleIn === "1" &&
-        computedAnimZero
+        isZero(st.getPropertyValue("--dur-micro").trim()) &&
+        isZero(st.getPropertyValue("--dur-short").trim()) &&
+        isZero(st.getPropertyValue("--dur-medium").trim()) &&
+        isZero(st.getPropertyValue("--dur-panel").trim()) &&
+        isZero(st.getPropertyValue("--dur-panel-exit").trim()) &&
+        isZero(st.getPropertyValue("--dur-wash").trim()) &&
+        st.getPropertyValue("--motion-y-sm").trim() === "0px" &&
+        st.getPropertyValue("--motion-scale-in").trim() === "1" &&
+        elStyle !== null &&
+        allZero(elStyle.transitionDuration) &&
+        allZero(elStyle.animationDuration)
       );
     })()`
   );
@@ -1155,26 +1362,155 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   );
   await waitForPaint(tab);
 
+  // Clear the temporary draft, blur the textarea, and silently dismiss the notice
+  // so subsequent question-posted milestones start cleanly.
+  await evaluate(
+    tab,
+    `(() => {
+      const ta = document.querySelector("textarea[name='brief']");
+      if (ta) {
+        const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+        setter.call(ta, "");
+        ta.dispatchEvent(new Event("input", { bubbles: true }));
+        ta.blur();
+      }
+      document.querySelector("#highbay-needs-you-toggle")?.click();
+      return true;
+    })()`
+  );
+  await until(tab, "document.querySelector('#highbay-needs-you-tray button[aria-label=\"Dismiss from Needs you\"]') !== null", 5000);
+  await evaluate(
+    tab,
+    `document.querySelector("#highbay-needs-you-tray button[aria-label='Dismiss from Needs you']")?.click(), true`
+  );
+  const dismissedState = await waitForRenderedVersion(tab, origin, `${scenarioName}/after-phone-draft-dismiss`);
+  await evaluate(
+    tab,
+    `document.querySelector("#highbay-needs-you-tray button[aria-label='Close Needs you']")?.click(), true`
+  );
+  await until(tab, "document.querySelector('#highbay-needs-you-toggle') === null", 5000);
+
   return {
-    toast_appeared: Boolean(toastInspect?.visible),
-    toast_formatted_bold: Boolean(toastInspect?.formatted_bold),
-    toast_has_raw_asterisks: Boolean(toastInspect?.has_raw_asterisks),
-    hide_unmounted: !hideGone.timed_out,
-    hide_kept_in_needs_you: Boolean(hideKept),
-    tray_opened: Boolean(trayInspect?.tray_opened),
-    center_stage_intact: Boolean(trayInspect?.center_stage_intact),
-    tray_formatted_bold: Boolean(trayInspect?.formatted_bold),
-    tray_has_raw_asterisks: Boolean(trayInspect?.has_raw_asterisks),
-    expanded_three_paragraphs: Boolean(expandedThreeParagraphs),
-    tray_all_caught_up: !trayAllCaughtUp.timed_out,
-    needs_you_cleared: !needsYouCleared.timed_out,
-    wake_delta: wakeDelta,
-    sent_message_delta: sentMessageDelta,
-    persisted_after_reload: Boolean(persistedAfterReload),
-    reduced_motion_collapsed: Boolean(reducedMotionCollapsed),
-    phone_se_overflow_px: phoneSEOverflow,
-    captures: [...toastMeasured.captures, ...trayMeasured.captures],
+    nextState: dismissedState || nextState,
+    check: {
+      ...afterArrival,
+      cls_delta: clsDelta,
+      reduced_motion_active_nonzero: Boolean(activeTransitionNonZero),
+      reduced_motion_collapsed: Boolean(reducedMotionCollapsed),
+      captures,
+    },
   };
+}
+
+// exerciseExplicitToastHide clicks the ✕ Hide notification control on an active
+// ArrivalToast and verifies the toast unmounts while Needs you stays non-empty.
+async function exerciseExplicitToastHide(tab) {
+  const ready = await until(tab, "document.querySelector('#highbay-arrival-toast button[aria-label=\"Hide notification\"]') !== null", 5000);
+  if (ready.timed_out) {
+    return { hide_unmounted: false, hide_kept_in_needs_you: false };
+  }
+  await evaluate(
+    tab,
+    `document.querySelector("#highbay-arrival-toast button[aria-label='Hide notification']")?.click(), true`
+  );
+  const gone = await until(tab, "document.querySelector('#highbay-arrival-toast') === null", 5000);
+  const kept = await evaluate(
+    tab,
+    `(() => {
+      const toggle = document.querySelector("#highbay-needs-you-toggle");
+      return Boolean(toggle && /1/.test(toggle.textContent || ""));
+    })()`
+  );
+  return { hide_unmounted: !gone.timed_out, hide_kept_in_needs_you: Boolean(kept) };
+}
+
+// exerciseQueueScaleTray opens NeedsYouTray with 15+ pending waiting items across
+// desktop, laptop, phone, and compact phone (390x667), proving viewport fit,
+// independent body scrolling, pinned header/footer, and zero overflow/leaks.
+async function exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, themes) {
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  const toggleReady = await until(
+    tab,
+    `(() => {
+      const t = document.querySelector("#highbay-needs-you-toggle");
+      return Boolean(t && Number((t.querySelector(".workspace-count")?.textContent || "0").trim()) >= 15);
+    })()`,
+    8000
+  );
+  if (toggleReady.timed_out) {
+    throw new Error("identity-wake-spoof: Needs you toggle did not reach 15+ pending items");
+  }
+  await evaluate(tab, `document.querySelector("#highbay-needs-you-toggle")?.click(), true`);
+  const trayReady = await until(
+    tab,
+    "document.querySelectorAll('#highbay-needs-you-tray .needs-you-tray-item').length >= 15 && document.querySelector('#highbay-arrival-toast') === null",
+    8000
+  );
+  if (trayReady.timed_out) {
+    throw new Error("identity-wake-spoof: NeedsYouTray did not render 15+ pending items with ArrivalToast cleared");
+  }
+  await waitForPaint(tab);
+
+  const scaleViewportNames = new Set(["desktop", "laptop", "phone", "phone-se"]);
+  const scaleViewports = withCompactPhoneViewport(viewports).filter((vp) => scaleViewportNames.has(vp.name));
+  const activeThemes = captureDir ? themes : [themes[0]];
+  const checksByViewport = {};
+  const captures = [];
+
+  for (const vp of scaleViewports) {
+    for (let tIdx = 0; tIdx < activeThemes.length; tIdx++) {
+      const theme = activeThemes[tIdx];
+      await setViewportAndTheme(tab, vp, theme);
+      await waitForPaint(tab);
+      if (tIdx === 0) {
+        const domMetrics = await collectMetrics(tab);
+        const geom = await evaluate(
+          tab,
+          `(() => {
+            const tray = document.querySelector("#highbay-needs-you-tray");
+            const head = tray?.querySelector(".needs-you-tray-head");
+            const body = tray?.querySelector(".needs-you-tray-body");
+            const footer = tray?.querySelector(".needs-you-tray-footer");
+            const items = tray ? tray.querySelectorAll(".needs-you-tray-item").length : 0;
+            if (!tray || !head || !body || !footer) return { item_count: items, fits_viewport: false };
+            const tr = tray.getBoundingClientRect();
+            const hr = head.getBoundingClientRect();
+            const fr = footer.getBoundingClientRect();
+            return {
+              item_count: items,
+              fits_viewport:
+                tr.top >= -1 &&
+                tr.left >= -1 &&
+                tr.right <= window.innerWidth + 1 &&
+                tr.bottom <= window.innerHeight + 1,
+              body_scrollable: body.scrollHeight > body.clientHeight,
+              head_pinned_visible: hr.height > 0 && hr.top >= tr.top - 1,
+              footer_pinned_visible: fr.height > 0 && fr.bottom <= tr.bottom + 1,
+            };
+          })()`
+        );
+        checksByViewport[vp.name] = {
+          ...geom,
+          overflow_px: domMetrics.overflow_px,
+          clipped_inputs: domMetrics.clipped_inputs.length,
+          raw_handles: domMetrics.raw_handles,
+        };
+      }
+      if (captureDir) {
+        const rel = path.join(scenarioName, `needs-you-tray-scale-${vp.name}-${theme}.png`);
+        await capturePNG(tab, path.join(captureDir, rel));
+        captures.push(rel);
+      }
+    }
+  }
+
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await evaluate(
+    tab,
+    `document.querySelector("#highbay-needs-you-tray button[aria-label='Close Needs you']")?.click(), true`
+  );
+  await waitForPaint(tab);
+  return { viewports: checksByViewport, captures };
 }
 
 // exerciseIdentityReply responds to an Architect @You question via either the
@@ -2308,6 +2644,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let replyAction = null;
   let replacementReply = null;
   let dismissCheck = null;
+  let phoneDraftCheck = null;
+  let hideCheck = null;
+  let queueScaleCheck = null;
   let failedDesignChecks = null;
   let lookalikeSender = "";
   let draftPreservation = null;
@@ -2403,10 +2742,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "answer-observed") {
       // Close the Agents dock before replacement Architect posts so the replacement
-      // arrival measures an unobstructed stage and tests opening NeedsYouTray.
+      // arrival measures an unobstructed stage and tests explicit Hide + NeedsYouTray.
       await closeAgentsDock(tab);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "architect-replaced" && replacementReply === null) {
+      hideCheck = await exerciseExplicitToastHide(tab);
       replacementReply = await exerciseIdentityReply(
         tab,
         "Should the reminder name the branch library?",
@@ -2414,6 +2754,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         { prefer: "needs_you" }
       );
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-replacement-reply`);
+    }
+    if (scenarioName === "identity-wake-spoof" && state.step_name === "lookalike-posted") {
+      // Close the Agents dock before queue-scale-posted so the 16-item NeedsYouTray
+      // opens cleanly over an unobstructed stage without lookalike channel noise.
+      await closeAgentsDock(tab);
     }
     if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-failed") {
       extraViews.push(await visitFailedResult(tab, origin, captureDir, scenarioName, viewports, themes));
@@ -2449,25 +2794,42 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       });
       state = res.nextState;
       draftPreservation = res.probe;
+    } else if (
+      scenarioName === "identity-wake-spoof" &&
+      phoneDraftCheck === null &&
+      state.step_name === "long-notice-posted"
+    ) {
+      const res = await probePhoneFocusedDraftSuppression(tab, origin, captureDir, scenarioName, themes, async () => {
+        await advanceStep(origin, `${scenarioName}/phone-draft-notice-posted`);
+        return waitForRenderedVersion(tab, origin, `${scenarioName}/phone-draft-notice-posted`);
+      });
+      state = res.nextState;
+      phoneDraftCheck = res.check;
+      await setViewportAndTheme(tab, primaryVP, primaryTheme);
     } else {
       const stepped = await advanceStep(origin, `${scenarioName}/after-${state.step_name}`);
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
     }
 
-    // 4. Pause ArrivalToast on new @You arrivals before multi-viewport captures so
+    // 4. Hover ArrivalToast on new @You arrivals before multi-viewport captures so
     // the 7 s auto-tuck timer never races screenshot collection, and ensure Project
     // channel is open on lookalike-posted so peer attribution is captured.
     if (
       scenarioName === "identity-wake-spoof" &&
-      (state.step_name === "long-notice-posted" || state.step_name === "question-posted")
+      (state.step_name === "long-notice-posted" ||
+        state.step_name === "question-posted" ||
+        state.step_name === "architect-replaced")
     ) {
-      await pauseArrivalToast(tab);
+      await hoverArrivalToast(tab);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "lookalike-posted") {
       await openProjectChannel(tab);
       lookalikeSender = await evaluate(tab, `Array.from(document.querySelectorAll(".channel-line")).find((line) =>
         line.querySelector(".channel-body")?.textContent.includes("Is this separate participant visible?")
       )?.querySelector(".channel-from")?.textContent.trim() ?? ""`);
+    }
+    if (scenarioName === "identity-wake-spoof" && state.step_name === "queue-scale-posted" && queueScaleCheck === null) {
+      queueScaleCheck = await exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, themes);
     }
 
     // 5. Capture the immediate post-update frame at the primary viewport/theme.
@@ -2539,6 +2901,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     total_steps: stepsReport.length,
     wake_log: finalState.wake_log || [],
     dismiss_check: dismissCheck,
+    phone_draft_check: phoneDraftCheck,
+    hide_check: hideCheck,
+    queue_scale_check: queueScaleCheck,
     reply_action: replyAction,
     replacement_reply: replacementReply,
     lookalike_sender: lookalikeSender,

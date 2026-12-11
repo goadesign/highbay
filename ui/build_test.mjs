@@ -11850,11 +11850,45 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     await new Promise((r) => setTimeout(r, 90));
     assert.equal(hiddenCount, 1, "ArrivalToast auto-tucks cleanly once hover, focus, dismissing, and errors clear");
 
-    // 4. Mounted NeedsYouTray: expands 3-paragraph message and shows calm "All caught up" when emptied while open.
+    // 3b. Narrow-viewport (<= 680px) editable-focus suppression:
+    //     a) Focusing a textarea outside ArrivalToast on phone hides an open toast immediately.
+    //     b) reconcileRoles suppresses new arrivalToastKey while a phone textarea has focus.
+    const prevMatchMedia = dom.window.matchMedia;
+    dom.window.matchMedia = (q) => ({
+      matches: q.includes("680px"),
+      media: q,
+      addEventListener() {},
+      removeEventListener() {},
+    });
+    const phoneDraft = dom.window.document.createElement("textarea");
+    dom.window.document.body.appendChild(phoneDraft);
+    renderToast({ request: { ...longReq, message: msg3Ref }, autoHideMs: 7000 });
+    const hiddenBeforeFocus = hiddenCount;
+    ReactDOM.flushSync(() => {
+      phoneDraft.focus();
+    });
+    assert.equal(hiddenCount, hiddenBeforeFocus + 1,
+      "focusing an editable input outside ArrivalToast on phone (<= 680px) hides the open toast immediately");
+
+    const msg4Ref = { channel: "#shop", seq: 4, sent_at_ms: 1700000004000 };
+    const w4 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "Holiday notice?", message: msg4Ref } } };
+    ctrl.close();
+    flushRAF();
+    phoneDraft.focus();
+    ctrl.reconcileRoles([guideRole], [w4, w3, w2, w1]);
+    assert.equal(ctrl.state.arrivalToastKey, null,
+      "reconcileRoles suppresses ArrivalToast while a phone editable field has focus");
+    dom.window.matchMedia = prevMatchMedia;
+    phoneDraft.remove();
+
+    // 4. Mounted NeedsYouTray: offers labeled "Read message" (never "Show full message") opening Project channel,
+    //    and shows calm "All caught up" alone when connected (or reconnect copy when disconnected).
+    const openedChannelIDs = [];
+    const trayOpenChanges = [];
     await React.act(async () => {
       root.render(React.createElement(attentionMod.NeedsYouTray, {
         open: true,
-        onOpenChange: () => {},
+        onOpenChange: (next) => trayOpenChanges.push(next),
         waiting: [{ request: { type: "agent", value: longReq } }],
         unreadable: [],
         roles: [guideRole],
@@ -11864,7 +11898,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         onNavigate: () => {},
         onOpenAgent: () => {},
         onFocusAgent: () => {},
-        onOpenChannel: () => {},
+        onOpenChannel: (id) => openedChannelIDs.push(id),
         onReplyMessageRequest: () => {},
         onDismissMessage: () => {},
         onRetry: () => {},
@@ -11873,12 +11907,15 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const trayEl = dom.window.document.getElementById("highbay-needs-you-tray");
     assert.ok(trayEl !== null);
     assert.equal(trayEl.querySelector(".needs-you-tray-summary strong")?.textContent, "checkout hold window",
-      "collapsed NeedsYouTray formats inline Markdown bold without raw asterisks");
-    assert.equal(trayEl.textContent.includes("**"), false, "collapsed NeedsYouTray never leaks raw Markdown asterisks");
-    const expandBtn = Array.from(trayEl.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Show full message");
-    assert.ok(expandBtn !== undefined, "long 3-paragraph message in NeedsYouTray offers Show full message toggle");
-    await React.act(async () => expandBtn.click());
-    assert.ok(trayEl.textContent.includes("Show less"), "clicking Show full message expands prose inline");
+      "NeedsYouTray formats inline Markdown bold without raw asterisks");
+    assert.equal(trayEl.textContent.includes("**"), false, "NeedsYouTray never leaks raw Markdown asterisks");
+    assert.equal(trayEl.textContent.includes("Show full message"), false,
+      "NeedsYouTray must not hide long prose behind an inline Show full message toggle");
+    const readMsgBtn = Array.from(trayEl.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Read message");
+    assert.ok(readMsgBtn !== undefined, "long 3-paragraph message in NeedsYouTray offers labeled Read message control");
+    await React.act(async () => readMsgBtn.click());
+    assert.deepEqual(openedChannelIDs, ["#shop:1"], "clicking Read message opens Project channel focused on that message");
+    assert.equal(trayOpenChanges.at(-1), false, "clicking Read message closes NeedsYouTray");
 
     await React.act(async () => {
       root.render(React.createElement(attentionMod.NeedsYouTray, {
@@ -11899,8 +11936,33 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
         onRetry: () => {},
       }));
     });
-    assert.ok(dom.window.document.getElementById("highbay-needs-you-tray")?.textContent.includes("All caught up"),
+    const emptyTrayText = dom.window.document.getElementById("highbay-needs-you-tray")?.textContent ?? "";
+    assert.ok(emptyTrayText.includes("All caught up"),
       "open NeedsYouTray stays open showing calm All caught up when last item is dismissed");
+    assert.equal(emptyTrayText.includes("Everything that needed you is handled."), false,
+      "connected empty NeedsYouTray omits redundant subtitle under All caught up");
+
+    await React.act(async () => {
+      root.render(React.createElement(attentionMod.NeedsYouTray, {
+        open: true,
+        onOpenChange: () => {},
+        waiting: [],
+        unreadable: [],
+        roles: [guideRole],
+        messages: [],
+        statusUnknown: false,
+        disconnected: true,
+        onNavigate: () => {},
+        onOpenAgent: () => {},
+        onFocusAgent: () => {},
+        onOpenChannel: () => {},
+        onReplyMessageRequest: () => {},
+        onDismissMessage: () => {},
+        onRetry: () => {},
+      }));
+    });
+    assert.ok(dom.window.document.getElementById("highbay-needs-you-tray")?.textContent.includes("Reconnect to check for new requests."),
+      "disconnected empty NeedsYouTray keeps actionable reconnect guidance");
 
     // 5. Mounted ProjectChannel: inline Dismiss button + focusMessageMode="reply" keeps composer focused.
     const dismissedRefs = [];

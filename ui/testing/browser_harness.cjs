@@ -1307,8 +1307,25 @@ async function runFirstBriefScenario(dt, input, facts) {
   const read = await until(tab, "document.querySelector('main h1')?.textContent === 'Architect is reading your request'");
   await captureBriefScreens(tab, input.capture_directory, "brief-reading");
   if (!read.timed_out) {
-    if (await evaluate(tab, `document.querySelector("#highbay-arrival-toast, #highbay-needs-you-toggle") !== null`)) {
+    if (await evaluate(tab, `document.querySelector("#highbay-arrival-toast") !== null`)) {
       throw new Error("The Skeptic's routine review note appeared as a request for the user");
+    }
+    if (await evaluate(tab, `document.querySelector("#highbay-needs-you-toggle") !== null`)) {
+      await evaluate(tab, `document.querySelector("#highbay-needs-you-toggle")?.click(), true`);
+      const trayReady = await until(tab, `document.querySelector("#highbay-needs-you-tray") !== null`, 3000);
+      if (!trayReady.timed_out) {
+        const skepticInTray = await evaluate(tab, `(() => {
+          const tray = document.querySelector("#highbay-needs-you-tray");
+          if (!tray) return false;
+          return tray.querySelector('.needs-you-tray-item[data-kind="message"]') !== null ||
+            /without a scan|skeptic/i.test(tray.textContent || "");
+        })()`);
+        await evaluate(tab, `document.querySelector('#highbay-needs-you-tray button[aria-label="Close Needs you"]')?.click(), true`);
+        await until(tab, `document.querySelector("#highbay-needs-you-tray") === null`, 3000);
+        if (skepticInTray) {
+          throw new Error("The Skeptic's routine review note appeared as a request for the user");
+        }
+      }
     }
     const channelBtnExpr = "Array.from(document.querySelectorAll('.workspace-channel-note button')).find((item) => item.textContent === 'Project channel')";
     await evaluate(tab, `(${channelBtnExpr}).focus(), (${channelBtnExpr}).click(), true`);

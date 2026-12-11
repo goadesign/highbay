@@ -41,11 +41,13 @@ var scenarios = map[string][]step{
 	"identity-wake-spoof": {
 		{name: "architect-ready", run: startArchitect},
 		{name: "long-notice-posted", run: postLongArchitectNotice},
+		{name: "phone-draft-notice-posted", run: postPhoneDraftNotice},
 		{name: "question-posted", run: postArchitectQuestion},
 		{name: "answer-observed", run: observeAnswer},
 		{name: "architect-replaced", run: replaceArchitect},
 		{name: "replacement-answer-observed", run: observeAnswer},
 		{name: "lookalike-posted", run: postLookalike},
+		{name: "queue-scale-posted", run: postQueueScaleNotices},
 	},
 	"design-scale-reading": {
 		{name: "project-ready", run: showDesignProject},
@@ -106,6 +108,53 @@ func postLongArchitectNotice(ctx context.Context, ws *workspace) error {
 	ws.guideQuestion = post.Seq
 	ws.run.summary = "Review the three-paragraph update in the Arrival Toast and Needs you tray, then dismiss it silently."
 	return nil
+}
+
+// postPhoneDraftNotice sends a @You message while the phone viewport has focus
+// inside Discover's brief textarea so the browser proves toast suppression and
+// uninterrupted drafting alongside a Needs you badge increment.
+func postPhoneDraftNotice(ctx context.Context, ws *workspace) error {
+	const notice = "@You Should overdue reminders pause on regional library holidays?"
+	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, notice, true); err != nil {
+		return err
+	}
+	ws.run.summary = "Verify ArrivalToast stayed suppressed while typing on phone and Needs you incremented."
+	return nil
+}
+
+// postQueueScaleNotices posts sixteen distinct unanswered @You messages so the
+// browser proves realistic 15+ item scrolling, pinned header/footer, and viewport
+// fit inside the anchored Needs you tray across desktop and phone viewports.
+func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
+	current, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return err
+	}
+	topics := []string{
+		"@You Should interlibrary transfer requests expire after **seven days** if no partner branch confirms a copy?",
+		"@You Confirm whether weekend pickup lockers reserve space for accessibility holds before general holds.\n\nMain Branch has twelve accessible lockers that fill early on Saturdays, and keeping four reserved prevents members from waiting for staff assistance.",
+		"@You Should renewed audio books inherit the original branch's loan window or switch to the digital default?",
+		"@You Do guest library passes allow reserving study rooms more than twenty-four hours in advance?",
+		"@You Should damaged-book reports notify the acquisition desk immediately or batch at closing time?",
+		"@You Confirm whether expired library cards can still view past reading history in read-only mode.",
+		"@You Should quiet-room bookings auto-release if the member does not check in within fifteen minutes?",
+		"@You Confirm whether youth cards require guardian approval before placing interbranch holds.\n\nWe currently check age at checkout, and applying the same policy at hold creation avoids cancelled transfers.",
+		"@You Should self-checkout kiosks print receipts by default or ask the member each visit?",
+		"@You Confirm whether branch holiday closures automatically extend active due dates to the next open morning.",
+		"@You Should waitlist position alerts show exact queue numbers or a broad readiness estimate?",
+		"@You Confirm whether reference-only periodicals should appear in member catalog search with an in-branch badge.",
+		"@You Should lost-item replacement invoices accept partial payments at the circulation desk?",
+		"@You Confirm whether staff announcements pin to the top of the member portal for forty-eight hours.",
+		"@You Should bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?",
+		"@You Confirm whether email digests combine multiple due-soon items into one daily summary message.",
+	}
+	for _, text := range topics {
+		ws.team.AgentMessage(current.Team.Channel, ws.guideHandle, text)
+	}
+	ws.run.summary = "Inspect sixteen pending requests inside the anchored Needs you tray across desktop and phone."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return len(view.Waiting) >= len(topics)
+	})
 }
 
 // postArchitectQuestion sends a real project-channel entry from the fixture's

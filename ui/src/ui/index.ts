@@ -26,7 +26,7 @@ export {
   ArrivalToast, NeedsYouTray,
   type ArrivalToastProps, type NeedsYouTrayProps,
 } from "./attention";
-export { usePresence, type PresenceState } from "./motion";
+export { isNarrowEditableFocused, usePresence, type PresenceState } from "./motion";
 export {
   LiveTeamCard,
   RoleAvatar,

@@ -484,21 +484,23 @@ export function WorkspaceOverlays({
           ]}
         />
       ) : null}
-      <ArrivalToast
-        request={arrivalRequest}
-        message={arrivalMessage}
-        extraCount={arrivalExtraCount}
-        disabled={disabled || disconnected}
-        dismissing={arrivalRequest?.message !== undefined &&
-          agentsState.dismissingMessageKeys.has(teamMessageRefKey(arrivalRequest.message))}
-        dismissError={agentsState.dismissMessageError}
-        serviceTitles={serviceTitles}
-        singleServiceKey={singleServiceKey}
-        onReply={(req) => agents.replyToMessageRequest(req, team)}
-        onDismiss={(ref) => void agents.dismissMessage(ref)}
-        onHide={agents.hideArrivalToast}
-        onOpenTray={() => agents.setNeedsYouOpen(true)}
-      />
+      {agentsState.needsYouOpen ? null : (
+        <ArrivalToast
+          request={arrivalRequest}
+          message={arrivalMessage}
+          extraCount={arrivalExtraCount}
+          disabled={disabled || disconnected}
+          dismissing={arrivalRequest?.message !== undefined &&
+            agentsState.dismissingMessageKeys.has(teamMessageRefKey(arrivalRequest.message))}
+          dismissError={agentsState.dismissMessageError}
+          serviceTitles={serviceTitles}
+          singleServiceKey={singleServiceKey}
+          onReply={(req) => agents.replyToMessageRequest(req, team)}
+          onDismiss={(ref) => void agents.dismissMessage(ref)}
+          onHide={agents.hideArrivalToast}
+          onOpenTray={() => agents.setNeedsYouOpen(true)}
+        />
+      )}
       <QuickMessagePopover
         open={agentsState.quickMessageOpen}
         stage={quickStage}

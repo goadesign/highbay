@@ -4,7 +4,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Popover as Primitive } from "radix-ui";
 import {
-  channelMessageContent, rewriteTeamMentions, stripLeadingYouMention,
+  channelMessageContent, stripLeadingYouMention,
   teamMessageRefID, teamMessageRefKey, teamMessageRefMatches,
 } from "../domain/conversation";
 import type { WorkspaceAddress } from "../domain/journey";
@@ -14,8 +14,7 @@ import type {
 } from "../types";
 import { useDialogPortalContainer } from "./dialog";
 import { Icon } from "./icon";
-import { renderMessageMarkdown } from "./message-markdown";
-import { usePresence } from "./motion";
+import { isNarrowEditableFocused, usePresence } from "./motion";
 import { Badge, Button, LinkButton } from "./primitives";
 import { renderProseWithMentions, RoleAvatar } from "./team-activity";
 import { WorkspaceLink } from "./workspace-bar";
@@ -92,7 +91,6 @@ export function NeedsYouTray({
   onRetry,
 }: NeedsYouTrayProps) {
   const portalContainer = useDialogPortalContainer();
-  const [expandedKeys, setExpandedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [bumping, setBumping] = useState(false);
   const prevCountRef = useRef<number | null>(null);
   const suppressCloseFocusRef = useRef(false);
@@ -115,15 +113,6 @@ export function NeedsYouTray({
 
   if (reviewCount === 0 && !statusUnknown && !open) {
     return null;
-  }
-
-  function toggleExpanded(key: string) {
-    setExpandedKeys((current) => {
-      const next = new Set(current);
-      if (next.has(key)) next.delete(key);
-      else next.add(key);
-      return next;
-    });
   }
 
   const triggerLabel = disconnected && reviewCount > 0
@@ -199,11 +188,7 @@ export function NeedsYouTray({
             {reviewCount === 0 && unreadable.length === 0 ? (
               <div className="needs-you-tray-empty">
                 <strong>All caught up</strong>
-                <p>
-                  {disconnected
-                    ? "Reconnect to check for new requests."
-                    : "Everything that needed you is handled."}
-                </p>
+                {disconnected ? <p>Reconnect to check for new requests.</p> : null}
               </div>
             ) : null}
             {reviewCount > 0 ? (
@@ -222,15 +207,13 @@ export function NeedsYouTray({
                       const loaded = ref === undefined
                         ? undefined
                         : messages.find((item) => teamMessageRefMatches(item, ref));
-                      const rawProse = loaded !== undefined
-                        ? stripLeadingYouMention(channelMessageContent(loaded.text).prose)
+                      const parsed = loaded !== undefined ? channelMessageContent(loaded.text) : undefined;
+                      const rawProse = parsed !== undefined
+                        ? stripLeadingYouMention(parsed.prose)
                         : stripLeadingYouMention(req.summary);
                       const displayProse = rawProse === "" ? "Attached a file in Project channel." : rawProse;
-                      const markdownProse = loaded !== undefined
-                        ? rewriteTeamMentions(displayProse, loaded.mentions, serviceTitles, singleServiceKey)
-                        : displayProse;
-                      const expandable = markdownProse.length > 140 || markdownProse.includes("\n");
-                      const expanded = expandedKeys.has(itemKey);
+                      const hasMoreContent = ref !== undefined &&
+                        (displayProse.length > 140 || displayProse.includes("\n") || (parsed?.files.length ?? 0) > 0);
                       const when = ref !== undefined ? formatRelativeTime(ref.sent_at_ms) : "";
                       const refKey = ref !== undefined ? teamMessageRefKey(ref) : null;
                       const dismissing = refKey !== null && dismissingMessageKeys?.has(refKey) === true;
@@ -242,15 +225,19 @@ export function NeedsYouTray({
                             <Badge variant="accent">{agentRequestLabels.message}</Badge>
                             {when === "" ? null : <time className="needs-you-tray-when">{when}</time>}
                           </div>
-                          <div className="needs-you-tray-summary" data-expanded={expanded || undefined}>
-                            {expanded
-                              ? renderMessageMarkdown(markdownProse)
-                              : <p>{renderProseWithMentions(displayProse, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>}
+                          <div className="needs-you-tray-summary">
+                            <p>{renderProseWithMentions(displayProse, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
                           </div>
-                          {expandable ? (
-                            <div className="needs-you-tray-expand">
-                              <LinkButton variant="quiet" onClick={() => toggleExpanded(itemKey)}>
-                                {expanded ? "Show less" : "Show full message"}
+                          {hasMoreContent ? (
+                            <div className="needs-you-tray-open">
+                              <LinkButton
+                                variant="quiet"
+                                onClick={() => {
+                                  closeForAction();
+                                  onOpenChannel(teamMessageRefID(ref));
+                                }}
+                              >
+                                Read message
                               </LinkButton>
                             </div>
                           ) : null}
@@ -516,6 +503,17 @@ export function ArrivalToast({
     }, autoHideMs);
     return () => window.clearTimeout(timer);
   }, [open, requestKey, paused, autoHideMs]);
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return;
+    const handleFocusIn = () => {
+      if (isNarrowEditableFocused()) {
+        onHideRef.current();
+      }
+    };
+    document.addEventListener("focusin", handleFocusIn);
+    return () => document.removeEventListener("focusin", handleFocusIn);
+  }, [open]);
 
   if (!presence.mounted || active === null || active.request.message === undefined) {
     return null;

@@ -21,6 +21,7 @@ import {
   channelDraftKey, channelRecipientKey, channelReplyKey, saveStoredValue, storedValue,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
+import { isNarrowEditableFocused } from "./ui";
 
 // ChannelDraft keeps the text and routing of one unsent channel message together.
 interface ChannelDraft {
@@ -157,7 +158,7 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.arrivalToastKey = null;
     }
     const channelVisible = state.open && state.tab === "channel";
-    if (newestNewKey !== null && !channelVisible && !state.needsYouOpen) {
+    if (newestNewKey !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused()) {
       state.arrivalToastKey = newestNewKey;
       state.dismissMessageError = null;
     }
