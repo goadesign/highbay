@@ -23,6 +23,7 @@ export interface ActivityPanelRole {
   handle: string;
   title: string;
   summary?: string;
+  error?: string | null;
   steps?: readonly ProgressStep[];
   messages?: ActivityPanelAction;
   actions?: readonly (ActivityPanelAction & { id: string })[];
@@ -38,12 +39,14 @@ interface ActivityPanelProps {
   row: ActivityPanelRow | undefined;
   groups: readonly ActivityPanelGroup[];
   expanded: boolean;
+  focusHandle?: string | null;
+  onFocusHandled?: () => void;
   onToggle: () => void;
 }
 
 // ActivityPanel keeps the same disclosure and adjacent action on desktop and
 // phone. Only the expanded list moves, so opening it never reflows the stage.
-export function ActivityPanel({ row, groups, expanded, onToggle }: ActivityPanelProps) {
+export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandled, onToggle }: ActivityPanelProps) {
   const details = useId();
   const disclosure = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
@@ -61,6 +64,17 @@ export function ActivityPanel({ row, groups, expanded, onToggle }: ActivityPanel
       host.style.removeProperty("--workspace-activity-h");
     };
   }, [shown]);
+  useEffect(() => {
+    if (!expanded || !focusHandle) return;
+    const frame = window.requestAnimationFrame(() => {
+      const roles = panel.current?.querySelectorAll<HTMLElement>("[data-activity-role]");
+      const role = Array.from(roles ?? []).find((element) => element.dataset.activityRole === focusHandle);
+      const action = role?.querySelector<HTMLElement>("[data-activity-recovery]:not(:disabled)");
+      (action ?? role ?? disclosure.current)?.focus();
+      onFocusHandled?.();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [expanded, focusHandle, onFocusHandled]);
   return (
     <>
       <span className="highbay-visually-hidden" role="status">{row?.announcement}</span>
@@ -95,7 +109,7 @@ export function ActivityPanel({ row, groups, expanded, onToggle }: ActivityPanel
               {row.count === undefined ? null : <span className="activity-panel-count">{row.count}</span>}
               <Icon name="caret" />
             </Button>
-            {row.action === undefined ? null : (
+            {row.action === undefined || expanded ? null : (
               <Button variant="secondary" disabled={row.action.disabled} onClick={row.action.onClick}>
                 {row.action.label}
               </Button>
@@ -106,10 +120,11 @@ export function ActivityPanel({ row, groups, expanded, onToggle }: ActivityPanel
               <div className="activity-panel-group" key={group.id} data-activity-subject={group.id}>
                 {group.title === undefined ? null : <h2 className="activity-panel-subject">{group.title}</h2>}
                 {group.roles.map((role) => (
-                  <div className="activity-panel-role" key={role.handle}>
+                  <div className="activity-panel-role" key={role.handle} data-activity-role={role.handle} tabIndex={-1}>
                     <p className="activity-panel-role-title"><strong>{role.title}</strong>
                       {role.summary === undefined ? null : <span>{role.summary}</span>}
                     </p>
+                    {role.error ? <p className="workspace-error" role="alert">{role.error}</p> : null}
                     {role.steps === undefined || role.steps.length === 0 ? null : (
                       <ol className="activity-panel-checklist">
                         {role.steps.map((step, index) => (
@@ -137,7 +152,8 @@ export function ActivityPanel({ row, groups, expanded, onToggle }: ActivityPanel
                     {role.actions === undefined || role.actions.length === 0 ? null : (
                       <div className="activity-panel-actions">
                         {role.actions.map((action) => (
-                          <Button key={action.id} variant="secondary" disabled={action.disabled} onClick={action.onClick}>
+                          <Button key={action.id} variant="secondary" disabled={action.disabled} onClick={action.onClick}
+                            data-activity-recovery={action.id === "recovery" ? "" : undefined}>
                             {action.label}
                           </Button>
                         ))}

@@ -498,6 +498,13 @@
 }
 
 @media (max-width: 900px) {
+  #highbay-workspace-view:has(> .workspace-activity-panel) .ui-design-diagram:not([data-maximized="true"]) .diagram-card-shelf {
+    position: fixed;
+    inset: auto 0 calc(var(--workspace-activity-h) + var(--workspace-dock-h));
+    z-index: 25;
+    margin-block-start: 0;
+  }
+
   .diagram-card[data-state="closing"] {
     transition: opacity var(--dur-panel-exit) var(--ease-standard);
   }

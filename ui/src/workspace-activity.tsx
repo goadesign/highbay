@@ -124,7 +124,8 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const isFirstRequest = visibleGroup?.id.startsWith("change:") === true &&
     workspace.designing.length === 1 && workspace.designing[0].state !== "proposal" &&
     visibleGroup.id === "change:" + workspace.designing[0].change_id && !workspace.has_current_design && workspace.merged.length === 0;
-  const expanded = preference === "open" || (preference === null && !phone && isFirstRequest);
+  const focusHandle = props.agents.state.activityFocusHandle;
+  const expanded = focusHandle != null || preference === "open" || (preference === null && !phone && isFirstRequest);
   function acknowledgeResult(runID: string) {
     setOpenedResult(runID);
     saveStoredValue(openedResultKey, runID);
@@ -135,7 +136,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     setPreference(next);
     saveStoredValue(expandedKey, next);
   }
-  return <ActivityPanel row={row} groups={details} expanded={expanded} onToggle={toggle} />;
+  return <ActivityPanel row={row} groups={details} expanded={expanded} focusHandle={focusHandle} onToggle={toggle}
+    onFocusHandled={() => {
+      props.agents.consumeActivityFocus();
+      setPreference("open");
+      saveStoredValue(expandedKey, "open");
+    }}
+  />;
 }
 
 // describeSubject labels the server's subject while keeping its identity as the display key.
@@ -159,9 +166,13 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     disabled, onClick: (event) => agents.toggleTerminal(role, event.currentTarget),
   } : undefined;
   const roleKind = role.role;
-  const start: ActivityPanelAction | undefined = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
-    label: "Start", disabled: disabled || agents.state.teamActionPending,
+  const start = canStartRoleSession(role) && isConfigurableAgentRole(roleKind) ? {
+    id: "recovery", label: "Start", disabled: disabled || agents.state.teamActionPending,
     onClick: () => void agents.startModelRole(roleKind, role.service_key),
+  } : undefined;
+  const restart = canRestartErroredRole(role) ? {
+    id: "recovery", label: agents.state.restartingHandle === role.handle ? "Restarting…" : "Restart",
+    disabled: disabled || agents.state.restartRole, onClick: () => void agents.restartTerminal(role),
   } : undefined;
   const detail = {
     starting: "Starting…",
@@ -179,16 +190,17 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
   }[work.state];
   let tone: ActivityPanelRow["tone"] = "working";
   let action: ActivityPanelAction | undefined;
+  let recovery: (ActivityPanelAction & { id: string }) | undefined;
   switch (work.state) {
     case "starting": case "waiting_to_open": case "reading": case "working": break;
     case "stopped": case "stopped_before_open":
       tone = "stopped";
-      action = start;
+      recovery = restart ?? start;
       break;
     default:
       tone = "you";
-      action = work.state === "error" && canRestartErroredRole(role)
-        ? { label: "Restart", disabled, onClick: () => void agents.restartTerminal(role) } : terminal;
+      recovery = work.state === "error" ? restart : undefined;
+      action = terminal;
   }
 
   // A browser send can report immediate delivery before the next workspace read.
@@ -222,10 +234,14 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     agent: true,
     row: {
       title: name, detail: sent ?? (tone === "working" && doing >= 0 ? work.steps[doing].title : detail),
-      tone, count, action,
+      tone, count, action: recovery ?? action,
       announcement: tone === "working" ? `${name} has work in progress` : `${name}. ${detail}`,
     },
-    role: { handle: role.handle, title: name, summary: sent ?? detail, steps: work.steps, messages, actions: terminal === undefined ? [message] : [terminal, message] },
+    role: {
+      handle: role.handle, title: name, summary: sent ?? detail, steps: work.steps, messages,
+      error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
+      actions: [recovery, terminal, message].filter((item) => item !== undefined),
+    },
   };
 }
 

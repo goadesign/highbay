@@ -47,11 +47,15 @@ func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*ge
 		}
 		subject, key := project, "project"
 		if role.Role == "builder" || role.Role == "test_writer" {
-			if state.target == nil || state.target.Paused || facts.AssignedTarget != state.target.Target.ID {
+			if state.target != nil && !state.target.Paused && facts.AssignedTarget == state.target.Target.ID {
+				subject = genhighbay.NewWorkspaceActivitySubjectBuild(facts.AssignedTarget)
+				key = "build:" + string(facts.AssignedTarget)
+			} else if attention[role.Handle] == "" {
 				continue
+			} else {
+				work.Headline = nil
+				work.Steps = []*genhighbay.ProgressStep{}
 			}
-			subject = genhighbay.NewWorkspaceActivitySubjectBuild(facts.AssignedTarget)
-			key = "build:" + string(facts.AssignedTarget)
 		} else if changeID != "" {
 			subject = genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID))
 			key = "change:" + changeID
@@ -163,7 +167,7 @@ func selectAgentActivity(
 	}
 	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle, State: kind, Steps: []*genhighbay.ProgressStep{}}
 	if kind != "stopped" && kind != "stopped_before_open" && kind != "error" && role.Progress != nil &&
-		(role.State == "working" || role.State == "waiting" || role.State == "needs_you") {
+		(role.State == "working" || role.State == "waiting" || attention != "") {
 		result.Headline = &role.Progress.Headline
 		result.Steps = nonNilSlice(role.Progress.Steps)
 	}

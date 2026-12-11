@@ -2385,6 +2385,9 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
 
   await verifyAgentsDockMotion(tab, viewports, themes[0]);
   await openProjectChannel(tab);
+  await evaluate(tab, `Promise.allSettled(
+    document.querySelector(".ui-dock").getAnimations().map((animation) => animation.finished)
+  )`);
   const modelsTab = await evaluate(tab, `(() => {
     const tab = Array.from(document.querySelectorAll(".ui-dock [role='tab']"))
       .find((item) => item.textContent.trim() === "Models");
@@ -2439,7 +2442,11 @@ async function requireArchitectModelStatus(tab, status) {
       !/stopped before finishing its assignment/i.test(row.textContent);
   })()`, 10000);
   if (model.timed_out) {
-    throw new Error(`verify-repair-recovery: Models did not show the Architect as "${status}"`);
+    const observed = await evaluate(tab, `({
+      tab: document.querySelector(".ui-dock")?.dataset.tab,
+      architect: document.querySelector('.ui-dock-content:not([hidden]) .model-control-row[aria-label="Architect"]')?.innerText,
+    })`);
+    throw new Error(`verify-repair-recovery: Models did not show the Architect as "${status}": ${JSON.stringify(observed)}`);
   }
 }
 
@@ -3176,6 +3183,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await verifyDockPreference(tab, viewports, primaryTheme);
   } else if (scenarioName === "verify-repair-recovery") {
     await requireArchitectModelStatus(tab, "Stopped with error");
+    await closeAgentsDock(tab);
     const actionable = await until(tab, `(() => {
       const needsYou = Array.from(document.querySelectorAll("button, a")).some((item) =>
         /^needs you/i.test(item.textContent.trim()) && item.getBoundingClientRect().width > 0

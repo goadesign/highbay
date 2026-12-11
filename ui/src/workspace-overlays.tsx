@@ -572,13 +572,10 @@ export function WorkspaceNeedsYouTray({
       singleServiceKey={singleServiceKey}
       dismissingMessageKeys={agents.state.dismissingMessageKeys}
       dismissMessageError={agents.state.dismissMessageError}
-      restartingHandle={agents.state.restartingHandle}
-      restartErrorHandle={agents.state.restartErrorHandle}
-      restartErrorMessage={agents.state.restartErrorMessage}
       onNavigate={onNavigate}
       onOpenAgent={agents.openTerminal}
       onFocusAgent={(role, id) => agents.focusAgentInChannel(role, id, team.recent_messages)}
-      onRestartAgent={(role) => void agents.restartTerminal(role)}
+      onOpenRecovery={agents.focusActivityRole}
       onOpenChannel={(id) => id === undefined ? agents.openChannel() : agents.focusChannelMessage(id)}
       onReplyMessageRequest={(req) => agents.replyToMessageRequest(req, team)}
       onDismissMessage={(ref) => void agents.dismissMessage(ref)}

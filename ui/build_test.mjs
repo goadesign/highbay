@@ -8230,12 +8230,10 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
         statusUnknown: false,
         disconnected: false,
         serviceTitles,
-        restartErrorHandle: "builder-billing",
-        restartErrorMessage: "restart failed cleanly",
         onNavigate: () => {},
         onOpenAgent: (role) => clicks.push(`terminal:${role.handle}`),
         onFocusAgent: (role) => clicks.push(`channel:${role.handle}`),
-        onRestartAgent: (role) => clicks.push(`restart:${role.handle}:${role.service_key ?? ""}`),
+        onOpenRecovery: (handle) => clicks.push(`activity:${handle}`),
         onOpenChannel: (id) => clicks.push(`open-channel:${id ?? ""}`),
         onReplyMessageRequest: (req) => clicks.push(`reply:${req.message?.channel}:${req.message?.seq}`),
         onDismissMessage: (ref) => clicks.push(`dismiss:${ref.channel}:${ref.seq}:${ref.sent_at_ms}`),
@@ -8244,28 +8242,27 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     });
     const trayEl = dom.window.document.getElementById("highbay-needs-you-tray");
     assert.ok(trayEl !== null, "NeedsYouTray renders anchored popover content when open");
-    assert.ok(trayEl.innerHTML.includes("Restart Builder · Billing") && trayEl.innerHTML.includes("restart failed cleanly"),
-      "NeedsYouTray exposes inline Restart and inline error alert for crashed managed Builder");
-    assert.equal(trayEl.innerHTML.includes("Restart Architect") || trayEl.innerHTML.includes("Restart Test repair"), false,
-      "NeedsYouTray never renders managed Restart for attached external Architect or non-configurable Test repair");
+    assert.doesNotMatch(trayEl.innerHTML, /Restart (Builder|Architect|Test repair)/,
+      "the tray sends recovery to the activity panel");
     assert.equal(/<button\b[^>]*>(?:(?!<\/button>).)*<button\b/s.test(trayEl.innerHTML), false,
       "NeedsYouTray must never nest interactive <button> elements inside <button>");
     const findTrayButton = (label) => Array.from(trayEl.querySelectorAll("button"))
       .find((btn) => btn.textContent?.trim() === label);
-    ReactDOM.flushSync(() => findTrayButton("Restart Builder · Billing")?.click());
-    const trayChannelButtons = Array.from(trayEl.querySelectorAll("button")).filter((btn) => btn.textContent?.trim() === "Open channel");
-    assert.equal(trayChannelButtons.length, 3, "each error item offers Open channel");
-    for (const btn of trayChannelButtons) ReactDOM.flushSync(() => btn.click());
+    const recoveryLinks = Array.from(trayEl.querySelectorAll('li[data-kind="error"] button'));
+    assert.equal(recoveryLinks.length, 3, "each error item offers only one action");
+    for (const link of recoveryLinks) {
+      assert.equal(link.textContent.trim(), "Open activity");
+      ReactDOM.flushSync(() => link.click());
+    }
     const trayTerminalBtn = Array.from(trayEl.querySelectorAll(".needs-you-tray-row .ui-link-button"))[0];
     assert.ok(trayTerminalBtn !== undefined, "terminal question row renders clickable link button");
     ReactDOM.flushSync(() => trayTerminalBtn.click());
     ReactDOM.flushSync(() => findTrayButton("Reply")?.click());
     ReactDOM.flushSync(() => findTrayButton("Dismiss")?.click());
     assert.deepEqual(clicks, [
-      "restart:builder-billing:billing",
-      "channel:builder-billing",
-      "channel:guide-1",
-      "channel:repair-1",
+      "activity:builder-billing",
+      "activity:guide-1",
+      "activity:repair-1",
       "terminal:tester-1",
       "reply:#shop:9",
       "dismiss:#shop:9:1700000009000",

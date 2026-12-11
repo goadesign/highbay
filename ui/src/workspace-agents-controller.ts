@@ -69,6 +69,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     tab: "channel" as AgentsTab,
     opener: null as HTMLElement | null,
     needsYouOpen: false,
+    activityFocusHandle: null as string | null,
     arrivalToastKey: null as string | null,
     dismissingMessageKeys: new Set<string>(),
     dismissMessageError: null as string | null,
@@ -173,6 +174,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.channelReadError = null;
     state.restartingHandle = null;
     state.needsYouOpen = false;
+    state.activityFocusHandle = null;
     state.arrivalToastKey = null;
     state.dismissingMessageKeys = new Set<string>();
     state.dismissMessageError = null;
@@ -680,6 +682,19 @@ export function createAgentsController(host: AgentsControllerHost) {
     else openTerminal(role, trigger);
   }
 
+  // focusActivityRole reveals the activity panel and transfers focus from Needs you.
+  function focusActivityRole(handle: string) {
+    state.open = false;
+    state.opener = null;
+    state.terminalAutoFocus = false;
+    state.activityFocusHandle = handle;
+    host.render();
+  }
+
+  function consumeActivityFocus() {
+    state.activityFocusHandle = null;
+  }
+
   function consumeTerminalAutoFocus() {
     state.terminalAutoFocus = false;
   }
@@ -810,6 +825,8 @@ export function createAgentsController(host: AgentsControllerHost) {
     sendChannelMessage,
     openTerminal,
     toggleTerminal,
+    focusActivityRole,
+    consumeActivityFocus,
     consumeTerminalAutoFocus,
     createTerminalTicket,
     restartTerminal,

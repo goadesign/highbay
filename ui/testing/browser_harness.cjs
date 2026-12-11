@@ -1101,6 +1101,7 @@ async function runDiagramExportScenario(dt, input, facts) {
     document.activeElement?.getAttribute("aria-label") === "Maximize diagram"`)).timed_out) {
     throw new Error("Second Escape at 390px did not restore Maximize and return focus");
   }
+  await checkArchitectRecoveryAndDiagramShelf(tab);
   await setViewport(tab, 960, 800);
 
   await navigate(tab, input.origin + "/views?view=document");
@@ -1203,6 +1204,60 @@ async function runDiagramExportScenario(dt, input, facts) {
     throw new Error("The generated branch did not reopen at its read-only Markdown section");
   }
   await dt.send("Target.closeTarget", { targetId: tab.targetId });
+}
+
+// checkArchitectRecoveryAndDiagramShelf opens the single recovery control and
+// then clicks diagram details with the activity sheet still expanded at 390px.
+async function checkArchitectRecoveryAndDiagramShelf(tab) {
+  await evaluate(tab, `document.getElementById("highbay-needs-you-toggle")?.click(), true`);
+  const recoveryRow = `Array.from(document.querySelectorAll('#highbay-needs-you-tray [data-kind="error"]'))
+    .find((row) => row.querySelector("strong")?.textContent.trim() === "Architect")`;
+  if ((await until(tab, `(${recoveryRow}) !== undefined`)).timed_out) {
+    throw new Error("Needs you did not show the stopped Architect");
+  }
+  const recoveryButtons = `Array.from(document.querySelectorAll("button")).filter((button) =>
+    !button.disabled && button.getClientRects().length > 0 && /^(Start|Restart)( Architect)?$/.test(button.textContent.trim()))`;
+  const buttonCount = await evaluate(tab, `(${recoveryButtons}).length`);
+  if (buttonCount !== 1) throw new Error(`Expected one enabled Architect recovery action, found ${buttonCount}`);
+  await evaluate(tab, `(${recoveryRow}).querySelector("button")?.click(), true`);
+  if ((await until(tab, `(${recoveryButtons}).length === 1 &&
+    document.activeElement === (${recoveryButtons})[0] && document.activeElement.hasAttribute("data-activity-recovery")`)).timed_out) {
+    throw new Error("Open activity did not focus the only Architect recovery action");
+  }
+
+  const node = await until(tab, `(() => {
+    const item = document.querySelector("figure svg g[data-node], figure svg g.node");
+    if (!item) return null;
+    const bounds = item.getBoundingClientRect();
+    return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+  })()`);
+  if (node.timed_out) throw new Error("The phone diagram did not show a selectable node");
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.dt.send("Input.dispatchMouseEvent", { ...node.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
+  const shelf = await until(tab, `(() => {
+    const panel = document.querySelector(".workspace-activity-panel");
+    const shelf = document.querySelector(".diagram-card-shelf");
+    const button = shelf?.querySelector("button");
+    if (!panel || !shelf || !button) return null;
+    const bounds = button.getBoundingClientRect();
+    const x = bounds.left + bounds.width / 2;
+    const y = bounds.top + bounds.height / 2;
+    if (shelf.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 1 ||
+        !button.contains(document.elementFromPoint(x, y))) return null;
+    return { x, y };
+  })()`);
+  if (shelf.timed_out) throw new Error("Show details did not stay clickable above the activity panel at 390px");
+  for (const type of ["mousePressed", "mouseReleased"]) {
+    await tab.dt.send("Input.dispatchMouseEvent", { ...shelf.value, type, button: "left", clickCount: 1 }, tab.sessionId);
+  }
+  if ((await until(tab, `(() => {
+    const sheet = document.querySelector('.diagram-card-panel[data-state="open"]');
+    const activity = document.querySelector(".workspace-activity-panel");
+    return sheet && activity && sheet.getBoundingClientRect().bottom <= activity.getBoundingClientRect().top + 1;
+  })()`)).timed_out) {
+    throw new Error("The selected diagram item's sheet did not open above the activity panel");
+  }
 }
 
 // runFirstBriefScenario opens a new project and uses the actual browser form
