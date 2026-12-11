@@ -744,10 +744,13 @@ func terminalState(
 		// The agent exited and left its terminal at a shell prompt.
 		return "ended", "none", time.Time{}
 	case !terminal.Reported || terminal.Status == nil:
-		if now.Sub(time.UnixMilli(int64(terminal.CreatedMS))) < teamSilentBound {
-			return "starting", "none", time.Time{}
+		if SilentAgentTerminal(terminal.Terminal, shell, now) {
+			return "needs_you", "silent", time.Time{}
 		}
-		return "needs_you", "silent", time.Time{}
+		if terminal.Reported || terminal.Status != nil || terminal.CreatedMS == 0 {
+			return "unknown", "none", time.Time{}
+		}
+		return "starting", "none", time.Time{}
 	}
 	since = terminal.statusObservedAt
 	if terminal.StatusMS != 0 {

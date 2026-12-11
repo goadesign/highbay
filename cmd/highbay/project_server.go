@@ -51,6 +51,8 @@ type projectRuntime struct {
 	removeTerminal func(context.Context, string) error
 	// stopHerdr opens the local Core connection used for explicit project shutdown.
 	stopHerdr func(context.Context) (herdrDownClient, error)
+	// upgradeInput supplies the console and whether it accepts an interactive answer.
+	upgradeInput func() (io.Reader, bool)
 	// listen binds only the saved project address; tests observe the actual close boundary.
 	listen func(string, string) (net.Listener, error)
 	// idleWindow overrides the project's quiet period in tests.
@@ -109,6 +111,7 @@ func productionProjectRuntime() projectRuntime {
 		preflight:        preflightProjectStart,
 		teamDependencies: projectTeamDependencies,
 		stopHerdr:        dialHerdrForProjectStop,
+		upgradeInput:     terminalUpgradeInput,
 		startTerminal: func(ctx context.Context, state *project.State) (string, error) {
 			return startProjectTerminal(ctx, state, projectHerdrProgram)
 		},
@@ -156,14 +159,14 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 	if err != nil {
 		return err
 	}
-	var replacement func() error
+	var ended upgradeEndings
+	var replaced bool
 	var replace replaceProjectServer
 	if openBrowser {
 		replace = func(ctx context.Context, state *project.State, client *genproject.Client, identity *genproject.ProjectIdentity) error {
-			ended, err := runtime.stopForUpgrade(ctx, state, client, identity)
-			if err == nil {
-				replacement = func() error { return writeUpgradeRestartNotice(diagnostics, ended) }
-			}
+			var err error
+			ended, err = runtime.stopForUpgrade(ctx, state, client, identity, diagnostics)
+			replaced = err == nil
 			return err
 		}
 	}
@@ -172,10 +175,13 @@ func (runtime projectRuntime) startProject(stdout, diagnostics io.Writer, openBr
 		err = errors.Join(err, writeProjectCreatedNotice(diagnostics))
 	}
 	if err != nil {
+		if len(ended.approved) > 0 {
+			return fmt.Errorf("%s %w", approvedAgentNotice(ended.approved), err)
+		}
 		return err
 	}
-	if replacement != nil {
-		if err := replacement(); err != nil {
+	if replaced {
+		if err := writeUpgradeRestartNotice(diagnostics, ended); err != nil {
 			return err
 		}
 	}

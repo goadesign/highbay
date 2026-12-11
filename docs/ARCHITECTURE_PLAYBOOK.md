@@ -224,6 +224,15 @@ When the Architect first calls through `highbay stdio`, or an operator runs `hig
 3. After binding its port, the server publishes a fresh management credential in a private record. `highbay` reads that credential for each request, confirms that the answering server names the same project, folder and owner, and that the same build of `highbay` started it (the server reports the SHA-256 of its executable, read when it started), and only then continues. `highbay status` reads compatible servers and `highbay stop` accepts a server of any build. Before the listener closes, the server revokes the credential and withdraws the record, even when accepting connections failed.
 4. If the server exits before answering, `highbay` reads the last lines from the startup log and includes them in the error.
 
+When the answering build differs from the installed executable, the launcher
+asks the existing server to stop only while its requests, owned work and
+managed terminals are idle. If a local managed terminal has run for at least
+a minute without reporting status, the launcher can ask the person to end
+that exact terminal. After consent it checks the server again, confirms the
+terminal's identity and status from Herdr Core, and ends the approved terminal.
+It then asks the same server to stop through its idle check. The existing
+server owns the decision about ongoing project work throughout the upgrade.
+
 The management credential lets the CLI read project status, attach an Architect
 session, stop the server and ask for a browser link. User decisions require a
 separate browser session. The server issues a single-use link that expires

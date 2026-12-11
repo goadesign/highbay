@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	genprojectserver "github.com/goadesign/highbay/gen/http/project/server"
 	genproject "github.com/goadesign/highbay/gen/project"
@@ -16,6 +17,48 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
+
+// TestSilentAgentTerminal checks when a live agent's lack of reports
+// qualifies for the workspace notice and the upgrade prompt.
+func TestSilentAgentTerminal(t *testing.T) {
+	now := time.Unix(1_700_000_000, 0)
+	for _, test := range []struct {
+		name   string
+		age    time.Duration
+		change func(*hc.Terminal)
+		want   bool
+	}{
+		{name: "under the bound", age: teamSilentBound - time.Millisecond},
+		{name: "at the bound", age: teamSilentBound, want: true},
+		{name: "past the bound", age: teamSilentBound + time.Millisecond, want: true},
+		{name: "reported and cleared", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.Reported = true
+		}},
+		{name: "pending spawn", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.Reason = "spawn_pending"
+		}},
+		{name: "foreground is a shell", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.Foreground = &hc.Foreground{Argv: []string{"/bin/zsh"}}
+		}},
+		{name: "ended", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.State = hc.StateFinished
+		}},
+		{name: "missing creation time", age: teamSilentBound, change: func(term *hc.Terminal) {
+			term.CreatedMS = 0
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			term := hc.Terminal{
+				State: hc.StateLive, CreatedMS: uint64(now.Add(-test.age).UnixMilli()),
+				Foreground: &hc.Foreground{Argv: []string{"cursor-agent"}},
+			}
+			if test.change != nil {
+				test.change(&term)
+			}
+			assert.Equal(t, test.want, SilentAgentTerminal(term, "/bin/zsh", now))
+		})
+	}
+}
 
 // TestUpgradeStopAdmission checks that ongoing work protects the answering
 // server and an accepted stop closes admission even before the listener ends.
