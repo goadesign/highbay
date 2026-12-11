@@ -328,12 +328,6 @@ export function ProjectChannel({
         candidate.detail.toLowerCase().includes(mentionQuery));
   const selectedMentionIndex = matchingMentions.length === 0 ? -1 : Math.min(activeMention, matchingMentions.length - 1);
   const mentionsOpen = active && matchingMentions.length > 0;
-  const mentionMenu = useRef<HTMLUListElement>(null);
-  const mentionPresence = usePresence(mentionsOpen, mentionMenu);
-  const lastMentions = useRef(matchingMentions);
-  useLayoutEffect(() => {
-    if (mentionsOpen) lastMentions.current = matchingMentions;
-  }, [matchingMentions, mentionsOpen]);
 
   function insertMention(candidate: MentionCandidate) {
     if (mentionAt === undefined) return;
@@ -345,7 +339,7 @@ export function ProjectChannel({
     onWords(nextWords, mentionAt === 0 && replyTo === undefined ? candidate.recipient : undefined);
     setCaret(nextCaret);
     setActiveMention(0);
-    setDismissedMentionAt(undefined);
+    setDismissedMentionAt(mentionAt);
     window.requestAnimationFrame(() => {
       composer.current?.focus();
       composer.current?.setSelectionRange(nextCaret, nextCaret);
@@ -593,17 +587,14 @@ export function ProjectChannel({
           </div>
         )}
         <div className="channel-compose-wrap">
-          {mentionPresence.mounted ? (
+          {mentionsOpen ? (
             <ul
               id={mentionListID}
-              ref={mentionMenu}
               className="channel-mention-menu"
-              data-state={mentionPresence.state}
-              inert={!mentionsOpen}
               role="listbox"
               aria-label="Mention an agent"
             >
-              {(mentionsOpen ? matchingMentions : lastMentions.current).map((candidate, index) => (
+              {matchingMentions.map((candidate, index) => (
                 <li
                   key={candidate.key}
                   id={`${mentionListID}-${index}`}

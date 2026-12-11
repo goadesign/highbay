@@ -49,6 +49,8 @@ happening, whether they need to do anything, and what they can do if they want t
    newly inserted card, reserve the new card's space and reveal it after the
    movement. For reduced motion or an explicit focus action, show the card
    immediately.
+   Popovers, action menus, pickers, and notices close at once. Only opening
+   animates. A closing surface never covers or catches taps on what comes next.
 6. **Show the work, calmly — no stopwatches.** Progress is the result growing:
    Flows appearing, checks passing, and plain-English updates inside a fixed
    frame. Never show fake percentages, time estimates, or ticking 1-second

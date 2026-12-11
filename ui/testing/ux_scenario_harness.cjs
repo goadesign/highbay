@@ -1561,6 +1561,87 @@ async function exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, 
   return { viewports: checksByViewport, captures };
 }
 
+// checkLaunchModelsHandoff opens the Models dock from the launch settings
+// without leaving the settings popover over its tabs or controls.
+async function checkLaunchModelsHandoff(tab) {
+  const launch = 'document.querySelector(".model-launch > button")';
+  const launchReady = await until(tab, `Boolean(${launch})`);
+  if (launchReady.timed_out) throw new Error("launch settings did not appear");
+  await evaluate(tab, `${launch}.click()`);
+  const models = 'Array.from(document.querySelectorAll(".ui-popover button"))' +
+    '.find(button => button.textContent.trim() === "Models")';
+  const modelsReady = await until(tab, `Boolean(${models})`);
+  if (modelsReady.timed_out) throw new Error("launch settings did not offer Models");
+  await openWithoutOverlay(tab, `${models}.click()`, ".ui-popover",
+    "launch settings stayed over the Models dock after Models was opened");
+  const dock = await until(tab, 'document.querySelector("#highbay-agents[data-tab=models]") !== null');
+  if (dock.timed_out) throw new Error("launch settings did not open the Models dock");
+  await closeAgentsDock(tab);
+}
+
+// checkChannelRecipientCloses returns to the composer on the first frame
+// after a reader changes whom the channel will notify.
+async function checkChannelRecipientCloses(tab) {
+  const trigger = 'document.querySelector(".workspace-channel-compose button[aria-label=\'Notify agent\']")';
+  await evaluate(tab, `${trigger}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  const skeptic = 'Array.from(document.querySelectorAll(".ui-select-content [role=option]"))' +
+    '.find(option => option.textContent.trim().startsWith("To: Skeptic"))';
+  const ready = await until(tab, `Boolean(${skeptic})`);
+  if (ready.timed_out) throw new Error("the Project channel recipient picker did not open");
+  await openWithoutOverlay(tab, `${skeptic}.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`,
+    ".ui-select-content", "the recipient picker stayed over the Project channel composer after selection");
+  const selected = await evaluate(tab, `${trigger}.innerText.includes("To: Skeptic")`);
+  if (!selected) throw new Error("Project channel did not select the Skeptic as the recipient");
+}
+
+// checkQuickMessageHandoff switches an already visible dock from Models to
+// Project channel, where the composer is immediately in the quick panel's place.
+async function checkQuickMessageHandoff(tab) {
+  await evaluate(tab, `document.querySelector("#highbay-agents [role=tab][aria-controls*=models]")
+    .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  const models = await until(tab, 'document.querySelector("#highbay-agents[data-tab=models]") !== null');
+  if (models.timed_out) throw new Error("the Models tab did not open");
+  await evaluate(tab, `document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "j", ctrlKey: true, bubbles: true }))`);
+  const openChannel = 'Array.from(document.querySelectorAll(".quick-message-popover button"))' +
+    '.find(button => button.textContent.trim() === "Open channel")';
+  const ready = await until(tab, `Boolean(${openChannel})`);
+  if (ready.timed_out) throw new Error("quick message did not offer Open channel");
+  await openWithoutOverlay(tab, `${openChannel}.click()`, ".quick-message-popover",
+    "quick message stayed over the Project channel composer after Open channel");
+  const channel = await until(tab, 'document.querySelector("#highbay-agents[data-tab=channel]") !== null');
+  if (channel.timed_out) throw new Error("quick message did not open Project channel");
+}
+
+// checkChannelMentionClosing keeps the composer focused while a reader
+// dismisses a suggestion or inserts the selected mention.
+async function checkChannelMentionClosing(tab) {
+  const composer = 'document.querySelector(".workspace-channel-compose textarea")';
+  const menu = ".channel-mention-menu";
+  const original = await evaluate(tab, `${composer}.value`);
+  const writeDraft = (words) => evaluate(tab, `(() => {
+    const field = ${composer};
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    field.focus();
+    setter.call(field, ${JSON.stringify(words)});
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  for (const [key, query, expected] of [
+    ["Escape", "@Arch", "@Arch"],
+    ["Enter", "@Architect", "@Architect "],
+  ]) {
+    await writeDraft(query);
+    const offers = await until(tab, 'document.querySelector(".channel-mention-menu [aria-selected=true]") !== null');
+    if (offers.timed_out) throw new Error("the Project channel mention picker did not appear");
+    await openWithoutOverlay(tab, `${composer}.dispatchEvent(new KeyboardEvent("keydown", {
+      key: ${JSON.stringify(key)}, bubbles: true, cancelable: true,
+    }))`, menu, `mention suggestions stayed over Project channel after ${key}`);
+    const continued = await evaluate(tab, `document.activeElement === ${composer} &&
+      ${composer}.value === ${JSON.stringify(expected)} && !${composer}.hasAttribute("aria-activedescendant")`);
+    if (!continued) throw new Error(`Project channel did not keep the draft and composer focus after ${key}`);
+  }
+  await writeDraft(original);
+}
+
 // exerciseIdentityReply responds to an Architect @You question via either the
 // ArrivalToast Reply button or the anchored NeedsYouTray Reply button, proving
 // Project channel opens with reply_to pre-bound and composer focused immediately.
@@ -1572,18 +1653,13 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
     if (toastReady.timed_out) {
       throw new Error("identity-wake-spoof: ArrivalToast did not appear for question reply");
     }
-    const clicked = await evaluate(
-      tab,
-      `(() => {
-        const btn = document.querySelector("#highbay-arrival-toast button[data-variant='primary']");
-        if (!btn || !/^reply$/i.test((btn.textContent || "").trim())) return false;
-        btn.click();
-        return true;
-      })()`
-    );
-    if (!clicked) {
+    const reply = 'document.querySelector("#highbay-arrival-toast button[data-variant=primary]")';
+    const canReply = await evaluate(tab, `/^reply$/i.test((${reply}?.textContent ?? "").trim())`);
+    if (!canReply) {
       throw new Error("identity-wake-spoof: Reply button missing on ArrivalToast");
     }
+    await openWithoutOverlay(tab, `${reply}.click()`, "#highbay-arrival-toast",
+      "identity-wake-spoof: the arrival notice stayed over Project channel after Reply");
     opened = "arrival_toast";
   } else {
     const toggleClicked = await evaluate(
@@ -3652,24 +3728,42 @@ async function checkQuestionArrival(tab, label, expanded) {
     throw new Error(`answer-receipt: ${label} first frame expected Activity expanded=${expanded}, got ${actual}`);
   }
   if (expanded) return;
-  const uncovered = await evaluate(tab, `(() => {
+  const obstruction = await evaluate(tab, `(() => {
     const option = document.querySelector(".ui-question-pick:not(:disabled)");
     option.scrollIntoView({ block: "center", behavior: "instant" });
     const bounds = option.getBoundingClientRect();
     const shelf = document.querySelector(".workspace-activity-panel").getBoundingClientRect();
-    return bounds.top >= 0 && bounds.bottom <= shelf.top + 1 &&
-      option.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+    if (bounds.top < 0 || bounds.bottom > shelf.top + 1) {
+      return "the first answer is outside the visible space above Activity";
+    }
+    const hit = document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    if (option.contains(hit)) return null;
+    const blocker = hit?.closest("[id]") ?? hit;
+    return "the first answer's center hit " +
+      (blocker === null ? "no element" : (blocker.id ? "#" + blocker.id : blocker.tagName));
   })()`);
-  if (!uncovered) throw new Error(`answer-receipt: ${label} left the first answer under Activity`);
+  if (obstruction !== null) throw new Error(`answer-receipt: ${label}: ${obstruction}`);
 }
 
-// openNeedsYouQuestion follows the first Decision link in Needs you.
+// openWithoutOverlay checks the old surface has left on the first frame of a handoff.
+async function openWithoutOverlay(tab, action, overlay, failure) {
+  const remained = await evaluate(tab, `new Promise(resolve => {
+    const outgoing = document.querySelector(${JSON.stringify(overlay)});
+    ${action};
+    requestAnimationFrame(() => resolve(outgoing.isConnected));
+  })`);
+  if (remained) throw new Error(failure);
+}
+
+// openNeedsYouQuestion follows the first Decision link in Needs you and checks
+// that the tray leaves before the browser can draw over the destination.
 async function openNeedsYouQuestion(tab) {
   await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
   const link = 'document.querySelector("#highbay-needs-you-tray a[href*=decision]")';
   const ready = await until(tab, `Boolean(${link})`);
   if (ready.timed_out) throw new Error("the Needs you question link did not render");
-  await evaluate(tab, `${link}.click()`);
+  await openWithoutOverlay(tab, `${link}.click()`, "#highbay-needs-you-tray",
+    "Needs you stayed over the destination after opening a question");
 }
 
 // checkBuildQuestionReentry returns to the exact question from its own Build.
@@ -3961,6 +4055,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   const tab = await openTab(dt);
   await setViewportAndTheme(tab, primaryVP, primaryTheme);
   await navigate(tab, url);
+  if (scenarioName === "identity-wake-spoof") await checkLaunchModelsHandoff(tab);
   await openScenarioStart(tab, origin, scenarioName, state);
   if (scenarioName === "build-turn-pause") await observeWorkspaceMotion(tab);
 
@@ -4139,6 +4234,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await waitForRenderedVersion(tab, origin, `${scenarioName}/after-user-reply`);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "answer-observed") {
+      await checkChannelRecipientCloses(tab);
+      await checkQuickMessageHandoff(tab);
+      await checkChannelMentionClosing(tab);
       // Close the Agents dock before replacement Architect posts so the replacement
       // arrival measures an unobstructed stage and tests explicit Hide + NeedsYouTray.
       await closeAgentsDock(tab);
