@@ -1612,6 +1612,36 @@ async function checkQuickMessageHandoff(tab) {
   if (channel.timed_out) throw new Error("quick message did not open Project channel");
 }
 
+// checkChannelMentionClosing keeps the composer focused while a reader
+// dismisses a suggestion or inserts the selected mention.
+async function checkChannelMentionClosing(tab) {
+  const composer = 'document.querySelector(".workspace-channel-compose textarea")';
+  const menu = ".channel-mention-menu";
+  const original = await evaluate(tab, `${composer}.value`);
+  const writeDraft = (words) => evaluate(tab, `(() => {
+    const field = ${composer};
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    field.focus();
+    setter.call(field, ${JSON.stringify(words)});
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+  for (const [key, query, expected] of [
+    ["Escape", "@Arch", "@Arch"],
+    ["Enter", "@Architect", "@Architect "],
+  ]) {
+    await writeDraft(query);
+    const offers = await until(tab, 'document.querySelector(".channel-mention-menu [aria-selected=true]") !== null');
+    if (offers.timed_out) throw new Error("the Project channel mention picker did not appear");
+    await openWithoutOverlay(tab, `${composer}.dispatchEvent(new KeyboardEvent("keydown", {
+      key: ${JSON.stringify(key)}, bubbles: true, cancelable: true,
+    }))`, menu, `mention suggestions stayed over Project channel after ${key}`);
+    const continued = await evaluate(tab, `document.activeElement === ${composer} &&
+      ${composer}.value === ${JSON.stringify(expected)} && !${composer}.hasAttribute("aria-activedescendant")`);
+    if (!continued) throw new Error(`Project channel did not keep the draft and composer focus after ${key}`);
+  }
+  await writeDraft(original);
+}
+
 // exerciseIdentityReply responds to an Architect @You question via either the
 // ArrivalToast Reply button or the anchored NeedsYouTray Reply button, proving
 // Project channel opens with reply_to pre-bound and composer focused immediately.
@@ -4206,6 +4236,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (scenarioName === "identity-wake-spoof" && state.step_name === "answer-observed") {
       await checkChannelRecipientCloses(tab);
       await checkQuickMessageHandoff(tab);
+      await checkChannelMentionClosing(tab);
       // Close the Agents dock before replacement Architect posts so the replacement
       // arrival measures an unobstructed stage and tests explicit Hide + NeedsYouTray.
       await closeAgentsDock(tab);

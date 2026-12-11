@@ -8759,7 +8759,6 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "highbay-step-ring",
     "highbay-spin",
     "highbay-menu-in",
-    "highbay-menu-out",
     "highbay-focus-wash",
     "highbay-count-bump",
     "highbay-check-settle",

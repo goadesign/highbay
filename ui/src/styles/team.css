@@ -239,11 +239,6 @@
   animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
 }
 
-.channel-mention-menu[data-state="closing"] {
-  pointer-events: none;
-  animation: highbay-menu-out 110ms var(--ease-accel) both;
-}
-
 .channel-mention-option {
   display: grid;
   grid-template-columns: 20px auto minmax(0, 1fr);
