@@ -75,6 +75,13 @@ export function verdictRunKey(address: VerdictAddress): string {
   return JSON.stringify([address.id, address.runID, selectedRun]);
 }
 
+// verdictAgreementFor reads the addressed member from the originating run
+// while evidence for another attempt loads.
+export function verdictAgreementFor(address: VerdictAddress, verdict: VerdictRead | null) {
+  if (verdict?.result.run_id !== address.runID) return;
+  return verdict.result.agreements.find((item) => item.change_id === address.id);
+}
+
 // SelectedChangeContent groups the brief, change card, and evaluated snapshot for an open change.
 export interface SelectedChangeContent {
   brief: SubmittedBrief;
@@ -509,7 +516,7 @@ export function workspaceStageAddressesFor(
   // saved agreement revision inside a multi-agreement build), falling back to
   // the open build's primary agreement only when no member is addressed.
   if (address.kind === "verdict" && verdict !== null) {
-    const verdictAgreement = verdict.result.agreements.find((item) => item.change_id === address.id);
+    const verdictAgreement = verdictAgreementFor(address, verdict);
     links.Design = {
       kind: "change",
       id: verdictAgreement?.change_id ?? verdict.result.change_id,
