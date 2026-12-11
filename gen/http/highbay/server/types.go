@@ -12739,10 +12739,19 @@ type WorkspaceChangeResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// The owner's choice to review this exact proposed revision later, when saved.
+	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for a saved brief. Absent on a proposal.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+}
+
+// ProposalDeferralResponseBody is used to define fields on response body types.
+type ProposalDeferralResponseBody struct {
+	// Decision keys and ambiguity IDs still available to answer on this proposal.
+	// An empty list means there are no open questions.
+	QuestionKeys []string `form:"question_keys" json:"question_keys" xml:"question_keys"`
 }
 
 // BriefDeliveryResponseBody is used to define fields on response body types.

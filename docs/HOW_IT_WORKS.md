@@ -281,9 +281,17 @@ the commitment changes, you choose again.
 Open a question from **Needs you** to jump straight to that Decision in the
 proposal it came from. If the proposal changes while you are answering,
 Highbay keeps your draft so you can read the latest proposal before submitting.
-**Skip for now** leaves the question open so you can come back to it. On a
-ready proposal, **Change** beside **Agree and build** shows who will start and
-their launch choices.
+**Skip for now** leaves the question open. **Not now** keeps the whole
+proposal for later and removes its questions from **Needs you**. Open the
+**Kept for later** row in Work to answer the remaining questions. Answering
+a question or receiving a newer proposal ends the deferral. On a ready
+proposal, **Change** beside **Agree and build** shows who will start and their
+launch choices.
+
+When a proposal changes work in the active build, **Not now** returns to its
+card under **Proposed during this build**. **Discard update** keeps the current
+build as agreed. **Agree for after this build** saves the agreement for the
+next build. **In this build** shows the agreements the agents are building now.
 
 The [change operations](REFERENCE.md#changes) describe how the user and
 agents read or act on each revision.

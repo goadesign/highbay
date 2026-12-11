@@ -1,7 +1,7 @@
 // Validate organizes the verified result into three inline tabs — Overview,
 // Try it live, and Evidence & runs — keeping Approve and merge clear above the fold.
 import React, { useState } from "react";
-import type { VerdictAddress, VerdictTab, WorkspaceAddress } from "../../domain/journey";
+import { changeRevisionKey, type VerdictAddress, type VerdictTab, type WorkspaceAddress } from "../../domain/journey";
 import type {
   AgreedChangeSummary, BuildVerificationList, LiveTargetStatus, MergedBranch,
   ModelConnection, Operations, VerificationReviewResult, WorkspaceVerdict,
@@ -49,6 +49,7 @@ interface VerdictViewProps {
   history: BuildVerificationList;
   currentResult?: VerdictAddress;
   currentNotice?: WorkspaceVerdict;
+  deferredProposals: ReadonlySet<string>;
   merged?: MergedBranch;
   branch?: string;
   branchCommit?: string;
@@ -68,7 +69,7 @@ interface VerdictViewProps {
 // VerdictView renders the three-tab Validate stage (Overview, Try it live, Evidence & runs)
 // and uses the server's observed approval state to label its merge action.
 export function VerdictView({
-  address, result, evidenceResult = result, history, currentResult, currentNotice, merged, branch, branchCommit,
+  address, result, evidenceResult = result, history, currentResult, currentNotice, deferredProposals, merged, branch, branchCommit,
   nextProposal, buildAddress, repairing = false, previous, liveTrial,
   onNavigate, onMerge, onCheckAgain, onSetAside, pending, error,
 }: VerdictViewProps) {
@@ -116,7 +117,7 @@ export function VerdictView({
   const lateFindings = lateReview?.late_findings.filter((finding) => finding.kind !== "reviewed") ?? [];
   const blocking = currentNotice?.blocking_defect_proposal;
   const waiting = blocking ?? currentNotice?.waiting_enhancement;
-  const update: WorkspaceAddress | undefined = waiting === undefined ? undefined : {
+  const update: WorkspaceAddress | undefined = waiting === undefined || deferredProposals.has(changeRevisionKey(waiting)) ? undefined : {
     kind: "change", id: waiting.change_id, proposal: { revision: waiting.request_revision },
   };
   const agreements = merged?.merged_agreements ?? result.agreements;
@@ -413,7 +414,8 @@ export function VerdictView({
               </section>
             )}
 
-            {approval.state === "blocked" && passed && blocking === undefined ? <p role="status">{approval.reason}</p> : null}
+            {approval.state === "blocked" && passed && (blocking === undefined || update === undefined)
+              ? <p role="status">{approval.reason}</p> : null}
 
             {update === undefined ? null : (
               <section className="verification-update">

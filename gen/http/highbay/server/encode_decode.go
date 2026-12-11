@@ -14049,8 +14049,28 @@ func marshalHighbayWorkspaceChangeToWorkspaceChangeResponseBody(v *highbay.Works
 		action := string(*v.Action)
 		res.Action = &action
 	}
+	if v.Deferral != nil {
+		res.Deferral = marshalHighbayProposalDeferralToProposalDeferralResponseBody(v.Deferral)
+	}
 	if v.Delivery != nil {
 		res.Delivery = marshalHighbayBriefDeliveryToBriefDeliveryResponseBody(v.Delivery)
+	}
+
+	return res
+}
+
+// marshalHighbayProposalDeferralToProposalDeferralResponseBody builds a value
+// of type *ProposalDeferralResponseBody from a value of type
+// *highbay.ProposalDeferral.
+func marshalHighbayProposalDeferralToProposalDeferralResponseBody(v *highbay.ProposalDeferral) *ProposalDeferralResponseBody {
+	res := &ProposalDeferralResponseBody{}
+	if v.QuestionKeys != nil {
+		res.QuestionKeys = make([]string, len(v.QuestionKeys))
+		for i, val := range v.QuestionKeys {
+			res.QuestionKeys[i] = val
+		}
+	} else {
+		res.QuestionKeys = []string{}
 	}
 
 	return res

@@ -3,7 +3,7 @@ import {
   ROLE_TITLES, describeRoleAttention, hasLiveManagedWork, roleMatchesChangeScope,
 } from "../../domain/roles";
 import type {
-  AutoVerifyFailure, BuildAgreement, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
+  AutoVerifyFailure, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
   BuildWorker, BuildWorkerBlocker, ChangeBuild, TeamRoleState, WorkspaceOpenBuild,
 } from "../../types";
 
@@ -88,11 +88,6 @@ const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {
   prepare_workers: "Preparing working copies",
   start_workers: "Starting build agents",
 };
-
-// agreementKey keeps a saved agreement distinct from every other revision of its change.
-export function agreementKey(agreement: BuildAgreement): string {
-  return JSON.stringify([agreement.change_id, agreement.request_revision]);
-}
 
 // buildWorkerName shows the role and, for a Builder, its assigned service.
 export function buildWorkerName(

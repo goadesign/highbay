@@ -28,6 +28,8 @@ var scenarios = map[string][]step{
 		{name: "workers-between-turns", run: pauseWorkerTurns},
 		{name: "workers-resume", run: resumeWorkerTurns},
 		{name: "workers-finish", run: finishWorkerTurns},
+		{name: "first-update-ready", run: proposePickupUpdate},
+		{name: "second-update-ready", run: proposeExpiryUpdate},
 	},
 	"verify-repair-recovery": {
 		{name: "build-ready", run: prepareRepairBuild},

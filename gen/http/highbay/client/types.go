@@ -12739,10 +12739,19 @@ type WorkspaceChangeResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// The owner's choice to review this exact proposed revision later, when saved.
+	Deferral *ProposalDeferralResponseBody `form:"deferral,omitempty" json:"deferral,omitempty" xml:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDeliveryResponseBody `form:"delivery,omitempty" json:"delivery,omitempty" xml:"delivery,omitempty"`
 	// The action the workspace can offer for a saved brief. Absent on a proposal.
 	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+}
+
+// ProposalDeferralResponseBody is used to define fields on response body types.
+type ProposalDeferralResponseBody struct {
+	// Decision keys and ambiguity IDs still available to answer on this proposal.
+	// An empty list means there are no open questions.
+	QuestionKeys []string `form:"question_keys,omitempty" json:"question_keys,omitempty" xml:"question_keys,omitempty"`
 }
 
 // BriefDeliveryResponseBody is used to define fields on response body types.
@@ -56893,6 +56902,11 @@ func ValidateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"brief_saved", "reading", "proposal"}))
 		}
 	}
+	if body.Deferral != nil {
+		if err2 := validateProposalDeferralResponseBody(body.Deferral, "body.deferral"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Delivery != nil {
 		if err2 := validateBriefDeliveryResponseBody(body.Delivery, "body.delivery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -56923,6 +56937,11 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"brief_saved", "reading", "proposal"}))
 		}
 	}
+	if body.Deferral != nil {
+		if err2 := validateProposalDeferralResponseBody(body.Deferral, path+".deferral"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if body.Delivery != nil {
 		if err2 := validateBriefDeliveryResponseBody(body.Delivery, path+".delivery"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -56932,6 +56951,24 @@ func validateWorkspaceChangeResponseBody(body *WorkspaceChangeResponseBody, path
 		if !(*body.Action == "start" || *body.Action == "retry" || *body.Action == "none") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".action", *body.Action, []any{"start", "retry", "none"}))
 		}
+	}
+	return
+}
+
+// ValidateProposalDeferralResponseBody runs the validations defined on
+// ProposalDeferral
+func ValidateProposalDeferralResponseBody(body *ProposalDeferralResponseBody) (err error) {
+	if body.QuestionKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_keys", "body"))
+	}
+	return
+}
+
+// validateProposalDeferralResponseBody checks ProposalDeferral and reports
+// errors using the path supplied by its caller
+func validateProposalDeferralResponseBody(body *ProposalDeferralResponseBody, path string) (err error) {
+	if body.QuestionKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_keys", path))
 	}
 	return
 }

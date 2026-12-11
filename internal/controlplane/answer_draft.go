@@ -299,6 +299,7 @@ func (c *ControlPlane) recordAnswers(
 		return nil
 	}
 	record.answers = next
+	record.deferredProposalRevision = ""
 	if err := c.cards.save(record); err != nil {
 		return fmt.Errorf("your message was sent, but Highbay could not record your answers; send them again: %w", err)
 	}

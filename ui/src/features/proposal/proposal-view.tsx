@@ -28,6 +28,7 @@ interface ProposalViewProps {
   receiptUpdate: DesignUpdate | undefined;
   designUpdates: readonly DesignUpdate[];
   questionsToAnswer: ReadonlySet<string>;
+  deferred: boolean;
   original: React.ReactNode;
   updateNotice?: React.ReactNode;
   receiptDrafts?: ReceiptDraftActions;
@@ -64,7 +65,7 @@ interface ProposalViewProps {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, original,
+  changeID, revision, snapshot, decisionKey, receipt, receiptUpdate, designUpdates, questionsToAnswer, deferred, original,
   updateNotice, receiptDrafts, designUpdatesAction, boundary, privateSources,
   disabled, error, draft, activeNote, sendingNote, onDraft, onOpenCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate, onOpenUpdate,
@@ -301,10 +302,13 @@ export function ProposalView({
   const activeDraftKey = activeQuestionKey === undefined || (decisionKey === activeQuestionKey && editingAnswer === undefined)
     ? undefined : proposalDecisionStorageKey(changeID, revision.request_revision, activeQuestionKey, editingUpdate);
   const activeDraft = activeDraftKey === undefined ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey);
+  const reviewLater = deferred ? <span className="proposal-deferred">Kept for later</span>
+    : onDefer === undefined ? undefined : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>;
   const questionCard = showInlineStepper && activeQuestionKey !== undefined ? (
     <DecisionStepper
       snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
       disabled={disabled} previewOption={previewOption} onPreview={openPreview}
+      reviewLater={reviewLater}
       onDraft={(nextDraft) => {
         if (decisionKey === activeQuestionKey && editingAnswer === undefined) onDraft(nextDraft);
         else draftChoice(activeQuestionKey, nextDraft, editingUpdate);
@@ -507,8 +511,8 @@ export function ProposalView({
           {firstWalk ? "Walk the design" : "Walk what changed"} · {walkFlows.length} {walkFlows.length === 1 ? "flow" : "flows"}
         </Button>
       )}
-      moreActions={onDefer === undefined && !canDecline ? undefined : <>
-        {onDefer === undefined ? null : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>}
+      moreActions={(reviewLater === undefined || questionCard !== null) && !canDecline ? undefined : <>
+        {questionCard === null ? reviewLater : null}
         {canDecline ? <Button variant="ghost" disabled={disabled} onClick={() => setDeclining(true)}>{declineLabel}</Button> : null}
       </>} />
   );

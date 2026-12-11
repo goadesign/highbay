@@ -2,7 +2,7 @@
 import React from "react";
 import { Button, Icon, WorkspaceLink, WorkspaceStage } from "../../ui";
 import { deliveryRowLabel } from "../../domain/adoption";
-import type { WorkspaceAddress } from "../../domain/journey";
+import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview } from "../../types";
 
 // WorkspaceReference explains the design stages and when the team needs the user.
@@ -184,6 +184,8 @@ export function ProjectHome({
         <ul className="workspace-rows">{workspace.designing.map((change) => {
           const hasQuestion = workspace.waiting.some((item) => item.request.type === "question" && item.request.value.change_id === change.change_id);
           const isReady = workspace.ready_proposals.some((item) => item.change_id === change.change_id);
+          const kept = change.deferral;
+          const count = kept?.question_keys.length ?? 0;
           const inOpenBuild = workspace.open_build?.change_id === change.change_id ||
             workspace.open_build?.target_progress?.target.agreements.some((item) => item.change_id === change.change_id) === true;
           const rowState = change.state !== "proposal"
@@ -193,8 +195,10 @@ export function ProjectHome({
             <ProjectChangeRow
               key={change.change_id}
               change={change}
-              state={rowState}
-              proposalRevision={inOpenBuild ? change.request_revision : undefined}
+              state={kept === undefined ? rowState : count === 0 ? (isReady ? "Kept for later · Ready to review" : "Kept for later") :
+                `Kept for later · ${count} ${count === 1 ? "question" : "questions"}`}
+              kept={kept !== undefined}
+              proposalRevision={inOpenBuild || kept !== undefined ? change.request_revision : undefined}
               onNavigate={onNavigate}
             />
           );
@@ -221,11 +225,12 @@ export function ProjectHome({
 
 // ProjectChangeRow opens the current change, a replacement proposal revision on
 // an active build, or its exact merged verdict.
-function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, onNavigate }: {
+function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, kept, onNavigate }: {
   change: Pick<WorkspaceChange, "change_id" | "summary">;
   state?: string;
   proposalRevision?: string;
   verdictRunID?: string;
+  kept?: boolean;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
   const address: WorkspaceAddress = verdictRunID !== undefined
@@ -234,10 +239,17 @@ function ProjectChangeRow({ change, state, proposalRevision, verdictRunID, onNav
       ? { kind: "change", id: change.change_id, proposal: { revision: proposalRevision } }
       : { kind: "change", id: change.change_id };
   return (
-    <li>
+    <li tabIndex={kept ? -1 : undefined}
+      data-proposal-arrival={kept && proposalRevision !== undefined
+        ? `deferred:${changeRevisionKey({ change_id: change.change_id, request_revision: proposalRevision })}` : undefined}>
       <WorkspaceLink address={address} onNavigate={onNavigate}>
-        <strong>{change.summary}</strong>
-        {state === undefined ? null : <span className="project-row-end">{state} <Icon name="chevron" /></span>}
+        {kept ? <>
+          <span className="project-kept-proposal"><strong>{change.summary}</strong><span>{state}</span></span>
+          <span className="project-kept-open">Open</span>
+        </> : <>
+          <strong>{change.summary}</strong>
+          {state === undefined ? null : <span className="project-row-end">{state} <Icon name="chevron" /></span>}
+        </>}
       </WorkspaceLink>
     </li>
   );

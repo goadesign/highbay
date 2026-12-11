@@ -583,6 +583,10 @@ export interface PromotionApproval {
   test_source: ({ "source": "evaluator" } | { "commit": string; "notice": string; "source": "written_tests" });
 }
 
+export interface ProposalDeferral {
+  question_keys: string[];
+}
+
 export interface ProposedRevision {
   ambiguities?: AmbiguityQuestion[];
   based_on: ChangeRevision[];
@@ -1618,6 +1622,7 @@ export interface WorkspaceAttention {
 export interface WorkspaceChange {
   action?: "start" | "retry" | "none";
   change_id: string;
+  deferral?: ProposalDeferral;
   delivery?: BriefDelivery;
   request_revision?: string;
   state: "brief_saved" | "reading" | "proposal";
@@ -6216,6 +6221,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "ProposalDeferral": {
+    "type": "object",
+    "required": [
+      "question_keys"
+    ],
+    "properties": {
+      "question_keys": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
       }
     },
     "additionalProperties": false
@@ -11898,6 +11918,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "change_id": {
         "type": "string"
+      },
+      "deferral": {
+        "$ref": "#/$defs/ProposalDeferral"
       },
       "delivery": {
         "$ref": "#/$defs/BriefDelivery"

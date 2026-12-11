@@ -1544,6 +1544,8 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   and `state` (`brief_saved`, `reading`, or `proposal`). When `state` is
   `proposal` — including a replacement proposal waiting beside an open build or
   merged agreement — `request_revision` names that exact proposed revision.
+  When the owner chose **Not now**, `deferral.question_keys` lists the
+  questions they can still answer when they reopen that revision.
   Saved briefs carry `delivery` (during repository setup) and server-computed
   `action`.
 - Before the project has a published starter or a saved evaluated design,
@@ -3351,9 +3353,11 @@ compares it with the latest accepted target, including one still in setup.
 ### `defer_proposal`
 
 `POST /changes/{change_id}/defer` with the exact proposal's `request_revision`.
-The proposal leaves **Needs you** and stays available in `ready_proposals`.
-A newer proposal appears in **Needs you** when it is ready. A revision that
-already changed or was agreed returns `conflict` (409).
+After **Not now**, the proposal and its questions leave **Needs you**. The
+proposal stays in `designing` with its exact revision and `deferral`.
+Review readiness is still reported by `ready_proposals`. Saving an answer
+or a newer proposal clears the deferral. A revision that already changed or
+was agreed returns `conflict` (409).
 
 ### `drop_build`
 

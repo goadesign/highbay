@@ -197,17 +197,15 @@
 
 .build-waiting {
   display: grid;
-  gap: var(--s2);
+  gap: var(--s3);
   justify-items: start;
-  padding: var(--s4);
-  border: 1px solid var(--border);
-  border-radius: var(--r-lg);
-  background: var(--surface);
-  box-shadow: var(--shadow-card);
 }
 .build-waiting h2 {
   margin: 0;
-  font-size: 15px;
+  font: 600 11.5px/1.2 var(--font);
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--faint);
 }
 .build-waiting ul {
   margin: 0;
@@ -220,6 +218,31 @@
 .build-waiting small {
   display: block;
   color: var(--muted);
+}
+
+.build-proposal-card {
+  display: grid;
+  justify-items: start;
+  gap: var(--s2);
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: var(--s4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
+  overflow-wrap: anywhere;
+}
+
+.build-proposal-card:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.build-proposal-card h3,
+.build-proposal-card p {
+  margin: 0;
+  font-size: 14px;
 }
 
 .build-membership {

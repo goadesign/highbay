@@ -35,6 +35,12 @@ type verificationPageFixture struct {
 func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
+	kept := mustPropose(t, fixture.ControlPlane, asCaller(pageOwner, CallerGuide), "kept-review",
+		"Record the delivery location", refundAnalysis("Record the delivery location"))
+	_, err := fixture.ControlPlane.DeferProposal(asCaller(pageOwner, CallerUser), &genhighbay.ChangeRevision{
+		ChangeID: kept.ChangeID, RequestRevision: kept.RequestRevision,
+	})
+	require.NoError(t, err)
 	failed, ok := fixture.earlier.State.AsCompleted()
 	require.True(t, ok)
 	failed.Report.Counts.Required, failed.Report.Counts.Passed = 2, 1
@@ -115,6 +121,8 @@ const landed = await until(() => page.$('section[aria-label="Merged"] a[href="/v
   "Project did not retain the exact landed verdict link");
 landed.click();
 await until(() => page.text("main h1") === "Merged into main", "the saved merge was lost after reopening from Project");
+expect(link(page, "Back to project") && !link(page, "Review the next proposal"),
+  "the merged verdict prompted for a proposal the person kept for later");
 page.close();
 `)
 }

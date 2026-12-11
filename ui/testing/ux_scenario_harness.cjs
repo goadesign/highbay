@@ -3016,6 +3016,155 @@ async function holdProposalOverviews(tab, changeID) {
   })()`);
 }
 
+// checkLiveBuildUpdate keeps a reader in each viewport while the same proposal arrives.
+async function checkLiveBuildUpdate(tab, dt, origin, viewports, theme) {
+  const phone = viewports.find(viewport => viewport.mobile) ?? viewports[0];
+  const other = await openTab(dt);
+  const activate = reader => dt.send("Target.activateTarget", { targetId: reader.targetId });
+  const snapshot = reader => evaluate(reader, `(() => {
+    const main = document.querySelector("main");
+    const detail = document.querySelector(".build-detail").getBoundingClientRect();
+    return { page: scrollY, stage: main.scrollTop, focus: document.activeElement?.id,
+      detail: [detail.x, detail.y, detail.width, detail.height] };
+  })()`);
+  try {
+    await activate(other);
+    await setViewportAndTheme(other, phone, theme);
+    await navigate(other, await evaluate(tab, "location.href"));
+    await waitForRenderedVersion(other, origin, "the active build on the phone before a proposal");
+    const readers = [tab, other];
+    const before = [];
+    for (const reader of readers) {
+      await activate(reader);
+      await evaluate(reader, `(async () => {
+        await document.fonts.ready;
+        window.scrollTo(0, 120);
+        document.querySelector(".build-list [aria-selected=true]").focus({preventScroll: true});
+      })()`);
+      await waitForPaint(reader);
+      before.push(await snapshot(reader));
+    }
+    const milestone = "build-turn-pause/first-update-ready";
+    await activate(tab);
+    await advanceStep(origin, milestone);
+    let state;
+    for (let i = 0; i < readers.length; i++) {
+      await activate(readers[i]);
+      state = await waitForRenderedVersion(readers[i], origin, milestone);
+      const after = await snapshot(readers[i]);
+      if (JSON.stringify(after) !== JSON.stringify(before[i])) {
+        throw new Error(`proposal arrival moved Build focus, scroll, or detail at ${[viewports[0], phone][i].name}: ${JSON.stringify({before: before[i], after})}`);
+      }
+    }
+    return state;
+  } finally {
+    await closeTab(other);
+    await activate(tab);
+  }
+}
+
+// exerciseBuildUpdate opens an exact replacement and verifies the outcome
+// card without changing the build's accepted design.
+async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir) {
+  const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
+  await setViewportAndTheme(tab, phone, themes[0]);
+  const activityWasExpanded = await evaluate(tab, `(() => {
+    const toggle = document.querySelector(".activity-panel-header > button[aria-expanded=true]");
+    toggle?.click();
+    return toggle !== null;
+  })()`);
+  const membership = 'section[aria-label="In this build"]';
+  const accepted = await evaluate(tab, `document.querySelector(${JSON.stringify(membership)})?.innerText`);
+  const click = async (selector, label) => {
+    const clicked = await until(tab, `(() => {
+      const action = Array.from(document.querySelectorAll(${JSON.stringify(selector)}))
+        .find(element => element.innerText.trim() === ${JSON.stringify(label)} && !element.disabled);
+      action?.click();
+      return action !== undefined;
+    })()`);
+    if (clicked.timed_out) throw new Error(`build update: could not activate ${label}`);
+  };
+  const checkArrival = async (kind, heading) => {
+    const arrived = await until(tab, `(() => {
+      const card = document.activeElement;
+      return card?.dataset.proposalArrival?.startsWith(${JSON.stringify(kind + ":")}) &&
+        card.querySelector("h3")?.innerText === ${JSON.stringify(heading)} &&
+        document.querySelector(${JSON.stringify(membership)})?.innerText === ${JSON.stringify(accepted)};
+    })()`);
+    if (arrived.timed_out) throw new Error(`build update: ${heading} did not focus its card alongside the accepted build`);
+    const visible = await until(tab, `(() => {
+      const card = document.activeElement;
+      const bounds = card.getBoundingClientRect();
+      const shelf = document.querySelector(".workspace-activity-panel")?.getBoundingClientRect().top ?? innerHeight;
+      return bounds.top >= 0 && bounds.bottom <= shelf + 1 &&
+        card.getAnimations().every(animation => animation.playState !== "running");
+    })()`);
+    if (visible.timed_out) {
+      const geometry = await evaluate(tab, `(() => {
+        const card = document.activeElement.getBoundingClientRect();
+        const shelf = document.querySelector(".workspace-activity-panel")?.getBoundingClientRect();
+        return { card: [card.top, card.bottom], shelf: shelf?.top, height: innerHeight, scroll: scrollY };
+      })()`);
+      if (captureDir !== "") {
+        await capturePNG(tab, path.join(captureDir, "build-turn-pause", `proposal-${kind}-phone-covered.png`));
+      }
+      throw new Error(`build update: the focused ${heading} card is covered by the phone shelf: ${JSON.stringify(geometry)}`);
+    }
+    if (captureDir !== "") {
+      await capturePNG(tab, path.join(captureDir, "build-turn-pause", `proposal-${kind}-phone-arrival.png`));
+      await measureAndCaptureViewports(tab, captureDir, "build-turn-pause", `proposal-${kind}`, viewports, themes);
+    }
+  };
+  await click(".build-proposal-card a", "Read the update");
+  if (agree) {
+    await click("main button", "Agree for after this build");
+    await checkArrival("agreed", "Agreed for the next build");
+  } else {
+    await click("main button", "Not now");
+    await checkArrival("deferred", "Kept for later");
+    await click('[data-proposal-arrival^="deferred:"] a', "Read the update");
+    await click("main button", "Discard update");
+    await click("dialog[open] button", "Discard update");
+    await checkArrival("discarded", "Discarded");
+  }
+  if (activityWasExpanded) {
+    await setViewportAndTheme(tab, phone, themes[0]);
+    await evaluate(tab, 'document.querySelector(".activity-panel-header > button[aria-expanded=false]")?.click()');
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+}
+
+// keepAndReopenProposal uses the focused proposal's Not now control and
+// checks that the browser can reopen the exact saved questions from Work.
+async function keepAndReopenProposal(tab, viewports, themes, captureDir = "") {
+  const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
+  await setViewportAndTheme(tab, phone, themes[0]);
+  const expectedCount = await evaluate(tab, 'Number(document.querySelector(".workspace-count")?.textContent ?? "0") - 2');
+  const sent = tab.decisionAnswerRequests;
+  await evaluate(tab, `Array.from(document.querySelectorAll(".ui-question-header button"))
+    .find(button => button.textContent.trim() === "Not now")?.click()`);
+  const row = '.workspace-rows [data-proposal-arrival^="deferred:"]';
+  const ready = await until(tab, `(() => {
+    const kept = document.querySelector(${JSON.stringify(row)});
+    return kept?.innerText.includes("Kept for later · 2 questions") &&
+      document.activeElement === kept &&
+      Number(document.querySelector(".workspace-count")?.textContent ?? "0") === ${expectedCount};
+  })()`);
+  if (ready.timed_out || tab.decisionAnswerRequests !== sent) {
+    throw new Error("answer-receipt: Not now did not focus the Work row and remove just its questions from Needs you");
+  }
+  if (captureDir !== "") {
+    await measureAndCaptureViewports(tab, captureDir, "answer-receipt", "kept-proposal-work", viewports, themes);
+  }
+  await navigate(tab, await evaluate(tab, "location.href"));
+  const reopenedRow = await until(tab, `document.querySelector(${JSON.stringify(row)})?.innerText.includes("Kept for later · 2 questions")`);
+  if (reopenedRow.timed_out) throw new Error("answer-receipt: the Work row did not keep its saved questions on reopen");
+  await evaluate(tab, `document.querySelector(${JSON.stringify(row + " a")})?.click()`);
+  const available = await until(tab, `document.querySelector(".proposal-deferred")?.innerText === "Kept for later" &&
+    document.querySelector(".ui-question-pick:not(:disabled)") !== null`);
+  if (available.timed_out) throw new Error("answer-receipt: the first kept question did not reopen for answering");
+}
+
 // exerciseAnswerReceipt activates actual controls and reopens the saved receipt.
 async function exerciseAnswerReceipt(tab, viewports, themes) {
   const before = await elementAnchors(tab, ".ui-question-card", viewports, themes);
@@ -3031,7 +3180,8 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   if (!focusMoved || tab.decisionAnswerRequests !== sent) throw new Error("answer-receipt: arrows must move focus without sending");
   await evaluate(tab, 'document.querySelector(".ui-question-pick").click()');
   const next = await until(tab, `document.querySelector(".answer-receipt")?.innerText.includes("One full day") &&
-    document.querySelector(".ui-question-card h2")?.innerText.includes("expired reservation notice")`);
+    document.querySelector(".ui-question-card h2")?.innerText.includes("expired reservation notice") &&
+    document.querySelector(".proposal-deferred") === null`);
   if (next.timed_out || tab.decisionAnswerRequests !== sent + 1) {
     throw new Error("answer-receipt: one pick must send once and open the next question beside its receipt");
   }
@@ -3250,6 +3400,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     const exact = await until(tab, `new URL(location.href).searchParams.has("revision") &&
       document.querySelector(".ui-question-pick") !== null`);
     if (exact.timed_out) throw new Error("answer-receipt: could not open the exact proposal");
+    await keepAndReopenProposal(tab, viewports, themes, captureDir);
     await recordStep(state, "initial", null, "", "");
   }
 
@@ -3446,8 +3597,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       }
       await evaluate(tab, 'document.querySelector(".proposal-version-notice button").click()');
       const reopened = await until(tab, `new URL(location.href).searchParams.get("revision") === ${JSON.stringify(newerRevision)} &&
-        document.querySelector(".ui-question-pick:not(:disabled)") !== null`);
+        document.querySelector(".ui-question-pick:not(:disabled)") !== null &&
+        document.querySelector(".proposal-deferred") === null`);
       if (reopened.timed_out) throw new Error("answer-receipt: the revised proposal did not reopen for answering");
+    } else if (scenarioName === "build-turn-pause" && state.step_name === "workers-finish") {
+      state = await checkLiveBuildUpdate(tab, dt, origin, viewports, primaryTheme);
     } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
       const activityTop = 'document.querySelector(".workspace-activity-panel[data-expanded=true]")?.getBoundingClientRect().top';
       const beforeTop = await evaluate(tab, activityTop);
@@ -3556,7 +3710,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await checkMobileBuildHeader(tab, themes);
     }
     if (scenarioName === "answer-receipt" && state.step_name === "architect-revised-proposal") {
+      await keepAndReopenProposal(tab, viewports, themes);
       answerBefore = await exerciseAnswerReceipt(tab, viewports, themes);
+    }
+    if (scenarioName === "build-turn-pause" && (state.step_name === "first-update-ready" || state.step_name === "second-update-ready")) {
+      await exerciseBuildUpdate(tab, state.step_name === "second-update-ready", viewports, themes, captureDir);
     }
   }
 

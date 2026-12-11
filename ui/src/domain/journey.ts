@@ -1,4 +1,11 @@
 // Workspace addresses identify the project, the user's requests, or one change.
+import type { ChangeRevision } from "../types";
+
+// changeRevisionKey distinguishes the exact proposal or agreement from other revisions.
+export function changeRevisionKey(revision: ChangeRevision): string {
+  return JSON.stringify([revision.change_id, revision.request_revision]);
+}
+
 // WalkPath names a case or alternate branch declared in an evaluated flow.
 export type WalkPath = { kind: "example" | "branch"; key: string };
 

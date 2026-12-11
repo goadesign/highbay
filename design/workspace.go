@@ -13,9 +13,17 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 		Enum("brief_saved", "reading", "proposal")
 	})
 	Attribute("request_revision", String, "The proposed revision when state is proposal.")
+	Attribute("deferral", ProposalDeferral, "The owner's choice to review this exact proposed revision later, when saved.")
 	Attribute("delivery", BriefDelivery, "Notification state for a request saved during repository setup.")
 	Attribute("action", BriefAction, "The action the workspace can offer for a saved brief. Absent on a proposal.")
 	Required("change_id", "summary", "state")
+})
+
+// ProposalDeferral describes a proposal the owner kept for later.
+var ProposalDeferral = Type("ProposalDeferral", func() {
+	Description("A saved choice to review a proposal later. The proposal stays available in Work and its questions stay answerable.")
+	Attribute("question_keys", ArrayOf(String), "Decision keys and ambiguity IDs still available to answer on this proposal. An empty list means there are no open questions.")
+	Required("question_keys")
 })
 
 // MergedChange identifies a change integrated into a project branch.

@@ -148,6 +148,7 @@ interface QuestionCardProps {
   explanation?: string;
   exampleCase?: string;
   progress?: { position: number; count: number };
+  headerAction?: React.ReactNode;
   options: readonly {
     label: string;
     detail?: string;
@@ -174,7 +175,7 @@ export interface QuestionDraft {
 
 // QuestionCard sends an option on activation and keeps impact preview beside it.
 export function QuestionCard({
-  question, explanation, exampleCase, progress, options, answer, answerNotice, draft, disabled,
+  question, explanation, exampleCase, progress, headerAction, options, answer, answerNotice, draft, disabled,
   impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
@@ -187,8 +188,11 @@ export function QuestionCard({
       event.preventDefault();
       sendWords();
     }}>
-      {progress === undefined ? null : (
-        <p className="ui-question-turn">Question {progress.position} of {progress.count}</p>
+      {progress === undefined && headerAction === undefined ? null : (
+        <div className="ui-question-header">
+          <p className="ui-question-turn">{progress === undefined ? "1 question" : `Question ${progress.position} of ${progress.count}`}</p>
+          {headerAction}
+        </div>
       )}
       <h2 id={id} tabIndex={-1}>{question}</h2>
       {explanation ? <div className="ui-question-sub">{renderMessageMarkdown(explanation, { softBreak: "space" })}</div> : null}

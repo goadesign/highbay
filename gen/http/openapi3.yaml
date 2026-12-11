@@ -3281,6 +3281,12 @@ paths:
                                 designing:
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -3294,6 +3300,12 @@ paths:
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -3307,6 +3319,12 @@ paths:
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -3320,6 +3338,12 @@ paths:
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -4240,6 +4264,12 @@ paths:
                                 designing:
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -4253,6 +4283,12 @@ paths:
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -11822,7 +11858,7 @@ paths:
             tags:
                 - highbay
             summary: defer_proposal highbay
-            description: Take the exact proposal out of Needs you so the owner can review it later. The proposal stays available to read and agree to.
+            description: Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to.
             operationId: highbay#defer_proposal
             parameters:
                 - name: change_id
@@ -12074,6 +12110,12 @@ paths:
                                 designing:
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -12087,6 +12129,12 @@ paths:
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -44207,6 +44255,12 @@ paths:
                                 designing:
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -44220,6 +44274,12 @@ paths:
                                       summary: Nesciunt odit rerum molestias quos temporibus.
                                     - action: none
                                       change_id: Amet vitae.
+                                      deferral:
+                                        question_keys:
+                                            - Fugit voluptatum.
+                                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                            - Ducimus rem ullam incidunt similique.
+                                            - Maxime velit est adipisci et.
                                       delivery:
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                                         service:
@@ -62769,6 +62829,29 @@ components:
                 - target_id
                 - run_id
                 - agreements
+        ProposalDeferral:
+            type: object
+            properties:
+                question_keys:
+                    type: array
+                    items:
+                        type: string
+                        example: Fugit voluptatum.
+                    description: Decision keys and ambiguity IDs still available to answer on this proposal. An empty list means there are no open questions.
+                    example:
+                        - Fugit voluptatum.
+                        - Nihil est non praesentium cupiditate repudiandae doloremque.
+                        - Ducimus rem ullam incidunt similique.
+                        - Maxime velit est adipisci et.
+            description: A saved choice to review a proposal later. The proposal stays available in Work and its questions stay answerable.
+            example:
+                question_keys:
+                    - Fugit voluptatum.
+                    - Nihil est non praesentium cupiditate repudiandae doloremque.
+                    - Ducimus rem ullam incidunt similique.
+                    - Maxime velit est adipisci et.
+            required:
+                - question_keys
         ProposeChangePayload:
             type: object
             properties:
@@ -99124,6 +99207,8 @@ components:
                     type: string
                     description: Server-issued identifier used to open the brief or evaluated Change Card.
                     example: Amet vitae.
+                deferral:
+                    $ref: '#/components/schemas/ProposalDeferral'
                 delivery:
                     $ref: '#/components/schemas/BriefDelivery'
                 request_revision:
@@ -99146,6 +99231,12 @@ components:
             example:
                 action: none
                 change_id: Amet vitae.
+                deferral:
+                    question_keys:
+                        - Fugit voluptatum.
+                        - Nihil est non praesentium cupiditate repudiandae doloremque.
+                        - Ducimus rem ullam incidunt similique.
+                        - Maxime velit est adipisci et.
                 delivery:
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                     service:
@@ -99530,6 +99621,12 @@ components:
                     example:
                         - action: none
                           change_id: Amet vitae.
+                          deferral:
+                            question_keys:
+                                - Fugit voluptatum.
+                                - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                - Ducimus rem ullam incidunt similique.
+                                - Maxime velit est adipisci et.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                             service:
@@ -99543,6 +99640,12 @@ components:
                           summary: Nesciunt odit rerum molestias quos temporibus.
                         - action: none
                           change_id: Amet vitae.
+                          deferral:
+                            question_keys:
+                                - Fugit voluptatum.
+                                - Nihil est non praesentium cupiditate repudiandae doloremque.
+                                - Ducimus rem ullam incidunt similique.
+                                - Maxime velit est adipisci et.
                           delivery:
                             commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                             service:
@@ -100074,6 +100177,12 @@ components:
                 designing:
                     - action: none
                       change_id: Amet vitae.
+                      deferral:
+                        question_keys:
+                            - Fugit voluptatum.
+                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                            - Ducimus rem ullam incidunt similique.
+                            - Maxime velit est adipisci et.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         service:
@@ -100087,6 +100196,12 @@ components:
                       summary: Nesciunt odit rerum molestias quos temporibus.
                     - action: none
                       change_id: Amet vitae.
+                      deferral:
+                        question_keys:
+                            - Fugit voluptatum.
+                            - Nihil est non praesentium cupiditate repudiandae doloremque.
+                            - Ducimus rem ullam incidunt similique.
+                            - Maxime velit est adipisci et.
                       delivery:
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
                         service:

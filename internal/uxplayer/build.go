@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,7 +52,7 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return fmt.Errorf("propose library change: %w", err)
 	}
-	if err := ws.reviewProposal(ctx, proposal); err != nil {
+	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision); err != nil {
 		return fmt.Errorf("review library design: %w", err)
 	}
 	agreement, err := invoke[genhighbay.ChangeCard](ctx, ws.user.ConfirmIntent(),
@@ -78,7 +79,7 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 }
 
 // reviewProposal reads and reports on the exact proposal as its Skeptic.
-func (ws *workspace) reviewProposal(ctx context.Context, proposal *genhighbay.ChangeCard) error {
+func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision string) error {
 	var handle string
 	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
 		for _, role := range view.Team.Roles {
@@ -100,12 +101,12 @@ func (ws *workspace) reviewProposal(ctx context.Context, proposal *genhighbay.Ch
 	}
 	if _, err := invoke[genhighbay.StudioSnapshot](ctx, api.GetStudioSnapshot(),
 		&genhighbay.GetStudioSnapshotPayload{
-			ChangeID: &proposal.ChangeID, RequestRevision: &proposal.RequestRevision,
+			ChangeID: &changeID, RequestRevision: &revision,
 		}); err != nil {
 		return err
 	}
 	if _, err := api.SubmitDesignReview()(ctx, &genhighbay.SubmitDesignReviewPayload{
-		ChangeID: proposal.ChangeID, ReviewedRevision: proposal.RequestRevision,
+		ChangeID: changeID, ReviewedRevision: revision,
 		Findings: []*genhighbay.ReportedSkepticFinding{}, Rechecks: []*genhighbay.ReportedSkepticRecheck{},
 	}); err != nil {
 		return err
@@ -173,6 +174,88 @@ func finishWorkerTurns(ctx context.Context, ws *workspace) error {
 	}
 	ws.run.summary = "Both service slices passed their fixture checks."
 	return ws.awaitWorkspace(ctx, workersBetweenTurns)
+}
+
+// proposePickupUpdate gives the person an update to keep and then discard.
+func proposePickupUpdate(ctx context.Context, ws *workspace) error {
+	return proposeBuildUpdate(ctx, ws, "Explain where members collect a reservation")
+}
+
+// proposeExpiryUpdate gives the person another update to agree for the next build.
+func proposeExpiryUpdate(ctx context.Context, ws *workspace) error {
+	return proposeBuildUpdate(ctx, ws, "Explain when unclaimed reservations expire")
+}
+
+// proposeBuildUpdate evaluates and reviews a replacement beside the active agreement.
+func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) error {
+	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
+	if err != nil {
+		return err
+	}
+	draft, err := ws.refresh(ctx)
+	if err != nil {
+		return err
+	}
+	if err := ws.editLibraryDraft(draft); err != nil {
+		return err
+	}
+	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
+	words, err := os.ReadFile(story)
+	if err != nil {
+		return err
+	}
+	currentFlow := flowSource("loans", 1, "See whether a book is available to reserve", false, true)
+	if !strings.Contains(string(words), currentFlow) {
+		return errors.New("the fixture has no loans availability flow to revise")
+	}
+	revisedFlow := flowSource("loans", 1, summary, false, true)
+	if err := os.WriteFile(story, []byte(strings.Replace(string(words), currentFlow, revisedFlow, 1)), 0o600); err != nil {
+		return err
+	}
+	draft, err = ws.refresh(ctx)
+	if err != nil {
+		return err
+	}
+	updated, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ReviseChange(), &genhighbay.ReviseChangePayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+		RevisionNote: summary, StoryRefreshOpID: draft.OpID,
+		Analysis: &genhighbay.CP1RevisionAnalysis{
+			Summary: summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+			Examples: []*genhighbay.CP1RevisionAnalysisExample{}, RemovedExampleIds: []string{},
+			PreservedBehaviors: []string{"Members can still search the catalog."},
+		},
+	})
+	if err != nil {
+		return err
+	}
+	if updated.ProposedRevision == nil {
+		return errors.New("the build update did not produce a replacement proposal")
+	}
+	revision := updated.ProposedRevision.RequestRevision
+	if err := ws.reviewProposal(ctx, card.ChangeID, revision); err != nil {
+		return err
+	}
+	overview, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
+	if err != nil {
+		return err
+	}
+	if !slices.ContainsFunc(overview.ReadyProposals, func(proposal *genhighbay.WorkspaceProposal) bool {
+		return proposal.ChangeID == card.ChangeID && proposal.RequestRevision == revision
+	}) {
+		snapshot, err := invoke[genhighbay.StudioSnapshot](ctx, ws.user.GetStudioSnapshot(),
+			&genhighbay.GetStudioSnapshotPayload{ChangeID: &card.ChangeID, RequestRevision: &revision})
+		if err != nil {
+			return err
+		}
+		var reasons []string
+		for _, blocker := range snapshot.Agreement.Blockers {
+			reasons = append(reasons, blocker.Kind+": "+blocker.Message)
+		}
+		return fmt.Errorf("the build update is not ready for review: %s", strings.Join(reasons, ", "))
+	}
+	ws.run.summary = summary
+	return nil
 }
 
 // passBaseline accepts a baseline check for the commit the user can see.

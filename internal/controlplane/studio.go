@@ -188,6 +188,7 @@ func (c *ControlPlane) saveDecisionChoices(
 	if !anyQueued && !anyImmediate {
 		return receipts, nil
 	}
+	record.deferredProposalRevision = ""
 	if err := c.cards.save(record); err != nil {
 		span := trace.SpanFromContext(ctx)
 		span.RecordError(err)

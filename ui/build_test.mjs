@@ -3674,6 +3674,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       design: {
         revision: stageRevision,
         snapshot: proposalSnapshot,
+        questionsToAnswer: new Set(["q1", "q2"]),
+        deferred: false,
       },
       card: {
         change_id: "chg-1",

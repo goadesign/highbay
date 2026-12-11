@@ -1,7 +1,7 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
 import type { QuestionDraft } from "./ui";
-import { agreementKey, openBuildIncludesChange } from "./features/build/build-model";
-import { workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
+import { openBuildIncludesChange } from "./features/build/build-model";
+import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type {
   BuildAgreement, BuildVerificationList, ChangeBuild, ChangeCard, ChangeRevision, DesignUpdate,
   OperationName, Operations, ProposedRevision, StudioSnapshot, SubmittedBrief,
@@ -83,9 +83,30 @@ export interface SelectedChangeContent {
     revision: ChangeCard | ProposedRevision;
     snapshot: StudioSnapshot;
     questionsToAnswer: ReadonlySet<string>;
+    deferred: boolean;
   };
   earlierDesign?: StudioSnapshot;
   newerProposal?: string;
+}
+
+// ProposalArrival links a completed proposal action to the card the person lands on.
+export type ProposalArrival = {
+  changeID: string;
+  revision: string;
+  from?: DOMRect;
+} & ({ kind: "deferred" | "agreed" } | { kind: "discarded"; title: string; buildStartedAt: string });
+
+// completedProposalArrival names a saved deferral or the discard receipt for this Build visit.
+export function completedProposalArrival(
+  operation: OperationName, before: WorkspaceAddress, next: WorkspaceAddress,
+  proposal: SelectedChangeContent["design"], openBuild: WorkspaceOverview["open_build"], from?: DOMRect,
+): ProposalArrival | undefined {
+  if (before.kind !== "change" || proposal === undefined) return;
+  const { request_revision: revision, summary: title } = proposal.revision;
+  if (operation === "defer_proposal") return { kind: "deferred", changeID: before.id, revision, from };
+  if (operation === "decline_revision" && openBuild !== undefined && showsOpenBuild(next, openBuild)) {
+    return { kind: "discarded", changeID: before.id, revision, from, title, buildStartedAt: openBuild.started_at };
+  }
 }
 
 // followProposal keeps the current location when its subject exists in the newer design.
@@ -732,19 +753,20 @@ export async function readSelectedChange(
     requested === card.request_revision ? card : undefined;
   // Keep answerability with the revision it described. A refreshed workspace
   // can list a newer revision while the previous question remains open.
-  const questionsToAnswer = new Set(latest.waiting.flatMap(({ request }) =>
+  const deferral = workspaceProposal?.request_revision === requested ? workspaceProposal.deferral : undefined;
+  const questionsToAnswer = new Set(deferral?.question_keys ?? latest.waiting.flatMap(({ request }) =>
     request.type === "question" && request.value.change_id === current.id &&
       request.value.request_revision === requested ? [request.value.decision_key] : []));
   const nextSelected: SelectedChangeContent = revision === undefined
     ? { brief: briefRead.result, card, earlierDesign: resolved }
-    : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer } };
+    : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== undefined } };
   const followAddress = changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
   return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
 }
 
 // agreementRowFor formats a confirmed agreement into a row linked to its saved overview.
 export function agreementRowFor(agreement: BuildAgreement, titles: ReadonlyMap<string, string>) {
-  const id = agreementKey(agreement);
+  const id = changeRevisionKey(agreement);
   const address: WorkspaceAddress = {
     kind: "change",
     id: agreement.change_id,
@@ -764,7 +786,7 @@ export function hasMissingAgreementTitle(
     ...(targetAgreements ?? []), ...workspace.waiting_agreements, ...workspace.preparing_agreements,
     ...workspace.set_aside_agreements, ...workspace.ready_agreements,
     ...workspace.checkable_merges.flatMap((merge) => merge.agreements),
-  ].some((agreement) => !titles.has(agreementKey(agreement)));
+  ].some((agreement) => !titles.has(changeRevisionKey(agreement)));
 }
 
 // StageKey is the canonical lowercase stage identifier shared by live work cards
@@ -815,7 +837,7 @@ export function buildWorkspaceAgreementLists(
 ) {
   const agreementRow = (agreement: BuildAgreement) => agreementRowFor(agreement, agreementTitles);
   const activeTarget = workspace.open_build?.target_progress?.target;
-  const readyKeys = new Set(workspace.ready_agreements.map(agreementKey));
+  const readyKeys = new Set(workspace.ready_agreements.map(changeRevisionKey));
   return {
     agreementRow,
     included: activeTarget === undefined ? [] : activeTarget.agreements.map((agreement) => ({
@@ -824,7 +846,7 @@ export function buildWorkspaceAgreementLists(
     })),
     waitingAgreements: workspace.waiting_agreements.map((agreement) => ({
       ...agreementRow(agreement),
-      detail: workspace.ready_agreements.length < workspace.waiting_agreements.length && readyKeys.has(agreementKey(agreement))
+      detail: workspace.ready_agreements.length < workspace.waiting_agreements.length && readyKeys.has(changeRevisionKey(agreement))
         ? "Ready to add" : undefined,
     })),
     preparingAgreements: workspace.preparing_agreements.map(agreementRow),

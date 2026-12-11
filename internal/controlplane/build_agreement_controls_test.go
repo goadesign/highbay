@@ -36,6 +36,8 @@ func TestDeferProposal(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, deferred.Waiting)
 	assert.Equal(t, before.ReadyProposals, deferred.ReadyProposals)
+	require.Len(t, deferred.Designing, 1)
+	assert.Equal(t, &genhighbay.ProposalDeferral{QuestionKeys: []string{}}, deferred.Designing[0].Deferral)
 	require.NoError(t, cp.Close())
 	cp = newControlPlane(t, opts)
 	reopened, err := cp.GetWorkspace(user)
@@ -53,6 +55,75 @@ func TestDeferProposal(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, updated.RequestRevision, proposal.RequestRevision)
 	assert.NotEqual(t, card.RequestRevision, proposal.RequestRevision)
+	require.Len(t, view.Designing, 1)
+	assert.Nil(t, view.Designing[0].Deferral)
+}
+
+// TestDeferProposalQuestions keeps the questions available on the deferred
+// proposal and returns the remaining question to Needs you after an answer.
+func TestDeferProposalQuestions(t *testing.T) {
+	t.Parallel()
+	cp, _, card := answerFixture(t)
+	payout, notice := card.Ambiguities[0].ID, card.Ambiguities[1].ID
+
+	before, err := cp.GetWorkspace(agreedUser)
+	require.NoError(t, err)
+	require.Len(t, before.Waiting, 2)
+	deferred, err := cp.DeferProposal(agreedUser, &genhighbay.ChangeRevision{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	assert.Empty(t, deferred.Waiting)
+	require.Len(t, deferred.Designing, 1)
+	assert.Equal(t, &genhighbay.ProposalDeferral{QuestionKeys: []string{payout, notice}}, deferred.Designing[0].Deferral)
+
+	require.NoError(t, sendAnswers(cp, card.RequestRevision, map[string]string{notice: "Nobody"}))
+	answered, err := cp.GetWorkspace(agreedUser)
+	require.NoError(t, err)
+	require.Len(t, answered.Waiting, 1)
+	question, ok := answered.Waiting[0].Request.AsQuestion()
+	require.True(t, ok)
+	assert.Equal(t, payout, question.DecisionKey)
+	require.Len(t, answered.Designing, 1)
+	assert.Nil(t, answered.Designing[0].Deferral)
+}
+
+// TestDeferProposalDecisionAnswer returns the other Decision to Needs you
+// when the person's one-tap answer is saved on the kept proposal.
+func TestDeferProposalDecisionAnswer(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	guide := asCaller(studioOwner, CallerGuide)
+	user := asCaller(studioOwner, CallerUser)
+	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("e", 32), "defer-decision", baseStudioSystemEval())
+	card, err := proposeWithBriefFixture(t, cp, guide, "Compare timeline transport", &genhighbay.ProposeChangePayload{
+		ChangeID: "defer-decision", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+	deferred, err := cp.DeferProposal(user, &genhighbay.ChangeRevision{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+	})
+	require.NoError(t, err)
+	require.Len(t, deferred.Designing, 1)
+	require.NotNil(t, deferred.Designing[0].Deferral)
+	assert.Equal(t, []string{"keep_sse_timeline", "rollback_gate"}, deferred.Designing[0].Deferral.QuestionKeys)
+
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: "keep_sse_timeline",
+			Answer:      genhighbay.NewDecisionChoiceSelectedOption("Stream timeline over HTTP SSE"),
+		}},
+	})
+	require.NoError(t, err)
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, view.Designing, 1)
+	assert.Nil(t, view.Designing[0].Deferral)
+	require.Len(t, view.Waiting, 1)
+	question, ok := view.Waiting[0].Request.AsQuestion()
+	require.True(t, ok)
+	assert.Equal(t, "rollback_gate", question.DecisionKey)
 }
 
 // TestSetAsideAndRestoreAnOpenAgreement keeps the earlier build prefix, asks
