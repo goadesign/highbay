@@ -58,7 +58,10 @@ const BOOTSTRAP_COLLECTORS =
                 activity_only: activityOnly,
                 sources: sources.map(({ node, previousRect, currentRect }) => {
                   const move = Math.round(currentRect.y - previousRect.y);
-                  return node?.nodeName + "." + (node?.className || "") + (move === 0 ? "" : " Δy=" + move);
+                  const element = node instanceof Element ? node : node?.parentElement;
+                  const activity = element?.closest("[data-activity-role]")?.querySelector(".activity-panel-role-title strong");
+                  return node?.nodeName + "." + (node?.className || "") + (move === 0 ? "" : " Δy=" + move) +
+                    (activity === null || activity === undefined ? "" : " (" + activity.textContent.trim() + ")");
                 }),
               });
             }
@@ -3393,10 +3396,20 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       }
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${published.step_name}`);
     } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
+      const activityTop = 'document.querySelector(".workspace-activity-panel[data-expanded=true]")?.getBoundingClientRect().top';
+      const beforeTop = await evaluate(tab, activityTop);
       const res = await probeDraftPreservation(tab, async () => {
         await advanceStep(origin, `${scenarioName}/workers-finish`);
         return waitForRenderedVersion(tab, origin, `${scenarioName}/workers-finish`);
       });
+      const afterTop = await evaluate(tab, activityTop);
+      if (typeof beforeTop !== "number" || typeof afterTop !== "number" || Math.abs(beforeTop - afterTop) > 1) {
+        throw new Error(`build-turn-pause: the expanded Activity panel moved when workers finished: ${beforeTop} → ${afterTop}`);
+      }
+      const finishShift = res.afterMetrics.cls_total - res.beforeMetrics.cls_total;
+      if (finishShift > 0.01) {
+        throw new Error(`build-turn-pause: finishing workers shifted the Activity or channel content by ${finishShift.toFixed(4)}`);
+      }
       state = res.nextState;
       draftPreservation = res.probe;
       beforeSnapshot = res.beforeMetrics;

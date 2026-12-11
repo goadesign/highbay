@@ -179,9 +179,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     detail: address.kind === "project" && workingAgents > 1 && first.agent && first.row.tone === "working"
       ? `${workingAgents} agents working` : first.row.detail,
   };
+  // Recent work supplies the summary. Saved operations and the team's order
+  // keep the expanded checklists from changing places as progress arrives.
+  const rosterOrder = new Map(workspace.team.roles.map((role, index) => [role.handle, index]));
   const details: ActivityPanelGroup[] = groups.map((group) => ({
     id: group.id, title: group.id === visible ? undefined : group.title,
-    roles: group.presented.map(({ role }) => role),
+    roles: group.presented.map(({ role }) => role).sort((a, b) =>
+      (rosterOrder.get(a.handle) ?? -1) - (rosterOrder.get(b.handle) ?? -1)),
   }));
   if (visibleGroup !== undefined) {
     const index = details.findIndex((group) => group.id === visibleGroup.id);

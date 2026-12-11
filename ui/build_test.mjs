@@ -3956,6 +3956,34 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(stopped, />Start</);
   assert.doesNotMatch(stopped, /Applying your design update/);
 
+  const roster = [
+    { ...blockedBuilder, handle: "builder-catalog", service_key: "catalog" },
+    { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
+    { ...baseRole, handle: "tester", role: "test_writer" },
+  ];
+  const activityWithOrder = (roles) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    workspace: {
+      designing: [], merged: [], waiting: [],
+      activity: [{
+        subject: { type: "project", value: {} },
+        work: roles.map((role) => ({
+          actor: { type: "agent", value: { handle: role.handle, state: "working", steps: [] } },
+        })),
+      }],
+      team: { roles: roster, recent_messages: [], channel: "#team" },
+    },
+    address: { kind: "project" },
+    changes: [], serviceTitles: new Map(), agents: { state: {} },
+    disabled: false, disconnected: false,
+  }));
+  for (const order of [[roster[0], roster[2], roster[1]], [roster[2], roster[1], roster[0]]]) {
+    const activity = activityWithOrder(order);
+    assertAppearsBefore(activity, 'data-activity-role="builder-catalog"', 'data-activity-role="builder-loans"',
+      "a progress update must keep the Builder rows in roster order");
+    assertAppearsBefore(activity, 'data-activity-role="builder-loans"', 'data-activity-role="tester"',
+      "a progress update must keep the Tester below the Builders");
+  }
+
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
   const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {

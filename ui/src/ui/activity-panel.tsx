@@ -1,8 +1,11 @@
 // The workspace shell uses one fixed panel for observed work and recovery.
-import React, { useEffect, useId, useRef } from "react";
+import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { ProgressStep } from "../types";
 import { Icon } from "./icon";
 import { Button, LinkButton } from "./primitives";
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const rowMotion = "activity-row-position";
 
 export interface ActivityPanelAction {
   label: string;
@@ -52,20 +55,58 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
   const details = useId();
   const disclosure = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const rowPositions = useRef(new Map<HTMLElement, number>());
   const shown = row !== undefined;
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     const section = panel.current;
     const host = section?.parentElement;
     if (section === null || host === undefined || host === null) return;
-    const measure = () => host.style.setProperty("--workspace-activity-h", `${section.offsetHeight}px`);
+    // Keep the viewport that opened. Later rows scroll inside it, and the
+    // stylesheet still bounds the panel when the viewport or dock changes.
+    const measure = () => {
+      const height = section.offsetHeight;
+      if (expanded && height > 0 && section.style.blockSize === "") {
+        section.style.blockSize = `${height}px`;
+      }
+      host.style.setProperty("--workspace-activity-h", `${height}px`);
+    };
     const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(measure);
     observer?.observe(section);
     measure();
     return () => {
       observer?.disconnect();
+      section.style.removeProperty("block-size");
       host.style.removeProperty("--workspace-activity-h");
     };
-  }, [shown]);
+  }, [shown, expanded]);
+  useIsomorphicLayoutEffect(() => {
+    const viewport = list.current;
+    const before = rowPositions.current;
+    const after = new Map<HTMLElement, number>();
+    rowPositions.current = after;
+    if (!expanded || viewport === null || viewport.getClientRects().length === 0) return;
+    const style = getComputedStyle(viewport);
+    const duration = Number.parseFloat(style.getPropertyValue("--dur-short"));
+    const easing = style.getPropertyValue("--ease-standard").trim();
+    for (const item of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
+      const top = item.offsetTop;
+      after.set(item, top);
+      const previous = before.get(item);
+      if (previous === undefined || previous === top || !(duration > 0) ||
+        typeof item.getAnimations !== "function") continue;
+      const running = item.getAnimations().find((animation) => animation.id === rowMotion);
+      const transform = running === undefined ? "none" : getComputedStyle(item).transform;
+      const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+      running?.cancel();
+      // Keep a surviving row at its previous visual position in the first
+      // frame, then move it into the space left by completed work.
+      item.animate([
+        { transform: `translateY(${previous - top + offset}px)` },
+        { transform: "translateY(0)" },
+      ], { id: rowMotion, duration, easing, fill: "backwards" });
+    }
+  }, [expanded, groups]);
   useEffect(() => {
     if (!expanded || !focusHandle) return;
     const frame = window.requestAnimationFrame(() => {
@@ -117,7 +158,7 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
               </Button>
             )}
           </div>
-          <div className="activity-panel-details" id={details} hidden={!expanded}>
+          <div className="activity-panel-details" id={details} hidden={!expanded} ref={list}>
             {groups.map((group) => (
               <div className="activity-panel-group" key={group.id} data-activity-subject={group.id}>
                 {group.title === undefined ? null : <h2 className="activity-panel-subject">{group.title}</h2>}
