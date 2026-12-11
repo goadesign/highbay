@@ -154,6 +154,13 @@ evaluation checks that the declared services and call can implement it.
 The project keeps a **Change Card** once the Architect saves a proposal.
 That card records one request and the design revisions associated with it.
 
+Open the activity panel at the bottom of the workspace to follow reported
+steps as the Architect designs a change or the Builder and Tester work on the
+build. The panel links to each agent's terminal and recent posts in **Project
+channel**. If the Architect stops before opening a saved request, use
+**Start** in the panel to resume. **Needs you** shows questions and decisions
+that require a response.
+
 When the proposal includes a **System boundary**, it describes what the
 project takes responsibility for and what it relies on from other systems.
 Select **Where the Architect looked** to read any source notes the Architect
@@ -181,7 +188,8 @@ the passage and its revision to the Project channel.
 When the current design has already been agreed, **Edit document** opens the
 editable text. **Read agreed design** returns to the saved version.
 
-Open **Design updates** to follow what Highbay has saved. You can cancel an
+Open **Design updates** from any tab on the change's Design stage to follow
+what Highbay has saved. You can cancel an
 edit while it is pending, waiting for an answer, or blocked by a constraint.
 If you and the Architect changed the same lines, the update shows both
 versions and the original text before you choose.

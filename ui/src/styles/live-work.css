@@ -1,220 +1,4 @@
-/* Stage live work checklists, stage-scoped needs-you recovery banners,
-   delivery status indicators, and Cmd/Ctrl+J quick messaging. */
-
-.stage-live-region {
-  grid-column: 1 / -1;
-  width: 100%;
-  display: grid;
-  gap: var(--s3);
-  margin-block-end: var(--s4);
-}
-
-main:where([data-layout="split"], [data-layout="project"]) > .stage-live-region {
-  margin-block-end: 0;
-}
-
-main[data-layout="split"] > .stage-live-region {
-  order: -2;
-}
-
-main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect"]) > .stage-live-region {
-  width: calc(100% - 2 * clamp(16px, 3vw, 40px));
-  max-inline-size: calc(1520px - 2 * clamp(16px, 3vw, 40px));
-  margin: var(--s4) auto 0;
-}
-
-.stage-attention-stack,
-.agent-work-stack {
-  display: grid;
-  gap: var(--s2);
-}
-
-.stage-attention-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s3);
-  padding: 12px 14px;
-  border: 1px solid var(--warning);
-  border-radius: var(--r-lg);
-  background: var(--warning-soft);
-}
-
-.stage-attention-banner .role-avatar {
-  background: var(--surface);
-  border: 1px solid var(--warning);
-}
-
-.stage-attention-copy {
-  flex: 1 1 240px;
-  min-width: 0;
-}
-
-.stage-attention-copy strong {
-  display: block;
-  font-size: 14px;
-}
-
-.stage-attention-copy p {
-  margin: 2px 0 0;
-  color: var(--muted);
-  font-size: 13px;
-}
-
-.stage-attention-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-
-.agent-work-card {
-  display: grid;
-  gap: 6px;
-  padding: 6px 0 6px 12px;
-  border-inline-start: 2px solid var(--border-strong);
-}
-
-.agent-work-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2);
-}
-
-.agent-work-title {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  min-width: 0;
-  flex: 1;
-}
-
-.agent-work-stage,
-.agent-work-external {
-  padding: 1px 7px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 11.5px;
-  font-weight: 500;
-}
-
-.agent-work-dot {
-  position: relative;
-  inline-size: 7px;
-  block-size: 7px;
-  flex: none;
-  border-radius: 50%;
-  background: var(--accent);
-}
-
-.agent-work-dot[data-pulse="true"] {
-  animation: highbay-beacon-core 2.1s ease-in-out infinite;
-}
-
-.agent-work-dot[data-pulse="true"]::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--accent);
-  pointer-events: none;
-  animation: highbay-beacon-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-.agent-work-age {
-  color: var(--muted);
-  font-size: 12px;
-}
-
-.agent-work-headline {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
-
-.agent-work-steps {
-  display: grid;
-  gap: 5px;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.agent-work-steps li {
-  display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--muted);
-}
-
-.agent-work-steps li[data-status="in_progress"] {
-  color: var(--text);
-  font-weight: 550;
-}
-
-.agent-work-mark {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  inline-size: 16px;
-  block-size: 16px;
-  margin-block-start: 1px;
-  border: 1.5px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--success);
-  flex: none;
-}
-
-.agent-work-mark .icon {
-  inline-size: 10px;
-  block-size: 10px;
-}
-
-.agent-work-steps li[data-status="done"] .agent-work-mark {
-  border-color: var(--success);
-  background: var(--success-soft);
-}
-
-.agent-work-steps li[data-status="in_progress"] .agent-work-mark {
-  border-color: var(--accent);
-  background: var(--accent);
-  box-shadow: inset 0 0 0 3px var(--surface), 0 0 0 2px var(--accent-soft);
-}
-
-.agent-work-steps li[data-status="in_progress"][data-animated="true"] .agent-work-mark {
-  animation: highbay-beacon-core 2.1s ease-in-out infinite;
-}
-
-.agent-work-steps li[data-status="in_progress"][data-animated="true"] .agent-work-mark::after {
-  content: "";
-  position: absolute;
-  inset: -2px;
-  border-radius: inherit;
-  background: var(--accent);
-  pointer-events: none;
-  animation: highbay-step-ring 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
-}
-
-.agent-work-step-copy {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 8px;
-  min-width: 0;
-}
-
-.agent-work-step-detail {
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 400;
-}
-
+/* Quick message and its in-channel delivery state. */
 .delivery-status {
   display: flex;
   flex-wrap: wrap;
@@ -302,7 +86,6 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
   gap: var(--s2);
 }
 
-.floating-delivery-dock,
 .quick-message-popover {
   position: fixed;
   inset-inline-end: var(--s4);
@@ -312,7 +95,6 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
   transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
 }
 
-.floating-delivery-dock[data-state="closing"],
 .quick-message-popover[data-state="closing"] {
   pointer-events: none;
   opacity: 0;
@@ -321,7 +103,6 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
 }
 
 @starting-style {
-  .floating-delivery-dock[data-state="open"],
   .quick-message-popover[data-state="open"] {
     opacity: 0;
     transform: translateY(var(--motion-y-md)) scale(var(--motion-scale-in));
@@ -403,14 +184,10 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .agent-work-dot[data-pulse="true"],
-  .agent-work-steps li[data-status="in_progress"][data-animated="true"] .agent-work-mark,
   .delivery-status[data-animated="true"] .delivery-indicator {
     animation: none;
   }
 
-  .agent-work-dot[data-pulse="true"]::after,
-  .agent-work-steps li[data-status="in_progress"][data-animated="true"] .agent-work-mark::after,
   .delivery-status[data-animated="true"] .delivery-indicator::after {
     animation: none;
     display: none;

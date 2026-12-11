@@ -6,6 +6,7 @@ package project
 
 import (
 	"maps"
+	"strings"
 	"sync"
 	"time"
 
@@ -326,11 +327,28 @@ func (o *teamObservation) observeRole(
 			state.ServiceKey = &serviceKey
 		}
 	}
+	if work := o.currentWorkerTask(role.Role, role.Handle); work.TargetID != "" {
+		state.ActiveTargetID = new(genhighbay.BuildTargetID(work.TargetID))
+	}
 	var live []observedTerminal
 	var since time.Time
 	for _, terminal := range terminals {
 		if terminal.State == hc.StateLive {
 			live = append(live, terminal)
+		}
+	}
+	// Keep the first request associated with its managed session even after
+	// the program stops. Multiple competing live terminals prove no identity.
+	if role.Role == "guide" {
+		launch := live
+		if len(launch) == 0 {
+			launch = terminals
+		}
+		if len(launch) == 1 && launch[0].Labels[labelManaged] == "true" {
+			key := launch[0].Labels[labelLaunchTask]
+			if briefID, ok := strings.CutPrefix(key, string(controlplane.ArchitectBrief)+":"); ok && briefID != "" {
+				state.LaunchBriefID = &briefID
+			}
 		}
 	}
 	step := o.currentRoleActivity(state)
@@ -541,17 +559,22 @@ func (o *teamObservation) currentRoleProgress(state *genhighbay.TeamRoleState) *
 		}
 		return entry
 	}
-	if !o.assignmentsKnown || o.assignments.Paused || o.assignments.Merged || o.assignments.Dropped {
-		return nil
-	}
-	work, ok := o.assignments.WorkerTasks[activityKey(state.Role, state.Handle)]
-	if !ok {
-		work = o.assignments.WorkerTasks[state.Role]
-	}
-	if work != *entry.work {
+	if o.currentWorkerTask(state.Role, state.Handle) != *entry.work {
 		return nil
 	}
 	return entry
+}
+
+// currentWorkerTask reads the assignment used to accept work and report its
+// progress. The caller holds the observation's read lock.
+func (o *teamObservation) currentWorkerTask(role, handle string) controlplane.BuildWork {
+	if !o.assignmentsKnown || o.assignments.Paused || o.assignments.Merged || o.assignments.Dropped {
+		return controlplane.BuildWork{}
+	}
+	if work, ok := o.assignments.WorkerTasks[activityKey(role, handle)]; ok {
+		return work
+	}
+	return o.assignments.WorkerTasks[role]
 }
 
 // workBelongsToRole rejects a step or checklist superseded by a newer or

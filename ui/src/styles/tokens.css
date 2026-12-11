@@ -104,6 +104,7 @@
   --topbar-h: 56px;
   --sticky-top: var(--topbar-h);
   --workspace-dock-h: 0px;
+  --workspace-activity-h: 0px;
   --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
   --split-left: 440fr;
   --split-right: 560fr;

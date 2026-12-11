@@ -128,6 +128,8 @@ var TeamRoleState = Type("TeamRoleState", func() {
 	Extend(RoleStatus)
 	Description("Current availability, terminal, activity, and assignment of one registered project role.")
 	Attribute("availability", RoleAvailability, "Current session available to act for this role, used to offer start, restart, or reconnect guidance.")
+	Attribute("active_target_id", BuildTargetID, "Exact build target currently assigned to the observed Builder or Tester. Absent when no active assignment can be established.")
+	Attribute("launch_brief_id", String, "Saved request named in the observed managed Architect's first task. Use the saved request's read state to tell whether that work has started.", func() { MinLength(1) })
 	Required("availability")
 })
 

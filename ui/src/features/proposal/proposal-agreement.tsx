@@ -1,5 +1,5 @@
 // Agreement always refers to the proposal the person is reading.
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import { Button, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type { StudioAgreementReadiness } from "../../types";
@@ -10,6 +10,7 @@ export interface ProposalAgreementProps {
   prominent: boolean;
   disabled: boolean;
   pending?: boolean;
+  blockedByDesignUpdate?: boolean;
   launchUnavailable: boolean;
   launchChoices: React.ReactNode;
   updating: boolean;
@@ -26,10 +27,11 @@ export interface ProposalAgreementProps {
 
 // ProposalAgreement keeps related choices together in both the proposal and the walk.
 export function ProposalAgreement({
-  state, prominent, disabled, pending = false, launchUnavailable, launchChoices, updating, includes, waitingForProposals,
+  state, prominent, disabled, pending = false, blockedByDesignUpdate = false, launchUnavailable, launchChoices, updating, includes, waitingForProposals,
   holdFirst, onNavigate, onAgree, onHold, walkAction, moreActions, reassurance,
 }: ProposalAgreementProps) {
   const [earlyAgreement, setEarlyAgreement] = useState(false);
+  const blocker = useId();
   const earlier = <>
     {includes.length === 0 ? null : <div className="workspace-actions">
       <span>Includes</span>
@@ -37,14 +39,18 @@ export function ProposalAgreement({
     </div>}
     {waitingForProposals ? <p className="proposal-agreement-note">Agreement opens when the earlier changes are ready.</p> : null}
   </>;
-  const ready = state === "ready";
-  const reviewing = state === "skeptic_running";
+  const ready = state === "ready" && !blockedByDesignUpdate;
+  const reviewing = state === "skeptic_running" && !blockedByDesignUpdate;
   const hold = !ready || onHold === undefined ? null : <Button variant={holdFirst ? prominent ? "primary" : "secondary" : "ghost"}
     disabled={disabled} onClick={onHold}>
     Agree for after this build
   </Button>;
   const preferHold = holdFirst && hold !== null;
-  const agree = ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
+  const agree = blockedByDesignUpdate ? (
+    <Button variant={prominent ? "primary" : "secondary"} disabled aria-describedby={blocker}>
+      {updating ? "Agree and update build" : "Agree and build"}
+    </Button>
+  ) : ready ? <Button variant={preferHold && !prominent ? "ghost" : prominent && !preferHold ? "primary" : "secondary"}
     disabled={disabled || launchUnavailable} onClick={() => onAgree(false)}>
     {pending ? (updating ? "Updating build…" : "Starting build…") : (updating ? "Agree and update build" : "Agree and build")}
   </Button> : reviewing ? <Button variant="secondary" disabled={disabled} onClick={() => setEarlyAgreement(true)}>
@@ -59,6 +65,9 @@ export function ProposalAgreement({
     {agreementAction === null && walkAction === undefined ? null : <div className="workspace-actions">
       {walkFirst ? walkAction : agreementAction}
       {walkFirst ? agreementAction : walkAction}
+      {blockedByDesignUpdate ? (
+        <p id={blocker} className="proposal-agreement-note">Available when the Architect finishes your design update.</p>
+      ) : null}
     </div>}
     {reassurance === undefined || (!ready && !reviewing) ? null : (
       <p className="proposal-agreement-note">{reassurance}</p>

@@ -25,19 +25,6 @@ export interface DeliveryStatusLineProps {
   inChannel?: boolean;
 }
 
-// FloatingDeliveryDock shows delivery status while the channel and composer are closed.
-export function FloatingDeliveryDock({
-  open, ...status
-}: Omit<DeliveryStatusLineProps, "compact" | "inChannel"> & { open: boolean }) {
-  const panel = useRef<HTMLDivElement>(null);
-  const { mounted, state } = usePresence(open, panel);
-  return mounted ? (
-    <div className="floating-delivery-dock" ref={panel} data-state={state} inert={!open}>
-      <DeliveryStatusLine {...status} compact />
-    </div>
-  ) : null;
-}
-
 // DeliveryStatusLine renders the truthful 4-stage Chorus delivery and processing
 // state derived from channel_read_seq and observed role state.
 export function DeliveryStatusLine({

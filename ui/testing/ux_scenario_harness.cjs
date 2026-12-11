@@ -48,9 +48,14 @@ const BOOTSTRAP_COLLECTORS =
         const observer = new PerformanceObserver((list) => {
           for (const entry of list.getEntries()) {
             if (!entry.hadRecentInput) {
+              const sources = entry.sources || [];
+              const activityOnly = sources.length > 0 && sources.every(({ node }) =>
+                (node instanceof Element ? node : node?.parentElement)?.closest(".workspace-activity-panel"));
               shifts.push({
                 value: entry.value || 0,
                 start_time: entry.startTime || 0,
+                activity_only: activityOnly,
+                sources: sources.map(({ node }) => node?.nodeName + "." + (node?.className || "")),
               });
             }
           }
@@ -403,6 +408,7 @@ async function collectMetrics(tab) {
         { key: "agents_toggle", selector: "#highbay-agents-toggle" },
         { key: "stage_stepper", selector: ".workspace-journey, [aria-label='Change stages'], [aria-label='Stages']" },
         { key: "stage_heading", selector: "main h1, .stage-lead h1, .workspace-stage h1" },
+        { key: "design_tabs", selector: "main nav.overview-tabs" },
         { key: "build_pipeline", selector: ".build-pipeline, .build-stages, .build-list" },
         { key: "build_services", selector: ".build-services, .build-list" },
         { key: "acceptance_tests", selector: "[aria-label='Acceptance tests'], [data-build-stage='tests']" },
@@ -429,22 +435,22 @@ async function collectMetrics(tab) {
       // roles leaving the build do not create false positives for active workers.
       const checklistsByWorker = {};
       const workerContainers = Array.from(
-        document.querySelectorAll(".build-services > li, section[aria-label='Acceptance tests'], .agent-work-card, [data-build-row]")
+        document.querySelectorAll(".build-services > li, section[aria-label='Acceptance tests'], .activity-panel-role, [data-build-row]")
       ).filter(visible);
       for (let i = 0; i < workerContainers.length; i++) {
         const card = workerContainers[i];
-        const headingEl = card.querySelector(".build-worker-card-head strong, .agent-work-title strong, h2, h3, strong");
+        const headingEl = card.querySelector(".build-worker-card-head strong, .activity-panel-role-title strong, h2, h3, strong");
         const key = clean(headingEl ? headingEl.textContent : "") || ("worker-" + i);
         const settled = card.getAttribute("data-checked") === "true" || card.getAttribute("data-settled") === "true";
-        const steps = Array.from(card.querySelectorAll(".agent-work-steps li, [data-work-step]"))
+        const steps = Array.from(card.querySelectorAll(".activity-panel-checklist li, [data-work-step]"))
           .filter(visible)
-          .map((el) => ({ status: el.getAttribute("data-status") || "", text: clean(el.textContent) }));
+          .map((el) => ({ status: el.getAttribute("data-state") || el.getAttribute("data-status") || "", text: clean(el.textContent) }));
         checklistsByWorker[key] = { count: steps.length, settled, steps };
       }
 
-      const stepEls = Array.from(document.querySelectorAll(".agent-work-steps li, [data-work-step]")).filter(visible);
+      const stepEls = Array.from(document.querySelectorAll(".activity-panel-checklist li, [data-work-step]")).filter(visible);
       const checklistSteps = stepEls.map((el) => ({
-        status: el.getAttribute("data-status") || "",
+        status: el.getAttribute("data-state") || el.getAttribute("data-status") || "",
         text: clean(el.textContent),
       }));
 
@@ -487,7 +493,7 @@ async function collectMetrics(tab) {
       // Ticking 1-second stopwatch patterns inside active status chrome.
       const statusEls = Array.from(
         document.querySelectorAll(
-          ".workspace-bar, .agent-work-card, .build-pipeline, .build-services, .build-list, .build-detail, .build-worker-card, .build-worker-inline, .stage-live-card, .live-team-card, [data-live-status]"
+          ".workspace-bar, .workspace-activity-panel, .build-pipeline, .build-services, .build-list, .build-detail, .build-worker-card, .build-worker-inline, .stage-live-card, .live-team-card, [data-live-status]"
         )
       ).filter(visible);
       const statusText = statusEls.map((el) => clean(el.innerText)).join(" | ");
@@ -613,6 +619,7 @@ async function collectMetrics(tab) {
 
       const shifts = (window.__highbayLayoutShifts || []).slice();
       const clsTotal = Math.round(shifts.reduce((acc, s) => acc + (s.value || 0), 0) * 10000) / 10000;
+      const activityCLS = shifts.reduce((sum, shift) => sum + (shift.activity_only ? shift.value : 0), 0);
 
       return {
         url: location.href,
@@ -622,16 +629,22 @@ async function collectMetrics(tab) {
         scroll_width: document.documentElement.scrollWidth,
         overflow_px: Math.max(0, document.documentElement.scrollWidth - document.documentElement.clientWidth),
         cls_total: clsTotal,
+        cls_stage: Math.round((clsTotal - activityCLS) * 10000) / 10000,
         layout_shift_count: shifts.length,
         anchors,
         checklist_count: checklistSteps.length,
+        activity_checklist_lengths: Array.from(document.querySelectorAll(".activity-panel-details:not([hidden]) .activity-panel-checklist"), (list) => list.querySelectorAll("li").length),
+        shift_sources: shifts.slice(-4).map((shift) =>
+          (shift.value || 0).toFixed(4) + " " + (shift.sources || []).join(", ")),
+        stage_scroll_top: Math.round(document.querySelector("main")?.scrollTop || 0),
+        document_scroll_top: Math.round(document.scrollingElement?.scrollTop || 0),
         checklist_steps: checklistSteps,
         build_stage_rows: buildStageRows,
         recovery_button: Array.from(document.querySelectorAll("main button")).filter(visible)
           .map((button) => clean(button.textContent)).find((label) => /^(Start the agents|Restart Builder)$/i.test(label)) || "",
         checklists_by_worker: checklistsByWorker,
         failure_notices: uniqueFailures,
-        delivery_status: clean(Array.from(document.querySelectorAll(".delivery-status"))
+        delivery_status: clean(Array.from(document.querySelectorAll(".delivery-status, .workspace-activity-panel .activity-panel-line"))
           .find(visible)?.textContent),
         stopwatch_matches: stopwatchMatches,
         status_snapshot: statusText.slice(0, 400),
@@ -2789,7 +2802,13 @@ async function probeDraftPreservation(tab, stepFn) {
   if (!typed) {
     throw new Error("draft preservation probe could not type into Project channel composer");
   }
+  await evaluate(tab, `Promise.allSettled(
+    document.querySelector(".ui-dock").getAnimations().map((animation) => animation.finished)
+  )`);
+  await waitForPaint(tab);
+  const beforeMetrics = await collectMetrics(tab);
   const nextState = await stepFn();
+  const afterMetrics = await collectMetrics(tab);
   const after = await evaluate(
     tab,
     `(() => {
@@ -2832,7 +2851,7 @@ async function probeDraftPreservation(tab, stepFn) {
     throw new Error("draft preservation probe failed to close .ui-dock");
   }
   await waitForPaint(tab);
-  return { nextState, probe: { exercised: typed, ...after } };
+  return { nextState, beforeMetrics, afterMetrics, probe: { exercised: typed, ...after } };
 }
 
 async function runScenario(dt, input, activeOrigin, scenarioName) {
@@ -2871,7 +2890,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let draftPreservation = null;
   let validateAction = null;
 
-  const recordStep = async (currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture) => {
+  const recordStep = async (currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture, liveMetrics) => {
+    const metrics = liveMetrics ?? await collectMetrics(tab);
     const { viewportMetrics, captures } = await measureAndCaptureViewports(
       tab,
       captureDir,
@@ -2880,7 +2900,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       viewports,
       themes
     );
-    const metrics = viewportMetrics[primaryVP.name];
 
     // Check 1-second stopwatch ticking by sampling status text 1.15s apart when a stopwatch pattern appears.
     let tickedOverOneSecond = false;
@@ -2895,6 +2914,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     const anchorDeltas = beforeSnapshot && !routeChanged ? diffAnchors(beforeSnapshot.anchors, metrics.anchors) : [];
     const clsDelta =
       beforeSnapshot && !routeChanged ? Math.round((metrics.cls_total - beforeSnapshot.cls_total) * 10000) / 10000 : 0;
+    const stageCLSDelta =
+      beforeSnapshot && !routeChanged ? Math.round((metrics.cls_stage - beforeSnapshot.cls_stage) * 10000) / 10000 : 0;
 
     const vanishedWorkers = routeChanged
       ? []
@@ -2920,6 +2941,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       workspace_version: currentState.workspace_version || "",
       route_changed: routeChanged,
       cls_delta: clsDelta,
+      stage_cls_delta: stageCLSDelta,
+      stage_scroll_delta: beforeSnapshot ? metrics.stage_scroll_top - beforeSnapshot.stage_scroll_top : 0,
+      document_scroll_delta: beforeSnapshot ? metrics.document_scroll_top - beforeSnapshot.document_scroll_top : 0,
       anchor_deltas: anchorDeltas,
       checklist_vanished: checklistVanished,
       vanished_workers: vanishedWorkers,
@@ -3017,7 +3041,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
     // 2. Capture the exact pre-step snapshot and frame immediately before POST /__ux/step.
     await setViewportAndTheme(tab, primaryVP, primaryTheme);
-    const beforeSnapshot = await collectMetrics(tab);
+    let beforeSnapshot = await collectMetrics(tab);
+    let liveMetrics;
     let beforeCapture = "";
     if (captureDir) {
       const preSlug = String(state.step_index).padStart(2, "0") + "-" + String(state.step_name || "step").replace(/[^a-z0-9_-]+/gi, "-");
@@ -3033,6 +3058,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       });
       state = res.nextState;
       draftPreservation = res.probe;
+      beforeSnapshot = res.beforeMetrics;
+      liveMetrics = res.afterMetrics;
     } else if (
       scenarioName === "identity-wake-spoof" &&
       phoneDraftCheck === null &&
@@ -3054,6 +3081,27 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           { cause: error });
       });
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
+    }
+
+    if ((scenarioName === "build-turn-pause" && state.step_name === "workers-report-progress") ||
+        (scenarioName === "verify-repair-recovery" && state.step_name === "repair-in-progress")) {
+      const activity = await until(tab, `document.querySelector('[aria-label="Team activity"]') !== null &&
+        document.querySelector('main .agent-work-stack') === null`);
+      if (activity.timed_out) throw new Error("Live build activity must use one panel outside the stage");
+      const disclosure = await evaluate(tab, `(() => {
+        const button = document.querySelector(".workspace-activity-panel button[aria-expanded=false]");
+        if (!button) return null;
+        const bounds = button.getBoundingClientRect();
+        return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+      })()`);
+      if (disclosure) {
+        await tab.dt.send("Input.dispatchMouseEvent", {
+          type: "mousePressed", button: "left", buttons: 1, clickCount: 1, ...disclosure,
+        }, tab.sessionId);
+        await tab.dt.send("Input.dispatchMouseEvent", {
+          type: "mouseReleased", button: "left", buttons: 0, clickCount: 1, ...disclosure,
+        }, tab.sessionId);
+      }
     }
 
     // 4. Hover ArrivalToast on new @You arrivals before multi-viewport captures so
@@ -3086,7 +3134,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       await capturePNG(tab, path.join(captureDir, afterCapture));
     }
 
-    await recordStep(state, "transition", beforeSnapshot, beforeCapture, afterCapture);
+    await recordStep(state, "transition", beforeSnapshot, beforeCapture, afterCapture, liveMetrics);
   }
 
   // Explore post-scenario views (failing loudly if any expected surface is missing).

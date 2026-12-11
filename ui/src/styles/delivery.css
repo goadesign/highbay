@@ -99,10 +99,6 @@
   font-size: 14px;
 }
 
-.brief-activity {
-  min-inline-size: 0;
-}
-
 .brief-delivery {
   display: flex;
   align-items: start;

@@ -51,22 +51,18 @@ happening, whether they need to do anything, and what they can do if they want t
    frame. Never show fake percentages, time estimates, or ticking 1-second
    elapsed stopwatches in active status chrome; reserve duration formatting for
    completed run details or genuine stall thresholds.
-7. **Three-Lane Spatial Map & interrupt discipline.** Keep three non-overlapping
-   lanes so live team events never push down or wipe out what the person is
-   reading:
-   - **Center Stage** owns the artifact (`Work`, `Current design`, `Discover`,
-     `Design`, `Build`, `Validate`). Never inject inbound message callouts or
-     non-stage banners above reading views (`CLS <= 0.01`, `DeltaX === 0`).
-   - **Top-Right (`Needs you` trigger, anchored `NeedsYouTray`, and 7 s
-     `ArrivalToast`)** owns inbound attention (questions, approvals, recovery,
-     and unanswered `@You` messages) directly over the active view without
-     navigating away or blanking Center Stage.
-   - **Bottom (`Agents` dock and `⌘J` quick message)** owns live team
-     conversation, terminals, and models.
-   Keep three distinct severity levels: **Needs you** (actionable, anchored in
-   one place), **For your information** (quiet, beside the content, gone once
-   no longer true), and **History** (available on demand). Never style
-   informational state as an alert.
+7. **Put each item in its own place.**
+   - **Center Stage** holds the artifact across Work, Current design, Discover,
+     Design, Build, and Validate. Keep tabs and reading positions fixed while
+     activity changes. Put a reason the person cannot act beside that action.
+   - **Activity panel** holds the current work, the exact task or check, and
+     links to messages. Render it only in the workspace shell. It sits above
+     the dock and expands from a shelf on phones without moving the stage.
+   - **Detail pane** holds supporting material the person opened to read.
+   - **Needs you** holds requests and actions that require the person,
+     including unanswered messages, decisions, and approvals.
+   - **Bottom dock** holds Project channel, terminals, and models. A message
+     stays in Project channel. Other places link to it.
 8. **Honest agency & zero synthetic speech.** `Dismiss`, `Hide`, and close
    controls never post chat text to Chorus or wake an agent; silent dismissal
    uses the server-owned `dismiss_team_message` contract and persists across
@@ -178,11 +174,12 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Ledger`, `LedgerRow`, `RowRequest` | List design items inside an elevated card and open an inline correction request directly beneath a row. |
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
 | `FlowTimeline`, `FlowStepLane`, `PillSwitch` | Present a causal flow timeline, a horizontal event-storming flow lane, or an accessible pill toggle group. |
-| `WorkspaceStage`, `StageBannerProvider`, `StageLead`, `StageRail`, `StageLayout`, `useNarrowViewport` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners and one shared mobile-breakpoint hook (`max-width: 900px`). |
+| `WorkspaceStage`, `StageLead`, `StageRail`, `StageLayout`, `useNarrowViewport` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners and one shared mobile-breakpoint hook (`max-width: 900px`). |
 | `NeedsYouTray`, `NeedsYouTrayProps`, `ArrivalToast`, `ArrivalToastProps` | Render the top-bar `Needs you` anchored popover tray and 7 s auto-tucking arrival toast for inbound attention with silent server-owned `Dismiss` and pre-bound `Reply` without shifting layout. |
 | `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
+| `ActivityPanel`, `ActivityPanelAction`, `ActivityPanelGroup`, `ActivityPanelRole`, `ActivityPanelRow` | Render the workspace shell’s one activity disclosure, a separate recovery action, and grouped observed work with links to Project channel. |
 | `useCheckSettling` | Animate a mounted check once when it first becomes complete. |
-| `RoleAvatar`, `StageAttentionBanner`, `AgentWorkCard`, `RoleLiveWorkBody`, `resolveRoleLiveWork`, `resolveScopedRoleLiveWork`, `roleMatchesChangeScope`, `RoleLiveWork`, `useCalmNow`, `StageLiveRegion`, `stageWorkRoleHandles`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, stage-scoped observed `needs_you` attention banners, single-precedence scoped live work resolution (`progress` > `observed_activity` > `activity`) and 30s relative freshness, shared live work checklists, single-owner stage-work role lookup, newest-first expandable channel activity, and working heartbeats. |
+| `RoleAvatar`, `resolveRoleLiveWork`, `useCalmNow`, `renderProseWithMentions` | Render role identity and select the reported checklist or observed terminal activity. Match the work to its accepted subject before displaying it. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |
 | `TerminalPane` | Attach to a role's existing terminal with focused `OSC 52` + copy-shortcut clipboard writes and an explicit keyboard exit. |

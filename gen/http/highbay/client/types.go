@@ -12320,6 +12320,12 @@ type TeamRoleStateResponseBody struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability *string `form:"availability,omitempty" json:"availability,omitempty" xml:"availability,omitempty"`
+	// Exact build target currently assigned to the observed Builder or Tester.
+	// Absent when no active assignment can be established.
+	ActiveTargetID *string `form:"active_target_id,omitempty" json:"active_target_id,omitempty" xml:"active_target_id,omitempty"`
+	// Saved request named in the observed managed Architect's first task. Use the
+	// saved request's read state to tell whether that work has started.
+	LaunchBriefID *string `form:"launch_brief_id,omitempty" json:"launch_brief_id,omitempty" xml:"launch_brief_id,omitempty"`
 	// Registered role.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -54348,6 +54354,14 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.availability", *body.Availability, []any{"running", "connected", "stopped", "unknown"}))
 		}
 	}
+	if body.ActiveTargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.active_target_id", *body.ActiveTargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.LaunchBriefID != nil {
+		if utf8.RuneCountInString(*body.LaunchBriefID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.launch_brief_id", *body.LaunchBriefID, utf8.RuneCountInString(*body.LaunchBriefID), 1, true))
+		}
+	}
 	if body.Role != nil {
 		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.role", *body.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
@@ -54446,6 +54460,14 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	if body.Availability != nil {
 		if !(*body.Availability == "running" || *body.Availability == "connected" || *body.Availability == "stopped" || *body.Availability == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".availability", *body.Availability, []any{"running", "connected", "stopped", "unknown"}))
+		}
+	}
+	if body.ActiveTargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".active_target_id", *body.ActiveTargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.LaunchBriefID != nil {
+		if utf8.RuneCountInString(*body.LaunchBriefID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".launch_brief_id", *body.LaunchBriefID, utf8.RuneCountInString(*body.LaunchBriefID), 1, true))
 		}
 	}
 	if body.Role != nil {

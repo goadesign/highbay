@@ -50,7 +50,7 @@ export const DIFF_MARK_META: readonly {
 
 // placeDiagramCard implements DDD's 4-corner collision-avoiding placement:
 // picks the first corner ([right, left] x [top, bottom]) at a 12px margin that
-// avoids both the selected diagram item and the .mdl-zoom control stack.
+// avoids the selected diagram item, zoom buttons, and the shell activity panel.
 export function placeDiagramCard(slot: HTMLDivElement, host: HTMLDivElement) {
   if (typeof window === "undefined" || isNarrowViewport()) {
     delete slot.dataset.placement;
@@ -62,6 +62,8 @@ export function placeDiagramCard(slot: HTMLDivElement, host: HTMLDivElement) {
   const frame = host.getBoundingClientRect();
   const item = selected.getBoundingClientRect();
   const zoom = host.querySelector<Element>(".mdl-zoom")?.getBoundingClientRect();
+  const activity = host.closest("#highbay-workspace-view")
+    ?.querySelector(".workspace-activity-panel")?.getBoundingClientRect();
   const { width, height } = panel.getBoundingClientRect();
   if (frame.width === 0 || width === 0 || height === 0) return;
   const offset = 12;
@@ -69,7 +71,12 @@ export function placeDiagramCard(slot: HTMLDivElement, host: HTMLDivElement) {
   const ys = [frame.top + offset, frame.bottom - height - offset];
   const clearOf = (rect: DOMRect, x: number, y: number) =>
     rect.right < x || rect.left > x + width || rect.bottom < y || rect.top > y + height;
-  const candidates = ys.flatMap((y) => xs.map((x) => ({ x, y })));
+  const stackedY = activity === undefined ? undefined : activity.top - height - offset;
+  if (stackedY !== undefined && stackedY >= frame.top + offset && stackedY <= frame.bottom - height - offset) {
+    ys.push(stackedY);
+  }
+  const candidates = ys.flatMap((y) => xs.map((x) => ({ x, y })))
+    .filter(({ x, y }) => activity === undefined || activity.width === 0 || clearOf(activity, x, y));
   const spot = candidates.find(({ x, y }) => clearOf(item, x, y) && (zoom === undefined || clearOf(zoom, x, y)))
     ?? candidates.find(({ x, y }) => clearOf(item, x, y));
   slot.dataset.placement = spot !== undefined ? "over" : "below";

@@ -3717,11 +3717,13 @@ read.
 | `assignment` | `unread` when the role owes a read, `nothing_owed` when a working role owes none, `no_work` when the build needs nothing from the role, or `unknown`. The Architect reads `no_work`. |
 | `choice` | The role's saved agent choice, when set. |
 | `active_change_id` | The Change Card the active role is currently working on, when Highbay knows it. |
+| `active_target_id` | The exact build target assigned to this Builder or Tester, when the role has an active assignment. |
+| `launch_brief_id` | The saved request named in the observed managed Architect's first task. The request's saved read state records when the Architect opens it. |
 | `activity` | Plain-English description of the active role's latest observed step while working. |
 | `activity_since` | UTC time when Highbay started the operation described by `activity`, when known. |
 | `observed_activity` | Short terminal status or foreground process name while the role is working, when the terminal provides displayable activity. |
 | `channel_read_seq` | Highest project-channel message sequence number Chorus reports this role has read, when known. |
-| `progress` | Latest live checklist reported by this role via [`report_progress`](#report_progress) while active; omitted once idle or cleared. |
+| `progress` | Latest checklist reported by this role via [`report_progress`](#report_progress). A Builder or Tester keeps the checklist between turns for the same assignment. |
 
 ### `get_team_conversation`
 

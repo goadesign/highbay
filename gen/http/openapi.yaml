@@ -64283,6 +64283,11 @@ definitions:
                 type: string
                 description: Saved change the role is currently working on, when Highbay knows it.
                 example: Doloribus numquam aliquam.
+            active_target_id:
+                type: string
+                description: Exact build target currently assigned to the observed Builder or Tester. Absent when no active assignment can be established.
+                example: 592dfbd056af2253afdd30b581624d0a
+                pattern: ^[0-9a-f]{32}$
             activity:
                 type: string
                 description: Latest observed work step for an active role, when Highbay knows it.
@@ -64347,6 +64352,11 @@ definitions:
                 type: boolean
                 description: True when this role has a managed or attached herdr-core terminal that can be opened in the browser workspace.
                 example: false
+            launch_brief_id:
+                type: string
+                description: Saved request named in the observed managed Architect's first task. Use the saved request's read state to tell whether that work has started.
+                example: v
+                minLength: 1
             launched:
                 $ref: '#/definitions/ManagedAgentLaunch'
             observed_activity:
@@ -64399,6 +64409,7 @@ definitions:
         description: Current availability, terminal, activity, and assignment of one registered project role.
         example:
             active_change_id: Doloribus numquam aliquam.
+            active_target_id: 592dfbd056af2253afdd30b581624d0a
             activity: Error placeat amet atque et.
             activity_since: "2001-05-16T00:18:51Z"
             assignment: nothing_owed
@@ -64414,6 +64425,7 @@ definitions:
                 yolo: true
             handle: Libero at velit sunt quae.
             has_terminal: false
+            launch_brief_id: v
             launched:
                 client: opencode
                 model: "9"
@@ -64574,6 +64586,7 @@ definitions:
                 description: Registered roles in Architect, Skeptic, Builder, Tester, and Test repair order; empty before registration.
                 example:
                     - active_change_id: Doloribus numquam aliquam.
+                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -64589,6 +64602,7 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"
@@ -64617,6 +64631,7 @@ definitions:
                       state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
+                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -64632,6 +64647,7 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"
@@ -64660,6 +64676,7 @@ definitions:
                       state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
+                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -64675,6 +64692,7 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"
@@ -64703,6 +64721,7 @@ definitions:
                       state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
+                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -64718,6 +64737,7 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"
@@ -64851,6 +64871,7 @@ definitions:
                   text: Occaecati ut quia laborum.
             roles:
                 - active_change_id: Doloribus numquam aliquam.
+                  active_target_id: 592dfbd056af2253afdd30b581624d0a
                   activity: Error placeat amet atque et.
                   activity_since: "2001-05-16T00:18:51Z"
                   assignment: nothing_owed
@@ -64866,6 +64887,7 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launch_brief_id: v
                   launched:
                     client: opencode
                     model: "9"
@@ -64894,6 +64916,7 @@ definitions:
                   state_since: "1997-11-01T16:28:56Z"
                   terminal_managed: false
                 - active_change_id: Doloribus numquam aliquam.
+                  active_target_id: 592dfbd056af2253afdd30b581624d0a
                   activity: Error placeat amet atque et.
                   activity_since: "2001-05-16T00:18:51Z"
                   assignment: nothing_owed
@@ -64909,6 +64932,7 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launch_brief_id: v
                   launched:
                     client: opencode
                     model: "9"
@@ -64937,6 +64961,7 @@ definitions:
                   state_since: "1997-11-01T16:28:56Z"
                   terminal_managed: false
                 - active_change_id: Doloribus numquam aliquam.
+                  active_target_id: 592dfbd056af2253afdd30b581624d0a
                   activity: Error placeat amet atque et.
                   activity_since: "2001-05-16T00:18:51Z"
                   assignment: nothing_owed
@@ -64952,6 +64977,7 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launch_brief_id: v
                   launched:
                     client: opencode
                     model: "9"
@@ -64980,6 +65006,7 @@ definitions:
                   state_since: "1997-11-01T16:28:56Z"
                   terminal_managed: false
                 - active_change_id: Doloribus numquam aliquam.
+                  active_target_id: 592dfbd056af2253afdd30b581624d0a
                   activity: Error placeat amet atque et.
                   activity_since: "2001-05-16T00:18:51Z"
                   assignment: nothing_owed
@@ -64995,6 +65022,7 @@ definitions:
                     yolo: true
                   handle: Libero at velit sunt quae.
                   has_terminal: false
+                  launch_brief_id: v
                   launched:
                     client: opencode
                     model: "9"
@@ -76153,6 +76181,7 @@ definitions:
                       text: Occaecati ut quia laborum.
                 roles:
                     - active_change_id: Doloribus numquam aliquam.
+                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -76168,6 +76197,7 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"
@@ -76196,6 +76226,7 @@ definitions:
                       state_since: "1997-11-01T16:28:56Z"
                       terminal_managed: false
                     - active_change_id: Doloribus numquam aliquam.
+                      active_target_id: 592dfbd056af2253afdd30b581624d0a
                       activity: Error placeat amet atque et.
                       activity_since: "2001-05-16T00:18:51Z"
                       assignment: nothing_owed
@@ -76211,6 +76242,7 @@ definitions:
                         yolo: true
                       handle: Libero at velit sunt quae.
                       has_terminal: false
+                      launch_brief_id: v
                       launched:
                         client: opencode
                         model: "9"

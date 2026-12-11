@@ -208,23 +208,26 @@ type (
 
 	// uxStepReport records one scenario milestone's transition measurements and captures.
 	uxStepReport struct {
-		StepIndex         int                     `json:"step_index"`
-		StepName          string                  `json:"step_name"`
-		Phase             string                  `json:"phase"`
-		Summary           string                  `json:"summary"`
-		WorkspaceVersion  string                  `json:"workspace_version"`
-		RouteChanged      bool                    `json:"route_changed"`
-		CLSDelta          float64                 `json:"cls_delta"`
-		AnchorDeltas      []uxAnchorDelta         `json:"anchor_deltas"`
-		ChecklistVanished bool                    `json:"checklist_vanished"`
-		VanishedWorkers   []uxVanishedWorker      `json:"vanished_workers"`
-		FailureVanished   bool                    `json:"failure_vanished"`
-		TickedOver1s      bool                    `json:"ticked_over_1s"`
-		BeforeCapture     string                  `json:"before_capture,omitempty"`
-		AfterCapture      string                  `json:"after_capture,omitempty"`
-		Metrics           uxDOMMetrics            `json:"metrics"`
-		ViewportMetrics   map[string]uxDOMMetrics `json:"viewport_metrics"`
-		Captures          []string                `json:"captures"`
+		StepIndex           int                     `json:"step_index"`
+		StepName            string                  `json:"step_name"`
+		Phase               string                  `json:"phase"`
+		Summary             string                  `json:"summary"`
+		WorkspaceVersion    string                  `json:"workspace_version"`
+		RouteChanged        bool                    `json:"route_changed"`
+		CLSDelta            float64                 `json:"cls_delta"`
+		StageCLSDelta       float64                 `json:"stage_cls_delta"`
+		StageScrollDelta    int                     `json:"stage_scroll_delta"`
+		DocumentScrollDelta int                     `json:"document_scroll_delta"`
+		AnchorDeltas        []uxAnchorDelta         `json:"anchor_deltas"`
+		ChecklistVanished   bool                    `json:"checklist_vanished"`
+		VanishedWorkers     []uxVanishedWorker      `json:"vanished_workers"`
+		FailureVanished     bool                    `json:"failure_vanished"`
+		TickedOver1s        bool                    `json:"ticked_over_1s"`
+		BeforeCapture       string                  `json:"before_capture,omitempty"`
+		AfterCapture        string                  `json:"after_capture,omitempty"`
+		Metrics             uxDOMMetrics            `json:"metrics"`
+		ViewportMetrics     map[string]uxDOMMetrics `json:"viewport_metrics"`
+		Captures            []string                `json:"captures"`
 	}
 
 	// uxAnchorDelta measures layout drift or disappearance on one structural page anchor.
@@ -319,28 +322,30 @@ type (
 
 	// uxDOMMetrics holds live browser DOM and geometry observations at one viewport.
 	uxDOMMetrics struct {
-		DeliveryStatus   string                  `json:"delivery_status"`
-		URL              string                  `json:"url"`
-		Route            string                  `json:"route"`
-		Title            string                  `json:"title"`
-		ViewportWidth    int                     `json:"viewport_width"`
-		ScrollWidth      int                     `json:"scroll_width"`
-		OverflowPx       int                     `json:"overflow_px"`
-		CLSTotal         float64                 `json:"cls_total"`
-		LayoutShiftCount int                     `json:"layout_shift_count"`
-		Anchors          map[string]uxAnchorRect `json:"anchors"`
-		ChecklistCount   int                     `json:"checklist_count"`
-		BuildStageRows   []uxBuildStageRow       `json:"build_stage_rows"`
-		RecoveryButton   string                  `json:"recovery_button"`
-		FailureNotices   []string                `json:"failure_notices"`
-		StopwatchMatches []string                `json:"stopwatch_matches"`
-		RawHandles       []string                `json:"raw_handles"`
-		RawAtTokens      []string                `json:"raw_at_tokens"`
-		RawSnakeBranches []string                `json:"raw_snake_branches"`
-		ClippedInputs    []uxClippedInput        `json:"clipped_inputs"`
-		Diagrams         []uxDiagramMetric       `json:"diagrams"`
-		OutlineCount     int                     `json:"outline_count"`
-		OpenDiagramLinks int                     `json:"open_diagram_links"`
+		DeliveryStatus           string                  `json:"delivery_status"`
+		URL                      string                  `json:"url"`
+		Route                    string                  `json:"route"`
+		Title                    string                  `json:"title"`
+		ViewportWidth            int                     `json:"viewport_width"`
+		ScrollWidth              int                     `json:"scroll_width"`
+		OverflowPx               int                     `json:"overflow_px"`
+		CLSTotal                 float64                 `json:"cls_total"`
+		LayoutShiftCount         int                     `json:"layout_shift_count"`
+		Anchors                  map[string]uxAnchorRect `json:"anchors"`
+		ChecklistCount           int                     `json:"checklist_count"`
+		ActivityChecklistLengths []int                   `json:"activity_checklist_lengths"`
+		ShiftSources             []string                `json:"shift_sources"`
+		BuildStageRows           []uxBuildStageRow       `json:"build_stage_rows"`
+		RecoveryButton           string                  `json:"recovery_button"`
+		FailureNotices           []string                `json:"failure_notices"`
+		StopwatchMatches         []string                `json:"stopwatch_matches"`
+		RawHandles               []string                `json:"raw_handles"`
+		RawAtTokens              []string                `json:"raw_at_tokens"`
+		RawSnakeBranches         []string                `json:"raw_snake_branches"`
+		ClippedInputs            []uxClippedInput        `json:"clipped_inputs"`
+		Diagrams                 []uxDiagramMetric       `json:"diagrams"`
+		OutlineCount             int                     `json:"outline_count"`
+		OpenDiagramLinks         int                     `json:"open_diagram_links"`
 	}
 
 	// uxBuildStageRow mirrors one visible left-rail row in the List-Detail Build view.
@@ -495,7 +500,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				if st.Phase == "transition" && !st.RouteChanged {
 					if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" ||
 						sc.Scenario == "identity-wake-spoof" || sc.Scenario == "reopen-architect-delivery" {
-						assert.LessOrEqual(t, st.CLSDelta, 0.01, "%s/%s layout shift CLS %.4f", sc.Scenario, st.StepName, st.CLSDelta)
+						assertWorkspaceLayoutShift(t, sc.Scenario, st)
 					}
 					for _, delta := range st.AnchorDeltas {
 						switch delta.Anchor {
@@ -509,7 +514,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 						case "stage_heading", "build_pipeline", "build_services", "acceptance_tests", "verification_card", "first_worker_card":
 							if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" {
 								assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
-								assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY)
+								assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx (stage scroll %+d, document scroll %+d)", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY, st.StageScrollDelta, st.DocumentScrollDelta)
 							}
 						}
 					}
@@ -529,9 +534,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.DraftPreservation.DraftPreserved, "unsent draft must survive a live server update")
 				assert.True(t, sc.DraftPreservation.FocusPreserved, "composer focus must survive a live server update")
 				between := uxMilestone(t, sc, "workers-between-turns")
-				assert.Equal(t, 6, between.Metrics.ChecklistCount, "selected worker checklist stays visible during idle")
-				assert.Equal(t, 2, countWorkerRowsWithSteps(between.Metrics.BuildStageRows, "of 6 steps"),
-					"both active worker rows retain their 6-step summary during idle")
+				assert.ElementsMatch(t, []int{6, 6}, between.Metrics.ActivityChecklistLengths,
+					"both checklists stay in the activity panel during an idle turn")
 				assert.False(t, between.ChecklistVanished)
 			case "identity-wake-spoof":
 				require.NotNil(t, sc.DismissCheck, "long-notice Option 1 dismiss probe must run")
@@ -614,7 +618,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				starting := uxMilestone(t, sc, "architect-starting")
 				read := uxMilestone(t, sc, "reply-read")
 				for _, viewport := range viewports {
-					assert.Contains(t, starting.ViewportMetrics[viewport.Name].DeliveryStatus, "Starting the Architect",
+					assert.Contains(t, starting.ViewportMetrics[viewport.Name].DeliveryStatus, "Starting",
 						"%s shows the reply starting a replacement Architect", viewport.Name)
 					assert.Contains(t, read.ViewportMetrics[viewport.Name].DeliveryStatus, "Read by Architect",
 						"%s shows the replacement Architect read the reply", viewport.Name)
@@ -642,13 +646,10 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assigned := uxMilestone(t, sc, "repair-assignment-read")
 				_, hasNeedsYouAssigned := assigned.Metrics.Anchors["needs_you"]
 				assert.False(t, hasNeedsYouAssigned, "Needs you must disappear once the Loans Builder continues")
-				assert.Zero(t, assigned.Metrics.ChecklistCount, "reading repair must not restore the previous checklists")
-				assert.Zero(t, countWorkerRowsWithSteps(assigned.Metrics.BuildStageRows, "of 6 steps"),
-					"reading repair must not restore previous worker step summaries")
+				assert.Empty(t, assigned.Metrics.ActivityChecklistLengths, "reading repair must not restore the previous checklists")
 				idle := uxMilestone(t, sc, "repair-workers-idle")
-				assert.Equal(t, 6, idle.Metrics.ChecklistCount, "selected repair checklist stays visible during idle")
-				assert.Equal(t, 3, countWorkerRowsWithSteps(idle.Metrics.BuildStageRows, "of 6 steps"),
-					"all three repair service rows retain their 6-step summary during idle")
+				assert.ElementsMatch(t, []int{6, 6, 6}, idle.Metrics.ActivityChecklistLengths,
+					"all repair checklists stay in the activity panel during an idle turn")
 				assert.False(t, idle.ChecklistVanished)
 			case "design-scale-reading":
 				assert.Len(t, sc.DesignTabs, 6, "must visit all five Design Studio tabs plus a multi-service flow")
@@ -676,6 +677,14 @@ func TestUXScenariosInBrowser(t *testing.T) {
 			}
 		})
 	}
+}
+
+// assertWorkspaceLayoutShift holds the page steady during live updates and
+// also checks the full viewport when the fixed activity panel changes size.
+func assertWorkspaceLayoutShift(t *testing.T, scenario string, step uxStepReport) {
+	t.Helper()
+	assert.LessOrEqual(t, step.StageCLSDelta, 0.01, "%s/%s page layout shift %.4f, sources %v", scenario, step.StepName, step.StageCLSDelta, step.Metrics.ShiftSources)
+	assert.LessOrEqual(t, step.CLSDelta, 0.1, "%s/%s full viewport layout shift %.4f, sources %v", scenario, step.StepName, step.CLSDelta, step.Metrics.ShiftSources)
 }
 
 // uxMilestone locates the measured frame at a required scenario transition.
@@ -728,8 +737,19 @@ func logScenarioAudit(t *testing.T, sc uxScenarioReport) {
 // typography floor/ceiling, unclipped input, and docked Goa source invariants.
 func assertDesignReadingInvariants(t *testing.T, sc uxScenarioReport) {
 	t.Helper()
+	tabTop := make(map[string]int)
 	for _, tab := range sc.DesignTabs {
 		for vpName, m := range tab.ViewportMetrics {
+			if tab.Tab != "overview_multi" {
+				anchor, present := m.Anchors["design_tabs"]
+				if assert.True(t, present, "%s/%s (%s) Design tabs are visible", sc.Scenario, tab.Tab, vpName) {
+					if top, found := tabTop[vpName]; found {
+						assert.Equal(t, top, anchor.Top, "%s/%s (%s) Design tabs jumped", sc.Scenario, tab.Tab, vpName)
+					} else {
+						tabTop[vpName] = anchor.Top
+					}
+				}
+			}
 			assert.Empty(t, m.RawHandles, "%s/%s (%s) raw handles", sc.Scenario, tab.Tab, vpName)
 			assert.Empty(t, m.RawAtTokens, "%s/%s (%s) raw @service/@flow tokens", sc.Scenario, tab.Tab, vpName)
 			assert.Empty(t, m.RawSnakeBranches, "%s/%s (%s) raw snake_case branches", sc.Scenario, tab.Tab, vpName)
@@ -807,7 +827,7 @@ func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
 			assert.Empty(t, m.ClippedInputs, "%s/%s (%s) clipped text inputs", sc.Scenario, st.StepName, vpName)
 		}
 		if st.Phase == "transition" && !st.RouteChanged {
-			assert.LessOrEqual(t, st.CLSDelta, 0.01, "%s/%s layout shift CLS %.4f", sc.Scenario, st.StepName, st.CLSDelta)
+			assertWorkspaceLayoutShift(t, sc.Scenario, st)
 			for _, delta := range st.AnchorDeltas {
 				assert.False(t, delta.Disappeared, "%s/%s anchor %s disappeared", sc.Scenario, st.StepName, delta.Anchor)
 				assert.LessOrEqual(t, absInt(delta.DeltaY), 4, "%s/%s anchor %s jumped vertically %dpx", sc.Scenario, st.StepName, delta.Anchor, delta.DeltaY)
@@ -827,18 +847,6 @@ func assertStrictUXInvariants(t *testing.T, sc uxScenarioReport) {
 			}
 		}
 	}
-}
-
-// countWorkerRowsWithSteps counts visible Build service or acceptance-test
-// tabs whose summary contains needle (for example "of 6 steps").
-func countWorkerRowsWithSteps(rows []uxBuildStageRow, needle string) int {
-	count := 0
-	for _, row := range rows {
-		if (row.Stage == "service" || row.Stage == "tests") && strings.Contains(row.Summary, needle) {
-			count++
-		}
-	}
-	return count
 }
 
 // unexpectedRawHandles filters out only the intentional unassigned-peer handle

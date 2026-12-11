@@ -1285,6 +1285,7 @@ export interface TeamRoleProgress {
 
 export interface TeamRoleState {
   active_change_id?: string;
+  active_target_id?: string;
   activity?: string;
   activity_since?: string;
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
@@ -1295,6 +1296,7 @@ export interface TeamRoleState {
   choice?: RoleAgentChoice;
   handle: string;
   has_terminal: boolean;
+  launch_brief_id?: string;
   launched?: ManagedAgentLaunch;
   observed_activity?: string;
   progress?: TeamRoleProgress;
@@ -9327,6 +9329,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "active_change_id": {
         "type": "string"
       },
+      "active_target_id": {
+        "type": "string"
+      },
       "activity": {
         "type": "string"
       },
@@ -9385,6 +9390,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "has_terminal": {
         "type": "boolean"
+      },
+      "launch_brief_id": {
+        "type": "string"
       },
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"

@@ -269,7 +269,7 @@ export function buildTesterStatus(
 }
 
 // settledBuildWorkerHandles returns Builder or Tester handles whose work on the
-// active build is already settled. Keeps StageAttentionBanner and top-bar attention
+// active build is already settled. Keeps activity and top-bar attention
 // aligned with BuildView even before an assignment refresh transitions to "no_work".
 export function settledBuildWorkerHandles(
   target: BuildTargetProgress | undefined,

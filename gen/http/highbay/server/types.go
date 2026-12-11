@@ -12320,6 +12320,12 @@ type TeamRoleStateResponseBody struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability string `form:"availability" json:"availability" xml:"availability"`
+	// Exact build target currently assigned to the observed Builder or Tester.
+	// Absent when no active assignment can be established.
+	ActiveTargetID *string `form:"active_target_id,omitempty" json:"active_target_id,omitempty" xml:"active_target_id,omitempty"`
+	// Saved request named in the observed managed Architect's first task. Use the
+	// saved request's read state to tell whether that work has started.
+	LaunchBriefID *string `form:"launch_brief_id,omitempty" json:"launch_brief_id,omitempty" xml:"launch_brief_id,omitempty"`
 	// Registered role.
 	Role string `form:"role" json:"role" xml:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to

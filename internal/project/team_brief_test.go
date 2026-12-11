@@ -68,6 +68,8 @@ func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {
 	task := controlplane.ArchitectTask{Kind: controlplane.ArchitectBrief, ChangeID: "change-1"}
 	server.BindArchitectTaskReader(func(context.Context) (controlplane.ArchitectTask, error) { return task, nil })
 	require.NoError(t, server.WakeArchitect(ctx, task.ChangeID, nil))
+	record, _ := server.currentTeam()
+	guide := teamRole{Role: "guide", Handle: teamName("guide", record.ID)}
 
 	end := func(address string) {
 		terminal, exists := fakes.core.record(address)
@@ -77,6 +79,9 @@ func TestReplaceArchitectRecoversUnopenedBrief(t *testing.T) {
 		observeCore(t, server, fakes)
 	}
 	end("t1")
+	stopped := server.team.observed.roleState(server.now(), guide, server.team.dependencies.Shell)
+	assert.Equal(t, genhighbay.RoleAvailability("stopped"), stopped.Availability)
+	assert.Equal(t, new(task.ChangeID), stopped.LaunchBriefID)
 	require.NoError(t, server.StartRole(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}))
 	require.Len(t, fakes.core.runs, 2)
 	replacement := fakes.core.runs[1].Argv[len(fakes.core.runs[1].Argv)-1]

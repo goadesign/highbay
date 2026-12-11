@@ -16,7 +16,7 @@ import {
 } from "./domain/roles";
 import { canStartTestRepair, isActiveTestRepair } from "./domain/test-repair";
 import type {
-  RepositoryMigration, SubmittedBrief, TeamMessage, TeamRoleState,
+  RepositoryMigration, SubmittedBrief, TeamRoleState,
   TeamSnapshot, TestRepair, WorkspaceAdoption,
 } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
@@ -163,7 +163,6 @@ export interface WorkspaceBriefStageProps {
   migration: RepositoryMigration | undefined;
   team: TeamSnapshot;
   roleAttention: RoleAttentionMap;
-  messages: readonly TeamMessage[];
   adoption: AdoptionController;
   disconnected?: boolean;
   disabled: boolean;
@@ -175,7 +174,6 @@ export interface WorkspaceBriefStageProps {
   savedStrategyChoices: Readonly<Record<string, AdoptionStrategy>>;
   activeNote: DesignNoteDraft | null;
   sendingNote: boolean;
-  agentsChannelOpen: boolean;
   onChangeSavedService: (changeID: string, service: AdoptionService) => void;
   onChangeSavedStrategy: (changeID: string, strategy: AdoptionStrategy) => void;
   onStartSavedBrief: (
@@ -185,19 +183,11 @@ export interface WorkspaceBriefStageProps {
     strategy: AdoptionStrategy | undefined,
   ) => void;
   onSendBrief: (changeID: string) => void;
-  onStartArchitect: () => void;
-  startingArchitect: boolean;
-  startArchitectError: string | null;
   onCorrect: (subject: string) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
   onSendNote: () => void;
-  visibleTerminalHandle?: string;
-  onFocusAgent?: (role: TeamRoleState, messageID?: string) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
-  onToggleChannel: (trigger: HTMLButtonElement) => void;
-  onToggleTerminal: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
-  onReplyMessage: (message: TeamMessage) => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
 }
@@ -205,13 +195,13 @@ export interface WorkspaceBriefStageProps {
 // WorkspaceBriefStage renders a saved request with its repository readiness,
 // baseline repair, migrate-first cleanup, and saved start-parameter controls.
 export function WorkspaceBriefStage({
-  brief, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, messages, adoption,
+  brief, designAddress, workspaceAdoption, testRepair, migration, team, roleAttention, adoption,
   disconnected = false, disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
-  agentsChannelOpen, onChangeSavedService, onChangeSavedStrategy,
-  onStartSavedBrief, onSendBrief, onStartArchitect, startingArchitect, startArchitectError,
+  onChangeSavedService, onChangeSavedStrategy,
+  onStartSavedBrief, onSendBrief,
   onCorrect, onDraftNote, onCancelNote,
-  onSendNote, visibleTerminalHandle, onFocusAgent, onOpenTerminal, onToggleChannel, onToggleTerminal, onReplyMessage, onNavigate, onRefresh,
+  onSendNote, onOpenTerminal, onNavigate, onRefresh,
 }: WorkspaceBriefStageProps): React.ReactElement {
   const changeID = brief.change_id;
   const migrationForBrief = migration?.feature_change_id === changeID ? migration : undefined;
@@ -289,9 +279,7 @@ export function WorkspaceBriefStage({
         />
       ) : undefined}
       team={team}
-      messages={messages}
-      disconnected={disconnected}
-      disabled={disabled}
+      disabled={disabled || disconnected}
       sending={waking}
       message={wakeMessage}
       startingSaved={startingSavedBrief}
@@ -303,11 +291,7 @@ export function WorkspaceBriefStage({
       startSavedMessage={startSavedBriefMessage}
       activeNote={activeNote}
       sendingNote={sendingNote}
-      agentsChannelOpen={agentsChannelOpen}
       onSend={() => onSendBrief(changeID)}
-      onStartArchitect={onStartArchitect}
-      startingArchitect={startingArchitect}
-      startArchitectError={startArchitectError}
       onStartSaved={canStartSaved
         ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy)
         : undefined}
@@ -315,11 +299,6 @@ export function WorkspaceBriefStage({
       onDraftNote={onDraftNote}
       onCancelNote={onCancelNote}
       onSendNote={onSendNote}
-      visibleTerminalHandle={visibleTerminalHandle}
-      onFocusAgent={onFocusAgent}
-      onToggleChannel={onToggleChannel}
-      onToggleTerminal={onToggleTerminal}
-      onReplyMessage={onReplyMessage}
     />
   );
 }

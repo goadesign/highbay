@@ -1,11 +1,10 @@
 // The Build view renders a fixed-geometry List-Detail workspace for the active build:
 // a stable left stage list (Prepare, Services, Acceptance tests, Verify) paired with a
-// calm right detail pane that preserves checklists across turn pauses, keeps failed
+// calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
-import { roleHasLiveWork } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
   TeamRoleState,
@@ -20,7 +19,7 @@ import {
 import {
   Alert, Badge, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
-  renderMessageMarkdown, resolveScopedRoleLiveWork, roleMatchesChangeScope, useCalmNow,
+  renderMessageMarkdown, useCalmNow,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -85,7 +84,6 @@ interface BuildViewProps {
   verification?: BuildVerificationProgress;
   autoVerifyFailure?: AutoVerifyFailure;
   attentionPrompts?: readonly WorkerAttentionPrompt[];
-  workChangeIDs?: ReadonlySet<string>;
   included: readonly BuildAgreementRow[];
   waiting: readonly BuildAgreementRow[];
   proposals: readonly { id: string; title: string; address: WorkspaceAddress; replacement: boolean }[];
@@ -303,7 +301,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, testerRole, testerBlocker, verification, autoVerifyFailure,
-  attentionPrompts = [], workChangeIDs, included, waiting, proposals, onNavigate,
+  attentionPrompts = [], included, waiting, proposals, onNavigate,
   offline = false, serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent, onOpenTerminal,
   onVerifyNow, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, recovery, controls, busy,
@@ -344,55 +342,31 @@ export function BuildView({
     });
   }
   for (const service of services) {
-    const work = !service.checked && service.builder !== undefined
-      ? resolveScopedRoleLiveWork(service.builder, undefined, workChangeIDs)
-      : undefined;
     const isAttention = !paused && (service.blocker !== undefined || (!service.checked && (service.attention === true || service.conflicts.length > 0)));
     const isChecked = service.checked && !isAttention;
     const isActive = !isChecked && !isAttention && !paused && (service.active ?? true);
-    const doneCount = work?.steps.filter((step) => step.status === "done").length ?? 0;
-    const allStepsDone = !isChecked && work !== undefined && work.steps.length > 0 && doneCount === work.steps.length;
     const status: BuildRowStatus = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const pulse = status === "active" && !allStepsDone && !offline && service.builder !== undefined &&
-      service.builder.availability === "running" && roleMatchesChangeScope(service.builder, undefined, workChangeIDs) &&
-      roleHasLiveWork(service.builder);
-    const stepHint = !isChecked && work !== undefined && work.steps.length > 0
-      ? `${doneCount} of ${work.steps.length} steps`
-      : undefined;
     rows.push({
       key: `service:${service.id}`,
       kind: "service",
       title: service.title,
-      summary: isChecked ? "Checked" : isAttention ? service.detail : stepHint ?? service.detail,
+      summary: isChecked ? "Checked" : service.detail,
       status,
-      pulse,
+      pulse: false,
       settled: isChecked,
     });
   }
   if (!preparing && testerStatus !== undefined) {
-    const work = !testerStatus.ready && testerRole !== undefined
-      ? resolveScopedRoleLiveWork(testerRole, undefined, workChangeIDs)
-      : undefined;
     const isAttention = !testerStatus.ready && (testerStatus.attention || testerBlocker !== undefined);
     const isActive = !testerStatus.ready && !isAttention && !paused && testerStatus.active;
-    const doneCount = work?.steps.filter((step) => step.status === "done").length ?? 0;
-    const allStepsDone = !testerStatus.ready && work !== undefined && work.steps.length > 0 && doneCount === work.steps.length;
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
-    const pulse = status === "active" && !allStepsDone && !offline && (
-      testerStatus.state === "reported" ||
-      (testerRole !== undefined && testerRole.availability === "running" &&
-        roleMatchesChangeScope(testerRole, undefined, workChangeIDs) && roleHasLiveWork(testerRole))
-    );
-    const stepHint = !testerStatus.ready && work !== undefined && work.steps.length > 0
-      ? `${doneCount} of ${work.steps.length} steps`
-      : undefined;
     rows.push({
       key: "tests",
       kind: "tests",
       title: "Acceptance tests",
-      summary: testerStatus.ready ? "Tests accepted" : isAttention ? testerStatus.label : stepHint ?? testerStatus.label,
+      summary: testerStatus.ready ? "Tests accepted" : testerStatus.label,
       status,
-      pulse,
+      pulse: status === "active" && !offline && testerStatus.state === "reported",
       settled: testerStatus.ready,
     });
   }
@@ -579,6 +553,7 @@ export function BuildView({
           }}
         >
           <BuildDetailPane
+            key={selectedRow?.key}
             selectedRow={selectedRow}
             phase={phase}
             paused={paused}
@@ -596,7 +571,6 @@ export function BuildView({
             autoVerifyFailure={autoVerifyFailure}
             recovery={recovery}
             attentionPrompts={attentionPrompts}
-            workChangeIDs={workChangeIDs}
             serviceTitles={serviceTitles}
             flowLabels={flowLabels}
             flowServices={flowServices}

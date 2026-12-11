@@ -17877,6 +17877,7 @@ func unmarshalDraftCorrectionResponseBodyToHighbayDraftCorrection(v *DraftCorrec
 func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateResponseBody) *highbay.TeamRoleState {
 	res := &highbay.TeamRoleState{
 		Availability:     highbay.RoleAvailability(*v.Availability),
+		LaunchBriefID:    v.LaunchBriefID,
 		Role:             *v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           *v.Handle,
@@ -17892,6 +17893,10 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 		ActivitySince:    v.ActivitySince,
 		ObservedActivity: v.ObservedActivity,
 		ChannelReadSeq:   v.ChannelReadSeq,
+	}
+	if v.ActiveTargetID != nil {
+		activeTargetID := highbay.BuildTargetID(*v.ActiveTargetID)
+		res.ActiveTargetID = &activeTargetID
 	}
 	if v.Choice != nil {
 		res.Choice = unmarshalRoleAgentChoiceResponseBodyToHighbayRoleAgentChoice(v.Choice)

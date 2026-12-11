@@ -5280,6 +5280,12 @@ type TeamRoleState struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability RoleAvailability
+	// Exact build target currently assigned to the observed Builder or Tester.
+	// Absent when no active assignment can be established.
+	ActiveTargetID *BuildTargetID
+	// Saved request named in the observed managed Architect's first task. Use the
+	// saved request's read state to tell whether that work has started.
+	LaunchBriefID *string
 	// Registered role.
 	Role string
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -18547,6 +18553,12 @@ type jsonTeamRoleStateTransport struct {
 	// Current session available to act for this role, used to offer start,
 	// restart, or reconnect guidance.
 	Availability *jsonRoleAvailabilityTransport `json:"availability"`
+	// Exact build target currently assigned to the observed Builder or Tester.
+	// Absent when no active assignment can be established.
+	ActiveTargetID *jsonBuildTargetIDTransport `json:"active_target_id,omitempty"`
+	// Saved request named in the observed managed Architect's first task. Use the
+	// saved request's read state to tell whether that work has started.
+	LaunchBriefID *string `json:"launch_brief_id,omitempty"`
 	// Registered role.
 	Role *string `json:"role"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -18633,6 +18645,14 @@ func validatejsonTeamRoleStateTransport(value *jsonTeamRoleStateTransport) (err 
 	if value.Availability != nil {
 		if !(string(*value.Availability) == "running" || string(*value.Availability) == "connected" || string(*value.Availability) == "stopped" || string(*value.Availability) == "unknown") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.availability", string(*value.Availability), []any{"running", "connected", "stopped", "unknown"}))
+		}
+	}
+	if value.ActiveTargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.active_target_id", string(*value.ActiveTargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.LaunchBriefID != nil {
+		if utf8.RuneCountInString(*value.LaunchBriefID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.launch_brief_id", *value.LaunchBriefID, utf8.RuneCountInString(*value.LaunchBriefID), 1, true))
 		}
 	}
 	if value.Role != nil {
@@ -27271,6 +27291,14 @@ func validateTeamRoleProgressOriginal(value *TeamRoleProgress) (err error) {
 func validateTeamRoleStateOriginal(value *TeamRoleState) (err error) {
 	if !(string(value.Availability) == "running" || string(value.Availability) == "connected" || string(value.Availability) == "stopped" || string(value.Availability) == "unknown") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.availability", string(value.Availability), []any{"running", "connected", "stopped", "unknown"}))
+	}
+	if value.ActiveTargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("value.active_target_id", string(*value.ActiveTargetID), "^[0-9a-f]{32}$"))
+	}
+	if value.LaunchBriefID != nil {
+		if utf8.RuneCountInString(*value.LaunchBriefID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("value.launch_brief_id", *value.LaunchBriefID, utf8.RuneCountInString(*value.LaunchBriefID), 1, true))
+		}
 	}
 	if !(value.Role == "guide" || value.Role == "skeptic" || value.Role == "builder" || value.Role == "test_writer" || value.Role == "test_repair" || value.Role == "legacy_cleanup") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.role", value.Role, []any{"guide", "skeptic", "builder", "test_writer", "test_repair", "legacy_cleanup"}))
@@ -62967,6 +62995,7 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
+			LaunchBriefID:    in.LaunchBriefID,
 			Role:             &in.Role,
 			ServiceKey:       in.ServiceKey,
 			Handle:           &in.Handle,
@@ -62984,6 +63013,10 @@ func EncodeTeamRoleState(in *TeamRoleState) ([]byte, error) {
 		}
 		availability := jsonRoleAvailabilityTransport(in.Availability)
 		body.Availability = &availability
+		if in.ActiveTargetID != nil {
+			activeTargetID := jsonBuildTargetIDTransport(*in.ActiveTargetID)
+			body.ActiveTargetID = &activeTargetID
+		}
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
@@ -63026,6 +63059,7 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 	var body *jsonTeamRoleStateTransport
 	{
 		body = &jsonTeamRoleStateTransport{
+			LaunchBriefID:    in.LaunchBriefID,
 			Role:             &in.Role,
 			ServiceKey:       in.ServiceKey,
 			Handle:           &in.Handle,
@@ -63043,6 +63077,10 @@ func ValidateTeamRoleStateValue(in *TeamRoleState) error {
 		}
 		availability := jsonRoleAvailabilityTransport(in.Availability)
 		body.Availability = &availability
+		if in.ActiveTargetID != nil {
+			activeTargetID := jsonBuildTargetIDTransport(*in.ActiveTargetID)
+			body.ActiveTargetID = &activeTargetID
+		}
 		if in.ChannelReadSeq != nil {
 			channelReadSeq := teamRoleStateIntTransport(*in.ChannelReadSeq)
 			body.ChannelReadSeq = &channelReadSeq
@@ -63090,6 +63128,7 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 	{
 		out = &TeamRoleState{
 			Availability:     RoleAvailability(*body.Availability),
+			LaunchBriefID:    body.LaunchBriefID,
 			Role:             *body.Role,
 			ServiceKey:       body.ServiceKey,
 			Handle:           *body.Handle,
@@ -63104,6 +63143,10 @@ func DecodeTeamRoleState(data []byte) (out *TeamRoleState, err error) {
 			Activity:         body.Activity,
 			ActivitySince:    body.ActivitySince,
 			ObservedActivity: body.ObservedActivity,
+		}
+		if body.ActiveTargetID != nil {
+			activeTargetID := BuildTargetID(*body.ActiveTargetID)
+			out.ActiveTargetID = &activeTargetID
 		}
 		if body.ChannelReadSeq != nil {
 			channelReadSeq := int(*body.ChannelReadSeq)
@@ -74545,6 +74588,7 @@ func decodeTeamRoleProgressTransportToTeamRoleProgress(v *jsonTeamRoleProgressTr
 func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) *TeamRoleState {
 	res := &TeamRoleState{
 		Availability:     RoleAvailability(*v.Availability),
+		LaunchBriefID:    v.LaunchBriefID,
 		Role:             *v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           *v.Handle,
@@ -74559,6 +74603,10 @@ func decodeTeamRoleStateTransportToTeamRoleState(v *jsonTeamRoleStateTransport) 
 		Activity:         v.Activity,
 		ActivitySince:    v.ActivitySince,
 		ObservedActivity: v.ObservedActivity,
+	}
+	if v.ActiveTargetID != nil {
+		activeTargetID := BuildTargetID(*v.ActiveTargetID)
+		res.ActiveTargetID = &activeTargetID
 	}
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := int(*v.ChannelReadSeq)
@@ -80391,6 +80439,7 @@ func encodeTeamRoleProgressToTeamRoleProgressTransport(v *TeamRoleProgress) *jso
 
 func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRoleStateTransport {
 	res := &jsonTeamRoleStateTransport{
+		LaunchBriefID:    v.LaunchBriefID,
 		Role:             &v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           &v.Handle,
@@ -80408,6 +80457,10 @@ func encodeTeamRoleStateToTeamRoleStateTransport(v *TeamRoleState) *jsonTeamRole
 	}
 	availability := jsonRoleAvailabilityTransport(v.Availability)
 	res.Availability = &availability
+	if v.ActiveTargetID != nil {
+		activeTargetID := jsonBuildTargetIDTransport(*v.ActiveTargetID)
+		res.ActiveTargetID = &activeTargetID
+	}
 	if v.ChannelReadSeq != nil {
 		channelReadSeq := teamRoleStateIntTransport(*v.ChannelReadSeq)
 		res.ChannelReadSeq = &channelReadSeq
@@ -104535,6 +104588,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "active_target_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact build target currently assigned to the observed Builder or Tester. Absent when no active assignment can be established.",
+			); err != nil {
+				return err
+			}
 		case "activity":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -104605,6 +104665,13 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 			); err != nil {
 				return err
 			}
+		case "launch_brief_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Saved request named in the observed managed Architect's first task. Use the saved request's read state to tell whether that work has started.",
+			); err != nil {
+				return err
+			}
 		case "launched":
 			if err := validateManagedAgentLaunchJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -104664,6 +104731,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"active_change_id",
+				"active_target_id",
 				"activity",
 				"activity_since",
 				"assignment",
@@ -104674,6 +104742,7 @@ func validateTeamRoleStateJSONValue(path string, value any, description string) 
 				"choice",
 				"handle",
 				"has_terminal",
+				"launch_brief_id",
 				"launched",
 				"observed_activity",
 				"progress",
@@ -120318,6 +120387,16 @@ func checkTeamRoleStateTeamRoleStateValue(in *TeamRoleState, field string, activ
 	if in != nil {
 		if err := checkRoleAvailabilityRoleAvailabilityValue(in.Availability, generatedJSONChildPath(field, "availability", false), active); err != nil {
 			return err
+		}
+		if in.ActiveTargetID != nil {
+			if err := checkApproveAndMergePayloadBuildTargetIDValue(*in.ActiveTargetID, generatedJSONChildPath(field, "active_target_id", false), active); err != nil {
+				return err
+			}
+		}
+		if in.LaunchBriefID != nil {
+			if !utf8.ValidString(string(*in.LaunchBriefID)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "launch_brief_id", false))
+			}
 		}
 		if !utf8.ValidString(string(in.Role)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "role", false))
