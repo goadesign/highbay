@@ -1003,6 +1003,7 @@ function withCompactPhoneViewport(viewports) {
 // calm "All caught up" without redundant subtitle), and full reload persistence.
 async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, viewports, themes) {
   const overlayViewports = withCompactPhoneViewport(viewports);
+  const addressedParagraph = "Before we finalize the reservation hold policy, here is how the three library branches handle pickups right now so you can confirm whether anything needs to change.";
   const toastReady = await until(tab, "document.querySelector('#highbay-arrival-toast') !== null", 5000);
   if (toastReady.timed_out) {
     throw new Error("identity-wake-spoof: ArrivalToast did not appear on long-notice-posted");
@@ -1024,12 +1025,16 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
         visible: el.getBoundingClientRect().width > 0 && el.getBoundingClientRect().height > 0,
         formatted_bold: (strong?.textContent || "").trim() === "reservation hold policy",
         has_raw_asterisks: text.includes("**"),
+        preview: body?.textContent?.trim(),
       };
     })()`
   );
   const hoverPausedPast7s = Boolean(toastInspect?.visible);
   if (!hoverPausedPast7s) {
     throw new Error("identity-wake-spoof: ArrivalToast did not stay visible while hovered past 7s");
+  }
+  if (toastInspect.preview !== addressedParagraph) {
+    throw new Error(`identity-wake-spoof: ArrivalToast preview included text outside the addressed paragraph: ${toastInspect.preview}`);
   }
 
   // 2. Capture ArrivalToast across all 5 viewports and assert phone (<= 680px)
@@ -1161,6 +1166,10 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
   const trayReopened = await until(tab, "document.querySelector('#highbay-needs-you-tray') !== null", 5000);
   if (trayReopened.timed_out) {
     throw new Error("identity-wake-spoof: NeedsYouTray did not reopen for silent Dismiss");
+  }
+  const loadedPreview = await evaluate(tab, 'document.querySelector(".needs-you-tray-summary")?.textContent.trim()');
+  if (loadedPreview !== addressedParagraph) {
+    throw new Error(`identity-wake-spoof: the loaded Project channel post replaced the Needs you preview: ${loadedPreview}`);
   }
   const beforeState = await uxRequest(origin, "GET", "/__ux/state");
   const beforeWakes = (beforeState.wake_log || []).length;
