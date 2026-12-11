@@ -11,6 +11,11 @@ html, body {
   overflow-x: hidden;
 }
 
+html {
+  /* Keep centered workspace content aligned when the page stops scrolling. */
+  scrollbar-gutter: stable;
+}
+
 h1, h2, h3, h4 {
   margin: 0;
   font-weight: 600;
