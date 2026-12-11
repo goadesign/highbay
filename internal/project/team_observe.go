@@ -203,10 +203,7 @@ func (o *teamObservation) hasLiveManagedGuideTerminal(address, project string) b
 		return false
 	}
 	terminal, ok := o.terminals[address]
-	return ok && terminal.State == hc.StateLive &&
-		terminal.Labels[labelProject] == project &&
-		terminal.Labels[labelRole] == "guide" &&
-		terminal.Labels[labelManaged] == "true"
+	return ok && terminal.State == hc.StateLive && managedGuideLabels(terminal.Labels, project)
 }
 
 // chorusRead records the outcome of a Chorus read. A nil view leaves prior
