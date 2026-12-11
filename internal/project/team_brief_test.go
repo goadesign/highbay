@@ -2,28 +2,35 @@
 package project
 
 import (
+	"strings"
 	"testing"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// TestWakeArchitect starts a missing Architect and reaches an attached one
-// through the same typed channel notice.
+// TestWakeArchitect delivers a saved brief through the first task of a new
+// Architect or one channel notice to an attached Architect.
 func TestWakeArchitect(t *testing.T) {
 	for _, test := range []struct {
 		name     string
 		attached bool
+		running  bool
 		starts   int
 	}{
 		{name: "managed Architect starts when missing", starts: 1},
+		{name: "running Architect receives the notice", running: true, starts: 1},
 		{name: "attached Architect receives the notice", attached: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			server, fakes := teamServer(t)
 			record, _ := server.currentTeam()
 			handle := teamName("guide", record.ID)
+			if test.running {
+				require.NoError(t, server.StartRole(userContext(server.state), &genhighbay.StartTeamRolePayload{Role: "guide"}))
+			}
 			if test.attached {
 				fakes.chorus.set(func(view *genchorus.SwarmView) {
 					view.Agents = []*genchorus.Agent{{Handle: handle, WatchingOnThisServer: true}}
@@ -32,8 +39,15 @@ func TestWakeArchitect(t *testing.T) {
 			}
 
 			require.NoError(t, server.WakeArchitect(userContext(server.state), "change-1", nil))
-			assert.Len(t, fakes.core.runs, test.starts)
+			require.Len(t, fakes.core.runs, test.starts)
 			posts := fakes.chorus.posted()
+			if !test.attached && !test.running {
+				firstMessage := fakes.core.runs[0].Argv[len(fakes.core.runs[0].Argv)-1]
+				assert.True(t, strings.HasPrefix(firstMessage, "Open the saved request before reading any background guidance. A saved brief is ready. Call get_brief for change `change-1`."),
+					"the exact brief is the first task")
+				assert.Empty(t, posts, "the launch task already carries the request")
+				return
+			}
 			require.Len(t, posts, 1)
 			assert.Equal(t, "service", posts[0].Kind)
 			assert.Equal(t, "#"+record.Team, posts[0].To)

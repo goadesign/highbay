@@ -796,21 +796,31 @@ test("Discover views derive manual actions strictly from server brief.action and
   };
 
   // Sent-before-read with no running Architect: action is "none" -> zero manual Send/Start buttons.
+  const sentBrief = {
+    change_id: "chg-sent",
+    brief: "Add refund webhooks.",
+    attachments: [],
+    submitted_at: "2026-12-08T12:00:00Z",
+    action: "none",
+    delivery: { commit: commitA, state: "sent", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
+  };
   const sentHtml = renderToStaticMarkup(React.createElement(BriefView, {
     ...baseBriefProps,
-    brief: {
-      change_id: "chg-sent",
-      brief: "Add refund webhooks.",
-      attachments: [],
-      submitted_at: "2026-12-08T12:00:00Z",
-      action: "none",
-      delivery: { commit: commitA, state: "sent", service: { type: "existing", value: { package_dir: "cmd/orders" } } },
-    },
+    brief: sentBrief,
   }));
-  assert.ok(sentHtml.includes("Request sent to the Architect"));
+  assert.ok(sentHtml.includes("Waiting for the Architect to open your request…"));
   assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
   assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
   assert.equal(sentHtml.includes("Start designing"), false, "durable sent state must never show Start designing");
+  const startingHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: sentBrief,
+    team: { ...idleTeam, roles: [{
+      role: "guide", handle: "guide-1", state: "starting", availability: "running",
+      attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+    }] },
+  }));
+  assert.equal(startingHtml.split("Starting the Architect…").length, 2, "show one startup status");
 
   // Queued on current commit after baseline passed (before automatic claim): action is "none" -> zero manual Send button.
   const queuedHtml = renderToStaticMarkup(React.createElement(BriefView, {

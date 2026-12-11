@@ -40,9 +40,10 @@ to 5 MiB. Select **Start designing**.
 
 Highbay saves your words and files and adds the change to **Designing**. In an
 empty folder or established Highbay project, it then contacts the Architect and
-starts one when needed. The change immediately opens **Discover**, showing live
-work updates as the Architect reads your request and reports checklist steps,
-alongside **Project channel**. If the project channel or Architect is
+starts one when needed. The change immediately opens **Discover**, showing
+when the Architect starts, when it is waiting to open your request, and the
+checklist steps it reports after opening it. **Project channel** shows the
+conversation with the team. If the project channel or Architect is
 unavailable, the page offers **Send to Architect** on the same saved request. A
 reopened tab can recover a request whose save reply was lost.
 

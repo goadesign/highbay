@@ -1208,6 +1208,10 @@ original words, file metadata, submission time, and server-computed `action`
 returns the original brief. Different words or files with that UUID return
 `conflict`.
 
+A newly launched Architect receives the saved change ID in its first task
+and opens it with `get_brief`. A running or attached Architect receives the
+ID in a Project channel notice.
+
 #### `run_baseline_check`
 
 `POST /workspace/adoption/baseline`, the browser user. Input is the current

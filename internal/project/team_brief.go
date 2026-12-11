@@ -9,25 +9,29 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// WakeArchitect delivers a pointer to a saved brief, without sending its words or files
-// through Chorus. It can wake either the managed Architect or the user's attached one.
+// WakeArchitect delivers the saved brief's ID in a new Architect's first task,
+// or posts a notice to an Architect who is already running or attached.
 func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption) error {
-	return s.wakeArchitect(ctx, architectBriefMessage(changeID, adoption))
+	message := architectBriefMessage(changeID, adoption)
+	firstTask := "Open the saved request before reading any background guidance. " + message +
+		" Make get_brief your first Highbay call."
+	return s.wakeArchitect(ctx, message, firstTask)
 }
 
 // WakeRepositoryMigration asks the Architect to frame the saved migration.
 func (s *Server) WakeRepositoryMigration(ctx context.Context) error {
-	return s.wakeArchitect(ctx, "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it.")
+	return s.wakeArchitect(ctx, "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it.", "")
 }
 
 // WakeDesignUpdate delivers a pointer to the saved update without publishing
 // the person's document text in the project channel.
 func (s *Server) WakeDesignUpdate(ctx context.Context, changeID string) error {
-	return s.wakeArchitect(ctx, fmt.Sprintf("A Design update is ready. Call take_design_update for change `%s`.", changeID))
+	return s.wakeArchitect(ctx, fmt.Sprintf("A Design update is ready. Call take_design_update for change `%s`.", changeID), "")
 }
 
-// wakeArchitect starts the Architect when needed and delivers its next action.
-func (s *Server) wakeArchitect(ctx context.Context, message string) error {
+// wakeArchitect starts an Architect if needed. It posts the notice unless the
+// terminal started with the task already in its first message.
+func (s *Server) wakeArchitect(ctx context.Context, message, firstTask string) error {
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	s.team.Lock()
@@ -37,8 +41,12 @@ func (s *Server) wakeArchitect(ctx context.Context, message string) error {
 	}
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
-	if err := s.startGuide(ctx, record, roles, guide, nil); err != nil {
+	started, err := s.startDesignRole(ctx, record, roles, guide, nil, firstTask)
+	if err != nil {
 		return err
+	}
+	if started && firstTask != "" {
+		return nil
 	}
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {

@@ -1309,7 +1309,7 @@ async function runFirstBriefScenario(dt, input, facts) {
   const canLaunch = await until(tab, "!document.querySelector('[data-brief-form] button[type=submit]').disabled");
   if (canLaunch.timed_out) throw new Error("Installed agent discovery did not enable Start designing");
   await evaluate(tab, "document.querySelector('[data-brief-form] button[type=submit]').click(), true");
-  const saved = await until(tab, "['Waiting to start the Architect', 'Starting the Architect…', 'Architect is reading your request'].includes(document.querySelector('main h1')?.textContent) && location.search.startsWith('?change=')");
+  const saved = await until(tab, "['Waiting to start the Architect', 'Starting the Architect…', 'Waiting for the Architect to open your request…', 'Architect is reading your request'].includes(document.querySelector('main h1')?.textContent) && location.search.startsWith('?change=')");
   await captureBriefScreens(tab, input.capture_directory, "brief-saved");
   const id = await evaluate(tab, "new URLSearchParams(location.search).get('change')");
   let opened = false;
@@ -1674,7 +1674,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.brief-delivery button')).find((b) => b.textContent.trim() === 'Start designing')?.click(), true`);
   const autoSent = await until(tab,
-    `Boolean(document.querySelector('main h1')?.textContent === 'Request sent to the Architect')`);
+    `Boolean(document.querySelector('main h1')?.textContent === 'Waiting for the Architect to open your request…')`);
   if (autoSent.timed_out) {
     throw new Error("Passing baseline did not notify Architect automatically: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));

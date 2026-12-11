@@ -131,6 +131,11 @@ export function BriefView({
     stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
   const architectNarrating = architectShownInStage && architect?.progress !== undefined;
   const readingBrief = !heldByMigration && !canStartSaved && direction === undefined && !architectNarrating && read;
+  const startupStatus = !read && (running || (delivery?.state === "sent" && !staleDelivery))
+    ? architect?.state === "starting"
+      ? "Starting the Architect…"
+      : "Waiting for the Architect to open your request…"
+    : undefined;
   const hasDesign = designAddress !== undefined;
   const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next === "fix_tests")
@@ -150,48 +155,36 @@ export function BriefView({
               ? "Architect is reading your request"
               : delivery?.state === "sending"
                 ? "Sending your request to the Architect…"
-                : delivery?.state === "sent" && !staleDelivery
-                  ? "Request sent to the Architect"
-                  : delivery?.state === "retry" && !staleDelivery
-                    ? "Could not confirm delivery to the Architect"
-                    : waitingOnAdoption && isActiveTestRepair(testRepair)
-                      ? repairHeadingForBrief(testRepair)
-                      : waitingOnAdoption && adoption !== undefined
-                        ? adoption.next === "wait_for_baseline"
-                          ? "Checking baseline tests before starting"
-                          : adoption.next === "fix_tests"
-                            ? "Fix failing baseline tests before starting"
-                            : adoption.next === "run_baseline"
-                              ? "Run baseline tests before starting"
-                              : adoption.next === "resolve_findings"
-                                ? "Resolve repository blockers before starting"
-                                : "Sending your request to the Architect…"
-                        : offline
-                          ? "Project channel is offline"
-                          : !running
-                            ? "Waiting to start the Architect"
-                            : architect?.state === "starting"
-                              ? "Starting the Architect…"
-                              : "Architect is reading your request";
+                : delivery?.state === "retry" && !staleDelivery
+                  ? "Could not confirm delivery to the Architect"
+                  : waitingOnAdoption && isActiveTestRepair(testRepair)
+                    ? repairHeadingForBrief(testRepair)
+                    : waitingOnAdoption && adoption !== undefined
+                      ? adoption.next === "wait_for_baseline"
+                        ? "Checking baseline tests before starting"
+                        : adoption.next === "fix_tests"
+                          ? "Fix failing baseline tests before starting"
+                          : adoption.next === "run_baseline"
+                            ? "Run baseline tests before starting"
+                            : adoption.next === "resolve_findings"
+                              ? "Resolve repository blockers before starting"
+                              : "Sending your request to the Architect…"
+                      : startupStatus ?? (offline ? "Project channel is offline" : "Waiting to start the Architect");
 
   const visibleActivity = readingBrief
     ? activity.filter((role) => !(role.role === "guide" && role.activity === "Reading the brief"))
     : activity;
   const statusText = visibleActivity.length > 0
     ? visibleActivity.map((role) => `${ROLE_TITLES[role.role]} · ${role.activity}`).join(" · ")
-    : delivery?.state === "sent" && !read
-      ? "Waiting for the Architect to open your request…"
+    : !read
+      ? undefined
       : !running
         ? direction === undefined
-          ? read ? "Architect opened your request" : "Architect is not running"
+          ? "Architect opened your request"
           : "Architect saved these outcomes"
-        : architect?.state === "starting"
-          ? "Starting Architect terminal…"
-          : !read
-            ? "Architect is opening your request and inspecting the workspace…"
-            : direction === undefined
-              ? "Mapping outcomes…"
-              : "Architect is drafting the proposal";
+        : direction === undefined
+          ? "Mapping outcomes…"
+          : "Architect is drafting the proposal";
 
   function rowNoteFor(subject: string): DesignNoteDraft | null {
     return activeNote !== null &&
@@ -307,8 +300,8 @@ export function BriefView({
               label="Agent activity"
               messages={agentsChannelOpen ? [] : designMessages}
               roles={team?.roles ?? []}
-              heartbeatActive={architectShownInStage ? false : running}
-              heartbeat={architectShownInStage ? undefined : <span>{statusText}</span>}
+              heartbeatActive={!architectShownInStage && statusText !== undefined && running}
+              heartbeat={architectShownInStage || statusText === undefined ? undefined : <span>{statusText}</span>}
               heartbeatPulse={!disconnected && architect !== undefined && architect.availability === "running" && roleHasLiveWork(architect)}
               actionLabel="Project channel"
               channelOpen={agentsChannelOpen}

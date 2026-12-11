@@ -134,14 +134,14 @@ func (s *Server) SendMessage(
 	}
 	broadcast := slices.Contains(mentions, "all")
 	if broadcast || repliedAgent == guide.Handle || slices.Contains(mentions, guide.Handle) {
-		if err := s.startGuide(ctx, record, roles, guide, p.GuideChoice); err != nil {
+		if _, err := s.startDesignRole(ctx, record, roles, guide, p.GuideChoice, ""); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
 	}
 	if _, registered := skepticRole(roles); broadcast && registered || repliedAgent == skeptic.Handle ||
 		slices.Contains(mentions, skeptic.Handle) {
-		if err := s.startDesignRole(ctx, record, roles, skeptic, nil); err != nil {
+		if _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, ""); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
@@ -789,30 +789,23 @@ func (s *Server) rolesWithLiveSlices(ctx context.Context, roles []teamRole) []te
 	return out
 }
 
-// startGuide starts the guide's terminal unless a guide is already there to
-// answer: herdr-core runs an agent for it, or the guide has no terminal at
-// all and is present in Chorus, as a session attached from an editor is. A
-// guide whose terminal ended is started again, whatever Chorus still shows.
-// requested, when set, is the user's choice of coding agent. The team lock
-// is held.
-func (s *Server) startGuide(ctx context.Context, record Record, roles []teamRole, guide teamRole, requested *genhighbay.RoleAgentChoice) error {
-	return s.startDesignRole(ctx, record, roles, guide, requested)
-}
-
 // startDesignRole starts the managed terminal for a design role ("guide" or
-// "skeptic") unless it is already running in herdr-core or attached in Chorus.
-// The team lock is held.
-func (s *Server) startDesignRole(ctx context.Context, record Record, roles []teamRole, role teamRole, requested *genhighbay.RoleAgentChoice) error {
+// "skeptic") when no running or attached agent can receive the request. It
+// returns true when Highbay starts a terminal. The team lock is held.
+func (s *Server) startDesignRole(
+	ctx context.Context, record Record, roles []teamRole, role teamRole,
+	requested *genhighbay.RoleAgentChoice, firstTask string,
+) (bool, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
-		return userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
+		return false, userTeamError(teamUnavailable(ctx, "dial_terminals", "hc"))
 	}
 	terminals, err := s.listRoleTerminals(ctx, client, role.Role)
 	if err != nil {
-		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
+		return false, userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
 	if s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals) != "stopped" {
-		return nil
+		return false, nil
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
 	if requested != nil {
@@ -820,12 +813,18 @@ func (s *Server) startDesignRole(ctx context.Context, record Record, roles []tea
 	}
 	choices, err := s.resolveChoices(ctx, []teamRole{role}, explicit)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
-		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
+		return false, userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
-	return s.launchRoles(ctx, client, record, []teamRole{role}, choices, explicit)
+	launch := choices[role.Role]
+	launch.firstTask = firstTask
+	choices[role.Role] = launch
+	if err := s.launchRoles(ctx, client, record, []teamRole{role}, choices, explicit); err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // chorusView returns the swarm as last read; nil before the first read.

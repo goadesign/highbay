@@ -580,7 +580,11 @@ func (s *Server) runRole(
 	ctx context.Context, client TeamTerminals, record Record, role teamRole, launch roleLaunch,
 ) (err error) {
 	choice := launch.choice
-	argv, err := s.team.dependencies.AgentCommand(choice, launch.launchArgs, roleFirstMessage(role, record.Team))
+	message := roleFirstMessage(role, record.Team)
+	if launch.firstTask != "" {
+		message = launch.firstTask + "\n\n" + message
+	}
+	argv, err := s.team.dependencies.AgentCommand(choice, launch.launchArgs, message)
 	if err != nil {
 		return invalidWorkerChoice()
 	}
