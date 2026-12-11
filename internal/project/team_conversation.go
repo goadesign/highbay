@@ -500,8 +500,7 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 			if target == "@"+owner {
 				addressesOwner = true
 			} else {
-				_, end := channelOwnerAddress(message.Text, owner)
-				addressesOwner = end != 0
+				_, addressesOwner = channelOwnerAddress(message.Text, owner)
 			}
 		}
 	}
@@ -899,7 +898,7 @@ func (o *teamObservation) replyAgent(channel string, record Record, replyTo *int
 		}
 	}
 	if _, registered := record.Agents[author]; registered || record.RetiredAgentRoles[author] != "" {
-		if _, end := channelOwnerAddress(text, userHandle(record)); end != 0 {
+		if _, addressed := channelOwnerAddress(text, userHandle(record)); addressed {
 			return author
 		}
 	}

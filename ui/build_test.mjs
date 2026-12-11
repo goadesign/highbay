@@ -8928,7 +8928,7 @@ test("Project channel auto-follow, clean question callouts, unified server atten
   assert.equal(convMod.stripLeadingYouMention("@YourTeam check this"), "@YourTeam check this");
   assert.equal(convMod.stripLeadingYouMention("@You"), "@You");
 
-  // 6. ArrivalToast strips leading @You, exposes honest Reply + Dismiss + Hide, and omits synthetic "Got it".
+  // 6. ArrivalToast shows the server preview with Reply, Dismiss, and Hide actions.
   const guideRole = {
     role: "guide", handle: "guide-1", state: "waiting", attention: "none", assignment: "nothing_owed",
     has_terminal: true, terminal_managed: true, availability: "running",
@@ -8939,7 +8939,7 @@ test("Project channel auto-follow, clean question callouts, unified server atten
       kind: "message",
       role: "guide",
       handle: "guide-1",
-      summary: "@You Should reservations expire at closing time or after 24 hours?",
+      summary: "Should reservations expire at closing time or after 24 hours?",
       message: { channel: "#proj", seq: 1, sent_at_ms: now },
     },
     extraCount: 2,
@@ -8948,7 +8948,6 @@ test("Project channel auto-follow, clean question callouts, unified server atten
     onHide: () => {},
     onOpenTray: () => {},
   }));
-  assert.equal(toastHtml.includes("@You"), false, "ArrivalToast strips leading @You prefix");
   assert.ok(toastHtml.includes("Should reservations expire at closing time or after 24 hours?"));
   assert.ok(toastHtml.includes(">Reply<") && toastHtml.includes(">Dismiss<"),
     "ArrivalToast exposes explicit Reply and silent Dismiss actions");
@@ -10635,25 +10634,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
   assert.equal(inflightCompanion.trialDraftFor(commit).modelDraft, null,
     "unedited model draft clears cleanly when configure_model succeeds");
 
-  // 4. Leading @You is stripped cleanly in ArrivalToast and ProjectChannel body lines addressed to you.
-  const { ArrivalToast } = bundleModule("src/ui/attention.tsx");
-  const toastHtml = renderToStaticMarkup(React.createElement(ArrivalToast, {
-    request: {
-      kind: "message",
-      handle: "guide-1",
-      role: "guide",
-      message: { channel: "#shop", seq: 1, sent_at_ms: 1733800000000 },
-      summary: "@You Should reservations expire at closing time?",
-    },
-    extraCount: 0,
-    onReply: () => {},
-    onDismiss: () => {},
-    onHide: () => {},
-    onOpenTray: () => {},
-  }));
-  assert.ok(toastHtml.includes("Should reservations expire at closing time?") && !toastHtml.includes("@You"),
-    "ArrivalToast strips redundant leading @You prefix from agent question summaries");
-
+  // 4. ProjectChannel treats a leading @You as addressing metadata on a full message.
   const { ProjectChannel } = bundleModule("src/features/agents/project-channel.tsx");
   const channelHtml = renderToStaticMarkup(React.createElement(ProjectChannel, {
     active: true,

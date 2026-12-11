@@ -240,8 +240,8 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 		"@You Confirm whether reference-only periodicals should appear in member catalog search with an in-branch badge.",
 		"@You Should lost-item replacement invoices accept partial payments at the circulation desk?",
 		"@You Confirm whether staff announcements pin to the top of the member portal for forty-eight hours.",
-		"@You Should bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?",
-		"@You Confirm whether email digests combine multiple due-soon items into one daily summary message.",
+		"@You\n\nShould bookmobile stops share the nearest branch's hold shelf or maintain a separate pickup queue?\n\nI will document the pickup schedule.",
+		"@You",
 	}
 	for _, text := range topics {
 		ws.team.AgentMessage(current.Team.Channel, ws.guideHandle, text)

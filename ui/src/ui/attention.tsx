@@ -199,7 +199,6 @@ export function NeedsYouTray({
                       const loaded = ref === undefined
                         ? undefined
                         : messages.find((item) => teamMessageRefMatches(item, ref));
-                      const preview = stripLeadingYouMention(req.summary);
                       const when = ref !== undefined ? formatRelativeTime(ref.sent_at_ms) : "";
                       const refKey = ref !== undefined ? teamMessageRefKey(ref) : null;
                       const dismissing = refKey !== null && dismissingMessageKeys?.has(refKey) === true;
@@ -211,7 +210,7 @@ export function NeedsYouTray({
                             {when === "" ? null : <time className="needs-you-tray-when">{when}</time>}
                           </div>
                           <div className="needs-you-tray-summary">
-                            <p>{renderProseWithMentions(preview, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
+                            <p>{renderProseWithMentions(req.summary, loaded?.mentions ?? [], serviceTitles, singleServiceKey)}</p>
                           </div>
                           {ref === undefined ? null : (
                             <div className="needs-you-tray-open">
@@ -492,7 +491,7 @@ export function ArrivalToast({
   const req = active.request;
   const ref = active.request.message;
   const name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
-  const preview = stripLeadingYouMention(req.summary);
+  const preview = req.summary;
   const asksQuestion = preview.includes("?");
 
   return (

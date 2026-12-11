@@ -293,6 +293,43 @@ func TestDismissMessageConcurrentPreservesBoth(t *testing.T) {
 	}, reloaded.Record.DismissedMessages)
 }
 
+// TestChannelRequestAddressOnlyPreview keeps a request readable when its
+// addressed paragraph supplies only the person's mention.
+func TestChannelRequestAddressOnlyPreview(t *testing.T) {
+	record := Record{ID: "abcdefghijkl"}
+	roles := []*genhighbay.TeamRoleState{{Handle: "skeptic-1", Role: "skeptic"}}
+	for _, test := range []struct {
+		name    string
+		message string
+		preview string
+	}{
+		{
+			name: "use next top-level prose",
+			message: "I reviewed the renewal rules.\n\n@" + userHandle(record) +
+				":\n\n> Example policy.\n\nShould the original loan window apply?\n\nI am writing the checks.",
+			preview: "Should the original loan window apply?",
+		},
+		{
+			name:    "bare address",
+			message: "@You",
+			preview: "Mentioned you in Project channel.",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			requests, incomplete := channelRequests(&genchorus.Channel{
+				Name:    "#project",
+				HeadSeq: 1,
+				Messages: []*genchorus.Message{
+					{Seq: 1, Sender: "skeptic-1", Text: test.message, SentAtMs: 1000},
+				},
+			}, record, roles)
+			assert.False(t, incomplete)
+			require.Len(t, requests, 1)
+			assert.Equal(t, test.preview, requests[0].Summary)
+		})
+	}
+}
+
 // TestWordSafeActivityAndChannelSummary verifies that neither terminal activity
 // nor channel request summaries slice words in half.
 func TestWordSafeActivityAndChannelSummary(t *testing.T) {
@@ -305,12 +342,13 @@ func TestWordSafeActivityAndChannelSummary(t *testing.T) {
 
 	longChannel := "@You: Should the nine services share one audit stream or keep separate per-service streams?\n" +
 		strings.Repeat("We need to decide before drafting the event schema. ", 12)
-	summary := channelRequestSummary(channelOwnerAddress(longChannel, "you-123"))
+	address, addressed := channelOwnerAddress(longChannel, "you-123")
+	require.True(t, addressed)
+	summary := channelRequestSummary(address)
 	assert.False(t, strings.HasPrefix(summary, "@You"))
 	assert.True(t, strings.HasPrefix(summary, "Should the nine services"))
 	assert.LessOrEqual(t, utf8.RuneCountInString(summary), channelRequestSummaryLimit)
 	assert.True(t, strings.HasSuffix(summary, "…"))
-	assert.Equal(t, "@You", channelRequestSummary(channelOwnerAddress("@You", "you-123")), "bare @You keeps non-empty fallback")
 }
 
 // TestChannelHistoryIncomplete keeps the known request and reports the gap
