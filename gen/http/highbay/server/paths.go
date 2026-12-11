@@ -169,6 +169,11 @@ func SendTeamMessageHighbayPath() string {
 	return "/team/messages"
 }
 
+// DismissTeamMessageHighbayPath returns the URL path to the highbay service dismiss_team_message HTTP endpoint.
+func DismissTeamMessageHighbayPath() string {
+	return "/team/messages/dismiss"
+}
+
 // StartTeamAgentsHighbayPath returns the URL path to the highbay service start_team_agents HTTP endpoint.
 func StartTeamAgentsHighbayPath() string {
 	return "/team/agents"

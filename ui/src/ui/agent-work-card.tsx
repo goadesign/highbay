@@ -7,10 +7,10 @@ import {
   formatRelativeTime, formatSenderName, roleHasLiveWork, roleMatchesChangeScope, type RoleAttentionMap,
 } from "../domain/roles";
 export { roleMatchesChangeScope };
-import type { ProgressStep, TeamMessage, TeamRoleState } from "../types";
+import type { ProgressStep, TeamRoleState } from "../types";
 import { Icon } from "./icon";
 import { LinkButton } from "./primitives";
-import { AgentMessageCallout, RoleAvatar, StageAttentionBanner } from "./team-activity";
+import { RoleAvatar, StageAttentionBanner } from "./team-activity";
 
 export interface RoleLiveWork {
   source: "progress" | "observed" | "activity";
@@ -30,9 +30,6 @@ export interface AgentWorkCardProps {
   changeIDs?: ReadonlySet<string>;
   // offline pauses active pulsing animation while the browser is reconnecting.
   offline?: boolean;
-  // compact collapses multi-step checklists into a single-line live status strip
-  // so human decisions and primary proposal/verdict content stay above the fold.
-  compact?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   // onFocusAgent opens Project channel focused on the clicked role (channel-first).
@@ -202,7 +199,6 @@ export function AgentWorkCard({
   changeID,
   changeIDs,
   offline = false,
-  compact = false,
   serviceTitles,
   singleServiceKey,
   onFocusAgent,
@@ -212,44 +208,6 @@ export function AgentWorkCard({
     roleHasLiveWork(role) && (work.sinceMs !== undefined || work.updatedAtMs !== undefined));
   const nowMs = useCalmNow(needsTick);
   if (active.length === 0) return null;
-
-  if (compact) {
-    return (
-      <section className="agent-work-strip" aria-label="Live agent work">
-        {active.map(({ role, work }) => {
-          const title = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-          const working = roleHasLiveWork(role);
-          const animate = !offline && working && role.terminal_managed;
-          const timing = !working ? "" : work.updatedAtMs !== undefined
-            ? formatRelativeTime(work.updatedAtMs, nowMs)
-            : work.sinceMs !== undefined
-              ? formatRelativeTime(work.sinceMs, nowMs)
-              : "";
-          const doneCount = work.steps.filter((step) => step.status === "done").length;
-          const stepCounter = work.steps.length > 0 ? `${doneCount}/${work.steps.length}` : "";
-          return (
-            <div key={role.handle} className="agent-work-chip" data-animated={animate || undefined}>
-              <RoleAvatar role={role.role} />
-              {onFocusAgent !== undefined ? (
-                <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>
-                  {title}
-                </LinkButton>
-              ) : (
-                <strong>{title}</strong>
-              )}
-              {!role.terminal_managed ? (
-                <span className="agent-work-external">in your session</span>
-              ) : null}
-              <span className="agent-work-dot" data-pulse={animate || undefined} aria-hidden="true" />
-              <span className="agent-work-chip-copy">{work.headline}</span>
-              {stepCounter === "" ? null : <span className="agent-work-stage">{stepCounter}</span>}
-              {timing === "" ? null : <time className="agent-work-age">{timing}</time>}
-            </div>
-          );
-        })}
-      </section>
-    );
-  }
 
   return (
     <section className="agent-work-stack" aria-label="Live agent work">
@@ -303,21 +261,11 @@ export interface StageLiveRegionProps {
   offline?: boolean;
   disabled?: boolean;
   showWorkCard?: boolean;
-  compactWorkCard?: boolean;
-  attentionMessage?: TeamMessage;
-  attentionQuotedParent?: TeamMessage;
-  sendingReply?: boolean;
-  replyError?: string | null;
   restartingHandle?: string | null;
   restartErrorHandle?: string | null;
   restartErrorMessage?: string | null;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
-  onQuickReply?: (message: TeamMessage, text: string) => Promise<boolean>;
-  onClearReplyError?: () => void;
-  onReply: (message: TeamMessage) => void;
-  onOpenChannel: () => void;
-  onDismissMessage: (messageID: string) => void;
   onFocusAgent: (role: TeamRoleState, messageID?: string) => void;
   onOpenTerminal: (role: TeamRoleState) => void;
   onRestartRole?: (role: TeamRoleState) => void;
@@ -331,9 +279,9 @@ const STAGE_WORK_ROLES: Readonly<Record<StageLiveRegionProps["stage"], readonly 
   validate: ["builder", "test_writer", "guide"],
 };
 
-// StageLiveRegion composes the top-of-stage attention banner (needs_you),
-// unanswered agent reply callout, and stage-relevant live AgentWorkCard into
-// one consistent surface rendered via StageBannerProvider across every stage.
+// StageLiveRegion composes the stage-scoped recovery banner (needs_you for
+// roles belonging to this stage) and stage-relevant live AgentWorkCard without
+// duplicating non-stage inbound attention owned by the anchored Needs you tray.
 export function StageLiveRegion({
   stage,
   roles,
@@ -344,36 +292,26 @@ export function StageLiveRegion({
   offline = false,
   disabled = false,
   showWorkCard = true,
-  compactWorkCard = false,
-  attentionMessage,
-  attentionQuotedParent,
-  sendingReply = false,
-  replyError = null,
   restartingHandle = null,
   restartErrorHandle = null,
   restartErrorMessage = null,
   serviceTitles,
   singleServiceKey,
-  onQuickReply,
-  onClearReplyError,
-  onReply,
-  onOpenChannel,
-  onDismissMessage,
   onFocusAgent,
   onOpenTerminal,
   onRestartRole,
 }: StageLiveRegionProps) {
   const allowed = STAGE_WORK_ROLES[stage];
   const stageRoles = roles.filter((role) => allowed.includes(role.role));
-  const hasBlocked = !offline && roles.some((role) =>
+  const hasBlocked = !offline && stageRoles.some((role) =>
     !suppressedBannerHandles?.has(role.handle) && roleAttention.has(role.handle));
   const hasWork = showWorkCard && activeStageWorkRoles(stageRoles, changeID, changeIDs).length > 0;
-  if (!hasBlocked && attentionMessage === undefined && !hasWork) return null;
+  if (!hasBlocked && !hasWork) return null;
 
   return (
     <div className="stage-live-region">
       <StageAttentionBanner
-        roles={roles}
+        roles={stageRoles}
         roleAttention={roleAttention}
         suppressedHandles={suppressedBannerHandles}
         offline={offline}
@@ -387,31 +325,12 @@ export function StageLiveRegion({
         onFocusAgent={(role) => onFocusAgent(role)}
         onRestartRole={onRestartRole}
       />
-      {attentionMessage === undefined ? null : (
-        <AgentMessageCallout
-          message={attentionMessage}
-          quotedParent={attentionQuotedParent}
-          roles={roles}
-          serviceTitles={serviceTitles}
-          singleServiceKey={singleServiceKey}
-          sendingReply={sendingReply}
-          replyError={replyError}
-          onQuickReply={onQuickReply}
-          onClearReplyError={onClearReplyError}
-          onReply={onReply}
-          onOpenChannel={onOpenChannel}
-          onDismiss={onDismissMessage}
-          onFocusAgent={onFocusAgent}
-          onOpenTerminal={onOpenTerminal}
-        />
-      )}
       {showWorkCard ? (
         <AgentWorkCard
           roles={stageRoles}
           changeID={changeID}
           changeIDs={changeIDs}
           offline={offline}
-          compact={compactWorkCard}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           onFocusAgent={(role) => onFocusAgent(role)}

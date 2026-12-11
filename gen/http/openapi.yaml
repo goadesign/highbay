@@ -5487,6 +5487,7 @@ paths:
                             - text
                             - mentions
                             - sent_at_ms
+                            - dismissed
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -5539,6 +5540,76 @@ paths:
                     description: 'team_unavailable: Chorus or herdr-core could not accept the message or start an addressed design agent.'
                     schema:
                         $ref: '#/definitions/HighbaySendTeamMessageTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /team/messages/dismiss:
+        post:
+            tags:
+                - highbay
+            summary: dismiss_team_message highbay
+            description: Silently dismiss one Project channel message from Needs you without posting to Chorus or waking any agent. Highbay verifies the message against the observed Chorus channel by channel, sequence number, and Chorus's millisecond send timestamp (sent_at_ms), rejecting channel recreations posted in any later millisecond with conflict. Only the user's browser session may call it.
+            operationId: highbay#dismiss_team_message
+            parameters:
+                - name: dismiss_team_message_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/TeamMessageRef'
+                    required:
+                        - channel
+                        - seq
+                        - sent_at_ms
+            responses:
+                "204":
+                    description: No Content response.
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayDismissTeamMessageForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'conflict: The named sequence number does not exist yet in the observed Project channel, falls inside an unretained history gap, or belongs to a different message incarnation whose sent_at_ms differs.'
+                    schema:
+                        $ref: '#/definitions/HighbayDismissTeamMessageConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The channel does not match this project''s primary Project channel.'
+                    schema:
+                        $ref: '#/definitions/HighbayDismissTeamMessageUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: Chorus has not yet been observed for this project or the dismissal preference could not be saved.'
+                    schema:
+                        $ref: '#/definitions/HighbayDismissTeamMessageTeamUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -23694,6 +23765,178 @@ definitions:
             name: bad_request
             temporary: false
             timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayDismissTeamMessageConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayDismissTeamMessageForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayDismissTeamMessageTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayDismissTeamMessageUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
         required:
             - name
             - id
@@ -63407,7 +63650,8 @@ definitions:
                     $ref: '#/definitions/TeamMessage'
                 description: 'Chronological messages across the project''s #channel and @you direct messages.'
                 example:
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -63429,7 +63673,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -63462,7 +63707,8 @@ definitions:
             channel: Voluptatibus dolor.
             chorus_status: unavailable
             messages:
-                - id: Maiores ut modi.
+                - dismissed: true
+                  id: Maiores ut modi.
                   mentions:
                     - handle: hf7
                       role: test_writer
@@ -63484,7 +63730,8 @@ definitions:
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
                   text: Occaecati ut quia laborum.
-                - id: Maiores ut modi.
+                - dismissed: true
+                  id: Maiores ut modi.
                   mentions:
                     - handle: hf7
                       role: test_writer
@@ -63507,6 +63754,7 @@ definitions:
                   target: Rerum vel aspernatur corrupti.
                   text: Occaecati ut quia laborum.
             pin:
+                dismissed: true
                 id: Maiores ut modi.
                 mentions:
                     - handle: hf7
@@ -63539,6 +63787,10 @@ definitions:
         title: TeamMessage
         type: object
         properties:
+            dismissed:
+                type: boolean
+                description: True when the project owner silently dismissed this message from Needs you without posting a reply.
+                example: true
             id:
                 type: string
                 description: 'Unique message key combining target and sequence (for example #ops-8f3a1c902b4e:12).'
@@ -63610,6 +63862,7 @@ definitions:
                 example: Occaecati ut quia laborum.
         description: One message in the project's Chorus channel or direct-message thread.
         example:
+            dismissed: true
             id: Maiores ut modi.
             mentions:
                 - handle: hf7
@@ -63641,6 +63894,7 @@ definitions:
             - text
             - mentions
             - sent_at_ms
+            - dismissed
     TeamMessageAttachment:
         title: TeamMessageAttachment
         type: object
@@ -63709,6 +63963,65 @@ definitions:
         required:
             - handle
             - role
+    TeamMessageRef:
+        title: TeamMessageRef
+        type: object
+        properties:
+            channel:
+                type: string
+                description: Chorus target (#channel or @handle) carrying the message.
+                example: '#e'
+                pattern: ^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+            sent_at_ms:
+                type: integer
+                description: Unix timestamp in milliseconds recorded by Chorus when the message was posted.
+                example: 8169999617860786661
+                format: int64
+                minimum: 0
+            seq:
+                type: integer
+                description: Monotonic sequence number of the message within channel.
+                example: 5173324593037025971
+                format: int64
+                minimum: 1
+        example:
+            channel: '#e'
+            sent_at_ms: 8169999617860786661
+            seq: 5173324593037025971
+        required:
+            - channel
+            - seq
+            - sent_at_ms
+    TeamMessageRef2:
+        title: TeamMessageRef2
+        type: object
+        properties:
+            channel:
+                type: string
+                description: Chorus target (#channel or @handle) carrying the message.
+                example: '#O'
+                pattern: ^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+            sent_at_ms:
+                type: integer
+                description: Unix timestamp in milliseconds recorded by Chorus when the message was posted.
+                example: 3377362810194745273
+                format: int64
+                minimum: 0
+            seq:
+                type: integer
+                description: Monotonic sequence number of the message within channel.
+                example: 7126676378279291751
+                format: int64
+                minimum: 1
+        description: Identity of one observed Project channel message. Highbay compares channel, seq, and sent_at_ms (Chorus's millisecond send timestamp) so channel recreations posted in any later millisecond are rejected rather than matched by sequence number alone.
+        example:
+            channel: '#O'
+            sent_at_ms: 3377362810194745273
+            seq: 7126676378279291751
+        required:
+            - channel
+            - seq
+            - sent_at_ms
     TeamRoleProgress:
         title: TeamRoleProgress
         type: object
@@ -63994,7 +64307,8 @@ definitions:
                     $ref: '#/definitions/TeamMessage'
                 description: Up to five newest messages in the project's primary Chorus channel, oldest first. Empty before any channel message.
                 example:
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -64016,7 +64330,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -64038,7 +64353,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -64267,7 +64583,8 @@ definitions:
                 - single_agent_family
             max_parallel_builders: 3
             recent_messages:
-                - id: Maiores ut modi.
+                - dismissed: true
+                  id: Maiores ut modi.
                   mentions:
                     - handle: hf7
                       role: test_writer
@@ -64289,7 +64606,8 @@ definitions:
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
                   text: Occaecati ut quia laborum.
-                - id: Maiores ut modi.
+                - dismissed: true
+                  id: Maiores ut modi.
                   mentions:
                     - handle: hf7
                       role: test_writer
@@ -64311,7 +64629,8 @@ definitions:
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
                   text: Occaecati ut quia laborum.
-                - id: Maiores ut modi.
+                - dismissed: true
+                  id: Maiores ut modi.
                   mentions:
                     - handle: hf7
                       role: test_writer
@@ -74328,10 +74647,8 @@ definitions:
                     - unknown
                     - error
                     - message
-            message_id:
-                type: string
-                description: Identifier of the exact unanswered Project channel message for a message request.
-                example: Sequi nemo explicabo qui.
+            message:
+                $ref: '#/definitions/TeamMessageRef2'
             role:
                 type: string
                 description: Registered project role that needs the user's attention.
@@ -74355,7 +74672,10 @@ definitions:
         example:
             handle: Voluptatem placeat qui dignissimos quia ab impedit.
             kind: question
-            message_id: Sequi nemo explicabo qui.
+            message:
+                channel: '#O'
+                sent_at_ms: 3377362810194745273
+                seq: 7126676378279291751
             role: test_writer
             service_key: Expedita dolores fugit vero.
             summary: Debitis eligendi ut dignissimos delectus.
@@ -75558,7 +75878,8 @@ definitions:
                     - single_agent_family
                 max_parallel_builders: 3
                 recent_messages:
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -75580,7 +75901,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer
@@ -75602,7 +75924,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - id: Maiores ut modi.
+                    - dismissed: true
+                      id: Maiores ut modi.
                       mentions:
                         - handle: hf7
                           role: test_writer

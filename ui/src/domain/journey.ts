@@ -36,7 +36,7 @@ export interface VerdictAddress {
 
 // WorkspaceAddress is what an ordinary link or a history entry opens.
 export type WorkspaceAddress =
-  | { kind: "project" | "needs-you" | "build" }
+  | { kind: "project" | "build" }
   | { kind: "project-design"; design: DesignPosition }
   | { kind: "change"; id: string; discover: true; proposal?: never }
   | { kind: "change"; id: string; discover?: undefined; proposal?: ProposalAddress }
@@ -122,7 +122,7 @@ export function addressFromURL(search: string): WorkspaceAddress {
   const design = designFromURL(query);
   if (design !== undefined) return { kind: "project-design", design };
   const view = query.get("view");
-  return { kind: view === "needs-you" || view === "build" ? view : "project" };
+  return { kind: view === "build" ? "build" : "project" };
 }
 
 // writeDesignPosition encodes only the identifiers the current design view reads.

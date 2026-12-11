@@ -1,6 +1,6 @@
-// Shared team avatars, @You callouts, and newest-first expandable live channel
-// cards keep agent identity, terminal links, @mention formatting, and working
-// heartbeats consistent across every stage.
+// Shared team avatars, stage recovery banners, and newest-first expandable live
+// channel cards keep agent identity, terminal links, @mention formatting, and
+// working heartbeats consistent across every stage.
 import React, { useState } from "react";
 import {
   channelMessageContent,
@@ -8,7 +8,6 @@ import {
   replyRecipientForMessage,
   rewriteTeamMentions,
   splitProseMentions,
-  stripLeadingYouMention,
 } from "../domain/conversation";
 import {
   ROLE_TITLES, SENDER_INITIALS, canRestartErroredRole, formatMessageSender, formatRelativeTime, formatSenderName,
@@ -17,7 +16,7 @@ import {
 import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
 import { Icon } from "./icon";
 import { renderMessageMarkdown } from "./message-markdown";
-import { Button, LinkButton, Textarea } from "./primitives";
+import { Button, LinkButton } from "./primitives";
 
 // RoleAvatar renders the circular colored initial badge for one team role or sender.
 export function RoleAvatar({ role, initial }: {
@@ -203,167 +202,6 @@ export function StageAttentionBanner({
           </div>
         );
       })}
-    </aside>
-  );
-}
-
-export interface AgentMessageCalloutProps {
-  message: TeamMessage;
-  quotedParent?: TeamMessage;
-  roles: readonly TeamRoleState[];
-  serviceTitles?: ReadonlyMap<string, string>;
-  singleServiceKey?: string;
-  sendingReply?: boolean;
-  replyError?: string | null;
-  onQuickReply?: (message: TeamMessage, text: string) => Promise<boolean>;
-  onClearReplyError?: () => void;
-  onReply: (message: TeamMessage) => void;
-  onOpenChannel?: () => void;
-  onDismiss: (messageID: string) => void;
-  onFocusAgent?: (role: TeamRoleState, messageID?: string) => void;
-  onOpenTerminal?: (role: TeamRoleState) => void;
-}
-
-// AgentMessageCallout surfaces an unanswered @You or direct-reply agent
-// message at the top of the stage with the quoted user message and an inline
-// quick-reply field so the person can answer without leaving their screen.
-export function AgentMessageCallout({
-  message,
-  quotedParent,
-  roles,
-  serviceTitles,
-  singleServiceKey,
-  sendingReply = false,
-  replyError = null,
-  onQuickReply,
-  onClearReplyError,
-  onReply,
-  onOpenChannel,
-  onDismiss,
-  onFocusAgent,
-  onOpenTerminal,
-}: AgentMessageCalloutProps) {
-  const [replyDraft, setReplyDraft] = useState("");
-  const sender = message.sender_role === "peer"
-    ? undefined
-    : roles.find((role) => role.handle === message.sender);
-  const name = formatMessageSender(message);
-  const canReply = replyRecipientForMessage(message, roles) !== undefined;
-  const content = channelMessageContent(message.text);
-  const prose = stripLeadingYouMention(
-    rewriteTeamMentions(content.prose, message.mentions, serviceTitles, singleServiceKey),
-  );
-  const parentProse = quotedParent === undefined
-    ? ""
-    : rewriteTeamMentions(
-        channelMessageContent(quotedParent.text).prose,
-        quotedParent.mentions,
-        serviceTitles,
-        singleServiceKey,
-      ).replace(/\s*\n+\s*/g, " ").trim();
-  const when = formatRelativeTime(message.sent_at_ms);
-  const asksQuestion = prose.includes("?");
-  const isDirectReply = quotedParent !== undefined;
-  const hasInlineReply = canReply && onQuickReply !== undefined;
-  const showHeaderReply = canReply && !hasInlineReply;
-  const showOpenChannel = !canReply;
-  const showAcknowledge = !asksQuestion || !canReply;
-  const showHeaderActions = showOpenChannel || showHeaderReply || showAcknowledge;
-  const canSendInline = hasInlineReply && !sendingReply && replyDraft.trim() !== "";
-
-  async function submitInlineReply() {
-    if (!canSendInline || onQuickReply === undefined) return;
-    const ok = await onQuickReply(message, replyDraft.trim());
-    if (ok) setReplyDraft("");
-  }
-
-  return (
-    <aside className="agent-you-callout" role="region" aria-label={`Message from ${name}`}>
-      <div className="agent-you-head">
-        <RoleAvatar role={message.sender_role} initial={messageSenderInitial(message)} />
-        <div className="agent-you-title">
-          {sender !== undefined && onFocusAgent !== undefined ? (
-            <LinkButton variant="quiet" onClick={() => onFocusAgent(sender, message.id)}>
-              {name}
-            </LinkButton>
-          ) : sender?.has_terminal && onOpenTerminal !== undefined ? (
-            <LinkButton variant="quiet" onClick={() => onOpenTerminal(sender)}>
-              {name}
-            </LinkButton>
-          ) : (
-            <strong>{name}</strong>
-          )}
-          <span>{isDirectReply ? "replied to your message" : asksQuestion ? "asked you a question" : "messaged you"}</span>
-          {when === "" ? null : <time className="agent-you-when">{when}</time>}
-        </div>
-        {showHeaderActions ? (
-          <div className="agent-you-actions">
-            {showOpenChannel ? (
-              <Button
-                variant="secondary"
-                onClick={() => {
-                  if (sender !== undefined && onFocusAgent !== undefined) onFocusAgent(sender, message.id);
-                  else if (onOpenChannel !== undefined) onOpenChannel();
-                  else onReply(message);
-                }}
-              >
-                Open Project channel
-              </Button>
-            ) : showHeaderReply ? (
-              <Button variant="primary" onClick={() => onReply(message)}>
-                Reply
-              </Button>
-            ) : null}
-            {showAcknowledge ? (
-              <Button variant="ghost" disabled={sendingReply || replyDraft.trim() !== ""} onClick={() => onDismiss(message.id)} aria-label="Acknowledge message">
-                Got it
-              </Button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-      {parentProse === "" ? null : (
-        <p className="agent-you-quote">
-          <span>Your message:</span> {parentProse}
-        </p>
-      )}
-      <div className="agent-you-body">
-        {prose === "" ? <p>Attached a file in Project channel.</p> : renderMessageMarkdown(prose)}
-      </div>
-      {canReply && onQuickReply !== undefined ? (
-        <form
-          className="agent-you-reply"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submitInlineReply();
-          }}
-        >
-          <Textarea
-            aria-label={`Reply to ${name}`}
-            rows={1}
-            value={replyDraft}
-            readOnly={sendingReply}
-            placeholder={`Reply to ${name}…`}
-            onChange={(event) => {
-              setReplyDraft(event.currentTarget.value);
-              if (replyError !== null && replyError !== undefined) onClearReplyError?.();
-            }}
-            onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing) return;
-              if (event.key === "Enter" && !event.shiftKey && canSendInline) {
-                event.preventDefault();
-                void submitInlineReply();
-              }
-            }}
-          />
-          <Button variant="secondary" type="submit" disabled={!canSendInline}>
-            {sendingReply ? "Sending…" : "Send"}
-          </Button>
-        </form>
-      ) : null}
-      {replyError === null || replyError === undefined ? null : (
-        <p className="workspace-error" role="alert">{replyError}</p>
-      )}
     </aside>
   );
 }

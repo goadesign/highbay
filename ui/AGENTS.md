@@ -51,26 +51,49 @@ happening, whether they need to do anything, and what they can do if they want t
    frame. Never show fake percentages, time estimates, or ticking 1-second
    elapsed stopwatches in active status chrome; reserve duration formatting for
    completed run details or genuine stall thresholds.
-7. **Interrupt only for what blocks.** Keep three distinct levels: **Needs
-   you** (one prominent action, always in the same place), **For your
-   information** (quiet, next to the content, gone once no longer true), and
-   **History** (available when asked for). Never style informational state as
-   an alert.
-8. **One primary action per view,** placed next to the content that justifies it.
-9. **Same kind, same place, same look** across Discover, Design, Build, and
-   Validate for status, decisions, and agent activity.
-10. **The person's words, no internal plumbing.** No revision hashes, IDs, raw
+7. **Three-Lane Spatial Map & interrupt discipline.** Keep three non-overlapping
+   lanes so live team events never push down or wipe out what the person is
+   reading:
+   - **Center Stage** owns the artifact (`Work`, `Current design`, `Discover`,
+     `Design`, `Build`, `Validate`). Never inject inbound message callouts or
+     non-stage banners above reading views (`CLS <= 0.01`, `DeltaX === 0`).
+   - **Top-Right (`Needs you` trigger, anchored `NeedsYouTray`, and 7 s
+     `ArrivalToast`)** owns inbound attention (questions, approvals, recovery,
+     and unanswered `@You` messages) directly over the active view without
+     navigating away or blanking Center Stage.
+   - **Bottom (`Agents` dock and `⌘J` quick message)** owns live team
+     conversation, terminals, and models.
+   Keep three distinct severity levels: **Needs you** (actionable, anchored in
+   one place), **For your information** (quiet, beside the content, gone once
+   no longer true), and **History** (available on demand). Never style
+   informational state as an alert.
+8. **Honest agency & zero synthetic speech.** `Dismiss`, `Hide`, and close
+   controls never post chat text to Chorus or wake an agent; silent dismissal
+   uses the server-owned `dismiss_team_message` contract and persists across
+   reloads. Only an explicit human `Send` posts a message or wakes an agent.
+   Never use ambiguous conversational labels such as `"Got it"` for dismissals.
+9. **Failure-state & Day-2 honesty.** When design evaluation fails without a
+   prior evaluated snapshot (`refresh_state === "failed" && !stale`), show the
+   failure explanation consistently on every evaluated tab (`All flows`,
+   `Architecture`, `Contracts`) and suppress empty `FLOWS 0` or dead filter
+   skeletons while keeping `Goa source` and `Design doc` readable. Exercise
+   multi-paragraph messages (>450 chars, word-safe wrapping with zero mid-word
+   chops), multi-item queues, and Day-2 states in `uxplayer`.
+10. **One primary action per view,** placed next to the content that justifies it.
+11. **Same kind, same place, same look** across Discover, Design, Build, and
+    Validate for status, decisions, and agent activity.
+12. **The person's words, no internal plumbing.** No revision hashes, IDs, raw
     handles, or internal state names. Every displayed string comes from
     Highbay's fixed wording, a value Highbay holds, or text a named agent writes
     into a named field.
-11. **Never lose what the person wrote.** Unsaved text and attached files
+13. **Never lose what the person wrote.** Unsaved text and attached files
     survive a refresh, a new revision, a reconnect, an expired or rejected
     link, and navigation. A draft tied to an older version says so and never
     overwrites or discards user input before an operation succeeds.
-12. **Steering is always one step away.** From anywhere, the person can message
+14. **Steering is always one step away.** From anywhere, the person can message
     the team, open an agent terminal when needed, or pause active work.
     Engineering depth is available on demand and never in the way.
-13. **Silence at rest, proportional diagrams, and scale discipline.** Omit zero
+15. **Silence at rest, proportional diagrams, and scale discipline.** Omit zero
     counts and `"nothing found"` lines unless the user opened that record
     expecting a result. Never hide existing content behind a control that
     unfolds it in place; show it, or open it in its own place with a labeled
@@ -81,17 +104,19 @@ happening, whether they need to do anything, and what they can do if they want t
     or examples into a top-level index, and verify outlines and pickers at both
     minimal (`1–2` items) and realistic (`15+` items) scale with zero raw IDs
     or clipped inputs.
-14. **Each rule has a check.** Browser and UI tests run the real server through
-    the zero-LLM UX scenario player (`TestUXScenariosInBrowser`, CI job
-    `Full / ux-scenarios`), asserting scenario completion, zero CSP/console
-    errors, zero horizontal overflow on desktop (`1440×900`) and phone
-    (`390×844`), and preserved focus and unsent drafts across live updates,
-    while recording transition CLS/anchor, per-worker checklist and failure
-    continuity, stopwatch, raw-identifier, diagram-typography, and clipped-input
-    metrics (enforced via `HIGHBAY_UX_STRICT=1` as each redesign wave lands)
-    and capturing desktop/phone filmstrips in light and dark themes (geometry
-    is measured in one theme across desktop and phone). Review blocks on any
-    violation.
+16. **Each rule has an unconditional CI check.** Browser and UI tests run the
+    real server through the zero-LLM UX scenario player
+    (`TestUXScenariosInBrowser`, CI job `Full / ux-scenarios`), asserting
+    unconditionally in regular CI: scenario completion, zero CSP/console errors,
+    zero horizontal overflow (`OverflowPx === 0`), zero clipped inputs
+    (`ClippedInputs === 0`), zero stopwatches (`Stopwatches === 0`), zero raw
+    handles in non-lookalike prose (`RawHandles === 0`), layout stability
+    (`CLS <= 0.01`, `DeltaX === 0` on global bar anchors), multi-paragraph
+    word-safe wrapping, silent `Dismiss` with zero Chorus posts or agent wakes
+    surviving reload, explicit `Reply` with `reply_to` pre-bound and composer
+    focus, failed-evaluation suppression across evaluated tabs, and GPU-only
+    CSS keyframes, while capturing desktop/phone filmstrips in light and dark
+    themes. Review blocks on any violation.
 
 To review the real UI interactively without LLMs or Docker, run:
 `go run ./internal/uxplayer/cmd/uxpreview --scenario <name> --open`
@@ -115,8 +140,9 @@ To review the real UI interactively without LLMs or Docker, run:
   `highbay-workspace-` for the workspace page's root, status, and view IDs.
 - All CSS lives in `src/styles/`, split by layer and surface (`reset.css`,
   `tokens.css`, `primitives.css`, `controls.css`, `review.css`, `diagram.css`,
-  `frame.css`, `overview.css`, `walk.css`, `project.css`, `delivery.css`,
-  `verdict.css`, `team.css`, `models.css`), with each stylesheet kept under 750 lines and imported with an
+  `frame.css`, `attention.css`, `overview.css`, `walk.css`, `project.css`,
+  `delivery.css`, `verdict.css`, `team.css`, `models.css`, `live-work.css`),
+  with each stylesheet kept under 750 lines and imported with an
   explicit `layer(...)` in `index.css`. Port design board tokens and shared
   styles directly into these sheets rather than approximating styles per page.
   Define colors in `tokens.css`, and select a palette with the browser theme or
@@ -152,7 +178,9 @@ To review the real UI interactively without LLMs or Docker, run:
 | `QuestionCard`, `QuestionDraft` | Present choices with their effects and collect an answer. |
 | `FlowTimeline`, `FlowStepLane`, `PillSwitch` | Present a causal flow timeline, a horizontal event-storming flow lane, or an accessible pill toggle group. |
 | `WorkspaceStage`, `StageBannerProvider`, `StageLead`, `StageRail`, `StageLayout`, `useNarrowViewport` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners and one shared mobile-breakpoint hook (`max-width: 900px`). |
-| `RoleAvatar`, `AgentMessageCallout`, `StageAttentionBanner`, `AgentWorkCard`, `RoleLiveWorkBody`, `resolveRoleLiveWork`, `resolveScopedRoleLiveWork`, `roleMatchesChangeScope`, `RoleLiveWork`, `useCalmNow`, `StageLiveRegion`, `stageWorkRoleHandles`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, observed `needs_you` attention banners, unanswered `@You`/reply callouts with inline reply, single-precedence scoped live work resolution (`progress` > `observed_activity` > `activity`) and 30s relative freshness, shared live work checklists, single-owner stage-work role lookup, newest-first expandable channel activity, and working heartbeats. |
+| `NeedsYouTray`, `NeedsYouTrayProps`, `ArrivalToast`, `ArrivalToastProps` | Render the top-bar `Needs you` anchored popover tray and 7 s auto-tucking arrival toast for inbound attention with silent server-owned `Dismiss` and pre-bound `Reply` without shifting layout. |
+| `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
+| `RoleAvatar`, `StageAttentionBanner`, `AgentWorkCard`, `RoleLiveWorkBody`, `resolveRoleLiveWork`, `resolveScopedRoleLiveWork`, `roleMatchesChangeScope`, `RoleLiveWork`, `useCalmNow`, `StageLiveRegion`, `stageWorkRoleHandles`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, stage-scoped observed `needs_you` attention banners, single-precedence scoped live work resolution (`progress` > `observed_activity` > `activity`) and 30s relative freshness, shared live work checklists, single-owner stage-work role lookup, newest-first expandable channel activity, and working heartbeats. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |
 | `TerminalPane` | Attach to a role's existing terminal with focused `OSC 52` + copy-shortcut clipboard writes and an explicit keyboard exit. |

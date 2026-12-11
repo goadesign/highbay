@@ -160,7 +160,8 @@ export function QuickMessagePopover({
 }: QuickMessagePopoverProps) {
   const titleID = useId();
   const inputRef = useRef<HTMLTextAreaElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   const wasBusyRef = useRef(busy);
   const builders = roles.filter((role) => role.role === "builder");
   const tester = roles.find((role) => role.role === "test_writer");
@@ -170,23 +171,19 @@ export function QuickMessagePopover({
 
   useEffect(() => {
     if (!open) return;
-    openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
     const onEscape = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== "Escape") return;
       if (document.querySelector("[data-radix-popper-content-wrapper]") !== null) return;
       event.preventDefault();
-      onClose();
+      onCloseRef.current();
     };
     document.addEventListener("keydown", onEscape);
     return () => {
       window.cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onEscape);
-      const opener = openerRef.current;
-      openerRef.current = null;
-      if (opener?.isConnected) opener.focus();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     const finishedSend = wasBusyRef.current && !busy;
@@ -242,7 +239,7 @@ export function QuickMessagePopover({
           />
         </div>
         <div className="quick-message-head-actions">
-          <LinkButton variant="text" onClick={() => { onClose(); onOpenChannel(); }}>
+          <LinkButton variant="text" onClick={onOpenChannel}>
             Open channel
           </LinkButton>
           <Button variant="ghost" aria-label="Close quick message" onClick={onClose}>

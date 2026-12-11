@@ -556,6 +556,7 @@ func policyHTTPRequests(card *genhighbay.ChangeCard, propose, confirm string) []
 		{"get_team", http.MethodGet, "/team", ""},
 		{"get_team_conversation", http.MethodGet, "/team/conversation", ""},
 		{"send_team_message", http.MethodPost, "/team/messages", `{"to":"team","text":"hello"}`},
+		{"dismiss_team_message", http.MethodPost, "/team/messages/dismiss", `{"channel":"#team","seq":1,"sent_at_ms":1000}`},
 		{"restart_team_role", http.MethodPost, "/team/roles/guide/restart", "{}"},
 		{"start_team_role", http.MethodPost, "/team/roles/guide/start", "{}"},
 		{"set_parallel_builder_limit", http.MethodPut, "/team/parallel-builders", `{"limit":2}`},

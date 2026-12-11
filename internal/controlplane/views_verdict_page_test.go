@@ -248,9 +248,9 @@ const review = () => page.$('section[aria-labelledby="review-after-agreement-tit
 const pending = "The independent review has yet to report on the design you agreed to.";
 const address = "/views?change=" + input.change + "&verdict=passed-build";
 await until(() => page.$('main a[href="' + address + '"]'), "the project did not link to the passing run");
-const requests = await until(() => page.$('a[href="/views?view=needs-you"]'), "the workspace did not open");
+const requests = await until(() => page.$('#highbay-needs-you-toggle'), "the workspace did not open");
 requests.click();
-const verdict = await until(() => page.$('.workspace-waiting a[href="' + address + '"]'), "the verdict was not listed");
+const verdict = await until(() => page.$('#highbay-needs-you-tray a[href="' + address + '"]'), "the verdict was not listed");
 verdict.click();
 await until(() => review()?.textContent.includes(pending), "the verdict did not show the pending review");
 expect(page.text("main h1") === "1 test passed", "the verdict did not show the verification result");

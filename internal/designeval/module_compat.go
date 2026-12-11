@@ -244,7 +244,7 @@ func probeGoaGeneratorExports(
 // Error returns the complete incompatibility explanation and upgrade step.
 func (e *moduleUpgradeError) Error() string {
 	return fmt.Sprintf(
-		"target module dependencies are older than System Studio requires (%s); run: %s",
+		"target module dependencies are older than Highbay requires (%s); run: %s",
 		e.detail,
 		strings.Join(e.upgrades, " && "),
 	)

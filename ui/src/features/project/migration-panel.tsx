@@ -3,15 +3,18 @@
 import React, { useId } from "react";
 import { Alert, Badge, Button, Checkbox, LinkButton, ModalDialog, WorkspaceLink } from "../../ui";
 import type { WorkspaceAddress } from "../../domain/journey";
-import type { RepositoryMigration, VerificationScenario } from "../../types";
-import { shortCommit, type AdoptionBadgeVariant } from "../../domain/adoption";
+import type { RepositoryMigration } from "../../types";
+import { shortCommit } from "../../domain/adoption";
 import {
   canDiscardLegacyCleanup, cleanupConfirmationKey, cleanupConfirmationLabel,
   cleanupStatusSummary, cleanupStoryCheckSummary, expectedMigrationCommit,
   isActiveLegacyCleanup, migrationStatusSummary, partitionRetiredFiles,
   requiresDeliberateCleanupConfirmation, type CleanupStoryReportState,
 } from "../../domain/migration";
-import { formatShortDateTime, formatVerificationEnvironment } from "../../domain/roles";
+import {
+  formatShortDateTime, formatVerificationEnvironment,
+  verificationScenarioBadgeVariant, verificationScenarioOutcomeLabel,
+} from "../../domain/roles";
 import { RepairCheckCard, type RepairAttentionTerminal } from "./test-repair-panel";
 
 export interface RepositoryMigrationPanelProps {
@@ -35,31 +38,6 @@ export interface RepositoryMigrationPanelProps {
   onRetryArchitect?: (featureChangeID: string) => void;
   onNavigate: (address: WorkspaceAddress) => void;
   onRefresh: () => void;
-}
-
-function scenarioBadgeVariant(outcome: VerificationScenario["outcome"]): AdoptionBadgeVariant {
-  switch (outcome) {
-    case "passed":
-      return "success";
-    case "failed":
-    case "harness_error":
-      return "destructive";
-    case "not_run":
-      return "warning";
-  }
-}
-
-function scenarioOutcomeLabel(outcome: VerificationScenario["outcome"]): string {
-  switch (outcome) {
-    case "passed":
-      return "Passed";
-    case "failed":
-      return "Failed";
-    case "harness_error":
-      return "Harness error";
-    case "not_run":
-      return "Not run";
-  }
 }
 
 // RepositoryMigrationPanel displays the migrate-first hold, link to the active
@@ -472,18 +450,45 @@ export function CleanupStoryReportDialog({ report, onClose }: CleanupStoryReport
             </div>
           ) : (
             <>
-              <div className="repair-check" data-state={run.state.value.report.passed ? "passed" : "failed"}>
+              <div
+                className="repair-check"
+                data-state={
+                  run.state.value.report.passed
+                    ? "passed"
+                    : run.state.value.report.counts.failed > 0
+                      ? "failed"
+                      : "incomplete"
+                }
+              >
                 <div className="repair-check-head">
-                  <h3>{run.state.value.report.passed ? "All Story scenarios passed" : "Story verification failed"}</h3>
-                  <Badge variant={run.state.value.report.passed ? "success" : "destructive"}>
-                    {run.state.value.report.passed ? "Passed" : "Failed"}
+                  <h3>
+                    {run.state.value.report.passed
+                      ? "All Story scenarios passed"
+                      : run.state.value.report.counts.failed > 0
+                        ? "Story verification failed"
+                        : "Story verification did not pass"}
+                  </h3>
+                  <Badge
+                    variant={
+                      run.state.value.report.passed
+                        ? "success"
+                        : run.state.value.report.counts.failed > 0
+                          ? "destructive"
+                          : "outline"
+                    }
+                  >
+                    {run.state.value.report.passed
+                      ? "Passed"
+                      : run.state.value.report.counts.failed > 0
+                        ? "Failed"
+                        : "Did not pass"}
                   </Badge>
                 </div>
                 <p className="repair-copy">
                   {run.state.value.report.counts.passed} of {run.state.value.report.counts.required} required scenarios passed
                   {run.state.value.report.counts.failed > 0 ? ` · ${run.state.value.report.counts.failed} failed` : ""}
-                  {run.state.value.report.counts.not_run > 0 ? ` · ${run.state.value.report.counts.not_run} not run` : ""}
-                  {run.state.value.report.counts.harness_error > 0 ? ` · ${run.state.value.report.counts.harness_error} harness errors` : ""}
+                  {run.state.value.report.counts.not_run > 0 ? ` · ${run.state.value.report.counts.not_run} did not run` : ""}
+                  {run.state.value.report.counts.harness_error > 0 ? ` · ${run.state.value.report.counts.harness_error} could not run` : ""}
                   {" "}({formatVerificationEnvironment(run.state.value.environment)})
                 </p>
               </div>
@@ -496,8 +501,8 @@ export function CleanupStoryReportDialog({ report, onClose }: CleanupStoryReport
                       <li key={scenario.id} className="repair-story-scenario">
                         <div className="repair-file-row">
                           <code>{scenario.id}</code>
-                          <Badge variant={scenarioBadgeVariant(scenario.outcome)}>
-                            {scenarioOutcomeLabel(scenario.outcome)}
+                          <Badge variant={verificationScenarioBadgeVariant(scenario.outcome)}>
+                            {verificationScenarioOutcomeLabel(scenario.outcome)}
                           </Badge>
                         </div>
                         {scenario.error === undefined || scenario.error === "" ? null : (

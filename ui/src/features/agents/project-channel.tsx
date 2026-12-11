@@ -8,13 +8,13 @@ import {
 import { attachmentError } from "../../domain/attachments";
 import {
   channelMessageContent, decodeRecipient, encodeRecipient, messageAddressesYou, replyRecipientForMessage,
-  rewriteTeamMentions, stripLeadingYouMention,
+  rewriteTeamMentions, stripLeadingYouMention, teamMessageRefKey, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
 import {
   formatMessageSender, formatRelativeTime, formatSenderName, messageSenderInitial,
 } from "../../domain/roles";
-import type { TeamConversation, TeamMessage, TeamRoleState, TeamSnapshot } from "../../types";
+import type { TeamConversation, TeamMessage, TeamMessageRef, TeamRoleState, TeamSnapshot } from "../../types";
 import type { ChannelReadingPosition } from "../../workspace-agents-controller";
 import { DeliveryStatusLine } from "./quick-message";
 
@@ -38,7 +38,11 @@ interface ProjectChannelProps {
   recipient: ChannelRecipientTarget;
   focusSeq: number;
   focusMessageID?: string | null;
+  focusMessageMode?: "read" | "reply";
   focusMessageSeq?: number;
+  waitingMessageKeys?: ReadonlySet<string>;
+  dismissingMessageKeys?: ReadonlySet<string>;
+  onDismissMessage?: (ref: TeamMessageRef) => void;
   deliveryTracker?: MessageDeliveryTracker;
   offline?: boolean;
   readingPosition: ChannelReadingPosition;
@@ -72,7 +76,9 @@ function hasLayoutMetrics(pane: HTMLElement): boolean {
 // autocomplete and Cmd/Ctrl+Enter sending, and opens terminals from their agents.
 export function ProjectChannel({
   active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
-  focusMessageID, focusMessageSeq = 0, deliveryTracker, offline = false,
+  focusMessageID, focusMessageMode = "read", focusMessageSeq = 0,
+  waitingMessageKeys, dismissingMessageKeys, onDismissMessage,
+  deliveryTracker, offline = false,
   readingPosition, onRememberReading, busy, disabled,
   message, readError, replyTo, onReply, onReplyMessage, onRecipient, onRefresh, onTerminal, onMentionRole, onStartRole,
   onWords, onFiles, onSend,
@@ -160,13 +166,15 @@ export function ProjectChannel({
         remembered.current.following = !offscreen;
         remembered.current.hasOffscreenLatest = offscreen;
         remembered.current.scrollTop = container.scrollTop;
-        el.focus({ preventScroll: true });
+        if (focusMessageMode !== "reply") {
+          el.focus({ preventScroll: true });
+        }
       }
     };
     scrollToTarget();
     const frame = window.requestAnimationFrame(scrollToTarget);
     return () => window.cancelAnimationFrame(frame);
-  }, [active, conversation, firstVisibleID, focusMessageID, focusMessageSeq]);
+  }, [active, conversation, firstVisibleID, focusMessageID, focusMessageMode, focusMessageSeq]);
 
   useEffect(() => {
     if (highlightedID === null) return;
@@ -447,6 +455,11 @@ export function ProjectChannel({
               const canChannelReply = entry.target === conversation?.channel;
               const canDirectReply = !canChannelReply && onReplyMessage !== undefined &&
                 replyRecipientForMessage(entry, roles) !== undefined;
+              const entryRef = teamMessageToRef(entry);
+              const entryRefKey = teamMessageRefKey(entryRef);
+              const needsYouDismiss = onDismissMessage !== undefined && !entry.dismissed &&
+                waitingMessageKeys?.has(entryRefKey) === true;
+              const dismissingEntry = dismissingMessageKeys?.has(entryRefKey) === true;
               const parentPreview = parent === undefined
                 ? ""
                 : stripLeadingYouMention(
@@ -464,6 +477,7 @@ export function ProjectChannel({
                   className="channel-line"
                   tabIndex={-1}
                   data-highlighted={highlightedID === entry.id || undefined}
+                  data-needs-you={needsYouDismiss || undefined}
                 >
                   <RoleAvatar role={entry.sender_role} initial={messageSenderInitial(entry)} />
                   <div className="channel-message">
@@ -496,13 +510,25 @@ export function ProjectChannel({
                       {entry.sent_at_ms > 0 ? <time dateTime={new Date(entry.sent_at_ms).toISOString()}>
                         {formatRelativeTime(entry.sent_at_ms)}
                       </time> : null}
-                      {canChannelReply || canDirectReply ? (
+                      {canChannelReply || canDirectReply || needsYouDismiss ? (
                         <span className="channel-reply-action">
-                          <Button variant="ghost" onClick={() => {
-                            if (canChannelReply) onReply(entry.seq);
-                            else onReplyMessage?.(entry);
-                            composer.current?.focus();
-                          }} aria-label={`Reply to ${sender}`}>Reply</Button>
+                          {needsYouDismiss ? (
+                            <Button
+                              variant="ghost"
+                              aria-label="Dismiss from Needs you"
+                              disabled={disabled || dismissingEntry}
+                              onClick={() => onDismissMessage(entryRef)}
+                            >
+                              {dismissingEntry ? "Dismissing…" : "Dismiss"}
+                            </Button>
+                          ) : null}
+                          {canChannelReply || canDirectReply ? (
+                            <Button variant="ghost" onClick={() => {
+                              if (canChannelReply) onReply(entry.seq);
+                              else onReplyMessage?.(entry);
+                              composer.current?.focus();
+                            }} aria-label={`Reply to ${sender}`}>Reply</Button>
+                          ) : null}
                         </span>
                       ) : null}
                     </div>

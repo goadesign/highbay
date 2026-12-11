@@ -144,6 +144,10 @@ type Client struct {
 	// send_team_message endpoint.
 	SendTeamMessageDoer goahttp.Doer
 
+	// DismissTeamMessage Doer is the HTTP client used to make requests to the
+	// dismiss_team_message endpoint.
+	DismissTeamMessageDoer goahttp.Doer
+
 	// StartTeamAgents Doer is the HTTP client used to make requests to the
 	// start_team_agents endpoint.
 	StartTeamAgentsDoer goahttp.Doer
@@ -526,6 +530,7 @@ func NewClient(
 		GetTeamDoer:                     doer,
 		GetTeamConversationDoer:         doer,
 		SendTeamMessageDoer:             doer,
+		DismissTeamMessageDoer:          doer,
 		StartTeamAgentsDoer:             doer,
 		StartTeamRoleDoer:               doer,
 		SetParallelBuilderLimitDoer:     doer,
@@ -1308,6 +1313,30 @@ func (c *Client) SendTeamMessage() goa.Endpoint {
 		resp, err := c.SendTeamMessageDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "send_team_message", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// DismissTeamMessage returns an endpoint that makes HTTP requests to the
+// highbay service dismiss_team_message server.
+func (c *Client) DismissTeamMessage() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeDismissTeamMessageRequest(c.encoder)
+		decodeResponse = DecodeDismissTeamMessageResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildDismissTeamMessageRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.DismissTeamMessageDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "dismiss_team_message", err)
 		}
 		return decodeResponse(resp)
 	}

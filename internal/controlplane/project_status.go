@@ -75,6 +75,9 @@ func (c *ControlPlane) ProjectStatus(ctx context.Context) (*genproject.ProjectSt
 			status.Attention = projectStatusRoleAttention(role, workCtx)
 		}
 	}
+	if status.Attention == "" {
+		status.Attention = projectStatusChannelAttention(wt.ChannelRequests)
+	}
 	return status, nil
 }
 

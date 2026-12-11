@@ -174,8 +174,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 	rawResources, ok := resourcesRes["resources"].([]any)
 	require.True(t, ok)
 	assert.Len(t, rawResources, 2)
-	// User decisions and management hand-over stay HTTP-only, including the
-	// new installed-client discovery, notice preference and merge operations.
+	// The MCP tool catalog excludes the project's HTTP-only operations.
 	httpOnly := []string{"get_workspace", "wait_for_changes", "run_baseline_check",
 		"start_repository_brief", "start_saved_repository_brief", "drop_build", "get_model_connection",
 		"start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff",
@@ -185,7 +184,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"list_target_verifications", "verify_build_target",
 		"add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "defer_proposal",
 		"set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "run_checks_again",
-		"get_team_conversation", "send_team_message", "restart_team_role",
+		"get_team_conversation", "send_team_message", "dismiss_team_message", "restart_team_role",
 		"start_team_role", "set_parallel_builder_limit", "set_team_agent_choice",
 		"create_terminal_ticket", "attach_role_terminal",
 		"get_studio_source_index",

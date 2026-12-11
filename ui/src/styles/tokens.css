@@ -108,6 +108,27 @@
   --split-left: 440fr;
   --split-right: 560fr;
 
+  /* Material Design 3 easing curves (zero overshoot; y stays in [0, 1]) */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-decel: cubic-bezier(0.05, 0.7, 0.1, 1);
+  --ease-accel: cubic-bezier(0.3, 0, 0.8, 0.15);
+  --ease-standard-decel: cubic-bezier(0, 0, 0, 1);
+  --ease-standard-accel: cubic-bezier(0.3, 0, 1, 1);
+
+  /* Material Design 3 duration scale */
+  --dur-micro: 120ms;
+  --dur-short: 150ms;
+  --dur-medium: 200ms;
+  --dur-panel: 260ms;
+  --dur-panel-exit: 180ms;
+  --dur-wash: 1100ms;
+
+  /* Spatial displacement tokens (collapsed to zero under prefers-reduced-motion) */
+  --motion-y-sm: 6px;
+  --motion-y-md: 12px;
+  --motion-scale-in: 0.96;
+  --motion-scale-out: 0.98;
+
   font: 400 15px/1.55 var(--font);
   letter-spacing: -0.005em;
   background-color: var(--bg);
@@ -115,6 +136,21 @@
   accent-color: var(--accent);
   scrollbar-width: thin;
   scrollbar-color: var(--border-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-micro: 0ms;
+    --dur-short: 0ms;
+    --dur-medium: 0ms;
+    --dur-panel: 0ms;
+    --dur-panel-exit: 0ms;
+    --dur-wash: 0ms;
+    --motion-y-sm: 0px;
+    --motion-y-md: 0px;
+    --motion-scale-in: 1;
+    --motion-scale-out: 1;
+  }
 }
 
 :root[data-theme="light"] { color-scheme: light; }

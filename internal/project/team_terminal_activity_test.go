@@ -64,7 +64,22 @@ func TestObservedTerminalActivity(t *testing.T) {
 		attached             bool
 		want                 string
 	}{
-		{name: "long Unicode title", title: strings.Repeat("é", 300), want: strings.Repeat("é", 120)},
+		{name: "long Unicode title", title: strings.Repeat("é", 300), want: strings.Repeat("é", 119) + "…"},
+		{
+			name:  "long sentence cuts on word boundary",
+			title: "Reviewing the nine services and verifying contract compatibility across billing, orders, notifications, and reporting modules now",
+			want:  "Reviewing the nine services and verifying contract compatibility across billing, orders, notifications, and reporting…",
+		},
+		{
+			name:  "complete word ending right at limit is preserved",
+			title: strings.Repeat("a", 115) + " done more",
+			want:  strings.Repeat("a", 115) + "…",
+		},
+		{
+			name:  "exact word boundary at cut rune keeps final word",
+			title: strings.Repeat("a", 114) + " done more",
+			want:  strings.Repeat("a", 114) + " done…",
+		},
 		{name: "message after empty title", title: "\x1b[31m\x1b[0m", message: "Preparing\nchecks", want: "Preparing checks"},
 		{name: "running subprocess", foreground: "go", pid: 11, want: "Running go"},
 		{name: "owner process", foreground: "node", pid: 10},

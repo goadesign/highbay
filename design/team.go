@@ -148,6 +148,22 @@ var TeamMessageMention = Type("TeamMessageMention", func() {
 	Required("handle", "role")
 })
 
+// TeamMessageRef identifies one observed Chorus message by target, sequence number,
+// and millisecond send timestamp.
+var TeamMessageRef = Type("TeamMessageRef", func() {
+	Description("Identity of one observed Project channel message. Highbay compares channel, seq, and sent_at_ms (Chorus's millisecond send timestamp) so channel recreations posted in any later millisecond are rejected rather than matched by sequence number alone.")
+	Attribute("channel", String, "Chorus target (#channel or @handle) carrying the message.", func() {
+		Pattern("^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
+	})
+	Attribute("seq", Int, "Monotonic sequence number of the message within channel.", func() {
+		Minimum(1)
+	})
+	Attribute("sent_at_ms", Int64, "Unix timestamp in milliseconds recorded by Chorus when the message was posted.", func() {
+		Minimum(0)
+	})
+	Required("channel", "seq", "sent_at_ms")
+})
+
 // TeamMessage is one structured message in the project's Chorus conversation.
 var TeamMessage = Type("TeamMessage", func() {
 	Description("One message in the project's Chorus channel or direct-message thread.")
@@ -163,7 +179,8 @@ var TeamMessage = Type("TeamMessage", func() {
 	Attribute("mentions", ArrayOf(TeamMessageMention), "Project handles mentioned with '@handle' in text, in order of first appearance.")
 	Attribute("reply_to", Int, "Optional sequence number in target that this message replies to.", func() { Minimum(1) })
 	Attribute("sent_at_ms", Int64, "Unix timestamp in milliseconds when Chorus recorded the message.")
-	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "sent_at_ms")
+	Attribute("dismissed", Boolean, "True when the project owner silently dismissed this message from Needs you without posting a reply.")
+	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "sent_at_ms", "dismissed")
 })
 
 // TeamConversation is the browser workspace's live Chorus conversation snapshot.
@@ -389,6 +406,20 @@ func teamMethods() {
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
+		})
+	})
+	Method("dismiss_team_message", func() {
+		Description("Silently dismiss one Project channel message from Needs you without posting to Chorus or waking any agent. Highbay verifies the message against the observed Chorus channel by channel, sequence number, and Chorus's millisecond send timestamp (sent_at_ms), rejecting channel recreations posted in any later millisecond with conflict. Only the user's browser session may call it.")
+		Payload(TeamMessageRef)
+		Error("conflict", ErrorResult, "The named sequence number does not exist yet in the observed Project channel, falls inside an unretained history gap, or belongs to a different message incarnation whose sent_at_ms differs.")
+		Error("unprocessable", ErrorResult, "The channel does not match this project's primary Project channel.")
+		Error("team_unavailable", ErrorResult, "Chorus has not yet been observed for this project or the dismissal preference could not be saved.")
+		HTTP(func() {
+			POST("/team/messages/dismiss")
+			Response(StatusNoContent)
+			Response("conflict", StatusConflict)
+			Response("unprocessable", StatusUnprocessableEntity)
+			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})
 	Method("start_team_agents", func() {

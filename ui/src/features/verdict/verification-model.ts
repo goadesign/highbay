@@ -1,6 +1,6 @@
 // Verification views use the report and Story captured for the selected run.
 import type { WorkspaceAddress } from "../../domain/journey";
-import { formatShortDateTime, formatVerificationEnvironment } from "../../domain/roles";
+import { formatShortDateTime, formatVerificationEnvironment, verificationScenarioOutcomeLabel } from "../../domain/roles";
 import type {
   AgreedChangeSummary, BuildVerificationList, VerificationReviewResult, VerificationRun, VerificationScenario,
 } from "../../types";
@@ -39,13 +39,6 @@ interface AdditionalVerificationSummary extends VerificationSummary {
   kind: "unchanged" | "unmapped";
   title: string;
 }
-
-const outcomeTitles: Record<VerificationScenario["outcome"], string> = {
-  passed: "Passed",
-  failed: "Failed",
-  not_run: "Did not run",
-  harness_error: "Could not run",
-};
 
 // verificationHeading describes the recorded result, including a run that could not finish.
 export function verificationHeading(run: VerificationRun): string {
@@ -103,7 +96,7 @@ export { formatVerificationEnvironment };
 
 // scenarioOutcome labels the result of a scenario independently of its flow.
 export function scenarioOutcome(scenario: VerificationScenario): string {
-  return outcomeTitles[scenario.outcome];
+  return verificationScenarioOutcomeLabel(scenario.outcome);
 }
 
 // agreementAddress reads exactly the design named in the recorded agreement.

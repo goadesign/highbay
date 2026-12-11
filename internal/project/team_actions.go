@@ -3,9 +3,14 @@
 package project
 
 import (
+	"cmp"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"path/filepath"
+	"slices"
+	"strconv"
 	"time"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
@@ -73,9 +78,7 @@ func (s *Server) readTeam(
 	}
 	var readSeqByHandle map[string]int
 	if view != nil {
-		if view.Etag != "" {
-			result.ConversationVersion = &view.Etag
-		}
+		result.ConversationVersion = conversationVersion(view.Etag, record.DismissedMessages)
 		for _, channel := range view.Channels {
 			if channel.Name == result.Channel {
 				if len(channel.Positions) > 0 {
@@ -392,7 +395,7 @@ func userTeamStep(cause string) string {
 	case "chorus":
 		return "Highbay could not connect to Chorus. Run highbay up, then try again."
 	case "hc":
-		return "herdr-core (hc), which runs each agent's terminal, did not complete a terminal command; run hc server status to see the error (highbay up installs and starts it), then try again"
+		return "Highbay could not start or control an agent terminal. Run highbay up, then try again."
 	case "project_state":
 		return "this project's private state could not be read or written; try again, and if it keeps failing, restore this project's Highbay state from a backup"
 	case "role_folder":
@@ -537,6 +540,45 @@ func (o *teamObservation) chorusStatus() string {
 		return "connected"
 	}
 	return "unavailable"
+}
+
+// conversationVersion combines Chorus's view Etag with the project's active
+// silent dismissals so dismissing a message prompts open browser tabs to
+// refresh ReadConversation even when no Chorus post occurred.
+func conversationVersion(etag string, dismissed []dismissedMessage) *string {
+	if etag == "" && len(dismissed) == 0 {
+		return nil
+	}
+	if len(dismissed) == 0 {
+		return new(etag)
+	}
+	sorted := slices.Clone(dismissed)
+	slices.SortFunc(sorted, func(a, b dismissedMessage) int {
+		if byChannel := cmp.Compare(a.Channel, b.Channel); byChannel != 0 {
+			return byChannel
+		}
+		if bySeq := cmp.Compare(a.Seq, b.Seq); bySeq != 0 {
+			return bySeq
+		}
+		return cmp.Compare(a.SentAtMs, b.SentAtMs)
+	})
+	buf := make([]byte, 0, len(etag)+len(sorted)*32)
+	buf = append(buf, etag...)
+	buf = append(buf, 0)
+	for _, item := range sorted {
+		buf = append(buf, item.Channel...)
+		buf = append(buf, 0)
+		buf = strconv.AppendInt(buf, int64(item.Seq), 10)
+		buf = append(buf, 0)
+		buf = strconv.AppendInt(buf, item.SentAtMs, 10)
+		buf = append(buf, '\n')
+	}
+	sum := sha256.Sum256(buf)
+	digest := hex.EncodeToString(sum[:])[:16]
+	if etag == "" {
+		return new("d:" + digest)
+	}
+	return new(etag + ":d:" + digest)
 }
 
 // removeTestWriter revokes an unused test writer before withdrawing its saved role.

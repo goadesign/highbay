@@ -4603,6 +4603,139 @@ func DecodeSendTeamMessageResponse(decoder func(*http.Response) goahttp.Decoder,
 	}
 }
 
+// BuildDismissTeamMessageRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "dismiss_team_message"
+// endpoint
+func (c *Client) BuildDismissTeamMessageRequest(ctx context.Context, v any) (*http.Request, error) {
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: DismissTeamMessageHighbayPath()}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "dismiss_team_message", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeDismissTeamMessageRequest returns an encoder for requests sent to the
+// highbay dismiss_team_message server.
+func EncodeDismissTeamMessageRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.TeamMessageRef)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "dismiss_team_message", "*highbay.TeamMessageRef", v)
+		}
+		body := NewDismissTeamMessageRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "dismiss_team_message", err)
+		}
+		return nil
+	}
+}
+
+// DecodeDismissTeamMessageResponse returns a decoder for responses returned by
+// the highbay dismiss_team_message endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeDismissTeamMessageResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeDismissTeamMessageResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusNoContent:
+			return nil, nil
+		case http.StatusConflict:
+			var (
+				body DismissTeamMessageConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+			}
+			err = ValidateDismissTeamMessageConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_message", err)
+			}
+			return nil, NewDismissTeamMessageConflict(&body)
+		case http.StatusUnprocessableEntity:
+			var (
+				body DismissTeamMessageUnprocessableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+			}
+			err = ValidateDismissTeamMessageUnprocessableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_message", err)
+			}
+			return nil, NewDismissTeamMessageUnprocessable(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body DismissTeamMessageTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+			}
+			err = ValidateDismissTeamMessageTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_message", err)
+			}
+			return nil, NewDismissTeamMessageTeamUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body DismissTeamMessageForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+			}
+			err = ValidateDismissTeamMessageForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "dismiss_team_message", err)
+			}
+			return nil, NewDismissTeamMessageForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "dismiss_team_message", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "dismiss_team_message", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildStartTeamAgentsRequest instantiates a HTTP request object with method
 // and path set to call the "highbay" service "start_team_agents" endpoint
 func (c *Client) BuildStartTeamAgentsRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -17851,6 +17984,7 @@ func unmarshalTeamMessageResponseBodyToHighbayTeamMessage(v *TeamMessageResponse
 		Text:       *v.Text,
 		ReplyTo:    v.ReplyTo,
 		SentAtMs:   *v.SentAtMs,
+		Dismissed:  *v.Dismissed,
 	}
 	res.Mentions = make([]*highbay.TeamMessageMention, len(v.Mentions))
 	for i, val := range v.Mentions {
@@ -18509,7 +18643,22 @@ func unmarshalWorkspaceAgentRequestResponseBodyToHighbayWorkspaceAgentRequest(v 
 		ServiceKey: v.ServiceKey,
 		Kind:       *v.Kind,
 		Summary:    *v.Summary,
-		MessageID:  v.MessageID,
+	}
+	if v.Message != nil {
+		res.Message = unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef(v.Message)
+	}
+
+	return res
+}
+
+// unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef builds a value of
+// type *highbay.TeamMessageRef from a value of type
+// *TeamMessageRefResponseBody.
+func unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef(v *TeamMessageRefResponseBody) *highbay.TeamMessageRef {
+	res := &highbay.TeamMessageRef{
+		Channel:  *v.Channel,
+		Seq:      *v.Seq,
+		SentAtMs: *v.SentAtMs,
 	}
 
 	return res

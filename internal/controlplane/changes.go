@@ -452,31 +452,33 @@ func (c *ControlPlane) readProjectChanges(
 		}
 	}
 	raw, err := json.Marshal(struct {
-		Adoption           string                                  `json:"adoption,omitempty"`
-		TestRepair         *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
-		Migration          *genhighbay.RepositoryMigration         `json:"migration,omitempty"`
-		Designing          []*genhighbay.DesigningChange           `json:"designing"`
-		Deliveries         map[string]*briefDelivery               `json:"brief_deliveries,omitempty"`
-		BriefOutcomes      map[string]int64                        `json:"brief_outcomes,omitempty"`
-		Changes            []*genhighbay.ChangeSummary             `json:"changes"`
-		Builds             []string                                `json:"builds"`
-		Studio             []string                                `json:"studio,omitempty"`
-		BaselineLayout     string                                  `json:"baseline_layout,omitempty"`
-		ApprovalAvailable  bool                                    `json:"approval_available"`
-		Team               *genhighbay.TeamSnapshot                `json:"team"`
-		StoryEvaluation    storyEvaluationVersion                  `json:"story_evaluation"`
-		LiveTarget         liveTargetVersion                       `json:"live_target"`
-		Initializing       *string                                 `json:"initializing,omitempty"`
-		DraftState         *string                                 `json:"draft_state,omitempty"`
-		TargetBranch       *string                                 `json:"target_branch,omitempty"`
-		TargetBranchCommit *string                                 `json:"target_branch_commit,omitempty"`
-		OpenBuild          *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
-		BuildTarget        *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
-		Agreements         agreementPlacements                     `json:"agreements"`
-		CheckableMerges    []*genhighbay.BuildTarget               `json:"checkable_merges"`
-		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
-		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
-	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+		Adoption                 string                                  `json:"adoption,omitempty"`
+		TestRepair               *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
+		Migration                *genhighbay.RepositoryMigration         `json:"migration,omitempty"`
+		Designing                []*genhighbay.DesigningChange           `json:"designing"`
+		Deliveries               map[string]*briefDelivery               `json:"brief_deliveries,omitempty"`
+		BriefOutcomes            map[string]int64                        `json:"brief_outcomes,omitempty"`
+		Changes                  []*genhighbay.ChangeSummary             `json:"changes"`
+		Builds                   []string                                `json:"builds"`
+		Studio                   []string                                `json:"studio,omitempty"`
+		BaselineLayout           string                                  `json:"baseline_layout,omitempty"`
+		ApprovalAvailable        bool                                    `json:"approval_available"`
+		Team                     *genhighbay.TeamSnapshot                `json:"team"`
+		ChannelRequests          []*genhighbay.WorkspaceAgentRequest     `json:"channel_requests,omitempty"`
+		ChannelHistoryIncomplete bool                                    `json:"channel_history_incomplete,omitempty"`
+		StoryEvaluation          storyEvaluationVersion                  `json:"story_evaluation"`
+		LiveTarget               liveTargetVersion                       `json:"live_target"`
+		Initializing             *string                                 `json:"initializing,omitempty"`
+		DraftState               *string                                 `json:"draft_state,omitempty"`
+		TargetBranch             *string                                 `json:"target_branch,omitempty"`
+		TargetBranchCommit       *string                                 `json:"target_branch_commit,omitempty"`
+		OpenBuild                *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
+		BuildTarget              *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
+		Agreements               agreementPlacements                     `json:"agreements"`
+		CheckableMerges          []*genhighbay.BuildTarget               `json:"checkable_merges"`
+		UnreadableFiles          []string                                `json:"unreadable_files,omitempty"`
+		Unreadable               []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
+	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, workspaceTeam.ChannelRequests, workspaceTeam.ChannelHistoryIncomplete, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
 		openBuild, target, agreements, checkable, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)

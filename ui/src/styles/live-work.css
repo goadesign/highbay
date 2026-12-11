@@ -1,5 +1,5 @@
-/* Stage live work checklists, needs-you attention banners, quoted callout
-   replies, channel highlight/byline, and Cmd/Ctrl+J quick messaging. */
+/* Stage live work checklists, stage-scoped needs-you recovery banners,
+   delivery status indicators, and Cmd/Ctrl+J quick messaging. */
 
 .stage-live-region {
   grid-column: 1 / -1;
@@ -67,115 +67,11 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
   gap: var(--s2);
 }
 
-.workspace-waiting-action-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--s2) var(--s3);
-  padding: 13px 16px;
-}
-
-.workspace-waiting-copy {
-  display: grid;
-  grid-template-columns: minmax(6em, max-content) minmax(0, 1fr);
-  column-gap: var(--s3);
-  row-gap: 2px;
-  align-items: center;
-  flex: 1 1 260px;
-  min-width: 0;
-}
-
-.workspace-waiting-copy strong {
-  color: var(--text);
-  font-weight: 600;
-  overflow-wrap: break-word;
-}
-
-.workspace-waiting-error {
-  grid-column: 2;
-  margin: 4px 0 0;
-  font-size: 13px;
-}
-
-.workspace-waiting-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2);
-  flex: none;
-}
-
-@media (max-width: 520px) {
-  .workspace-waiting-copy {
-    grid-template-columns: minmax(0, 1fr);
-    row-gap: 4px;
-  }
-
-  .workspace-waiting-error {
-    grid-column: 1;
-  }
-}
-
-.agent-you-quote {
-  margin: 6px 0 0;
-  padding: 6px 10px;
-  border-inline-start: 2px solid var(--border-strong);
-  border-radius: var(--r-sm);
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 12.5px;
-  overflow-wrap: anywhere;
-}
-
-.agent-you-quote span {
-  font-weight: 600;
-  color: var(--text);
-}
-
-.agent-you-reply {
-  display: flex;
-  align-items: end;
-  gap: var(--s2);
-  margin-block-start: var(--s2);
-}
-
-.agent-you-reply .ui-textarea {
-  flex: 1;
-  min-block-size: 38px;
-  resize: none;
-}
-
 .agent-work-card {
   display: grid;
   gap: 6px;
   padding: 6px 0 6px 12px;
   border-inline-start: 2px solid var(--border-strong);
-}
-
-.agent-work-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-}
-
-.agent-work-chip {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  min-width: 0;
-  font-size: 13px;
-}
-
-.agent-work-chip-copy {
-  color: var(--muted);
-  overflow-wrap: anywhere;
 }
 
 .agent-work-head {

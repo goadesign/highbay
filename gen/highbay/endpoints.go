@@ -47,6 +47,7 @@ type Endpoints struct {
 	GetTeam                     goa.Endpoint
 	GetTeamConversation         goa.Endpoint
 	SendTeamMessage             goa.Endpoint
+	DismissTeamMessage          goa.Endpoint
 	StartTeamAgents             goa.Endpoint
 	StartTeamRole               goa.Endpoint
 	SetParallelBuilderLimit     goa.Endpoint
@@ -173,6 +174,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetTeam:                     NewGetTeamEndpoint(s),
 		GetTeamConversation:         NewGetTeamConversationEndpoint(s),
 		SendTeamMessage:             NewSendTeamMessageEndpoint(s),
+		DismissTeamMessage:          NewDismissTeamMessageEndpoint(s),
 		StartTeamAgents:             NewStartTeamAgentsEndpoint(s),
 		StartTeamRole:               NewStartTeamRoleEndpoint(s),
 		SetParallelBuilderLimit:     NewSetParallelBuilderLimitEndpoint(s),
@@ -289,6 +291,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetTeam = m(e.GetTeam)
 	e.GetTeamConversation = m(e.GetTeamConversation)
 	e.SendTeamMessage = m(e.SendTeamMessage)
+	e.DismissTeamMessage = m(e.DismissTeamMessage)
 	e.StartTeamAgents = m(e.StartTeamAgents)
 	e.StartTeamRole = m(e.StartTeamRole)
 	e.SetParallelBuilderLimit = m(e.SetParallelBuilderLimit)
@@ -644,6 +647,15 @@ func NewSendTeamMessageEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*SendTeamMessagePayload)
 		return s.SendTeamMessage(ctx, p)
+	}
+}
+
+// NewDismissTeamMessageEndpoint returns an endpoint function that calls the
+// method "dismiss_team_message" of service "highbay".
+func NewDismissTeamMessageEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*TeamMessageRef)
+		return nil, s.DismissTeamMessage(ctx, p)
 	}
 }
 

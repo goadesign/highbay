@@ -257,6 +257,18 @@ type SendTeamMessageRequestBody struct {
 	Context *TeamMessageSubjectRequestBody `form:"context,omitempty" json:"context,omitempty" xml:"context,omitempty"`
 }
 
+// DismissTeamMessageRequestBody is the type of the "highbay" service
+// "dismiss_team_message" endpoint HTTP request body.
+type DismissTeamMessageRequestBody struct {
+	// Chorus target (#channel or @handle) carrying the message.
+	Channel string `form:"channel" json:"channel" xml:"channel"`
+	// Monotonic sequence number of the message within channel.
+	Seq int `form:"seq" json:"seq" xml:"seq"`
+	// Unix timestamp in milliseconds recorded by Chorus when the message was
+	// posted.
+	SentAtMs int64 `form:"sent_at_ms" json:"sent_at_ms" xml:"sent_at_ms"`
+}
+
 // StartTeamAgentsRequestBody is the type of the "highbay" service
 // "start_team_agents" endpoint HTTP request body.
 type StartTeamAgentsRequestBody struct {
@@ -1698,6 +1710,9 @@ type SendTeamMessageResponseBody struct {
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
+	// True when the project owner silently dismissed this message from Needs you
+	// without posting a reply.
+	Dismissed *bool `form:"dismissed,omitempty" json:"dismissed,omitempty" xml:"dismissed,omitempty"`
 }
 
 // StartTeamAgentsResponseBody is the type of the "highbay" service
@@ -5773,6 +5788,80 @@ type SendTeamMessageUnprocessableResponseBody struct {
 // SendTeamMessageForbiddenResponseBody is the type of the "highbay" service
 // "send_team_message" endpoint HTTP response body for the "forbidden" error.
 type SendTeamMessageForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DismissTeamMessageConflictResponseBody is the type of the "highbay" service
+// "dismiss_team_message" endpoint HTTP response body for the "conflict" error.
+type DismissTeamMessageConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DismissTeamMessageUnprocessableResponseBody is the type of the "highbay"
+// service "dismiss_team_message" endpoint HTTP response body for the
+// "unprocessable" error.
+type DismissTeamMessageUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DismissTeamMessageTeamUnavailableResponseBody is the type of the "highbay"
+// service "dismiss_team_message" endpoint HTTP response body for the
+// "team_unavailable" error.
+type DismissTeamMessageTeamUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// DismissTeamMessageForbiddenResponseBody is the type of the "highbay" service
+// "dismiss_team_message" endpoint HTTP response body for the "forbidden" error.
+type DismissTeamMessageForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -12359,6 +12448,9 @@ type TeamMessageResponseBody struct {
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
+	// True when the project owner silently dismissed this message from Needs you
+	// without posting a reply.
+	Dismissed *bool `form:"dismissed,omitempty" json:"dismissed,omitempty" xml:"dismissed,omitempty"`
 }
 
 // TeamMessageMentionResponseBody is used to define fields on response body
@@ -12606,9 +12698,20 @@ type WorkspaceAgentRequestResponseBody struct {
 	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
 	// A short description of what the agent is waiting for.
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
-	// Identifier of the exact unanswered Project channel message for a message
-	// request.
-	MessageID *string `form:"message_id,omitempty" json:"message_id,omitempty" xml:"message_id,omitempty"`
+	// Exact Project channel message identity (channel, sequence number, and
+	// millisecond send timestamp) for a message request.
+	Message *TeamMessageRefResponseBody `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// TeamMessageRefResponseBody is used to define fields on response body types.
+type TeamMessageRefResponseBody struct {
+	// Chorus target (#channel or @handle) carrying the message.
+	Channel *string `form:"channel,omitempty" json:"channel,omitempty" xml:"channel,omitempty"`
+	// Monotonic sequence number of the message within channel.
+	Seq *int `form:"seq,omitempty" json:"seq,omitempty" xml:"seq,omitempty"`
+	// Unix timestamp in milliseconds recorded by Chorus when the message was
+	// posted.
+	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
 }
 
 // WorkspaceVerdictResponseBody is used to define fields on response body types.
@@ -22970,6 +23073,17 @@ func NewSendTeamMessageRequestBody(p *highbay.SendTeamMessagePayload) *SendTeamM
 	return body
 }
 
+// NewDismissTeamMessageRequestBody builds the HTTP request body from the
+// payload of the "dismiss_team_message" endpoint of the "highbay" service.
+func NewDismissTeamMessageRequestBody(p *highbay.TeamMessageRef) *DismissTeamMessageRequestBody {
+	body := &DismissTeamMessageRequestBody{
+		Channel:  p.Channel,
+		Seq:      p.Seq,
+		SentAtMs: p.SentAtMs,
+	}
+	return body
+}
+
 // NewStartTeamAgentsRequestBody builds the HTTP request body from the payload
 // of the "start_team_agents" endpoint of the "highbay" service.
 func NewStartTeamAgentsRequestBody(p *highbay.StartTeamAgentsPayload) *StartTeamAgentsRequestBody {
@@ -26897,6 +27011,7 @@ func NewSendTeamMessageTeamMessageCreated(body *SendTeamMessageResponseBody) *hi
 		Text:       *body.Text,
 		ReplyTo:    body.ReplyTo,
 		SentAtMs:   *body.SentAtMs,
+		Dismissed:  *body.Dismissed,
 	}
 	v.Mentions = make([]*highbay.TeamMessageMention, len(body.Mentions))
 	for i, val := range body.Mentions {
@@ -26973,6 +27088,66 @@ func NewSendTeamMessageUnprocessable(body *SendTeamMessageUnprocessableResponseB
 // NewSendTeamMessageForbidden builds a highbay service send_team_message
 // endpoint forbidden error.
 func NewSendTeamMessageForbidden(body *SendTeamMessageForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDismissTeamMessageConflict builds a highbay service dismiss_team_message
+// endpoint conflict error.
+func NewDismissTeamMessageConflict(body *DismissTeamMessageConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDismissTeamMessageUnprocessable builds a highbay service
+// dismiss_team_message endpoint unprocessable error.
+func NewDismissTeamMessageUnprocessable(body *DismissTeamMessageUnprocessableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDismissTeamMessageTeamUnavailable builds a highbay service
+// dismiss_team_message endpoint team_unavailable error.
+func NewDismissTeamMessageTeamUnavailable(body *DismissTeamMessageTeamUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewDismissTeamMessageForbidden builds a highbay service dismiss_team_message
+// endpoint forbidden error.
+func NewDismissTeamMessageForbidden(body *DismissTeamMessageForbiddenResponseBody) *goa.ServiceError {
 	v := &goa.ServiceError{
 		Name:      *body.Name,
 		ID:        *body.ID,
@@ -36060,6 +36235,9 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
 	}
+	if body.Dismissed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed", "body"))
+	}
 	if body.Seq != nil {
 		if *body.Seq < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *body.Seq, 1, true))
@@ -43378,6 +43556,102 @@ func ValidateSendTeamMessageUnprocessableResponseBody(body *SendTeamMessageUnpro
 // ValidateSendTeamMessageForbiddenResponseBody runs the validations defined on
 // SendTeamMessageForbiddenResponseBody
 func ValidateSendTeamMessageForbiddenResponseBody(body *SendTeamMessageForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDismissTeamMessageConflictResponseBody runs the validations defined
+// on DismissTeamMessageConflictResponseBody
+func ValidateDismissTeamMessageConflictResponseBody(body *DismissTeamMessageConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDismissTeamMessageUnprocessableResponseBody runs the validations
+// defined on DismissTeamMessageUnprocessableResponseBody
+func ValidateDismissTeamMessageUnprocessableResponseBody(body *DismissTeamMessageUnprocessableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDismissTeamMessageTeamUnavailableResponseBody runs the validations
+// defined on DismissTeamMessageTeamUnavailableResponseBody
+func ValidateDismissTeamMessageTeamUnavailableResponseBody(body *DismissTeamMessageTeamUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateDismissTeamMessageForbiddenResponseBody runs the validations defined
+// on DismissTeamMessageForbiddenResponseBody
+func ValidateDismissTeamMessageForbiddenResponseBody(body *DismissTeamMessageForbiddenResponseBody) (err error) {
 	if body.Name == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
 	}
@@ -54524,6 +54798,9 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
 	}
+	if body.Dismissed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed", "body"))
+	}
 	if body.Seq != nil {
 		if *body.Seq < 1 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *body.Seq, 1, true))
@@ -54575,6 +54852,9 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", path))
+	}
+	if body.Dismissed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed", path))
 	}
 	if body.Seq != nil {
 		if *body.Seq < 1 {
@@ -55706,6 +55986,11 @@ func ValidateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
 		}
 	}
+	if body.Message != nil {
+		if err2 := validateTeamMessageRefResponseBody(body.Message, "body.message"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return
 }
 
@@ -55732,6 +56017,67 @@ func validateWorkspaceAgentRequestResponseBody(body *WorkspaceAgentRequestRespon
 	if body.Kind != nil {
 		if !(*body.Kind == "auth" || *body.Kind == "permission" || *body.Kind == "question" || *body.Kind == "silent" || *body.Kind == "unknown" || *body.Kind == "error" || *body.Kind == "message") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
+		}
+	}
+	if body.Message != nil {
+		if err2 := validateTeamMessageRefResponseBody(body.Message, path+".message"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateTeamMessageRefResponseBody runs the validations defined on
+// TeamMessageRef
+func ValidateTeamMessageRefResponseBody(body *TeamMessageRefResponseBody) (err error) {
+	if body.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
+	}
+	if body.Seq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seq", "body"))
+	}
+	if body.SentAtMs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
+	}
+	if body.Channel != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", *body.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if body.Seq != nil {
+		if *body.Seq < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *body.Seq, 1, true))
+		}
+	}
+	if body.SentAtMs != nil {
+		if *body.SentAtMs < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", *body.SentAtMs, 0, true))
+		}
+	}
+	return
+}
+
+// validateTeamMessageRefResponseBody checks TeamMessageRef and reports errors
+// using the path supplied by its caller
+func validateTeamMessageRefResponseBody(body *TeamMessageRefResponseBody, path string) (err error) {
+	if body.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", path))
+	}
+	if body.Seq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seq", path))
+	}
+	if body.SentAtMs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", path))
+	}
+	if body.Channel != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".channel", *body.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if body.Seq != nil {
+		if *body.Seq < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".seq", *body.Seq, 1, true))
+		}
+	}
+	if body.SentAtMs != nil {
+		if *body.SentAtMs < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".sent_at_ms", *body.SentAtMs, 0, true))
 		}
 	}
 	return

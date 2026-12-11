@@ -1242,6 +1242,7 @@ export interface TeamConversation {
 }
 
 export interface TeamMessage {
+  dismissed: boolean;
   id: string;
   mentions: TeamMessageMention[];
   model?: string;
@@ -1264,6 +1265,12 @@ export interface TeamMessageMention {
   handle: string;
   role: "you" | "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup" | "service";
   service_key?: string;
+}
+
+export interface TeamMessageRef {
+  channel: string;
+  sent_at_ms: number;
+  seq: number;
 }
 
 export interface TeamRoleProgress {
@@ -1551,7 +1558,7 @@ export interface WorkspaceAdoption {
 export interface WorkspaceAgentRequest {
   handle: string;
   kind: "auth" | "permission" | "question" | "silent" | "unknown" | "error" | "message";
-  message_id?: string;
+  message?: TeamMessageRef;
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
   service_key?: string;
   summary: string;
@@ -1822,6 +1829,8 @@ export type GetTeamConversationRequest = Record<string, never>;
 
 export type SendTeamMessageRequest = SendTeamMessagePayload;
 
+export type DismissTeamMessageRequest = TeamMessageRef;
+
 export type RestartTeamRoleRequest = StartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
 
 export type StartTeamRoleRequest = StartTeamRoleRequestBody & { "service_key"?: string; "role": "guide" | "skeptic" | "builder" | "test_writer" };
@@ -1918,6 +1927,7 @@ export interface Operations {
   defer_proposal: { request: DeferProposalRequest; result: WorkspaceOverview; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
   send_team_message: { request: SendTeamMessageRequest; result: TeamMessage; failure: ServerError };
+  dismiss_team_message: { request: DismissTeamMessageRequest; result: undefined; failure: ServerError };
   restart_team_role: { request: RestartTeamRoleRequest; result: undefined; failure: ServerError };
   start_team_role: { request: StartTeamRoleRequest; result: undefined; failure: ServerError };
   set_parallel_builder_limit: { request: SetParallelBuilderLimitRequest; result: undefined; failure: ServerError };
@@ -2258,6 +2268,10 @@ function encodeSendTeamMessage(request: SendTeamMessageRequest): EncodedRequest 
   return { path: "/team/messages", body: JSON.stringify(request) };
 }
 
+function encodeDismissTeamMessage(request: DismissTeamMessageRequest): EncodedRequest {
+  return { path: "/team/messages/dismiss", body: JSON.stringify(request) };
+}
+
 function encodeRestartTeamRole(request: RestartTeamRoleRequest): EncodedRequest {
   const query = new URLSearchParams();
   if (request.service_key !== undefined) {
@@ -2591,6 +2605,10 @@ function decodeSendTeamMessageFailure(_status: number, value: unknown): value is
   return isServerError(value);
 }
 
+function decodeDismissTeamMessageFailure(_status: number, value: unknown): value is Operations["dismiss_team_message"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeRestartTeamRoleFailure(_status: number, value: unknown): value is Operations["restart_team_role"]["failure"] {
   return isServerError(value);
 }
@@ -2687,6 +2705,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   defer_proposal: { method: "POST", success: 200, encode: encodeDeferProposal, decode: isWorkspaceOverview, decodeFailure: decodeDeferProposalFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
   send_team_message: { method: "POST", success: 201, encode: encodeSendTeamMessage, decode: isTeamMessage, decodeFailure: decodeSendTeamMessageFailure },
+  dismiss_team_message: { method: "POST", success: 204, encode: encodeDismissTeamMessage, decode: isNoContent, decodeFailure: decodeDismissTeamMessageFailure },
   restart_team_role: { method: "POST", success: 204, encode: encodeRestartTeamRole, decode: isNoContent, decodeFailure: decodeRestartTeamRoleFailure },
   start_team_role: { method: "POST", success: 204, encode: encodeStartTeamRole, decode: isNoContent, decodeFailure: decodeStartTeamRoleFailure },
   set_parallel_builder_limit: { method: "PUT", success: 204, encode: encodeSetParallelBuilderLimit, decode: isNoContent, decodeFailure: decodeSetParallelBuilderLimitFailure },
@@ -9117,9 +9136,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "sender_role",
       "text",
       "mentions",
-      "sent_at_ms"
+      "sent_at_ms",
+      "dismissed"
     ],
     "properties": {
+      "dismissed": {
+        "type": "boolean"
+      },
       "id": {
         "type": "string"
       },
@@ -9214,6 +9237,28 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "service_key": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "TeamMessageRef": {
+    "type": "object",
+    "required": [
+      "channel",
+      "seq",
+      "sent_at_ms"
+    ],
+    "properties": {
+      "channel": {
+        "type": "string"
+      },
+      "sent_at_ms": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "seq": {
+        "type": "integer",
+        "minimum": 1
       }
     },
     "additionalProperties": false
@@ -11246,8 +11291,8 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "message"
         ]
       },
-      "message_id": {
-        "type": "string"
+      "message": {
+        "$ref": "#/$defs/TeamMessageRef"
       },
       "role": {
         "type": "string",

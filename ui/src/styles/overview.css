@@ -338,7 +338,23 @@
 
 .inspect-status {
   margin: var(--s4) clamp(16px, 3vw, 40px);
-  max-inline-size: 75ch;
+  max-inline-size: min(75ch, calc(100% - 2 * clamp(16px, 3vw, 40px)));
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.inspect-status ul {
+  margin: var(--s2) 0 0;
+  padding-inline-start: 1.25rem;
+}
+
+.inspect-status li {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.inspect-status .workspace-actions {
+  margin-block-start: var(--s3);
 }
 
 .inspect-record {

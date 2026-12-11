@@ -16,8 +16,7 @@ export interface WorkspaceBarProps {
   subject?: string;
   agreed?: boolean;
   merged?: boolean;
-  reviewCount: number;
-  statusUnknown: boolean;
+  needsYouTray?: React.ReactNode;
   disconnected: boolean;
   address: WorkspaceAddress;
   buildStatus?: string;
@@ -42,7 +41,7 @@ export interface WorkspaceBarProps {
 // positions across live updates: cross-scope build status lives in the left
 // context rail, and the Agents toggle uses a fixed-width status beacon.
 export function WorkspaceBar({
-  project, subject, agreed, merged = false, reviewCount, statusUnknown, disconnected, address,
+  project, subject, agreed, merged = false, needsYouTray, disconnected, address,
   buildStatus, buildStatusAttention, buildStatusPulse = false, buildAddress,
   onPauseBuild, pauseBuildDisabled, pausedBuild,
   showAgents, agentsAttention, agentsWorking = false, agentsOpen, onAgents,
@@ -50,7 +49,7 @@ export function WorkspaceBar({
 }: WorkspaceBarProps) {
   const pendingOption = useRef<(() => void) | undefined>(undefined);
   const crewTone = agentsAttention ? "attention" : !disconnected && agentsWorking ? "working" : "idle";
-  const showBackChevron = address.kind === "needs-you" || (address.kind !== "project-design" && subject !== undefined);
+  const showBackChevron = address.kind !== "project-design" && subject !== undefined;
   return (
     <header className="workspace-bar">
       <nav className="workspace-where" aria-label="Current location">
@@ -60,12 +59,7 @@ export function WorkspaceBar({
           <span className="workspace-mark" aria-hidden="true">H</span>
           <span className="workspace-project-name">{project}</span>
         </WorkspaceLink>
-        {address.kind === "needs-you" ? (
-          <>
-            <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
-            <strong className="workspace-location">Needs you</strong>
-          </>
-        ) : address.kind === "project-design" || subject === undefined ? null : (
+        {address.kind === "project-design" || subject === undefined ? null : (
           <>
             <span className="workspace-separator" data-location="true" aria-hidden="true">/</span>
             <span className="workspace-subject" title={subject}>{subject}</span>
@@ -95,18 +89,7 @@ export function WorkspaceBar({
         </span>
       )}
       <nav className="workspace-nav" aria-label="Workspace">
-        {reviewCount > 0 || statusUnknown ? (
-          <WorkspaceLink address={{ kind: "needs-you" }} onNavigate={onNavigate}
-            current={address.kind === "needs-you"}
-            attention={reviewCount > 0 && address.kind !== "needs-you"}
-            label={disconnected && reviewCount > 0 ? `Needs you, last known count ${reviewCount}`
-              : statusUnknown ? "Needs you, count unavailable" : undefined}>
-            Needs you
-            <span className="workspace-count" data-dimmed={disconnected || statusUnknown}>
-              {statusUnknown && (!disconnected || reviewCount === 0) ? "?" : reviewCount}
-            </span>
-          </WorkspaceLink>
-        ) : null}
+        {needsYouTray}
         {showAgents ? (
           <button
             className="workspace-crew"

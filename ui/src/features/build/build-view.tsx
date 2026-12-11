@@ -5,10 +5,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
-import { hasLiveManagedWork, roleHasLiveWork } from "../../domain/roles";
+import { roleHasLiveWork } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
-  TeamMessage, TeamRoleState,
+  TeamRoleState,
 } from "../../types";
 import {
   BuildDetailPane, BuildStatusMark, type BuildDetailRecovery, type BuildServiceDetailRow, type BuildWorkerAttentionNotice,
@@ -18,9 +18,9 @@ import {
   type BuildRowStatus, type BuildSetupStepRow, type BuildStageListItem, type BuildTesterStatus,
 } from "./build-model";
 import {
-  Alert, Badge, Button, DropdownItem, DropdownMenu, Icon, LiveTeamCard, ModalDialog,
+  Alert, Badge, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
-  renderMessageMarkdown, resolveScopedRoleLiveWork, roleMatchesChangeScope, summarizeWorkingRoles, useCalmNow,
+  renderMessageMarkdown, resolveScopedRoleLiveWork, roleMatchesChangeScope, useCalmNow,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -212,49 +212,6 @@ export function AgreedBuildDesign({ flows, allFlows, walk, document, onNavigate 
       <WorkspaceLink variant="quiet" address={document} onNavigate={onNavigate}>Read design doc <Icon name="arrow" /></WorkspaceLink>
     </div>
   </div>;
-}
-
-// BuildChannelActivity composes LiveTeamCard for non-Build stages (such as Discover/Request)
-// that show a concise channel heartbeat below their main composer.
-export function BuildChannelActivity({
-  messages, roles, omitHeartbeatHandles, offline = false, serviceTitles, singleServiceKey, agentsChannelOpen = false,
-  visibleTerminalHandle, onOpenChannel, onFocusAgent, onToggleTerminal, onReplyMessage,
-}: {
-  messages: readonly TeamMessage[];
-  roles: readonly TeamRoleState[];
-  omitHeartbeatHandles?: ReadonlySet<string>;
-  offline?: boolean;
-  serviceTitles?: ReadonlyMap<string, string>;
-  singleServiceKey?: string;
-  agentsChannelOpen?: boolean;
-  onOpenChannel: () => void;
-  onFocusAgent?: (role: TeamRoleState, messageID?: string) => void;
-  visibleTerminalHandle?: string;
-  onToggleTerminal: (role: TeamRoleState, trigger: HTMLButtonElement) => void;
-  onReplyMessage?: (message: TeamMessage) => void;
-}) {
-  const heartbeatRoles = omitHeartbeatHandles === undefined || omitHeartbeatHandles.size === 0
-    ? roles
-    : roles.filter((role) => !omitHeartbeatHandles.has(role.handle));
-  const working = summarizeWorkingRoles(heartbeatRoles, serviceTitles, singleServiceKey);
-  return (
-    <LiveTeamCard
-      label="Project channel activity"
-      messages={agentsChannelOpen ? [] : messages}
-      roles={roles}
-      serviceTitles={serviceTitles}
-      singleServiceKey={singleServiceKey}
-      heartbeatActive={working !== undefined}
-      heartbeat={working === undefined ? undefined : <span>{working}</span>}
-      heartbeatPulse={!offline && hasLiveManagedWork(heartbeatRoles)}
-      actionLabel="Open Project channel"
-      onOpenChannel={onOpenChannel}
-      onFocusAgent={onFocusAgent}
-      visibleTerminalHandle={visibleTerminalHandle}
-      onToggleTerminal={onToggleTerminal}
-      onReplyMessage={onReplyMessage}
-    />
-  );
 }
 
 interface ProjectBuildBandProps {

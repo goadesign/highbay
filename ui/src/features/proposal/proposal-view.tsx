@@ -25,7 +25,6 @@ interface ProposalViewProps {
   decisionKey: string | undefined;
   questionsToAnswer: ReadonlySet<string>;
   original: React.ReactNode;
-  activity?: React.ReactNode;
   updateNotice?: React.ReactNode;
   boundary?: React.ReactNode;
   privateSources?: React.ReactNode;
@@ -56,7 +55,7 @@ interface ProposalViewProps {
 // ProposalView presents the owner's evaluated facts and gate on one unified
 // tabbed Design studio without morphing between separate page layouts.
 export function ProposalView({
-  changeID, revision, snapshot, decisionKey, questionsToAnswer, original, activity, updateNotice, boundary, privateSources,
+  changeID, revision, snapshot, decisionKey, questionsToAnswer, original, updateNotice, boundary, privateSources,
   disabled, error, draft, activeNote, sendingNote, onDraft, onOpenCurrent, onOpenAgreed,
   agreement, walkFlows, onWalk, designAddress, onNavigate,
   onDecision, onAnswerBatch, onDefer, replacingBuild, onDecline,
@@ -450,7 +449,6 @@ export function ProposalView({
           onToggleCorrection={toggleCorrection}
           renderCorrectionBox={renderCorrectionBox}
           metadata={metadataItems}
-          activity={activity}
           boundary={boundary}
           original={submittedRequest}
         />
@@ -572,7 +570,6 @@ export function ProposalView({
               )}
             </section>
           ) : null}
-          {activity}
           {boundary === undefined ? null : (
             <section className="proposal-section">
               <h2>System boundary</h2>
@@ -664,7 +661,7 @@ export function ProposalReadFallback({
 function ProposalPreview({
   snapshot, flows, questionsToAnswer, disabled, onWalk, designAddress, onNavigate,
   isSubjectOpen, onToggleCorrection, renderCorrectionBox,
-  metadata, activity, boundary, original,
+  metadata, boundary, original,
 }: {
   snapshot: StudioSnapshot;
   flows: StudioFlow[];
@@ -677,7 +674,6 @@ function ProposalPreview({
   onToggleCorrection: (subject: string) => void;
   renderCorrectionBox: (subject: string) => React.ReactNode | undefined;
   metadata: readonly React.ReactNode[];
-  activity?: React.ReactNode;
   boundary?: React.ReactNode;
   original: React.ReactNode;
 }) {
@@ -795,7 +791,6 @@ function ProposalPreview({
             </div>
           </div>}
         </section>
-        {activity}
         {metadata.length === 0 ? null : (
           <nav className="walk-foot" aria-label="Design details">{metadata}</nav>
         )}

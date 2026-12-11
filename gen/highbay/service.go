@@ -402,6 +402,13 @@ type Service interface {
 	// message that cannot be posted records nothing. Such messages are handled one
 	// at a time.
 	SendTeamMessage(context.Context, *SendTeamMessagePayload) (res *TeamMessage, err error)
+	// Silently dismiss one Project channel message from Needs you without posting
+	// to Chorus or waking any agent. Highbay verifies the message against the
+	// observed Chorus channel by channel, sequence number, and Chorus's
+	// millisecond send timestamp (sent_at_ms), rejecting channel recreations
+	// posted in any later millisecond with conflict. Only the user's browser
+	// session may call it.
+	DismissTeamMessage(context.Context, *TeamMessageRef) (err error)
 	// Start missing project agents in herdr-core using explicit choices, otherwise
 	// saved choices and installed cross-family defaults. Never replaces a running
 	// guide. Only the user's browser session may call it.
@@ -806,7 +813,7 @@ const ServiceName = "highbay"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [111]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
+var MethodNames = [112]string{"golden_path", "model_diagram_writing", "propose_change", "revise_change", "confirm_intent", "get_change", "decline_revision", "preview_architecture", "draft_override", "start_live_target", "stop_live_target", "get_live_target", "verify_change", "get_verification", "list_verifications", "approve_merge", "diff", "configure_model", "get_model_connection", "hand_over_model_settings", "init_project", "generate_code", "check_project", "update_dependencies", "read_check_output", "list_traces", "refresh_story", "get_story_refresh", "update_draft", "get_team", "get_team_conversation", "send_team_message", "dismiss_team_message", "start_team_agents", "start_team_role", "set_parallel_builder_limit", "set_team_agent_choice", "restart_team_role", "create_terminal_ticket", "attach_role_terminal", "list_team_agent_options", "dismiss_team_notice", "report_progress", "open_views", "merge_change", "approve_and_merge", "run_baseline_check", "get_workspace", "list_changes", "wait_for_changes", "submit_brief", "start_repository_brief", "start_saved_repository_brief", "recover_brief_submission", "read_submitted_brief", "send_brief_to_architect", "begin_change", "get_brief", "record_brief_outcomes", "begin_migration_change", "skip_legacy_cleanup", "start_legacy_cleanup", "approve_legacy_cleanup", "discard_legacy_cleanup", "get_legacy_cleanup_diff", "get_legacy_cleanup_assignment", "check_legacy_cleanup", "start_test_repair", "approve_test_repair", "discard_test_repair", "get_test_repair_diff", "get_test_repair_assignment", "check_test_repair", "drop_build", "get_build", "get_test_findings", "list_builder_assignments", "wait_for_builder_assignment", "get_builder_assignment", "list_test_writer_assignments", "wait_for_test_writer_assignment", "get_test_writer_assignment", "report_tests_finished", "defer_proposal", "add_to_build", "pause_build", "resume_build", "finish_build_setup", "start_build_workers", "set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "verify_build_target", "list_target_verifications", "run_checks_again", "review_verification", "get_studio_snapshot", "get_studio_source_index", "answer_decisions", "export_agreed_design_view", "submit_design_review", "record_dissent_response", "save_diagram_layout", "write_baseline_layout", "submit_design_update", "open_design_document", "cancel_design_update", "resolve_design_update", "undo_design_update", "restore_design_revision", "take_design_update", "report_design_update_attention"}
 
 // AttachRoleTerminalServerStream allows streaming instances of
 // *TerminalServerFrame to the client.
@@ -5194,6 +5201,9 @@ type TeamMessage struct {
 	ReplyTo *int
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs int64
+	// True when the project owner silently dismissed this message from Needs you
+	// without posting a reply.
+	Dismissed bool
 }
 
 // User-attached file or screenshot uploaded with a browser conversation
@@ -5219,6 +5229,18 @@ type TeamMessageMention struct {
 	Role string
 	// Assigned service key when the mentioned handle is a service-scoped Builder.
 	ServiceKey *string
+}
+
+// TeamMessageRef is the payload type of the highbay service
+// dismiss_team_message method.
+type TeamMessageRef struct {
+	// Chorus target (#channel or @handle) carrying the message.
+	Channel string
+	// Monotonic sequence number of the message within channel.
+	Seq int
+	// Unix timestamp in milliseconds recorded by Chorus when the message was
+	// posted.
+	SentAtMs int64
 }
 
 // TeamRoleProgress is the result type of the highbay service report_progress
@@ -6139,9 +6161,9 @@ type WorkspaceAgentRequest struct {
 	Kind string
 	// A short description of what the agent is waiting for.
 	Summary string
-	// Identifier of the exact unanswered Project channel message for a message
-	// request.
-	MessageID *string
+	// Exact Project channel message identity (channel, sequence number, and
+	// millisecond send timestamp) for a message request.
+	Message *TeamMessageRef
 }
 
 // One request for the project owner's attention.
@@ -18284,6 +18306,47 @@ func validatejsonTeamMessageMentionTransport(value *jsonTeamMessageMentionTransp
 	return err
 }
 
+// jsonTeamMessageRefTransport stores JSON fields until they have been validated.
+type jsonTeamMessageRefTransport struct {
+	// Chorus target (#channel or @handle) carrying the message.
+	Channel *string `json:"channel"`
+	// Monotonic sequence number of the message within channel.
+	Seq *teamMessageRefIntTransport `json:"seq"`
+	// Unix timestamp in milliseconds recorded by Chorus when the message was
+	// posted.
+	SentAtMs *teamMessageRefInt64Transport `json:"sent_at_ms"`
+}
+
+// validatejsonTeamMessageRefTransport checks decoded JSON before it becomes a service value.
+func validatejsonTeamMessageRefTransport(value *jsonTeamMessageRefTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Channel == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
+	}
+	if value.Seq == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seq", "body"))
+	}
+	if value.SentAtMs == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
+	}
+	if value.Channel != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", *value.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	}
+	if value.Seq != nil {
+		if int(*value.Seq) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", int(*value.Seq), 1, true))
+		}
+	}
+	if value.SentAtMs != nil {
+		if int64(*value.SentAtMs) < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", int64(*value.SentAtMs), 0, true))
+		}
+	}
+	return err
+}
+
 // jsonTeamMessageTransport stores JSON fields until they have been validated.
 type jsonTeamMessageTransport struct {
 	// Unique message key combining target and sequence (for example
@@ -18309,6 +18372,9 @@ type jsonTeamMessageTransport struct {
 	ReplyTo *teamConversationIntTransport `json:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
 	SentAtMs *teamConversationInt64Transport `json:"sent_at_ms"`
+	// True when the project owner silently dismissed this message from Needs you
+	// without posting a reply.
+	Dismissed *bool `json:"dismissed"`
 }
 
 // validatejsonTeamMessageTransport checks decoded JSON before it becomes a service value.
@@ -18339,6 +18405,9 @@ func validatejsonTeamMessageTransport(value *jsonTeamMessageTransport) (err erro
 	}
 	if value.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
+	}
+	if value.Dismissed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed", "body"))
 	}
 	if value.Seq != nil {
 		if int(*value.Seq) < 1 {
@@ -21119,9 +21188,9 @@ type jsonWorkspaceAgentRequestTransport struct {
 	Kind *string `json:"kind"`
 	// A short description of what the agent is waiting for.
 	Summary *string `json:"summary"`
-	// Identifier of the exact unanswered Project channel message for a message
-	// request.
-	MessageID *string `json:"message_id,omitempty"`
+	// Exact Project channel message identity (channel, sequence number, and
+	// millisecond send timestamp) for a message request.
+	Message *jsonTeamMessageRefTransport `json:"message,omitempty"`
 }
 
 // validatejsonWorkspaceAgentRequestTransport checks decoded JSON before it becomes a service value.
@@ -21149,6 +21218,11 @@ func validatejsonWorkspaceAgentRequestTransport(value *jsonWorkspaceAgentRequest
 	if value.Kind != nil {
 		if !(*value.Kind == "auth" || *value.Kind == "permission" || *value.Kind == "question" || *value.Kind == "silent" || *value.Kind == "unknown" || *value.Kind == "error" || *value.Kind == "message") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
+		}
+	}
+	if value.Message != nil {
+		if err2 := validatejsonTeamMessageRefTransport(value.Message); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return err
@@ -21952,6 +22026,46 @@ func (value *teamConversationIntTransport) UnmarshalJSON(data []byte) error {
 
 // ValidateteamConversationIntTransport checks decoded JSON before it becomes a service value.
 func ValidateteamConversationIntTransport(value teamConversationIntTransport) (err error) {
+
+	return err
+}
+
+// teamMessageRefInt64Transport stores JSON fields until they have been validated.
+type teamMessageRefInt64Transport int64
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *teamMessageRefInt64Transport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int64](data)
+	if err != nil {
+		return fmt.Errorf("decode teamMessageRefInt64Transport integer: %w", err)
+	}
+	*value = teamMessageRefInt64Transport(number)
+	return nil
+}
+
+// ValidateteamMessageRefInt64Transport checks decoded JSON before it becomes a service value.
+func ValidateteamMessageRefInt64Transport(value teamMessageRefInt64Transport) (err error) {
+
+	return err
+}
+
+// teamMessageRefIntTransport stores JSON fields until they have been validated.
+type teamMessageRefIntTransport int
+
+// UnmarshalJSON reads an exact whole JSON number and stores it within this type's
+// declared range. Decimal and exponent spellings do not change its value.
+func (value *teamMessageRefIntTransport) UnmarshalJSON(data []byte) error {
+	number, err := rawjson.DecodeInteger[int](data)
+	if err != nil {
+		return fmt.Errorf("decode teamMessageRefIntTransport integer: %w", err)
+	}
+	*value = teamMessageRefIntTransport(number)
+	return nil
+}
+
+// ValidateteamMessageRefIntTransport checks decoded JSON before it becomes a service value.
+func ValidateteamMessageRefIntTransport(value teamMessageRefIntTransport) (err error) {
 
 	return err
 }
@@ -27049,6 +27163,18 @@ func validateTeamMessageMentionOriginal(value *TeamMessageMention) (err error) {
 	return err
 }
 
+// validateTeamMessageRefOriginal checks the original typed value before JSON conversion.
+func validateTeamMessageRefOriginal(value *TeamMessageRef) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("value.channel", value.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+	if value.Seq < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.seq", value.Seq, 1, true))
+	}
+	if value.SentAtMs < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("value.sent_at_ms", value.SentAtMs, 0, true))
+	}
+	return err
+}
+
 // validateTeamRoleProgressOriginal checks the original typed value before JSON conversion.
 func validateTeamRoleProgressOriginal(value *TeamRoleProgress) (err error) {
 	if value.ChangeID != nil {
@@ -27769,6 +27895,11 @@ func validateWorkspaceAgentRequestOriginal(value *WorkspaceAgentRequest) (err er
 	}
 	if !(value.Kind == "auth" || value.Kind == "permission" || value.Kind == "question" || value.Kind == "silent" || value.Kind == "unknown" || value.Kind == "error" || value.Kind == "message") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.kind", value.Kind, []any{"auth", "permission", "question", "silent", "unknown", "error", "message"}))
+	}
+	if value.Message != nil {
+		if err2 := validateTeamMessageRefOriginal(value.Message); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	return err
 }
@@ -62168,6 +62299,7 @@ func EncodeTeamMessage(in *TeamMessage) ([]byte, error) {
 			SenderRole: &in.SenderRole,
 			Model:      in.Model,
 			Text:       &in.Text,
+			Dismissed:  &in.Dismissed,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -62220,6 +62352,7 @@ func ValidateTeamMessageValue(in *TeamMessage) error {
 			SenderRole: &in.SenderRole,
 			Model:      in.Model,
 			Text:       &in.Text,
+			Dismissed:  &in.Dismissed,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -62278,6 +62411,7 @@ func DecodeTeamMessage(data []byte) (out *TeamMessage, err error) {
 			Model:      body.Model,
 			Text:       *body.Text,
 			SentAtMs:   int64(*body.SentAtMs),
+			Dismissed:  *body.Dismissed,
 		}
 		if body.ReplyTo != nil {
 			replyTo := int(*body.ReplyTo)
@@ -62468,6 +62602,99 @@ func DecodeTeamMessageMention(data []byte) (out *TeamMessageMention, err error) 
 			Handle:     *body.Handle,
 			Role:       *body.Role,
 			ServiceKey: body.ServiceKey,
+		}
+	}
+	return out, nil
+}
+
+// EncodeTeamMessageRef turns a service value into JSON using the field names in the Goa design.
+func EncodeTeamMessageRef(in *TeamMessageRef) ([]byte, error) {
+	if err := checkTeamMessageRefValue(in); err != nil {
+		return nil, fmt.Errorf("encode TeamMessageRef JSON: %w", err)
+	}
+	if err := validateTeamMessageRefOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate TeamMessageRef value: %w", err)
+	}
+	var body *jsonTeamMessageRefTransport
+	{
+		body = &jsonTeamMessageRefTransport{
+			Channel: &in.Channel,
+		}
+		seq := teamMessageRefIntTransport(in.Seq)
+		body.Seq = &seq
+		sentAtMs := teamMessageRefInt64Transport(in.SentAtMs)
+		body.SentAtMs = &sentAtMs
+	}
+	if err := validatejsonTeamMessageRefTransport(body); err != nil {
+		return nil, fmt.Errorf("validate TeamMessageRef JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode TeamMessageRef JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateTeamMessageRefValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateTeamMessageRefValue(in *TeamMessageRef) error {
+	if err := checkTeamMessageRefValue(in); err != nil {
+		return fmt.Errorf("validate TeamMessageRef value: %w", err)
+	}
+	if err := validateTeamMessageRefOriginal(in); err != nil {
+		return fmt.Errorf("validate TeamMessageRef value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "TeamMessageRef")
+	}
+
+	var body *jsonTeamMessageRefTransport
+	{
+		body = &jsonTeamMessageRefTransport{
+			Channel: &in.Channel,
+		}
+		seq := teamMessageRefIntTransport(in.Seq)
+		body.Seq = &seq
+		sentAtMs := teamMessageRefInt64Transport(in.SentAtMs)
+		body.SentAtMs = &sentAtMs
+	}
+	if err := validatejsonTeamMessageRefTransport(body); err != nil {
+		return fmt.Errorf("validate TeamMessageRef value: %w", err)
+	}
+	return nil
+}
+
+// DecodeTeamMessageRef checks JSON field names from the Goa design and returns a service value.
+func DecodeTeamMessageRef(data []byte) (out *TeamMessageRef, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode TeamMessageRef JSON: %w", err)
+	}
+	if err := validateTeamMessageRefJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode TeamMessageRef JSON: %w", err)
+	}
+	var body *jsonTeamMessageRefTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode TeamMessageRef JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode TeamMessageRef JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode TeamMessageRef JSON after first value: %w", err)
+	}
+	if err := validatejsonTeamMessageRefTransport(body); err != nil {
+		return out, fmt.Errorf("validate TeamMessageRef JSON: %w", err)
+	}
+	{
+		out = &TeamMessageRef{
+			Channel:  *body.Channel,
+			Seq:      int(*body.Seq),
+			SentAtMs: int64(*body.SentAtMs),
 		}
 	}
 	return out, nil
@@ -69494,7 +69721,9 @@ func EncodeWorkspaceAgentRequest(in *WorkspaceAgentRequest) ([]byte, error) {
 			ServiceKey: in.ServiceKey,
 			Kind:       &in.Kind,
 			Summary:    &in.Summary,
-			MessageID:  in.MessageID,
+		}
+		if in.Message != nil {
+			body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
 		}
 	}
 	if err := validatejsonWorkspaceAgentRequestTransport(body); err != nil {
@@ -69530,7 +69759,9 @@ func ValidateWorkspaceAgentRequestValue(in *WorkspaceAgentRequest) error {
 			ServiceKey: in.ServiceKey,
 			Kind:       &in.Kind,
 			Summary:    &in.Summary,
-			MessageID:  in.MessageID,
+		}
+		if in.Message != nil {
+			body.Message = encodeTeamMessageRefToTeamMessageRefTransport(in.Message)
 		}
 	}
 	if err := validatejsonWorkspaceAgentRequestTransport(body); err != nil {
@@ -69570,7 +69801,9 @@ func DecodeWorkspaceAgentRequest(data []byte) (out *WorkspaceAgentRequest, err e
 			ServiceKey: body.ServiceKey,
 			Kind:       *body.Kind,
 			Summary:    *body.Summary,
-			MessageID:  body.MessageID,
+		}
+		if body.Message != nil {
+			out.Message = decodeTeamMessageRefTransportToTeamMessageRef(body.Message)
 		}
 	}
 	return out, nil
@@ -74112,6 +74345,16 @@ func decodeTeamMessageMentionTransportToTeamMessageMention(v *jsonTeamMessageMen
 	return res
 }
 
+func decodeTeamMessageRefTransportToTeamMessageRef(v *jsonTeamMessageRefTransport) *TeamMessageRef {
+	res := &TeamMessageRef{
+		Channel:  *v.Channel,
+		Seq:      int(*v.Seq),
+		SentAtMs: int64(*v.SentAtMs),
+	}
+
+	return res
+}
+
 func decodeTeamMessageTransportToTeamMessage(v *jsonTeamMessageTransport) *TeamMessage {
 	res := &TeamMessage{
 		ID:         *v.ID,
@@ -74122,6 +74365,7 @@ func decodeTeamMessageTransportToTeamMessage(v *jsonTeamMessageTransport) *TeamM
 		Model:      v.Model,
 		Text:       *v.Text,
 		SentAtMs:   int64(*v.SentAtMs),
+		Dismissed:  *v.Dismissed,
 	}
 	if v.ReplyTo != nil {
 		replyTo := int(*v.ReplyTo)
@@ -74924,7 +75168,9 @@ func decodeWorkspaceAgentRequestTransportToWorkspaceAgentRequest(v *jsonWorkspac
 		ServiceKey: v.ServiceKey,
 		Kind:       *v.Kind,
 		Summary:    *v.Summary,
-		MessageID:  v.MessageID,
+	}
+	if v.Message != nil {
+		res.Message = decodeTeamMessageRefTransportToTeamMessageRef(v.Message)
 	}
 
 	return res
@@ -79909,6 +80155,18 @@ func encodeTeamMessageMentionToTeamMessageMentionTransport(v *TeamMessageMention
 	return res
 }
 
+func encodeTeamMessageRefToTeamMessageRefTransport(v *TeamMessageRef) *jsonTeamMessageRefTransport {
+	res := &jsonTeamMessageRefTransport{
+		Channel: &v.Channel,
+	}
+	seq := teamMessageRefIntTransport(v.Seq)
+	res.Seq = &seq
+	sentAtMs := teamMessageRefInt64Transport(v.SentAtMs)
+	res.SentAtMs = &sentAtMs
+
+	return res
+}
+
 func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
 		ID:         &v.ID,
@@ -79917,6 +80175,7 @@ func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTra
 		SenderRole: &v.SenderRole,
 		Model:      v.Model,
 		Text:       &v.Text,
+		Dismissed:  &v.Dismissed,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -79946,6 +80205,7 @@ func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTr
 		SenderRole: &v.SenderRole,
 		Model:      v.Model,
 		Text:       &v.Text,
+		Dismissed:  &v.Dismissed,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -80910,7 +81170,9 @@ func encodeWorkspaceAgentRequestToWorkspaceAgentRequestTransport(v *WorkspaceAge
 		ServiceKey: v.ServiceKey,
 		Kind:       &v.Kind,
 		Summary:    &v.Summary,
-		MessageID:  v.MessageID,
+	}
+	if v.Message != nil {
+		res.Message = encodeTeamMessageRefToTeamMessageRefTransport(v.Message)
 	}
 
 	return res
@@ -103766,6 +104028,13 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "dismissed":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when the project owner silently dismissed this message from Needs you without posting a reply.",
+			); err != nil {
+				return err
+			}
 		case "id":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -103838,6 +104107,7 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"dismissed",
 				"id",
 				"mentions",
 				"model",
@@ -103927,6 +104197,58 @@ func validateTeamConversationJSONValue5(path string, value any, description stri
 				"handle",
 				"role",
 				"service_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateTeamMessageRefJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateTeamMessageRefJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "channel":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Chorus target (#channel or @handle) carrying the message.",
+			); err != nil {
+				return err
+			}
+		case "sent_at_ms":
+			if err := validateArchitectBriefJSONValue7(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Unix timestamp in milliseconds recorded by Chorus when the message was posted.",
+			); err != nil {
+				return err
+			}
+		case "seq":
+			if err := validateAgentPolicyJSONValue3(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Monotonic sequence number of the message within channel.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"channel",
+				"sent_at_ms",
+				"seq",
 			})
 		}
 	}
@@ -106484,10 +106806,10 @@ func validateWorkspaceAgentRequestJSONValue(path string, value any, description 
 			); err != nil {
 				return err
 			}
-		case "message_id":
-			if err := validateAcceptanceExampleJSONValue2(
+		case "message":
+			if err := validateTeamMessageRefJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Identifier of the exact unanswered Project channel message for a message request.",
+				typed[key], "Exact Project channel message identity (channel, sequence number, and millisecond send timestamp) for a message request.",
 			); err != nil {
 				return err
 			}
@@ -106516,7 +106838,7 @@ func validateWorkspaceAgentRequestJSONValue(path string, value any, description 
 			return unknownJSONFieldError(path, key, []string{
 				"handle",
 				"kind",
-				"message_id",
+				"message",
 				"role",
 				"service_key",
 				"summary",
@@ -119713,6 +120035,36 @@ func checkTeamMessageMentionValue(in *TeamMessageMention) error {
 	return nil
 }
 
+// checkTeamMessageRefValue checks text and cycles before conversion.
+func checkTeamMessageRefValue(in *TeamMessageRef) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkTeamMessageRefTeamMessageRefValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkTeamMessageRefTeamMessageRefValue checks one generated value on the active path.
+func checkTeamMessageRefTeamMessageRefValue(in *TeamMessageRef, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Channel)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "channel", false))
+		}
+	}
+	return nil
+}
+
 // checkTeamRoleProgressValue checks text and cycles before conversion.
 func checkTeamRoleProgressValue(in *TeamRoleProgress) error {
 	if in == nil {
@@ -121490,10 +121842,8 @@ func checkWorkspaceAgentRequestWorkspaceAgentRequestValue(in *WorkspaceAgentRequ
 		if !utf8.ValidString(string(in.Summary)) {
 			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
 		}
-		if in.MessageID != nil {
-			if !utf8.ValidString(string(*in.MessageID)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "message_id", false))
-			}
+		if err := checkTeamMessageRefTeamMessageRefValue(in.Message, generatedJSONChildPath(field, "message", false), active); err != nil {
+			return err
 		}
 	}
 	return nil

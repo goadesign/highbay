@@ -68,6 +68,10 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
     ? { kind: "project-design", design: { kind: "overview" } }
     : { kind: "change", id: subject.changeID, proposal: saved ? { revision: subject.revision, saved } : { revision: subject.revision } };
   const overviewViewKey = snapshot.services_views[0]?.view_key ?? snapshot.proposal_view_key;
+  const evalFailed = snapshot.refresh_state === "failed" && !snapshot.stale;
+  const evaluatedTab = position.kind === "overview" || position.kind === "architecture" || position.kind === "contracts";
+  const hasSourceFiles = Object.keys(snapshot.design_docs.source_files).length > 0;
+  const hasDesignDocs = snapshot.design_docs.files.length > 0;
   return (
     <WorkspaceStage layout="inspect" view="inspect" section={position.kind}>
       {subject === undefined ? (
@@ -117,50 +121,76 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
       {notice}
       {snapshot.stale ? <p className="inspect-status" role="status">The latest draft could not be evaluated. Showing the last evaluated design.</p> : null}
       {snapshot.refresh_state === "running" && !snapshot.stale ? <p className="inspect-status" role="status">Evaluating the design…</p> : null}
-      {snapshot.refresh_state === "failed" && !snapshot.stale ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
-      {snapshot.diagnostics.length === 0 || position.kind !== "overview" ? null : (
-        <div className="inspect-status surface-card">
+      {evalFailed && evaluatedTab ? (
+        <section className="inspect-status surface-card" role="status" aria-label="Design checks">
           <h2>Design checks</h2>
-          <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
-        </div>
+          <p>This design could not be evaluated.</p>
+          {snapshot.diagnostics.length === 0 ? null : (
+            <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
+          )}
+          {hasSourceFiles || hasDesignDocs ? (
+            <div className="workspace-actions">
+              {hasSourceFiles ? (
+                <WorkspaceLink variant="accent" address={address({ kind: "source" })} onNavigate={onNavigate}>
+                  Browse Goa source
+                </WorkspaceLink>
+              ) : null}
+              {hasDesignDocs ? (
+                <WorkspaceLink variant="accent" address={address({ kind: "document" })} onNavigate={onNavigate}>
+                  Read Design doc
+                </WorkspaceLink>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+      ) : (
+        <>
+          {evalFailed ? <p className="inspect-status" role="status">This design could not be evaluated.</p> : null}
+          {!evalFailed && snapshot.diagnostics.length > 0 && position.kind === "overview" ? (
+            <div className="inspect-status surface-card">
+              <h2>Design checks</h2>
+              <ul>{snapshot.diagnostics.map((item, index) => <li key={index}>{item.message}</li>)}</ul>
+            </div>
+          ) : null}
+          {position.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={position} onNavigate={onNavigate}
+            onAsk={onQuestion} /> : null}
+          {position.kind === "source" ? <SourceView snapshot={snapshot} position={position} address={address}
+            request={request} onRefresh={onRefresh} onNavigate={onNavigate} /> : null}
+          {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position}
+            flowAddress={subject === undefined || saved ? undefined :
+              (walk) => ({ kind: "change", id: subject.changeID, proposal: { revision: subject.revision, walk } })}
+            onNavigate={onNavigate} onAsk={onQuestion === undefined ? undefined :
+              (file, passage) => onQuestion({ kind: "document", file }, passage)} editing={documentEditing} /> : null}
+          {position.kind === "changes" ? (
+            <DesignChanges
+              changes={snapshot.changes}
+              base={snapshot.compared_with === "confirmed_revision"
+                ? "the agreed design"
+                : snapshot.base_commit === undefined ? "" : `the checked-out commit (${snapshot.base_commit.slice(0, 7)})`}
+              address={address}
+              onNavigate={onNavigate}
+            />
+          ) : null}
+          {position.kind === "overview" ? (
+            <FlowsView
+              snapshot={snapshot}
+              selectedFlowKey={position.flowKey}
+              subject={subject}
+              openDecisionKeys={openDecisionKeys}
+              saved={saved}
+              overviewViewKey={overviewViewKey}
+              address={address}
+              onNavigate={onNavigate}
+            />
+          ) : null}
+          {position.kind === "architecture" ? (
+            <div className="inspect-record">
+              <InspectArchitecture snapshot={snapshot} position={position} address={address}
+                layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed} />
+            </div>
+          ) : null}
+        </>
       )}
-      {position.kind === "contracts" ? <ContractsView snapshot={snapshot} address={address} position={position} onNavigate={onNavigate}
-        onAsk={onQuestion} /> : null}
-      {position.kind === "source" ? <SourceView snapshot={snapshot} position={position} address={address}
-        request={request} onRefresh={onRefresh} onNavigate={onNavigate} /> : null}
-      {position.kind === "document" ? <DesignDocument snapshot={snapshot} address={address} position={position}
-        flowAddress={subject === undefined || saved ? undefined :
-          (walk) => ({ kind: "change", id: subject.changeID, proposal: { revision: subject.revision, walk } })}
-        onNavigate={onNavigate} onAsk={onQuestion === undefined ? undefined :
-          (file, passage) => onQuestion({ kind: "document", file }, passage)} editing={documentEditing} /> : null}
-      {position.kind === "changes" ? (
-        <DesignChanges
-          changes={snapshot.changes}
-          base={snapshot.compared_with === "confirmed_revision"
-            ? "the agreed design"
-            : snapshot.base_commit === undefined ? "" : `the checked-out commit (${snapshot.base_commit.slice(0, 7)})`}
-          address={address}
-          onNavigate={onNavigate}
-        />
-      ) : null}
-      {position.kind === "overview" ? (
-        <FlowsView
-          snapshot={snapshot}
-          selectedFlowKey={position.flowKey}
-          subject={subject}
-          openDecisionKeys={openDecisionKeys}
-          saved={saved}
-          overviewViewKey={overviewViewKey}
-          address={address}
-          onNavigate={onNavigate}
-        />
-      ) : null}
-      {position.kind === "architecture" ? (
-        <div className="inspect-record">
-          <InspectArchitecture snapshot={snapshot} position={position} address={address}
-            layout={layout} onNavigate={onNavigate} exportAgreed={exportAgreed} />
-        </div>
-      ) : null}
     </WorkspaceStage>
   );
 }

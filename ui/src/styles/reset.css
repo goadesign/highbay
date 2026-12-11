@@ -53,10 +53,21 @@ summary {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  html {
     scroll-behavior: auto !important;
+  }
+  *, *::before, *::after {
+    animation-duration: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0ms !important;
+  }
+  [data-pulse="true"],
+  [data-animated="true"] {
+    animation: none !important;
+  }
+  [data-pulse="true"]::after,
+  [data-animated="true"]::after {
+    animation: none !important;
+    display: none !important;
   }
 }

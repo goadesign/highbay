@@ -1091,6 +1091,7 @@ all act for that owner.
 | [`get_team`](#get_team) | ✓ | | | | | | HTTP |
 | [`get_team_conversation`](#get_team_conversation) | ✓ | | | | | | HTTP |
 | [`send_team_message`](#send_team_message) | ✓ | | | | | | HTTP |
+| [`dismiss_team_message`](#dismiss_team_message) | ✓ | | | | | | HTTP |
 | [`restart_team_role`](#role-controls) | ✓ | | | | | | HTTP |
 | [`create_terminal_ticket`](#terminal-stream) | ✓ | | | | | | HTTP |
 | [`attach_role_terminal`](#terminal-stream) | ✓ | | | | | | WebSocket |
@@ -1571,7 +1572,9 @@ while owing work — an active assignment (`unread` or `nothing_owed`) for a
 Builder, Tester, or Skeptic, pending design work for the Architect, or an
 active repair/cleanup), `error` (a failed session that still owes active work),
 and `message` (an unanswered Project channel post beginning with `@You`,
-cleared when the owner replies or chooses **Got it**). Automatically restarting
+identifying the exact Chorus post via `message` (`TeamMessageRef`: `channel`,
+`seq`, `sent_at_ms`), cleared when the owner replies or silently dismisses it
+with **Dismiss** via [`dismiss_team_message`](#dismiss_team_message)). Automatically restarting
 workers and paused build workers stay quiet across `get_workspace`,
 `BuildTargetProgress`, and `ProjectStatus`. When Chorus no longer supplies the
 full history, `channel_history_incomplete` indicates that older requests may be
@@ -2331,7 +2334,7 @@ generate the module again.` for a gRPC design without the pinned protobuf
 tools; `In the folder that holds that go.mod, run: go get
 github.com/goadesign/highbay/story@<version>, then try again.` when a design
 imports the Story language that its `go.mod` does not require; and `target
-module dependencies are older than System Studio requires (…); run:
+module dependencies are older than Highbay requires (…); run:
 go get …` when the module's Goa, Goa-AI, Model or Story versions are too old.
 
 ### Project files and checks
@@ -3703,9 +3706,12 @@ read.
 `GET /team/conversation` reads the project's Chorus team, channel,
 connection status, chronological channel and user direct messages, and
 its optional pin. Every message includes its sender, sender role, target,
-sequence within the target, text, and timestamp in Unix milliseconds.
+sequence within the target, text, timestamp in Unix milliseconds, and
+required boolean `dismissed` (`true` when the project owner silently
+dismissed that message's attention request via
+[`dismiss_team_message`](#dismiss_team_message), `false` otherwise).
 A reply includes `reply_to`, the original message's sequence in the same
-target. New messages advance `wait_for_changes`.
+target. New messages and silent dismissals advance `wait_for_changes`.
 
 ### `send_team_message`
 
@@ -3850,6 +3856,28 @@ aliases, or `unavailable` when the catalog could not be read.
 `sign_in_status` reports `signed_in`, `signed_out`, or `unknown` independently
 of the catalog. An optional `login_command` gives the user the command to run
 in their terminal. The client resolves model access and effort at launch.
+
+### `dismiss_team_message`
+
+`POST /team/messages/dismiss` silently removes one unanswered Project channel
+`@You` message from the owner's **Needs you** queue without posting to Chorus
+or waking any coding agent. Send a `TeamMessageRef` identifying the exact
+observed message: `channel` (matching this project's `#<team>` channel), `seq`
+(positive Chorus sequence number), and `sent_at_ms` (Chorus's millisecond Unix
+send timestamp). Because Chorus identifies each message by sequence and
+millisecond timestamp, Highbay rejects mismatches across channel recreations
+posted in any later millisecond rather than matching on sequence number alone.
+
+A successful dismissal persists the reference in project state, bumps
+`conversation_version` and `wait_for_changes`, sets `TeamMessage.dismissed` to
+`true`, and returns `204` (idempotent when already dismissed or when `seq` is
+strictly older than Chorus's retained history floor).
+
+| Refusal | When |
+| --- | --- |
+| `conflict` (`409`) | The referenced message does not exist yet, is unavailable in retained history, or the live message at `seq` carries a different `sent_at_ms` (for example after channel recreation). |
+| `unprocessable` (`422`) | `channel` does not match this project's Project channel, or a required `TeamMessageRef` field fails validation. |
+| `team_unavailable` (`503`) | Project channel history has not been observed yet, or project state could not be saved. |
 
 ### `dismiss_team_notice`
 
