@@ -135,9 +135,10 @@ Rules for agents building services with Goa, Goa-AI, Model, Pulse and Clue. Rule
 
 - Unit tests cover pure logic: table-driven and deterministic, with no network or database.
 - Every method has a component test for its success path and each designed error, with generated mocks and asserted calls. In a system with `services/`, use the mocks in each client package's `mocks/`.
-- Integration tests use the generated clients, create and clean up their own state, and run in any order.
+- Integration tests use the generated clients, create and clean up their own state, and run in any order. Use a Builder integration test to check that stored data survives a service restart.
 - Test conversions over every input variant, and assert the output, not just that no error occurred.
 - Test agents with the in-memory engine. Fake models through `model.Provider`.
+- Verification setup for each promised behavior belongs in the design before Agreement. If the service needs durable storage, say what makes it ready when the service starts. When an operator or another actor must act, name the actor and the designed method the scenario calls. When the current time changes an outcome, declare the outbound time source the service reads and explain how the scenario supplies its fake through `ScenarioOptions` to reach each result. Use a caller-supplied reference date only as part of the person's question, such as which loans are due before Friday.
 - Highbay starts pinned service binaries with a restricted environment and generated connection settings. Design service configuration through the project's declared dependencies. Give each verification scenario the fixtures required by its generated topology, including a scripted model provider for agent scenarios and handlers for declared external services. For an interactive trial, supply the external fixtures through `LiveOptions` and use the model connection selected in Highbay.
 - Write each test coverage explanation as the interaction or outcome a person would see. Highbay displays it in Validate and saves it in the merged design. Put scenario, answer, and example identifiers in their dedicated fields.
 - Declare evals in the design with `Suite`, `Scenario` and `Input`. Check exact facts in code; send only claims that need judgment to a model judge. Never grade with regexes or keyword lists.

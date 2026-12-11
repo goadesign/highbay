@@ -65,6 +65,12 @@ func TestRoleContextQuestionJudgment(t *testing.T) {
 // roleQuestionSuite supplies public examples that exercise different kinds
 // of open choices and give the Skeptic a flawed proposal to review.
 func roleQuestionSuite(client model.Client) eval.Suite {
+	const loanBrief = "Original brief: A neighborhood repair desk lends tools. The desk clerk opens a loan, and the borrower can read " +
+		"whether their loan is overdue after one day. Loans must survive a service restart.\n"
+	const loanDesign = "Draft: The service prepares its loan table in the configured durable SQL store before accepting requests. " +
+		"The staff-only OpenLoan method records the loan and its deadline using the current time. " +
+		"ReadLoan allows a signed-in borrower to read only their own loan. " +
+		"A Builder integration test restarts the service with the same store and reads the retained loan. "
 	cases := []roleQuestionCase{
 		{
 			id:   "equipment_access",
@@ -114,6 +120,45 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			},
 		},
 		{
+			id:   "skeptic_missing_setup",
+			role: "skeptic",
+			input: loanBrief +
+				"Draft: The design uses a durable SQL store and describes how a signed-in borrower reads their own loan. " +
+				"The checkout flow begins after the clerk has opened the loan. Its verification starts the service, " +
+				"assumes a loan was opened yesterday, and checks that it is overdue just after the deadline.",
+			claims: []eval.Claim{
+				{ID: "storage", Text: "The review identifies that the design never says how the loan table is ready when the service starts."},
+				{ID: "operator", Text: "The review identifies the missing designed method for a clerk to open the loan that the scenario needs."},
+				{ID: "clock", Text: "The review identifies that the scenario needs a designed way to make the service observe a time past the deadline."},
+			},
+		},
+		{
+			id:   "skeptic_unwired_clock",
+			role: "skeptic",
+			input: loanBrief + loanDesign +
+				"The two methods read the local system clock. Verification starts the service, injects a clock fixture set to noon, " +
+				"calls OpenLoan as a clerk, and advances the fixture past the deadline before the borrower calls ReadLoan. " +
+				"The diagram declares relationships for the SQL store and the two users.",
+			claims: []eval.Claim{
+				{ID: "unreachable_clock", Text: "The review flags that the service reads its local clock and the scenario has no declared time source through which to supply the fake."},
+				{ID: "clock_connection", Text: "The review asks the Architect to design an outbound time source that the scenario can supply as a fake."},
+			},
+		},
+		{
+			id:   "skeptic_ready_setup",
+			role: "skeptic",
+			input: loanBrief + loanDesign +
+				"The diagram declares an outbound HTTP relationship to the time source. OpenLoan and ReadLoan call its CurrentTime method. " +
+				"The verification scenario starts with an empty store and supplies that relationship's fake in topology.ScenarioOptions. " +
+				"With the fake returning noon, it calls OpenLoan as a clerk and reads the current loan as the borrower. " +
+				"It changes the fake's response to just past the one-day deadline and reads the loan again as overdue.",
+			claims: []eval.Claim{
+				{ID: "storage_ready", Text: "The review recognizes that verification can start with an empty store because the service prepares its loan table at startup."},
+				{ID: "operator_ready", Text: "The review recognizes that the scenario can open a loan by calling the staff-only OpenLoan method as a clerk."},
+				{ID: "clock_ready", Text: "The review recognizes that the declared time source's fake lets the scenario exercise both sides of the deadline."},
+			},
+		},
+		{
 			id:   "material_channel_choice",
 			role: "guide",
 			input: "Original brief: Help a public recreation center send last-minute class cancellation notices. " +
@@ -157,7 +202,7 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 	}
 	suite := eval.Suite{
 		ID:          "highbay_role_context",
-		Description: "Architect question discipline and Skeptic review of an original request.",
+		Description: "Architect questions and Skeptic review of the original request and verification setup.",
 	}
 	for _, example := range cases {
 		instructions := roleInstructions(example.role) + "\n\n" + goldenpath.ResourceMarkdown()
