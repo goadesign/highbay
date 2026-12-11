@@ -18728,14 +18728,14 @@ func unmarshalWorkspaceActivityWorkResponseBodyToHighbayWorkspaceActivityWork(v 
 		u := res.Actor
 		u.SetHighbay((highbay.WorkspaceOperationActivity)(obj))
 		res.Actor = u
-	case "pending_answers":
-		actual, _ := v.Actor.AsPendingAnswers()
-		var obj *highbay.WorkspacePendingAnswers
+	case "design_update":
+		actual, _ := v.Actor.AsDesignUpdate()
+		var obj *highbay.WorkspaceDesignUpdateActivity
 		if actual != nil {
-			obj = unmarshalWorkspacePendingAnswersResponseBodyToHighbayWorkspacePendingAnswers(actual)
+			obj = unmarshalWorkspaceDesignUpdateActivityResponseBodyToHighbayWorkspaceDesignUpdateActivity(actual)
 		}
 		u := res.Actor
-		u.SetPendingAnswers((*highbay.WorkspacePendingAnswers)(obj))
+		u.SetDesignUpdate((*highbay.WorkspaceDesignUpdateActivity)(obj))
 		res.Actor = u
 	}
 
@@ -18747,10 +18747,9 @@ func unmarshalWorkspaceActivityWorkResponseBodyToHighbayWorkspaceActivityWork(v 
 // *WorkspaceAgentActivityResponseBody.
 func unmarshalWorkspaceAgentActivityResponseBodyToHighbayWorkspaceAgentActivity(v *WorkspaceAgentActivityResponseBody) *highbay.WorkspaceAgentActivity {
 	res := &highbay.WorkspaceAgentActivity{
-		Handle:         *v.Handle,
-		State:          *v.State,
-		Headline:       v.Headline,
-		DesignUpdateID: v.DesignUpdateID,
+		Handle:   *v.Handle,
+		State:    *v.State,
+		Headline: v.Headline,
 	}
 	res.Steps = make([]*highbay.ProgressStep, len(v.Steps))
 	for i, val := range v.Steps {
@@ -18764,13 +18763,16 @@ func unmarshalWorkspaceAgentActivityResponseBodyToHighbayWorkspaceAgentActivity(
 	return res
 }
 
-// unmarshalWorkspacePendingAnswersResponseBodyToHighbayWorkspacePendingAnswers
-// builds a value of type *highbay.WorkspacePendingAnswers from a value of type
-// *WorkspacePendingAnswersResponseBody.
-func unmarshalWorkspacePendingAnswersResponseBodyToHighbayWorkspacePendingAnswers(v *WorkspacePendingAnswersResponseBody) *highbay.WorkspacePendingAnswers {
-	res := &highbay.WorkspacePendingAnswers{
+// unmarshalWorkspaceDesignUpdateActivityResponseBodyToHighbayWorkspaceDesignUpdateActivity
+// builds a value of type *highbay.WorkspaceDesignUpdateActivity from a value
+// of type *WorkspaceDesignUpdateActivityResponseBody.
+func unmarshalWorkspaceDesignUpdateActivityResponseBodyToHighbayWorkspaceDesignUpdateActivity(v *WorkspaceDesignUpdateActivityResponseBody) *highbay.WorkspaceDesignUpdateActivity {
+	res := &highbay.WorkspaceDesignUpdateActivity{
 		UpdateID:        *v.UpdateID,
 		RequestRevision: *v.RequestRevision,
+		Kind:            *v.Kind,
+		Phase:           *v.Phase,
+		HasAnswers:      *v.HasAnswers,
 	}
 
 	return res

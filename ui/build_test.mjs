@@ -8904,6 +8904,39 @@ test("Project channel auto-follow, clean question callouts, unified server atten
     root = createRoot(host);
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+    // Reviewing a saved reply opens its exact receipt and clears the phone sheet.
+    const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx", domGlobals);
+    dom.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    dom.window.localStorage.setItem("highbay.activity-panel", "open");
+    let opened;
+    React.act(() => root.render(React.createElement(WorkspaceActivity, {
+      workspace: {
+        designing: [], merged: [], waiting: [],
+        activity: [{
+          subject: { type: "change", value: "receipts" },
+          work: [{ actor: { type: "design_update", value: {
+            update_id: "saved-reply", request_revision: "current-revision",
+            kind: "document_edit", phase: "applying", has_answers: true,
+          } } }],
+        }],
+        team: { roles: [], recent_messages: [], channel: "#proj" },
+      },
+      address: { kind: "change", id: "receipts" },
+      changes: [{ change_id: "receipts", summary: "Update receipts" }],
+      serviceTitles: new Map(), agents: { state: {} }, disabled: false, disconnected: false,
+      onNavigate: (address) => { opened = address; },
+    })));
+    const activityPanel = host.querySelector(".workspace-activity-panel");
+    assert.equal(activityPanel.dataset.expanded, "true");
+    assert.match(activityPanel.querySelector(".activity-panel-role").textContent, /Document edit.*Applying/);
+    React.act(() => activityPanel.querySelector(".activity-panel-actions button").click());
+    assert.equal(JSON.stringify(opened), JSON.stringify({
+      kind: "change", id: "receipts",
+      proposal: { revision: "current-revision", receipt: { kind: "update", updateID: "saved-reply" } },
+    }));
+    assert.equal(activityPanel.dataset.expanded, "false");
+    delete dom.window.matchMedia;
+
     const longMessages = Array.from({ length: 24 }, (_, i) => ({
       id: `#proj:${i + 1}`, seq: i + 1, target: "#proj",
       sender: i === 0 ? "guide-1" : "you",

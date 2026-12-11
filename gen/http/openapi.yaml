@@ -75442,7 +75442,6 @@ definitions:
                     - actor:
                         type: agent
                         value:
-                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -75462,7 +75461,6 @@ definitions:
                     - actor:
                         type: agent
                         value:
-                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -75491,7 +75489,6 @@ definitions:
                 - actor:
                     type: agent
                     value:
-                        design_update_id: 6g
                         handle: v1
                         headline: Accusantium explicabo adipisci.
                         state: auth
@@ -75511,7 +75508,6 @@ definitions:
                 - actor:
                     type: agent
                     value:
-                        design_update_id: 6g
                         handle: v1
                         headline: Accusantium explicabo adipisci.
                         state: auth
@@ -75537,11 +75533,10 @@ definitions:
         properties:
             actor:
                 type: object
-                description: The role, project operation, or saved answers that have work.
+                description: A role, project operation, or saved Design update.
                 example:
                     type: agent
                     value:
-                        design_update_id: 6g
                         handle: v1
                         headline: Accusantium explicabo adipisci.
                         state: auth
@@ -75593,18 +75588,17 @@ definitions:
                         type:
                             type: string
                             enum:
-                                - pending_answers
+                                - design_update
                         value:
-                            $ref: '#/definitions/WorkspacePendingAnswers'
+                            $ref: '#/definitions/WorkspaceDesignUpdateActivity'
                       required:
                         - type
                         - value
-        description: Work observed by the server, including accepted answers waiting for their turn.
+        description: Work observed by the server, including saved Design updates still in the queue.
         example:
             actor:
                 type: agent
                 value:
-                    design_update_id: 6g
                     handle: v1
                     headline: Accusantium explicabo adipisci.
                     state: auth
@@ -75680,11 +75674,6 @@ definitions:
         title: WorkspaceAgentActivity
         type: object
         properties:
-            design_update_id:
-                type: string
-                description: The Design update this role has taken, when its assignment is a Design update.
-                example: 6g
-                minLength: 1
             handle:
                 type: string
                 description: The role's handle in the same workspace's team snapshot.
@@ -75731,7 +75720,6 @@ definitions:
                       title: m8
         description: A registered agent's observed work for the selected subject and reported checklist.
         example:
-            design_update_id: 6g
             handle: v1
             headline: Accusantium explicabo adipisci.
             state: auth
@@ -76110,6 +76098,53 @@ definitions:
             - change_id
             - summary
             - request_revision
+    WorkspaceDesignUpdateActivity:
+        title: WorkspaceDesignUpdateActivity
+        type: object
+        properties:
+            has_answers:
+                type: boolean
+                description: True when the update holds choices or a reply to the Architect that the person can reopen.
+                example: false
+            kind:
+                type: string
+                description: What the person asked the Architect to apply.
+                example: restore
+                enum:
+                    - document_edit
+                    - answer
+                    - restore
+                    - undo
+            phase:
+                type: string
+                description: The saved queue phase. Pending waits for the Architect to take it. Applying means the Architect already took it.
+                example: pending
+                enum:
+                    - pending
+                    - applying
+            request_revision:
+                type: string
+                description: Latest proposal to open beside the saved update.
+                example: xwm
+                minLength: 1
+            update_id:
+                type: string
+                description: Exact saved update to open on its change.
+                example: xgm
+                minLength: 1
+        description: A saved Design update waiting for the Architect or already taken for application.
+        example:
+            has_answers: false
+            kind: restore
+            phase: pending
+            request_revision: xwm
+            update_id: xgm
+        required:
+            - update_id
+            - request_revision
+            - kind
+            - phase
+            - has_answers
     WorkspaceOpenBuild:
         title: WorkspaceOpenBuild
         type: object
@@ -76260,7 +76295,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/WorkspaceActivity'
-                description: Current observed work grouped by subject, newest subject first. Empty when no work is observed.
+                description: Current observed work and queued Design updates grouped by subject, newest subject first. Empty when there is no current work.
                 example:
                     - subject:
                         type: verification
@@ -76271,7 +76306,6 @@ definitions:
                         - actor:
                             type: agent
                             value:
-                                design_update_id: 6g
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
                                 state: auth
@@ -76291,7 +76325,6 @@ definitions:
                         - actor:
                             type: agent
                             value:
-                                design_update_id: 6g
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
                                 state: auth
@@ -76317,7 +76350,6 @@ definitions:
                         - actor:
                             type: agent
                             value:
-                                design_update_id: 6g
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
                                 state: auth
@@ -76337,7 +76369,6 @@ definitions:
                         - actor:
                             type: agent
                             value:
-                                design_update_id: 6g
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
                                 state: auth
@@ -76809,7 +76840,6 @@ definitions:
                     - actor:
                         type: agent
                         value:
-                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -76829,7 +76859,6 @@ definitions:
                     - actor:
                         type: agent
                         value:
-                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -76855,7 +76884,6 @@ definitions:
                     - actor:
                         type: agent
                         value:
-                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -76875,7 +76903,6 @@ definitions:
                     - actor:
                         type: agent
                         value:
-                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -77691,27 +77718,6 @@ definitions:
             - has_current_design
             - waiting
             - unreadable
-    WorkspacePendingAnswers:
-        title: WorkspacePendingAnswers
-        type: object
-        properties:
-            request_revision:
-                type: string
-                description: Proposal to open beside the waiting answers.
-                example: t
-                minLength: 1
-            update_id:
-                type: string
-                description: Exact saved update holding the waiting answers.
-                example: "7"
-                minLength: 1
-        description: Answers saved on a Change Card that the Architect has yet to take.
-        example:
-            request_revision: t
-            update_id: "7"
-        required:
-            - update_id
-            - request_revision
     WorkspaceProposal:
         title: WorkspaceProposal
         type: object

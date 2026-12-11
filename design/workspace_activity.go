@@ -25,9 +25,6 @@ var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
 			"auth", "permission", "question", "silent", "error", "input")
 	})
 	Attribute("headline", String, "The latest reported or observed work description when one exists.")
-	Attribute("design_update_id", String, "The Design update this role has taken, when its assignment is a Design update.", func() {
-		MinLength(1)
-	})
 	Attribute("steps", ArrayOf(ProgressStep), "Ordered steps the role reported for this work. Empty until the role reports a checklist.")
 	Required("handle", "state", "steps")
 })
@@ -38,12 +35,23 @@ var WorkspaceOperationActivity = Type("WorkspaceOperationActivity", String, func
 	Enum("initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed")
 })
 
-// WorkspacePendingAnswers identifies an accepted group waiting to be taken.
-var WorkspacePendingAnswers = Type("WorkspacePendingAnswers", func() {
-	Description("Answers saved on a Change Card that the Architect has yet to take.")
-	Attribute("update_id", String, "Exact saved update holding the waiting answers.", func() { MinLength(1) })
-	Attribute("request_revision", String, "Proposal to open beside the waiting answers.", func() { MinLength(1) })
-	Required("update_id", "request_revision")
+// WorkspaceDesignUpdateActivity identifies a saved update still in the queue.
+var WorkspaceDesignUpdateActivity = Type("WorkspaceDesignUpdateActivity", func() {
+	Description("A saved Design update waiting for the Architect or already taken for application.")
+	Attribute("update_id", String, "Exact saved update to open on its change.", func() { MinLength(1) })
+	Attribute("request_revision", String, "Latest proposal to open beside the saved update.", func() { MinLength(1) })
+	Attribute("kind", String, "What the person asked the Architect to apply.", func() {
+		kinds := make([]any, len(designUpdateEdits))
+		for i, edit := range designUpdateEdits {
+			kinds[i] = edit.name
+		}
+		Enum(kinds...)
+	})
+	Attribute("phase", String, "The saved queue phase. Pending waits for the Architect to take it. Applying means the Architect already took it.", func() {
+		Enum("pending", "applying")
+	})
+	Attribute("has_answers", Boolean, "True when the update holds choices or a reply to the Architect that the person can reopen.")
+	Required("update_id", "request_revision", "kind", "phase", "has_answers")
 })
 
 // WorkspaceActivity records the selected activity and other current work for one subject.
@@ -64,12 +72,12 @@ var WorkspaceActivity = Type("WorkspaceActivity", func() {
 
 // WorkspaceActivityWork identifies role work or work recorded by Highbay.
 var WorkspaceActivityWork = Type("WorkspaceActivityWork", func() {
-	Description("Work observed by the server, including accepted answers waiting for their turn.")
-	OneOf("actor", "The role, project operation, or saved answers that have work.", func() {
+	Description("Work observed by the server, including saved Design updates still in the queue.")
+	OneOf("actor", "A role, project operation, or saved Design update.", func() {
 		TypeName("WorkspaceActivityActor")
 		Attribute("agent", WorkspaceAgentActivity)
 		Attribute("highbay", WorkspaceOperationActivity)
-		Attribute("pending_answers", WorkspacePendingAnswers)
+		Attribute("design_update", WorkspaceDesignUpdateActivity)
 	})
 	Required("actor")
 })

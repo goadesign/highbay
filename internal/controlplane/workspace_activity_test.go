@@ -125,6 +125,98 @@ func TestWorkspaceActivityEvaluatesOnlyTheOpenProposal(t *testing.T) {
 	assert.Empty(t, selectWorkspaceActivity(state, "alice", false))
 }
 
+// TestWorkspaceActivityShowsSavedDesignUpdates checks the user's activity and
+// requests for attention while no Architect session is available.
+func TestWorkspaceActivityShowsSavedDesignUpdates(t *testing.T) {
+	t.Parallel()
+	const changeID = "refunds"
+	const revision = "refunds-revision"
+	answer := &genhighbay.DesignAnswer{
+		DecisionKey: "retention", Answer: "Keep receipts for 30 days.",
+		Selection: "custom_answer", SeenRevision: revision,
+	}
+	edit := genhighbay.NewDesignUpdateEditDocumentEdit(&genhighbay.DesignUpdateEditBranchDocumentEdit{
+		Path: "docs/design/refunds.md", Markdown: "# Refunds\n",
+	})
+	pending := genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
+	applying := genhighbay.NewDesignUpdateStateApplying(&genhighbay.DesignUpdateApplying{})
+	state := &projectChanges{
+		list:          &genhighbay.ChangeList{},
+		workspaceTeam: WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{}},
+		records: []storedChangeCard{{
+			owner: "alice",
+			card: &genhighbay.ChangeCard{
+				ChangeID: changeID, RequestRevision: revision, Status: StatusConfirmed,
+			},
+			designUpdates: []savedDesignUpdate{
+				{Item: genhighbay.DesignUpdate{
+					UpdateID: "edit-with-reply", Input: edit, Status: pending, Reply: answer,
+				}},
+				{Item: genhighbay.DesignUpdate{
+					UpdateID: "answer", Status: pending,
+					Input: genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{
+						Choices: []*genhighbay.DesignAnswer{answer},
+					}),
+				}},
+				{Item: genhighbay.DesignUpdate{
+					UpdateID: "undo", Status: pending,
+					Input: genhighbay.NewDesignUpdateEditUndo(&genhighbay.DesignUpdateEditBranchUndo{
+						TargetUpdateID: "previous-update",
+					}),
+				}},
+				{Item: genhighbay.DesignUpdate{
+					UpdateID: "restore", Status: pending,
+					Input: genhighbay.NewDesignUpdateEditRestore(&genhighbay.DesignUpdateEditBranchRestore{
+						TargetRevision: "previous-revision",
+					}),
+				}},
+				{Item: genhighbay.DesignUpdate{
+					UpdateID: "needs-decision", Input: edit,
+					Status: genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
+						Attention: genhighbay.NewDesignUpdateObstacleOpenedQuestion(
+							&genhighbay.DesignUpdateObstacleBranchOpenedQuestion{
+								QuestionID: "retention", Prompt: "How long should we keep receipts?",
+							},
+						),
+					}),
+				}},
+			},
+		}},
+	}
+
+	state.activity = selectWorkspaceActivity(state, "alice", false)
+	overview := (&ControlPlane{}).workspaceOverview(t.Context(), state)
+	require.Len(t, overview.Activity, 1)
+	subject, ok := overview.Activity[0].Subject.AsChange()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange(changeID), subject)
+	require.Len(t, overview.Activity[0].Work, 4)
+	want := []*genhighbay.WorkspaceDesignUpdateActivity{
+		{UpdateID: "edit-with-reply", RequestRevision: revision, Kind: "document_edit", Phase: "pending", HasAnswers: true},
+		{UpdateID: "answer", RequestRevision: revision, Kind: "answer", Phase: "pending", HasAnswers: true},
+		{UpdateID: "undo", RequestRevision: revision, Kind: "undo", Phase: "pending"},
+		{UpdateID: "restore", RequestRevision: revision, Kind: "restore", Phase: "pending"},
+	}
+	for i, work := range overview.Activity[0].Work {
+		update, ok := work.Actor.AsDesignUpdate()
+		require.True(t, ok)
+		assert.Equal(t, want[i], update)
+	}
+	require.Len(t, overview.Waiting, 1)
+	waiting, ok := overview.Waiting[0].Request.AsDesignUpdate()
+	require.True(t, ok)
+	assert.Equal(t, "needs-decision", waiting.UpdateID)
+
+	state.records[0].designUpdates[0].Item.Status = applying
+	next := selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, next, 1)
+	require.Len(t, next[0].Work, 4)
+	update, ok := next[0].Work[0].Actor.AsDesignUpdate()
+	require.True(t, ok)
+	want[0].Phase = "applying"
+	assert.Equal(t, want[0], update)
+}
+
 // activityBuildFixture provides exact observations for two changes in one target.
 func activityBuildFixture() (*projectChanges, genhighbay.BuildTargetID) {
 	target, _ := viewsBuildTargetFixture("refunds", "agreed-refunds", "Cap refunds", "main")

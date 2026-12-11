@@ -1863,8 +1863,8 @@ type GetWorkspaceResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// Current observed work grouped by subject, newest subject first. Empty when
-	// no work is observed.
+	// Current observed work and queued Design updates grouped by subject, newest
+	// subject first. Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -2573,8 +2573,8 @@ type DeferProposalResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// Current observed work grouped by subject, newest subject first. Empty when
-	// no work is observed.
+	// Current observed work and queued Design updates grouped by subject, newest
+	// subject first. Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -2788,8 +2788,8 @@ type SetAsideChangeResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// Current observed work grouped by subject, newest subject first. Empty when
-	// no work is observed.
+	// Current observed work and queued Design updates grouped by subject, newest
+	// subject first. Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -2853,8 +2853,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	Version string `form:"version" json:"version" xml:"version"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team" json:"team" xml:"team"`
-	// Current observed work grouped by subject, newest subject first. Empty when
-	// no work is observed.
+	// Current observed work and queued Design updates grouped by subject, newest
+	// subject first. Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -12693,7 +12693,7 @@ type VerificationActivitySubjectResponseBody struct {
 // WorkspaceActivityWorkResponseBody is used to define fields on response body
 // types.
 type WorkspaceActivityWorkResponseBody struct {
-	// The role, project operation, or saved answers that have work.
+	// A role, project operation, or saved Design update.
 	Actor WorkspaceActivityActorResponseBody `form:"actor" json:"actor" xml:"actor"`
 }
 
@@ -12706,21 +12706,26 @@ type WorkspaceAgentActivityResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
-	// The Design update this role has taken, when its assignment is a Design
-	// update.
-	DesignUpdateID *string `form:"design_update_id,omitempty" json:"design_update_id,omitempty" xml:"design_update_id,omitempty"`
 	// Ordered steps the role reported for this work. Empty until the role reports
 	// a checklist.
 	Steps []*ProgressStepResponseBody `form:"steps" json:"steps" xml:"steps"`
 }
 
-// WorkspacePendingAnswersResponseBody is used to define fields on response
-// body types.
-type WorkspacePendingAnswersResponseBody struct {
-	// Exact saved update holding the waiting answers.
+// WorkspaceDesignUpdateActivityResponseBody is used to define fields on
+// response body types.
+type WorkspaceDesignUpdateActivityResponseBody struct {
+	// Exact saved update to open on its change.
 	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
-	// Proposal to open beside the waiting answers.
+	// Latest proposal to open beside the saved update.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+	// What the person asked the Architect to apply.
+	Kind string `form:"kind" json:"kind" xml:"kind"`
+	// The saved queue phase. Pending waits for the Architect to take it. Applying
+	// means the Architect already took it.
+	Phase string `form:"phase" json:"phase" xml:"phase"`
+	// True when the update holds choices or a reply to the Architect that the
+	// person can reopen.
+	HasAnswers bool `form:"has_answers" json:"has_answers" xml:"has_answers"`
 }
 
 // WorkspaceChangeResponseBody is used to define fields on response body types.
@@ -22503,10 +22508,10 @@ func (u *VerificationTestSourceResponseBody) UnmarshalJSON(data []byte) error {
 
 // WorkspaceActivityActorResponseBody holds exactly one of its branch values.
 type WorkspaceActivityActorResponseBody struct {
-	kind           WorkspaceActivityActorResponseBodyKind
-	agent          *WorkspaceAgentActivityResponseBody
-	highbay        string
-	pendingAnswers *WorkspacePendingAnswersResponseBody
+	kind         WorkspaceActivityActorResponseBodyKind
+	agent        *WorkspaceAgentActivityResponseBody
+	highbay      string
+	designUpdate *WorkspaceDesignUpdateActivityResponseBody
 }
 
 // WorkspaceActivityActorResponseBodyKind records which WorkspaceActivityActorResponseBody branch is selected.
@@ -22517,8 +22522,8 @@ const (
 	WorkspaceActivityActorResponseBodyKindAgent WorkspaceActivityActorResponseBodyKind = "agent"
 	// WorkspaceActivityActorResponseBodyKindHighbay identifies the highbay branch.
 	WorkspaceActivityActorResponseBodyKindHighbay WorkspaceActivityActorResponseBodyKind = "highbay"
-	// WorkspaceActivityActorResponseBodyKindPendingAnswers identifies the pending_answers branch.
-	WorkspaceActivityActorResponseBodyKindPendingAnswers WorkspaceActivityActorResponseBodyKind = "pending_answers"
+	// WorkspaceActivityActorResponseBodyKindDesignUpdate identifies the design_update branch.
+	WorkspaceActivityActorResponseBodyKindDesignUpdate WorkspaceActivityActorResponseBodyKind = "design_update"
 )
 
 // Kind returns the selected branch.
@@ -22574,27 +22579,27 @@ func (u *WorkspaceActivityActorResponseBody) SetHighbay(v string) {
 	}
 }
 
-// NewWorkspaceActivityActorResponseBodyPendingAnswers constructs WorkspaceActivityActorResponseBody with the pending_answers branch set.
-func NewWorkspaceActivityActorResponseBodyPendingAnswers(v *WorkspacePendingAnswersResponseBody) WorkspaceActivityActorResponseBody {
+// NewWorkspaceActivityActorResponseBodyDesignUpdate constructs WorkspaceActivityActorResponseBody with the design_update branch set.
+func NewWorkspaceActivityActorResponseBodyDesignUpdate(v *WorkspaceDesignUpdateActivityResponseBody) WorkspaceActivityActorResponseBody {
 	return WorkspaceActivityActorResponseBody{
-		kind:           WorkspaceActivityActorResponseBodyKindPendingAnswers,
-		pendingAnswers: v,
+		kind:         WorkspaceActivityActorResponseBodyKindDesignUpdate,
+		designUpdate: v,
 	}
 }
 
-// AsPendingAnswers returns the value when the pending_answers branch is selected.
-func (u WorkspaceActivityActorResponseBody) AsPendingAnswers() (_ *WorkspacePendingAnswersResponseBody, ok bool) {
-	if u.kind != WorkspaceActivityActorResponseBodyKindPendingAnswers {
+// AsDesignUpdate returns the value when the design_update branch is selected.
+func (u WorkspaceActivityActorResponseBody) AsDesignUpdate() (_ *WorkspaceDesignUpdateActivityResponseBody, ok bool) {
+	if u.kind != WorkspaceActivityActorResponseBodyKindDesignUpdate {
 		return
 	}
-	return u.pendingAnswers, true
+	return u.designUpdate, true
 }
 
-// SetPendingAnswers selects the pending_answers branch and stores v.
-func (u *WorkspaceActivityActorResponseBody) SetPendingAnswers(v *WorkspacePendingAnswersResponseBody) {
+// SetDesignUpdate selects the design_update branch and stores v.
+func (u *WorkspaceActivityActorResponseBody) SetDesignUpdate(v *WorkspaceDesignUpdateActivityResponseBody) {
 	*u = WorkspaceActivityActorResponseBody{
-		kind:           WorkspaceActivityActorResponseBodyKindPendingAnswers,
-		pendingAnswers: v,
+		kind:         WorkspaceActivityActorResponseBodyKindDesignUpdate,
+		designUpdate: v,
 	}
 }
 
@@ -22612,7 +22617,7 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
-			string(WorkspaceActivityActorResponseBodyKindPendingAnswers),
+			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
 	case WorkspaceActivityActorResponseBodyKindAgent:
 		if u.agent == nil {
@@ -22621,16 +22626,16 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return u.agent, nil
 	case WorkspaceActivityActorResponseBodyKindHighbay:
 		return u.highbay, nil
-	case WorkspaceActivityActorResponseBodyKindPendingAnswers:
-		if u.pendingAnswers == nil {
+	case WorkspaceActivityActorResponseBodyKindDesignUpdate:
+		if u.designUpdate == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
 		}
-		return u.pendingAnswers, nil
+		return u.designUpdate, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
-			string(WorkspaceActivityActorResponseBodyKindPendingAnswers),
+			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
 	}
 }
@@ -22678,12 +22683,12 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetHighbay(v)
-	case string(WorkspaceActivityActorResponseBodyKindPendingAnswers):
-		var v *WorkspacePendingAnswersResponseBody
+	case string(WorkspaceActivityActorResponseBodyKindDesignUpdate):
+		var v *WorkspaceDesignUpdateActivityResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetPendingAnswers(v)
+		u.SetDesignUpdate(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceActivityActorResponseBody")
@@ -22691,7 +22696,7 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
-			string(WorkspaceActivityActorResponseBodyKindPendingAnswers),
+			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
 	}
 	return nil
