@@ -1698,6 +1698,26 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   // Trigger standalone baseline check and observe failure + captured check output sheet.
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.adoption-actions button')).find((b) => b.textContent.trim() === 'Check baseline tests')?.click(), true`);
+  try {
+    const running = await until(tab,
+      `document.querySelector('.adoption-baseline')?.textContent.includes('You can write and save your request while checks finish.')`);
+    if (running.timed_out) {
+      throw new Error("Standalone baseline check did not show running guidance");
+    }
+    const composer = await evaluate(tab, `({
+      words: document.querySelector('textarea[name=brief]')?.value,
+      note: document.querySelector('[data-brief-form] .brief-submit-note')?.textContent ?? '',
+    })`);
+    if (composer.words !== "" || composer.note.includes("will start designing")) {
+      throw new Error("A standalone baseline check must leave the request empty and avoid promising design: " + JSON.stringify(composer));
+    }
+    await captureBriefScreens(tab, input.capture_directory, "adoption-baseline-running");
+    await setViewport(tab, 1440, 900);
+    await tab.dt.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] }, tab.sessionId);
+  } finally {
+    const finish = await fetch(input.origin + "/__test/finish-baseline", { method: "POST" });
+    if (!finish.ok) throw new Error("failed to finish standalone baseline: " + finish.status);
+  }
   const baselineFailed = await until(tab,
     `Boolean(document.querySelector('.adoption-baseline')?.textContent.includes('Tests failed') &&
       Array.from(document.querySelectorAll('.adoption-actions button')).some((b) => b.textContent.trim() === 'View test output'))`);
