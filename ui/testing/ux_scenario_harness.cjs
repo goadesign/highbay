@@ -2614,10 +2614,9 @@ async function verifyCustomModelLayout(tab, viewports, themes, captureDir) {
       await setViewportAndTheme(tab, viewport, theme);
       const metrics = await evaluate(tab, `(() => {
         const models = document.querySelector(${JSON.stringify(panel)});
-        const modelRow = document.querySelector(${JSON.stringify(row)});
         const bounds = models.getBoundingClientRect();
-        const select = modelRow.querySelector(".model-picker").getBoundingClientRect();
-        const field = modelRow.querySelector(".model-id-field").getBoundingClientRect();
+        const select = document.querySelector(${JSON.stringify(picker)}).getBoundingClientRect();
+        const field = document.querySelector(${JSON.stringify(input)}).getBoundingClientRect();
         const clipped = Array.from(models.querySelectorAll(".model-identity h3, .model-control-row button, .model-control-row input"))
           .filter(control => {
             const box = control.getBoundingClientRect();
@@ -2625,7 +2624,8 @@ async function verifyCustomModelLayout(tab, viewports, themes, captureDir) {
           }).map(control => control.getAttribute("aria-label") || control.placeholder || control.textContent.trim());
         return {
           scrollWidth: models.scrollWidth, clientWidth: models.clientWidth, scrollLeft: models.scrollLeft,
-          pickerBottom: select.bottom, fieldTop: field.top, clipped,
+          pickerBottom: select.bottom, fieldTop: field.top,
+          pickerLeft: select.left, fieldLeft: field.left, pickerRight: select.right, fieldRight: field.right, clipped,
         };
       })()`);
       if (captureDir) {
@@ -2633,7 +2633,9 @@ async function verifyCustomModelLayout(tab, viewports, themes, captureDir) {
           `custom-model-${viewport.name}-${theme}.png`));
       }
       if (metrics.scrollWidth > metrics.clientWidth || metrics.scrollLeft !== 0 || metrics.clipped.length > 0 ||
-          (viewport.mobile && metrics.fieldTop < metrics.pickerBottom - 1)) {
+          (viewport.mobile && (metrics.fieldTop < metrics.pickerBottom - 1 ||
+            Math.abs(metrics.fieldLeft - metrics.pickerLeft) > 1 ||
+            Math.abs(metrics.fieldRight - metrics.pickerRight) > 1))) {
         failures.push({ viewport: viewport.name, theme, ...metrics });
       }
     }

@@ -443,7 +443,8 @@
     justify-items: start;
   }
   .model-picker,
-  .model-id-field {
+  .model-id-field,
+  .model-id-field .ui-text-input {
     width: 100%;
   }
   .model-segment {
