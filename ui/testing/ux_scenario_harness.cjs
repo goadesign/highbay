@@ -1563,7 +1563,7 @@ async function exerciseIdentityReply(tab, question, answer, opts = {}) {
       `(() => {
         const items = Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-item[data-kind='message']"));
         const item = items.find((el) => /architect/i.test(el.textContent || ""));
-        const btn = item?.querySelector("button[data-variant='primary']");
+        const btn = item?.querySelector("button[data-variant='secondary']");
         if (!btn || !/^reply$/i.test((btn.textContent || "").trim())) return false;
         btn.click();
         return true;

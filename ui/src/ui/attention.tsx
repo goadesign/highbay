@@ -21,14 +21,13 @@ import { WorkspaceLink } from "./workspace-bar";
 
 const ARRIVAL_TOAST_DURATION_MS = 7000;
 
-const agentRequestLabels: Readonly<Record<WorkspaceAgentRequest["kind"], string>> = {
+const agentRequestLabels: Readonly<Record<Exclude<WorkspaceAgentRequest["kind"], "message">, string>> = {
   auth: "Sign-in",
   permission: "Permission",
   question: "Question",
   silent: "Not responding",
   unknown: "Input needed",
   error: "Recovery",
-  message: "Message",
 };
 
 export interface NeedsYouTrayProps {
@@ -222,7 +221,6 @@ export function NeedsYouTray({
                           <div className="needs-you-tray-meta">
                             <RoleAvatar role={req.role} />
                             <strong>{name}</strong>
-                            <Badge variant="accent">{agentRequestLabels.message}</Badge>
                             {when === "" ? null : <time className="needs-you-tray-when">{when}</time>}
                           </div>
                           <div className="needs-you-tray-summary">
@@ -243,7 +241,7 @@ export function NeedsYouTray({
                           ) : null}
                           <div className="needs-you-tray-actions">
                             <Button
-                              variant="primary"
+                              variant="secondary"
                               disabled={disabled || disconnected}
                               onClick={() => {
                                 closeForAction();

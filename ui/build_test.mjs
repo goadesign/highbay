@@ -11568,10 +11568,9 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const overlaysMod = bundleInDom("src/workspace-overlays.tsx");
     const inspectMod = bundleInDom("src/features/inspect/inspect-view.tsx");
 
-    // 1. Legacy ?view=needs-you normalizes cleanly to Project Home while signaling Tray open.
+    // 1. Unknown ?view=needs-you falls back to Project Home with no legacy redirect helper.
     assert.deepEqual({ ...journeyMod.addressFromURL("?view=needs-you") }, { kind: "project" });
-    assert.equal(journeyMod.urlRequestsNeedsYou("?view=needs-you"), true);
-    assert.equal(journeyMod.urlRequestsNeedsYou("?change=chg-1&view=needs-you"), false);
+    assert.equal("urlRequestsNeedsYou" in journeyMod, false);
 
     // 2. Controller arrival toast lifecycle, silent Dismiss (including 409 refresh & concurrent Set tracking),
     //    newest-first batch arrival selection, older rolled-out departed Builder Reply/refresh, and Cmd+J opener restore.
@@ -11911,6 +11910,11 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(trayEl.textContent.includes("**"), false, "NeedsYouTray never leaks raw Markdown asterisks");
     assert.equal(trayEl.textContent.includes("Show full message"), false,
       "NeedsYouTray must not hide long prose behind an inline Show full message toggle");
+    assert.equal(trayEl.querySelector('.needs-you-tray-item[data-kind="message"] .ui-badge'), null,
+      "NeedsYouTray message rows omit redundant Message badges");
+    const trayReplyBtn = trayEl.querySelector('.needs-you-tray-item[data-kind="message"] button[data-variant="secondary"]');
+    assert.equal(trayReplyBtn?.textContent?.trim(), "Reply",
+      "NeedsYouTray per-row Reply button uses calm secondary emphasis rather than stacked primary buttons");
     const readMsgBtn = Array.from(trayEl.querySelectorAll("button")).find((b) => b.textContent?.trim() === "Read message");
     assert.ok(readMsgBtn !== undefined, "long 3-paragraph message in NeedsYouTray offers labeled Read message control");
     await React.act(async () => readMsgBtn.click());

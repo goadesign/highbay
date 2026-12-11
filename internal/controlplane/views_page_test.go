@@ -57,12 +57,6 @@ await until(() => !page.$('#highbay-needs-you-toggle') && page.text("main").incl
   "the issue did not show on the open proposal or still invited review");
 expect(page.win.location.search.includes("revision=" + input.revision), "the issue displaced the selected proposal");
 page.close();
-const quiet = await openPage(origin, { link: input.link + "-2", search: "?view=needs-you" });
-await until(() => quiet.win.location.search === "" && quiet.text("#highbay-needs-you-tray").includes("All caught up"),
-  "legacy ?view=needs-you did not normalize to Project Home with an empty Needs you tray");
-expect(!quiet.$('#highbay-needs-you-tray a[href="/views?change=' + input.change + '&revision=' + input.revision + '"]'),
-  "the proposal still appeared in Needs you");
-quiet.close();
 `)
 }
 

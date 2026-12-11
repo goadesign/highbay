@@ -16,7 +16,7 @@ import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
-  addressFromURL, urlRequestsNeedsYou, workspaceURL,
+  addressFromURL, workspaceURL,
   type VerdictAddress, type WorkspaceAddress,
 } from "./domain/journey";
 import type {
@@ -58,7 +58,6 @@ export function bootstrapViewsPage() {
   const viewRoot = createRoot(viewElement);
   const notices = createRoot(noticesElement);
   let address = addressFromURL(window.location.search);
-  const initialNeedsYou = urlRequestsNeedsYou(window.location.search);
   let lastScrollKey: string | null = null;
   let workspace: WorkspaceOverview | null = null;
   let buildDetails: ChangeBuild["build"] | null = null;
@@ -922,12 +921,7 @@ export function bootstrapViewsPage() {
     if (!sessionCtrl.state.confirmedReload && unsaved()) event.preventDefault();
   });
   window.addEventListener("popstate", () => {
-    const requestedNeedsYou = urlRequestsNeedsYou(window.location.search);
     address = addressFromURL(window.location.search);
-    if (requestedNeedsYou) {
-      window.history.replaceState(null, "", workspaceURL(address));
-      agents.state.needsYouOpen = true;
-    }
     selected = null;
     subjectError = null;
     verdictError = null;
@@ -949,15 +943,11 @@ export function bootstrapViewsPage() {
   });
 
   const link = browserLink();
-  if (window.location.hash !== "" || initialNeedsYou) {
-    window.history.replaceState(null, "", initialNeedsYou ? workspaceURL(address) : window.location.pathname + window.location.search);
+  if (window.location.hash !== "") {
+    window.history.replaceState(null, "", window.location.pathname + window.location.search);
   }
   render();
-  void sessionCtrl.signIn(link).then(() => {
-    if (initialNeedsYou && sessionCtrl.isActive()) {
-      agents.setNeedsYouOpen(true);
-    }
-  });
+  void sessionCtrl.signIn(link);
 }
 
 bootstrapViewsPage();

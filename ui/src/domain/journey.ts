@@ -125,13 +125,6 @@ export function addressFromURL(search: string): WorkspaceAddress {
   return { kind: view === "build" ? "build" : "project" };
 }
 
-// urlRequestsNeedsYou recognizes legacy ?view=needs-you bookmarks so the
-// workspace normalizes to Project Home and opens the anchored Needs you tray.
-export function urlRequestsNeedsYou(search: string): boolean {
-  const query = new URLSearchParams(search);
-  return query.get("change") === null && query.get("view") === "needs-you";
-}
-
 // writeDesignPosition encodes only the identifiers the current design view reads.
 function writeDesignPosition(query: URLSearchParams, design: DesignPosition) {
   query.set("view", design.kind);
