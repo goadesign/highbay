@@ -35,10 +35,18 @@ type verificationPageFixture struct {
 func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	t.Parallel()
 	fixture := newVerificationPageFixture(t)
-	kept := mustPropose(t, fixture.ControlPlane, asCaller(pageOwner, CallerGuide), "kept-review",
-		"Record the delivery location", refundAnalysis("Record the delivery location"))
-	_, err := fixture.ControlPlane.DeferProposal(asCaller(pageOwner, CallerUser), &genhighbay.ChangeRevision{
-		ChangeID: kept.ChangeID, RequestRevision: kept.RequestRevision,
+	user := asCaller(pageOwner, CallerUser)
+	guide := asCaller(pageOwner, CallerGuide)
+	agreed, err := fixture.GetChange(user, &genhighbay.GetChangePayload{ChangeID: fixture.current.ChangeID})
+	require.NoError(t, err)
+	require.NotEmpty(t, agreed.Examples)
+	payload := revisionPayload(agreed.ChangeID, agreed.RequestRevision, "Record the delivery location", agreed.Examples[0].ID)
+	payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
+	revised, err := fixture.ReviseChange(guide, payload)
+	require.NoError(t, err)
+	require.NotNil(t, revised.ProposedRevision)
+	_, err = fixture.DeferProposal(user, &genhighbay.ChangeRevision{
+		ChangeID: revised.ChangeID, RequestRevision: revised.ProposedRevision.RequestRevision,
 	})
 	require.NoError(t, err)
 	failed, ok := fixture.earlier.State.AsCompleted()
@@ -64,6 +72,7 @@ func TestViewsPageKeepsApprovalOnTheExactRun(t *testing.T) {
 	runPageScript(t, ps, map[string]any{
 		"change": fixture.current.ChangeID, "run": fixture.current.RunID, "earlier": fixture.earlier.RunID,
 		"target": fixture.current.TargetID, "tip": fixture.tip, "newTip": strings.Repeat("e", 40),
+		"agreedTitle": agreed.Summary, "keptTitle": revised.ProposedRevision.Summary,
 	}, `
 const dialog = (page) => page.$('main[data-view="verdict"]');
 const findButton = (page, text) => page.$$("button").find(button => button.textContent.trim() === text && !button.disabled);
@@ -119,8 +128,14 @@ page.close();
 page = await openPage(origin, {link: input.link + "-2"});
 const landed = await until(() => page.$('section[aria-label="Merged"] a[href="/views' + search + '"]'),
   "Project did not retain the exact landed verdict link");
+expect(page.text('section[aria-label="Designing"]').includes(input.keptTitle),
+  "Work did not keep the newer proposal beside the merged result");
 landed.click();
 await until(() => page.text("main h1") === "Merged into main", "the saved merge was lost after reopening from Project");
+expect(page.text(".workspace-subject") === input.agreedTitle,
+  "the merged header named the newer kept proposal: " + page.text(".workspace-subject"));
+expect(page.win.document.title.startsWith(input.agreedTitle + " · "),
+  "the browser title did not name the exact merged agreement");
 expect(link(page, "Back to project") && !link(page, "Review the next proposal"),
   "the merged verdict prompted for a proposal the person kept for later");
 page.close();

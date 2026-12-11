@@ -35,7 +35,7 @@ import {
   proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange,
   resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor,
   showsOpenBuild, stageScrollKey, storedValue,
-  unsentProposalDraftText, verdictRunKey,
+  unsentProposalDraftText, verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
   type ProposalArrival, type SelectedChangeContent, type VerdictRead,
@@ -673,7 +673,8 @@ export function bootstrapViewsPage() {
 
     const card = selected?.card;
     const subjectRevision = viewedRevision ?? (showBuild ? singleBuildAgreement?.request_revision : undefined);
-    const subject = (subjectRevision === undefined ? undefined : workspace.agreement_summaries.find((item) =>
+    const subject = address.kind === "verdict" ? verdictAgreementFor(address, verdictRead)?.summary :
+      (subjectRevision === undefined ? undefined : workspace.agreement_summaries.find((item) =>
       item.change_id === current && item.request_revision === subjectRevision)?.summary) ??
       changes.find((change) => change.change_id === current)?.summary ??
       unreadable.find((change) => change.change_id === current)?.summary ??
