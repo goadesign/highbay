@@ -702,6 +702,16 @@ func TestManagedGuideTerminalPersistenceAndValidation(t *testing.T) {
 	assert.Equal(t, server.state.Record.SavedChoices, reopened.Record.SavedChoices,
 		"ClearManagedGuideTerminal must preserve fields saved after Discover")
 
+	// The subscriber can miss a relabeling while the terminal keeps running.
+	require.NoError(t, server.RestartRole(userContext(server.state), "guide", nil))
+	require.Equal(t, "t8", server.persistedManagedGuideTerminal())
+	relabeled, err := fakes.core.Label(t.Context(), "t8", map[string]string{labelManaged: ""})
+	require.NoError(t, err)
+	require.Equal(t, hc.StateLive, relabeled.State)
+	server.reconcileObservedGuideTerminal(t.Context(), fakes.core, snapshot, record.ID)
+	assert.Empty(t, server.state.Record.Agents[handle].Terminal,
+		"a live terminal that no longer belongs to the managed guide loses its saved address")
+
 	// validateAgent rejects Terminal on non-guide roles and invalid terminal identifiers.
 	assert.NoError(t, validateAgent(handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: "t-12"}))
 	assert.Error(t, validateAgent("builder-1", agentRecord{Role: "builder", Folder: record.Directory, Terminal: "t-12"}))
