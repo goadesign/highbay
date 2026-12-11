@@ -393,11 +393,6 @@ summary:focus-visible {
   animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
 }
 
-.ui-popover[data-state="closed"] {
-  pointer-events: none;
-  animation: highbay-menu-out 110ms var(--ease-accel) both;
-}
-
 .ui-alert {
   border: 1px solid var(--border);
   border-radius: var(--r-md);

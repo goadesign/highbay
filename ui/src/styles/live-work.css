@@ -95,15 +95,8 @@
   transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
 }
 
-.quick-message-popover[data-state="closing"] {
-  pointer-events: none;
-  opacity: 0;
-  transform: translateY(var(--motion-y-md)) scale(var(--motion-scale-in));
-  transition: transform var(--dur-short) var(--ease-accel), opacity var(--dur-short) var(--ease-standard);
-}
-
 @starting-style {
-  .quick-message-popover[data-state="open"] {
+  .quick-message-popover {
     opacity: 0;
     transform: translateY(var(--motion-y-md)) scale(var(--motion-scale-in));
   }

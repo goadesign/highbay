@@ -13,7 +13,7 @@ import type {
 } from "../types";
 import { useDialogPortalContainer } from "./dialog";
 import { Icon } from "./icon";
-import { isNarrowEditableFocused, usePresence } from "./motion";
+import { isNarrowEditableFocused } from "./motion";
 import { Badge, Button, LinkButton } from "./primitives";
 import { renderProseWithMentions, RoleAvatar } from "./team-activity";
 import { WorkspaceLink } from "./workspace-bar";
@@ -440,16 +440,7 @@ export function ArrivalToast({
   onHide,
   onOpenTray,
 }: ArrivalToastProps) {
-  const toastRef = useRef<HTMLElement>(null);
   const open = request !== null && request.kind === "message" && request.message !== undefined;
-  const presence = usePresence(open, toastRef);
-  const retainedRef = useRef<{ request: WorkspaceAgentRequest; message?: TeamMessage; extraCount: number } | null>(null);
-  if (open && request !== null) {
-    retainedRef.current = { request, message, extraCount };
-  }
-  const active = open && request !== null
-    ? { request, message, extraCount }
-    : retainedRef.current;
 
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
@@ -484,22 +475,19 @@ export function ArrivalToast({
     return () => document.removeEventListener("focusin", handleFocusIn);
   }, [open]);
 
-  if (!presence.mounted || active === null || active.request.message === undefined) {
+  if (request === null || request.kind !== "message" || request.message === undefined) {
     return null;
   }
 
-  const req = active.request;
-  const ref = active.request.message;
-  const name = formatSenderName(req.role, req.service_key, serviceTitles, singleServiceKey);
-  const preview = req.summary;
+  const ref = request.message;
+  const name = formatSenderName(request.role, request.service_key, serviceTitles, singleServiceKey);
+  const preview = request.summary;
   const asksQuestion = preview.includes("?");
 
   return (
     <aside
-      ref={toastRef}
       id="highbay-arrival-toast"
       className="arrival-toast"
-      data-state={presence.state}
       data-message-id={teamMessageRefID(ref)}
       role="status"
       aria-live="polite"
@@ -515,7 +503,7 @@ export function ArrivalToast({
     >
       <div className="arrival-toast-head">
         <div className="arrival-toast-who">
-          <RoleAvatar role={req.role} />
+          <RoleAvatar role={request.role} />
           <strong>{name}</strong>
           <span>{asksQuestion ? "asked you" : "messaged you"}</span>
         </div>
@@ -529,14 +517,14 @@ export function ArrivalToast({
         </button>
       </div>
       <p className="arrival-toast-body">
-        {renderProseWithMentions(preview, active.message?.mentions ?? [], serviceTitles, singleServiceKey)}
+        {renderProseWithMentions(preview, message?.mentions ?? [], serviceTitles, singleServiceKey)}
       </p>
       {dismissError === null ? null : (
         <p className="workspace-error arrival-toast-error" role="alert">{dismissError}</p>
       )}
       <div className="arrival-toast-foot">
         <div className="arrival-toast-actions">
-          <Button variant="primary" disabled={disabled} onClick={() => onReply(req)}>
+          <Button variant="primary" disabled={disabled} onClick={() => onReply(request)}>
             Reply
           </Button>
           <Button
@@ -548,9 +536,9 @@ export function ArrivalToast({
             {dismissing ? "Dismissing…" : "Dismiss"}
           </Button>
         </div>
-        {active.extraCount > 0 ? (
+        {extraCount > 0 ? (
           <LinkButton variant="quiet" onClick={onOpenTray}>
-            +{active.extraCount} more in Needs you
+            +{extraCount} more in Needs you
           </LinkButton>
         ) : null}
       </div>

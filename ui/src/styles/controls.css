@@ -193,8 +193,7 @@
   animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
 }
 
-.workspace-options-panel[data-state="closed"],
-.ui-select-content[data-state="closed"] {
+.workspace-options-panel[data-state="closed"] {
   pointer-events: none;
   animation: highbay-menu-out 110ms var(--ease-accel) both;
 }
