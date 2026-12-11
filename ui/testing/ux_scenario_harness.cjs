@@ -3496,6 +3496,29 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
         }
       }
       await setViewportAndTheme(target, viewport, themes[0]);
+      // A moving row becomes the title's offset parent. Scrolling during that
+      // move must still count a Tester whose title lies below the viewport.
+      await evaluate(target, `(() => {
+        const list = document.querySelector(".activity-panel-details");
+        const title = Array.from(list.querySelectorAll(".activity-panel-role-title strong"))
+          .find(node => node.textContent === "Tester");
+        const move = title.closest("[data-activity-role]").animate([
+          { transform: "translateY(4px)" }, { transform: "none" },
+        ], { duration: 200 });
+        move.pause();
+        move.currentTime = 0;
+        window.__overflowMove = move;
+        list.scrollTop = 1;
+      })()`);
+      await waitForPaint(target);
+      const moving = await evaluate(target, measure);
+      if (!moving.testerBelow || !moving.cue) {
+        throw new Error(`Activity overflow (${size}) lost the cue while scrolling during a row move: ${JSON.stringify(moving)}`);
+      }
+      await evaluate(target, `(() => {
+        window.__overflowMove.cancel();
+        delete window.__overflowMove;
+      })()`);
       const message = `Array.from(document.querySelectorAll(".activity-panel-role .activity-panel-actions button"))
         .find(button => button.textContent.trim() === "Message")`;
       await evaluate(target, `(() => {

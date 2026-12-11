@@ -57,8 +57,12 @@ function workingRowsBelow(viewport: HTMLDivElement, footerHeight: number): HTMLE
   const hidden: HTMLElement[] = [];
   let overflows = false;
   for (const role of viewport.querySelectorAll<HTMLElement>("[data-activity-working]")) {
-    const top = role.querySelector<HTMLElement>(".activity-panel-role-title")?.offsetTop;
-    if (top === undefined || top < bottom - 1) continue;
+    const title = role.querySelector<HTMLElement>(".activity-panel-role-title");
+    if (title === null) continue;
+    // A translating role becomes its title's offset parent. Keep the title
+    // in scroll-area coordinates before comparing it with the visible edge.
+    const top = title.offsetTop + (title.offsetParent === role ? role.offsetTop : 0);
+    if (top < bottom - 1) continue;
     hidden.push(role);
     if (top >= bottom + footerHeight - 1) overflows = true;
   }
