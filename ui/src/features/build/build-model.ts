@@ -149,10 +149,10 @@ export function workerBlockerForTester(blockers: readonly BuildWorkerBlocker[]):
 
 // buildServices shows checks only when they were observed for the displayed target.
 export function buildServices(target: BuildTargetProgress, saved: ChangeBuild["build"] | null): BuildServiceSummary[] {
-  if (target.setup.progress.state !== "ready" || saved?.state !== "started" ||
-    saved.target_progress?.target.id !== target.target.id) return [];
+  const current = buildDetailsForTarget(target.target.id, saved);
+  if (target.setup.progress.state !== "ready" || current === null) return [];
   const attached = new Set(target.running_attached_workers.map((worker) => worker.service_key));
-  return (saved.slices ?? []).map((slice) => {
+  return (current.slices ?? []).map((slice) => {
     const onPreviousTarget = slice.adopted_target_id !== undefined && slice.adopted_target_id !== target.target.id;
     const update = slice.update_state ?? (onPreviousTarget ? "waiting" : undefined);
     const blocker = workerBlockerForService(target.worker_blockers, slice.service_key, slice.worker_handle);
@@ -256,10 +256,10 @@ export function settledBuildWorkerHandles(
   roles: readonly TeamRoleState[],
 ): ReadonlySet<string> {
   const settled = new Set<string>();
-  if (target === undefined || saved?.state !== "started" || saved.target_progress?.target.id !== target.target.id) {
-    return settled;
-  }
-  const slices = saved.slices ?? [];
+  if (target === undefined) return settled;
+  const current = buildDetailsForTarget(target.target.id, saved);
+  if (current === null) return settled;
+  const slices = current.slices ?? [];
   const unresolvedHandles = new Set<string>();
   const checkedHandles = new Set<string>();
   let hasUnassignedUnchecked = false;
@@ -279,7 +279,7 @@ export function settledBuildWorkerHandles(
       if (!unresolvedHandles.has(handle)) settled.add(handle);
     }
   }
-  if (saved.test_writer.tests.state === "accepted" || saved.test_writer.tests.state === "not_used") {
+  if (current.test_writer.tests.state === "accepted" || current.test_writer.tests.state === "not_used") {
     const buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id));
     for (const role of roles) {
       if (role.role === "test_writer" && roleMatchesChangeScope(role, undefined, buildChangeIDs)) {
@@ -344,8 +344,7 @@ export function buildBarStatus(
     return { label: "Build needs attention", attention: true, pulse: false };
   }
   const buildChangeIDs = new Set(targetProgress.target.agreements.map((item) => item.change_id));
-  const currentDetails = saved?.state === "started" && saved.target_progress?.target.id === targetProgress.target.id
-    ? saved : null;
+  const currentDetails = buildDetailsForTarget(targetProgress.target.id, saved);
   const slices = currentDetails?.slices ?? [];
   const unresolvedBuilderKeys = new Set(
     slices.filter((slice) => slice.state !== "checked" || slice.conflict_paths.length > 0 || slice.update_state !== undefined)
@@ -386,8 +385,7 @@ export function buildStageWorkers(
   roles: readonly TeamRoleState[],
 ): BuildStageWorkers {
   const buildChangeIDs = new Set(target.target.agreements.map((item) => item.change_id));
-  const currentDetails = saved?.state === "started" && saved.target_progress?.target.id === target.target.id
-    ? saved : null;
+  const currentDetails = buildDetailsForTarget(target.target.id, saved);
   const usesTester = currentDetails !== null && currentDetails.test_writer.tests.state !== "not_used";
   const baseTesterStatus = target.setup.progress.state === "ready"
     ? buildTesterStatus(currentDetails, usesTester)
@@ -514,4 +512,10 @@ export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgre
   if (open.total_slices === undefined || open.checked_slices === undefined) return "Build in progress";
   if (open.total_slices === 1) return open.checked_slices === 1 ? "Service checked" : "Building the service";
   return `${open.checked_slices} of ${open.total_slices} services checked`;
+}
+
+// buildDetailsForTarget admits saved details only for the target the workspace
+// is displaying. A target can change between the workspace and details reads.
+function buildDetailsForTarget(targetID: string, details: ChangeBuild["build"] | null) {
+  return details?.state === "started" && details.target_progress?.target.id === targetID ? details : null;
 }

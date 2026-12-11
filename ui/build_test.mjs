@@ -10913,6 +10913,41 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   assert.equal(buildStagePermissionHtml.includes("Open terminal"), false,
     "WorkspaceBuildStage leaves a finished worker's terminal request with Activity and Needs you");
 
+  // A details read can run after the next target was accepted, while the
+  // workspace overview still identifies the previous target.
+  const earlierProgress = {
+    ...openBuildReady.target_progress,
+    phase: "implementing",
+    verification: undefined,
+  };
+  const earlierWorkspace = {
+    ...buildStageProps.workspace,
+    open_build: { ...openBuildReady, target_progress: earlierProgress, checked_slices: 0 },
+  };
+  const laterDetails = {
+    ...buildStageProps.buildDetails,
+    target_progress: { ...earlierProgress, target: { ...earlierProgress.target, id: "tgt-2" } },
+  };
+  const waitingForTargetHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+    ...buildStageProps,
+    workspace: earlierWorkspace,
+    heading: "Build in progress",
+    buildDetails: laterDetails,
+  }));
+  assert.match(waitingForTargetHtml, /Loading build progress…/,
+    "a newer GetBuild response cannot make the earlier workspace appear loaded");
+  assert.doesNotMatch(waitingForTargetHtml, /data-build-stage="service"/,
+    "service rows wait for a matching target");
+  const matchingTargetHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+    ...buildStageProps,
+    workspace: earlierWorkspace,
+    heading: "Build in progress",
+    buildDetails: { ...laterDetails, target_progress: earlierProgress },
+  }));
+  assert.match(matchingTargetHtml, /data-build-stage="service"/,
+    "matching details show the displayed target's service rows");
+  assert.doesNotMatch(matchingTargetHtml, /Loading build progress…/);
+
   const stoppedWorkerBuild = {
     ...openBuildReady,
     target_progress: {

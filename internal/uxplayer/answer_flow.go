@@ -87,8 +87,21 @@ func takeAnswerFlow(ctx context.Context, ws *workspace) error {
 	return nil
 }
 
-// reviseProposalBeforeAnswers checks an ordinary Architect revision while the
-// reader has an open proposal and has yet to send a decision answer.
+// evaluateDraftBeforeAnswers completes an ordinary evaluation while the
+// last published proposal stays available to the reader.
+func evaluateDraftBeforeAnswers(ctx context.Context, ws *workspace) error {
+	draft, err := prepareReservationDraft(ctx, ws, "docs/design/reservation-pickup.md",
+		"# Picking up reservations\n\nMembers collect a hold at the pickup desk.\n")
+	if err != nil {
+		return err
+	}
+	ws.run.answerDraftRefresh = draft.OpID
+	ws.run.summary = "The Architect evaluated the draft while the previous proposal remains published."
+	return nil
+}
+
+// reviseProposalBeforeAnswers publishes the evaluated draft separately so the
+// browser can receive workspace and proposal reads taken across publication.
 func reviseProposalBeforeAnswers(ctx context.Context, ws *workspace) error {
 	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
 		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
@@ -96,8 +109,7 @@ func reviseProposalBeforeAnswers(ctx context.Context, ws *workspace) error {
 		return err
 	}
 	err = reviseReservationProposal(ctx, ws, card, card.RequestRevision, nil,
-		"docs/design/reservation-pickup.md", "# Picking up reservations\n\nMembers collect a hold at the pickup desk.\n",
-		"Explain where members collect a reservation.")
+		ws.run.answerDraftRefresh, "Explain where members collect a reservation.")
 	if err == nil {
 		ws.run.summary = "The Architect revised and evaluated the proposal before answers were sent."
 	}
@@ -120,36 +132,46 @@ func publishAnswerFlow(ctx context.Context, ws *workspace) error {
 	if !ok {
 		return errors.New("the Architect has no applying answer update")
 	}
+	draft, err := prepareReservationDraft(ctx, ws, "docs/design/reservation-holds.md",
+		"# Reservation holds\n\nHold an unclaimed reservation for one full day. Notify the library member when it expires.\n")
+	if err != nil {
+		return err
+	}
 	err = reviseReservationProposal(ctx, ws, card, work.RequestRevision, &work.UpdateID,
-		"docs/design/reservation-holds.md",
-		"# Reservation holds\n\nHold an unclaimed reservation for one full day. Notify the library member when it expires.\n",
-		"Document the reservation window and who gets a notice.")
+		draft.OpID, "Document the reservation window and who gets a notice.")
 	if err == nil {
 		ws.run.summary = "The Architect updated the design from both saved answers."
 	}
 	return err
 }
 
-// reviseReservationProposal publishes a saved evaluation of one document edit
-// on the current proposal, optionally completing the exact claimed answer update.
-func reviseReservationProposal(
-	ctx context.Context, ws *workspace, card *genhighbay.ChangeCard, revision string,
-	updateID *string, path, words, note string,
-) error {
+// prepareReservationDraft evaluates a document edit in the Architect's draft.
+func prepareReservationDraft(
+	ctx context.Context, ws *workspace, path, words string,
+) (*genhighbay.StoryRefresh, error) {
 	draft, err := ws.refresh(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if err := os.WriteFile(filepath.Join(draft.DraftFolder, path), []byte(words), 0o600); err != nil {
-		return err
+	path = filepath.Join(draft.DraftFolder, path)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return nil, err
 	}
-	draft, err = ws.refresh(ctx)
-	if err != nil {
-		return err
+	if err := os.WriteFile(path, []byte(words), 0o600); err != nil {
+		return nil, err
 	}
-	_, err = ws.guide.ReviseChange()(ctx, &genhighbay.ReviseChangePayload{
+	return ws.refresh(ctx)
+}
+
+// reviseReservationProposal publishes the evaluated draft as a revision of
+// the current proposal, completing the exact claimed answer when supplied.
+func reviseReservationProposal(
+	ctx context.Context, ws *workspace, card *genhighbay.ChangeCard,
+	revision string, updateID, refreshID *string, note string,
+) error {
+	_, err := ws.guide.ReviseChange()(ctx, &genhighbay.ReviseChangePayload{
 		ChangeID: card.ChangeID, RequestRevision: revision, Prompt: card.Prompt,
-		RevisionNote: note, StoryRefreshOpID: draft.OpID, DesignUpdateID: updateID,
+		RevisionNote: note, StoryRefreshOpID: refreshID, DesignUpdateID: updateID,
 		Analysis: &genhighbay.CP1RevisionAnalysis{
 			Summary:     "Explain how reservation holds expire",
 			Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{}, Examples: []*genhighbay.CP1RevisionAnalysisExample{},

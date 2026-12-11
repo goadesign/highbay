@@ -652,6 +652,7 @@ export async function readSelectedChange(
   },
 ): Promise<
   | { kind: "aborted" }
+  | { kind: "outdated" }
   | { kind: "network"; message: string }
   | { kind: "verdict"; changeID: string; runID: string }
   | { kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null; followAddress?: WorkspaceAddress }
@@ -676,6 +677,14 @@ export async function readSelectedChange(
   if (proposal === null) return { kind: "ok", selected: { brief: briefRead.result }, subjectError: null };
 
   const card = proposal.result;
+  const opened = current.proposal;
+  const workspaceProposal = latest.designing.find((item) => item.state === "proposal" && item.change_id === current.id);
+  const savedProposal = card.proposed_revision ?? (card.status === "needs_confirmation" ? card : undefined);
+  // An ordinary revision can land between the two reads. Keep the previous
+  // view until the workspace and Change Card describe the same live proposal.
+  if (opened?.saved !== true && workspaceProposal?.request_revision !== savedProposal?.request_revision) {
+    return { kind: "outdated" };
+  }
   options.observeUpdates(card.change_id, card.design_updates?.items ?? []);
   if (current.discover === true) {
     return { kind: "ok", selected: { brief: briefRead.result, card }, subjectError: null };
@@ -684,8 +693,7 @@ export async function readSelectedChange(
   if (pendingVerdict !== undefined) {
     return { kind: "verdict", changeID: pendingVerdict.change_id, runID: pendingVerdict.run_id };
   }
-  const published = card.proposed_revision ?? card;
-  const opened = current.proposal;
+  const published = savedProposal ?? card;
   const changed = opened !== undefined && opened.revision !== published.request_revision;
   const keepDraft = () => changed && !opened.saved && options.editingProposal();
   const retain = existing?.brief.change_id === current.id &&
