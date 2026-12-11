@@ -6929,10 +6929,10 @@ func (u *VerificationTestSource) UnmarshalJSON(data []byte) error {
 
 // WorkspaceActivityActor holds exactly one of its branch values.
 type WorkspaceActivityActor struct {
-	kind           WorkspaceActivityActorKind
-	agent          *WorkspaceAgentActivity
-	highbay        WorkspaceOperationActivity
-	pendingAnswers *WorkspacePendingAnswers
+	kind         WorkspaceActivityActorKind
+	agent        *WorkspaceAgentActivity
+	highbay      WorkspaceOperationActivity
+	designUpdate *WorkspaceDesignUpdateActivity
 }
 
 // WorkspaceActivityActorKind records which WorkspaceActivityActor branch is selected.
@@ -6943,8 +6943,8 @@ const (
 	WorkspaceActivityActorKindAgent WorkspaceActivityActorKind = "agent"
 	// WorkspaceActivityActorKindHighbay identifies the highbay branch.
 	WorkspaceActivityActorKindHighbay WorkspaceActivityActorKind = "highbay"
-	// WorkspaceActivityActorKindPendingAnswers identifies the pending_answers branch.
-	WorkspaceActivityActorKindPendingAnswers WorkspaceActivityActorKind = "pending_answers"
+	// WorkspaceActivityActorKindDesignUpdate identifies the design_update branch.
+	WorkspaceActivityActorKindDesignUpdate WorkspaceActivityActorKind = "design_update"
 )
 
 // Kind returns the selected branch.
@@ -7000,27 +7000,27 @@ func (u *WorkspaceActivityActor) SetHighbay(v WorkspaceOperationActivity) {
 	}
 }
 
-// NewWorkspaceActivityActorPendingAnswers constructs WorkspaceActivityActor with the pending_answers branch set.
-func NewWorkspaceActivityActorPendingAnswers(v *WorkspacePendingAnswers) WorkspaceActivityActor {
+// NewWorkspaceActivityActorDesignUpdate constructs WorkspaceActivityActor with the design_update branch set.
+func NewWorkspaceActivityActorDesignUpdate(v *WorkspaceDesignUpdateActivity) WorkspaceActivityActor {
 	return WorkspaceActivityActor{
-		kind:           WorkspaceActivityActorKindPendingAnswers,
-		pendingAnswers: v,
+		kind:         WorkspaceActivityActorKindDesignUpdate,
+		designUpdate: v,
 	}
 }
 
-// AsPendingAnswers returns the value when the pending_answers branch is selected.
-func (u WorkspaceActivityActor) AsPendingAnswers() (_ *WorkspacePendingAnswers, ok bool) {
-	if u.kind != WorkspaceActivityActorKindPendingAnswers {
+// AsDesignUpdate returns the value when the design_update branch is selected.
+func (u WorkspaceActivityActor) AsDesignUpdate() (_ *WorkspaceDesignUpdateActivity, ok bool) {
+	if u.kind != WorkspaceActivityActorKindDesignUpdate {
 		return
 	}
-	return u.pendingAnswers, true
+	return u.designUpdate, true
 }
 
-// SetPendingAnswers selects the pending_answers branch and stores v.
-func (u *WorkspaceActivityActor) SetPendingAnswers(v *WorkspacePendingAnswers) {
+// SetDesignUpdate selects the design_update branch and stores v.
+func (u *WorkspaceActivityActor) SetDesignUpdate(v *WorkspaceDesignUpdateActivity) {
 	*u = WorkspaceActivityActor{
-		kind:           WorkspaceActivityActorKindPendingAnswers,
-		pendingAnswers: v,
+		kind:         WorkspaceActivityActorKindDesignUpdate,
+		designUpdate: v,
 	}
 }
 
@@ -7038,7 +7038,7 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
-			string(WorkspaceActivityActorKindPendingAnswers),
+			string(WorkspaceActivityActorKindDesignUpdate),
 		})
 	case WorkspaceActivityActorKindAgent:
 		if u.agent == nil {
@@ -7047,16 +7047,16 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return u.agent, nil
 	case WorkspaceActivityActorKindHighbay:
 		return u.highbay, nil
-	case WorkspaceActivityActorKindPendingAnswers:
-		if u.pendingAnswers == nil {
+	case WorkspaceActivityActorKindDesignUpdate:
+		if u.designUpdate == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceActivityActor")
 		}
-		return u.pendingAnswers, nil
+		return u.designUpdate, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
-			string(WorkspaceActivityActorKindPendingAnswers),
+			string(WorkspaceActivityActorKindDesignUpdate),
 		})
 	}
 }
@@ -7104,12 +7104,12 @@ func (u *WorkspaceActivityActor) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetHighbay(v)
-	case string(WorkspaceActivityActorKindPendingAnswers):
-		var v *WorkspacePendingAnswers
+	case string(WorkspaceActivityActorKindDesignUpdate):
+		var v *WorkspaceDesignUpdateActivity
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetPendingAnswers(v)
+		u.SetDesignUpdate(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceActivityActor")
@@ -7117,7 +7117,7 @@ func (u *WorkspaceActivityActor) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
-			string(WorkspaceActivityActorKindPendingAnswers),
+			string(WorkspaceActivityActorKindDesignUpdate),
 		})
 	}
 	return nil

@@ -121,23 +121,33 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         const role = roles.get(actor.value.handle);
         return role === undefined ? [] : [describeAgent(props, role, actor.value)];
       }
-      if (actor.type === "pending_answers" && subject.type === "change") {
-        const { update_id, request_revision } = actor.value;
+      if (actor.type === "design_update" && subject.type === "change") {
+        const { update_id, request_revision, kind, phase, has_answers } = actor.value;
+        const title = {
+          answer: "Saved answers",
+          document_edit: "Document edit",
+          undo: "Undo",
+          restore: "Restore",
+        }[kind];
+        const summary = phase === "pending" ? "Waiting for the Architect" : "Applying";
         const receipt = address.kind === "change" && address.id === subject.value ? address.proposal?.receipt : undefined;
-        const open: ActivityPanelAction = {
+        const review = has_answers && !(receipt?.kind === "update" && receipt.updateID === update_id) ? {
           label: "Review answers",
-          onClick: () => onNavigate({ kind: "change", id: subject.value, proposal: {
-            revision: request_revision, receipt: { kind: "update", updateID: update_id },
-          } }),
-        };
+          onClick: () => {
+            if (phone && expanded) rememberExpansion(false);
+            onNavigate({ kind: "change", id: subject.value, proposal: {
+              revision: request_revision, receipt: { kind: "update", updateID: update_id },
+            } });
+          },
+        } satisfies ActivityPanelAction : undefined;
         return [{
           row: {
-            title: "Architect", updateID: update_id, detail: "Answers waiting", tone: "queued",
-            announcement: "Answers waiting for the Architect",
+            title, updateID: update_id, detail: summary, tone: "queued",
+            announcement: `${title}. ${summary}`, action: review,
           },
           role: {
-            handle: "answer-update:" + update_id, updateID: update_id, title: "Saved answers",
-            actions: receipt?.kind === "update" && receipt.updateID === update_id ? undefined : [{ ...open, id: "open" }],
+            handle: "design-update:" + update_id, updateID: update_id, title, summary,
+            actions: review === undefined ? undefined : [{ ...review, id: "open" }],
           },
         } satisfies ActivityPresentation];
       }
@@ -169,9 +179,13 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     detail: address.kind === "project" && workingAgents > 1 && first.agent && first.row.tone === "working"
       ? `${workingAgents} agents working` : first.row.detail,
   };
+  // Recent work supplies the summary. Saved operations and the team's order
+  // keep the expanded checklists from changing places as progress arrives.
+  const rosterOrder = new Map(workspace.team.roles.map((role, index) => [role.handle, index]));
   const details: ActivityPanelGroup[] = groups.map((group) => ({
     id: group.id, title: group.id === visible ? undefined : group.title,
-    roles: group.presented.map(({ role }) => role),
+    roles: group.presented.map(({ role }) => role).sort((a, b) =>
+      (rosterOrder.get(a.handle) ?? -1) - (rosterOrder.get(b.handle) ?? -1)),
   }));
   if (visibleGroup !== undefined) {
     const index = details.findIndex((group) => group.id === visibleGroup.id);
@@ -188,19 +202,21 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     setOpenedResult(runID);
     saveStoredValue(openedResultKey, runID);
   }
-  function toggle() {
-    if (expanded && first?.row.tone === "done" && first.runID !== undefined) acknowledgeResult(first.runID);
-    const next = expanded ? "closed" : "open";
+  function rememberExpansion(open: boolean) {
+    const next = open ? "open" : "closed";
     setPreference(next);
     saveStoredValue(expandedKey, next);
+  }
+  function toggle() {
+    if (expanded && first?.row.tone === "done" && first.runID !== undefined) acknowledgeResult(first.runID);
+    rememberExpansion(!expanded);
   }
   return <>
     <span className="answer-handoff-dot" ref={handoffDot} aria-hidden="true" />
     <ActivityPanel row={row} groups={details} expanded={expanded} focusHandle={focusHandle} onToggle={toggle}
       onFocusHandled={() => {
         props.agents.consumeActivityFocus();
-        setPreference("open");
-        saveStoredValue(expandedKey, "open");
+        rememberExpansion(true);
       }}
     />
   </>;
@@ -294,13 +310,13 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
   return {
     agent: true,
     row: {
-      title: name, updateID: work.design_update_id,
+      title: name,
       detail: sent ?? (tone === "working" && doing >= 0 ? work.steps[doing].title : detail),
       tone, count, action: recovery ?? action,
       announcement: tone === "working" ? `${name} has work in progress` : `${name}. ${detail}`,
     },
     role: {
-      handle: role.handle, updateID: work.design_update_id, title: name, summary: sent ?? detail, steps: work.steps, messages,
+      handle: role.handle, title: name, summary: sent ?? detail, steps: work.steps, messages,
       error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
       actions: [recovery, terminal, message].filter((item) => item !== undefined),
     },

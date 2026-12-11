@@ -127,6 +127,7 @@
 }
 
 .activity-panel-details {
+  flex: 1;
   overflow: auto;
   padding-block: 4px 6px;
   overscroll-behavior: contain;

@@ -1586,7 +1586,7 @@ export interface WorkspaceActivity {
 }
 
 export interface WorkspaceActivityWork {
-  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "evaluating_design" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "pending_answers"; "value": WorkspacePendingAnswers });
+  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "evaluating_design" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "design_update"; "value": WorkspaceDesignUpdateActivity });
 }
 
 export interface WorkspaceAdoption {
@@ -1596,7 +1596,6 @@ export interface WorkspaceAdoption {
 }
 
 export interface WorkspaceAgentActivity {
-  design_update_id?: string;
   handle: string;
   headline?: string;
   state: "starting" | "waiting_to_open" | "reading" | "working" | "stopped" | "stopped_before_open" | "auth" | "permission" | "question" | "silent" | "error" | "input";
@@ -1629,6 +1628,14 @@ export interface WorkspaceDesignUpdate {
   change_id: string;
   request_revision: string;
   summary: string;
+  update_id: string;
+}
+
+export interface WorkspaceDesignUpdateActivity {
+  has_answers: boolean;
+  kind: "document_edit" | "answer" | "restore" | "undo";
+  phase: "pending" | "applying";
+  request_revision: string;
   update_id: string;
 }
 
@@ -1665,11 +1672,6 @@ export interface WorkspaceOverview {
   version: string;
   waiting: WorkspaceAttention[];
   waiting_agreements: BuildAgreement[];
-}
-
-export interface WorkspacePendingAnswers {
-  request_revision: string;
-  update_id: string;
 }
 
 export interface WorkspaceProposal {
@@ -11640,11 +11642,11 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
-                  "pending_answers"
+                  "design_update"
                 ]
               },
               "value": {
-                "$ref": "#/$defs/WorkspacePendingAnswers"
+                "$ref": "#/$defs/WorkspaceDesignUpdateActivity"
               }
             },
             "additionalProperties": false
@@ -11689,9 +11691,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "steps"
     ],
     "properties": {
-      "design_update_id": {
-        "type": "string"
-      },
       "handle": {
         "type": "string"
       },
@@ -11943,6 +11942,44 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WorkspaceDesignUpdateActivity": {
+    "type": "object",
+    "required": [
+      "update_id",
+      "request_revision",
+      "kind",
+      "phase",
+      "has_answers"
+    ],
+    "properties": {
+      "has_answers": {
+        "type": "boolean"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "document_edit",
+          "answer",
+          "restore",
+          "undo"
+        ]
+      },
+      "phase": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "applying"
+        ]
+      },
+      "request_revision": {
+        "type": "string"
+      },
+      "update_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkspaceOpenBuild": {
     "type": "object",
     "required": [
@@ -12099,22 +12136,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/BuildAgreement"
         }
-      }
-    },
-    "additionalProperties": false
-  },
-  "WorkspacePendingAnswers": {
-    "type": "object",
-    "required": [
-      "update_id",
-      "request_revision"
-    ],
-    "properties": {
-      "request_revision": {
-        "type": "string"
-      },
-      "update_id": {
-        "type": "string"
       }
     },
     "additionalProperties": false

@@ -3956,6 +3956,34 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.match(stopped, />Start</);
   assert.doesNotMatch(stopped, /Applying your design update/);
 
+  const roster = [
+    { ...blockedBuilder, handle: "builder-catalog", service_key: "catalog" },
+    { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
+    { ...baseRole, handle: "tester", role: "test_writer" },
+  ];
+  const activityWithOrder = (roles) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+    workspace: {
+      designing: [], merged: [], waiting: [],
+      activity: [{
+        subject: { type: "project", value: {} },
+        work: roles.map((role) => ({
+          actor: { type: "agent", value: { handle: role.handle, state: "working", steps: [] } },
+        })),
+      }],
+      team: { roles: roster, recent_messages: [], channel: "#team" },
+    },
+    address: { kind: "project" },
+    changes: [], serviceTitles: new Map(), agents: { state: {} },
+    disabled: false, disconnected: false,
+  }));
+  for (const order of [[roster[0], roster[2], roster[1]], [roster[2], roster[1], roster[0]]]) {
+    const activity = activityWithOrder(order);
+    assertAppearsBefore(activity, 'data-activity-role="builder-catalog"', 'data-activity-role="builder-loans"',
+      "a progress update must keep the Builder rows in roster order");
+    assertAppearsBefore(activity, 'data-activity-role="builder-loans"', 'data-activity-role="tester"',
+      "a progress update must keep the Tester below the Builders");
+  }
+
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
   const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
@@ -8903,6 +8931,39 @@ test("Project channel auto-follow, clean question callouts, unified server atten
     const host = dom.window.document.getElementById("root");
     root = createRoot(host);
     globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+    // Reviewing a saved reply opens its exact receipt and clears the phone sheet.
+    const { WorkspaceActivity } = bundleModule("src/workspace-activity.tsx", domGlobals);
+    dom.window.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
+    dom.window.localStorage.setItem("highbay.activity-panel", "open");
+    let opened;
+    React.act(() => root.render(React.createElement(WorkspaceActivity, {
+      workspace: {
+        designing: [], merged: [], waiting: [],
+        activity: [{
+          subject: { type: "change", value: "receipts" },
+          work: [{ actor: { type: "design_update", value: {
+            update_id: "saved-reply", request_revision: "current-revision",
+            kind: "document_edit", phase: "applying", has_answers: true,
+          } } }],
+        }],
+        team: { roles: [], recent_messages: [], channel: "#proj" },
+      },
+      address: { kind: "change", id: "receipts" },
+      changes: [{ change_id: "receipts", summary: "Update receipts" }],
+      serviceTitles: new Map(), agents: { state: {} }, disabled: false, disconnected: false,
+      onNavigate: (address) => { opened = address; },
+    })));
+    const activityPanel = host.querySelector(".workspace-activity-panel");
+    assert.equal(activityPanel.dataset.expanded, "true");
+    assert.match(activityPanel.querySelector(".activity-panel-role").textContent, /Document edit.*Applying/);
+    React.act(() => activityPanel.querySelector(".activity-panel-actions button").click());
+    assert.equal(JSON.stringify(opened), JSON.stringify({
+      kind: "change", id: "receipts",
+      proposal: { revision: "current-revision", receipt: { kind: "update", updateID: "saved-reply" } },
+    }));
+    assert.equal(activityPanel.dataset.expanded, "false");
+    delete dom.window.matchMedia;
 
     const longMessages = Array.from({ length: 24 }, (_, i) => ({
       id: `#proj:${i + 1}`, seq: i + 1, target: "#proj",

@@ -92,6 +92,38 @@ var DesignAnswer = Type("DesignAnswer", func() {
 	Required("decision_key", "answer", "selection", "seen_revision")
 })
 
+// designUpdateEdits defines the accepted inputs and the kinds shown in activity.
+var designUpdateEdits = []struct {
+	// name is the input kind recorded when a person saves an update.
+	name string
+	// define describes that input's exact saved fields.
+	define func()
+}{
+	{"document_edit", func() {
+		Description("The text the person saved to a document.")
+		Attribute("path", String, "Repository-relative path of the authored Markdown document.")
+		Attribute("markdown", String, "Full accepted Markdown, including an outside edit to a generated block.")
+		Required("path", "markdown")
+	}},
+	{"answer", func() {
+		Description("The ordered choices the person asked the Architect to implement together.")
+		Attribute("choices", ArrayOf(DesignAnswer), "Accepted choices in order, each for a distinct Decision.", func() {
+			MinLength(1)
+		})
+		Required("choices")
+	}},
+	{"restore", func() {
+		Description("An earlier design the person wants to restore as a new proposal.")
+		Attribute("target_revision", String, "Revision with the design to restore.")
+		Required("target_revision")
+	}},
+	{"undo", func() {
+		Description("An applied update the person wants to reverse while preserving later changes.")
+		Attribute("target_update_id", String, "Applied update to reverse.")
+		Required("target_update_id")
+	}},
+}
+
 // DesignUpdate records the words a person saved and the result they reached.
 var DesignUpdate = Type("DesignUpdate", func() {
 	Description("One saved input in a change's ordered Design updates history.")
@@ -106,29 +138,9 @@ var DesignUpdate = Type("DesignUpdate", func() {
 		TypeName("DesignUpdateEdit")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "kind")
-		Attribute("document_edit", func() {
-			Description("The text the person saved to a document.")
-			Attribute("path", String, "Repository-relative path of the authored Markdown document.")
-			Attribute("markdown", String, "Full accepted Markdown, including an outside edit to a generated block.")
-			Required("path", "markdown")
-		})
-		Attribute("answer", func() {
-			Description("The ordered choices the person asked the Architect to implement together.")
-			Attribute("choices", ArrayOf(DesignAnswer), "Accepted choices in order, each for a distinct Decision.", func() {
-				MinLength(1)
-			})
-			Required("choices")
-		})
-		Attribute("restore", func() {
-			Description("An earlier design the person wants to restore as a new proposal.")
-			Attribute("target_revision", String, "Revision with the design to restore.")
-			Required("target_revision")
-		})
-		Attribute("undo", func() {
-			Description("An applied update the person wants to reverse while preserving later changes.")
-			Attribute("target_update_id", String, "Applied update to reverse.")
-			Required("target_update_id")
-		})
+		for _, edit := range designUpdateEdits {
+			Attribute(edit.name, edit.define)
+		}
 	})
 	OneOf("status", "The current outcome of the input.", func() {
 		TypeName("DesignUpdateState")

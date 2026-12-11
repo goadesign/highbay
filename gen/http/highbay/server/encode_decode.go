@@ -13980,14 +13980,14 @@ func marshalHighbayWorkspaceActivityWorkToWorkspaceActivityWorkResponseBody(v *h
 			u := res.Actor
 			u.SetHighbay((string)(obj))
 			res.Actor = u
-		case "pending_answers":
-			actual, _ := v.Actor.AsPendingAnswers()
-			var obj *WorkspacePendingAnswersResponseBody
+		case "design_update":
+			actual, _ := v.Actor.AsDesignUpdate()
+			var obj *WorkspaceDesignUpdateActivityResponseBody
 			if actual != nil {
-				obj = marshalHighbayWorkspacePendingAnswersToWorkspacePendingAnswersResponseBody(actual)
+				obj = marshalHighbayWorkspaceDesignUpdateActivityToWorkspaceDesignUpdateActivityResponseBody(actual)
 			}
 			u := res.Actor
-			u.SetPendingAnswers((*WorkspacePendingAnswersResponseBody)(obj))
+			u.SetDesignUpdate((*WorkspaceDesignUpdateActivityResponseBody)(obj))
 			res.Actor = u
 		}
 	}
@@ -14000,10 +14000,9 @@ func marshalHighbayWorkspaceActivityWorkToWorkspaceActivityWorkResponseBody(v *h
 // type *highbay.WorkspaceAgentActivity.
 func marshalHighbayWorkspaceAgentActivityToWorkspaceAgentActivityResponseBody(v *highbay.WorkspaceAgentActivity) *WorkspaceAgentActivityResponseBody {
 	res := &WorkspaceAgentActivityResponseBody{
-		Handle:         v.Handle,
-		State:          v.State,
-		Headline:       v.Headline,
-		DesignUpdateID: v.DesignUpdateID,
+		Handle:   v.Handle,
+		State:    v.State,
+		Headline: v.Headline,
 	}
 	if v.Steps != nil {
 		res.Steps = make([]*ProgressStepResponseBody, len(v.Steps))
@@ -14021,13 +14020,16 @@ func marshalHighbayWorkspaceAgentActivityToWorkspaceAgentActivityResponseBody(v 
 	return res
 }
 
-// marshalHighbayWorkspacePendingAnswersToWorkspacePendingAnswersResponseBody
-// builds a value of type *WorkspacePendingAnswersResponseBody from a value of
-// type *highbay.WorkspacePendingAnswers.
-func marshalHighbayWorkspacePendingAnswersToWorkspacePendingAnswersResponseBody(v *highbay.WorkspacePendingAnswers) *WorkspacePendingAnswersResponseBody {
-	res := &WorkspacePendingAnswersResponseBody{
+// marshalHighbayWorkspaceDesignUpdateActivityToWorkspaceDesignUpdateActivityResponseBody
+// builds a value of type *WorkspaceDesignUpdateActivityResponseBody from a
+// value of type *highbay.WorkspaceDesignUpdateActivity.
+func marshalHighbayWorkspaceDesignUpdateActivityToWorkspaceDesignUpdateActivityResponseBody(v *highbay.WorkspaceDesignUpdateActivity) *WorkspaceDesignUpdateActivityResponseBody {
+	res := &WorkspaceDesignUpdateActivityResponseBody{
 		UpdateID:        v.UpdateID,
 		RequestRevision: v.RequestRevision,
+		Kind:            v.Kind,
+		Phase:           v.Phase,
+		HasAnswers:      v.HasAnswers,
 	}
 
 	return res

@@ -118,7 +118,7 @@ var WorkspaceOverview = Type("WorkspaceOverview", func() {
 	Description("The project owner's readable changes, team, open build, and requests for attention at one read.")
 	Attribute("version", String, "Opaque current workspace version to pass to wait_for_changes.")
 	Attribute("team", TeamSnapshot, "The project team's last observed role states and Chorus connectivity.")
-	Attribute("activity", ArrayOf(WorkspaceActivity), "Current observed work grouped by subject, newest subject first. Empty when no work is observed.")
+	Attribute("activity", ArrayOf(WorkspaceActivity), "Current observed work and queued Design updates grouped by subject, newest subject first. Empty when there is no current work.")
 	Attribute("designing", ArrayOf(WorkspaceChange), "Accepted briefs and changes whose first agreement is still being designed or reviewed.")
 	Attribute("ready_proposals", ArrayOf(WorkspaceProposal), "Proposals available for agreement, including proposals the owner chose to review later.")
 	Attribute("ready_agreements", ArrayOf(BuildAgreement), "Exact ordered agreements currently eligible to add. A caller can submit a prefix of this list.")

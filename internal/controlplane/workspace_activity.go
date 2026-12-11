@@ -76,25 +76,26 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 			work: &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorHighbay(kind)},
 		})
 	}
-	// A saved answer can wait behind an earlier edit or an unavailable
-	// Architect. Its queue entry establishes what is waiting.
+	// Saved updates keep their queue phase even when no Architect is connected.
 	for _, record := range state.records {
 		changeID := record.card.ChangeID
 		for _, update := range record.designUpdates {
-			if update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending {
+			phase := update.Item.Status.Kind()
+			if phase != genhighbay.DesignUpdateStateKindPending &&
+				phase != genhighbay.DesignUpdateStateKindApplying {
 				continue
 			}
-			if update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindAnswer && update.Item.Reply == nil {
-				continue
-			}
-			pending := &genhighbay.WorkspacePendingAnswers{
+			kind := update.Item.Input.Kind()
+			queued := &genhighbay.WorkspaceDesignUpdateActivity{
 				UpdateID: update.Item.UpdateID, RequestRevision: record.latest().card.RequestRevision,
+				Kind: string(kind), Phase: string(phase),
+				HasAnswers: kind == genhighbay.DesignUpdateEditKindAnswer || update.Item.Reply != nil,
 			}
 			entries = append(entries, activityWork{
 				subject: genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID)),
 				key:     "change:" + changeID,
 				at:      activityTimestamp(update.Item.AcceptedAt),
-				work:    &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorPendingAnswers(pending)},
+				work:    &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorDesignUpdate(queued)},
 			})
 		}
 	}
@@ -194,10 +195,6 @@ func selectAgentActivity(
 		kind = "waiting_to_open"
 	}
 	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle, State: kind, Steps: []*genhighbay.ProgressStep{}}
-	if update := updates[changeID]; role.Role == "guide" && update != nil &&
-		update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
-		result.DesignUpdateID = &update.Item.UpdateID
-	}
 	if kind != "stopped" && kind != "stopped_before_open" && kind != "error" && role.Progress != nil &&
 		(role.State == "working" || role.State == "waiting" || attention != "") {
 		result.Headline = &role.Progress.Headline
@@ -207,12 +204,7 @@ func selectAgentActivity(
 		if role.State != "working" {
 			return nil, ""
 		}
-		headline := ""
-		if update := updates[changeID]; result.DesignUpdateID != nil &&
-			(update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindAnswer || update.Item.Reply != nil) {
-			headline = "Applying your answers"
-		}
-		headline = cmp.Or(headline, strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
+		headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
 		if headline == "" {
 			return nil, ""
 		}

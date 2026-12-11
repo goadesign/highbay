@@ -1863,8 +1863,8 @@ type GetWorkspaceResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-	// Current observed work grouped by subject, newest subject first. Empty when
-	// no work is observed.
+	// Current observed work and queued Design updates grouped by subject, newest
+	// subject first. Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -2573,8 +2573,8 @@ type DeferProposalResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-	// Current observed work grouped by subject, newest subject first. Empty when
-	// no work is observed.
+	// Current observed work and queued Design updates grouped by subject, newest
+	// subject first. Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -2788,8 +2788,8 @@ type SetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-	// Current observed work grouped by subject, newest subject first. Empty when
-	// no work is observed.
+	// Current observed work and queued Design updates grouped by subject, newest
+	// subject first. Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -2853,8 +2853,8 @@ type RestoreSetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-	// Current observed work grouped by subject, newest subject first. Empty when
-	// no work is observed.
+	// Current observed work and queued Design updates grouped by subject, newest
+	// subject first. Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -12693,7 +12693,7 @@ type VerificationActivitySubjectResponseBody struct {
 // WorkspaceActivityWorkResponseBody is used to define fields on response body
 // types.
 type WorkspaceActivityWorkResponseBody struct {
-	// The role, project operation, or saved answers that have work.
+	// A role, project operation, or saved Design update.
 	Actor *WorkspaceActivityActorResponseBody `form:"actor,omitempty" json:"actor,omitempty" xml:"actor,omitempty"`
 }
 
@@ -12706,21 +12706,26 @@ type WorkspaceAgentActivityResponseBody struct {
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
-	// The Design update this role has taken, when its assignment is a Design
-	// update.
-	DesignUpdateID *string `form:"design_update_id,omitempty" json:"design_update_id,omitempty" xml:"design_update_id,omitempty"`
 	// Ordered steps the role reported for this work. Empty until the role reports
 	// a checklist.
 	Steps []*ProgressStepResponseBody `form:"steps,omitempty" json:"steps,omitempty" xml:"steps,omitempty"`
 }
 
-// WorkspacePendingAnswersResponseBody is used to define fields on response
-// body types.
-type WorkspacePendingAnswersResponseBody struct {
-	// Exact saved update holding the waiting answers.
+// WorkspaceDesignUpdateActivityResponseBody is used to define fields on
+// response body types.
+type WorkspaceDesignUpdateActivityResponseBody struct {
+	// Exact saved update to open on its change.
 	UpdateID *string `form:"update_id,omitempty" json:"update_id,omitempty" xml:"update_id,omitempty"`
-	// Proposal to open beside the waiting answers.
+	// Latest proposal to open beside the saved update.
 	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// What the person asked the Architect to apply.
+	Kind *string `form:"kind,omitempty" json:"kind,omitempty" xml:"kind,omitempty"`
+	// The saved queue phase. Pending waits for the Architect to take it. Applying
+	// means the Architect already took it.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
+	// True when the update holds choices or a reply to the Architect that the
+	// person can reopen.
+	HasAnswers *bool `form:"has_answers,omitempty" json:"has_answers,omitempty" xml:"has_answers,omitempty"`
 }
 
 // WorkspaceChangeResponseBody is used to define fields on response body types.
@@ -22503,10 +22508,10 @@ func (u *VerificationTestSourceResponseBody) UnmarshalJSON(data []byte) error {
 
 // WorkspaceActivityActorResponseBody holds exactly one of its branch values.
 type WorkspaceActivityActorResponseBody struct {
-	kind           WorkspaceActivityActorResponseBodyKind
-	agent          *WorkspaceAgentActivityResponseBody
-	highbay        string
-	pendingAnswers *WorkspacePendingAnswersResponseBody
+	kind         WorkspaceActivityActorResponseBodyKind
+	agent        *WorkspaceAgentActivityResponseBody
+	highbay      string
+	designUpdate *WorkspaceDesignUpdateActivityResponseBody
 }
 
 // WorkspaceActivityActorResponseBodyKind records which WorkspaceActivityActorResponseBody branch is selected.
@@ -22517,8 +22522,8 @@ const (
 	WorkspaceActivityActorResponseBodyKindAgent WorkspaceActivityActorResponseBodyKind = "agent"
 	// WorkspaceActivityActorResponseBodyKindHighbay identifies the highbay branch.
 	WorkspaceActivityActorResponseBodyKindHighbay WorkspaceActivityActorResponseBodyKind = "highbay"
-	// WorkspaceActivityActorResponseBodyKindPendingAnswers identifies the pending_answers branch.
-	WorkspaceActivityActorResponseBodyKindPendingAnswers WorkspaceActivityActorResponseBodyKind = "pending_answers"
+	// WorkspaceActivityActorResponseBodyKindDesignUpdate identifies the design_update branch.
+	WorkspaceActivityActorResponseBodyKindDesignUpdate WorkspaceActivityActorResponseBodyKind = "design_update"
 )
 
 // Kind returns the selected branch.
@@ -22574,27 +22579,27 @@ func (u *WorkspaceActivityActorResponseBody) SetHighbay(v string) {
 	}
 }
 
-// NewWorkspaceActivityActorResponseBodyPendingAnswers constructs WorkspaceActivityActorResponseBody with the pending_answers branch set.
-func NewWorkspaceActivityActorResponseBodyPendingAnswers(v *WorkspacePendingAnswersResponseBody) WorkspaceActivityActorResponseBody {
+// NewWorkspaceActivityActorResponseBodyDesignUpdate constructs WorkspaceActivityActorResponseBody with the design_update branch set.
+func NewWorkspaceActivityActorResponseBodyDesignUpdate(v *WorkspaceDesignUpdateActivityResponseBody) WorkspaceActivityActorResponseBody {
 	return WorkspaceActivityActorResponseBody{
-		kind:           WorkspaceActivityActorResponseBodyKindPendingAnswers,
-		pendingAnswers: v,
+		kind:         WorkspaceActivityActorResponseBodyKindDesignUpdate,
+		designUpdate: v,
 	}
 }
 
-// AsPendingAnswers returns the value when the pending_answers branch is selected.
-func (u WorkspaceActivityActorResponseBody) AsPendingAnswers() (_ *WorkspacePendingAnswersResponseBody, ok bool) {
-	if u.kind != WorkspaceActivityActorResponseBodyKindPendingAnswers {
+// AsDesignUpdate returns the value when the design_update branch is selected.
+func (u WorkspaceActivityActorResponseBody) AsDesignUpdate() (_ *WorkspaceDesignUpdateActivityResponseBody, ok bool) {
+	if u.kind != WorkspaceActivityActorResponseBodyKindDesignUpdate {
 		return
 	}
-	return u.pendingAnswers, true
+	return u.designUpdate, true
 }
 
-// SetPendingAnswers selects the pending_answers branch and stores v.
-func (u *WorkspaceActivityActorResponseBody) SetPendingAnswers(v *WorkspacePendingAnswersResponseBody) {
+// SetDesignUpdate selects the design_update branch and stores v.
+func (u *WorkspaceActivityActorResponseBody) SetDesignUpdate(v *WorkspaceDesignUpdateActivityResponseBody) {
 	*u = WorkspaceActivityActorResponseBody{
-		kind:           WorkspaceActivityActorResponseBodyKindPendingAnswers,
-		pendingAnswers: v,
+		kind:         WorkspaceActivityActorResponseBodyKindDesignUpdate,
+		designUpdate: v,
 	}
 }
 
@@ -22612,7 +22617,7 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
-			string(WorkspaceActivityActorResponseBodyKindPendingAnswers),
+			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
 	case WorkspaceActivityActorResponseBodyKindAgent:
 		if u.agent == nil {
@@ -22621,16 +22626,16 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return u.agent, nil
 	case WorkspaceActivityActorResponseBodyKindHighbay:
 		return u.highbay, nil
-	case WorkspaceActivityActorResponseBodyKindPendingAnswers:
-		if u.pendingAnswers == nil {
+	case WorkspaceActivityActorResponseBodyKindDesignUpdate:
+		if u.designUpdate == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
 		}
-		return u.pendingAnswers, nil
+		return u.designUpdate, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
-			string(WorkspaceActivityActorResponseBodyKindPendingAnswers),
+			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
 	}
 }
@@ -22678,12 +22683,12 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetHighbay(v)
-	case string(WorkspaceActivityActorResponseBodyKindPendingAnswers):
-		var v *WorkspacePendingAnswersResponseBody
+	case string(WorkspaceActivityActorResponseBodyKindDesignUpdate):
+		var v *WorkspaceDesignUpdateActivityResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
 			return err
 		}
-		u.SetPendingAnswers(v)
+		u.SetDesignUpdate(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceActivityActorResponseBody")
@@ -22691,7 +22696,7 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
-			string(WorkspaceActivityActorResponseBodyKindPendingAnswers),
+			string(WorkspaceActivityActorResponseBodyKindDesignUpdate),
 		})
 	}
 	return nil
@@ -56671,10 +56676,10 @@ func ValidateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				if !(actual == "initializing" || actual == "baseline" || actual == "evaluating_design" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
 					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
 				}
-			case "pending_answers":
-				actual, _ := body.Actor.AsPendingAnswers()
+			case "design_update":
+				actual, _ := body.Actor.AsDesignUpdate()
 				if actual != nil {
-					if err2 := validateWorkspacePendingAnswersResponseBody(actual, "body.actor.value"); err2 != nil {
+					if err2 := validateWorkspaceDesignUpdateActivityResponseBody(actual, "body.actor.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -56709,10 +56714,10 @@ func validateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				if !(actual == "initializing" || actual == "baseline" || actual == "evaluating_design" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
 					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
 				}
-			case "pending_answers":
-				actual, _ := body.Actor.AsPendingAnswers()
+			case "design_update":
+				actual, _ := body.Actor.AsDesignUpdate()
 				if actual != nil {
-					if err2 := validateWorkspacePendingAnswersResponseBody(actual, path+".actor.value"); err2 != nil {
+					if err2 := validateWorkspaceDesignUpdateActivityResponseBody(actual, path+".actor.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -56743,11 +56748,6 @@ func ValidateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 	if body.State != nil {
 		if !(*body.State == "starting" || *body.State == "waiting_to_open" || *body.State == "reading" || *body.State == "working" || *body.State == "stopped" || *body.State == "stopped_before_open" || *body.State == "auth" || *body.State == "permission" || *body.State == "question" || *body.State == "silent" || *body.State == "error" || *body.State == "input") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
-		}
-	}
-	if body.DesignUpdateID != nil {
-		if utf8.RuneCountInString(*body.DesignUpdateID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.design_update_id", *body.DesignUpdateID, utf8.RuneCountInString(*body.DesignUpdateID), 1, true))
 		}
 	}
 	for _, e := range body.Steps {
@@ -56782,11 +56782,6 @@ func validateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
 		}
 	}
-	if body.DesignUpdateID != nil {
-		if utf8.RuneCountInString(*body.DesignUpdateID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".design_update_id", *body.DesignUpdateID, utf8.RuneCountInString(*body.DesignUpdateID), 1, true))
-		}
-	}
 	for _, e := range body.Steps {
 		if e != nil {
 			if err2 := validateProgressStepResponseBody(e, path+".steps[*]"); err2 != nil {
@@ -56797,14 +56792,23 @@ func validateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 	return
 }
 
-// ValidateWorkspacePendingAnswersResponseBody runs the validations defined on
-// WorkspacePendingAnswers
-func ValidateWorkspacePendingAnswersResponseBody(body *WorkspacePendingAnswersResponseBody) (err error) {
+// ValidateWorkspaceDesignUpdateActivityResponseBody runs the validations
+// defined on WorkspaceDesignUpdateActivity
+func ValidateWorkspaceDesignUpdateActivityResponseBody(body *WorkspaceDesignUpdateActivityResponseBody) (err error) {
 	if body.UpdateID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", "body"))
 	}
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
+	if body.HasAnswers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("has_answers", "body"))
 	}
 	if body.UpdateID != nil {
 		if utf8.RuneCountInString(*body.UpdateID) < 1 {
@@ -56816,17 +56820,37 @@ func ValidateWorkspacePendingAnswersResponseBody(body *WorkspacePendingAnswersRe
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
 		}
 	}
+	if body.Kind != nil {
+		if !(*body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "restore" || *body.Kind == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"document_edit", "answer", "restore", "undo"}))
+		}
+	}
+	if body.Phase != nil {
+		if !(*body.Phase == "pending" || *body.Phase == "applying") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"pending", "applying"}))
+		}
+	}
 	return
 }
 
-// validateWorkspacePendingAnswersResponseBody checks WorkspacePendingAnswers
-// and reports errors using the path supplied by its caller
-func validateWorkspacePendingAnswersResponseBody(body *WorkspacePendingAnswersResponseBody, path string) (err error) {
+// validateWorkspaceDesignUpdateActivityResponseBody checks
+// WorkspaceDesignUpdateActivity and reports errors using the path supplied by
+// its caller
+func validateWorkspaceDesignUpdateActivityResponseBody(body *WorkspaceDesignUpdateActivityResponseBody, path string) (err error) {
 	if body.UpdateID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("update_id", path))
 	}
 	if body.RequestRevision == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", path))
+	}
+	if body.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", path))
+	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", path))
+	}
+	if body.HasAnswers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("has_answers", path))
 	}
 	if body.UpdateID != nil {
 		if utf8.RuneCountInString(*body.UpdateID) < 1 {
@@ -56836,6 +56860,16 @@ func validateWorkspacePendingAnswersResponseBody(body *WorkspacePendingAnswersRe
 	if body.RequestRevision != nil {
 		if utf8.RuneCountInString(*body.RequestRevision) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".request_revision", *body.RequestRevision, utf8.RuneCountInString(*body.RequestRevision), 1, true))
+		}
+	}
+	if body.Kind != nil {
+		if !(*body.Kind == "document_edit" || *body.Kind == "answer" || *body.Kind == "restore" || *body.Kind == "undo") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".kind", *body.Kind, []any{"document_edit", "answer", "restore", "undo"}))
+		}
+	}
+	if body.Phase != nil {
+		if !(*body.Phase == "pending" || *body.Phase == "applying") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".phase", *body.Phase, []any{"pending", "applying"}))
 		}
 	}
 	return

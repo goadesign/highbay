@@ -193,8 +193,12 @@ When the current design has already been agreed, **Edit document** opens the
 editable text. **Read agreed design** returns to the saved version.
 
 Open **Design updates** from any tab on the change's Design stage to follow
-what Highbay has saved. You can cancel an
-edit while it is pending, waiting for an answer, or blocked by a constraint.
+what Highbay has saved. **Activity** also shows each update waiting for the
+Architect or being applied. Select **Review answers** to reopen the exact
+answer you saved.
+
+You can cancel an edit while it is pending, waiting for an answer, or blocked
+by a constraint.
 If you and the Architect changed the same lines, the update shows both
 versions and the original text before you choose.
 An applied update links to the design it produced. **Undo** requests a reversal
