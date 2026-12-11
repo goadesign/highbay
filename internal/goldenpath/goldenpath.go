@@ -6,6 +6,8 @@
 // resource so coding agents read it before drafting or reviewing a system design.
 package goldenpath
 
+//go:generate go run ./modelguide
+
 import (
 	_ "embed"
 )
@@ -20,10 +22,21 @@ var (
 	//
 	//go:embed GOLDEN_PATH.md
 	playbookMarkdown string
+
+	// modelDiagramMarkdown describes the Model DSL as used by Highbay's evaluator.
+	//
+	//go:embed MODEL_DIAGRAM_WRITING.md
+	modelDiagramMarkdown string
 )
 
 // ResourceMarkdown returns the Markdown the `highbay://golden-path` MCP resource
 // and the `GET /golden-path` route serve.
 func ResourceMarkdown() string {
 	return playbookMarkdown
+}
+
+// ModelDiagramMarkdown returns the Highbay-specific model-writing guide served
+// to the Architect and Skeptic.
+func ModelDiagramMarkdown() string {
+	return modelDiagramMarkdown
 }
