@@ -46,6 +46,7 @@ function formatOptionDetail(summary?: string, commitment?: string): string | und
 interface DecisionStepperProps {
   snapshot: StudioSnapshot;
   questions: readonly ProposalQuestionItem[];
+  questionIdentity: string;
   activeKey: string;
   draft: QuestionDraft;
   disabled: boolean;
@@ -60,7 +61,7 @@ interface DecisionStepperProps {
 
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
-  snapshot, questions, activeKey, draft, disabled, previewOption, onPreview, reviewLater,
+  snapshot, questions, questionIdentity, activeKey, draft, disabled, previewOption, onPreview, reviewLater,
   onDraft, onAnswer, onSkip, onBack,
 }: DecisionStepperProps) {
   const index = questions.findIndex((item) => item.key === activeKey);
@@ -92,7 +93,7 @@ export function DecisionStepper({
     </div>
   ) : null;
   return (
-    <section className="decision-stepper" aria-label="Design questions">
+    <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
       <QuestionCard key={active.key} question={active.text}
         explanation={decision?.architect_view ?? active.ambiguity?.explanation}
         exampleCase={flow?.examples[0]?.input}

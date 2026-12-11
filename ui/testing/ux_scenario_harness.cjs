@@ -168,8 +168,8 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function openTab(dt) {
-  const { targetId } = await dt.send("Target.createTarget", { url: "about:blank" });
+async function openTab(dt, browserContextId) {
+  const { targetId } = await dt.send("Target.createTarget", { url: "about:blank", browserContextId });
   const { sessionId } = await dt.send("Target.attachToTarget", { targetId, flatten: true });
   const tab = {
     dt,
@@ -3266,6 +3266,186 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir) {
   await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
 
+// setQuestionActivity sets the same Activity preference a reader would choose.
+async function setQuestionActivity(tab, expanded) {
+  const ready = await until(tab, `(() => {
+    const button = document.querySelector(".activity-panel-header > button[aria-expanded]");
+    if (!button) return false;
+    if (button.getAttribute("aria-expanded") === "${expanded}") return true;
+    button.click();
+    return false;
+  })()`);
+  if (ready.timed_out) throw new Error("answer-receipt: the Activity disclosure did not change");
+}
+
+// armQuestionArrival samples Activity on the first frame with answer controls.
+async function armQuestionArrival(tab) {
+  await evaluate(tab, `(() => {
+    window.__questionArrival = null;
+    const frame = new MutationObserver(() => {
+      if (!document.querySelector(".ui-question-pick:not(:disabled)")) return;
+      frame.disconnect();
+      requestAnimationFrame(() => {
+        window.__questionArrival = document.querySelector(".workspace-activity-panel")?.dataset.expanded ?? "missing";
+      });
+    });
+    frame.observe(document.querySelector("#highbay-workspace-view"), { childList: true, subtree: true });
+  })()`);
+}
+
+// checkQuestionArrival checks both the first frame and the reachable answer controls.
+async function checkQuestionArrival(tab, label, expanded) {
+  const firstFrame = await until(tab, "window.__questionArrival !== null");
+  if (firstFrame.timed_out) throw new Error(`answer-receipt: ${label} did not show a new question`);
+  const actual = await evaluate(tab, "window.__questionArrival");
+  if (actual !== String(expanded)) {
+    throw new Error(`answer-receipt: ${label} first frame expected Activity expanded=${expanded}, got ${actual}`);
+  }
+  if (expanded) return;
+  const uncovered = await evaluate(tab, `(() => {
+    const option = document.querySelector(".ui-question-pick:not(:disabled)");
+    option.scrollIntoView({ block: "center", behavior: "instant" });
+    const bounds = option.getBoundingClientRect();
+    const shelf = document.querySelector(".workspace-activity-panel").getBoundingClientRect();
+    return bounds.top >= 0 && bounds.bottom <= shelf.top + 1 &&
+      option.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+  })()`);
+  if (!uncovered) throw new Error(`answer-receipt: ${label} left the first answer under Activity`);
+}
+
+// openNeedsYouQuestion follows the first Decision link in Needs you.
+async function openNeedsYouQuestion(tab) {
+  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+  const link = 'document.querySelector("#highbay-needs-you-tray a[href*=decision]")';
+  const ready = await until(tab, `Boolean(${link})`);
+  if (ready.timed_out) throw new Error("the Needs you question link did not render");
+  await evaluate(tab, `${link}.click()`);
+}
+
+// checkBuildQuestionReentry returns to the exact question from its own Build.
+// The Build has a change address, but shows the accepted design's work.
+async function checkBuildQuestionReentry(tab, changeID, viewports, themes, captureDir) {
+  const phones = withCompactPhoneViewport(viewports).filter(({ width, height }) =>
+    width === 390 && (height === 844 || height === 667));
+  for (const phone of phones) {
+    await setViewportAndTheme(tab, phone, phone.height === 667 ? themes.at(-1) : themes[0]);
+    await setQuestionActivity(tab, true);
+    await armQuestionArrival(tab);
+    await openNeedsYouQuestion(tab);
+    await checkQuestionArrival(tab, `first Build question at ${phone.height}px`, false);
+    const identity = await evaluate(tab, 'document.querySelector("[data-activity-question]").dataset.activityQuestion');
+    await evaluate(tab, 'Array.from(document.querySelectorAll(".workspace-journey a")).find(a => a.textContent.trim() === "Build").click()');
+    const build = await until(tab, `document.querySelector("main[data-view=build]") !== null &&
+      location.search === "?change=" + encodeURIComponent(${JSON.stringify(changeID)})`);
+    if (build.timed_out) throw new Error("the question's single-change Build did not open");
+    await setQuestionActivity(tab, true);
+    await armQuestionArrival(tab);
+    await openNeedsYouQuestion(tab);
+    await checkQuestionArrival(tab, `return from the same Build at ${phone.height}px`, false);
+    const returned = await evaluate(tab, 'document.querySelector("[data-activity-question]").dataset.activityQuestion');
+    if (returned !== identity) throw new Error("Needs you returned to a different question");
+    if (captureDir) await capturePNG(tab, path.join(captureDir, "build-turn-pause", `question-return-${phone.height}.png`));
+    await evaluate(tab, 'Array.from(document.querySelectorAll(".workspace-journey a")).find(a => a.textContent.trim() === "Build").click()');
+    const reopened = await until(tab, 'document.querySelector("main[data-view=build]") !== null');
+    if (reopened.timed_out) throw new Error("the Build did not reopen after reading its question");
+  }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+}
+
+// checkPhoneQuestionEntries publishes once to independent readers, then follows
+// the two visible links while each phone reader starts with Activity expanded.
+async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, themes, captureDir) {
+  const phoneSizes = withCompactPhoneViewport(viewports).filter(({ width, height }) =>
+    width === 390 && (height === 844 || height === 667));
+  const phones = [];
+  const activate = reader => dt.send("Target.activateTarget", { targetId: reader.targetId });
+  const brief = address => {
+    const url = new URL(address);
+    url.searchParams.set("change", state.change_id);
+    return url.href;
+  };
+  const prepare = async (reader, url) => {
+    await activate(reader);
+    await navigate(reader, url);
+    await waitForRenderedVersion(reader, origin, "the saved brief before the proposal");
+    const ready = await until(reader, 'document.querySelector("main[data-view=brief]") !== null');
+    if (ready.timed_out) throw new Error("answer-receipt: the saved brief did not open");
+    await setQuestionActivity(reader, true);
+    await armQuestionArrival(reader);
+  };
+  try {
+    for (const viewport of phoneSizes) {
+      const { browserContextId } = await dt.send("Target.createBrowserContext", { disposeOnDetach: true });
+      const entry = { browserContextId, viewport };
+      phones.push(entry);
+      entry.reader = await openTab(dt, browserContextId);
+      await activate(entry.reader);
+      await setViewportAndTheme(entry.reader, viewport, viewport.height === 667 ? themes.at(-1) : themes[0]);
+      const { url } = await uxRequest(origin, "POST", "/__ux/link");
+      await prepare(entry.reader, brief(url));
+    }
+    await prepare(tab, brief(origin + "/views"));
+    const proposal = await advanceStep(origin, "answer-receipt/proposal-with-choices");
+    await checkQuestionArrival(tab, "live publication on desktop", true);
+    for (const { reader, viewport } of phones) {
+      await activate(reader);
+      await waitForRenderedVersion(reader, origin, "the live proposal on the open brief");
+      await checkQuestionArrival(reader, `live publication at ${viewport.height}px`, false);
+      const takePicture = async (name) => {
+        if (captureDir) await capturePNG(reader, path.join(captureDir, "answer-receipt", `question-${name}-${viewport.height}.png`));
+      };
+      await takePicture("arrives");
+      for (const entry of ["work", "needs-you"]) {
+        await evaluate(reader, 'document.querySelector(".workspace-where > a").click()');
+        const work = await until(reader, 'document.querySelector("main[data-view=project]") !== null');
+        if (work.timed_out) throw new Error("answer-receipt: the project link did not return to Work");
+        await waitForRenderedVersion(reader, origin, "Work before opening a question");
+        await setQuestionActivity(reader, true);
+        await armQuestionArrival(reader);
+        if (entry === "needs-you") {
+          await openNeedsYouQuestion(reader);
+        } else {
+          const link = 'Array.from(document.querySelectorAll(".project-band a")).find(link => link.textContent.includes("Question open"))';
+          const ready = await until(reader, `Boolean(${link})`);
+          if (ready.timed_out) throw new Error("answer-receipt: the Work question link did not render");
+          await evaluate(reader, `${link}.click()`);
+        }
+        await checkQuestionArrival(reader, `${entry} at ${viewport.height}px`, false);
+        await takePicture(entry);
+      }
+      await setQuestionActivity(reader, true);
+      await typeAnswerDraft(reader, "Keep the hold through closing time.");
+      await waitForPaint(reader);
+      const remainedOpen = await evaluate(reader, `document.querySelector(".activity-panel-header button[aria-expanded=true]") !== null &&
+        document.querySelector(".ui-question-card textarea")?.value === "Keep the hold through closing time."`);
+      if (!remainedOpen) throw new Error("answer-receipt: editing the same question folded Activity a second time");
+      const exactQuestion = await evaluate(reader, 'document.querySelector("[data-activity-question]")?.dataset.activityQuestion');
+      if (!exactQuestion) throw new Error("answer-receipt: the open question had no revision identity");
+      await holdProposalOverviews(reader, state.change_id);
+      try {
+        await evaluate(reader, `window.__proposalOverviewHold.arm();
+          window.dispatchEvent(new PopStateEvent("popstate"));`);
+        const loading = await until(reader, `window.__proposalOverviewHold.revisions.length > 0 &&
+          document.querySelector(".ui-question-card") === null`);
+        if (loading.timed_out) throw new Error("answer-receipt: the refresh did not remove the question while loading");
+        await armQuestionArrival(reader);
+      } finally {
+        await evaluate(reader, "window.__proposalOverviewHold.finish()");
+      }
+      await checkQuestionArrival(reader, `same-question refresh at ${viewport.height}px`, true);
+      const refreshed = await evaluate(reader, 'document.querySelector("[data-activity-question]")?.dataset.activityQuestion');
+      if (refreshed !== exactQuestion) throw new Error("answer-receipt: the refresh changed the question identity");
+    }
+    return proposal;
+  } finally {
+    for (const { browserContextId, reader } of phones) {
+      if (reader) await closeTab(reader);
+      await dt.send("Target.disposeBrowserContext", { browserContextId });
+    }
+    await activate(tab);
+  }
+}
+
 // keepAndReopenProposal uses the focused proposal's Not now control and
 // checks that the browser can reopen the exact saved questions from Work.
 async function keepAndReopenProposal(tab, viewports, themes, captureDir = "") {
@@ -3302,6 +3482,7 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   const before = await elementAnchors(tab, ".ui-question-card", viewports, themes);
   const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
   await setViewportAndTheme(tab, phone, themes[0]);
+  await setQuestionActivity(tab, true);
   const sent = tab.decisionAnswerRequests;
   const focusMoved = await evaluate(tab, `(() => {
     const [first, second] = document.querySelectorAll(".ui-question-pick");
@@ -3313,7 +3494,8 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   await evaluate(tab, 'document.querySelector(".ui-question-pick").click()');
   const next = await until(tab, `document.querySelector(".answer-receipt")?.innerText.includes("One full day") &&
     document.querySelector(".ui-question-card h2")?.innerText.includes("expired reservation notice") &&
-    document.querySelector(".proposal-deferred") === null`);
+    document.querySelector(".proposal-deferred") === null &&
+    document.querySelector(".activity-panel-header button[aria-expanded=false]") !== null`);
   if (next.timed_out || tab.decisionAnswerRequests !== sent + 1) {
     throw new Error("answer-receipt: one pick must send once and open the next question beside its receipt");
   }
@@ -3327,13 +3509,18 @@ async function exerciseAnswerReceipt(tab, viewports, themes) {
   }
   sameAnchors(before, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
   const url = await evaluate(tab, "location.href");
+  await setViewportAndTheme(tab, phone, themes[0]);
   await navigate(tab, url);
   const reopened = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(update)} &&
     document.querySelector(".answer-receipt").innerText.includes("The library member") &&
-    document.querySelector(".answer-receipt").innerText.includes("One full day")`);
+    document.querySelector(".answer-receipt").innerText.includes("One full day") &&
+    document.querySelector(".activity-panel-header button[aria-expanded=false]") !== null`);
   if (reopened.timed_out || tab.decisionAnswerRequests !== sent + 2) {
     throw new Error("answer-receipt: reopening lost or repeated the saved choices");
   }
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  // The remaining desktop journey inspects the Architect's expanded checklist.
+  await setQuestionActivity(tab, true);
   return before;
 }
 
@@ -3525,6 +3712,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   const repairAttempt = "#build-stage-detail .build-attempt-card[data-tone='failed']";
   const repairViewports = [...viewports, { name: "narrow-phone", width: 340, height: 800, mobile: true }];
   if (scenarioName === "answer-receipt") {
+    await recordStep(state, "initial", null, "", "");
+    state = await checkPhoneQuestionEntries(tab, dt, origin, state, viewports, themes, captureDir);
     const question = await until(tab, 'document.querySelector(".ui-question-pick") !== null');
     if (question.timed_out) throw new Error("answer-receipt: the saved proposal did not open");
     // Open the exact proposal before the refresh so a focused choice can
@@ -3535,7 +3724,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       document.querySelector(".ui-question-pick") !== null`);
     if (exact.timed_out) throw new Error("answer-receipt: could not open the exact proposal");
     await keepAndReopenProposal(tab, viewports, themes, captureDir);
-    await recordStep(state, "initial", null, "", "");
+    await recordStep(state, "live", null, "", "");
   }
 
   // Step 0 (initial rendered state).
@@ -3859,6 +4048,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
     if (scenarioName === "build-turn-pause" && (state.step_name === "first-update-ready" || state.step_name === "second-update-ready")) {
       await exerciseBuildUpdate(tab, state.step_name === "second-update-ready", viewports, themes, captureDir);
+    }
+    if (scenarioName === "build-turn-pause" && state.step_name === "build-question-ready") {
+      await checkBuildQuestionReentry(tab, state.change_id, viewports, themes, captureDir);
     }
   }
 

@@ -1,7 +1,7 @@
 // The shell renders the workspace's selected activity without moving the stage.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { MessageDeliveryTracker } from "./domain/conversation";
-import type { WorkspaceAddress } from "./domain/journey";
+import { workspaceURL, type WorkspaceAddress } from "./domain/journey";
 import {
   agentActivityIsWorking, canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole,
 } from "./domain/roles";
@@ -51,6 +51,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(phoneQuery).matches);
   const [openedResult, setOpenedResult] = useState(() => storedValue(openedResultKey));
   const handoffDot = useRef<HTMLSpanElement>(null);
+  const questionVisit = useRef<{ address: string; question?: string }>({ address: "" });
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const query = window.matchMedia(phoneQuery);
@@ -198,6 +199,15 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     visibleGroup.id === "change:" + workspace.designing[0].change_id && !workspace.has_current_design && workspace.merged.length === 0;
   const focusHandle = props.agents.state.activityFocusHandle;
   const expanded = focusHandle != null || preference === "open" || (preference === null && !phone && isFirstRequest);
+  useLayoutEffect(() => {
+    const url = workspaceURL(address);
+    if (questionVisit.current.address !== url) questionVisit.current = { address: url };
+    // A refresh can temporarily remove the question without leaving the same address.
+    const question = document.querySelector<HTMLElement>("[data-activity-question]")?.dataset.activityQuestion;
+    if (question === undefined || question === questionVisit.current.question) return;
+    questionVisit.current.question = question;
+    if (phone && expanded && focusHandle === null) rememberExpansion(false);
+  });
   function acknowledgeResult(runID: string) {
     setOpenedResult(runID);
     saveStoredValue(openedResultKey, runID);

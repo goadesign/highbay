@@ -306,6 +306,7 @@ export function ProposalView({
     : onDefer === undefined ? undefined : <Button variant="ghost" disabled={disabled} onClick={onDefer}>Not now</Button>;
   const questionCard = showInlineStepper && activeQuestionKey !== undefined ? (
     <DecisionStepper
+      questionIdentity={JSON.stringify([changeID, revision.request_revision, activeQuestionKey])}
       snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
       disabled={disabled} previewOption={previewOption} onPreview={openPreview}
       reviewLater={reviewLater}

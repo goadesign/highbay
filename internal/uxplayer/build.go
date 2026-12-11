@@ -186,6 +186,25 @@ func proposeExpiryUpdate(ctx context.Context, ws *workspace) error {
 	return proposeBuildUpdate(ctx, ws, "Explain when unclaimed reservations expire")
 }
 
+// proposeBuildQuestion publishes questions for the same change as the active build.
+func proposeBuildQuestion(ctx context.Context, ws *workspace) error {
+	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
+	if err != nil {
+		return err
+	}
+	draft, err := ws.prepareReservationQuestions(ctx)
+	if err != nil {
+		return err
+	}
+	if err := reviseReservationProposal(ctx, ws, card, card.RequestRevision, nil, draft.OpID,
+		"Ask how long to hold unclaimed reservations."); err != nil {
+		return err
+	}
+	ws.run.summary = "The current build continues while the owner has an open design question."
+	return nil
+}
+
 // proposeBuildUpdate evaluates and reviews a replacement beside the active agreement.
 func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) error {
 	card, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
