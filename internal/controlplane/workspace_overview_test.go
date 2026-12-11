@@ -235,16 +235,16 @@ func TestWorkspaceOffersAnAnswerOnAnUnfinishedFlow(t *testing.T) {
 
 	before, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	var questions []*genhighbay.WorkspaceQuestion
-	for _, item := range before.Waiting {
-		if question, ok := item.Request.AsQuestion(); ok {
-			questions = append(questions, question)
-		}
-	}
-	assert.Equal(t, []*genhighbay.WorkspaceQuestion{{
+	assert.Equal(t, []*genhighbay.WorkspaceProposal{{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary,
+	}}, before.ReadyProposals, "the unfinished flow's question must not prevent reviewing the proposal")
+	require.Len(t, before.Waiting, 1, "Needs you asks for the answer before offering the proposal")
+	question, ok := before.Waiting[0].Request.AsQuestion()
+	require.True(t, ok, "the request must open the unanswered question")
+	assert.Equal(t, &genhighbay.WorkspaceQuestion{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary,
 		DecisionKey: decision, Prompt: prompt,
-	}}, questions)
+	}, question)
 	answer, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
