@@ -631,6 +631,8 @@ async function collectMetrics(tab) {
           .map((button) => clean(button.textContent)).find((label) => /^(Start the agents|Restart Builder)$/i.test(label)) || "",
         checklists_by_worker: checklistsByWorker,
         failure_notices: uniqueFailures,
+        delivery_status: clean(Array.from(document.querySelectorAll(".delivery-status"))
+          .find(visible)?.textContent),
         stopwatch_matches: stopwatchMatches,
         status_snapshot: statusText.slice(0, 400),
         raw_handles: rawHandles,
@@ -2798,6 +2800,14 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     });
   };
 
+  if (scenarioName === "reopen-architect-delivery") {
+    const savedBrief = await until(tab, `document.querySelector("main")?.innerText.includes(
+      "Add draft reservations to the library service.")`);
+    if (savedBrief.timed_out) {
+      throw new Error("The reopened project lost the saved brief");
+    }
+  }
+
   // Step 0 (initial rendered state).
   await recordStep(state, "initial", null, "", "");
 
@@ -2805,6 +2815,17 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   while (!state.done) {
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
+    if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {
+      const sentBefore = tab.sentMessageRequests;
+      replyAction = await exerciseIdentityReply(
+        tab,
+        "Should reservations expire at closing time or after 24 hours?",
+        "Expire reservations after 24 hours.",
+        { prefer: "needs_you" }
+      );
+      replyAction.request_count = tab.sentMessageRequests - sentBefore;
+      await waitForRenderedVersion(tab, origin, `${scenarioName}/after-reply`);
+    }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "long-notice-posted" && dismissCheck === null) {
       dismissCheck = await exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, viewports, themes);
     }
@@ -2891,7 +2912,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       phoneDraftCheck = res.check;
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
     } else {
-      const stepped = await advanceStep(origin, `${scenarioName}/after-${state.step_name}`);
+      const stepped = await advanceStep(origin, `${scenarioName}/after-${state.step_name}`).catch((error) => {
+        if (scenarioName !== "reopen-architect-delivery" || state.step_name !== "project-reopened") {
+          throw error;
+        }
+        throw new Error(`${error.message}; browser sent ${replyAction.request_count} request(s) and showed "${beforeSnapshot.delivery_status}"`,
+          { cause: error });
+      });
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
     }
 
@@ -3015,6 +3042,7 @@ async function main() {
       "build-turn-pause",
       "verify-repair-recovery",
       "identity-wake-spoof",
+      "reopen-architect-delivery",
       "design-scale-reading",
       "design-failed-eval",
     ];

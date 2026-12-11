@@ -5,6 +5,7 @@ package teamfixture
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"slices"
 	"strconv"
@@ -148,6 +149,22 @@ func (t *Team) AgentMessage(channel, sender, text string) {
 	t.appendPost(channel, &genchorus.Message{
 		Sender: sender, Text: text, Model: new("scripted"),
 	})
+}
+
+// StopWatching simulates a blocking Chorus watch ending without moving its
+// read position. The handle remains registered in the project channel.
+func (t *Team) StopWatching(handle string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	agent, found := t.members[handle]
+	if !found || !agent.WatchingOnThisServer {
+		return fmt.Errorf("%s has no active watch", handle)
+	}
+	ended := *agent
+	ended.WatchingOnThisServer = false
+	t.members[handle] = &ended
+	t.notifyChorus()
+	return nil
 }
 
 // Observations returns only the observed label and post facts for this run.

@@ -1,6 +1,6 @@
 //go:build browser && (darwin || linux)
 
-// This file runs Highbay's four scripted zero-LLM UX scenarios against the real
+// This file runs Highbay's scripted zero-LLM UX scenarios against the real
 // project server, control plane, design evaluator, and embedded /views bundle in
 // Chromium. It enforces scenario completion, real live-update rendering (via
 // wait_for_changes digest synchronization), zero CSP/console/exception errors,
@@ -179,6 +179,7 @@ type (
 		Sent            bool   `json:"sent"`
 		ReplyPrebound   bool   `json:"reply_prebound"`
 		ComposerFocused bool   `json:"composer_focused"`
+		RequestCount    int    `json:"request_count,omitempty"`
 	}
 
 	// uxDraftPreservation records whether focus and unsent draft survived a live update.
@@ -318,6 +319,7 @@ type (
 
 	// uxDOMMetrics holds live browser DOM and geometry observations at one viewport.
 	uxDOMMetrics struct {
+		DeliveryStatus   string                  `json:"delivery_status"`
 		URL              string                  `json:"url"`
 		Route            string                  `json:"route"`
 		Title            string                  `json:"title"`
@@ -373,7 +375,7 @@ type (
 	}
 )
 
-// TestUXScenariosInBrowser drives all four scripted zero-LLM UX scenarios
+// TestUXScenariosInBrowser drives the scripted zero-LLM UX scenarios
 // against a real Highbay project server in Chromium and verifies live rendering,
 // CSP cleanliness, zero horizontal overflow across viewports, and focus/draft
 // preservation across live updates.
@@ -409,6 +411,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 		"build-turn-pause",
 		"verify-repair-recovery",
 		"identity-wake-spoof",
+		"reopen-architect-delivery",
 		"design-scale-reading",
 		"design-failed-eval",
 	}
@@ -490,7 +493,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 					assert.Empty(t, unexpectedHandles, "%s/%s (%s) leaked raw agent handles", sc.Scenario, st.StepName, vpName)
 				}
 				if st.Phase == "transition" && !st.RouteChanged {
-					if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" || sc.Scenario == "identity-wake-spoof" {
+					if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" ||
+						sc.Scenario == "identity-wake-spoof" || sc.Scenario == "reopen-architect-delivery" {
 						assert.LessOrEqual(t, st.CLSDelta, 0.01, "%s/%s layout shift CLS %.4f", sc.Scenario, st.StepName, st.CLSDelta)
 					}
 					for _, delta := range st.AnchorDeltas {
@@ -598,6 +602,22 @@ func TestUXScenariosInBrowser(t *testing.T) {
 					assert.Zero(t, vpCheck.OverflowPx, "%s 15+ item NeedsYouTray horizontal overflow", vpName)
 					assert.Zero(t, vpCheck.ClippedInputs, "%s 15+ item NeedsYouTray clipped inputs", vpName)
 					assert.Empty(t, vpCheck.RawHandles, "%s 15+ item NeedsYouTray leaked raw handles", vpName)
+				}
+			case "reopen-architect-delivery":
+				require.NotNil(t, sc.ReplyAction)
+				assert.Equal(t, "needs_you", sc.ReplyAction.Opened)
+				assert.Equal(t, "Architect", sc.ReplyAction.Sender)
+				assert.True(t, sc.ReplyAction.ReplyPrebound)
+				assert.True(t, sc.ReplyAction.ComposerFocused)
+				assert.True(t, sc.ReplyAction.Sent)
+				assert.Equal(t, 1, sc.ReplyAction.RequestCount, "a single explicit reply posts only once")
+				starting := uxMilestone(t, sc, "architect-starting")
+				read := uxMilestone(t, sc, "reply-read")
+				for _, viewport := range viewports {
+					assert.Contains(t, starting.ViewportMetrics[viewport.Name].DeliveryStatus, "Starting the Architect",
+						"%s shows the reply starting a replacement Architect", viewport.Name)
+					assert.Contains(t, read.ViewportMetrics[viewport.Name].DeliveryStatus, "Read by Architect",
+						"%s shows the replacement Architect read the reply", viewport.Name)
 				}
 			case "verify-repair-recovery":
 				require.NotNil(t, sc.ValidateAction)

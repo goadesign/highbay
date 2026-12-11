@@ -61,7 +61,9 @@ type (
 		changeID  string
 		workers   []scriptedWorker
 		failedRun string
-		summary   string
+		// endedArchitect identifies the original terminal used in the reopen scenario.
+		endedArchitect string
+		summary        string
 	}
 )
 
@@ -149,6 +151,11 @@ func (p *Player) replace(ctx context.Context, name string) error {
 	if err := initial.run(ctx, ws); err != nil {
 		ws.cancel()
 		return errors.Join(fmt.Errorf("%s: %w", initial.name, err), <-ws.finished)
+	}
+	if name == reopenArchitectScenario {
+		if err := p.reopenWorkspace(ctx, ws); err != nil {
+			return err
+		}
 	}
 	if old := p.current; old != nil {
 		old.cancel()

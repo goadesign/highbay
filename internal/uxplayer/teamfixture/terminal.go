@@ -113,12 +113,17 @@ func (c TerminalConnection) Kill(ctx context.Context, address string) (hc.Termin
 
 // Remove withdraws a terminal that Highbay asked Herdr to remove.
 func (c TerminalConnection) Remove(_ context.Context, address string) error {
-	t := c.team
+	c.team.RemoveTerminal(address)
+	return nil
+}
+
+// RemoveTerminal withdraws the Core record. A Chorus watch for its handle is
+// independent and can remain present after the terminal disappears.
+func (t *Team) RemoveTerminal(address string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	delete(t.terms, address)
 	t.notifyTerms()
-	return nil
 }
 
 // SubscribeEvents reports an initial snapshot and replaces it when the
