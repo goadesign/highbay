@@ -743,8 +743,8 @@ export function bootstrapViewsPage() {
     document.title = document.hidden && agentsAttention
       ? `(1) ${baseTitle}`
       : baseTitle;
-
-    const mergedSubject = mergedVerdict || workspace.merged.some((item) => item.change_id === current);
+    const mergedSubject = mergedVerdict || (!showBuild && address.kind === "change" && workspace.merged.some((item) =>
+      item.change_id === current && item.request_revision === (subjectRevision ?? selected?.design?.revision.request_revision ?? card?.request_revision)));
     const showChangeHeader = stage !== undefined &&
       address.kind !== "project" && address.kind !== "needs-you" && address.kind !== "project-design";
     const showProjectHeader = (address.kind === "project" && showProjectHome) || address.kind === "project-design";
