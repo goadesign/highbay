@@ -2561,6 +2561,91 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
   ];
 }
 
+// verifyCustomModelLayout edits a saved choice while its Architect is running
+// and checks the field, every role name, and the restart action on phones.
+async function verifyCustomModelLayout(tab, viewports, themes, captureDir) {
+  const selectedViewports = withCompactPhoneViewport(viewports).filter(({ width, height }) =>
+    width === 1440 && height === 900 || width === 390 && (height === 844 || height === 667));
+  await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await openProjectChannel(tab);
+  await evaluate(tab, `(() => {
+    const models = Array.from(document.querySelectorAll("#highbay-agents [role=tab]"))
+      .find(button => button.textContent.trim() === "Models");
+    models.focus();
+    models.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+  })()`);
+  const panel = '#highbay-agents[data-tab=models] .ui-dock-content:not([hidden])';
+  const row = panel + ' .model-control-row[aria-label="Architect"]';
+  const picker = row + " .model-picker button";
+  const edit = row + " .model-edit-id:not(:disabled)";
+  const input = row + " .model-id-field input";
+  const ready = await until(tab, `Boolean(document.querySelector(${JSON.stringify(picker)}))`);
+  if (ready.timed_out) throw new Error("Models did not display the Architect's model picker");
+  await evaluate(tab, `document.querySelector(${JSON.stringify(picker)}).click()`);
+  const custom = `Array.from(document.querySelectorAll(".model-choice-menu[data-state=open] [role=option]"))
+    .find(option => option.textContent.trim().startsWith("Custom model ID"))`;
+  const offered = await until(tab, `Boolean(${custom})`);
+  if (offered.timed_out) throw new Error("Models did not offer Custom model ID");
+  await evaluate(tab, `(${custom}).click()`);
+  const focused = await until(tab, `document.activeElement?.matches(${JSON.stringify(input)})`);
+  if (focused.timed_out) throw new Error("Models did not focus the custom ID field");
+  await tab.dt.send("Input.insertText", { text: "fixture-custom-model" }, tab.sessionId);
+  await evaluate(tab, `document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))`);
+  const saved = await until(tab, `(() => {
+    const architect = document.querySelector(${JSON.stringify(row)});
+    return document.querySelector(${JSON.stringify(edit)}) !== null &&
+      Array.from(architect.querySelectorAll(".model-pending button"))
+        .some(button => button.textContent.trim() === "Restart Architect" && !button.disabled);
+  })()`);
+  if (saved.timed_out) throw new Error("The custom model choice did not offer Restart Architect");
+
+  const failures = [];
+  for (const viewport of selectedViewports) {
+    await setViewportAndTheme(tab, viewport, themes[0]);
+    const canEdit = await until(tab, `Boolean(document.querySelector(${JSON.stringify(edit)}))`);
+    if (canEdit.timed_out) throw new Error(`Models did not make Edit ID available at ${viewport.name}`);
+    await evaluate(tab, `(() => {
+      document.querySelector(${JSON.stringify(panel)}).scrollLeft = 0;
+      document.querySelector(${JSON.stringify(edit)}).click();
+    })()`);
+    const editing = await until(tab, `Boolean(document.querySelector(${JSON.stringify(input)}))`);
+    if (editing.timed_out) throw new Error(`Models did not reopen the Model ID field at ${viewport.name}`);
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, viewport, theme);
+      const metrics = await evaluate(tab, `(() => {
+        const models = document.querySelector(${JSON.stringify(panel)});
+        const modelRow = document.querySelector(${JSON.stringify(row)});
+        const bounds = models.getBoundingClientRect();
+        const select = modelRow.querySelector(".model-picker").getBoundingClientRect();
+        const field = modelRow.querySelector(".model-id-field").getBoundingClientRect();
+        const clipped = Array.from(models.querySelectorAll(".model-identity h3, .model-control-row button, .model-control-row input"))
+          .filter(control => {
+            const box = control.getBoundingClientRect();
+            return box.width > 0 && (box.left < bounds.left - 1 || box.right > bounds.left + models.clientWidth + 1);
+          }).map(control => control.getAttribute("aria-label") || control.placeholder || control.textContent.trim());
+        return {
+          scrollWidth: models.scrollWidth, clientWidth: models.clientWidth, scrollLeft: models.scrollLeft,
+          pickerBottom: select.bottom, fieldTop: field.top, clipped,
+        };
+      })()`);
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, "reopen-architect-delivery",
+          `custom-model-${viewport.name}-${theme}.png`));
+      }
+      if (metrics.scrollWidth > metrics.clientWidth || metrics.scrollLeft !== 0 || metrics.clipped.length > 0 ||
+          (viewport.mobile && metrics.fieldTop < metrics.pickerBottom - 1)) {
+        failures.push({ viewport: viewport.name, theme, ...metrics });
+      }
+    }
+    await evaluate(tab, `document.querySelector(${JSON.stringify(input)})
+      .dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+    const closed = await until(tab, `document.querySelector(${JSON.stringify(input)}) === null`);
+    if (closed.timed_out) throw new Error(`Models did not close the Model ID editor at ${viewport.name}`);
+  }
+  if (failures.length > 0) throw new Error("The custom Model ID editor must keep the Models controls in view: " + JSON.stringify(failures));
+  await closeAgentsDock(tab);
+}
+
 // requireArchitectModelStatus waits for Models to reflect the server decision
 // for the same role before and after a new request is accepted.
 async function requireArchitectModelStatus(tab, status) {
@@ -4616,6 +4701,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   } else if (scenarioName === "reopen-architect-delivery") {
     await closeAgentsDock(tab);
     await verifyDockTabs(tab, viewports, primaryTheme, true, captureDir);
+    await verifyCustomModelLayout(tab, viewports, themes, captureDir);
     await verifyDockPreference(tab, viewports, primaryTheme);
   } else if (scenarioName === "verify-repair-recovery") {
     await requireArchitectModelStatus(tab, "Stopped with error");
