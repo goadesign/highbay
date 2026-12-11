@@ -438,10 +438,13 @@
     padding-inline-start: 0;
   }
   .model-action-fields {
-    align-items: start;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
   }
-  .model-picker {
+  .model-picker,
+  .model-id-field,
+  .model-id-field .ui-text-input {
     width: 100%;
   }
   .model-segment {
