@@ -320,6 +320,8 @@ test("the workspace architecture check rejects broken imports, controls, and sty
     ["src/ui/bad_select.tsx", "export const Bad = () => <select />;", /use Radix Select in src\/ui/],
     ["src/ui/bad_details.tsx", "export const Bad = () => <details><summary>More</summary></details>;", /link to its own view instead of <details>/],
     [feature, 'const pending = snapshot.decision_answers.filter((answer) => answer.status === "draft");', /read open questions from workspace\.waiting/],
+    [feature, 'Number(style.getPropertyValue("--dur-short"));', /read CSS duration tokens in milliseconds with motionDuration/],
+    [feature, 'const duration = style["getPropertyValue"](`--dur-short`); +duration;', /read CSS duration tokens in milliseconds with motionDuration/],
     ["src/ui/bad_textarea.tsx", "export const Bad = () => <textarea />;", /declare a static className/],
     [feature, 'const view = <Button className="panel" />;', /choose a typed variant/],
     [feature, 'const view = <div style={{ display: "grid" }} />;', /instead of inline styles/],

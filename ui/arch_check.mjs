@@ -193,6 +193,16 @@ function checkTypeScript(file, source, classes, docs, errors) {
       const specifier = node.arguments[0];
       if (specifier && ts.isStringLiteral(specifier)) checkImport(node, specifier.text);
     }
+    if (ts.isCallExpression(node) && file !== "ui/motion.ts") {
+      const callee = node.expression;
+      const property = ts.isPropertyAccessExpression(callee) ? callee.name :
+        ts.isElementAccessExpression(callee) ? callee.argumentExpression : callee;
+      const token = node.arguments[0];
+      if ((ts.isIdentifier(property) || ts.isStringLiteralLike(property)) && property.text === "getPropertyValue" &&
+          token && ts.isStringLiteralLike(token) && token.text.startsWith("--dur-")) {
+        report(node, "read CSS duration tokens in milliseconds with motionDuration");
+      }
+    }
     if (ts.isAsExpression(node)) {
       const isConst = ts.isTypeReferenceNode(node.type) && node.type.typeName.getText(ast) === "const";
       const isLiteralInitializer = node.expression.kind === ts.SyntaxKind.NullKeyword ||

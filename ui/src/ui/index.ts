@@ -22,7 +22,7 @@ export {
   ArrivalToast, NeedsYouTray,
   type ArrivalToastProps, type NeedsYouTrayProps,
 } from "./attention";
-export { isNarrowEditableFocused, useCheckSettling, usePresence, type PresenceState } from "./motion";
+export { isNarrowEditableFocused, motionDuration, useCheckSettling, usePresence, type PresenceState } from "./motion";
 export {
   RoleAvatar,
   renderProseWithMentions,

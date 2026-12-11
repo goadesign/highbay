@@ -3046,10 +3046,82 @@ async function holdProposalOverviews(tab, changeID) {
   })()`);
 }
 
+// observeWorkspaceMotion measures real Web Animations before their first frame.
+async function observeWorkspaceMotion(tab) {
+  await evaluate(tab, `(() => {
+    const animate = Element.prototype.animate;
+    const effects = {};
+    Element.prototype.animate = function (frames, options) {
+      const animation = animate.call(this, frames, options);
+      const name = options?.id ?? (this.matches("main[data-view=build]") ? "stage" : "");
+      if (!["stage", "activity-row-position", "build-membership-position"].includes(name)) return animation;
+      const duration = animation.effect.getTiming().duration;
+      const value = () => {
+        const style = getComputedStyle(this);
+        if (name === "stage") return Number(style.opacity);
+        return style.transform === "none" ? 0 : new DOMMatrixReadOnly(style.transform).m42;
+      };
+      animation.pause();
+      animation.currentTime = 0;
+      const from = value();
+      animation.currentTime = duration / 2;
+      const middle = value();
+      animation.currentTime = duration;
+      const to = value();
+      animation.currentTime = 0;
+      animation.play();
+      effects[name] = { duration, from, middle, to };
+      return animation;
+    };
+    window.__workspaceMotion = effects;
+  })()`);
+}
+
+// selectBuildStage opens a different row while keeping the live build in view.
+async function selectBuildStage(tab) {
+  const changed = await evaluate(tab, `(() => {
+    const row = document.querySelector('.build-list [role=tab][aria-selected=false]');
+    row?.click();
+    return row?.id;
+  })()`);
+  if (changed === undefined) throw new Error("build-turn-pause: a different stage was unavailable");
+  const selected = await until(tab, `document.getElementById(${JSON.stringify(changed)})?.getAttribute("aria-selected") === "true"`);
+  if (selected.timed_out) throw new Error("build-turn-pause: the stage tab did not open");
+}
+
+// openReducedBuildReader opens the same Build with an expanded Activity panel.
+async function openReducedBuildReader(tab, dt, origin, phone, theme) {
+  const reader = await openTab(dt);
+  try {
+    await dt.send("Target.activateTarget", { targetId: reader.targetId });
+    await setViewportAndTheme(reader, phone, theme);
+    await dt.send("Emulation.setEmulatedMedia", {
+      features: [
+        { name: "prefers-color-scheme", value: theme },
+        { name: "prefers-reduced-motion", value: "reduce" },
+      ],
+    }, reader.sessionId);
+    await navigate(reader, await evaluate(tab, "location.href"));
+    await waitForRenderedVersion(reader, origin, "the active build in reduced motion");
+    await observeWorkspaceMotion(reader);
+    await evaluate(reader, 'document.querySelector(".activity-panel-header button[aria-expanded=false]")?.click()');
+    await waitForPaint(reader);
+    return reader;
+  } catch (error) {
+    await closeTab(reader);
+    throw error;
+  } finally {
+    await dt.send("Target.activateTarget", { targetId: tab.targetId });
+  }
+}
+
+// testerActivityOffset measures the surviving Activity row before and after a Builder finishes.
+const testerActivityOffset = `Array.from(document.querySelectorAll(".activity-panel-details:not([hidden]) [data-activity-role]"))
+  .find(row => row.querySelector(".activity-panel-role-title")?.textContent.startsWith("Tester"))?.offsetTop`;
+
 // checkLiveBuildUpdate keeps a reader in each viewport while the same proposal arrives.
-async function checkLiveBuildUpdate(tab, dt, origin, viewports, theme) {
+async function checkLiveBuildUpdate(tab, reducedTab, dt, origin, viewports, captureDir) {
   const phone = viewports.find(viewport => viewport.mobile) ?? viewports[0];
-  const other = await openTab(dt);
   const activate = reader => dt.send("Target.activateTarget", { targetId: reader.targetId });
   const snapshot = reader => evaluate(reader, `(() => {
     const main = document.querySelector("main");
@@ -3058,14 +3130,11 @@ async function checkLiveBuildUpdate(tab, dt, origin, viewports, theme) {
       detail: [detail.x, detail.y, detail.width, detail.height] };
   })()`);
   try {
-    await activate(other);
-    await setViewportAndTheme(other, phone, theme);
-    await navigate(other, await evaluate(tab, "location.href"));
-    await waitForRenderedVersion(other, origin, "the active build on the phone before a proposal");
-    const readers = [tab, other];
+    const readers = [tab, reducedTab];
     const before = [];
     for (const reader of readers) {
       await activate(reader);
+      await selectBuildStage(reader);
       await evaluate(reader, `(async () => {
         await document.fonts.ready;
         window.scrollTo(0, 120);
@@ -3086,9 +3155,30 @@ async function checkLiveBuildUpdate(tab, dt, origin, viewports, theme) {
         throw new Error(`proposal arrival moved Build focus, scroll, or detail at ${[viewports[0], phone][i].name}: ${JSON.stringify({before: before[i], after})}`);
       }
     }
+    const effects = await evaluate(tab, "window.__workspaceMotion");
+    const expected = { stage: 150, "activity-row-position": 150, "build-membership-position": 200 };
+    const incorrect = Object.entries(expected).filter(([name, duration]) => {
+      const effect = effects[name];
+      return effect?.duration !== duration || !(effect.middle > Math.min(effect.from, effect.to) &&
+        effect.middle < Math.max(effect.from, effect.to));
+    });
+    if (incorrect.length > 0) {
+      throw new Error(`build-turn-pause: expected animation durations and intermediate positions ${JSON.stringify(expected)}, got ${JSON.stringify(effects)}`);
+    }
+    const reduced = await evaluate(reducedTab, `(() => {
+      const style = getComputedStyle(document.querySelector("main"));
+      return { effects: window.__workspaceMotion, tokens: ["--dur-short", "--dur-medium"].map(token => style.getPropertyValue(token)) };
+    })()`);
+    if (Object.keys(reduced.effects).length !== 0 || reduced.tokens.some((token) => !/^0(?:ms|s)$/.test(token.trim()))) {
+      throw new Error(`build-turn-pause: reduced motion should skip the stage, Activity, and rail effects: ${JSON.stringify(reduced)}`);
+    }
+    if (captureDir !== "") {
+      fs.writeFileSync(path.join(captureDir, "build-turn-pause", "motion-timings.json"),
+        JSON.stringify({ effects, reduced }, null, 2));
+    }
     return state;
   } finally {
-    await closeTab(other);
+    await closeTab(reducedTab);
     await activate(tab);
   }
 }
@@ -3323,6 +3413,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   await setViewportAndTheme(tab, primaryVP, primaryTheme);
   await navigate(tab, url);
   await openScenarioStart(tab, origin, scenarioName, state);
+  if (scenarioName === "build-turn-pause") await observeWorkspaceMotion(tab);
 
   const stepsReport = [];
   const extraViews = [];
@@ -3337,6 +3428,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let failedDesignChecks = null;
   let lookalikeSender = "";
   let draftPreservation = null;
+  let reducedBuildReader = null;
   let validateAction = null;
 
   const recordStep = async (currentState, phaseLabel, beforeSnapshot, beforeCapture, afterCapture, liveMetrics) => {
@@ -3631,8 +3723,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         document.querySelector(".proposal-deferred") === null`);
       if (reopened.timed_out) throw new Error("answer-receipt: the revised proposal did not reopen for answering");
     } else if (scenarioName === "build-turn-pause" && state.step_name === "workers-finish") {
-      state = await checkLiveBuildUpdate(tab, dt, origin, viewports, primaryTheme);
+      state = await checkLiveBuildUpdate(tab, reducedBuildReader, dt, origin, viewports, captureDir);
     } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
+      const phone = viewports.find(viewport => viewport.mobile) ?? primaryVP;
+      reducedBuildReader = await openReducedBuildReader(tab, dt, origin, phone, primaryTheme);
+      const reducedBefore = await evaluate(reducedBuildReader, testerActivityOffset);
       const activityTop = 'document.querySelector(".workspace-activity-panel[data-expanded=true]")?.getBoundingClientRect().top';
       const beforeTop = await evaluate(tab, activityTop);
       const res = await probeDraftPreservation(tab, async () => {
@@ -3646,6 +3741,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       const finishShift = res.afterMetrics.cls_total - res.beforeMetrics.cls_total;
       if (finishShift > 0.01) {
         throw new Error(`build-turn-pause: finishing workers shifted the Activity or channel content by ${finishShift.toFixed(4)}`);
+      }
+      await dt.send("Target.activateTarget", { targetId: reducedBuildReader.targetId });
+      await waitForRenderedVersion(reducedBuildReader, origin, "workers finished in reduced motion");
+      const reducedAfter = await evaluate(reducedBuildReader, testerActivityOffset);
+      await dt.send("Target.activateTarget", { targetId: tab.targetId });
+      if (typeof reducedBefore !== "number" || typeof reducedAfter !== "number" || reducedBefore === reducedAfter) {
+        throw new Error(`build-turn-pause: the Tester row did not move in reduced motion: ${reducedBefore} → ${reducedAfter}`);
       }
       state = res.nextState;
       draftPreservation = res.probe;
