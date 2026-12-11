@@ -574,6 +574,7 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 		MaxParallelBuilders: 4,
 		Roles: []*genhighbay.TeamRoleState{
 			{
+				Availability:    "running",
 				Role:            "guide",
 				Handle:          "guide-refunds",
 				HasTerminal:     true,
@@ -583,6 +584,7 @@ func (f *viewsWorkspacePageFixture) GetWorkspace(ctx context.Context) (*genhighb
 				Assignment:      "no_work",
 			},
 			{
+				Availability:    "running",
 				Role:            "builder",
 				Handle:          "builder-refunds",
 				HasTerminal:     true,

@@ -136,6 +136,7 @@ func TestRoleState(t *testing.T) {
 	finished := hc.Terminal{Address: "t0", State: hc.StateFinished, Labels: map[string]string{labelRole: "builder"}}
 	type want struct {
 		state, attention string
+		availability     genhighbay.RoleAvailability
 		terminal         bool
 		managed          bool
 	}
@@ -145,47 +146,47 @@ func TestRoleState(t *testing.T) {
 		unknown   bool
 		want      want
 	}{
-		{name: "never started", want: want{state: "not_started", attention: "none"}},
-		{name: "herdr-core unreachable", unknown: true, want: want{state: "unknown", attention: "none"}},
-		{name: "only a finished terminal", terminals: []hc.Terminal{finished}, want: want{state: "ended", attention: "none"}},
-		{name: "working", terminals: []hc.Terminal{live(func(*hc.Terminal) {})}, want: want{state: "working", attention: "none", terminal: true}},
+		{name: "never started", want: want{availability: "stopped", state: "not_started", attention: "none"}},
+		{name: "herdr-core unreachable", unknown: true, want: want{availability: "unknown", state: "unknown", attention: "none"}},
+		{name: "only a finished terminal", terminals: []hc.Terminal{finished}, want: want{availability: "stopped", state: "ended", attention: "none"}},
+		{name: "working", terminals: []hc.Terminal{live(func(*hc.Terminal) {})}, want: want{availability: "connected", state: "working", attention: "none", terminal: true}},
 		{
 			name:      "managed working terminal",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Labels[labelManaged] = "true" })},
-			want:      want{state: "working", attention: "none", terminal: true, managed: true},
+			want:      want{availability: "running", state: "working", attention: "none", terminal: true, managed: true},
 		},
-		{name: "idle", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "idle" })}, want: want{state: "waiting", attention: "none", terminal: true}},
-		{name: "done", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "done" })}, want: want{state: "waiting", attention: "none", terminal: true}},
-		{name: "error", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "error" })}, want: want{state: "error", attention: "none", terminal: true}},
+		{name: "idle", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "idle" })}, want: want{availability: "connected", state: "waiting", attention: "none", terminal: true}},
+		{name: "done", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "done" })}, want: want{availability: "connected", state: "waiting", attention: "none", terminal: true}},
+		{name: "error", terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "error" })}, want: want{availability: "connected", state: "error", attention: "none", terminal: true}},
 		{
 			name:      "blocked on a permission",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status = &hc.Status{State: "blocked", Kind: "permission"} })},
-			want:      want{state: "needs_you", attention: "permission", terminal: true},
+			want:      want{availability: "connected", state: "needs_you", attention: "permission", terminal: true},
 		},
 		{
 			name:      "blocked on a question",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status = &hc.Status{State: "blocked", Kind: "question"} })},
-			want:      want{state: "needs_you", attention: "question", terminal: true},
+			want:      want{availability: "connected", state: "needs_you", attention: "question", terminal: true},
 		},
 		{
 			name:      "blocked on sign-in",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status = &hc.Status{State: "blocked", Kind: "auth"} })},
-			want:      want{state: "needs_you", attention: "auth", terminal: true},
+			want:      want{availability: "connected", state: "needs_you", attention: "auth", terminal: true},
 		},
 		{
 			name:      "blocked without a reason",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status = &hc.Status{State: "blocked"} })},
-			want:      want{state: "needs_you", attention: "unknown", terminal: true},
+			want:      want{availability: "connected", state: "needs_you", attention: "unknown", terminal: true},
 		},
 		{
 			name:      "a status word this version does not know",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Status.State = "dreaming" })},
-			want:      want{state: "unknown", attention: "none", terminal: true},
+			want:      want{availability: "connected", state: "unknown", attention: "none", terminal: true},
 		},
 		{
 			name:      "program not spawned yet",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Reason = "spawn_pending" })},
-			want:      want{state: "starting", attention: "none", terminal: true},
+			want:      want{availability: "connected", state: "starting", attention: "none", terminal: true},
 		},
 		{
 			name: "no status reported just under the bound",
@@ -193,7 +194,7 @@ func TestRoleState(t *testing.T) {
 				t.Reported, t.Status = false, nil
 				t.CreatedMS = uint64(now.Add(-teamSilentBound + time.Millisecond).UnixMilli())
 			})},
-			want: want{state: "starting", attention: "none", terminal: true},
+			want: want{availability: "connected", state: "starting", attention: "none", terminal: true},
 		},
 		{
 			name: "no status reported at the bound",
@@ -201,7 +202,7 @@ func TestRoleState(t *testing.T) {
 				t.Reported, t.Status = false, nil
 				t.CreatedMS = uint64(now.Add(-teamSilentBound).UnixMilli())
 			})},
-			want: want{state: "needs_you", attention: "silent", terminal: true},
+			want: want{availability: "connected", state: "needs_you", attention: "silent", terminal: true},
 		},
 		{
 			name: "a prior report with no current root status",
@@ -209,32 +210,32 @@ func TestRoleState(t *testing.T) {
 				t.Status = nil
 				t.CreatedMS = uint64(now.Add(-teamSilentBound).UnixMilli())
 			})},
-			want: want{state: "unknown", attention: "none", terminal: true},
+			want: want{availability: "connected", state: "unknown", attention: "none", terminal: true},
 		},
 		{
 			name:      "agent exited to its shell",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Foreground = &hc.Foreground{Argv: []string{"-zsh"}} })},
-			want:      want{state: "ended", attention: "none", terminal: true},
+			want:      want{availability: "stopped", state: "ended", attention: "none", terminal: true},
 		},
 		{
 			name:      "no foreground reported counts as running",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Foreground = nil })},
-			want:      want{state: "working", attention: "none", terminal: true},
+			want:      want{availability: "connected", state: "working", attention: "none", terminal: true},
 		},
 		{
 			name:      "a finished terminal beside the live one",
 			terminals: []hc.Terminal{finished, live(func(*hc.Terminal) {})},
-			want:      want{state: "working", attention: "none", terminal: true},
+			want:      want{availability: "connected", state: "working", attention: "none", terminal: true},
 		},
 		{
 			name:      "two live terminals claim the role",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Labels[labelManaged] = "true" }), live(func(t *hc.Terminal) { t.Address = "t2"; t.Labels[labelManaged] = "true" })},
-			want:      want{state: "unknown", attention: "none", terminal: true, managed: false},
+			want:      want{availability: "running", state: "unknown", attention: "none", terminal: true, managed: false},
 		},
 		{
 			name:      "a terminal of another role",
 			terminals: []hc.Terminal{live(func(t *hc.Terminal) { t.Labels = map[string]string{labelRole: "test_writer"} })},
-			want:      want{state: "not_started", attention: "none"},
+			want:      want{availability: "stopped", state: "not_started", attention: "none"},
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -245,7 +246,7 @@ func TestRoleState(t *testing.T) {
 			got := observed.roleState(now, teamRole{Role: "builder", Handle: "builder-1"}, "/bin/zsh")
 			assert.Equal(t, &genhighbay.TeamRoleState{
 				Role: "builder", Handle: "builder-1", HasTerminal: test.want.terminal, TerminalManaged: test.want.managed,
-				State: test.want.state, Attention: test.want.attention, Assignment: "unknown",
+				Availability: test.want.availability, State: test.want.state, Attention: test.want.attention, Assignment: "unknown",
 			}, got)
 		})
 	}

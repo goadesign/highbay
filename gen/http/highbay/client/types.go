@@ -12314,6 +12314,9 @@ type DraftCorrectionResponseBody struct {
 
 // TeamRoleStateResponseBody is used to define fields on response body types.
 type TeamRoleStateResponseBody struct {
+	// Current session available to act for this role, used to offer start,
+	// restart, or reconnect guidance.
+	Availability *string `form:"availability,omitempty" json:"availability,omitempty" xml:"availability,omitempty"`
 	// Registered role.
 	Role *string `form:"role,omitempty" json:"role,omitempty" xml:"role,omitempty"`
 	// Assigned service slice key when a multi-service builder worker is bound to
@@ -54306,6 +54309,9 @@ func validateDraftCorrectionResponseBody(body *DraftCorrectionResponseBody, path
 // ValidateTeamRoleStateResponseBody runs the validations defined on
 // TeamRoleState
 func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err error) {
+	if body.Availability == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("availability", "body"))
+	}
 	if body.Role == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("role", "body"))
 	}
@@ -54326,6 +54332,11 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 	}
 	if body.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.Availability != nil {
+		if !(*body.Availability == "running" || *body.Availability == "connected" || *body.Availability == "stopped" || *body.Availability == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.availability", *body.Availability, []any{"running", "connected", "stopped", "unknown"}))
+		}
 	}
 	if body.Role != nil {
 		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {
@@ -54398,6 +54409,9 @@ func ValidateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody) (err err
 // validateTeamRoleStateResponseBody checks TeamRoleState and reports errors
 // using the path supplied by its caller
 func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path string) (err error) {
+	if body.Availability == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("availability", path))
+	}
 	if body.Role == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("role", path))
 	}
@@ -54418,6 +54432,11 @@ func validateTeamRoleStateResponseBody(body *TeamRoleStateResponseBody, path str
 	}
 	if body.Assignment == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", path))
+	}
+	if body.Availability != nil {
+		if !(*body.Availability == "running" || *body.Availability == "connected" || *body.Availability == "stopped" || *body.Availability == "unknown") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".availability", *body.Availability, []any{"running", "connected", "stopped", "unknown"}))
+		}
 	}
 	if body.Role != nil {
 		if !(*body.Role == "guide" || *body.Role == "skeptic" || *body.Role == "builder" || *body.Role == "test_writer" || *body.Role == "test_repair" || *body.Role == "legacy_cleanup") {

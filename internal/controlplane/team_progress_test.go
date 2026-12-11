@@ -200,9 +200,9 @@ func TestRetireSettledDesignWorkThroughWorkspaceAndTeam(t *testing.T) {
 			Channel:      "#shop",
 			ChorusStatus: "connected",
 			Roles: []*genhighbay.TeamRoleState{
-				{Role: "guide", Handle: guideHandle, State: "working", Attention: "none", Assignment: "no_work", HasTerminal: true, TerminalManaged: true},
-				{Role: "skeptic", Handle: skepticHandle, State: "working", Attention: "none", Assignment: "no_work", HasTerminal: true, TerminalManaged: true},
-				{Role: "builder", Handle: builderHandle, State: "working", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "guide", Handle: guideHandle, Availability: "running", State: "working", Attention: "none", Assignment: "no_work", HasTerminal: true, TerminalManaged: true},
+				{Role: "skeptic", Handle: skepticHandle, Availability: "running", State: "working", Attention: "none", Assignment: "no_work", HasTerminal: true, TerminalManaged: true},
+				{Role: "builder", Handle: builderHandle, Availability: "running", State: "working", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
 			},
 		},
 	}
@@ -670,7 +670,7 @@ func TestRetireSettledDesignWorkRecordsUnreadableCardSpan(t *testing.T) {
 			Channel:      "#shop",
 			ChorusStatus: "connected",
 			Roles: []*genhighbay.TeamRoleState{
-				{Role: "guide", Handle: guideHandle, State: "working", Attention: "none", Assignment: "no_work", HasTerminal: true, TerminalManaged: true},
+				{Role: "guide", Handle: guideHandle, Availability: "running", State: "working", Attention: "none", Assignment: "no_work", HasTerminal: true, TerminalManaged: true},
 			},
 		},
 	}

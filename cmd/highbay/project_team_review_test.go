@@ -83,7 +83,7 @@ func serveFixtureIdentity(t *testing.T, state *project.State, build string) {
 	t.Cleanup(closeStore)
 	status, err := genproject.EncodeProjectStatus(&genproject.ProjectStatus{
 		ProjectName: "Example", Directory: state.Record.Directory, Team: "team-example", Stage: "build",
-		ChangeID: "change", ChangeTitle: "Reject empty orders", Roles: []*genproject.TeamRoleState{},
+		ChangeID: "change", ChangeTitle: "Reject empty orders", Roles: []*genproject.RoleStatus{},
 	})
 	require.NoError(t, err)
 	api := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -191,7 +191,7 @@ func TestStopProjectAgentsRefusesAReplacementServer(t *testing.T) {
 		return nil, nil
 	}
 	locked, err := controlplane.WithIdleCardStore(state.CardsDir(), func() error {
-		ended, err := stopProjectAgents(ctx, state, runtime.stopHerdr, removeHighbayTerminal)
+		ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, removeHighbayTerminal)
 		assert.ErrorContains(t, err, "project restarted during shutdown")
 		assert.Empty(t, ended)
 		return nil

@@ -134,6 +134,10 @@ type (
 		Handle     string
 		Folder     string
 		ServiceKey string
+		// ManagedStopped is the last recorded lifecycle decision for this handle.
+		ManagedStopped bool
+		// HasManagedBinding reports whether Highbay still owns a saved terminal address.
+		HasManagedBinding bool
 	}
 )
 
@@ -167,10 +171,12 @@ func registeredTeamRoles(agents map[string]agentRecord) []teamRole {
 		for handle, agent := range agents {
 			if agent.Role == role {
 				group = append(group, teamRole{
-					Role:       role,
-					Handle:     handle,
-					Folder:     agent.Folder,
-					ServiceKey: agent.ServiceKey,
+					Role:              role,
+					Handle:            handle,
+					Folder:            agent.Folder,
+					ServiceKey:        agent.ServiceKey,
+					ManagedStopped:    agent.ManagedStopped,
+					HasManagedBinding: agent.Terminal != "",
 				})
 			}
 		}

@@ -40,7 +40,7 @@ func TestRepairWorkerBindsAndRevokesOneCredential(t *testing.T) {
 	loaded, err := Discover(filepath.Dir(stateDir), folder)
 	require.NoError(t, err)
 	assert.Equal(t, stateDir, loaded.Dir)
-	assert.Equal(t, agentRecord{Role: role, Folder: folder}, loaded.Record.Agents[handle])
+	assert.Equal(t, agentRecord{Role: role, Folder: folder, Terminal: "t1"}, loaded.Record.Agents[handle])
 	token, err := readCredential(state.AgentFile(handle))
 	require.NoError(t, err)
 	request := httptest.NewRequest(http.MethodGet, state.Origin()+"/mcp", nil)

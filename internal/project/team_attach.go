@@ -52,13 +52,15 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 			return nil, err
 		}
 	}
-	if _, err := s.registerAgent(guide.Handle, agentRecord{
-		Role: "guide", Folder: record.Directory, Terminal: managedTerminal,
-	}); err != nil {
+	handle, err := s.registerAgent(guide.Handle, agentRecord{Role: "guide", Folder: record.Directory})
+	if err != nil {
 		return nil, stateUnavailable(ctx, "register_guide", err)
 	}
 	if err := s.saveTeamName(ctx, record.Team); err != nil {
 		return nil, err
+	}
+	if err := s.state.bindAgentSession(handle, managedTerminal); err != nil {
+		return nil, stateUnavailable(ctx, "bind_guide", s.recordWriteFailure(err))
 	}
 	if !attached {
 		s.forgetEndedGuideTerminals(ctx)
@@ -70,7 +72,7 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	}
 	s.team.observed.guideBegan(clientFamily)
 	span.SetAttributes(attribute.Bool("team.guide_terminal", attached))
-	return &genproject.AttachGuideResult{Team: record.Team, Handle: guide.Handle, HasTerminal: attached}, nil
+	return &genproject.AttachGuideResult{Team: record.Team, Handle: handle, HasTerminal: attached}, nil
 }
 
 // admitGuideWithoutTerminal checks live project terminals before letting a

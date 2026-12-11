@@ -354,7 +354,7 @@ export function BuildView({
     const allStepsDone = !isChecked && work !== undefined && work.steps.length > 0 && doneCount === work.steps.length;
     const status: BuildRowStatus = isChecked ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
     const pulse = status === "active" && !allStepsDone && !offline && service.builder !== undefined &&
-      service.builder.terminal_managed && roleMatchesChangeScope(service.builder, undefined, workChangeIDs) &&
+      service.builder.availability === "running" && roleMatchesChangeScope(service.builder, undefined, workChangeIDs) &&
       roleHasLiveWork(service.builder);
     const stepHint = !isChecked && work !== undefined && work.steps.length > 0
       ? `${doneCount} of ${work.steps.length} steps`
@@ -380,7 +380,7 @@ export function BuildView({
     const status: BuildRowStatus = testerStatus.ready ? "done" : isAttention ? "attention" : isActive ? "active" : "pending";
     const pulse = status === "active" && !allStepsDone && !offline && (
       testerStatus.state === "reported" ||
-      (testerRole !== undefined && testerRole.terminal_managed &&
+      (testerRole !== undefined && testerRole.availability === "running" &&
         roleMatchesChangeScope(testerRole, undefined, workChangeIDs) && roleHasLiveWork(testerRole))
     );
     const stepHint = !testerStatus.ready && work !== undefined && work.steps.length > 0

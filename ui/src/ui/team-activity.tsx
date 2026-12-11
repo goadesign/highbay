@@ -11,7 +11,7 @@ import {
 } from "../domain/conversation";
 import {
   ROLE_TITLES, SENDER_INITIALS, canRestartErroredRole, formatMessageSender, formatRelativeTime, formatSenderName,
-  isAttachedRoleSession, messageSenderInitial, roleHasLiveWork, type RoleAttentionMap,
+  messageSenderInitial, roleHasLiveWork, type RoleAttentionMap,
 } from "../domain/roles";
 import type { TeamMessage, TeamMessageMention, TeamRoleState } from "../types";
 import { Icon } from "./icon";
@@ -125,7 +125,7 @@ export function StageAttentionBanner({
         const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
         const kind = roleAttention.get(role.handle);
         const isError = kind === "error";
-        const attached = isAttachedRoleSession(role);
+        const attached = role.availability === "connected";
         const canRestart = canRestartErroredRole(role) && onRestartRole !== undefined;
         const restarting = restartingHandle === role.handle;
         const restartError = restartErrorHandle === role.handle ? restartErrorMessage : null;

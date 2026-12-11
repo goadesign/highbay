@@ -1268,10 +1268,10 @@ func unmarshalProjectTeamRoleResponseBodyToProjectProjectTeamRole(v *ProjectTeam
 	return res
 }
 
-// unmarshalTeamRoleStateResponseBodyToProjectTeamRoleState builds a value of
-// type *project.TeamRoleState from a value of type *TeamRoleStateResponseBody.
-func unmarshalTeamRoleStateResponseBodyToProjectTeamRoleState(v *TeamRoleStateResponseBody) *project.TeamRoleState {
-	res := &project.TeamRoleState{
+// unmarshalRoleStatusResponseBodyToProjectRoleStatus builds a value of type
+// *project.RoleStatus from a value of type *RoleStatusResponseBody.
+func unmarshalRoleStatusResponseBodyToProjectRoleStatus(v *RoleStatusResponseBody) *project.RoleStatus {
+	res := &project.RoleStatus{
 		Role:             *v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           *v.Handle,

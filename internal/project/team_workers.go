@@ -222,13 +222,10 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	for _, terminal := range terminals {
-		if terminal.State == hc.StateLive && (terminal.Labels[labelManaged] != "true" ||
-			hc.RoleRunning(terminal, s.team.dependencies.Shell)) {
-			return genhighbay.MakeConflict(errors.New("this agent is already running"))
-		}
-	}
-	if len(terminals) == 0 && !workerRole(target.Role) && s.team.observed.guidePresent(s.now(), target.Handle) {
+	switch s.team.observed.liveAvailability(s.now(), target, s.team.dependencies.Shell, terminals) {
+	case "running":
+		return genhighbay.MakeConflict(errors.New("this agent is already running"))
+	case "connected":
 		return genhighbay.MakeConflict(errors.New("this agent is running in an attached session"))
 	}
 	requested := map[string]*genhighbay.RoleAgentChoice{}
@@ -404,11 +401,11 @@ func (s *Server) guide(record Record, roles []teamRole) teamRole {
 // would register in its private skeptic-<id>/.highbay-skeptic folder outside
 // the Git workspace.
 func (s *Server) skeptic(record Record, roles []teamRole) teamRole {
-	handle := teamName("skeptic", record.ID)
 	if skeptic, found := skepticRole(roles); found {
-		handle = skeptic.Handle
+		skeptic.Folder = s.state.SkepticDir()
+		return skeptic
 	}
-	return teamRole{Role: "skeptic", Handle: handle, Folder: s.state.SkepticDir()}
+	return teamRole{Role: "skeptic", Handle: teamName("skeptic", record.ID), Folder: s.state.SkepticDir()}
 }
 
 // restartTargetLocked validates and restarts one resolved teamRole while s.team.Lock is held.
@@ -423,10 +420,7 @@ func (s *Server) restartTargetLocked(
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	attached := slices.ContainsFunc(terminals, func(terminal hc.Terminal) bool {
-		return terminal.Labels[labelManaged] != "true" && terminal.State == hc.StateLive
-	})
-	if attached || target.Role == "guide" && len(terminals) == 0 && s.team.observed.guidePresent(s.now(), target.Handle) {
+	if s.team.observed.liveAvailability(s.now(), target, s.team.dependencies.Shell, terminals) == "connected" {
 		return genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
@@ -443,7 +437,10 @@ func (s *Server) restartTargetLocked(
 	if err := s.removeManagedWorkerTerminals(ctx, client, target); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
-	return s.startRoles(ctx, record, roles, []teamRole{target}, choices, explicit, false)
+	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
+		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
+	}
+	return s.launchRoles(ctx, client, record, []teamRole{target}, choices, explicit)
 }
 
 // startRoles starts a terminal for each wanted role that has no running
@@ -468,16 +465,11 @@ func (s *Server) startRoles(
 		if err != nil {
 			return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 		}
-		running := slices.ContainsFunc(terminals, func(terminal hc.Terminal) bool {
-			return hc.RoleRunning(terminal, s.team.dependencies.Shell)
-		})
-		// A design role session outside herdr-core has no terminal; Chorus is
-		// the only place it shows.
-		running = running || (role.Role == "guide" || role.Role == "skeptic") && len(terminals) == 0 && s.team.observed.guidePresent(s.now(), role.Handle)
+		available := s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals) != "stopped"
 		switch {
-		case running && role.Role == "guide" && refuseRunningGuide:
+		case available && role.Role == "guide" && refuseRunningGuide:
 			return guideAlreadyRunning()
-		case !running:
+		case !available:
 			missing = append(missing, role)
 		}
 	}
@@ -629,17 +621,11 @@ func (s *Server) runRole(
 		trace.SpanFromContext(ctx).SetAttributes(attribute.String("team.role", role.Role))
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
+	if bindErr := s.state.bindAgentSession(role.Handle, created.Address); bindErr != nil {
+		return userTeamError(stateUnavailable(ctx, "bind_agent",
+			errors.Join(s.recordWriteFailure(bindErr), s.removeTerminal(ctx, client, created))))
+	}
 	if role.Role == "guide" {
-		if created.Address != "" {
-			if _, regErr := s.registerAgent(role.Handle, agentRecord{
-				Role: role.Role, Folder: role.Folder, Terminal: created.Address,
-			}); regErr != nil {
-				if removeErr := s.removeTerminal(ctx, client, created); removeErr != nil {
-					regErr = errors.Join(regErr, removeErr)
-				}
-				return userTeamError(stateUnavailable(ctx, "register_guide", regErr))
-			}
-		}
 		s.team.observed.guideBegan(choice.Client)
 	}
 	return nil
@@ -752,7 +738,6 @@ func (s *Server) removeManagedWorkerTerminals(
 	if err != nil {
 		return err
 	}
-	removed := 0
 	for _, terminal := range terminals {
 		if terminal.Labels[labelManaged] != "true" {
 			continue
@@ -760,62 +745,9 @@ func (s *Server) removeManagedWorkerTerminals(
 		if err := s.removeTerminal(ctx, client, terminal); err != nil {
 			return err
 		}
-		removed++
 	}
 	if role.Role == "guide" {
-		if err := s.clearManagedGuideTerminal(""); err != nil {
-			return err
-		}
-		if removed > 0 {
-			s.team.observed.guideEnded(s.now())
-		}
-	}
-	return nil
-}
-
-// persistedManagedGuideTerminal returns the currently persisted managed guide
-// terminal address from s.state.Record, or "" when none is recorded.
-func (s *Server) persistedManagedGuideTerminal() string {
-	s.state.mu.Lock()
-	defer s.state.mu.Unlock()
-	for _, agent := range s.state.Record.Agents {
-		if agent.Role == "guide" && agent.Terminal != "" {
-			return agent.Terminal
-		}
-	}
-	return ""
-}
-
-// clearManagedGuideTerminal clears the persisted managed guide terminal from
-// s.state.Record and project.json (matching terminal, or any guide terminal
-// when terminal == ""). It writes nothing when no matching terminal is saved.
-func (s *Server) clearManagedGuideTerminal(terminal string) error {
-	s.state.mu.Lock()
-	defer s.state.mu.Unlock()
-	var (
-		changed  bool
-		previous = make(map[string]agentRecord)
-	)
-	for handle, agent := range s.state.Record.Agents {
-		if agent.Role != "guide" || agent.Terminal == "" {
-			continue
-		}
-		if terminal != "" && agent.Terminal != terminal {
-			continue
-		}
-		previous[handle] = agent
-		agent.Terminal = ""
-		s.state.Record.Agents[handle] = agent
-		changed = true
-	}
-	if !changed {
-		return nil
-	}
-	if err := s.state.save(); err != nil {
-		for handle, agent := range previous {
-			s.state.Record.Agents[handle] = agent
-		}
-		return s.recordWriteFailure(err)
+		s.team.observed.guideEnded()
 	}
 	return nil
 }
@@ -828,10 +760,11 @@ func (s *Server) removeTerminal(ctx context.Context, client TeamTerminals, termi
 			return err
 		}
 	}
-	if err := client.Remove(ctx, terminal.Address); err != nil && !errors.Is(err, hc.ErrNotFound) {
-		return err
+	err := client.Remove(ctx, terminal.Address)
+	if errors.Is(err, hc.ErrNotFound) {
+		err = nil
 	}
-	return nil
+	return errors.Join(err, s.state.confirmManagedTerminalEnded(terminal.Address))
 }
 
 // prepareWorkerTrust checks explicit client restrictions and pre-populates

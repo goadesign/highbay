@@ -832,10 +832,10 @@ func marshalProjectProjectTeamRoleToProjectTeamRoleResponseBody(v *project.Proje
 	return res
 }
 
-// marshalProjectTeamRoleStateToTeamRoleStateResponseBody builds a value of
-// type *TeamRoleStateResponseBody from a value of type *project.TeamRoleState.
-func marshalProjectTeamRoleStateToTeamRoleStateResponseBody(v *project.TeamRoleState) *TeamRoleStateResponseBody {
-	res := &TeamRoleStateResponseBody{
+// marshalProjectRoleStatusToRoleStatusResponseBody builds a value of type
+// *RoleStatusResponseBody from a value of type *project.RoleStatus.
+func marshalProjectRoleStatusToRoleStatusResponseBody(v *project.RoleStatus) *RoleStatusResponseBody {
+	res := &RoleStatusResponseBody{
 		Role:             v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           v.Handle,

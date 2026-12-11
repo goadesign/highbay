@@ -94,6 +94,5 @@ export function choicesForLaunch(
 
 // agentIsRunning treats a live managed or attached session as already started.
 export function agentIsRunning(role: TeamRoleState | undefined): boolean {
-  return role?.state === "starting" || role?.state === "working" ||
-    role?.state === "waiting" || role?.state === "needs_you";
+  return role?.availability === "running" || role?.availability === "connected";
 }

@@ -57,7 +57,7 @@ func TestProjectStatusFollowsSavedChange(t *testing.T) {
 		assert.Equal(t, "test-project", status.Team)
 		// Each role keeps whether it has a terminal the page can open: the
 		// guide does, the builder that has not started does not.
-		assert.Equal(t, []*genproject.TeamRoleState{
+		assert.Equal(t, []*genproject.RoleStatus{
 			{
 				Role: guide.Role, Handle: guide.Handle, HasTerminal: true, TerminalManaged: true, State: guide.State,
 				Attention: guide.Attention, Assignment: guide.Assignment,

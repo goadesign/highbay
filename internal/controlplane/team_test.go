@@ -1068,6 +1068,7 @@ func TestTeamWaitingVersionAndHistory(t *testing.T) {
 		{"state", func(role *genhighbay.TeamRoleState) { role.State = "needs_you" }},
 		{"attention", func(role *genhighbay.TeamRoleState) { role.Attention = "permission" }},
 		{"terminal", func(role *genhighbay.TeamRoleState) { role.HasTerminal = true }},
+		{"availability", func(role *genhighbay.TeamRoleState) { role.Availability = "connected" }},
 		{"terminal managed", func(role *genhighbay.TeamRoleState) { role.TerminalManaged = true }},
 		{"assignment", func(role *genhighbay.TeamRoleState) { role.Assignment = "unread" }},
 		{"active change", func(role *genhighbay.TeamRoleState) { role.ActiveChangeID = new("chg-1") }},

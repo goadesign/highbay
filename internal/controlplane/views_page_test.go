@@ -403,10 +403,10 @@ func TestViewsPageKeepsPlaceInProjectChannel(t *testing.T) {
 		defer team.mu.Unlock()
 		team.snapshot.Roles = []*genhighbay.TeamRoleState{{
 			Handle: "skeptic", Role: "skeptic", HasTerminal: true,
-			State: "working", Attention: "none", Assignment: "nothing_owed",
+			Availability: "connected", State: "working", Attention: "none", Assignment: "nothing_owed",
 		}, {
 			Handle: "billing-builder", Role: "builder", ServiceKey: new("billing"), HasTerminal: true,
-			State: "working", Attention: "none", Assignment: "nothing_owed",
+			Availability: "connected", State: "working", Attention: "none", Assignment: "nothing_owed",
 		}}
 	})
 	ps.act("new-message", func() {
@@ -761,11 +761,12 @@ func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
 	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
 		ChorusStatus: "connected",
 		Roles: []*genhighbay.TeamRoleState{{
-			Role:       "guide",
-			Handle:     "guide-1",
-			State:      "working",
-			Attention:  "none",
-			Assignment: "nothing_owed",
+			Role:         "guide",
+			Availability: "connected",
+			Handle:       "guide-1",
+			State:        "working",
+			Attention:    "none",
+			Assignment:   "nothing_owed",
 		}},
 	}}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})
@@ -945,10 +946,10 @@ func TestViewsPageYouCalloutChannelAutocompleteAndInlineRowRequest(t *testing.T)
 			ChorusStatus:   "connected",
 			RecentMessages: messages,
 			Roles: []*genhighbay.TeamRoleState{
-				{Role: "guide", Handle: "guide-1", State: "working", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
-				{Role: "skeptic", Handle: "skeptic-1", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
-				{Role: "builder", Handle: "builder-intake", ServiceKey: new("intake"), State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
-				{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "guide", Handle: "guide-1", Availability: "running", State: "working", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "skeptic", Handle: "skeptic-1", Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "builder", Handle: "builder-intake", ServiceKey: new("intake"), Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
+				{Role: "builder", Handle: "builder-correlator", ServiceKey: new("correlator"), Availability: "running", State: "waiting", Attention: "none", Assignment: "nothing_owed", HasTerminal: true, TerminalManaged: true},
 			},
 		},
 		channelRequests: []*genhighbay.WorkspaceAgentRequest{{

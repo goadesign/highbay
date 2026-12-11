@@ -17876,6 +17876,7 @@ func unmarshalDraftCorrectionResponseBodyToHighbayDraftCorrection(v *DraftCorrec
 // type *highbay.TeamRoleState from a value of type *TeamRoleStateResponseBody.
 func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateResponseBody) *highbay.TeamRoleState {
 	res := &highbay.TeamRoleState{
+		Availability:     highbay.RoleAvailability(*v.Availability),
 		Role:             *v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           *v.Handle,

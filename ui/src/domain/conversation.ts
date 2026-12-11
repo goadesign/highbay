@@ -273,14 +273,14 @@ export function messageDeliveryStatus(
     if (blockedReason !== undefined) {
       return { phase: "blocked", sent, agent, queuedCount, readByAgent: false, blockedReason };
     }
+    if (agent.availability === "stopped" || agent.availability === "unknown") {
+      return { phase: "offline", sent, agent, queuedCount, readByAgent: false };
+    }
     switch (agent.state) {
       case "working":
         return { phase: "queued", sent, agent, queuedCount, currentWork, readByAgent: false };
       case "starting":
         return { phase: "waking", sent, agent, queuedCount, readByAgent: false };
-      case "ended":
-      case "not_started":
-        return { phase: "offline", sent, agent, queuedCount, readByAgent: false };
       default:
         return { phase: "delivering", sent, agent, queuedCount, readByAgent: false };
     }

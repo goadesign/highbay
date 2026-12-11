@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
-	"time"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
@@ -199,14 +198,13 @@ func (s *Server) EnsureTeam(ctx context.Context) (*genproject.ProjectTeam, error
 		return nil, err
 	}
 	roles := make([]*genproject.ProjectTeamRole, 0, len(team.Roles))
-	now := s.now()
 	for _, role := range team.Roles {
 		roles = append(roles, &genproject.ProjectTeamRole{
 			Role:        role.Role,
 			ServiceKey:  cloneChoiceOption(role.ServiceKey),
 			Handle:      role.Handle,
 			HasTerminal: role.HasTerminal,
-			Running:     s.roleIsRunning(now, role),
+			Running:     role.Availability == "running" || role.Availability == "connected",
 		})
 	}
 	return &genproject.ProjectTeam{Team: team.Team, Roles: roles, Step: workersStep}, nil
@@ -333,13 +331,6 @@ func activeTeamState(state string) bool {
 	return false
 }
 
-// roleIsRunning also recognizes an externally attached design role. The CLI
-// reports reachability independently of the browser's observed work.
-func (s *Server) roleIsRunning(now time.Time, role *genhighbay.TeamRoleState) bool {
-	return activeTeamState(role.State) || !role.HasTerminal && (role.Role == "guide" || role.Role == "skeptic") &&
-		s.team.observed.guidePresent(now, role.Handle)
-}
-
 // guideRole selects the registered guide.
 func guideRole(roles []teamRole) (teamRole, bool) {
 	for _, role := range roles {
@@ -457,7 +448,7 @@ func (s *Server) teamResult(record Record, roles []teamRole, step string) *genhi
 			ServiceKey:  cloneChoiceOption(state.ServiceKey),
 			Handle:      role.Handle,
 			HasTerminal: state.HasTerminal,
-			Running:     s.roleIsRunning(now, state),
+			Running:     state.Availability == "running" || state.Availability == "connected",
 		})
 	}
 	return result

@@ -16,14 +16,12 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
-	"github.com/goadesign/highbay/internal/hc"
 	"go.opentelemetry.io/otel"
 )
 
@@ -141,7 +139,8 @@ func (s *Server) SendMessage(
 		}
 		record, roles = s.currentTeam()
 	}
-	if _, registered := skepticRole(roles); broadcast && registered || slices.Contains(mentions, skeptic.Handle) {
+	if _, registered := skepticRole(roles); broadcast && registered || repliedAgent == skeptic.Handle ||
+		slices.Contains(mentions, skeptic.Handle) {
 		if err := s.startDesignRole(ctx, record, roles, skeptic, nil); err != nil {
 			return nil, err
 		}
@@ -801,12 +800,7 @@ func (s *Server) startDesignRole(ctx context.Context, record Record, roles []tea
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	for _, terminal := range terminals {
-		if hc.RoleRunning(terminal, s.team.dependencies.Shell) {
-			return nil
-		}
-	}
-	if len(terminals) == 0 && s.team.observed.guidePresent(s.now(), role.Handle) {
+	if s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals) != "stopped" {
 		return nil
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
@@ -817,7 +811,10 @@ func (s *Server) startDesignRole(ctx context.Context, record Record, roles []tea
 	if err != nil {
 		return err
 	}
-	return s.startRoles(ctx, record, roles, []teamRole{role}, choices, explicit, false)
+	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
+		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
+	}
+	return s.launchRoles(ctx, client, record, []teamRole{role}, choices, explicit)
 }
 
 // chorusView returns the swarm as last read; nil before the first read.
@@ -870,12 +867,4 @@ func (o *teamObservation) replyAgent(channel, owner string, replyTo *int) string
 		return author
 	}
 	return ""
-}
-
-// guidePresent reports whether a guide session without a terminal is present
-// in Chorus, as an attached session in the user's own editor is.
-func (o *teamObservation) guidePresent(now time.Time, handle string) bool {
-	o.mu.RLock()
-	defer o.mu.RUnlock()
-	return o.present(now, handle)
 }

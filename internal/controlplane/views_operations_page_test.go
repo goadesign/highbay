@@ -37,7 +37,7 @@ func (fixture *supportPageFixture) GetWorkspace(ctx context.Context) (*genhighba
 	workspace.OpenBuild.TargetProgress, workspace.AgreementSummaries = viewsBuildTargetFixture("shipment", revision, "Track shipments", branch)
 	workspace.Team.Roles = []*genhighbay.TeamRoleState{{
 		Role: "builder", Handle: "shipment-builder", ServiceKey: new("shipment"),
-		Assignment: "unread", State: "working", Attention: "none", TerminalManaged: true, HasTerminal: true,
+		Assignment: "unread", Availability: "running", State: "working", Attention: "none", TerminalManaged: true, HasTerminal: true,
 	}}
 	return workspace, nil
 }

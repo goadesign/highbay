@@ -1277,7 +1277,7 @@ func TestStdioManagedGuideRelaysAcrossBuildsWhileInteractiveKeepsBuildCheck(t *t
 		assert.False(t, managedGuideRegistered(t.Context(), runtime, stoppedWorkspace, "t9"),
 			"stopped project without card-store lock must not claim managed guide registration")
 
-		_, stopErr := stopProjectAgents(t.Context(), stoppedState, func(context.Context) (herdrDownClient, error) {
+		_, stopErr := stopProjectAgents(t.Context(), stoppedState, nil, func(context.Context) (herdrDownClient, error) {
 			return nil, nil
 		}, removeHighbayTerminal)
 		require.NoError(t, stopErr)

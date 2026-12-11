@@ -526,6 +526,7 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 			if _, err := readCredential(s.state.AgentFile(existing)); err != nil {
 				return "", &teamStateFailure{path: s.state.AgentFile(existing), err: err}
 			}
+			agent.Terminal, agent.ManagedStopped = registered.Terminal, registered.ManagedStopped
 			if registered == agent {
 				return existing, nil
 			}
@@ -543,6 +544,7 @@ func (s *Server) registerSlotAgent(handle string, matchSingleRole bool, agent ag
 		if _, err := readCredential(s.state.AgentFile(handle)); err != nil {
 			return "", &teamStateFailure{path: s.state.AgentFile(handle), err: err}
 		}
+		agent.Terminal, agent.ManagedStopped = registered.Terminal, registered.ManagedStopped
 		if registered == agent {
 			return handle, nil
 		}

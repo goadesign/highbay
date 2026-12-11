@@ -1707,7 +1707,7 @@ test("baseline test repair helpers, controller pagination, and review UI enforce
       attention: "none",
       assignment: "unread",
       has_terminal: true,
-      terminal_managed: true,
+      terminal_managed: true, availability: "running",
     },
     new AbortController().signal,
   );
@@ -2773,7 +2773,7 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
       attention: "none",
       assignment: "unread",
       has_terminal: true,
-      terminal_managed: true,
+      terminal_managed: true, availability: "running",
     },
     new AbortController().signal,
   );
@@ -2813,7 +2813,7 @@ test("silent dismissal calls dismiss_team_message without posting to Chorus and 
   const target = "#team";
   const role = {
     role: "builder", handle: "builder-1", state: "waiting", attention: "none",
-    assignment: "no_work", has_terminal: true, terminal_managed: true,
+    assignment: "no_work", has_terminal: true, terminal_managed: true, availability: "running",
   };
   const first = {
     id: target + ":1", seq: 1, target, sender: role.handle, sender_role: role.role,
@@ -2900,7 +2900,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       attention: "none",
       assignment: "read",
       has_terminal: true,
-      terminal_managed: true,
+      terminal_managed: true, availability: "running",
     },
     {
       role: "guide",
@@ -2909,7 +2909,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       attention: "none",
       assignment: "read",
       has_terminal: true,
-      terminal_managed: true,
+      terminal_managed: true, availability: "running",
     },
   ];
   const serviceTitles = new Map([["orders", "Orders"], ["billing", "Billing"]]);
@@ -3060,7 +3060,7 @@ test("server-attributed message senders avoid Teammate, preserve reassigned Buil
       attention: "none",
       assignment: "read",
       has_terminal: true,
-      terminal_managed: true,
+      terminal_managed: true, availability: "running",
     },
   ];
   const idleBuilderDM = {
@@ -3340,7 +3340,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       attention: "none",
       assignment: "read",
       has_terminal: true,
-      terminal_managed: true,
+      terminal_managed: true, availability: "running",
     },
     changes: [],
     autoFocus: false,
@@ -3368,7 +3368,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
       attention: "none",
       assignment: "read",
       has_terminal: false,
-      terminal_managed: true,
+      terminal_managed: true, availability: "running",
     },
     changes: [],
     autoFocus: false,
@@ -3804,7 +3804,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     attention: "none",
     assignment: "active",
     has_terminal: true,
-    terminal_managed: true,
+    terminal_managed: true, availability: "running",
     channel_read_seq: 4,
     progress: {
       stage: "designing",
@@ -3851,7 +3851,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "permission", channel_read_seq: 4 }], "#team", guidePermissionAttention)?.phase, "blocked");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "silent", channel_read_seq: 4 }], "#team")?.phase, "delivering");
   assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "needs_you", attention: "silent", channel_read_seq: 5 }], "#team")?.phase, "read");
-  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "ended", channel_read_seq: 4 }], "#team")?.phase, "offline");
+  assert.equal(conv.messageDeliveryStatus([userMsg1], [{ ...baseRole, state: "ended", availability: "stopped", channel_read_seq: 4 }], "#team")?.phase, "offline");
 
   // 5. Direct reply_to clears delivery tracking cleanly.
   const directReply = {
@@ -3866,10 +3866,10 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const blockedBuilder = {
     role: "builder", handle: "builder-2", service_key: "billing",
     state: "needs_you", attention: "permission", assignment: "active",
-    has_terminal: true, terminal_managed: true, activity: "Waiting for tool approval",
+    has_terminal: true, terminal_managed: true, availability: "running", activity: "Waiting for tool approval",
   };
   const externalWorking = {
-    ...baseRole, handle: "guide-ext", terminal_managed: false,
+    ...baseRole, handle: "guide-ext", terminal_managed: false, availability: "connected",
   };
   const blockedBuilderAttention = new Map([[blockedBuilder.handle, "permission"]]);
   const designLiveHtml = renderToStaticMarkup(React.createElement(ui.StageLiveRegion, {
@@ -4121,7 +4121,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const offlineBuilder = {
     role: "builder", handle: "builder-intake", service_key: "intake",
     state: "ended", attention: "none", assignment: "unread",
-    has_terminal: false, terminal_managed: true, channel_read_seq: 5,
+    has_terminal: false, terminal_managed: false, availability: "stopped", channel_read_seq: 5,
   };
   const newerBuilderMsg = {
     id: "#team:27", seq: 27, target: "#team", sender: "you", sender_role: "you",
@@ -4214,8 +4214,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
         saved_choices: {}, dismissed_notices: [], recent_messages: [],
         roles: [
-          { role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, terminal_managed: true },
-          { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, terminal_managed: true },
+          { role: "builder", handle: "builder-1", service_key: "alpha", state: "working", attention: "none", assignment: "active", has_terminal: true, terminal_managed: true, availability: "running" },
+          { role: "builder", handle: "builder-2", service_key: "beta", state: "not_started", attention: "none", assignment: "unread", has_terminal: false, terminal_managed: true, availability: "stopped" },
         ],
       },
       changes: [], merged: [], waiting_agreements: [], preparing_agreements: [], set_aside_agreements: [],
@@ -4272,8 +4272,8 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
         team: "demo-team", channel: "#demo", chorus_status: "connected", max_parallel_builders: 2,
         saved_choices: {}, dismissed_notices: [], recent_messages: [],
         roles: [
-          { role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true },
-          { role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true },
+          { role: "builder", handle: "builder-1", service_key: "alpha", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running" },
+          { role: "builder", handle: "builder-2", service_key: "beta", state: "waiting", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running" },
         ],
       },
       designing: [], merged: [], unreadable: [], waiting: [], ready_proposals: [],
@@ -4985,7 +4985,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
       role: "guide",
       handle: "guide-1",
       has_terminal: true,
-      terminal_managed: true,
+      terminal_managed: true, availability: "running",
       state: "waiting",
       attention: "none",
       assignment: "no_work",
@@ -5954,7 +5954,7 @@ test("live agent work follows single precedence and scopes observed and reported
     service_key: "orders",
     handle: "builder-orders",
     has_terminal: true,
-    terminal_managed: true,
+    terminal_managed: true, availability: "running",
     state: "working",
     state_since: "2026-12-09T12:00:00Z",
     attention: "none",
@@ -6104,7 +6104,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     service_key: "orders",
     handle: "builder-orders",
     has_terminal: true,
-    terminal_managed: true,
+    terminal_managed: true, availability: "running",
     state: "working",
     state_since: "2026-12-09T12:00:00Z",
     attention: "none",
@@ -6126,7 +6126,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
     role: "test_writer",
     handle: "tester-1",
     has_terminal: true,
-    terminal_managed: true,
+    terminal_managed: true, availability: "running",
     state: "working",
     state_since: "2026-12-09T12:01:00Z",
     attention: "none",
@@ -7067,7 +7067,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const idlePopHtml = renderToStaticMarkup(React.createElement(QuickMessagePopover, {
     open: true,
     stage: "design",
-    roles: [{ role: "guide", handle: "guide-1", state: "working", terminal_managed: true, has_terminal: true }],
+    roles: [{ role: "guide", handle: "guide-1", state: "working", terminal_managed: true, availability: "running", has_terminal: true }],
     words: "",
     recipient: { to: "guide" },
     busy: false,
@@ -7109,7 +7109,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const silentRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
     testRepair: baseRepair,
-    roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "silent", terminal_managed: true, has_terminal: true }],
+    roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "silent", terminal_managed: true, availability: "running", has_terminal: true }],
     roleAttention: new Map(),
     adoption: adoptionStub,
     disabled: false,
@@ -7123,7 +7123,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     "unflagged silent test_repair worker must not show an Open Test repair terminal blocker");
   const blockedRepairHtml = renderToStaticMarkup(React.createElement(WorkspaceAdoptionCards, {
     testRepair: baseRepair,
-    roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, has_terminal: true }],
+    roles: [{ role: "test_repair", handle: "repair-1", state: "needs_you", attention: "permission", terminal_managed: true, availability: "running", has_terminal: true }],
     roleAttention: new Map([["repair-1", "permission"]]),
     adoption: adoptionStub,
     disabled: false,
@@ -7395,19 +7395,19 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   };
   const blockedBuilderRole = {
     role: "builder", handle: "builder-1", service_key: "orders", active_change_id: "chg-orders",
-    state: "error", attention: "none", assignment: "unread", has_terminal: true, terminal_managed: true,
+    state: "error", attention: "none", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
   };
   const blockedTesterRole = {
     role: "test_writer", handle: "tester-1", active_change_id: "chg-orders",
-    state: "needs_you", attention: "permission", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+    state: "needs_you", attention: "permission", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
   };
   const unrelatedArchitect = {
     role: "guide", handle: "guide-1", active_change_id: "chg-other",
-    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true,
+    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
   };
   const unrelatedTester = {
     role: "test_writer", handle: "tester-old", active_change_id: "chg-other",
-    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true,
+    state: "needs_you", attention: "permission", assignment: "unread", has_terminal: true, terminal_managed: true, availability: "running",
   };
 
   const blockedRows = buildServices(blockedTargetFixture, savedBuildFixture);
@@ -8179,43 +8179,43 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const crashedManagedBuilder = {
     role: "builder", handle: "builder-billing", service_key: "billing",
     state: "error", attention: "none", assignment: "unread",
-    has_terminal: false, terminal_managed: false,
+    has_terminal: false, terminal_managed: false, availability: "stopped",
   };
   const liveOscErrorBuilder = {
     role: "builder", handle: "builder-orders", service_key: "orders",
     state: "error", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true,
+    has_terminal: true, terminal_managed: true, availability: "running",
     activity: "Process exited with code 1",
   };
   const attachedErrorGuide = {
     role: "guide", handle: "guide-1",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: true, terminal_managed: false,
+    has_terminal: true, terminal_managed: false, availability: "connected",
   };
   const nonConfigurableRepair = {
     role: "test_repair", handle: "repair-1",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false,
+    has_terminal: false, terminal_managed: false, availability: "stopped",
   };
   const settledErrorBuilder = {
     role: "builder", handle: "builder-settled", service_key: "billing",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false,
+    has_terminal: false, terminal_managed: false, availability: "stopped",
   };
   const settledErrorTester = {
     role: "test_writer", handle: "tester-settled",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false,
+    has_terminal: false, terminal_managed: false, availability: "stopped",
   };
   const settledErrorSkeptic = {
     role: "skeptic", handle: "skeptic-settled",
     state: "error", attention: "none", assignment: "no_work",
-    has_terminal: false, terminal_managed: false,
+    has_terminal: false, terminal_managed: false, availability: "stopped",
   };
   const terminalQuestionTester = {
     role: "test_writer", handle: "tester-1",
     state: "needs_you", attention: "question", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true,
+    has_terminal: true, terminal_managed: true, availability: "running",
   };
   const noTerminalQuestionTester = { ...terminalQuestionTester, handle: "tester-2", has_terminal: false };
   const serviceTitles = new Map([["billing", "Billing"], ["orders", "Orders"]]);
@@ -8309,15 +8309,15 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
   const transientSettledRoles = [
     {
       role: "builder", handle: "builder-billing-unknown", service_key: "billing", active_change_id: "chg-orders",
-      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false,
+      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false, availability: "stopped",
     },
     {
       role: "builder", handle: "builder-orders-working", service_key: "orders", active_change_id: "chg-orders",
-      state: "working", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+      state: "working", attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
     },
     {
       role: "test_writer", handle: "tester-accepted-unknown", active_change_id: "chg-orders",
-      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false,
+      state: "error", attention: "none", assignment: "unknown", has_terminal: false, terminal_managed: false, availability: "stopped",
     },
   ];
   const settledHandles = buildModel.settledBuildWorkerHandles(twoSliceTarget, checkedBillingSaved, transientSettledRoles);
@@ -8750,7 +8750,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     role: "guide",
     handle: "guide-1",
     has_terminal: true,
-    terminal_managed: true,
+    terminal_managed: true, availability: "running",
     state: "working",
     attention: "none",
     assignment: "no_work",
@@ -8775,7 +8775,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     handle: "builder-1",
     assignment: "nothing_owed",
   };
-  const attachedRole = { ...progressRole, terminal_managed: false };
+  const attachedRole = { ...progressRole, terminal_managed: false, availability: "connected" };
 
   assert.equal(rolesMod.hasLiveManagedWork([startingRole]), true, "managed starting role pulses Agents beacon");
   assert.equal(rolesMod.hasLiveManagedWork([progressRole]), true, "managed role with live progress pulses Agents beacon");
@@ -8888,8 +8888,8 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     slices: [{ id: "orders", service_key: "orders", state: "active", conflict_paths: [] }],
     test_writer: { tests: { state: "assigned" } },
   };
-  const attachedBuilder = { ...assignedBuilder, active_change_id: "chg-1", service_key: "orders", terminal_managed: false };
-  const managedBuilder = { ...assignedBuilder, active_change_id: "chg-1", service_key: "orders", terminal_managed: true };
+  const attachedBuilder = { ...assignedBuilder, active_change_id: "chg-1", service_key: "orders", terminal_managed: false, availability: "connected" };
+  const managedBuilder = { ...assignedBuilder, active_change_id: "chg-1", service_key: "orders", terminal_managed: true, availability: "running" };
   assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [])?.pulse, false,
     "ready build with no active workers must not pulse top-bar pip");
   assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [attachedBuilder])?.pulse, false,
@@ -9204,7 +9204,7 @@ test("Project channel auto-follow, clean question callouts, unified server atten
   const makeBuilder = (idx, svc) => ({
     role: "builder", handle: `builder-${idx}`, service_key: svc,
     state: "working", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true,
+    has_terminal: true, terminal_managed: true, availability: "running",
   });
   const faces = rolesMod.activeCrewFaces([
     makeBuilder(1, "catalog"),
@@ -9284,7 +9284,7 @@ test("Project channel auto-follow, clean question callouts, unified server atten
   // 6. ArrivalToast strips leading @You, exposes honest Reply + Dismiss + Hide, and omits synthetic "Got it".
   const guideRole = {
     role: "guide", handle: "guide-1", state: "waiting", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: true,
+    has_terminal: true, terminal_managed: true, availability: "running",
   };
   const attentionMod = bundleModule("src/ui/attention.tsx");
   const toastHtml = renderToStaticMarkup(React.createElement(attentionMod.ArrivalToast, {
@@ -9314,7 +9314,7 @@ test("Project channel auto-follow, clean question callouts, unified server atten
   const externalRole = {
     role: "builder", handle: "builder-ext", service_key: "catalog",
     state: "working", attention: "none", assignment: "nothing_owed",
-    has_terminal: true, terminal_managed: false, attached_client: "codex",
+    has_terminal: true, terminal_managed: false, availability: "connected", attached_client: "codex",
     progress: { stage: "building", headline: "Writing service handler", updated_at: new Date(now).toISOString() },
   };
   const fullWorkHtml = renderToStaticMarkup(React.createElement(workMod.AgentWorkCard, {
@@ -10219,7 +10219,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const catalogRole = {
       role: "builder", handle: "builder-catalog", service_key: "catalog",
       active_change_id: "chg-lib", state: "working", attention: "none", assignment: "nothing_owed",
-      has_terminal: true, terminal_managed: true,
+      has_terminal: true, terminal_managed: true, availability: "running",
       progress: {
         change_id: "chg-lib", stage: "building", headline: "Catalog handler", updated_at: "2026-12-09T12:00:00Z",
         steps: [
@@ -10231,7 +10231,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     const loansRole = {
       role: "builder", handle: "builder-loans", service_key: "loans",
       active_change_id: "chg-lib", state: "needs_you", attention: "permission", assignment: "nothing_owed",
-      has_terminal: true, terminal_managed: true,
+      has_terminal: true, terminal_managed: true, availability: "running",
       progress: {
         change_id: "chg-lib", stage: "building", headline: "Loans handler", updated_at: "2026-12-09T12:01:00Z",
         steps: [{ title: "Add loan validation", status: "in_progress" }],
@@ -11346,7 +11346,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   const finishedCatalogBuilder = {
     role: "builder", handle: "builder-catalog", service_key: "catalog",
     state: "needs_you", attention: "permission", assignment: "no_work",
-    has_terminal: true, terminal_managed: true,
+    has_terminal: true, terminal_managed: true, availability: "running",
   };
   const liveTrialPermissionWaiting = [
     { request: { type: "agent", value: { role: "builder", handle: "builder-catalog", service_key: "catalog", kind: "permission", summary: "Permission requested" } } },
@@ -11637,7 +11637,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     });
     const guideRole = {
       role: "guide", handle: "guide-1", state: "waiting", attention: "none",
-      assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+      assignment: "nothing_owed", has_terminal: true, terminal_managed: true, availability: "running",
     };
     const msg1Ref = { channel: "#shop", seq: 1, sent_at_ms: 1700000001000 };
     const msg2Ref = { channel: "#shop", seq: 2, sent_at_ms: 1700000002000 };

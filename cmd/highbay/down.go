@@ -166,16 +166,22 @@ func cleanStoppedProjectTerminals(
 		return err
 	}
 	defer func() { err = errors.Join(err, lock.Close()) }()
-	idle, err := controlplane.WithIdleCardStore(state.CardsDir(), func() error {
+	idle, err := controlplane.WithIdleCardStore(state.CardsDir(), func() (err error) {
+		var confirmed []hc.Terminal
+		defer func() { err = errors.Join(err, state.RecordStoppedManagedTerminals(confirmed)) }()
 		for _, term := range terminals {
-			if _, err := removeHighbayTerminal(ctx, client, term); err != nil {
+			ended, err := removeHighbayTerminal(ctx, client, term)
+			if (ended || err == nil) && managedAgentProject(term) == state.Record.ID {
+				confirmed = append(confirmed, term)
+			}
+			if err != nil {
 				return err
 			}
 			if swarm := term.Labels["chorus.swarm"]; swarm != "" {
 				highbayTeams[swarm] = true
 			}
 		}
-		return state.ClearManagedGuideTerminal("")
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("clean up terminals for %s: %w", state.Record.Directory, err)

@@ -13247,6 +13247,7 @@ func marshalHighbayDraftCorrectionToDraftCorrectionResponseBody(v *highbay.Draft
 // type *TeamRoleStateResponseBody from a value of type *highbay.TeamRoleState.
 func marshalHighbayTeamRoleStateToTeamRoleStateResponseBody(v *highbay.TeamRoleState) *TeamRoleStateResponseBody {
 	res := &TeamRoleStateResponseBody{
+		Availability:     string(v.Availability),
 		Role:             v.Role,
 		ServiceKey:       v.ServiceKey,
 		Handle:           v.Handle,

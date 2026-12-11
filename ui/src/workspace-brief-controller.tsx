@@ -215,8 +215,7 @@ export function createBriefController(host: BriefControllerHost) {
   function renderComposer(first: boolean, disabled: boolean): React.ReactElement {
     const team = host.getTeam();
     const guide = team?.roles.find((role) => role.role === "guide");
-    const architect = agentIsRunning(guide) && !guide?.terminal_managed
-      ? "Architect is attached in your terminal" : undefined;
+    const architect = guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
     const launch = launchPlan();
     const missingArchitect = launch.roles.includes("guide") &&
       installedClient(launch.agents, launch.choices.guide) === undefined;

@@ -107,7 +107,7 @@ func TestViewsPageResetsScrollAcrossStageTransitions(t *testing.T) {
 	team := &teamServiceFixture{snapshot: genhighbay.TeamSnapshot{
 		ChorusStatus: "connected",
 		Roles: []*genhighbay.TeamRoleState{{
-			Role: "guide", Handle: "guide-1", State: "working", Attention: "none", Assignment: "nothing_owed",
+			Role: "guide", Handle: "guide-1", Availability: "connected", State: "working", Attention: "none", Assignment: "nothing_owed",
 		}},
 	}}
 	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: pageOwner, Service: team}})

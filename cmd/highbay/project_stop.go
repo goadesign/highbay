@@ -62,7 +62,7 @@ func (runtime projectRuntime) stopProject(ctx context.Context, state *project.St
 			return err
 		}
 	}
-	ended, err := stopProjectAgents(ctx, state, runtime.stopHerdr, removeHighbayTerminal)
+	ended, err := stopProjectAgents(ctx, state, nil, runtime.stopHerdr, removeHighbayTerminal)
 	if err != nil {
 		return fmt.Errorf("finish stopping the project's managed agents: %w", err)
 	}
@@ -162,19 +162,22 @@ func dialHerdrForProjectStop(ctx context.Context) (herdrDownClient, error) {
 }
 
 // stopProjectAgents applies its removal rule only to the project's
-// Highbay-launched local terminals. The caller holds the project's start lock.
+// Highbay-launched local terminals and records confirmed ends after the
+// project server releases the card store. The caller holds the start lock.
 func stopProjectAgents(
-	ctx context.Context, state *project.State,
+	ctx context.Context, state *project.State, alreadyEnded []hc.Terminal,
 	dial func(context.Context) (herdrDownClient, error),
 	remove func(context.Context, herdrDownClient, hc.Terminal) (bool, error),
 ) (ended []hc.Terminal, err error) {
 	idle, err := controlplane.WithIdleCardStore(state.CardsDir(), func() (err error) {
+		confirmed := alreadyEnded
+		defer func() { err = errors.Join(err, state.RecordStoppedManagedTerminals(confirmed)) }()
 		client, err := dial(ctx)
 		if err != nil {
 			return err
 		}
 		if client == nil {
-			return state.ClearManagedGuideTerminal("")
+			return state.ReleaseUnavailableManagedBindings()
 		}
 		defer func() { err = errors.Join(err, client.Close()) }()
 		listCtx, cancel := context.WithTimeout(ctx, companionProbeTimeout)
@@ -191,16 +194,14 @@ func stopProjectAgents(
 			if stopped {
 				ended = append(ended, term)
 			}
+			if stopped || err == nil {
+				confirmed = append(confirmed, term)
+			}
 			if err != nil {
 				return err
 			}
-			if term.Labels["highbay.role"] == "guide" {
-				if clearErr := state.ClearManagedGuideTerminal(term.Address); clearErr != nil {
-					return clearErr
-				}
-			}
 		}
-		return state.ClearManagedGuideTerminal("")
+		return nil
 	})
 	if err != nil {
 		return ended, err

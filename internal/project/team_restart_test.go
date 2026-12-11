@@ -53,17 +53,17 @@ func TestRestartedGuideSurvivesDelayedSnapshot(t *testing.T) {
 		"guide": {Client: "codex", Program: "/bin/codex"},
 	})
 	require.NoError(t, err)
-	require.Equal(t, "t1", server.persistedManagedGuideTerminal())
+	require.Equal(t, "t1", managedGuideAddress(server))
 
 	core.capture = true
 	require.NoError(t, server.RestartRole(user, "guide", nil))
-	require.Equal(t, "t2", server.persistedManagedGuideTerminal())
+	require.Equal(t, "t2", managedGuideAddress(server))
 	require.Equal(t, uint64(1), core.update.Seq)
 	require.Empty(t, core.update.Terminals)
 
 	projectID := server.state.Record.ID
 	server.team.observed.applyTerminals(core.update, projectID)
-	server.reconcileObservedGuideTerminal(t.Context(), core, core.update, projectID)
+	server.reconcileObservedManagedTerminals(t.Context(), core, core.update, projectID)
 	live, found := fakes.core.record("t2")
 	require.True(t, found)
 	require.Equal(t, hc.StateLive, live.State)
@@ -72,6 +72,12 @@ func TestRestartedGuideSurvivesDelayedSnapshot(t *testing.T) {
 	guide := server.guide(reopened.Record, registeredTeamRoles(reopened.Record.Agents))
 	assert.Equal(t, "t2", reopened.Record.Agents[guide.Handle].Terminal,
 		"the live replacement keeps its saved registration")
+}
+
+// managedGuideAddress reads the current test project's saved guide binding.
+func managedGuideAddress(server *Server) string {
+	record, roles := server.currentTeam()
+	return record.Agents[server.guide(record, roles).Handle].Terminal
 }
 
 // guidePresentInChorus makes Chorus show the project's guide as last active
@@ -225,6 +231,53 @@ func TestEndedGuideIsNotAtWork(t *testing.T) {
 		require.Len(t, team.Roles, 1)
 		assert.True(t, team.Roles[0].Running, "the management view still recognizes the attached session")
 	})
+}
+
+// TestReopenedGuideIgnoresOrphanedWatch follows a reply after the project
+// server has reopened and Chorus still sees the old guide's watch.
+func TestReopenedGuideIgnoresOrphanedWatch(t *testing.T) {
+	for _, stop := range []string{"launcher", "terminal event"} {
+		t.Run(stop, func(t *testing.T) {
+			server, fakes := teamServer(t)
+			_, err := server.SendMessage(userContext(server.state),
+				&genhighbay.SendTeamMessagePayload{To: "guide", Text: "Start this design."}, nil)
+			require.NoError(t, err)
+			record, roles := server.currentTeam()
+			guide := server.guide(record, roles)
+			terminal := managedGuideAddress(server)
+			require.NotEmpty(t, terminal)
+			ended, err := fakes.core.Kill(t.Context(), terminal)
+			require.NoError(t, err)
+			require.NoError(t, fakes.core.Remove(t.Context(), terminal))
+			if stop == "launcher" {
+				require.NoError(t, server.Close())
+				require.NoError(t, server.state.RecordStoppedManagedTerminals([]hc.Terminal{ended}))
+			} else {
+				server.reconcileObservedManagedTerminals(t.Context(), fakes.core,
+					hc.Event{Terminal: terminal, Change: hc.Removed{}}, record.ID)
+				require.NoError(t, server.Close())
+			}
+
+			saved, err := Discover(filepath.Dir(server.state.Dir), server.state.Record.Directory)
+			require.NoError(t, err)
+			reopened, err := NewServer(saved, func() {}, server.team.dependencies)
+			require.NoError(t, err)
+			t.Cleanup(func() { assert.NoError(t, reopened.Close()) })
+			reopened.now = server.now
+			observeCore(t, reopened, fakes)
+			reopened.team.observed.chorusRead(&genchorus.SwarmView{Agents: []*genchorus.Agent{{
+				Handle: guide.Handle, LastSeenUnix: reopened.now().Unix(), WatchingOnThisServer: true,
+			}}}, true)
+
+			state := roleOf(t, reopened, "guide")
+			assert.Equal(t, genhighbay.RoleAvailability("stopped"), state.Availability)
+			result, err := reopened.SendMessage(userContext(saved),
+				&genhighbay.SendTeamMessagePayload{To: "guide", Text: "Use calendar days."}, nil)
+			require.NoError(t, err)
+			assert.Contains(t, result.Text, "Use calendar days.")
+			assert.Equal(t, 2, len(fakes.core.runs), "the reply starts a replacement for the stopped Architect")
+		})
+	}
 }
 
 // TestStartAgentsDoesNotDuplicateAnAttachedGuide checks that choosing a

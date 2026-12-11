@@ -1289,6 +1289,7 @@ export interface TeamRoleState {
   assignment: "unread" | "nothing_owed" | "no_work" | "unknown";
   attached_client?: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   attention: "none" | "permission" | "question" | "auth" | "silent" | "unknown";
+  availability: "running" | "connected" | "stopped" | "unknown";
   channel_read_seq?: number;
   choice?: RoleAgentChoice;
   handle: string;
@@ -9308,6 +9309,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "TeamRoleState": {
     "type": "object",
     "required": [
+      "availability",
       "role",
       "handle",
       "has_terminal",
@@ -9354,6 +9356,15 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "question",
           "auth",
           "silent",
+          "unknown"
+        ]
+      },
+      "availability": {
+        "type": "string",
+        "enum": [
+          "running",
+          "connected",
+          "stopped",
           "unknown"
         ]
       },

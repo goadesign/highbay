@@ -309,7 +309,7 @@ export function BriefView({
               roles={team?.roles ?? []}
               heartbeatActive={architectShownInStage ? false : running}
               heartbeat={architectShownInStage ? undefined : <span>{statusText}</span>}
-              heartbeatPulse={!disconnected && architect !== undefined && architect.terminal_managed && roleHasLiveWork(architect)}
+              heartbeatPulse={!disconnected && architect !== undefined && architect.availability === "running" && roleHasLiveWork(architect)}
               actionLabel="Project channel"
               channelOpen={agentsChannelOpen}
               visibleTerminalHandle={visibleTerminalHandle}

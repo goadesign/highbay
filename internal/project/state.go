@@ -69,7 +69,10 @@ type (
 		Role       string `json:"role"`
 		Folder     string `json:"folder"`
 		ServiceKey string `json:"service_key,omitempty"`
-		Terminal   string `json:"terminal,omitempty"`
+		// Terminal is the address of the managed terminal Highbay started.
+		Terminal string `json:"terminal,omitempty"`
+		// ManagedStopped records retired managed ownership until a new session takes the role.
+		ManagedStopped bool `json:"managed_stopped,omitempty"`
 	}
 	// dismissedMessage records one Project channel message silently dismissed
 	// from Needs you, matched by channel, sequence number, and Chorus's
@@ -359,43 +362,6 @@ func (s *State) WaitForGuideLaunch(ctx context.Context) (err error) {
 		case <-time.After(5 * time.Millisecond):
 		}
 	}
-}
-
-// ClearManagedGuideTerminal clears the persisted managed guide terminal in
-// project.json (matching terminal, or any guide terminal when terminal == "").
-// It reloads project.json before writing so CLI stop/down/upgrade paths never
-// clobber fields saved by the server before shutdown.
-func (s *State) ClearManagedGuideTerminal(terminal string) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	path := filepath.Join(s.Dir, "project.json")
-	var disk Record
-	if err := readJSON(path, &disk); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil
-		}
-		return err
-	}
-	changed := false
-	for handle, agent := range disk.Agents {
-		if agent.Role != "guide" || agent.Terminal == "" {
-			continue
-		}
-		if terminal != "" && agent.Terminal != terminal {
-			continue
-		}
-		agent.Terminal = ""
-		disk.Agents[handle] = agent
-		changed = true
-	}
-	if !changed {
-		return nil
-	}
-	if err := writeJSON(path, disk); err != nil {
-		return err
-	}
-	s.Record = disk
-	return nil
 }
 
 // Initialize creates the owner and fixed port once under StartLock.
@@ -925,8 +891,8 @@ func validateAgent(actor string, agent agentRecord) error {
 	if agent.ServiceKey != "" && (agent.Role != "builder" || !validTeamName(agent.ServiceKey)) {
 		return errors.New("agent service_key is valid only for builder workers")
 	}
-	if agent.Terminal != "" && (agent.Role != "guide" || !validTerminalAddress(agent.Terminal)) {
-		return errors.New("agent terminal is valid only for a managed guide")
+	if agent.Terminal != "" && (agent.ManagedStopped || !validTerminalAddress(agent.Terminal)) {
+		return errors.New("agent terminal must name a running managed session")
 	}
 	return nil
 }

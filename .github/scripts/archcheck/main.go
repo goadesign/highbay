@@ -122,6 +122,9 @@ func checkDir(root string) error {
 				}
 				checkLandedChangeReaders(fset, file, &findings)
 			}
+			if strings.HasPrefix(rel, "internal/project/") {
+				checkRoleAvailabilityOwner(rel, fset, file, &findings)
+			}
 		}
 		return nil
 	})
@@ -129,6 +132,22 @@ func checkDir(root string) error {
 		checkGoaDesign(unit.fset, unit.file, methodPrefixes, &findings)
 	}
 	return errors.Join(err, errors.Join(findings...))
+}
+
+// checkRoleAvailabilityOwner keeps Chorus presence behind the role classifier.
+func checkRoleAvailabilityOwner(rel string, fset *token.FileSet, file *ast.File, findings *[]error) {
+	ast.Inspect(file, func(node ast.Node) bool {
+		if decl, ok := node.(*ast.FuncDecl); ok && rel == "internal/project/team_availability.go" &&
+			decl.Name.Name == "roleAvailability" {
+			return false
+		}
+		selector, ok := node.(*ast.SelectorExpr)
+		if ok && (selector.Sel.Name == "present" || selector.Sel.Name == "guidePresent") {
+			*findings = append(*findings, fmt.Errorf("%s: use role availability to decide whether an agent can act",
+				fset.Position(selector.Pos())))
+		}
+		return true
+	})
 }
 
 // checkLandedChangeReaders keeps browser, CLI, and agent reads on the same
