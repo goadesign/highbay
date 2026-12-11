@@ -376,7 +376,7 @@ export function WorkspaceOverlays({
                   focusMessageMode={agentsState.focusMessageMode}
                   focusMessageSeq={agentsState.focusMessageSeq}
                   waitingMessageKeys={waitingMessageKeys}
-                  dismissingMessageKey={agentsState.dismissingMessageKey}
+                  dismissingMessageKeys={agentsState.dismissingMessageKeys}
                   onDismissMessage={(ref) => void agents.dismissMessage(ref)}
                   deliveryTracker={deliveryTracker}
                   offline={disconnected}
@@ -490,7 +490,7 @@ export function WorkspaceOverlays({
         extraCount={arrivalExtraCount}
         disabled={disabled || disconnected}
         dismissing={arrivalRequest?.message !== undefined &&
-          agentsState.dismissingMessageKey === teamMessageRefKey(arrivalRequest.message)}
+          agentsState.dismissingMessageKeys.has(teamMessageRefKey(arrivalRequest.message))}
         dismissError={agentsState.dismissMessageError}
         serviceTitles={serviceTitles}
         singleServiceKey={singleServiceKey}
@@ -570,7 +570,7 @@ export function WorkspaceNeedsYouTray({
       showChannelLink={showChannelLink}
       serviceTitles={serviceTitles}
       singleServiceKey={singleServiceKey}
-      dismissingMessageKey={agents.state.dismissingMessageKey}
+      dismissingMessageKeys={agents.state.dismissingMessageKeys}
       dismissMessageError={agents.state.dismissMessageError}
       restartingHandle={agents.state.restartingHandle}
       restartErrorHandle={agents.state.restartErrorHandle}
@@ -592,7 +592,6 @@ export interface WorkspaceStageBannerProps {
   stage?: "Discover" | "Design" | "Build" | "Validate";
   team: TeamSnapshot;
   waiting: WorkspaceOverview["waiting"];
-  readyProposals?: WorkspaceOverview["ready_proposals"];
   changeID?: string;
   openBuild?: WorkspaceOverview["open_build"];
   showBuild?: boolean;
@@ -608,7 +607,7 @@ export interface WorkspaceStageBannerProps {
 // Discover/Build-setup checklists without injecting banners above reading
 // views (Work, Current design, Design, Validate).
 export function WorkspaceStageBanner({
-  address, stage, team, waiting, readyProposals, changeID, openBuild, showBuild = false, settledWorkerHandles,
+  address, stage, team, waiting, changeID, openBuild, showBuild = false, settledWorkerHandles,
   disconnected, disabled = false, agents, serviceTitles, singleServiceKey,
 }: WorkspaceStageBannerProps) {
   if (address.kind === "project" || address.kind === "project-design") return null;
@@ -616,9 +615,7 @@ export function WorkspaceStageBanner({
   const buildChangeIDs = showBuild && targetProgress !== undefined
     ? new Set(targetProgress.target.agreements.map((item) => item.change_id))
     : undefined;
-  const workMode = stageWorkCardMode({
-    address, stage, openBuild, showBuild, waiting, readyProposals, changeID,
-  });
+  const workMode = stageWorkCardMode({ address, stage, openBuild, showBuild });
   const roleAttention = serverRoleAttentionByHandle(waiting, settledWorkerHandles);
   const handledByBuildDetail = showBuild && targetProgress !== undefined && !targetProgress.paused
     ? new Set([
@@ -638,8 +635,7 @@ export function WorkspaceStageBanner({
       changeIDs={buildChangeIDs}
       offline={disconnected}
       disabled={disabled}
-      showWorkCard={workMode !== "hidden"}
-      compactWorkCard={workMode === "compact"}
+      showWorkCard={workMode === "full"}
       restartingHandle={agents.state.restartingHandle ?? null}
       restartErrorHandle={agents.state.restartErrorHandle ?? null}
       restartErrorMessage={agents.state.restartErrorMessage ?? null}

@@ -100,8 +100,10 @@ func truncateWordSafe(text string, limit int) string {
 		}
 		if count == limit {
 			prefix := line[:cutIndex]
-			if lastSpace := strings.LastIndexByte(prefix, ' '); lastSpace > 0 && lastSpace >= len(prefix)/3 {
-				prefix = prefix[:lastSpace]
+			if line[cutIndex] != ' ' {
+				if lastSpace := strings.LastIndexByte(prefix, ' '); lastSpace > 0 && lastSpace >= len(prefix)/3 {
+					prefix = prefix[:lastSpace]
+				}
 			}
 			return strings.TrimRight(prefix, " ") + "…"
 		}

@@ -69,7 +69,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     opener: null as HTMLElement | null,
     needsYouOpen: false,
     arrivalToastKey: null as string | null,
-    dismissingMessageKey: null as string | null,
+    dismissingMessageKeys: new Set<string>(),
     dismissMessageError: null as string | null,
     optionsChecked: false,
     options: null as ListTeamAgentOptionsResponseBody | null,
@@ -149,7 +149,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     let newestNewKey: string | null = null;
     for (const key of activeMessageKeys) {
       if (!knownMessageKeys.has(key)) {
-        newestNewKey = key;
+        if (newestNewKey === null) newestNewKey = key;
         knownMessageKeys.add(key);
       }
     }
@@ -172,7 +172,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     state.restartingHandle = null;
     state.needsYouOpen = false;
     state.arrivalToastKey = null;
-    state.dismissingMessageKey = null;
+    state.dismissingMessageKeys = new Set<string>();
     state.dismissMessageError = null;
     state.quickMessageOpen = false;
     state.quickMessageOpener = null;
@@ -256,6 +256,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     if (open) {
       state.arrivalToastKey = null;
       state.dismissMessageError = null;
+      void host.refresh();
     }
     host.render();
   }
@@ -268,8 +269,10 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   async function dismissMessage(ref: TeamMessageRef): Promise<boolean> {
     const key = teamMessageRefKey(ref);
-    if (state.dismissingMessageKey === key || !host.canAct()) return false;
-    state.dismissingMessageKey = key;
+    if (state.dismissingMessageKeys.has(key) || !host.canAct()) return false;
+    const next = new Set(state.dismissingMessageKeys);
+    next.add(key);
+    state.dismissingMessageKeys = next;
     state.dismissMessageError = null;
     host.render();
     try {
@@ -283,7 +286,11 @@ export function createAgentsController(host: AgentsControllerHost) {
       state.dismissMessageError = result.message;
       return false;
     } finally {
-      if (state.dismissingMessageKey === key) state.dismissingMessageKey = null;
+      if (state.dismissingMessageKeys.has(key)) {
+        const remaining = new Set(state.dismissingMessageKeys);
+        remaining.delete(key);
+        state.dismissingMessageKeys = remaining;
+      }
       host.render();
     }
   }
@@ -404,6 +411,10 @@ export function createAgentsController(host: AgentsControllerHost) {
   ): ChannelRecipientTarget {
     if (request.message !== undefined) {
       const ref = request.message;
+      // Project channel replies always thread via { to: "team" } + reply_to so
+      // replying to an older or departed worker message never sends a rejected
+      // role-targeted send_team_message payload.
+      if (!ref.channel.startsWith("@")) return { to: "team" };
       const loaded = mergedMessages(team).find((item) => teamMessageRefMatches(item, ref));
       if (loaded !== undefined) {
         const resolved = replyRecipientForMessage(loaded, team.roles);
@@ -533,11 +544,14 @@ export function createAgentsController(host: AgentsControllerHost) {
     team: TeamSnapshot, waiting: readonly WorkspaceAttention[], signal: AbortSignal,
   ): Promise<boolean> {
     const observed = team.conversation_version;
-    const newestRequest = waiting.find(({ request }) => request.type === "agent" && request.value.kind === "message");
-    const pendingRef = newestRequest?.request.type === "agent" ? newestRequest.request.value.message : undefined;
-    const needsMessage = pendingRef !== undefined &&
-      !team.recent_messages.some((item) => teamMessageRefMatches(item, pendingRef)) &&
-      !state.conversation?.messages.some((item) => teamMessageRefMatches(item, pendingRef));
+    const needsMessage = waiting.some(({ request }) => {
+      if (request.type !== "agent" || request.value.kind !== "message" || request.value.message === undefined) {
+        return false;
+      }
+      const ref = request.value.message;
+      return !team.recent_messages.some((item) => teamMessageRefMatches(item, ref)) &&
+        !state.conversation?.messages.some((item) => teamMessageRefMatches(item, ref));
+    });
     if ((!state.open || state.tab !== "channel") && !needsMessage) return true;
     if (state.conversation?.team === team.team && state.conversation.chorus_status === team.chorus_status &&
       observed !== undefined && observed === state.readConversationVersion) {

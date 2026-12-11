@@ -487,7 +487,7 @@ async function collectMetrics(tab) {
       // Ticking 1-second stopwatch patterns inside active status chrome.
       const statusEls = Array.from(
         document.querySelectorAll(
-          ".workspace-bar, .agent-work-card, .agent-work-strip, .build-pipeline, .build-services, .build-list, .build-detail, .build-worker-card, .build-worker-inline, .stage-live-card, .live-team-card, [data-live-status]"
+          ".workspace-bar, .agent-work-card, .build-pipeline, .build-services, .build-list, .build-detail, .build-worker-card, .build-worker-inline, .stage-live-card, .live-team-card, [data-live-status]"
         )
       ).filter(visible);
       const statusText = statusEls.map((el) => clean(el.innerText)).join(" | ");
@@ -1127,6 +1127,9 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
       const durWash = st.getPropertyValue("--dur-wash").trim();
       const ySm = st.getPropertyValue("--motion-y-sm").trim();
       const scaleIn = st.getPropertyValue("--motion-scale-in").trim();
+      const agentsToggle = document.querySelector("#highbay-agents-toggle");
+      const toggleStyle = agentsToggle ? getComputedStyle(agentsToggle) : null;
+      const computedAnimZero = toggleStyle !== null && isZero(toggleStyle.animationDuration) && isZero(toggleStyle.transitionDuration);
       return (
         isZero(durMicro) &&
         isZero(durShort) &&
@@ -1135,7 +1138,8 @@ async function exerciseLongNoticeDismiss(tab, origin, captureDir, scenarioName, 
         isZero(durPanelExit) &&
         isZero(durWash) &&
         ySm === "0px" &&
-        scaleIn === "1"
+        scaleIn === "1" &&
+        computedAnimZero
       );
     })()`
   );

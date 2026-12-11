@@ -3956,13 +3956,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     changeID: "chg-1",
     disconnected: false,
     agents: {
-      state: { open: false, tab: "channel", sendingCalloutReply: false, calloutReplyError: null },
-      unansweredForYouWithContext: () => undefined,
-      sendQuickReply: async () => true,
-      clearCalloutReplyError: () => {},
-      replyToMessage: () => {},
-      openChannel: () => {},
-      dismissYouMessage: () => {},
+      state: { open: false, tab: "channel" },
       focusAgentInChannel: () => {},
       openTerminal: () => {},
     },
@@ -4231,7 +4225,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     singleServiceKey: undefined,
     adoption: { state: { output: { open: false }, diff: { open: false }, storyReport: { open: false } }, closeOutput: () => {}, loadMoreOutput: () => {}, closeRepairDiff: () => {}, loadMoreRepairDiff: () => {}, reloadRepairDiff: () => {}, closeCleanupStoryReport: () => {} },
     agents: {
-      state: { open: true, tab: "terminals", terminal: null, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, sendingCalloutReply: false, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, teamActionPending: false, teamActionError: null, restartRole: false, terminalRevision: 0, terminalError: null, terminalAutoFocus: false },
+      state: { open: true, tab: "terminals", terminal: null, channelDraft: { words: "", recipient: { to: "team" }, replyTo: undefined }, channelFiles: [], focusComposerSeq: 0, focusMessageID: null, focusMessageSeq: 0, quickMessageOpen: false, sendingMessage: false, dismissingMessageKeys: new Set(), dismissMessageError: null, channelError: null, channelReadError: null, channelReading: { firstVisibleID: null, following: true, scrollTop: 0 }, conversation: null, options: null, optionsChecked: true, refreshingOptions: false, optionsError: null, modelDraft: {}, teamActionPending: false, teamActionError: null, restartRole: false, terminalRevision: 0, terminalError: null, terminalAutoFocus: false },
       deliveryTracker: () => undefined,
       openChannel: () => {}, openTerminal: () => {}, close: () => {}, selectTab: () => {},
       closeQuickMessage: () => {}, setChannelWords: () => {}, setChannelRecipient: () => {},
@@ -6718,11 +6712,10 @@ test("ModalDialog resolves focus restoration across staying, disconnected, and i
   }
 });
 
-test("stageWorkCardMode keeps Design decisions, ready proposals, reading sub-views, and Validate verdicts above the fold with compact live status", () => {
+test("stageWorkCardMode keeps live checklists strictly on Discover and Build setup, never above reading stages", () => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
-  const { renderToStaticMarkup } = uiRequire("react-dom/server");
   const bundleModule = (entry) => {
     const built = buildSync({
       entryPoints: [path.join(dirname, entry)],
@@ -6750,19 +6743,9 @@ test("stageWorkCardMode keeps Design decisions, ready proposals, reading sub-vie
     return mod.exports;
   };
   const { stageWorkCardMode } = bundleModule("src/workspace-route.ts");
-  const { AgentWorkCard } = bundleModule("src/ui/agent-work-card.tsx");
-
-  const questionWaiting = [{
-    id: "q1",
-    request: {
-      type: "question",
-      value: { change_id: "chg-orders", request_revision: "rev-1", decision_key: "retention", prompt: "Retention window?" },
-    },
-  }];
-  const readyProposal = [{ change_id: "chg-orders", request_revision: "rev-1", summary: "Add checkout" }];
 
   assert.equal(
-    stageWorkCardMode({ address: { kind: "change", id: "chg-orders" }, stage: "Discover", showBuild: false, waiting: [], readyProposals: [], changeID: "chg-orders" }),
+    stageWorkCardMode({ address: { kind: "change", id: "chg-orders" }, stage: "Discover", showBuild: false }),
     "full",
     "Discover shows full live checklists while Architect reads the brief",
   );
@@ -6797,64 +6780,15 @@ test("stageWorkCardMode keeps Design decisions, ready proposals, reading sub-vie
     "Current design never pops in-flow AgentWorkCard above the evaluated design",
   );
   assert.equal(
-    stageWorkCardMode({ address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } }, stage: "Design", showBuild: false, waiting: questionWaiting, readyProposals: readyProposal, changeID: "chg-orders" }),
+    stageWorkCardMode({ address: { kind: "change", id: "chg-orders", proposal: { revision: "rev-1" } }, stage: "Design", showBuild: false }),
     "hidden",
     "Design reading/decision views never dynamically pop AgentWorkCard in-flow above the studio",
   );
   assert.equal(
-    stageWorkCardMode({ address: { kind: "verdict", id: "chg-orders", runID: "run-1" }, stage: "Validate", showBuild: false, waiting: [], readyProposals: [], changeID: "chg-orders" }),
+    stageWorkCardMode({ address: { kind: "verdict", id: "chg-orders", runID: "run-1" }, stage: "Validate", showBuild: false }),
     "hidden",
     "Validate never pops AgentWorkCard in-flow above verdict content",
   );
-
-  const roles = [
-    {
-      role: "guide",
-      handle: "guide-1",
-      state: "working",
-      terminal_managed: true,
-      has_terminal: true,
-      active_change_id: "chg-orders",
-      progress: {
-        change_id: "chg-orders",
-        stage: "designing",
-        headline: "Rechecking design evaluation",
-        steps: [
-          { title: "Run evaluator", status: "done" },
-          { title: "Update snapshot", status: "in_progress" },
-        ],
-        updated_at: new Date().toISOString(),
-      },
-    },
-    {
-      role: "skeptic",
-      handle: "skeptic-1",
-      state: "working",
-      terminal_managed: true,
-      has_terminal: true,
-      active_change_id: "chg-orders",
-      progress: {
-        change_id: "chg-orders",
-        stage: "reviewing",
-        headline: "Reviewing retention policy",
-        steps: [{ title: "Inspect edge cases", status: "in_progress" }],
-        updated_at: new Date().toISOString(),
-      },
-    },
-  ];
-  const compactHtml = renderToStaticMarkup(React.createElement(AgentWorkCard, {
-    roles,
-    changeID: "chg-orders",
-    compact: true,
-    onFocusAgent: () => {},
-  }));
-  assert.ok(compactHtml.includes('class="agent-work-strip"'), "compact AgentWorkCard renders horizontal strip");
-  assert.ok(compactHtml.includes("Rechecking design evaluation") && compactHtml.includes("1/2"),
-    "compact strip preserves live headline and done/total step counter");
-  assert.ok(compactHtml.includes("Reviewing retention policy") && compactHtml.includes("0/1"),
-    "compact strip shows concurrent Skeptic status inline");
-  assert.equal(compactHtml.includes('class="agent-work-steps"'), false,
-    "compact strip must never stack full multi-step checklists ahead of human decisions");
 });
 
 test("LiveTrialPanel stays truthful about verification state and formats environments, providers, and pending actions", () => {
@@ -11464,13 +11398,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     "WorkspaceBuildStage surfaces a finished worker's permission prompt inside BuildDetailBlockers");
 
   const bannerAgentsStub = {
-    state: { open: false, tab: "channel", sendingCalloutReply: false, calloutReplyError: null, restartingHandle: null, restartErrorHandle: null, restartErrorMessage: null },
-    unansweredForYouWithContext: () => undefined,
-    sendQuickReply: async () => true,
-    clearCalloutReplyError: () => {},
-    replyToMessage: () => {},
-    openChannel: () => {},
-    dismissYouMessage: () => {},
+    state: { open: false, tab: "channel", restartingHandle: null, restartErrorHandle: null, restartErrorMessage: null },
     focusAgentInChannel: () => {},
     openTerminal: () => {},
   };
@@ -11645,17 +11573,45 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(journeyMod.urlRequestsNeedsYou("?view=needs-you"), true);
     assert.equal(journeyMod.urlRequestsNeedsYou("?change=chg-1&view=needs-you"), false);
 
-    // 2. Controller arrival toast lifecycle, silent Dismiss (including 409 refresh), Reply reply_to, and Cmd+J opener restore.
+    // 2. Controller arrival toast lifecycle, silent Dismiss (including 409 refresh & concurrent Set tracking),
+    //    newest-first batch arrival selection, older rolled-out departed Builder Reply/refresh, and Cmd+J opener restore.
     const calls = [];
     let refreshCount = 0;
     let dismissStatus = 204;
+    const pendingDismissResolvers = [];
+    let holdDismiss = false;
     const ctrl = ctrlMod.createAgentsController({
       request: async (op, payload) => {
         calls.push({ op, payload });
         if (op === "dismiss_team_message") {
+          if (holdDismiss) {
+            await new Promise((resolve) => pendingDismissResolvers.push(resolve));
+          }
           return dismissStatus === 204
             ? { ok: true, result: undefined }
             : { ok: false, status: dismissStatus, kind: "api", message: "Message state changed" };
+        }
+        if (op === "get_team_conversation") {
+          return {
+            ok: true,
+            result: {
+              team: "shop",
+              channel: "#shop",
+              chorus_status: "connected",
+              messages: [
+                {
+                  id: "#shop:1", seq: 1, target: "#shop", sender: "builder-old", sender_role: "builder",
+                  text: "@You Older builder question?", mentions: [{ handle: "you", role: "you" }],
+                  sent_at_ms: 1700000001000, dismissed: false,
+                },
+                {
+                  id: "#shop:7", seq: 7, target: "#shop", sender: "guide-1", sender_role: "guide",
+                  text: "@You Newest question?", mentions: [{ handle: "you", role: "you" }],
+                  sent_at_ms: 1700000007000, dismissed: false,
+                },
+              ],
+            },
+          };
         }
         return { ok: true, result: {} };
       },
@@ -11670,23 +11626,80 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     };
     const msg1Ref = { channel: "#shop", seq: 1, sent_at_ms: 1700000001000 };
     const msg2Ref = { channel: "#shop", seq: 2, sent_at_ms: 1700000002000 };
+    const msg3Ref = { channel: "#shop", seq: 3, sent_at_ms: 1700000003000 };
     const w1 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "First question?", message: msg1Ref } } };
     const w2 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "Second question?", message: msg2Ref } } };
+    const w3 = { request: { type: "agent", value: { kind: "message", role: "guide", handle: "guide-1", summary: "Third newest question?", message: msg3Ref } } };
 
     // Initial load seeds knownMessageKeys without popping ArrivalToast.
     ctrl.reconcileRoles([guideRole], [w1]);
     assert.equal(ctrl.state.arrivalToastKey, null, "initial page load must not pop arrival toast for pre-existing messages");
 
-    // New arrival while channel & tray are closed pops ArrivalToast.
-    ctrl.reconcileRoles([guideRole], [w1, w2]);
-    assert.equal(ctrl.state.arrivalToastKey, "#shop:2:1700000002000", "new @You arrival sets arrivalToastKey");
+    // When 2+ new @You messages arrive in one newest-first poll, the NEWEST wins ArrivalToast and both are recorded as known.
+    ctrl.reconcileRoles([guideRole], [w3, w2, w1]);
+    assert.equal(ctrl.state.arrivalToastKey, "#shop:3:1700000003000", "newest arrival in a multi-message poll wins arrivalToastKey");
 
-    // Opening Tray immediately hides ArrivalToast.
+    // Opening Tray immediately hides ArrivalToast and triggers a refresh.
+    const refreshesBeforeOpen = refreshCount;
     ctrl.setNeedsYouOpen(true);
     assert.equal(ctrl.state.arrivalToastKey, null, "opening NeedsYouTray hides active arrival toast");
+    assert.equal(refreshCount, refreshesBeforeOpen + 1, "opening NeedsYouTray refreshes unloaded conversation/state");
     ctrl.setNeedsYouOpen(false);
 
-    // Reply pre-binds reply_to + recipient and sets focusMessageMode="reply".
+    // Older rolled-out channel message from a departed Builder:
+    // 1) refreshConversationIfNeeded fetches full transcript even when the newer waiting message IS in recent_messages.
+    // 2) Reply selects { to: "team" } + reply_to: 1 (never { to: "builder" } which triggers 422 on departed workers).
+    const departedBuilderRef = { channel: "#shop", seq: 1, sent_at_ms: 1700000001000 };
+    const recentGuideRef = { channel: "#shop", seq: 7, sent_at_ms: 1700000007000 };
+    const departedBuilderReq = {
+      request: {
+        type: "agent",
+        value: {
+          kind: "message", role: "builder", handle: "builder-old", service_key: "billing",
+          summary: "Older builder question?", message: departedBuilderRef,
+        },
+      },
+    };
+    const recentGuideReq = {
+      request: {
+        type: "agent",
+        value: { kind: "message", role: "guide", handle: "guide-1", summary: "Newest question?", message: recentGuideRef },
+      },
+    };
+    const recentGuideMsg = {
+      id: "#shop:7", seq: 7, target: "#shop", sender: "guide-1", sender_role: "guide",
+      text: "@You Newest question?", mentions: [{ handle: "you", role: "you" }],
+      sent_at_ms: 1700000007000, dismissed: false,
+    };
+    const teamWithRolledOutBuilder = {
+      team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
+      conversation_version: "v-rolled",
+      saved_choices: {}, dismissed_notices: [], roles: [guideRole], recent_messages: [recentGuideMsg],
+    };
+    // Before full conversation loads, clicking Reply on the rolled-out departed Builder
+    // channel message must still select { to: "team" } + reply_to: 1 (never { to: "builder" }).
+    ctrl.replyToMessageRequest(departedBuilderReq.request.value, { ...teamWithRolledOutBuilder, recent_messages: [] });
+    assert.equal(ctrl.state.channelDraft.replyTo, 1, "Reply pre-binds reply_to for older channel message");
+    assert.deepEqual(
+      { ...ctrl.state.channelDraft.recipient },
+      { to: "team" },
+      "Reply to an unloaded channel message always uses { to: 'team' } + reply_to (never departed builder target)",
+    );
+    ctrl.close();
+    flushRAF();
+    const convBefore = calls.filter((c) => c.op === "get_team_conversation").length;
+    await ctrl.refreshConversationIfNeeded(
+      teamWithRolledOutBuilder,
+      [recentGuideReq, departedBuilderReq],
+      new AbortController().signal,
+    );
+    assert.equal(
+      calls.filter((c) => c.op === "get_team_conversation").length,
+      convBefore + 1,
+      "refreshConversationIfNeeded fetches full conversation when ANY waiting message rolled out of recent_messages",
+    );
+
+    // Reply pre-binds reply_to + channel recipient and sets focusMessageMode="reply".
     const team = {
       team: "shop", channel: "#shop", chorus_status: "connected", max_parallel_builders: 1,
       saved_choices: {}, dismissed_notices: [], roles: [guideRole], recent_messages: [],
@@ -11695,9 +11708,26 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(ctrl.state.open, true);
     assert.equal(ctrl.state.tab, "channel");
     assert.equal(ctrl.state.channelDraft.replyTo, 2, "Reply pre-binds reply_to to exact channel seq");
-    assert.deepEqual({ ...ctrl.state.channelDraft.recipient }, { to: "guide" }, "Reply addresses the asking role");
+    assert.deepEqual({ ...ctrl.state.channelDraft.recipient }, { to: "team" }, "Channel Reply uses { to: 'team' } + reply_to");
     assert.equal(ctrl.state.focusMessageID, "#shop:2");
     assert.equal(ctrl.state.focusMessageMode, "reply");
+
+    // Concurrent dismissMessage tracks all in-flight message keys simultaneously in dismissingMessageKeys.
+    holdDismiss = true;
+    dismissStatus = 204;
+    const pA = ctrl.dismissMessage(msg1Ref);
+    const pB = ctrl.dismissMessage(msg2Ref);
+    assert.equal(ctrl.state.dismissingMessageKeys.has("#shop:1:1700000001000"), true);
+    assert.equal(ctrl.state.dismissingMessageKeys.has("#shop:2:1700000002000"), true);
+    pendingDismissResolvers.shift()?.();
+    await pA;
+    assert.equal(ctrl.state.dismissingMessageKeys.has("#shop:1:1700000001000"), false);
+    assert.equal(ctrl.state.dismissingMessageKeys.has("#shop:2:1700000002000"), true,
+      "resolving first dismiss keeps second concurrent dismiss tracked until it finishes");
+    pendingDismissResolvers.shift()?.();
+    await pB;
+    assert.equal(ctrl.state.dismissingMessageKeys.size, 0);
+    holdDismiss = false;
 
     // Silent 409 conflict on dismiss refreshes cleanly without posting to Chorus.
     dismissStatus = 409;
@@ -11705,6 +11735,17 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.equal(ok409, true);
     assert.equal(calls.some((c) => c.op === "send_team_message"), false);
     assert.ok(refreshCount >= 1);
+
+    // Reduced-motion CSS invariants: reset.css collapses all animation/transition durations to 0ms,
+    // and attention.css uses var(--dur-medium) (no hardcoded ms) on the count-bump animation.
+    const resetCss = fs.readFileSync(path.join(dirname, "src/styles/reset.css"), "utf8");
+    const attentionCss = fs.readFileSync(path.join(dirname, "src/styles/attention.css"), "utf8");
+    assert.match(resetCss, /prefers-reduced-motion:\s*reduce[\s\S]*animation-duration:\s*0ms\s*!important/,
+      "reset.css collapses animation-duration to 0ms under prefers-reduced-motion");
+    assert.match(resetCss, /prefers-reduced-motion:\s*reduce[\s\S]*transition-duration:\s*0ms\s*!important/,
+      "reset.css collapses transition-duration to 0ms under prefers-reduced-motion");
+    assert.equal(/highbay-count-bump\s+\d+ms/.test(attentionCss), false,
+      "attention.css must use var(--dur-medium) rather than a hardcoded ms duration on highbay-count-bump");
 
     // Cmd+J opener capture/restore and selectTab("channel") closing QuickMessagePopover without stealing focus.
     const openerBtn = dom.window.document.createElement("button");
@@ -11755,37 +11796,59 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       summary: longBody,
       message: msg1Ref,
     };
-    const renderToast = (autoHideMs = 45) => {
+    const renderToast = (overrides = {}) => {
       ReactDOM.flushSync(() => {
         root.render(React.createElement(attentionMod.ArrivalToast, {
           request: longReq,
           extraCount: 1,
-          autoHideMs,
+          autoHideMs: 45,
           onReply: () => {},
           onDismiss: () => {},
           onHide: () => { hiddenCount++; },
           onOpenTray: () => {},
+          ...overrides,
         }));
       });
     };
-    renderToast(45);
+    renderToast();
     const toastEl = dom.window.document.getElementById("highbay-arrival-toast");
     assert.ok(toastEl !== null, "ArrivalToast mounts");
     assert.equal(toastEl.querySelector(".arrival-toast-body strong")?.textContent, "checkout hold window",
       "ArrivalToast formats inline Markdown bold without raw asterisks");
     assert.equal(toastEl.textContent.includes("**"), false, "ArrivalToast never leaks raw Markdown asterisks");
-    // Hover pauses timer beyond autoHideMs.
+    // Hover pauses timer beyond autoHideMs, and a new requestKey arriving while hovered keeps it paused.
     ReactDOM.flushSync(() => {
       toastEl.dispatchEvent(new dom.window.Event("pointerover", { bubbles: true }));
     });
+    renderToast({ request: { ...longReq, message: msg2Ref } });
     await new Promise((r) => setTimeout(r, 80));
-    assert.equal(hiddenCount, 0, "ArrivalToast auto-tuck timer pauses while hovered");
-    // Leaving resumes timer and fires onHide.
+    assert.equal(hiddenCount, 0, "ArrivalToast stays paused across requestKey swap while pointer remains hovered");
+
+    // Keyboard focus stays paused even if the pointer moves off the toast.
+    const replyBtnInToast = toastEl.querySelector("button[data-variant='primary']");
+    assert.ok(replyBtnInToast !== null);
     ReactDOM.flushSync(() => {
+      replyBtnInToast.dispatchEvent(new dom.window.Event("focusin", { bubbles: true }));
       toastEl.dispatchEvent(new dom.window.Event("pointerout", { bubbles: true }));
     });
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(hiddenCount, 0, "pointer leave must not cancel keyboard-focus pause on ArrivalToast");
+
+    // In-flight dismissing or dismissError pauses the 7 s timer even after focus leaves.
+    renderToast({ request: { ...longReq, message: msg2Ref }, dismissing: true });
+    ReactDOM.flushSync(() => {
+      replyBtnInToast.dispatchEvent(new dom.window.Event("focusout", { bubbles: true }));
+    });
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(hiddenCount, 0, "in-flight dismissing pauses ArrivalToast auto-tuck");
+    renderToast({ request: { ...longReq, message: msg2Ref }, dismissing: false, dismissError: "Team unavailable" });
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(hiddenCount, 0, "dismissError keeps ArrivalToast visible until user reacts");
+
+    // Clearing dismissError resumes timer and fires onHide cleanly.
+    renderToast({ request: { ...longReq, message: msg2Ref }, dismissing: false, dismissError: null });
     await new Promise((r) => setTimeout(r, 90));
-    assert.equal(hiddenCount, 1, "ArrivalToast auto-tucks cleanly after hover ends");
+    assert.equal(hiddenCount, 1, "ArrivalToast auto-tucks cleanly once hover, focus, dismissing, and errors clear");
 
     // 4. Mounted NeedsYouTray: expands 3-paragraph message and shows calm "All caught up" when emptied while open.
     await React.act(async () => {

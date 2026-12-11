@@ -30,9 +30,6 @@ export interface AgentWorkCardProps {
   changeIDs?: ReadonlySet<string>;
   // offline pauses active pulsing animation while the browser is reconnecting.
   offline?: boolean;
-  // compact collapses multi-step checklists into a single-line live status strip
-  // so human decisions and primary proposal/verdict content stay above the fold.
-  compact?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
   // onFocusAgent opens Project channel focused on the clicked role (channel-first).
@@ -202,7 +199,6 @@ export function AgentWorkCard({
   changeID,
   changeIDs,
   offline = false,
-  compact = false,
   serviceTitles,
   singleServiceKey,
   onFocusAgent,
@@ -212,44 +208,6 @@ export function AgentWorkCard({
     roleHasLiveWork(role) && (work.sinceMs !== undefined || work.updatedAtMs !== undefined));
   const nowMs = useCalmNow(needsTick);
   if (active.length === 0) return null;
-
-  if (compact) {
-    return (
-      <section className="agent-work-strip" aria-label="Live agent work">
-        {active.map(({ role, work }) => {
-          const title = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-          const working = roleHasLiveWork(role);
-          const animate = !offline && working && role.terminal_managed;
-          const timing = !working ? "" : work.updatedAtMs !== undefined
-            ? formatRelativeTime(work.updatedAtMs, nowMs)
-            : work.sinceMs !== undefined
-              ? formatRelativeTime(work.sinceMs, nowMs)
-              : "";
-          const doneCount = work.steps.filter((step) => step.status === "done").length;
-          const stepCounter = work.steps.length > 0 ? `${doneCount}/${work.steps.length}` : "";
-          return (
-            <div key={role.handle} className="agent-work-chip" data-animated={animate || undefined}>
-              <RoleAvatar role={role.role} />
-              {onFocusAgent !== undefined ? (
-                <LinkButton variant="quiet" onClick={() => onFocusAgent(role)}>
-                  {title}
-                </LinkButton>
-              ) : (
-                <strong>{title}</strong>
-              )}
-              {!role.terminal_managed ? (
-                <span className="agent-work-external">in your session</span>
-              ) : null}
-              <span className="agent-work-dot" data-pulse={animate || undefined} aria-hidden="true" />
-              <span className="agent-work-chip-copy">{work.headline}</span>
-              {stepCounter === "" ? null : <span className="agent-work-stage">{stepCounter}</span>}
-              {timing === "" ? null : <time className="agent-work-age">{timing}</time>}
-            </div>
-          );
-        })}
-      </section>
-    );
-  }
 
   return (
     <section className="agent-work-stack" aria-label="Live agent work">
@@ -303,7 +261,6 @@ export interface StageLiveRegionProps {
   offline?: boolean;
   disabled?: boolean;
   showWorkCard?: boolean;
-  compactWorkCard?: boolean;
   restartingHandle?: string | null;
   restartErrorHandle?: string | null;
   restartErrorMessage?: string | null;
@@ -335,7 +292,6 @@ export function StageLiveRegion({
   offline = false,
   disabled = false,
   showWorkCard = true,
-  compactWorkCard = false,
   restartingHandle = null,
   restartErrorHandle = null,
   restartErrorMessage = null,
@@ -375,7 +331,6 @@ export function StageLiveRegion({
           changeID={changeID}
           changeIDs={changeIDs}
           offline={offline}
-          compact={compactWorkCard}
           serviceTitles={serviceTitles}
           singleServiceKey={singleServiceKey}
           onFocusAgent={(role) => onFocusAgent(role)}

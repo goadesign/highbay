@@ -780,7 +780,7 @@ export function bootstrapViewsPage() {
         <StageBannerProvider value={mergedVerdict ? null :
           <WorkspaceStageBanner
             address={address} stage={stage} team={team} waiting={waiting}
-            readyProposals={workspace.ready_proposals} changeID={current ?? openBuild?.change_id}
+            changeID={current ?? openBuild?.change_id}
             openBuild={openBuild} showBuild={showBuild} settledWorkerHandles={settledWorkers}
             disconnected={disconnected} disabled={disabled}
             agents={agents} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey}

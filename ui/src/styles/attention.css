@@ -57,7 +57,7 @@
 }
 
 .needs-you-trigger[data-bump="true"] .workspace-count {
-  animation: highbay-count-bump 220ms var(--ease-standard);
+  animation: highbay-count-bump var(--dur-medium) var(--ease-standard);
 }
 
 .needs-you-trigger:focus-visible {

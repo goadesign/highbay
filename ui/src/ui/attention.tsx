@@ -46,7 +46,7 @@ export interface NeedsYouTrayProps {
   showChannelLink?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   singleServiceKey?: string;
-  dismissingMessageKey?: string | null;
+  dismissingMessageKeys?: ReadonlySet<string>;
   dismissMessageError?: string | null;
   restartingHandle?: string | null;
   restartErrorHandle?: string | null;
@@ -77,7 +77,7 @@ export function NeedsYouTray({
   showChannelLink = true,
   serviceTitles,
   singleServiceKey,
-  dismissingMessageKey = null,
+  dismissingMessageKeys,
   dismissMessageError = null,
   restartingHandle = null,
   restartErrorHandle = null,
@@ -162,6 +162,7 @@ export function NeedsYouTray({
           sideOffset={8}
           collisionPadding={12}
           onOpenAutoFocus={(event) => {
+            suppressCloseFocusRef.current = false;
             event.preventDefault();
             trayContentRef.current?.focus();
           }}
@@ -232,7 +233,7 @@ export function NeedsYouTray({
                       const expanded = expandedKeys.has(itemKey);
                       const when = ref !== undefined ? formatRelativeTime(ref.sent_at_ms) : "";
                       const refKey = ref !== undefined ? teamMessageRefKey(ref) : null;
-                      const dismissing = refKey !== null && dismissingMessageKey === refKey;
+                      const dismissing = refKey !== null && dismissingMessageKeys?.has(refKey) === true;
                       return (
                         <li key={itemKey} className="needs-you-tray-item" data-kind="message">
                           <div className="needs-you-tray-meta">
@@ -494,15 +495,20 @@ export function ArrivalToast({
     ? { request, message, extraCount }
     : retainedRef.current;
 
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focused, setFocused] = useState(false);
   const onHideRef = useRef(onHide);
   onHideRef.current = onHide;
   const requestKey = open && request?.message !== undefined ? teamMessageRefKey(request.message) : null;
 
   useEffect(() => {
-    setPaused(false);
-  }, [requestKey]);
+    if (!open) {
+      setHovered(false);
+      setFocused(false);
+    }
+  }, [open]);
 
+  const paused = hovered || focused || dismissing || dismissError !== null;
   useEffect(() => {
     if (!open || requestKey === null || paused || autoHideMs <= 0) return;
     const timer = window.setTimeout(() => {
@@ -534,12 +540,12 @@ export function ArrivalToast({
       role="status"
       aria-live="polite"
       aria-label={`New message from ${name}`}
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
+      onPointerEnter={() => setHovered(true)}
+      onPointerLeave={() => setHovered(false)}
+      onFocus={() => setFocused(true)}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
-          setPaused(false);
+          setFocused(false);
         }
       }}
     >

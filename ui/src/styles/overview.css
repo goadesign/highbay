@@ -353,6 +353,10 @@
   word-break: break-word;
 }
 
+.inspect-status .workspace-actions {
+  margin-block-start: var(--s3);
+}
+
 .inspect-record {
   min-inline-size: 0;
   padding: var(--s5) clamp(16px, 3vw, 40px);

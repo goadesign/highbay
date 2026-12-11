@@ -757,7 +757,7 @@ export type StageKey = "project" | "discover" | "design" | "build" | "validate";
 // "compact" when a human decision, ready proposal, verdict, or reading surface
 // must stay above the fold while agents work concurrently, and "full" when the
 // user is actively waiting on agent progress.
-export type StageWorkCardMode = "hidden" | "compact" | "full";
+export type StageWorkCardMode = "hidden" | "full";
 
 // stageKeyFor maps the workspace bar's stage label to its lowercase StageKey.
 export function stageKeyFor(stage: "Discover" | "Design" | "Build" | "Validate" | undefined): StageKey {
@@ -779,9 +779,6 @@ export function stageWorkCardMode(input: {
   stage?: WorkspaceStageName;
   openBuild?: WorkspaceOverview["open_build"];
   showBuild: boolean;
-  waiting?: WorkspaceOverview["waiting"];
-  readyProposals?: WorkspaceOverview["ready_proposals"];
-  changeID?: string;
 }): StageWorkCardMode {
   const { address, stage, openBuild, showBuild } = input;
   if (showBuild && openBuild?.target_progress?.setup.progress.state !== "ready") {

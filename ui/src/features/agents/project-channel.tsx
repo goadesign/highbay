@@ -41,7 +41,7 @@ interface ProjectChannelProps {
   focusMessageMode?: "read" | "reply";
   focusMessageSeq?: number;
   waitingMessageKeys?: ReadonlySet<string>;
-  dismissingMessageKey?: string | null;
+  dismissingMessageKeys?: ReadonlySet<string>;
   onDismissMessage?: (ref: TeamMessageRef) => void;
   deliveryTracker?: MessageDeliveryTracker;
   offline?: boolean;
@@ -77,7 +77,7 @@ function hasLayoutMetrics(pane: HTMLElement): boolean {
 export function ProjectChannel({
   active, conversation, team, serviceTitles, singleServiceKey, words, files, recipient, focusSeq,
   focusMessageID, focusMessageMode = "read", focusMessageSeq = 0,
-  waitingMessageKeys, dismissingMessageKey = null, onDismissMessage,
+  waitingMessageKeys, dismissingMessageKeys, onDismissMessage,
   deliveryTracker, offline = false,
   readingPosition, onRememberReading, busy, disabled,
   message, readError, replyTo, onReply, onReplyMessage, onRecipient, onRefresh, onTerminal, onMentionRole, onStartRole,
@@ -459,7 +459,7 @@ export function ProjectChannel({
               const entryRefKey = teamMessageRefKey(entryRef);
               const needsYouDismiss = onDismissMessage !== undefined && !entry.dismissed &&
                 waitingMessageKeys?.has(entryRefKey) === true;
-              const dismissingEntry = dismissingMessageKey === entryRefKey;
+              const dismissingEntry = dismissingMessageKeys?.has(entryRefKey) === true;
               const parentPreview = parent === undefined
                 ? ""
                 : stripLeadingYouMention(

@@ -1,5 +1,5 @@
-/* Stage live work checklists, needs-you attention banners, quoted callout
-   replies, channel highlight/byline, and Cmd/Ctrl+J quick messaging. */
+/* Stage live work checklists, stage-scoped needs-you recovery banners,
+   delivery status indicators, and Cmd/Ctrl+J quick messaging. */
 
 .stage-live-region {
   grid-column: 1 / -1;
@@ -72,31 +72,6 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
   gap: 6px;
   padding: 6px 0 6px 12px;
   border-inline-start: 2px solid var(--border-strong);
-}
-
-.agent-work-strip {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 16px;
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-}
-
-.agent-work-chip {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 8px;
-  min-width: 0;
-  font-size: 13px;
-}
-
-.agent-work-chip-copy {
-  color: var(--muted);
-  overflow-wrap: anywhere;
 }
 
 .agent-work-head {
