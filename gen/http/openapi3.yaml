@@ -98697,10 +98697,11 @@ components:
                             value:
                                 type: string
                                 description: An observed Highbay operation, including a passing verification result that does not require action.
-                                example: build_setup
+                                example: baseline
                                 enum:
                                     - initializing
                                     - baseline
+                                    - evaluating_design
                                     - build_setup
                                     - verification_running
                                     - verification_passed

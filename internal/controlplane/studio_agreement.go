@@ -640,50 +640,41 @@ func flowTouchesService(
 // unconfirmed proposal holding the maximum draftSeq across all of owner's cards
 // receives workspace refresh_story diagnostics.
 func isActiveWorkspaceProposal(records []storedChangeCard, owner, changeID string) bool {
-	var maxDraftSeq uint64
-	var targetDraftSeq uint64
-	var targetUnconfirmed bool
-	var foundTarget bool
-	for _, rec := range records {
+	active, sequence := activeWorkspaceProposal(records, owner)
+	if sequence == 0 {
+		return active == "" || active == changeID
+	}
+	return active == changeID || !slices.ContainsFunc(records, func(rec storedChangeCard) bool {
+		return rec.owner == owner && rec.card.ChangeID == changeID
+	})
+}
+
+// activeWorkspaceProposal selects the saved open proposal using the latest
+// drafting sequence, or the most recently saved proposal if it predates sequences.
+func activeWorkspaceProposal(records []storedChangeCard, owner string) (string, uint64) {
+	var active *storedChangeCard
+	var activeSequence, maxSequence uint64
+	for i := range records {
+		rec := &records[i]
 		if rec.owner != owner {
 			continue
 		}
-		maxDraftSeq = max(maxDraftSeq, rec.draftSeq)
+		maxSequence = max(maxSequence, rec.draftSeq)
+		sequence := rec.draftSeq
 		if rec.proposed != nil {
-			maxDraftSeq = max(maxDraftSeq, rec.proposed.draftSeq)
-		}
-		if rec.card.ChangeID == changeID {
-			foundTarget = true
-			if rec.proposed != nil {
-				targetUnconfirmed = true
-				targetDraftSeq = rec.proposed.draftSeq
-			} else if rec.card.Status != StatusConfirmed {
-				targetUnconfirmed = true
-				targetDraftSeq = rec.draftSeq
-			}
-		}
-	}
-	if maxDraftSeq > 0 {
-		if !foundTarget {
-			return true
-		}
-		return targetUnconfirmed && targetDraftSeq == maxDraftSeq
-	}
-	var latestID string
-	var latestSaved storedChangeCard
-	for _, rec := range records {
-		if rec.owner != owner {
+			sequence = rec.proposed.draftSeq
+			maxSequence = max(maxSequence, sequence)
+		} else if rec.card.Status == StatusConfirmed {
 			continue
 		}
-		if rec.proposed == nil && rec.card.Status == StatusConfirmed {
-			continue
-		}
-		if latestID == "" || rec.savedAt.After(latestSaved.savedAt) {
-			latestID = rec.card.ChangeID
-			latestSaved = rec
+		if active == nil || sequence > activeSequence || (sequence == 0 && activeSequence == 0 && rec.savedAt.After(active.savedAt)) {
+			active, activeSequence = rec, sequence
 		}
 	}
-	return latestID == "" || latestID == changeID
+	if active == nil || activeSequence != maxSequence {
+		return "", maxSequence
+	}
+	return active.card.ChangeID, maxSequence
 }
 
 // nextDraftSeqLocked returns the next monotonic Architect draft sequence number

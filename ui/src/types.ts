@@ -1586,7 +1586,7 @@ export interface WorkspaceActivity {
 }
 
 export interface WorkspaceActivityWork {
-  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "pending_answers"; "value": WorkspacePendingAnswers });
+  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "evaluating_design" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "pending_answers"; "value": WorkspacePendingAnswers });
 }
 
 export interface WorkspaceAdoption {
@@ -11621,6 +11621,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "initializing",
                   "baseline",
+                  "evaluating_design",
                   "build_setup",
                   "verification_running",
                   "verification_passed"

@@ -161,6 +161,10 @@ channel**. If the Architect stops before opening a saved request, use
 **Start** in the panel to resume. **Needs you** shows questions and decisions
 that require a response.
 
+When Highbay evaluates a draft for the open proposal, the activity panel
+shows that work while you keep reading the saved design. If the checks block
+agreement, use **View design checks** beside **Agree and build** to see why.
+
 When the proposal includes a **System boundary**, it describes what the
 project takes responsibility for and what it relies on from other systems.
 Select **Where the Architect looked** to read any source notes the Architect
@@ -215,7 +219,11 @@ the updated design is ready, the answer links to the parts that changed.
 
 Use **Change** to replace a waiting answer. If the Architect has already
 taken it, Highbay asks whether you want to send another answer after that work.
-The receipt still shows the result when work finishes while you have an unsent draft.
+When several parts of the design changed, follow their links from the receipt
+or open the full result in **Design updates**. Use **Unsent change · Open** to
+recover words you closed without sending. If the current proposal still asks
+the same question, **Send as a new answer** submits those words as a new update.
+If the question changed, you can read and copy your original words.
 
 The Skeptic independently checks the evaluated design for missed outcomes,
 failure modes, trust boundaries, and choices that need an answer. The

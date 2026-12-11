@@ -1534,8 +1534,9 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   change, exact build target, or verification run. The most recently active
   subject comes first, and each subject lists its selected work first. A
   report for an earlier target cannot appear on the current build. Passing
-  results that need your review appear in `waiting`. A change in activity can
-  wake the browser through `wait_for_changes`.
+  results that need your review appear in `waiting`. While Highbay evaluates
+  the workspace draft, `evaluating_design` appears on the active open proposal.
+  A change in activity can wake the browser through `wait_for_changes`.
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under
   **Current design**.

@@ -3123,7 +3123,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     const question = await until(tab, 'document.querySelector(".ui-question-pick") !== null');
     if (question.timed_out) throw new Error("answer-receipt: the saved proposal did not open");
     await recordStep(state, "initial", null, "", "");
-    answerBefore = await exerciseAnswerReceipt(tab, viewports, themes);
   }
 
   // Step 0 (initial rendered state).
@@ -3215,7 +3214,23 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     // 3. Advance the real server milestone and synchronize via Highbay's real wait_for_changes digest barrier.
-    if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
+    if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+      const [stepped, evaluating] = await Promise.all([
+        advanceStep(origin, "answer-receipt/architect-revised-proposal"),
+        until(tab, `(() => {
+          const panel = document.querySelector(".workspace-activity-panel");
+          if (!panel?.innerText.includes("Evaluating the draft")) {
+            panel?.querySelector(".activity-panel-header > button[aria-expanded=false]")?.click();
+            return false;
+          }
+          return document.querySelector(".proposal-agreement-reason")?.innerText.includes("View design checks") &&
+            document.querySelector(".proposal-agreement button:disabled") !== null &&
+            document.querySelector(".answer-receipt") === null;
+        })()`, 15000),
+      ]);
+      if (evaluating.timed_out) throw new Error("answer-receipt: an ordinary Architect revision must show evaluation in Activity and checks beside disabled Agree");
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
+    } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
       const res = await probeDraftPreservation(tab, async () => {
         await advanceStep(origin, `${scenarioName}/workers-finish`);
         return waitForRenderedVersion(tab, origin, `${scenarioName}/workers-finish`);
@@ -3302,6 +3317,9 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     await recordStep(state, "transition", beforeSnapshot, beforeCapture, afterCapture, liveMetrics);
+    if (scenarioName === "answer-receipt" && state.step_name === "architect-revised-proposal") {
+      answerBefore = await exerciseAnswerReceipt(tab, viewports, themes);
+    }
   }
 
   if (scenarioName === "answer-receipt") {

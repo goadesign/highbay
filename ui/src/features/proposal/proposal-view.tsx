@@ -17,7 +17,7 @@ import {
   DecisionImpactRail, DecisionStepper, type ProposalQuestionItem,
 } from "./decision-stepper";
 import { ProposalAgreement, type ProposalAgreementProps } from "./proposal-agreement";
-import { AnswerReceipt, isAwaitingAnswerResult, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
+import { AnswerReceipt, savedReceiptChoices, type ReceiptDraftActions } from "./answer-receipt";
 
 interface ProposalViewProps {
   changeID: string;
@@ -92,7 +92,6 @@ export function ProposalView({
   );
   const overviewAddress: WorkspaceAddress = { kind: "change", id: changeID, proposal: { revision: revision.request_revision } };
   const canAgree = snapshot.agreement?.state === "ready";
-  const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running");
   const firstWalk = snapshot.compared_with === "none";
   const canDecline = onDecline !== undefined;
   const declineLabel = replacingBuild ? "Discard update" : "Decline proposal";
@@ -156,14 +155,14 @@ export function ProposalView({
   const assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap((step) =>
     step.assumptions.map((text) => ({ text, flow: entry.title, step: step.summary, key: entry.key + "/" + step.key + "/" + text })),
   ));
-  const designChecks = snapshot.agreement?.blockers.filter((item) =>
-    item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" || item.kind === "diagnostic" ||
-    item.kind === "missing_specification" || item.kind === "missing_flow_or_example") ?? [];
+  const blockers = snapshot.agreement?.blockers ?? [];
+  const designChecks = blockers.filter((item) => item.kind === "evaluation_failed" || item.kind === "evaluation_not_run" ||
+    item.kind === "diagnostic" || item.kind === "missing_specification" || item.kind === "missing_flow_or_example");
+  const onlyEvaluation = blockers.length > 0 &&
+    blockers.every(({ kind }) => kind === "evaluation_not_run" || kind === "evaluation_failed");
+  const readyToWalk = walkFlows.length > 0 && (canAgree || snapshot.agreement?.state === "skeptic_running" || onlyEvaluation);
   const checksLabel = snapshot.refresh_state === "failed" ? "The latest draft could not be evaluated."
-    : snapshot.refresh_state === "running" ? "Evaluating the draft…"
-      : "Agreement opens after the design checks pass.";
-  const checksInReceipt = designChecks.length > 0 && receiptChoices.size > 0 && nextQuestion === undefined &&
-    isAwaitingAnswerResult(receiptUpdate);
+    : "Agreement opens after the design checks pass.";
   const architectPending = snapshot.agreement?.blockers.flatMap((item) => {
     if (item.kind === "decision" && !receiptChoices.has(item.target_key ?? "") &&
       (item.target_key === undefined || !questionsToAnswer.has(item.target_key))) {
@@ -264,7 +263,6 @@ export function ProposalView({
       <AnswerReceipt key={receiptUpdate?.update_id} changeID={changeID} update={receiptUpdate} choices={[...receiptChoices.values()]}
         compact={nextQuestion !== undefined} disabled={disabled} editing={editingAnswer}
         draftActions={receiptDrafts}
-        checks={checksInReceipt ? { label: checksLabel, onOpen: () => setChecksOpen(true) } : undefined}
         onChange={(key) => {
           if (key === editingAnswer) finishEdit();
           else setAnswerEdit({ scope: editScope, key });
@@ -494,6 +492,7 @@ export function ProposalView({
         : "Agreeing starts the build from this proposal and its design doc (deploys nothing).";
   const agreementBlock = (
     <ProposalAgreement {...agreement}
+      blocker={designChecks.length === 0 ? agreement.blocker : { message: checksLabel, onOpenChecks: () => setChecksOpen(true) }}
       reassurance={agreementReassurance}
       walkAction={!readyToWalk ? undefined : (
         <Button variant={walkLeads ? "primary" : "secondary"} onClick={() => onWalk(startFlow(walkFlows[0]))}>
@@ -554,7 +553,6 @@ export function ProposalView({
         <StageLead>
           {savedReceipt}
           {questionCard}
-          {savedReceipt === null ? agreementBlock : updateNotice ?? agreementBlock}
           {architectPending.length > 0 ? (
             <section className="proposal-section" role="status">
               <h2>{unanswered.length > 0 ? "Also pending before agreement" : "Waiting on the Architect"}</h2>
@@ -565,12 +563,6 @@ export function ProposalView({
                   </LedgerRow>
                 ))}
               </Ledger>
-            </section>
-          ) : null}
-          {designChecks.length > 0 && !checksInReceipt ? (
-            <section className="proposal-section surface-card">
-              <p>{checksLabel}</p>
-              <LinkButton variant="text" onClick={() => setChecksOpen(true)}>View design checks</LinkButton>
             </section>
           ) : null}
           {repairs.length > 0 ? (
@@ -636,6 +628,7 @@ export function ProposalView({
             </section>
           )}
           {showInlineStepper && questionFlow === undefined ? null : submittedRequest}
+          {savedReceipt === null ? agreementBlock : updateNotice ?? agreementBlock}
         </StageLead>
         {showInlineStepper || savedReceipt !== null ? (
           <StageRail

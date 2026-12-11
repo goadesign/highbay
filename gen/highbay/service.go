@@ -21572,8 +21572,8 @@ func validatejsonWorkspaceActivityWorkTransport(value *jsonWorkspaceActivityWork
 				}
 			case "highbay":
 				actual, _ := value.Actor.AsHighbay()
-				if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "evaluating_design" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", string(actual), []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
 				}
 			case "pending_answers":
 				actual, _ := value.Actor.AsPendingAnswers()
@@ -21937,8 +21937,8 @@ type jsonWorkspaceOperationActivityTransport string
 
 // validatejsonWorkspaceOperationActivityTransport checks decoded JSON before it becomes a service value.
 func validatejsonWorkspaceOperationActivityTransport(value jsonWorkspaceOperationActivityTransport) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "evaluating_design" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }
@@ -28605,8 +28605,8 @@ func validateWorkspaceActivityWorkOriginal(value *WorkspaceActivityWork) (err er
 			}
 		case "highbay":
 			actual, _ := value.Actor.AsHighbay()
-			if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
-				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+			if !(string(actual) == "initializing" || string(actual) == "baseline" || string(actual) == "evaluating_design" || string(actual) == "build_setup" || string(actual) == "verification_running" || string(actual) == "verification_passed") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.actor.value", string(actual), []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
 			}
 		case "pending_answers":
 			actual, _ := value.Actor.AsPendingAnswers()
@@ -28757,8 +28757,8 @@ func validateWorkspaceOpenBuildOriginal(value *WorkspaceOpenBuild) (err error) {
 
 // validateWorkspaceOperationActivityOriginal checks the original typed value before JSON conversion.
 func validateWorkspaceOperationActivityOriginal(value WorkspaceOperationActivity) (err error) {
-	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+	if !(string(value) == "initializing" || string(value) == "baseline" || string(value) == "evaluating_design" || string(value) == "build_setup" || string(value) == "verification_running" || string(value) == "verification_passed") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value", string(value), []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
 	}
 	return err
 }

@@ -4,7 +4,7 @@ import { designChangePosition, formatChangedDocTitle } from "../../domain/design
 import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journey";
 import type { Outcome } from "../../transport";
 import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
-import { Button, Icon, LinkButton, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
+import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
 import { proposalDecisionStorageKey, readProposalAnswer, saveStoredValue } from "../../workspace-route";
 
 export interface ReceiptChoice {
@@ -60,20 +60,14 @@ interface AnswerReceiptProps {
   disabled: boolean;
   editing?: string;
   draftActions?: ReceiptDraftActions;
-  checks?: { label: string; onOpen: () => void };
   onChange: (key: string) => void;
   onOpenUpdate: (id: string) => void;
   onNavigate: (address: WorkspaceAddress) => void;
 }
 
-// isAwaitingAnswerResult identifies a receipt whose saved answers are still with the Architect.
-export function isAwaitingAnswerResult(update: DesignUpdate | undefined): boolean {
-  return update?.status.state === "pending" || update?.status.state === "applying";
-}
-
 // AnswerReceipt shows accepted words and results after the question is sent.
 export function AnswerReceipt({
-  changeID, update, choices, compact, disabled, editing, draftActions, checks, onChange, onOpenUpdate, onNavigate,
+  changeID, update, choices, compact, disabled, editing, draftActions, onChange, onOpenUpdate, onNavigate,
 }: AnswerReceiptProps) {
   const narrow = useNarrowViewport();
   const [draft, setDraft] = useState<{
@@ -81,7 +75,7 @@ export function AnswerReceipt({
   }>();
   const status = update?.status;
   const applied = status?.state === "applied" ? status : undefined;
-  const waiting = isAwaitingAnswerResult(update);
+  const waiting = status?.state === "pending" || status?.state === "applying";
   const links = applied?.changes ?? [];
   const linkSlots = narrow ? 2 : 3;
   const visibleLinks = links.length > linkSlots ? links.slice(0, linkSlots - 1) : links;
@@ -166,10 +160,7 @@ export function AnswerReceipt({
       </ul>
       {applied !== undefined || (waiting && !compact) ? (
         <div className="answer-receipt-result" data-outcome={applied === undefined ? "waiting" : "applied"}>
-          <strong role="status">{applied === undefined ? checks?.label ?? "Waiting for the Architect" : appliedSummary(links)}</strong>
-          {applied === undefined && checks !== undefined ? (
-            <LinkButton variant="text" aria-haspopup="dialog" onClick={checks.onOpen}>View design checks</LinkButton>
-          ) : null}
+          <strong role="status">{applied === undefined ? "Answers saved" : appliedSummary(links)}</strong>
           {applied !== undefined && links.length > 0 ? (
             <div className="answer-receipt-links">
               {visibleLinks.map((change) => {

@@ -56668,8 +56668,8 @@ func ValidateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				}
 			case "highbay":
 				actual, _ := body.Actor.AsHighbay()
-				if !(actual == "initializing" || actual == "baseline" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				if !(actual == "initializing" || actual == "baseline" || actual == "evaluating_design" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor.value", actual, []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
 				}
 			case "pending_answers":
 				actual, _ := body.Actor.AsPendingAnswers()
@@ -56706,8 +56706,8 @@ func validateWorkspaceActivityWorkResponseBody(body *WorkspaceActivityWorkRespon
 				}
 			case "highbay":
 				actual, _ := body.Actor.AsHighbay()
-				if !(actual == "initializing" || actual == "baseline" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
-					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "baseline", "build_setup", "verification_running", "verification_passed"}))
+				if !(actual == "initializing" || actual == "baseline" || actual == "evaluating_design" || actual == "build_setup" || actual == "verification_running" || actual == "verification_passed") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".actor.value", actual, []any{"initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed"}))
 				}
 			case "pending_answers":
 				actual, _ := body.Actor.AsPendingAnswers()

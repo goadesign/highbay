@@ -316,6 +316,7 @@ function describeOperation(
   const detail = {
     initializing: "Preparing the project",
     baseline: "Checking the repository",
+    evaluating_design: "Evaluating the draft",
     build_setup: "Preparing the build",
     verification_running: "Checking the build",
     verification_passed: "Verification passed",

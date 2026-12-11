@@ -35,7 +35,7 @@ var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
 // WorkspaceOperationActivity identifies a project operation the server owns.
 var WorkspaceOperationActivity = Type("WorkspaceOperationActivity", String, func() {
 	Description("An observed Highbay operation, including a passing verification result that does not require action.")
-	Enum("initializing", "baseline", "build_setup", "verification_running", "verification_passed")
+	Enum("initializing", "baseline", "evaluating_design", "build_setup", "verification_running", "verification_passed")
 })
 
 // WorkspacePendingAnswers identifies an accepted group waiting to be taken.

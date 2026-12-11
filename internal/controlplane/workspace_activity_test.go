@@ -17,7 +17,7 @@ func TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild(t *testing.T) {
 	t.Parallel()
 	state, targetID := activityBuildFixture()
 
-	activity := selectWorkspaceActivity(state, false)
+	activity := selectWorkspaceActivity(state, "alice", false)
 	require.Len(t, activity, 1)
 	target, ok := activity[0].Subject.AsBuild()
 	require.True(t, ok)
@@ -49,7 +49,7 @@ func TestWorkspaceActivityExcludesPreviousTargetProgress(t *testing.T) {
 		assert.Equal(t, previousID, observed.AssignedTarget)
 	}
 
-	activity := selectWorkspaceActivity(state, false)
+	activity := selectWorkspaceActivity(state, "alice", false)
 	require.Len(t, activity, 1)
 	target, ok := activity[0].Subject.AsBuild()
 	require.True(t, ok)
@@ -95,6 +95,34 @@ func TestWorkspaceActivityLaunchChangesWaitVersion(t *testing.T) {
 	agent, ok := after.Activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
 	assert.Equal(t, "waiting_to_open", agent.State)
+}
+
+// TestWorkspaceActivityEvaluatesOnlyTheOpenProposal proves that the running
+// workspace evaluation describes its active proposal and is removed when it ends.
+func TestWorkspaceActivityEvaluatesOnlyTheOpenProposal(t *testing.T) {
+	t.Parallel()
+	state := &projectChanges{
+		list:              &genhighbay.ChangeList{},
+		workspaceTeam:     WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{}},
+		storyRefreshState: storyRefreshStateRunning,
+		records: []storedChangeCard{
+			{owner: "alice", draftSeq: 1, card: &genhighbay.ChangeCard{ChangeID: "earlier", Status: StatusNeedsConfirmation}},
+			{owner: "alice", draftSeq: 2, card: &genhighbay.ChangeCard{ChangeID: "current", Status: StatusNeedsConfirmation}},
+			{owner: "bob", draftSeq: 3, card: &genhighbay.ChangeCard{ChangeID: "unowned", Status: StatusNeedsConfirmation}},
+		},
+	}
+	activity := selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	subject, ok := activity[0].Subject.AsChange()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange("current"), subject)
+	require.Len(t, activity[0].Work, 1)
+	operation, ok := activity[0].Work[0].Actor.AsHighbay()
+	require.True(t, ok)
+	assert.Equal(t, genhighbay.WorkspaceOperationActivity("evaluating_design"), operation)
+
+	state.storyRefreshState = storyRefreshStateFailed
+	assert.Empty(t, selectWorkspaceActivity(state, "alice", false))
 }
 
 // activityBuildFixture provides exact observations for two changes in one target.

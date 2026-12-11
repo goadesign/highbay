@@ -20,7 +20,7 @@ type activityWork struct {
 
 // selectWorkspaceActivity relates live role work to its exact saved subject.
 // A report bound to an old build target cannot describe its successor.
-func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*genhighbay.WorkspaceActivity {
+func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecking bool) []*genhighbay.WorkspaceActivity {
 	project := genhighbay.NewWorkspaceActivitySubjectProject(&genhighbay.ProjectActivitySubject{})
 	briefs := make(map[string]briefRecord, len(state.pendingBriefs))
 	for _, brief := range state.pendingBriefs {
@@ -102,6 +102,12 @@ func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*ge
 		operation(project, "project", "initializing", time.Time{})
 	} else if baselineChecking {
 		operation(project, "project", "baseline", time.Time{})
+	}
+	if state.storyRefreshState == storyRefreshStateRunning {
+		if changeID, _ := activeWorkspaceProposal(state.records, owner); changeID != "" {
+			subject := genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID))
+			operation(subject, "change:"+changeID, "evaluating_design", time.Time{})
+		}
 	}
 	if open, target := state.list.OpenBuild, state.target; open != nil && target != nil && !target.Paused {
 		if _, preparing := target.Setup.Progress.AsPreparing(); preparing {

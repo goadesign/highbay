@@ -251,6 +251,11 @@
     flex-direction: column;
     align-items: flex-start;
   }
+
+  .proposal-split-body .proposal-agreement-reason,
+  .proposal-split-body .proposal-version-notice > .proposal-agreement-note {
+    min-block-size: 44px;
+  }
 }
 
 @media (max-width: 900px) {

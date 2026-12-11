@@ -75581,6 +75581,7 @@ definitions:
                             enum:
                                 - initializing
                                 - baseline
+                                - evaluating_design
                                 - build_setup
                                 - verification_running
                                 - verification_passed

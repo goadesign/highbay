@@ -707,7 +707,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         (walk === undefined && (walkFlows.length === 0 || design.snapshot.compared_with !== "none")),
       disabled: proposalDisabled || waitingForProposals,
       pending: proposalPending,
-      blockedByDesignUpdate: currentDesign && updateBlocker !== undefined,
+      blocker: currentDesign && updateBlocker !== undefined
+        ? { message: "Available when the Architect finishes your design update." } : undefined,
       launchUnavailable: target === undefined && launchUnavailable,
       launchChoices: target === undefined ? launchChoices : undefined,
       updating: target !== undefined,

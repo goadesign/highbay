@@ -467,7 +467,7 @@ func (c *ControlPlane) readProjectChanges(
 	}
 	if team != nil {
 		state.terminalRequests = workspaceTerminalRequests(state)
-		state.activity = selectWorkspaceActivity(state, baselineChecking)
+		state.activity = selectWorkspaceActivity(state, owner, baselineChecking)
 	}
 	raw, err := json.Marshal(struct {
 		Adoption                 string                                  `json:"adoption,omitempty"`
