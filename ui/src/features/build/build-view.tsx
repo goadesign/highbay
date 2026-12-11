@@ -19,7 +19,7 @@ import {
 import {
   Alert, Badge, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
-  renderMessageMarkdown,
+  motionDuration, renderMessageMarkdown,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -326,7 +326,7 @@ export function BuildView({
     if (previous === undefined || previous.width !== position.width || previous.top === position.top ||
         typeof membership.getAnimations !== "function") return;
     const style = getComputedStyle(membership);
-    const duration = Number.parseFloat(style.getPropertyValue("--dur-medium"));
+    const duration = motionDuration(style, "--dur-medium");
     if (!(duration > 0)) return;
     const running = membership.getAnimations().find((animation) => animation.id === "build-membership-position");
     const transform = running === undefined ? "none" : style.transform;

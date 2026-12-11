@@ -2,6 +2,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { ProgressStep } from "../types";
 import { Icon } from "./icon";
+import { motionDuration } from "./motion";
 import { Button, LinkButton } from "./primitives";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -87,7 +88,7 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
     rowPositions.current = after;
     if (!expanded || viewport === null || viewport.getClientRects().length === 0) return;
     const style = getComputedStyle(viewport);
-    const duration = Number.parseFloat(style.getPropertyValue("--dur-short"));
+    const duration = motionDuration(style, "--dur-short");
     const easing = style.getPropertyValue("--ease-standard").trim();
     for (const item of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
       const top = item.offsetTop;

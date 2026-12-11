@@ -1,6 +1,7 @@
 // Shared page stage frames keep solo forms, lead-and-rail decisions, wide
 // design overviews, and split rehearsals on one centralized layout system.
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { motionDuration } from "./motion";
 
 const NARROW_VIEWPORT_QUERY = "(max-width: 900px)";
 
@@ -51,7 +52,7 @@ export function WorkspaceStage({
     const element = frame.current;
     if (motionKey === undefined || motionKey === previous || typeof element?.animate !== "function") return;
     const styles = getComputedStyle(element);
-    const duration = Number.parseFloat(styles.getPropertyValue("--dur-short"));
+    const duration = motionDuration(styles, "--dur-short");
     if (!(duration > 0)) return;
     const motion = element.animate([{ opacity: 0.88 }, { opacity: 1 }], {
       duration,

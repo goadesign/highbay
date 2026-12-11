@@ -1,4 +1,4 @@
-// Shared mount/unmount presence lifecycle hook for GPU-animated surfaces.
+// Shared timing and presence for animated browser surfaces.
 import { useEffect, useState, type RefObject } from "react";
 
 export interface PresenceState {
@@ -8,6 +8,13 @@ export interface PresenceState {
 
 const NARROW_TOAST_MEDIA = "(max-width: 680px)";
 const EDITABLE_FOCUS_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
+
+// motionDuration reads a computed CSS duration for Web Animations, which expects milliseconds.
+export function motionDuration(style: CSSStyleDeclaration, token: `--dur-${string}`): number {
+  const duration = /^([+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?)(ms|s)$/i.exec(style.getPropertyValue(token).trim());
+  if (duration === null) return Number.NaN;
+  return Number(duration[1]) * (duration[2].toLowerCase() === "s" ? 1000 : 1);
+}
 
 // useCheckSettling animates a mounted check only when it becomes complete.
 export function useCheckSettling(done: boolean, enabled: boolean): boolean {
