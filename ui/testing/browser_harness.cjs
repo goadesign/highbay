@@ -1674,7 +1674,7 @@ async function runRepositoryAdoptionScenario(dt, input, facts) {
   await evaluate(tab,
     `Array.from(document.querySelectorAll('.brief-delivery button')).find((b) => b.textContent.trim() === 'Start designing')?.click(), true`);
   const autoSent = await until(tab,
-    `Boolean(document.querySelector('main h1')?.textContent === 'Request sent to the Architect')`);
+    `Boolean(document.querySelector('main h1')?.textContent === 'Waiting for the Architect to open your request…')`);
   if (autoSent.timed_out) {
     throw new Error("Passing baseline did not notify Architect automatically: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
