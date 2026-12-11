@@ -222,6 +222,9 @@ func (s *Server) StartRole(ctx context.Context, p *genhighbay.StartTeamRolePaylo
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
+	if slices.ContainsFunc(terminals, liveUserAttachment) {
+		return genhighbay.MakeConflict(errors.New("this role is attached to your terminal"))
+	}
 	switch s.team.observed.liveAvailability(s.now(), target, s.team.dependencies.Shell, terminals) {
 	case "running":
 		return genhighbay.MakeConflict(errors.New("this agent is already running"))
@@ -332,6 +335,12 @@ func matchesWorkerTerminal(terminal hc.Terminal, role teamRole) bool {
 	return true
 }
 
+// liveUserAttachment protects a user-owned terminal from an individual role
+// start or restart, even after its foreground program returns to the shell.
+func liveUserAttachment(terminal hc.Terminal) bool {
+	return terminal.State == hc.StateLive && terminal.Labels[labelManaged] != "true"
+}
+
 // roleLabels are the labels that make a terminal stand for role: Highbay's
 // own, which the supervisor follows, and Chorus's, which let Chorus keep the
 // agent present and wake it at a turn boundary.
@@ -420,8 +429,9 @@ func (s *Server) restartTargetLocked(
 	if err != nil {
 		return userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	if s.team.observed.liveAvailability(s.now(), target, s.team.dependencies.Shell, terminals) == "connected" {
-		return genhighbay.MakeRoleNotRunning(errors.New("that role runs in a session Highbay did not start; restart it there"))
+	if slices.ContainsFunc(terminals, liveUserAttachment) ||
+		s.team.observed.liveAvailability(s.now(), target, s.team.dependencies.Shell, terminals) == "connected" {
+		return genhighbay.MakeRoleNotRunning(errors.New("that role is attached to a session you control; restart it there"))
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}
 	if requested != nil {

@@ -20,20 +20,26 @@ export function isConfigurableAgentRole(role: AgentRole): role is ConfigurableAg
   return role !== "test_repair" && role !== "legacy_cleanup";
 }
 
+// hasUserTerminal identifies a live terminal whose attachment an individual
+// Start or Restart must preserve, even when its agent has stopped.
+function hasUserTerminal(role: Pick<TeamRoleState, "has_terminal" | "terminal_managed">): boolean {
+  return role.has_terminal && !role.terminal_managed;
+}
+
 // canStartRoleSession reports whether the stopped role can start on demand.
 export function canStartRoleSession(
-  role: Pick<TeamRoleState, "role" | "availability" | "assignment">,
+  role: Pick<TeamRoleState, "role" | "availability" | "assignment" | "has_terminal" | "terminal_managed">,
 ): boolean {
-  return role.availability === "stopped" && isConfigurableAgentRole(role.role) &&
+  return role.availability === "stopped" && !hasUserTerminal(role) && isConfigurableAgentRole(role.role) &&
     (role.role === "guide" || role.assignment === "unread" || role.assignment === "nothing_owed");
 }
 
 // canRestartErroredRole reports whether Highbay can restart an errored agent
 // directly from the UI.
 export function canRestartErroredRole(
-  role: Pick<TeamRoleState, "role" | "state" | "availability">,
+  role: Pick<TeamRoleState, "role" | "state" | "availability" | "has_terminal" | "terminal_managed">,
 ): boolean {
-  return role.state === "error" && isConfigurableAgentRole(role.role) &&
+  return role.state === "error" && !hasUserTerminal(role) && isConfigurableAgentRole(role.role) &&
     (role.availability === "running" || role.availability === "stopped");
 }
 

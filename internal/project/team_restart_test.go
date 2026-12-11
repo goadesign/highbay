@@ -412,10 +412,14 @@ func TestRestartRole(t *testing.T) {
 		want    string
 	}{
 		{
-			name: "a terminal the user attached", role: "guide",
+			name: "a terminal the user attached with a shell in the foreground", role: "guide",
 			arrange: func(t *testing.T, server *Server, fakes *teamFakes) {
 				record, _ := server.currentTeam()
-				fakes.core.add(hc.Terminal{Address: "mine", State: hc.StateLive, Labels: map[string]string{labelProject: record.ID, labelRole: "guide"}})
+				fakes.core.add(hc.Terminal{
+					Address: "mine", State: hc.StateLive,
+					Foreground: &hc.Foreground{Argv: []string{"-zsh"}},
+					Labels:     map[string]string{labelProject: record.ID, labelRole: "guide"},
+				})
 			},
 			want: "role_not_running",
 		},
