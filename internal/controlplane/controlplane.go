@@ -44,7 +44,6 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 	goahttp "goa.design/goa/v3/http"
-	modelskills "goa.design/model/skills"
 )
 
 type (
@@ -974,9 +973,9 @@ func (c *ControlPlane) GoldenPath(_ context.Context) (string, error) {
 	return goldenpath.ResourceMarkdown(), nil
 }
 
-// ModelDiagramWriting serves the pinned Model guide to the Architect and Skeptic.
+// ModelDiagramWriting serves Highbay's Model guide to the Architect and Skeptic.
 func (c *ControlPlane) ModelDiagramWriting(_ context.Context) (string, error) {
-	return modelskills.WritingModelDiagrams(), nil
+	return goldenpath.ModelDiagramMarkdown(), nil
 }
 
 // ProposeChange saves a new Checkpoint 1 (CP1) Change Card from the caller's

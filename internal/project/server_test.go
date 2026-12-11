@@ -26,7 +26,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	goahttp "goa.design/goa/v3/http"
-	modelskills "goa.design/model/skills"
 )
 
 // newControlPlaneFixture represents a project already past first-use setup.
@@ -295,7 +294,7 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 				}
 				assert.ElementsMatch(t, expected, names)
 
-				// The writing guide comes from the same Model revision that evaluates designs.
+				// The writing guide teaches the native binding Highbay evaluates.
 				modelGuide := testRequest(t, api.Client(), http.MethodPost, state.Origin()+"/mcp",
 					`{"jsonrpc":"2.0","id":5,"method":"resources/read","params":{"uri":"highbay://model-diagram-writing"}}`, tc.token, false)
 				var reply struct {
@@ -308,7 +307,12 @@ func TestProjectIdentitySessionsAndRoles(t *testing.T) {
 					require.Nil(t, reply.Error)
 					require.NotNil(t, reply.Result)
 					require.Len(t, reply.Result.Contents, 1)
-					assert.Equal(t, new(modelskills.WritingModelDiagrams()), reply.Result.Contents[0].Text)
+					require.NotNil(t, reply.Result.Contents[0].Text)
+					guide := *reply.Result.Contents[0].Text
+					assert.True(t, strings.Contains(guide, "Container(service.Definition"), "guide teaches the native service binding")
+					assert.True(t, strings.Contains(guide, `Key("catalog")`), "guide shows a stable container key")
+					assert.True(t, strings.Contains(guide, `_ "example.com/catalog/diagram/model"`), "guide shows how to register the model")
+					assert.False(t, strings.Contains(guide, "goa.design/plugins/v3/model"), "guide omits the standalone validator")
 				} else {
 					assert.Contains(t, string(reply.Error), "may not call model_diagram_writing")
 					assert.Nil(t, reply.Result)

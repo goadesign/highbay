@@ -535,6 +535,11 @@ func evaluate(
 func evaluateWithMatrix(
 	ctx context.Context, files map[string]string, workDir, buildCacheDir string, requireSystemMatrix bool,
 ) (evaluatedDesign, map[string]string, error) {
+	if err := validateModelBinding(files); err != nil {
+		return evaluatedDesign{}, nil, &phaseError{
+			phase: phaseCheckFiles, err: &snapshotValidationError{err: err},
+		}
+	}
 	var res evaluatedDesign
 	deps, err := runProgram(ctx, files, workDir, buildCacheDir,
 		func(loaded map[string]bool) map[string]string {

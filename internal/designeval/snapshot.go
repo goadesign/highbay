@@ -5,6 +5,8 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"go/parser"
+	"go/token"
 	"io"
 	"io/fs"
 	"maps"
@@ -12,6 +14,7 @@ import (
 	"path"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"syscall"
 	"unicode/utf8"
@@ -328,6 +331,34 @@ func validateModuleSnapshot(files map[string]string, parentModule string) (*modf
 		return nil, errors.New("design snapshot has no design/*.go file")
 	}
 	return parseSnapshotModule(files, parentModule)
+}
+
+// validateModelBinding checks the authored packages before design evaluation.
+// The standalone Goa validator needs to build the model as a second program.
+func validateModelBinding(files map[string]string) error {
+	positions := token.NewFileSet()
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		if !strings.HasSuffix(name, ".go") || !IsAuthoredDesignPath(name) {
+			continue
+		}
+		file, err := parser.ParseFile(positions, name, files[name], parser.ImportsOnly)
+		if err != nil {
+			// The Go compiler reports malformed files with their source locations.
+			continue
+		}
+		for _, entry := range file.Imports {
+			if imported, err := strconv.Unquote(entry.Path.Value); err == nil &&
+				imported == "goa.design/plugins/v3/model/dsl" {
+				return fmt.Errorf(
+					"%s imports %q. Remove the import and its Model and ModelContainer calls. "+
+						"Bind each Goa service in the diagram package using "+
+						"Container(service.Definition, ...) with a stable Key",
+					name, imported,
+				)
+			}
+		}
+	}
+	return nil
 }
 
 // validateModuleManifests keeps separated module metadata from staging any
