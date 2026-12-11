@@ -23,6 +23,9 @@ on:
       test-timeout:
         type: string
         required: true
+      cold-macos-test-timeout:
+        description: Test timeout on macOS when the compiled package archive did not restore.
+        type: string
       job-timeout:
         type: number
         required: true
@@ -64,6 +67,7 @@ jobs:
           go-version-file: ${{ inputs.module }}/go.mod
           cache: false
       - uses: ./.github/actions/go-cache
+        id: compiler-cache
         with:
           go-version: ${{ steps.go.outputs.go-version }}
           cold: ${{ inputs.cold == true }}
@@ -103,7 +107,12 @@ jobs:
           TEST_PACKAGES: ${{ inputs.packages }}
           TEST_PATTERN: ${{ inputs.tests }}
           TEST_TAGS: ${{ inputs.tags }}
-          TEST_TIMEOUT: ${{ inputs.test-timeout }}
+          TEST_TIMEOUT: >-
+            ${{
+              runner.os == 'macOS' &&
+              steps.compiler-cache.outputs.build-hit != 'true' &&
+              inputs.cold-macos-test-timeout || inputs.test-timeout
+            }}
           TEST_RACE: ${{ inputs.race }}
           HIGHBAY_TEST_DOWNLOAD_BUILD_TOOLS: ${{ inputs.protobuf-tools && '1' || '0' }}
         run: |
