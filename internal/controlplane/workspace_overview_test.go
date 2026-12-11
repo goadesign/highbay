@@ -39,6 +39,7 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 		channelHistoryIncomplete: true,
 	}}
 	cp := newControlPlane(t, Options{Team: team})
+	saveBriefFixture(t, cp, team.Owner, "refunds", "Cap daily refunds.")
 	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
 		return Principal{ID: team.Owner, CallerID: "browser", Kind: CallerUser}, nil
 	}))
@@ -181,6 +182,10 @@ func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) 
 	t.Parallel()
 	agreed := &genhighbay.ChangeCard{ChangeID: "refunds", RequestRevision: "agreed", Summary: "Cap refunds", Status: StatusConfirmed}
 	proposal := &genhighbay.ChangeCard{ChangeID: "refunds", RequestRevision: "update", Summary: "Review larger refunds", Status: StatusNeedsConfirmation}
+	landed := &genhighbay.MergedChange{
+		ChangeID: agreed.ChangeID, RequestRevision: agreed.RequestRevision, Summary: agreed.Summary,
+		TargetID: "merged-target", RunID: "passed-run",
+	}
 	cp := newControlPlane(t, Options{})
 	result := cp.workspaceOverview(t.Context(), &projectChanges{
 		list: &genhighbay.ChangeList{}, workspaceTeam: WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{}},
@@ -190,9 +195,9 @@ func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) 
 			Taking:          genhighbay.NewBuildDispositionMerged(&genhighbay.BuildMerged{}),
 		},
 		heldID:        agreed.ChangeID,
-		mergedChanges: []*genhighbay.MergedChange{{ChangeID: agreed.ChangeID, Summary: agreed.Summary, TargetID: "merged-target", RunID: "passed-run"}},
+		mergedChanges: []*genhighbay.MergedChange{landed},
 	})
-	assert.Equal(t, []*genhighbay.MergedChange{{ChangeID: agreed.ChangeID, Summary: agreed.Summary, TargetID: "merged-target", RunID: "passed-run"}}, result.Merged)
+	assert.Equal(t, []*genhighbay.MergedChange{landed}, result.Merged)
 	assert.Equal(t, []*genhighbay.WorkspaceChange{{
 		ChangeID: proposal.ChangeID, Summary: proposal.Summary, State: "proposal",
 		RequestRevision: new(proposal.RequestRevision),

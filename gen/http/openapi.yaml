@@ -1239,7 +1239,7 @@ paths:
             tags:
                 - highbay
             summary: list_changes highbay
-            description: List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The list also includes submitted briefs without a first proposal and whether the Architect has opened them. An unreadable card fails the list. Agents use it to find a change_id.
+            description: List the owner's saved Change Cards for this project, most recently saved first. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card fails the list. Agents use it to find a change_id.
             operationId: highbay#list_changes
             responses:
                 "200":
@@ -1270,7 +1270,7 @@ paths:
             tags:
                 - highbay
             summary: get_change highbay
-            description: Return the current Change Card, including its request_revision, to its owner, for example after confirm_intent or revise_change refused an edit made against an older revision. The card's fields describe the revision in force; a revision the guide proposed beside a confirmed card is returned in proposed_revision while it waits. Reading never confirms or changes the card. A recorded approval is returned in approval only while its suite_commit is still the tests' commit chosen for this revision and either no promotion target is configured or its binary digests still match the promotion target's current binaries, or in unverified_approval when a promotion target is configured and cannot measure the candidate's binaries.
+            description: Return the owner's current Change Card, including its request_revision and any waiting proposal. last_merge gives the latest landing Highbay recorded and can name an earlier revision. landed_approval gives the owner's saved approval of that exact result. get_build reports the open build's own result. The approval and unverified_approval fields describe the current revision's promotion approval against today's test and artifact inputs. Reading changes nothing.
             operationId: highbay#get_change
             parameters:
                 - name: change_id
@@ -1442,7 +1442,7 @@ paths:
             tags:
                 - highbay
             summary: get_build highbay
-            description: 'Return a change''s build when it is the project''s open build, with whether the user has taken it: building, passed with the commits to merge, merged, or dropped. not_started when it is not, including a builder-only build whose stored verification settings were removed; start a new build on the views page. Otherwise return the revision built, when, whether each role read its assignment, the builder''s branch, while the build is still building its head_commit once the branch advances past the build''s base, and its latest completed check_project verdict, the test writer''s state with the number of Highbay''s findings (never their text), and whether the build is for the change''s revision in force. Reading changes nothing; reading the branch tip and deciding merged read the project''s repository.'
+            description: Return the usable open build of the owner's change, with its exact revision, assignments and whether its result is building, passed, merged or dropped. This can report a merge observed in Git before Highbay records it. When no usable open build serves the change, return merged if Highbay recorded a landing for the current agreed revision, with its revision, target, passed run, and branch and commit when available. Otherwise return not_started. Reading changes nothing. Live build status may read the project repository.
             operationId: highbay#get_build
             parameters:
                 - name: change_id
@@ -4276,7 +4276,7 @@ paths:
             tags:
                 - project
             summary: attach_guide project
-            description: Attach the invoking coding agent session as this project's guide. When the invoking session runs inside a live herdr-core (hc) terminal in the project folder, Highbay labels that terminal for team supervision and Chorus turn-boundary wakes; external IDE sessions register without a managed terminal.
+            description: Attach the invoking coding agent session as this project's Architect. Highbay labels a verified terminal in the project folder for supervision. A session outside such a terminal can attach only when no project terminal runs the Architect.
             operationId: project#attach_guide
             parameters:
                 - name: attach_guide_request_body
@@ -4303,6 +4303,18 @@ paths:
                             id: 123abc
                             message: parameter 'p' must be an integer
                             name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: 'architect_active: A project terminal already runs the Architect. The person can continue with it in Project channel.'
+                    schema:
+                        $ref: '#/definitions/ProjectAttachGuideArchitectActiveResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: architect_active
                             temporary: false
                             timeout: false
                 "422":
@@ -11113,9 +11125,350 @@ definitions:
         properties:
             build:
                 type: object
-                description: not_started when the change has no usable build for the current test source; start a new build on the views page. Otherwise started with the usable build.
+                description: started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.
                 example:
-                    state: not_started
+                    answers:
+                        - answer: Architecto suscipit et vero.
+                          id: Laborum velit amet repellendus doloremque aliquid facilis.
+                          question: Suscipit est et.
+                        - answer: Architecto suscipit et vero.
+                          id: Laborum velit amet repellendus doloremque aliquid facilis.
+                          question: Suscipit est et.
+                        - answer: Architecto suscipit et vero.
+                          id: Laborum velit amet repellendus doloremque aliquid facilis.
+                          question: Suscipit est et.
+                    base_generation: 4566220966403765528
+                    builder:
+                        branch: Voluptate voluptas.
+                        head_commit: b73620d66af425078ba4f162cf0df9b70879ccad9d7893058e06991a1a519433
+                        last_check_at: "1994-05-19T21:51:58Z"
+                        last_check_passed: true
+                        read: true
+                    coverage_statements:
+                        - example_ids:
+                            - s
+                            - s
+                            - s
+                          explanation: mn
+                          question_ids:
+                            - s
+                            - s
+                          scenario: s
+                        - example_ids:
+                            - s
+                            - s
+                            - s
+                          explanation: mn
+                          question_ids:
+                            - s
+                            - s
+                          scenario: s
+                        - example_ids:
+                            - s
+                            - s
+                            - s
+                          explanation: mn
+                          question_ids:
+                            - s
+                            - s
+                          scenario: s
+                    early_agreement_review:
+                        late_findings:
+                            - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
+                              id: uiy
+                              kept_as_designed:
+                                reason: 8dh
+                                request_revision: t
+                              kind: defect
+                              rechecks:
+                                - observation: l
+                                  outcome: passed
+                                  reviewed_revision: nd9
+                                - observation: l
+                                  outcome: passed
+                                  reviewed_revision: nd9
+                              reviewed_revision: mi
+                              skeptic_view: pwf
+                              stale_target: true
+                              target_key: xq
+                              title: c
+                            - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
+                              id: uiy
+                              kept_as_designed:
+                                reason: 8dh
+                                request_revision: t
+                              kind: defect
+                              rechecks:
+                                - observation: l
+                                  outcome: passed
+                                  reviewed_revision: nd9
+                                - observation: l
+                                  outcome: passed
+                                  reviewed_revision: nd9
+                              reviewed_revision: mi
+                              skeptic_view: pwf
+                              stale_target: true
+                              target_key: xq
+                              title: c
+                            - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
+                              id: uiy
+                              kept_as_designed:
+                                reason: 8dh
+                                request_revision: t
+                              kind: defect
+                              rechecks:
+                                - observation: l
+                                  outcome: passed
+                                  reviewed_revision: nd9
+                                - observation: l
+                                  outcome: passed
+                                  reviewed_revision: nd9
+                              reviewed_revision: mi
+                              skeptic_view: pwf
+                              stale_target: true
+                              target_key: xq
+                              title: c
+                        proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
+                        reported: false
+                    examples:
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                        - expected_outcome: A maiores impedit odio et nisi.
+                          id: Beatae est quisquam sed nisi quia.
+                          input_summary: Quod eum iste autem unde.
+                          scenario: Ut blanditiis tempora.
+                          verification_kind: deterministic
+                    in_force: true
+                    request_revision: Nobis suscipit.
+                    required_test_count: 8029322555726661050
+                    required_tests:
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
+                          hook: A delectus.
+                          scenario: Libero rerum ea tempora impedit repudiandae.
+                          story: Nihil distinctio nesciunt et vel qui odit.
+                          touching_agreements:
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
+                          hook: A delectus.
+                          scenario: Libero rerum ea tempora impedit repudiandae.
+                          story: Nihil distinctio nesciunt et vel qui odit.
+                          touching_agreements:
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - example_ids:
+                            - k8o
+                            - up
+                            - c3g
+                          flow_key: Nisi ea placeat sit sunt alias.
+                          hook: A delectus.
+                          scenario: Libero rerum ea tempora impedit repudiandae.
+                          story: Nihil distinctio nesciunt et vel qui odit.
+                          touching_agreements:
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    slices:
+                        - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                          base_generation: 5149131200877038371
+                          branch: Harum ut possimus minus qui.
+                          conflict_paths:
+                            - Fuga ut labore earum nisi omnis.
+                            - Et earum beatae nulla.
+                            - Soluta rerum consequatur debitis.
+                            - Asperiores hic quis modi atque facere.
+                          finding_count: 6304708222521336089
+                          last_check_at: "1996-10-30T11:53:16Z"
+                          last_check_passed: false
+                          service_key: 4p
+                          slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                          state: checked
+                          update_state: notified
+                          worker_handle: Consequatur similique.
+                        - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                          base_generation: 5149131200877038371
+                          branch: Harum ut possimus minus qui.
+                          conflict_paths:
+                            - Fuga ut labore earum nisi omnis.
+                            - Et earum beatae nulla.
+                            - Soluta rerum consequatur debitis.
+                            - Asperiores hic quis modi atque facere.
+                          finding_count: 6304708222521336089
+                          last_check_at: "1996-10-30T11:53:16Z"
+                          last_check_passed: false
+                          service_key: 4p
+                          slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                          state: checked
+                          update_state: notified
+                          worker_handle: Consequatur similique.
+                        - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                          base_generation: 5149131200877038371
+                          branch: Harum ut possimus minus qui.
+                          conflict_paths:
+                            - Fuga ut labore earum nisi omnis.
+                            - Et earum beatae nulla.
+                            - Soluta rerum consequatur debitis.
+                            - Asperiores hic quis modi atque facere.
+                          finding_count: 6304708222521336089
+                          last_check_at: "1996-10-30T11:53:16Z"
+                          last_check_passed: false
+                          service_key: 4p
+                          slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                          state: checked
+                          update_state: notified
+                          worker_handle: Consequatur similique.
+                        - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                          base_generation: 5149131200877038371
+                          branch: Harum ut possimus minus qui.
+                          conflict_paths:
+                            - Fuga ut labore earum nisi omnis.
+                            - Et earum beatae nulla.
+                            - Soluta rerum consequatur debitis.
+                            - Asperiores hic quis modi atque facere.
+                          finding_count: 6304708222521336089
+                          last_check_at: "1996-10-30T11:53:16Z"
+                          last_check_passed: false
+                          service_key: 4p
+                          slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                          state: checked
+                          update_state: notified
+                          worker_handle: Consequatur similique.
+                    started_at: "2013-09-21T00:38:21Z"
+                    state: started
+                    taking:
+                        kept_branches:
+                            - Aperiam deleniti dolorem.
+                            - Nesciunt rerum dolores quia.
+                        state: dropped
+                    target_progress:
+                        assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                        auto_verify_failure:
+                            failed_at: "1991-02-13T07:56:09Z"
+                            reason: f
+                        paused: false
+                        phase: verification_blocked
+                        previous_target:
+                            agreements:
+                                - change_id: "0"
+                                  request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                - change_id: "0"
+                                  request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                - change_id: "0"
+                                  request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                            id: 592dfbd056af2253afdd30b581624d0a
+                            project_branch: o
+                            project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        running_attached_workers:
+                            - handle: z
+                              role: test_writer
+                              service_key: p
+                            - handle: z
+                              role: test_writer
+                              service_key: p
+                            - handle: z
+                              role: test_writer
+                              service_key: p
+                            - handle: z
+                              role: test_writer
+                              service_key: p
+                        setup:
+                            progress:
+                                state: preparing
+                                step: carry_work
+                        target:
+                            agreements:
+                                - change_id: "0"
+                                  request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                - change_id: "0"
+                                  request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                                - change_id: "0"
+                                  request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                            id: 592dfbd056af2253afdd30b581624d0a
+                            project_branch: o
+                            project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                        verification:
+                            latest_attempt:
+                                accepted_at: "1999-02-10T21:46:09Z"
+                                failure_reasons:
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                inputs_current: false
+                                number: 2546302960570297433
+                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                state: passed
+                                target_id: 592dfbd056af2253afdd30b581624d0a
+                            repair_attempt:
+                                accepted_at: "1999-02-10T21:46:09Z"
+                                failure_reasons:
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                    - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                      reason: "7"
+                                      service_key: Delectus quod sint unde.
+                                inputs_current: false
+                                number: 2546302960570297433
+                                run_id: Accusamus labore nesciunt placeat vero ut iure.
+                                state: passed
+                                target_id: 592dfbd056af2253afdd30b581624d0a
+                        worker_blockers:
+                            - blocker:
+                                kind: unavailable
+                              worker:
+                                handle: z
+                                role: test_writer
+                                service_key: p
+                            - blocker:
+                                kind: unavailable
+                              worker:
+                                handle: z
+                                role: test_writer
+                                service_key: p
+                            - blocker:
+                                kind: unavailable
+                              worker:
+                                handle: z
+                                role: test_writer
+                                service_key: p
+                    test_writer:
+                        read: true
+                        report: 7498361613065533755
+                        tests:
+                            checked_at: "1975-03-03T12:52:35Z"
+                            commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
+                            not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
+                            state: accepted
                 anyOf:
                     - type: object
                       properties:
@@ -11458,6 +11811,46 @@ definitions:
                         - coverage_statements
                         - taking
                         - state
+                    - type: object
+                      properties:
+                        change_id:
+                            type: string
+                            description: Change Card identifier.
+                            example: g1
+                            minLength: 1
+                        landing:
+                            $ref: '#/definitions/BranchCommit'
+                        request_revision:
+                            type: string
+                            description: Exact agreed revision included in the landed target.
+                            example: "8"
+                            minLength: 1
+                        run_id:
+                            type: string
+                            description: Passed verification run of the landed result.
+                            example: "y"
+                            minLength: 1
+                        state:
+                            type: string
+                            enum:
+                                - merged
+                        summary:
+                            type: string
+                            description: Summary of the agreed change that landed.
+                            example: 2c2
+                            minLength: 1
+                        target_id:
+                            type: string
+                            description: The target that landed.
+                            example: 592dfbd056af2253afdd30b581624d0a
+                            pattern: ^[0-9a-f]{32}$
+                      required:
+                        - change_id
+                        - request_revision
+                        - summary
+                        - target_id
+                        - run_id
+                        - state
             change_id:
                 type: string
                 description: Change Card identifier.
@@ -11469,7 +11862,348 @@ definitions:
         description: A change's build as get_build reports it.
         example:
             build:
-                state: not_started
+                answers:
+                    - answer: Architecto suscipit et vero.
+                      id: Laborum velit amet repellendus doloremque aliquid facilis.
+                      question: Suscipit est et.
+                    - answer: Architecto suscipit et vero.
+                      id: Laborum velit amet repellendus doloremque aliquid facilis.
+                      question: Suscipit est et.
+                    - answer: Architecto suscipit et vero.
+                      id: Laborum velit amet repellendus doloremque aliquid facilis.
+                      question: Suscipit est et.
+                base_generation: 4566220966403765528
+                builder:
+                    branch: Voluptate voluptas.
+                    head_commit: b73620d66af425078ba4f162cf0df9b70879ccad9d7893058e06991a1a519433
+                    last_check_at: "1994-05-19T21:51:58Z"
+                    last_check_passed: true
+                    read: true
+                coverage_statements:
+                    - example_ids:
+                        - s
+                        - s
+                        - s
+                      explanation: mn
+                      question_ids:
+                        - s
+                        - s
+                      scenario: s
+                    - example_ids:
+                        - s
+                        - s
+                        - s
+                      explanation: mn
+                      question_ids:
+                        - s
+                        - s
+                      scenario: s
+                    - example_ids:
+                        - s
+                        - s
+                        - s
+                      explanation: mn
+                      question_ids:
+                        - s
+                        - s
+                      scenario: s
+                early_agreement_review:
+                    late_findings:
+                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
+                          id: uiy
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: l
+                              outcome: passed
+                              reviewed_revision: nd9
+                            - observation: l
+                              outcome: passed
+                              reviewed_revision: nd9
+                          reviewed_revision: mi
+                          skeptic_view: pwf
+                          stale_target: true
+                          target_key: xq
+                          title: c
+                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
+                          id: uiy
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: l
+                              outcome: passed
+                              reviewed_revision: nd9
+                            - observation: l
+                              outcome: passed
+                              reviewed_revision: nd9
+                          reviewed_revision: mi
+                          skeptic_view: pwf
+                          stale_target: true
+                          target_key: xq
+                          title: c
+                        - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
+                          id: uiy
+                          kept_as_designed:
+                            reason: 8dh
+                            request_revision: t
+                          kind: defect
+                          rechecks:
+                            - observation: l
+                              outcome: passed
+                              reviewed_revision: nd9
+                            - observation: l
+                              outcome: passed
+                              reviewed_revision: nd9
+                          reviewed_revision: mi
+                          skeptic_view: pwf
+                          stale_target: true
+                          target_key: xq
+                          title: c
+                    proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
+                    reported: false
+                examples:
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                    - expected_outcome: A maiores impedit odio et nisi.
+                      id: Beatae est quisquam sed nisi quia.
+                      input_summary: Quod eum iste autem unde.
+                      scenario: Ut blanditiis tempora.
+                      verification_kind: deterministic
+                in_force: true
+                request_revision: Nobis suscipit.
+                required_test_count: 8029322555726661050
+                required_tests:
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
+                      hook: A delectus.
+                      scenario: Libero rerum ea tempora impedit repudiandae.
+                      story: Nihil distinctio nesciunt et vel qui odit.
+                      touching_agreements:
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
+                      hook: A delectus.
+                      scenario: Libero rerum ea tempora impedit repudiandae.
+                      story: Nihil distinctio nesciunt et vel qui odit.
+                      touching_agreements:
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                    - example_ids:
+                        - k8o
+                        - up
+                        - c3g
+                      flow_key: Nisi ea placeat sit sunt alias.
+                      hook: A delectus.
+                      scenario: Libero rerum ea tempora impedit repudiandae.
+                      story: Nihil distinctio nesciunt et vel qui odit.
+                      touching_agreements:
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        - change_id: "0"
+                          request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                slices:
+                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                      base_generation: 5149131200877038371
+                      branch: Harum ut possimus minus qui.
+                      conflict_paths:
+                        - Fuga ut labore earum nisi omnis.
+                        - Et earum beatae nulla.
+                        - Soluta rerum consequatur debitis.
+                        - Asperiores hic quis modi atque facere.
+                      finding_count: 6304708222521336089
+                      last_check_at: "1996-10-30T11:53:16Z"
+                      last_check_passed: false
+                      service_key: 4p
+                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                      state: checked
+                      update_state: notified
+                      worker_handle: Consequatur similique.
+                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                      base_generation: 5149131200877038371
+                      branch: Harum ut possimus minus qui.
+                      conflict_paths:
+                        - Fuga ut labore earum nisi omnis.
+                        - Et earum beatae nulla.
+                        - Soluta rerum consequatur debitis.
+                        - Asperiores hic quis modi atque facere.
+                      finding_count: 6304708222521336089
+                      last_check_at: "1996-10-30T11:53:16Z"
+                      last_check_passed: false
+                      service_key: 4p
+                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                      state: checked
+                      update_state: notified
+                      worker_handle: Consequatur similique.
+                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                      base_generation: 5149131200877038371
+                      branch: Harum ut possimus minus qui.
+                      conflict_paths:
+                        - Fuga ut labore earum nisi omnis.
+                        - Et earum beatae nulla.
+                        - Soluta rerum consequatur debitis.
+                        - Asperiores hic quis modi atque facere.
+                      finding_count: 6304708222521336089
+                      last_check_at: "1996-10-30T11:53:16Z"
+                      last_check_passed: false
+                      service_key: 4p
+                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                      state: checked
+                      update_state: notified
+                      worker_handle: Consequatur similique.
+                    - adopted_target_id: 592dfbd056af2253afdd30b581624d0a
+                      base_generation: 5149131200877038371
+                      branch: Harum ut possimus minus qui.
+                      conflict_paths:
+                        - Fuga ut labore earum nisi omnis.
+                        - Et earum beatae nulla.
+                        - Soluta rerum consequatur debitis.
+                        - Asperiores hic quis modi atque facere.
+                      finding_count: 6304708222521336089
+                      last_check_at: "1996-10-30T11:53:16Z"
+                      last_check_passed: false
+                      service_key: 4p
+                      slice_commit: 8c9d97954eb68bae006f66b04fd1abbcaad77c1b
+                      state: checked
+                      update_state: notified
+                      worker_handle: Consequatur similique.
+                started_at: "2013-09-21T00:38:21Z"
+                state: started
+                taking:
+                    kept_branches:
+                        - Aperiam deleniti dolorem.
+                        - Nesciunt rerum dolores quia.
+                    state: dropped
+                target_progress:
+                    assembled_commit: e2890dafd86647fbd61cb9aa1405a4b8a1035d9b69be6e08a57fa31aaaeecfa0
+                    auto_verify_failure:
+                        failed_at: "1991-02-13T07:56:09Z"
+                        reason: f
+                    paused: false
+                    phase: verification_blocked
+                    previous_target:
+                        agreements:
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        id: 592dfbd056af2253afdd30b581624d0a
+                        project_branch: o
+                        project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                    running_attached_workers:
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                        - handle: z
+                          role: test_writer
+                          service_key: p
+                    setup:
+                        progress:
+                            state: preparing
+                            step: carry_work
+                    target:
+                        agreements:
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                            - change_id: "0"
+                              request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
+                        id: 592dfbd056af2253afdd30b581624d0a
+                        project_branch: o
+                        project_commit: 0c6d9b38dd5e8f615d507cd27b2bd5f579214c38
+                    verification:
+                        latest_attempt:
+                            accepted_at: "1999-02-10T21:46:09Z"
+                            failure_reasons:
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                            inputs_current: false
+                            number: 2546302960570297433
+                            run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            state: passed
+                            target_id: 592dfbd056af2253afdd30b581624d0a
+                        repair_attempt:
+                            accepted_at: "1999-02-10T21:46:09Z"
+                            failure_reasons:
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                                - flow_key: Qui sit molestiae est eaque cupiditate labore.
+                                  reason: "7"
+                                  service_key: Delectus quod sint unde.
+                            inputs_current: false
+                            number: 2546302960570297433
+                            run_id: Accusamus labore nesciunt placeat vero ut iure.
+                            state: passed
+                            target_id: 592dfbd056af2253afdd30b581624d0a
+                    worker_blockers:
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
+                        - blocker:
+                            kind: unavailable
+                          worker:
+                            handle: z
+                            role: test_writer
+                            service_key: p
+                test_writer:
+                    read: true
+                    report: 7498361613065533755
+                    tests:
+                        checked_at: "1975-03-03T12:52:35Z"
+                        commit: 66fab1db3b27d279d3fa7d86f916b561705719db3e3461df06cb2fe43e357d5a
+                        not_judged: Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.
+                        state: accepted
             change_id: Ullam earum repellat sapiente velit.
             drafted_before_drop: true
         required:
@@ -11574,6 +12308,10 @@ definitions:
                       input_summary: Quod eum iste autem unde.
                       scenario: Ut blanditiis tempora.
                       verification_kind: deterministic
+            landed_approval:
+                $ref: '#/definitions/PromotionApproval'
+            last_merge:
+                $ref: '#/definitions/MergedChange'
             pending_answers:
                 type: object
                 description: 'Answers the user asked the guide to implement on this revision, keyed by ambiguity question ID, that the revision does not implement yet: the user''s own text, or an option other than the question''s draft_option. Reported on the change''s latest revision: here while no proposal waits, otherwise on proposed_revision. revise_change accepts a new revision only when it keeps each of these questions with the answer as its draft_option; they then appear in that revision''s draft_answers. Never part of request_revision.'
@@ -13306,6 +14044,40 @@ definitions:
                   input_summary: Quod eum iste autem unde.
                   scenario: Ut blanditiis tempora.
                   verification_kind: deterministic
+            landed_approval:
+                agreements:
+                    - change_id: d
+                      request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
+                      summary: sgu
+                    - change_id: d
+                      request_revision: 00be024676b0d56da96f2389f99c4f80b02891a577a3220121610b5f2b2a66cd
+                      summary: sgu
+                approved_by: Impedit illum sed unde vitae dolorem debitis.
+                artifacts:
+                    Molestiae corrupti ipsum.: Reiciendis quaerat.
+                    Sit veritatis in deserunt.: Quae suscipit placeat voluptate.
+                    Ut mollitia.: Enim ab assumenda sit eum.
+                candidate_commit: Iusto provident velit qui.
+                environment: Occaecati dolorum suscipit.
+                report_digest: Corporis numquam et impedit totam qui.
+                run_id: i
+                scenario_count: 3871930488446519287
+                suite_commit: Tenetur optio voluptas tenetur perspiciatis qui nam.
+                suite_id: Reprehenderit libero.
+                target_id: 592dfbd056af2253afdd30b581624d0a
+                test_source:
+                    commit: Quidem eveniet doloremque numquam labore autem.
+                    notice: Provident eum omnis.
+                    source: written_tests
+            last_merge:
+                change_id: "71"
+                landing:
+                    branch: 9n
+                    head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                request_revision: mzg
+                run_id: a
+                summary: z1
+                target_id: 592dfbd056af2253afdd30b581624d0a
             pending_answers:
                 Aperiam enim recusandae ea quas ipsa nesciunt.: Sint vitae.
                 Nesciunt cumque voluptatem in nisi architecto minima.: Dolorum voluptate inventore mollitia.
@@ -16417,6 +17189,15 @@ definitions:
                 description: Saved Change Cards, most recently saved first.
                 example:
                     - change_id: Molestiae quam repudiandae error rerum.
+                      last_merge:
+                        change_id: "71"
+                        landing:
+                            branch: 9n
+                            head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                        request_revision: mzg
+                        run_id: a
+                        summary: z1
+                        target_id: 592dfbd056af2253afdd30b581624d0a
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
@@ -16428,6 +17209,15 @@ definitions:
                       status: needs_confirmation
                       summary: Nemo esse exercitationem non.
                     - change_id: Molestiae quam repudiandae error rerum.
+                      last_merge:
+                        change_id: "71"
+                        landing:
+                            branch: 9n
+                            head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                        request_revision: mzg
+                        run_id: a
+                        summary: z1
+                        target_id: 592dfbd056af2253afdd30b581624d0a
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
@@ -16439,6 +17229,15 @@ definitions:
                       status: needs_confirmation
                       summary: Nemo esse exercitationem non.
                     - change_id: Molestiae quam repudiandae error rerum.
+                      last_merge:
+                        change_id: "71"
+                        landing:
+                            branch: 9n
+                            head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                        request_revision: mzg
+                        run_id: a
+                        summary: z1
+                        target_id: 592dfbd056af2253afdd30b581624d0a
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
@@ -16450,6 +17249,15 @@ definitions:
                       status: needs_confirmation
                       summary: Nemo esse exercitationem non.
                     - change_id: Molestiae quam repudiandae error rerum.
+                      last_merge:
+                        change_id: "71"
+                        landing:
+                            branch: 9n
+                            head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                        request_revision: mzg
+                        run_id: a
+                        summary: z1
+                        target_id: 592dfbd056af2253afdd30b581624d0a
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
@@ -16519,6 +17327,15 @@ definitions:
             approval_available: false
             changes:
                 - change_id: Molestiae quam repudiandae error rerum.
+                  last_merge:
+                    change_id: "71"
+                    landing:
+                        branch: 9n
+                        head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                    request_revision: mzg
+                    run_id: a
+                    summary: z1
+                    target_id: 592dfbd056af2253afdd30b581624d0a
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
@@ -16530,6 +17347,15 @@ definitions:
                   status: needs_confirmation
                   summary: Nemo esse exercitationem non.
                 - change_id: Molestiae quam repudiandae error rerum.
+                  last_merge:
+                    change_id: "71"
+                    landing:
+                        branch: 9n
+                        head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                    request_revision: mzg
+                    run_id: a
+                    summary: z1
+                    target_id: 592dfbd056af2253afdd30b581624d0a
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
@@ -16541,6 +17367,15 @@ definitions:
                   status: needs_confirmation
                   summary: Nemo esse exercitationem non.
                 - change_id: Molestiae quam repudiandae error rerum.
+                  last_merge:
+                    change_id: "71"
+                    landing:
+                        branch: 9n
+                        head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                    request_revision: mzg
+                    run_id: a
+                    summary: z1
+                    target_id: 592dfbd056af2253afdd30b581624d0a
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
@@ -16552,6 +17387,15 @@ definitions:
                   status: needs_confirmation
                   summary: Nemo esse exercitationem non.
                 - change_id: Molestiae quam repudiandae error rerum.
+                  last_merge:
+                    change_id: "71"
+                    landing:
+                        branch: 9n
+                        head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                    request_revision: mzg
+                    run_id: a
+                    summary: z1
+                    target_id: 592dfbd056af2253afdd30b581624d0a
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
@@ -16677,6 +17521,8 @@ definitions:
                 type: string
                 description: Change Card identifier; get_change takes it.
                 example: Molestiae quam repudiandae error rerum.
+            last_merge:
+                $ref: '#/definitions/MergedChange'
             latest_verification:
                 $ref: '#/definitions/VerificationRunSummary'
             proposed_revision:
@@ -16706,6 +17552,15 @@ definitions:
         description: One saved Change Card of the project as list_changes reports it.
         example:
             change_id: Molestiae quam repudiandae error rerum.
+            last_merge:
+                change_id: "71"
+                landing:
+                    branch: 9n
+                    head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                request_revision: mzg
+                run_id: a
+                summary: z1
+                target_id: 592dfbd056af2253afdd30b581624d0a
             latest_verification:
                 accepted_at: "1988-10-07T19:35:02Z"
                 inputs_current: true
@@ -38362,6 +39217,11 @@ definitions:
                 minLength: 1
             landing:
                 $ref: '#/definitions/BranchCommit'
+            request_revision:
+                type: string
+                description: Exact agreed revision included in the landed target.
+                example: mzg
+                minLength: 1
             run_id:
                 type: string
                 description: Passed verification run of the landed result.
@@ -38383,11 +39243,13 @@ definitions:
             landing:
                 branch: 9n
                 head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+            request_revision: mzg
             run_id: a
             summary: z1
             target_id: 592dfbd056af2253afdd30b581624d0a
         required:
             - change_id
+            - request_revision
             - summary
             - target_id
             - run_id
@@ -39207,6 +40069,49 @@ definitions:
         required:
             - version
     ProjectApplyUpdateUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    ProjectAttachGuideArchitectActiveResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
         properties:
@@ -74003,6 +74908,7 @@ definitions:
                       landing:
                         branch: 9n
                         head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                      request_revision: mzg
                       run_id: a
                       summary: z1
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -74010,6 +74916,7 @@ definitions:
                       landing:
                         branch: 9n
                         head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                      request_revision: mzg
                       run_id: a
                       summary: z1
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -74017,6 +74924,7 @@ definitions:
                       landing:
                         branch: 9n
                         head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                      request_revision: mzg
                       run_id: a
                       summary: z1
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -74444,6 +75352,7 @@ definitions:
                   landing:
                     branch: 9n
                     head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                  request_revision: mzg
                   run_id: a
                   summary: z1
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -74451,6 +75360,7 @@ definitions:
                   landing:
                     branch: 9n
                     head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                  request_revision: mzg
                   run_id: a
                   summary: z1
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -74458,6 +75368,7 @@ definitions:
                   landing:
                     branch: 9n
                     head_commit: e36ae677308a29f8db09161555a54c23158bc5ee3906149802bbb14ed9468057
+                  request_revision: mzg
                   run_id: a
                   summary: z1
                   target_id: 592dfbd056af2253afdd30b581624d0a

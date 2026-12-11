@@ -179,50 +179,6 @@ func (c *ControlPlane) workspaceHasCurrentDesign(
 		insp.Source == repoclass.SourceCommittedTree, nil
 }
 
-// projectMergedChanges projects exact landed agreements in change-list order.
-func projectMergedChanges(
-	records []storedChangeCard, state projectBuilds, held *genhighbay.StartedBuild,
-) []*genhighbay.MergedChange {
-	type integrated struct {
-		revision string
-		merge    *buildMerge
-	}
-	merged := make(map[string]integrated)
-	for _, build := range state.Finished {
-		if target := build.mergedTarget(); target != nil {
-			for _, agreement := range target.Agreements {
-				merged[agreement.ChangeID] = integrated{agreement.RequestRevision, build.Merge}
-			}
-		}
-	}
-	if held != nil && state.Current != nil {
-		if observed := observedBuildMerge(held.Taking); observed != nil {
-			for _, target := range state.Current.Targets {
-				if target.ID != observed.TargetID {
-					continue
-				}
-				for _, agreement := range target.Agreements {
-					merged[agreement.ChangeID] = integrated{agreement.RequestRevision, observed}
-				}
-				break
-			}
-		}
-	}
-	result := make([]*genhighbay.MergedChange, 0, len(merged))
-	for _, record := range records {
-		if landing, ok := merged[record.card.ChangeID]; ok {
-			if title, agreed := record.agreementSummary(landing.revision); agreed {
-				result = append(result, &genhighbay.MergedChange{
-					ChangeID: record.card.ChangeID, Summary: title,
-					TargetID: genhighbay.BuildTargetID(landing.merge.TargetID),
-					RunID:    landing.merge.RunID, Landing: landing.merge.Landing,
-				})
-			}
-		}
-	}
-	return result
-}
-
 // addWorkspaceBuild puts the open build and its current passing result on the workspace.
 func addWorkspaceBuild(
 	overview *genhighbay.WorkspaceOverview, summary string,

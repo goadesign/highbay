@@ -416,13 +416,28 @@ func (c *ControlPlane) readProjectChanges(
 	var merged []*genhighbay.MergedChange
 	var migration *genhighbay.RepositoryMigration
 	var waitingEnhancement, blockingDefect *genhighbay.WorkspaceProposal
+	var observed map[string]mergedAgreement
+	if held != nil {
+		observed = projectBuild.observedAgreements(observedBuildMerge(held.Taking))
+	}
+	recorded := projectBuild.mergedAgreements()
+	for i, record := range records {
+		id := record.card.ChangeID
+		items[i].LastMerge = recorded[id].change(record)
+		landing := items[i].LastMerge
+		if agreement, found := observed[id]; found {
+			landing = agreement.change(record)
+		}
+		if landing != nil {
+			merged = append(merged, landing)
+		}
+	}
 	if c.team.Owner == owner {
 		agreements, err = c.projectAgreements(ctx, records, projectBuild, held, provenance)
 		if err != nil {
 			return nil, err
 		}
 		checkable = checkableMerges(projectBuild, held)
-		merged = projectMergedChanges(records, projectBuild, held)
 		migration, err = c.repositoryMigrationProgress(ctx, briefs.pending)
 		if err != nil {
 			return nil, err
@@ -459,11 +474,10 @@ func (c *ControlPlane) readProjectChanges(
 		BuildTarget        *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
 		Agreements         agreementPlacements                     `json:"agreements"`
 		CheckableMerges    []*genhighbay.BuildTarget               `json:"checkable_merges"`
-		MergedChanges      []*genhighbay.MergedChange              `json:"merged_changes"`
 		UnreadableFiles    []string                                `json:"unreadable_files,omitempty"`
 		Unreadable         []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
-		openBuild, target, agreements, checkable, merged, unreadableNames, unknown})
+		openBuild, target, agreements, checkable, unreadableNames, unknown})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)

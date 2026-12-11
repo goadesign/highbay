@@ -30,6 +30,7 @@ var scenarios = map[string][]step{
 		{name: "repair-workers-idle", run: pauseRepairProgress},
 		{name: "verification-passed", run: checkRepairedServices},
 		{name: "merged", run: observeMergedBuild},
+		{name: "merged-new-brief", run: submitBriefAfterMerge},
 	},
 
 	"identity-wake-spoof": {

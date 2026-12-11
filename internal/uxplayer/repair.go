@@ -289,7 +289,8 @@ func checkRepairedServices(ctx context.Context, ws *workspace) error {
 	return ws.awaitWorkspace(ctx, workersBetweenTurns)
 }
 
-// observeMergedBuild confirms that the person's actual approval landed in Git.
+// observeMergedBuild confirms that the person's approval landed in Git, then
+// leaves an Architect error report for a completed project to reopen.
 func observeMergedBuild(ctx context.Context, ws *workspace) error {
 	view, err := invoke[genhighbay.WorkspaceOverview](ctx, ws.user.GetWorkspace(), nil)
 	if err != nil {
@@ -300,8 +301,42 @@ func observeMergedBuild(ctx context.Context, ws *workspace) error {
 	}) {
 		return errAwaitInput
 	}
+	if _, err := ws.user.StartTeamRole()(ctx, &genhighbay.StartTeamRolePayload{Role: "guide"}); err != nil {
+		return err
+	}
+	if err := ws.setTerminalStatus(ws.guideHandle, "error"); err != nil {
+		return err
+	}
+	if err := ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
+			return role.Handle == ws.guideHandle && role.State == "error"
+		})
+	}); err != nil {
+		return err
+	}
 	ws.run.summary = "The verified library change is merged into the project."
 	return nil
+}
+
+// submitBriefAfterMerge gives the same Architect work after the browser has
+// reopened the completed project. Its current error now requires recovery.
+func submitBriefAfterMerge(ctx context.Context, ws *workspace) error {
+	const brief = "Let members receive a reminder before their reservation expires."
+	_, err := invoke[genhighbay.SubmittedBrief](ctx, ws.user.SubmitBrief(), &genhighbay.SubmitBriefPayload{
+		SubmissionKey: "2e6656e3-4d02-4f42-8360-110fd975e186",
+		Brief:         brief,
+		Attachments:   []*genhighbay.TeamMessageAttachment{},
+	})
+	if err != nil {
+		return err
+	}
+	ws.run.summary = "The Architect has a new request and needs recovery."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Waiting, func(attention *genhighbay.WorkspaceAttention) bool {
+			request, ok := attention.Request.AsAgent()
+			return ok && request.Handle == ws.guideHandle && request.Kind == "error"
+		})
+	})
 }
 
 // checkService commits a worker's implementation and awaits the server-owned

@@ -21,8 +21,9 @@ import (
 // named by its terminal ID or found by the session's process IDs, Highbay
 // labels that terminal as the guide: the page can then open it, and Chorus
 // can wake it. Such a terminal is the user's own; Highbay never ends it. A
-// session anywhere else, such as an editor, is registered without a
-// terminal, and the page learns that it is present from Chorus alone.
+// session anywhere else, such as an editor, can attach only when no project
+// terminal runs the Architect. A conflict preserves the live Architect's
+// terminal and credential.
 func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePayload) (*genproject.AttachGuideResult, error) {
 	if err := managementOnly(ctx, "attach_guide"); err != nil {
 		return nil, err
@@ -38,13 +39,6 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	}
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
-	initialTerminal := record.Agents[guide.Handle].Terminal
-	if _, err := s.registerAgent(guide.Handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: initialTerminal}); err != nil {
-		return nil, stateUnavailable(ctx, "register_guide", err)
-	}
-	if err := s.saveTeamName(ctx, record.Team); err != nil {
-		return nil, err
-	}
 	attached := false
 	managedTerminal := ""
 	if p.HcTerminalID != nil || len(p.AncestorPids) > 0 {
@@ -53,10 +47,18 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 			return nil, teamUnavailable(ctx, "label_guide", "hc")
 		}
 	}
-	if managedTerminal != initialTerminal {
-		if _, err := s.registerAgent(guide.Handle, agentRecord{Role: "guide", Folder: record.Directory, Terminal: managedTerminal}); err != nil {
-			return nil, stateUnavailable(ctx, "register_guide", err)
+	if !attached {
+		if err := s.admitGuideWithoutTerminal(ctx, record, guide.Handle); err != nil {
+			return nil, err
 		}
+	}
+	if _, err := s.registerAgent(guide.Handle, agentRecord{
+		Role: "guide", Folder: record.Directory, Terminal: managedTerminal,
+	}); err != nil {
+		return nil, stateUnavailable(ctx, "register_guide", err)
+	}
+	if err := s.saveTeamName(ctx, record.Team); err != nil {
+		return nil, err
 	}
 	if !attached {
 		s.forgetEndedGuideTerminals(ctx)
@@ -69,6 +71,31 @@ func (s *Server) AttachGuide(ctx context.Context, p *genproject.AttachGuidePaylo
 	s.team.observed.guideBegan(clientFamily)
 	span.SetAttributes(attribute.Bool("team.guide_terminal", attached))
 	return &genproject.AttachGuideResult{Team: record.Team, Handle: guide.Handle, HasTerminal: attached}, nil
+}
+
+// admitGuideWithoutTerminal checks live project terminals before letting a
+// terminal-less session claim it. The team lock keeps launches serialized
+// with this decision. A saved terminal survives a failed Core inspection.
+func (s *Server) admitGuideWithoutTerminal(ctx context.Context, record Record, handle string) error {
+	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
+	if err != nil {
+		if record.Agents[handle].Terminal != "" {
+			return teamUnavailable(ctx, "check_guide_terminal", "hc")
+		}
+		return nil
+	}
+	terminals, err := s.listRoleTerminals(ctx, client, "guide")
+	if err != nil {
+		return teamUnavailable(ctx, "check_guide_terminal", "hc")
+	}
+	for _, terminal := range terminals {
+		if hc.RoleRunning(terminal, s.team.dependencies.Shell) {
+			return genproject.MakeArchitectActive(errors.New(
+				"The Architect is already running in Highbay. Continue with it in Project channel.",
+			))
+		}
+	}
+	return nil
 }
 
 // guideSessionTerminal reports whether terminal is the one the calling

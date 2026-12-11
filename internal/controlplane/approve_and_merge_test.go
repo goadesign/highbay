@@ -244,6 +244,9 @@ func TestApproveAndMerge(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, enhancement.RequestRevision, current.RequestRevision)
 		assert.Nil(t, current.Approval)
+		require.NotNil(t, current.LastMerge)
+		assert.Equal(t, f.payload.RequestRevision, current.LastMerge.RequestRevision)
+		assert.Equal(t, approved.Approval, current.LandedApproval)
 	})
 
 	t.Run("confirming a fix outside the build keeps the earlier result blocked", func(t *testing.T) {
@@ -316,8 +319,35 @@ func TestApproveAndMerge(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, project.Merged, 1)
 		assert.Equal(t, f.payload.RunID, project.Merged[0].RunID)
+		assert.Equal(t, f.payload.RequestRevision, project.Merged[0].RequestRevision)
 		require.NotNil(t, project.Merged[0].Landing)
 		assert.Equal(t, result.HeadCommit, project.Merged[0].Landing.HeadCommit)
+		build, err := f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
+		require.NoError(t, err)
+		landed, ok := build.Build.AsMerged()
+		require.True(t, ok, "a completed build remains readable after its workers and open record retire")
+		assert.Equal(t, project.Merged[0], landed)
+		changes, err := f.cp.ListChanges(f.ctx)
+		require.NoError(t, err)
+		require.Len(t, changes.Changes, 1)
+		assert.Equal(t, landed, changes.Changes[0].LastMerge)
+		card, err := f.cp.GetChange(f.ctx, &genhighbay.GetChangePayload{ChangeID: f.payload.ChangeID})
+		require.NoError(t, err)
+		assert.Equal(t, landed, card.LastMerge)
+		require.NotNil(t, card.LandedApproval)
+		assert.Equal(t, report.Digest, card.LandedApproval.ReportDigest)
+		status, err := f.cp.ProjectStatus(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, "merged", status.Stage)
+
+		_, err = f.cp.ApproveMerge(f.ctx, approvalFromMerge(&f.payload))
+		requireMergeRefusal(t, err, "conflict", "build is closed")
+		productionBuildGit(t, f.repo, "switch", "--quiet", "-c", "another-branch", moved)
+		anotherBranch := f.payload
+		anotherBranch.TargetBranch, anotherBranch.ExpectedHeadCommit = "another-branch", moved
+		_, err = f.cp.MergeChange(f.ctx, &anotherBranch)
+		requireMergeRefusal(t, err, "not_approved", "no current approval for the open build")
+		assert.Equal(t, moved, productionBuildGit(t, f.repo, "rev-parse", "HEAD"))
 	})
 }
 
@@ -341,6 +371,40 @@ func TestMergeEvidencePaths(t *testing.T) {
 			assert.Equal(t, tc.want, paths.ReplaceAllString(tc.sentence, "${1}[local path omitted]"))
 		})
 	}
+}
+
+// TestOpenBuildMergedInGit checks that an observed merge appears in the live
+// build and workspace before a recorded landing exists for the card.
+func TestOpenBuildMergedInGit(t *testing.T) {
+	t.Parallel()
+	f := newUnapprovedMergeFixture(t)
+	f.writeReport(t, passingReport)
+	productionBuildGit(t, f.repo, "merge", "--ff-only", f.payload.CandidateCommit)
+
+	build, err := f.cp.GetBuild(f.ctx, &genhighbay.GetBuildPayload{ChangeID: f.payload.ChangeID})
+	require.NoError(t, err)
+	open, ok := build.Build.AsStarted()
+	require.True(t, ok)
+	observed, ok := open.Taking.AsMerged()
+	require.True(t, ok)
+	assert.Equal(t, f.payload.RunID, observed.RunID)
+	assert.Equal(t, f.payload.TargetID, observed.TargetID)
+
+	project, err := f.cp.GetWorkspace(f.ctx)
+	require.NoError(t, err)
+	require.Len(t, project.Merged, 1)
+	assert.Equal(t, f.payload.RequestRevision, project.Merged[0].RequestRevision)
+	assert.Equal(t, observed.RunID, project.Merged[0].RunID)
+	assert.Nil(t, project.Merged[0].Landing)
+
+	change, err := f.cp.GetChange(f.ctx, &genhighbay.GetChangePayload{ChangeID: f.payload.ChangeID})
+	require.NoError(t, err)
+	assert.Nil(t, change.LastMerge)
+	assert.Nil(t, change.LandedApproval)
+	list, err := f.cp.ListChanges(f.ctx)
+	require.NoError(t, err)
+	require.Len(t, list.Changes, 1)
+	assert.Nil(t, list.Changes[0].LastMerge)
 }
 
 // TestChangeListNamesTheMergeTarget checks that the list shows the branch an

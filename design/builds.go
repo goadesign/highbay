@@ -216,9 +216,9 @@ var StartedBuild = Type("StartedBuild", func() {
 	Required("request_revision", "started_at", "in_force", "builder", "test_writer", "required_test_count", "required_tests", "answers", "examples", "coverage_statements", "taking")
 })
 
-// BuildNotStarted says the change has no usable build for its current test source.
+// BuildNotStarted says the current agreement has neither an open nor a landed build.
 var BuildNotStarted = Type("BuildNotStarted", func() {
-	Description("This change has no usable build: the project's open build is another change's or there is none, or its builder-only build lost the stored verification settings that supplied its tests. Start a new build on the views page.")
+	Description("No usable open build serves this change and no landed build contains its current agreed revision. An earlier revision may already have landed. The owner can start a build for the current agreement on the views page.")
 })
 
 // ChangeBuild is a change's build, or the fact that it has none.
@@ -226,12 +226,13 @@ var ChangeBuild = Type("ChangeBuild", func() {
 	Description("A change's build as get_build reports it.")
 	Attribute("change_id", String, "Change Card identifier.")
 	Attribute("drafted_before_drop", Boolean, "True only when the current agreed revision’s saved record of how its design was drafted predates the current actual drop: add_to_build would refuse it with drafted_before_drop. It becomes true after that drop and false once the user adopts a revision drafted after the drop, even if its request_revision is unchanged. A waiting proposal does not change this fact; ask the guide to refresh_story and revise_change from that refresh, then adopt the revision before building. False says only that this refusal does not apply, not that every other build check will pass; it is also false without an agreed revision or saved record of its draft. add_to_build rechecks concurrent changes.")
-	OneOf("build", "not_started when the change has no usable build for the current test source; start a new build on the views page. Otherwise started with the usable build.", func() {
+	OneOf("build", "started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.", func() {
 		TypeName("ChangeBuildState")
 		Meta("oneof:json:flatten")
 		Meta("oneof:type:field", "state")
 		Attribute("not_started", BuildNotStarted)
 		Attribute("started", StartedBuild)
+		Attribute("merged", MergedChange)
 	})
 	Required("change_id", "drafted_before_drop", "build")
 })
@@ -400,14 +401,14 @@ func buildMethods() {
 	})
 
 	Method("get_build", func() {
-		Description("Return a change's build when it is the project's open build, with whether the user has taken it: building, passed with the commits to merge, merged, or dropped. not_started when it is not, including a builder-only build whose stored verification settings were removed; start a new build on the views page. Otherwise return the revision built, when, whether each role read its assignment, the builder's branch, while the build is still building its head_commit once the branch advances past the build's base, and its latest completed check_project verdict, the test writer's state with the number of Highbay's findings (never their text), and whether the build is for the change's revision in force. Reading changes nothing; reading the branch tip and deciding merged read the project's repository.")
+		Description("Return the usable open build of the owner's change, with its exact revision, assignments and whether its result is building, passed, merged or dropped. This can report a merge observed in Git before Highbay records it. When no usable open build serves the change, return merged if Highbay recorded a landing for the current agreed revision, with its revision, target, passed run, and branch and commit when available. Otherwise return not_started. Reading changes nothing. Live build status may read the project repository.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
 			Required("change_id")
 		})
 		Result(ChangeBuild)
 		Error("not_found", ErrorResult, "No Change Card exists with this change_id.")
-		Tool("get_build", "Read a change's usable build for its current test source: the revision built, whether each role read its assignment, the builder's branch, its head_commit while the build is still building, its latest check_project verdict, the test writer's state with the number of Highbay's findings, and whether the build is for the change's revision in force. not_started means there is no usable build; the user starts a new build on the views page.")
+		Tool("get_build", "Read a change's build. started reports the open build, its revision, worker assignments, and result, including a merge observed in Git. merged identifies a recorded landing for the current agreed revision and its passed run. not_started means neither applies.")
 		HTTP(func() {
 			GET("/changes/{change_id}/build")
 			Response(StatusOK)

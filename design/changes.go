@@ -29,6 +29,7 @@ var ChangeSummary = Type("ChangeSummary", func() {
 	})
 	Attribute("request_revision", String, "Current request_revision of the Change Card.")
 	Attribute("latest_verification", VerificationRunSummary, "The Change Card's most recently accepted verification run; absent when none was started.")
+	Attribute("last_merge", MergedChange, "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.")
 	Attribute("proposed_revision", String, "request_revision of the revision the guide proposed beside this confirmed change, while it waits for the user to adopt or decline it; absent otherwise. status and request_revision describe the revision in force.")
 	Attribute("saved_at", String, "When the Change Card was last saved. It is not part of request_revision.", func() {
 		Format(FormatDateTime)
@@ -75,9 +76,9 @@ func changeListMethods() {
 	})
 
 	Method("list_changes", func() {
-		Description("List the owner's saved Change Cards for this project, most recently saved first, with each card's summary, status, the request_revision in force, the request_revision of a revision the guide proposed beside a confirmed card while it waits for the user, the state of its most recently accepted verification run and whether its revision and selected tests are current, and when it was last saved, and say whether this server can record approvals. The list also includes submitted briefs without a first proposal and whether the Architect has opened them. An unreadable card fails the list. Agents use it to find a change_id.")
+		Description("List the owner's saved Change Cards for this project, most recently saved first. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card fails the list. Agents use it to find a change_id.")
 		Result(ChangeList)
-		Tool("list_changes", "List this project's Change Cards, most recently saved first, with each card's summary, status and request_revision in force, its proposed_revision (the request_revision of a revision proposed beside a confirmed card, while it waits for the user to adopt or decline it), latest verification run state and whether its revision and selected tests are current, and last save time. Briefs awaiting a first proposal are listed in designing; use get_brief(change_id) to open one. Read an evaluated card and its proposed revision with get_change(change_id).")
+		Tool("list_changes", "List this project's Change Cards, most recently saved first, with their summary, request_revision in force, proposed_revision (the request_revision of a revision proposed beside a confirmed card while it waits for the user to adopt or decline it), latest verification, last_merge, and save time. last_merge gives the latest landing Highbay recorded and may name an earlier revision. Use get_build for an open build's result. Briefs awaiting a first proposal are listed in designing. Open one with get_brief(change_id). Read an evaluated card and its proposed revision with get_change(change_id).")
 		HTTP(func() {
 			GET("/changes")
 			Response(StatusOK)

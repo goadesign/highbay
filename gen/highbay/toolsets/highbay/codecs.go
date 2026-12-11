@@ -2885,6 +2885,193 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
+		JSONType:    "object",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision included in the landed target.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary of the agreed change that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The target that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Passed verification run of the landed result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing")},
+		JSONType:    "object",
+		Description: "Exact branch and resulting commit when Highbay recorded the integration.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Local Git branch name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("head_commit")},
+		JSONType:    "string",
+		Description: "Full commit ID on that branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval")},
+		JSONType:    "object",
+		Description: "The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("approved_by")},
+		JSONType:    "string",
+		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("report_digest")},
+		JSONType:    "string",
+		Description: "SHA-256 digest of the approved CP4 verification report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "Candidate commit the report was checked against.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_id")},
+		JSONType:    "string",
+		Description: "Suite identifier the tests at suite_commit declared in the report (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_commit")},
+		JSONType:    "string",
+		Description: "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("environment")},
+		JSONType:    "string",
+		Description: "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts")},
+		JSONType:    "object",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("scenario_count")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios in the report, every one of which passed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
 		JSONType:    "object",
 		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
@@ -5439,6 +5626,193 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
+		JSONType:    "object",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision included in the landed target.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary of the agreed change that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The target that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Passed verification run of the landed result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing")},
+		JSONType:    "object",
+		Description: "Exact branch and resulting commit when Highbay recorded the integration.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Local Git branch name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("head_commit")},
+		JSONType:    "string",
+		Description: "Full commit ID on that branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval")},
+		JSONType:    "object",
+		Description: "The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("approved_by")},
+		JSONType:    "string",
+		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("report_digest")},
+		JSONType:    "string",
+		Description: "SHA-256 digest of the approved CP4 verification report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "Candidate commit the report was checked against.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_id")},
+		JSONType:    "string",
+		Description: "Suite identifier the tests at suite_commit declared in the report (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_commit")},
+		JSONType:    "string",
+		Description: "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("environment")},
+		JSONType:    "string",
+		Description: "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts")},
+		JSONType:    "object",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("scenario_count")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios in the report, every one of which passed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
 		JSONType:    "object",
 		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
@@ -7373,6 +7747,193 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
+		JSONType:    "object",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision included in the landed target.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary of the agreed change that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The target that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Passed verification run of the landed result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing")},
+		JSONType:    "object",
+		Description: "Exact branch and resulting commit when Highbay recorded the integration.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Local Git branch name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("head_commit")},
+		JSONType:    "string",
+		Description: "Full commit ID on that branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval")},
+		JSONType:    "object",
+		Description: "The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("approved_by")},
+		JSONType:    "string",
+		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("report_digest")},
+		JSONType:    "string",
+		Description: "SHA-256 digest of the approved CP4 verification report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "Candidate commit the report was checked against.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_id")},
+		JSONType:    "string",
+		Description: "Suite identifier the tests at suite_commit declared in the report (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_commit")},
+		JSONType:    "string",
+		Description: "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("environment")},
+		JSONType:    "string",
+		Description: "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts")},
+		JSONType:    "object",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("scenario_count")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios in the report, every one of which passed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
 		JSONType:    "object",
 		Description: "Answers the user chose on this revision and has not confirmed, keyed by ambiguity question ID, that the revision already implements: each is one of its question's options, and is that question's draft_option when it names one, so confirm_intent accepts it as it stands. Reported on the change's latest revision: here while no proposal waits, otherwise on proposed_revision. send_team_message records them from a revise_answers context. A revision that keeps the question must still accept the answer, and carries it over unless it adds other options to the question, which the user then answers again; on an agreed revision an answer here can equal the confirmed one, when the user took back a change they had asked for. Never part of request_revision.",
@@ -9032,7 +9593,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build")},
 		JSONType:    "object",
-		Description: "not_started when the change has no usable build for the current test source; start a new build on the views page. Otherwise started with the usable build.",
+		Description: "started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -9040,12 +9601,13 @@ var getBuildResultFields = []tools.FieldMetadata{
 		DiscriminatorValues: []string{
 			"not_started",
 			"started",
+			"merged",
 		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build")},
 		JSONType:    "object",
-		Description: "This change has no usable build: the project's open build is another change's or there is none, or its builder-only build lost the stored verification settings that supplied its tests. Start a new build on the views page.",
+		Description: "No usable open build serves this change and no landed build contains its current agreed revision. An earlier revision may already have landed. The owner can start a build for the current agreement on the views page.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -11383,6 +11945,105 @@ var getBuildResultFields = []tools.FieldMetadata{
 			},
 		},
 	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build")},
+		JSONType:    "object",
+		Description: "A change whose accepted target Highbay found in the project history, with the run that passed and the branch commit when Highbay recorded it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision included in the landed target.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary of the agreed change that landed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The target that landed.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Passed verification run of the landed result.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("landing")},
+		JSONType:    "object",
+		Description: "Exact branch and resulting commit when Highbay recorded the integration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("landing"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Local Git branch name.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("landing"), tools.FixedField("head_commit")},
+		JSONType:    "string",
+		Description: "Full commit ID on that branch.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "merged",
+			},
+		},
+	},
 }
 var getBuilderAssignmentPayloadFields = []tools.FieldMetadata{
 	{
@@ -12269,6 +12930,193 @@ var getChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("reason")},
 		JSONType:    "string",
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
+		JSONType:    "object",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision included in the landed target.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary of the agreed change that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The target that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Passed verification run of the landed result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing")},
+		JSONType:    "object",
+		Description: "Exact branch and resulting commit when Highbay recorded the integration.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Local Git branch name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("head_commit")},
+		JSONType:    "string",
+		Description: "Full commit ID on that branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval")},
+		JSONType:    "object",
+		Description: "The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("approved_by")},
+		JSONType:    "string",
+		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("report_digest")},
+		JSONType:    "string",
+		Description: "SHA-256 digest of the approved CP4 verification report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "Candidate commit the report was checked against.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_id")},
+		JSONType:    "string",
+		Description: "Suite identifier the tests at suite_commit declared in the report (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_commit")},
+		JSONType:    "string",
+		Description: "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("environment")},
+		JSONType:    "string",
+		Description: "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts")},
+		JSONType:    "object",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("scenario_count")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios in the report, every one of which passed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
@@ -20265,6 +21113,51 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Description: "When the server accepted the verification run.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge")},
+		JSONType:    "object",
+		Description: "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision included in the landed target.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary of the agreed change that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The target that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Passed verification run of the landed result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge"), tools.FixedField("landing")},
+		JSONType:    "object",
+		Description: "Exact branch and resulting commit when Highbay recorded the integration.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Local Git branch name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("head_commit")},
+		JSONType:    "string",
+		Description: "Full commit ID on that branch.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("proposed_revision")},
 		JSONType:    "string",
 		Description: "request_revision of the revision the guide proposed beside this confirmed change, while it waits for the user to adopt or decline it; absent otherwise. status and request_revision describe the revision in force.",
@@ -22354,6 +23247,193 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("reason")},
 		JSONType:    "string",
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
+		JSONType:    "object",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision included in the landed target.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary of the agreed change that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The target that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Passed verification run of the landed result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing")},
+		JSONType:    "object",
+		Description: "Exact branch and resulting commit when Highbay recorded the integration.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Local Git branch name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("head_commit")},
+		JSONType:    "string",
+		Description: "Full commit ID on that branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval")},
+		JSONType:    "object",
+		Description: "The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("approved_by")},
+		JSONType:    "string",
+		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("report_digest")},
+		JSONType:    "string",
+		Description: "SHA-256 digest of the approved CP4 verification report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "Candidate commit the report was checked against.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_id")},
+		JSONType:    "string",
+		Description: "Suite identifier the tests at suite_commit declared in the report (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_commit")},
+		JSONType:    "string",
+		Description: "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("environment")},
+		JSONType:    "string",
+		Description: "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts")},
+		JSONType:    "object",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("scenario_count")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios in the report, every one of which passed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
@@ -27617,6 +28697,193 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("unverified_approval"), tools.FixedField("reason")},
 		JSONType:    "string",
 		Description: "Explanation of why the recorded approval could not be verified against current release binaries and how to recover.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge")},
+		JSONType:    "object",
+		Description: "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Change Card identifier.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Exact agreed revision included in the landed target.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary of the agreed change that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "The target that landed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Passed verification run of the landed result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing")},
+		JSONType:    "object",
+		Description: "Exact branch and resulting commit when Highbay recorded the integration.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "Local Git branch name.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("last_merge"), tools.FixedField("landing"), tools.FixedField("head_commit")},
+		JSONType:    "string",
+		Description: "Full commit ID on that branch.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval")},
+		JSONType:    "object",
+		Description: "The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("approved_by")},
+		JSONType:    "string",
+		Description: "User who approved the result.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("run_id")},
+		JSONType:    "string",
+		Description: "Exact verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("target_id")},
+		JSONType:    "string",
+		Description: "Target whose verification run the owner approved.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements")},
+		JSONType:    "array",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Agreements included in the approved run, in design order.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("summary")},
+		JSONType:    "string",
+		Description: "Summary the owner saw at Agreement.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("change_id")},
+		JSONType:    "string",
+		Description: "Identifier of the Change Card.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("agreements"), tools.DynamicField{}, tools.FixedField("request_revision")},
+		JSONType:    "string",
+		Description: "Identifier of the exact saved revision.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("report_digest")},
+		JSONType:    "string",
+		Description: "SHA-256 digest of the approved CP4 verification report.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("candidate_commit")},
+		JSONType:    "string",
+		Description: "Candidate commit the report was checked against.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_id")},
+		JSONType:    "string",
+		Description: "Suite identifier the tests at suite_commit declared in the report (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("suite_commit")},
+		JSONType:    "string",
+		Description: "Commit of the tests the report ran: the evaluator suite commit in the stored verification settings, or the tests Highbay accepted for the change's build.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("environment")},
+		JSONType:    "string",
+		Description: "Dependency profile the tests at suite_commit declared in the report, such as sim or scripted-model (shown, not compared).",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts")},
+		JSONType:    "object",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("artifacts"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "SHA-256 digest of each candidate binary the promotion target measured, keyed by binary name; empty when no promotion settings are configured.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("scenario_count")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios in the report, every one of which passed.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "Where the verification tests came from: evaluator when using the operator's stored evaluator, or written_tests with their commit and a notice.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"evaluator",
+			"written_tests",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the operator's evaluator: the one stored with highbay verification set, or the one named on highbay verify's command line.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "evaluator",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source")},
+		JSONType:    "object",
+		Description: "The run used the tests Highbay accepted for the change's build, which a separate agent on this machine wrote.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit Highbay recorded the accepted tests at; the same as suite_commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("notice")},
+		JSONType:    "string",
+		Description: "Always: These tests were written by a separate agent on this machine and are not isolated from the builder.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("landed_approval"), tools.FixedField("test_source"), tools.FixedField("source")},
+				Value:         "written_tests",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("draft_answers")},
@@ -34829,6 +36096,12 @@ func MarshalApproveMergeResult(v *ApproveMergeResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
+	if in.LastMerge != nil {
+		out.LastMerge = encodeMergedChangeToMergedChangeTransport(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = encodePromotionApprovalToPromotionApprovalTransport(in.LandedApproval)
+	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
 		for key, val := range in.DraftAnswers {
@@ -34950,6 +36223,12 @@ func UnmarshalApproveMergeResult(data []byte) (*ApproveMergeResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
+	}
+	if in.LastMerge != nil {
+		out.LastMerge = decodeMergedChangeTransportToMergedChange(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = decodePromotionApprovalTransportToPromotionApproval(in.LandedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -35693,6 +36972,12 @@ func MarshalConfirmIntentResult(v *ConfirmIntentResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
+	if in.LastMerge != nil {
+		out.LastMerge = encodeMergedChangeToMergedChangeTransport(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = encodePromotionApprovalToPromotionApprovalTransport(in.LandedApproval)
+	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
 		for key, val := range in.DraftAnswers {
@@ -35814,6 +37099,12 @@ func UnmarshalConfirmIntentResult(data []byte) (*ConfirmIntentResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
+	}
+	if in.LastMerge != nil {
+		out.LastMerge = decodeMergedChangeTransportToMergedChange(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = decodePromotionApprovalTransportToPromotionApproval(in.LandedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -35967,6 +37258,12 @@ func MarshalDeclineRevisionResult(v *DeclineRevisionResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
+	if in.LastMerge != nil {
+		out.LastMerge = encodeMergedChangeToMergedChangeTransport(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = encodePromotionApprovalToPromotionApprovalTransport(in.LandedApproval)
+	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
 		for key, val := range in.DraftAnswers {
@@ -36088,6 +37385,12 @@ func UnmarshalDeclineRevisionResult(data []byte) (*DeclineRevisionResult, error)
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
+	}
+	if in.LastMerge != nil {
+		out.LastMerge = decodeMergedChangeTransportToMergedChange(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = decodePromotionApprovalTransportToPromotionApproval(in.LandedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -36589,6 +37892,15 @@ func MarshalGetBuildResult(v *GetBuildResult) ([]byte, error) {
 		u := buildValue
 		u.SetStarted((*toolhttp.StartedBuildTransport)(obj))
 		buildValue = u
+	case "merged":
+		actual, _ := in.Build.AsMerged()
+		var obj *toolhttp.MergedChangeTransport
+		if actual != nil {
+			obj = encodeMergedChangeToMergedChangeTransport(actual)
+		}
+		u := buildValue
+		u.SetMerged((*toolhttp.MergedChangeTransport)(obj))
+		buildValue = u
 	}
 	out.Build = &buildValue
 	return json.Marshal(out)
@@ -36636,6 +37948,15 @@ func UnmarshalGetBuildResult(data []byte) (*GetBuildResult, error) {
 		}
 		u := out.Build
 		u.SetStarted((*StartedBuild)(obj))
+		out.Build = u
+	case "merged":
+		actual, _ := in.Build.AsMerged()
+		var obj *MergedChange
+		if actual != nil {
+			obj = decodeMergedChangeTransportToMergedChange(actual)
+		}
+		u := out.Build
+		u.SetMerged((*MergedChange)(obj))
 		out.Build = u
 	}
 	return out, nil
@@ -36931,6 +38252,12 @@ func MarshalGetChangeResult(v *GetChangeResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
+	if in.LastMerge != nil {
+		out.LastMerge = encodeMergedChangeToMergedChangeTransport(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = encodePromotionApprovalToPromotionApprovalTransport(in.LandedApproval)
+	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
 		for key, val := range in.DraftAnswers {
@@ -37052,6 +38379,12 @@ func UnmarshalGetChangeResult(data []byte) (*GetChangeResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
+	}
+	if in.LastMerge != nil {
+		out.LastMerge = decodeMergedChangeTransportToMergedChange(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = decodePromotionApprovalTransportToPromotionApproval(in.LandedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -39245,6 +40578,12 @@ func MarshalProposeChangeResult(v *ProposeChangeResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
+	if in.LastMerge != nil {
+		out.LastMerge = encodeMergedChangeToMergedChangeTransport(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = encodePromotionApprovalToPromotionApprovalTransport(in.LandedApproval)
+	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
 		for key, val := range in.DraftAnswers {
@@ -39366,6 +40705,12 @@ func UnmarshalProposeChangeResult(data []byte) (*ProposeChangeResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
+	}
+	if in.LastMerge != nil {
+		out.LastMerge = decodeMergedChangeTransportToMergedChange(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = decodePromotionApprovalTransportToPromotionApproval(in.LandedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -40518,6 +41863,12 @@ func MarshalReviseChangeResult(v *ReviseChangeResult) ([]byte, error) {
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = encodeUnverifiedApprovalToUnverifiedApprovalTransport(in.UnverifiedApproval)
 	}
+	if in.LastMerge != nil {
+		out.LastMerge = encodeMergedChangeToMergedChangeTransport(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = encodePromotionApprovalToPromotionApprovalTransport(in.LandedApproval)
+	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
 		for key, val := range in.DraftAnswers {
@@ -40639,6 +41990,12 @@ func UnmarshalReviseChangeResult(data []byte) (*ReviseChangeResult, error) {
 	}
 	if in.UnverifiedApproval != nil {
 		out.UnverifiedApproval = decodeUnverifiedApprovalTransportToUnverifiedApproval(in.UnverifiedApproval)
+	}
+	if in.LastMerge != nil {
+		out.LastMerge = decodeMergedChangeTransportToMergedChange(in.LastMerge)
+	}
+	if in.LandedApproval != nil {
+		out.LandedApproval = decodePromotionApprovalTransportToPromotionApproval(in.LandedApproval)
 	}
 	if in.DraftAnswers != nil {
 		out.DraftAnswers = make(map[string]string, len(in.DraftAnswers))
@@ -42985,6 +44342,20 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 			); err != nil {
 				return err
 			}
+		case "landed_approval":
+			if err := validateProposeChangeResultPromotionApprovalTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The owner's recorded approval of the exact target and run in last_merge, returned by get_change when the change has that approval saved. This describes a past decision and grants no authorization for a new candidate or promotion.",
+			); err != nil {
+				return err
+			}
+		case "last_merge":
+			if err := validateProposeChangeResultMergedChangeTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The latest landing Highbay recorded for this change, returned by get_change when available. It may name an earlier request_revision. get_build reports the open build's own result.",
+			); err != nil {
+				return err
+			}
 		case "pending_answers":
 			if err := validateProposeChangeResultRootAnswersJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -43081,6 +44452,8 @@ func validateProposeChangeResultJSONValue(path string, value any, description st
 				"draft_answers",
 				"early_agreement_review",
 				"examples",
+				"landed_approval",
+				"last_merge",
 				"pending_answers",
 				"preserved_behaviors",
 				"prompt",
@@ -44940,6 +46313,126 @@ func validateProposeChangeResultAcceptanceExampleTransportJSONValue(path string,
 				"input_summary",
 				"scenario",
 				"verification_kind",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultMergedChangeTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultMergedChangeTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "change_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Change Card identifier.",
+			); err != nil {
+				return err
+			}
+		case "landing":
+			if err := validateProposeChangeResultBranchCommitTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact branch and resulting commit when Highbay recorded the integration.",
+			); err != nil {
+				return err
+			}
+		case "request_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact agreed revision included in the landed target.",
+			); err != nil {
+				return err
+			}
+		case "run_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Passed verification run of the landed result.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Summary of the agreed change that landed.",
+			); err != nil {
+				return err
+			}
+		case "target_id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The target that landed.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"change_id",
+				"landing",
+				"request_revision",
+				"run_id",
+				"summary",
+				"target_id",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultBranchCommitTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultBranchCommitTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Local Git branch name.",
+			); err != nil {
+				return err
+			}
+		case "head_commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Full commit ID on that branch.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch",
+				"head_commit",
 			})
 		}
 	}
@@ -50129,6 +51622,13 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 			); err != nil {
 				return err
 			}
+		case "last_merge":
+			if err := validateProposeChangeResultMergedChangeTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The latest landing Highbay recorded for this change, if one exists. It may name an earlier request_revision. get_build reports the open build's own result.",
+			); err != nil {
+				return err
+			}
 		case "latest_verification":
 			if err := validateListChangesResultVerificationRunSummaryTransportJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -50174,6 +51674,7 @@ func validateListChangesResultChangeSummaryTransportJSONValue(path string, value
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
+				"last_merge",
 				"latest_verification",
 				"proposed_revision",
 				"request_revision",
@@ -51866,7 +53367,7 @@ func validateGetBuildResultJSONValue(path string, value any, description string)
 		case "build":
 			if err := validateGetBuildResultRootBuildJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "not_started when the change has no usable build for the current test source; start a new build on the views page. Otherwise started with the usable build.",
+				typed[key], "started carries the usable open build, including a merge already observed in Git. merged names the recorded landing for the current agreed revision. not_started means neither applies.",
 			); err != nil {
 				return err
 			}
@@ -51911,7 +53412,7 @@ func validateGetBuildResultRootBuildJSONValue(path string, value any, descriptio
 	rawDiscriminator, discriminatorPresent := typed["state"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"not_started", "started"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), rawDiscriminator, discriminatorPresent, []string{"not_started", "started", "merged"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -51924,8 +53425,10 @@ func validateGetBuildResultRootBuildJSONValue(path string, value any, descriptio
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
 	case "started":
 		return validateGetBuildResultStartedBuildTransportJSONValue(path, branch, "")
+	case "merged":
+		return validateProposeChangeResultMergedChangeTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"not_started", "started"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "state", false), discriminator, true, []string{"not_started", "started", "merged"})
 	}
 }
 
@@ -60348,6 +61851,28 @@ func decodeUnverifiedApprovalTransportToUnverifiedApproval(v *toolhttp.Unverifie
 
 	return res
 }
+func decodeMergedChangeTransportToMergedChange(v *toolhttp.MergedChangeTransport) *MergedChange {
+	res := &MergedChange{
+		ChangeID:        *v.ChangeID,
+		RequestRevision: *v.RequestRevision,
+		Summary:         *v.Summary,
+		TargetID:        BuildTargetID(*v.TargetID),
+		RunID:           *v.RunID,
+	}
+	if v.Landing != nil {
+		res.Landing = decodeBranchCommitTransportToBranchCommit(v.Landing)
+	}
+
+	return res
+}
+func decodeBranchCommitTransportToBranchCommit(v *toolhttp.BranchCommitTransport) *BranchCommit {
+	res := &BranchCommit{
+		Branch:     *v.Branch,
+		HeadCommit: *v.HeadCommit,
+	}
+
+	return res
+}
 func decodeProposedRevisionTransportToProposedRevision(v *toolhttp.ProposedRevisionTransport) *ProposedRevision {
 	res := &ProposedRevision{
 		Prompt:          *v.Prompt,
@@ -60991,6 +62516,29 @@ func encodeUnverifiedApprovalToUnverifiedApprovalTransport(v *UnverifiedApproval
 		Reason: &v.Reason,
 	}
 	res.Approval = encodePromotionApprovalToPromotionApprovalTransport(v.Approval)
+
+	return res
+}
+func encodeMergedChangeToMergedChangeTransport(v *MergedChange) *toolhttp.MergedChangeTransport {
+	res := &toolhttp.MergedChangeTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Summary:         &v.Summary,
+		RunID:           &v.RunID,
+	}
+	targetID := toolhttp.BuildTargetIDTransport(v.TargetID)
+	res.TargetID = &targetID
+	if v.Landing != nil {
+		res.Landing = encodeBranchCommitToBranchCommitTransport(v.Landing)
+	}
+
+	return res
+}
+func encodeBranchCommitToBranchCommitTransport(v *BranchCommit) *toolhttp.BranchCommitTransport {
+	res := &toolhttp.BranchCommitTransport{
+		Branch:     &v.Branch,
+		HeadCommit: &v.HeadCommit,
+	}
 
 	return res
 }
@@ -65406,6 +66954,9 @@ func decodeChangeSummaryTransportToChangeSummary(v *toolhttp.ChangeSummaryTransp
 	if v.LatestVerification != nil {
 		res.LatestVerification = decodeVerificationRunSummaryTransportToVerificationRunSummary(v.LatestVerification)
 	}
+	if v.LastMerge != nil {
+		res.LastMerge = decodeMergedChangeTransportToMergedChange(v.LastMerge)
+	}
 
 	return res
 }
@@ -65486,6 +67037,9 @@ func encodeChangeSummaryToChangeSummaryTransport(v *ChangeSummary) *toolhttp.Cha
 	}
 	if v.LatestVerification != nil {
 		res.LatestVerification = encodeVerificationRunSummaryToVerificationRunSummaryTransport(v.LatestVerification)
+	}
+	if v.LastMerge != nil {
+		res.LastMerge = encodeMergedChangeToMergedChangeTransport(v.LastMerge)
 	}
 
 	return res

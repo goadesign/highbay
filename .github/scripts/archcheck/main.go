@@ -2,7 +2,7 @@
 // across handwritten sources: domain-noun Goa type and OneOf union names,
 // gen-prefixed aliases for generated packages, generated clients instead of
 // handwritten HTTP requests in domain packages, single-owner role attention
-// predicates in internal/controlplane, and the 1,000-line ceiling on
+// and landed-change reads in internal/controlplane, and the 1,000-line ceiling on
 // handwritten Go files.
 package main
 
@@ -116,8 +116,11 @@ func checkDir(root string) error {
 			if strings.HasPrefix(rel, "internal/") && !strings.HasPrefix(rel, "internal/depinstall/") {
 				checkNoRawHTTPRequests(fset, file, &findings)
 			}
-			if strings.HasPrefix(rel, "internal/controlplane/") && rel != "internal/controlplane/role_attention.go" {
-				checkSingleOwnerRoleAttention(fset, file, &findings)
+			if strings.HasPrefix(rel, "internal/controlplane/") {
+				if rel != "internal/controlplane/role_attention.go" {
+					checkSingleOwnerRoleAttention(fset, file, &findings)
+				}
+				checkLandedChangeReaders(fset, file, &findings)
 			}
 		}
 		return nil
@@ -126,6 +129,32 @@ func checkDir(root string) error {
 		checkGoaDesign(unit.fset, unit.file, methodPrefixes, &findings)
 	}
 	return errors.Join(err, errors.Join(findings...))
+}
+
+// checkLandedChangeReaders keeps browser, CLI, and agent reads on the same
+// landed-target selection while allowing other features to inspect build history.
+func checkLandedChangeReaders(fset *token.FileSet, file *ast.File, findings *[]error) {
+	for _, declaration := range file.Decls {
+		function, ok := declaration.(*ast.FuncDecl)
+		if !ok || function.Body == nil {
+			continue
+		}
+		switch function.Name.Name {
+		case "GetWorkspace", "GetBuild", "GetChange", "ListChanges", "ProjectStatus",
+			"workspaceOverview", "readProjectChanges", "projectStatusCard":
+			ast.Inspect(function.Body, func(node ast.Node) bool {
+				if selector, ok := node.(*ast.SelectorExpr); ok &&
+					(selector.Sel.Name == "Finished" || selector.Sel.Name == "mergedTarget") {
+					location := fset.Position(selector.Pos())
+					*findings = append(*findings, fmt.Errorf(
+						"%s:%d: read landed changes through projectBuilds.mergedAgreements",
+						location.Filename, location.Line,
+					))
+				}
+				return true
+			})
+		}
+	}
 }
 
 // checkLineBudget enforces the 1,000-line limit on handwritten production Go files.

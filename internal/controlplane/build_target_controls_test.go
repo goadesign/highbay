@@ -258,7 +258,10 @@ func TestRunChecksAgain(t *testing.T) {
 	assert.Equal(t, genhighbay.BuildSetupStateKindReady, result.Setup.Progress.Kind())
 	view, err := cp.GetWorkspace(user)
 	require.NoError(t, err)
-	assert.Contains(t, view.Merged, &genhighbay.MergedChange{ChangeID: checksCard.ChangeID, Summary: checksCard.Summary, TargetID: genhighbay.BuildTargetID(checks.Targets[0].ID), RunID: "passed-checks"})
+	assert.Contains(t, view.Merged, &genhighbay.MergedChange{
+		ChangeID: checksCard.ChangeID, RequestRevision: checksCard.RequestRevision, Summary: checksCard.Summary,
+		TargetID: genhighbay.BuildTargetID(checks.Targets[0].ID), RunID: "passed-checks",
+	})
 	current := mustOpenBuildFile(t, cp)
 	assert.Equal(t, 3, current.Number)
 	assert.True(t, current.TestWriterOnly)

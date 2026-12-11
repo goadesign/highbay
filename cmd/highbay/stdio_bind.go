@@ -75,13 +75,13 @@ func bindStdioGuideWithLineage(
 	if err != nil {
 		return nil, err
 	}
-	if err := handOverModelSettings(ctx, state, modelsettings.Select(os.Environ()), diagnostics); err != nil {
-		return nil, err
-	}
 	payload := lineage.attachPayload(ctx, terminal, client)
 	attached, err := management.AttachGuide(ctx, payload)
 	if err != nil {
 		return nil, fmt.Errorf("attach this agent as the project's guide: %w", err)
+	}
+	if err := handOverModelSettings(ctx, state, modelsettings.Select(os.Environ()), diagnostics); err != nil {
+		return nil, err
 	}
 	credential, err := state.AgentCredential(attached.Handle)
 	if err != nil {

@@ -150,7 +150,7 @@ var _ = Service("project", func() {
 		})
 	})
 	Method("attach_guide", func() {
-		Description("Attach the invoking coding agent session as this project's guide. When the invoking session runs inside a live herdr-core (hc) terminal in the project folder, Highbay labels that terminal for team supervision and Chorus turn-boundary wakes; external IDE sessions register without a managed terminal.")
+		Description("Attach the invoking coding agent session as this project's Architect. Highbay labels a verified terminal in the project folder for supervision. A session outside such a terminal can attach only when no project terminal runs the Architect.")
 		Payload(func() {
 			Attribute("hc_terminal_id", String, "Invoking local herdr-core terminal identity when present in the environment.", func() { MinLength(1) })
 			Attribute("client", String, "Invoking coding-agent client.", func() { Enum("claude", "codex", "antigravity", "cursor", "opencode") })
@@ -163,10 +163,12 @@ var _ = Service("project", func() {
 			Required("team", "handle", "has_terminal")
 		})
 		Error("team_unavailable", TeamUnavailable, "The guide could not be attached to this project.")
+		Error("architect_active", ErrorResult, "A project terminal already runs the Architect. The person can continue with it in Project channel.")
 		HTTP(func() {
 			POST("/attach-guide")
 			Response(StatusOK)
 			Response("team_unavailable", StatusServiceUnavailable)
+			Response("architect_active", StatusConflict)
 		})
 	})
 	Method("status", func() {

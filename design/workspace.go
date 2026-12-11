@@ -22,11 +22,12 @@ var WorkspaceChange = Type("WorkspaceChange", func() {
 var MergedChange = Type("MergedChange", func() {
 	Description("A change whose accepted target Highbay found in the project history, with the run that passed and the branch commit when Highbay recorded it.")
 	Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
+	Attribute("request_revision", String, "Exact agreed revision included in the landed target.", func() { MinLength(1) })
 	Attribute("summary", String, "Summary of the agreed change that landed.", func() { MinLength(1) })
 	Attribute("target_id", BuildTargetID, "The target that landed.")
 	Attribute("run_id", String, "Passed verification run of the landed result.", func() { MinLength(1) })
 	Attribute("landing", BranchCommit, "Exact branch and resulting commit when Highbay recorded the integration.")
-	Required("change_id", "summary", "target_id", "run_id")
+	Required("change_id", "request_revision", "summary", "target_id", "run_id")
 })
 
 // UnreadableWorkspaceChange reports a saved change that could not be read.

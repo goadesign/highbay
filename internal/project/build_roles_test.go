@@ -244,7 +244,7 @@ func TestFirstMessagesNameOnlyAllowedOperations(t *testing.T) {
 			if role == "guide" && (operation == "draft_option" || operation == "draft_answers" ||
 				operation == "pending_answers" || operation == "worked_example" ||
 				operation == "change_id" || operation == "proposed_revision" || operation == "request_revision" ||
-				operation == "needs_decision") {
+				operation == "needs_decision" || operation == "last_merge") {
 				continue
 			}
 			if role == "skeptic" && (operation == "reviewed_revision" || operation == "skeptic_status" ||
@@ -397,7 +397,9 @@ func TestFirstMessageNamesTheConversation(t *testing.T) {
 			message := roleFirstMessage(teamRole{Role: role, Handle: handle}, "refunds-0123456789ab")
 			assert.True(t, strings.HasPrefix(message, "Use the installed chorus skill and Chorus tools. Join swarm 'refunds-0123456789ab', "+
 				"channel '#refunds-0123456789ab', using handle '"+handle+"' and role '"+roleTitle(role)+"'."))
-			assert.Contains(t, message, "chorus watch "+handle+" -wait 24h </dev/null")
+			assert.Contains(t, message, "Use the assigned handle every time you join.")
+			assert.Contains(t, message, "Never pick a suffix or call leave for that session.")
+			assert.Contains(t, message, "chorus watch "+handle+" -wait 24h -mentions=true </dev/null")
 			assert.Contains(t, message, "run_in_background: true")
 			assert.Contains(t, message, "write_stdin")
 			assert.True(t, strings.HasSuffix(message, roleInstructions(role)))

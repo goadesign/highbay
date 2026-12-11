@@ -198,9 +198,18 @@ func (c *ControlPlane) approvalEntry(principal Principal, p *genhighbay.ApproveM
 	if record.card.Status != StatusConfirmed {
 		return genhighbay.MakeConflict(fmt.Errorf("change_id %q must be confirmed before approval (status %q)", p.ChangeID, record.card.Status))
 	}
-	build, found, err := c.cards.loadOpenBuild()
+	state, err := c.cards.loadProjectBuilds()
 	if err != nil {
 		return err
+	}
+	var build buildFile
+	found := state.Current != nil
+	if found {
+		build = *state.Current
+	} else if landed := state.mergedAgreements()[p.ChangeID]; landed.proof != nil &&
+		landed.revision == p.RequestRevision && landed.proof.TargetID == string(p.TargetID) &&
+		landed.proof.RunID == p.RunID {
+		return genhighbay.MakeConflict(errors.New("This run's build is closed. Its evidence remains available."))
 	}
 	if _, err := approvalCardAt(record, build, p.RequestRevision); err != nil {
 		return err

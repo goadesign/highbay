@@ -1236,37 +1236,32 @@ func (c *ControlPlane) Close() error {
 	return errors.Join(evalErr, checkErr, c.traces.Close(), c.cards.close())
 }
 
-// GetChange returns the current Change Card for change_id to its owner. It
-// fails for an unknown change_id or a caller who does not own the card, and
-// never changes the card. A saved approval is returned in Approval only while
-// its suite_commit is still the tests' commit chosen for this revision and its
-// binary digests still match the promotion target's current binaries, or in
-// UnverifiedApproval when no promotion target is configured or the target
-// cannot measure the candidate's binaries (see currentCard). A revision
-// proposed beside a confirmed card is returned in ProposedRevision while it
-// waits. The owning user also receives the Design updates queue, including
-// before the first edit.
+// GetChange returns the owner's current card and any waiting proposal, with
+// the last landed revision and its recorded approval when available. That past
+// decision is separate from the current approval checked by currentCard.
+// The owning user also receives Design updates. An unknown or unowned card
+// fails the read. Nothing is saved.
 func (c *ControlPlane) GetChange(ctx context.Context, p *genhighbay.GetChangePayload) (*genhighbay.ChangeCard, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
 		return nil, errors.New("authenticated principal is required")
 	}
 	c.mu.RLock()
-	record, ok, err := c.cards.load(p.ChangeID)
+	record, err := c.ownedCard(principal, p.ChangeID)
+	var builds projectBuilds
+	if err == nil {
+		builds, err = c.cards.loadProjectBuilds()
+	}
 	c.mu.RUnlock()
 	if err != nil {
 		return nil, err
-	}
-	if !ok {
-		return nil, genhighbay.MakeNotFound(fmt.Errorf("unknown change_id %q", p.ChangeID))
-	}
-	if record.owner != principal.ID {
-		return nil, genhighbay.MakeForbidden(fmt.Errorf("principal %q is not the owner of change_id %q", principal.ID, p.ChangeID))
 	}
 	result, err := c.changeResult(ctx, record)
 	if err != nil {
 		return nil, err
 	}
+	result.LastMerge = builds.mergedAgreements()[p.ChangeID].change(record)
+	result.LandedApproval = record.landedApproval(result.LastMerge)
 	if principal.Kind == CallerUser {
 		result.DesignUpdates = record.designUpdateView()
 	}

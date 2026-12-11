@@ -35,11 +35,10 @@ type Service interface {
 	// no team, credential, or agent. This management operation is never an MCP
 	// tool.
 	EnsureTeam(context.Context) (res *ProjectTeam, err error)
-	// Attach the invoking coding agent session as this project's guide. When the
-	// invoking session runs inside a live herdr-core (hc) terminal in the project
-	// folder, Highbay labels that terminal for team supervision and Chorus
-	// turn-boundary wakes; external IDE sessions register without a managed
-	// terminal.
+	// Attach the invoking coding agent session as this project's Architect.
+	// Highbay labels a verified terminal in the project folder for supervision. A
+	// session outside such a terminal can attach only when no project terminal
+	// runs the Architect.
 	AttachGuide(context.Context, *AttachGuidePayload) (res *AttachGuideResult, err error)
 	// Read existing project, saved change stage, and observed role state. Creates
 	// nothing and starts no agent. Merge status uses the build owner's read-only
@@ -433,6 +432,11 @@ func MakeForbidden(err error) *goa.ServiceError {
 // MakeUnprocessable builds a goa.ServiceError from an error.
 func MakeUnprocessable(err error) *goa.ServiceError {
 	return goa.NewServiceError(err, "unprocessable", false, false, false)
+}
+
+// MakeArchitectActive builds a goa.ServiceError from an error.
+func MakeArchitectActive(err error) *goa.ServiceError {
+	return goa.NewServiceError(err, "architect_active", false, false, false)
 }
 
 // MakeUnauthorized builds a goa.ServiceError from an error.

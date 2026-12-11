@@ -1469,7 +1469,11 @@ otherwise. While `changes` is empty and `initializing_phase` is omitted,
 Change Card exists. Each item has `change_id`, `summary`, `status`
 (`needs_confirmation` or `confirmed`), the `request_revision` in force,
 `proposed_revision` while a proposed revision waits, `saved_at`, and
-`latest_verification`, absent when no run was started. `approval_available` is
+`latest_verification`, absent when no run was started. `last_merge` names the
+revision and exact verification run of the latest landing Highbay recorded.
+Use [`get_build`](#get_build) to see the open build's result, including a
+merge Highbay observed in Git before recording it.
+`approval_available` is
 `false` while `initializing_phase` is present, and `false` when the server runs
 no verification, even with a promotion target, the
 release check that stored promotion settings configure. It is also `false`
@@ -1605,6 +1609,13 @@ hidden, `testdata` and `vendor` folders; never `go.mod`, `go.sum` or
 `diagram/*.json`. The server checks each saved
 revision's digest when it reads the file. `not_found` (`404`) means no card
 has this `change_id`.
+
+`last_merge` names the revision, target, and passed run of the latest landing
+Highbay recorded, with the branch and commit when available. It may describe
+an earlier revision of the same change. When the owner approved that exact
+result, `landed_approval` reports the saved decision. A current candidate
+requires its own live approval. [`get_build`](#get_build) reports a merge
+Highbay observes in Git while its build is open.
 
 The card and a proposed revision also carry the Skeptic's review of that
 revision:
@@ -3410,15 +3421,16 @@ agreed revision or saved record of its draft. False does not guarantee the
 other start checks will pass; `add_to_build` rechecks concurrent changes. `drop_build`
 returns the same required fact in its `ChangeBuild` result.
 
-`build.state` is `not_started` when `change_id` is not the project's open build
-(or its builder-only build lost stored verification settings), otherwise
-`started` with:
+`build.state` is `started` when the change has a usable open build.
+With no usable open build, `merged` identifies the latest recorded landing for
+the current agreed revision, including its target and passed run.
+`not_started` means neither applies. The `started` result carries:
 
 | Field | Meaning |
 | --- | --- |
 | `request_revision`, `started_at` | The revision built and when. |
 | `in_force` | `true` while that revision is the agreed one, including while a proposed revision waits; `false` when adoption or confirmation changes the agreed `request_revision`. Adopting a refreshed draft with unchanged content can keep it `true`. The build is not redone by itself. |
-| `taking` | How the open build stands with the project folder's branch: `building`, `passed` (with `run_id`, `candidate_commit`, `candidate_branch` `highbay/build-<n>`, `tests`—`evaluator` or `written_tests` with `commit` and `branch` `highbay/tests-<n>`—and `base_in_branch`), `merged`, or `dropped` (with `kept_branches`). |
+| `taking` | How the open build stands with the project folder's branch: `building`, `passed` (with `run_id`, `candidate_commit`, `candidate_branch` `highbay/build-<n>`, `tests` such as `evaluator` or `written_tests` with `commit` and `branch` `highbay/tests-<n>`, and `base_in_branch`), `merged` when Git already holds the passed run, or `dropped` (with `kept_branches`). |
 | `early_agreement_review` | Present on an in-force build when the person waived its proposal's pending review. `proposal_revision` names the proposal the Skeptic inspected. `reported` indicates the review was submitted. `late_findings` records those observations, with an empty array after a completed review that filed none. The workspace verdict reports this same review. |
 | `required_test_count` | Finished flows in the saved Story; `0` means no test was required. It counts entries; it does not judge what the tests assert. |
 | `required_tests` | Required for every caller: one `RequiredTest` per finished flow in the saved build Story, in declaration order (`story`, `flow_key`, `scenario`, `hook`, and `example_ids`, the flow's example IDs, when it declares any); empty when none. Later agreement edits do not replace this list. It names requirements, not a mapping from findings to tests or proof of evaluator coverage. |
@@ -3453,8 +3465,8 @@ another build; `add_to_build` still checks the current project and agreements.
 `reported`, `needs_changes` (`finding_count`, never the text), `accepted`
 (`commit`, `not_judged`) or `could_not_run` (`reason`, `step`); each verdict
 carries `checked_at`. A build started with only the Builder is usable while
-verification settings are stored; once they are removed, it reads as
-`not_started` and the user builds again.
+verification settings are stored. If those settings are removed, the owner
+can supply tests and start a build for a current agreement that has yet to land.
 
 ### `get_test_findings`
 
@@ -3621,13 +3633,16 @@ The project server tracks each registered role's assignments, Herdr Core
 terminal status, and Chorus connection. The browser sends messages through
 Chorus and opens live terminals through the project server. An external coding
 session may attach as the Architect (`guide`) and take terminal input in its
-own client.
+own client. If an Architect is already running in a project terminal, continue
+with that Architect in Project channel. Highbay refuses an editor's attempt
+to attach without a project terminal and keeps the running Architect
+connected.
 
 When the Architect restarts in a Highbay terminal, its replacement joins
 Chorus under the same handle. The conversation keeps its history, and replies
 waiting for the Architect are available to the new session.
 
-Chorus-connected sessions keep `chorus watch <handle> -wait 24h </dev/null`
+Chorus-connected sessions keep `chorus watch <handle> -wait 24h -mentions=true </dev/null`
 armed across turns. Claude Code runs the watch in the background and can finish
 its turn. Codex can wait inside an open turn using `write_stdin`, so Herdr Core
 can still report `working` after the agent finishes its assignment.
@@ -3635,8 +3650,10 @@ can still report `working` after the agent finishes its assignment.
 Highbay shows the Skeptic, each Builder, and the Tester as **Idle** (`waiting`)
 even if their terminals report `working` when the latest assignment read
 succeeds and finds no work for that role and handle and the connected Chorus server
-shows the same handle holding a watch. The Architect's chip follows its terminal
-when one is present. An agent can still show **Idle** after receiving an
+shows the same handle holding a watch. A generic Architect error needs
+attention when the Architect still owes design work. An explicit sign-in
+request, permission prompt, or question can need attention at any time.
+An agent can still show **Idle** after receiving an
 assignment or **Working** after finishing one until Highbay reads assignments
 again. It reads assignments after terminal or swarm changes and every 30 seconds
 otherwise. The Chorus watch view updates separately through a 60-second long

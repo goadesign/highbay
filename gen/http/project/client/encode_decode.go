@@ -256,6 +256,7 @@ func EncodeAttachGuideRequest(encoder func(*http.Request) goahttp.Encoder) func(
 // project attach_guide endpoint. restoreBody controls whether the response
 // body should be restored after having been read.
 // DecodeAttachGuideResponse may return the following errors:
+//   - "architect_active" (type *goa.ServiceError): http.StatusConflict
 //   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
 //   - "unprocessable" (type *goa.ServiceError): http.StatusUnprocessableEntity
 //   - "team_unavailable" (type *project.TeamUnavailable): http.StatusServiceUnavailable
@@ -296,6 +297,20 @@ func DecodeAttachGuideResponse(decoder func(*http.Response) goahttp.Decoder, res
 			}
 			res := NewAttachGuideResultOK(&body)
 			return res, nil
+		case http.StatusConflict:
+			var (
+				body AttachGuideArchitectActiveResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("project", "attach_guide", err)
+			}
+			err = ValidateAttachGuideArchitectActiveResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("project", "attach_guide", err)
+			}
+			return nil, NewAttachGuideArchitectActive(&body)
 		case http.StatusForbidden:
 			var (
 				body AttachGuideForbiddenResponseBody
