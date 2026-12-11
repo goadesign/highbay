@@ -1,5 +1,5 @@
 // Global notices, modal dialogs, and the docked Agents room rendered across /views.
-import React, { useRef } from "react";
+import React, { useLayoutEffect, useRef } from "react";
 import { PauseBuildDialog, SetAsideDialog, type PausableBuild, type SetAsideSelection } from "./features/build/build-view";
 import { BaselineOutputDialog } from "./features/project/adoption-panel";
 import { CleanupStoryReportDialog } from "./features/project/migration-panel";
@@ -19,7 +19,7 @@ import {
   ROLE_TITLES, activeCrewFaces, formatSenderName, isConfigurableAgentRole,
   serverRoleAttentionByHandle,
 } from "./domain/roles";
-import type { WorkspaceAddress } from "./domain/journey";
+import { changeRevisionKey, type WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import { WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
@@ -27,7 +27,7 @@ import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
   stageKeyFor,
-  type AgentsTab, type SelectedChangeContent, type SessionStatus,
+  type AgentsTab, type ProposalArrival, type SelectedChangeContent, type SessionStatus,
 } from "./workspace-route";
 
 export interface WorkspaceNoticesProps {
@@ -109,6 +109,7 @@ export interface WorkspaceOverlaysProps {
   stage?: "Discover" | "Design" | "Build" | "Validate";
   disconnected?: boolean;
   answerHandoff?: AnswerHandoff;
+  proposalArrival?: ProposalArrival;
   disabled: boolean;
   buildBusy: boolean;
   buildToPause: PausableBuild | undefined;
@@ -133,9 +134,44 @@ export interface WorkspaceOverlaysProps {
   onRender: () => void;
 }
 
+// ProposalArrivalFocus waits for the saved Work or Build card to render and focuses it once.
+function ProposalArrivalFocus({ proposalArrival, workspace }: {
+  proposalArrival: ProposalArrival;
+  workspace: WorkspaceOverview;
+}) {
+  const focusedArrival = useRef<ProposalArrival | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (focusedArrival.current === proposalArrival) return;
+    const revision = changeRevisionKey({ change_id: proposalArrival.changeID, request_revision: proposalArrival.revision });
+    const target = Array.from(document.querySelectorAll<HTMLElement>("[data-proposal-arrival]"))
+      .find((element) => element.dataset.proposalArrival === `${proposalArrival.kind}:${revision}`);
+    if (target === undefined) return;
+    focusedArrival.current = proposalArrival;
+    target.scrollIntoView?.({ block: "nearest" });
+    target.focus({ preventScroll: true });
+    const source = proposalArrival.from;
+    if (source === undefined || typeof target.animate !== "function") return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const destination = target.getBoundingClientRect();
+    if (reduced || destination.width === 0) {
+      target.animate([{ opacity: 0.72 }, { opacity: 1 }], { duration: 100 });
+    } else {
+      const x = source.left - destination.left;
+      const y = source.top - destination.top;
+      const width = source.width / destination.width;
+      const transform = `translate(${x}px, ${y}px) scaleX(${width})`;
+      target.animate([{ transform, transformOrigin: "top left", opacity: 0.72 }, { transform: "none", opacity: 1 }], {
+        duration: 240, easing: getComputedStyle(target).getPropertyValue("--ease-decel").trim(),
+      });
+    }
+  }, [proposalArrival, workspace]);
+  return null;
+}
+
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
-  address, stage, disconnected = false, answerHandoff, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
+  address, stage, disconnected = false, answerHandoff, proposalArrival, disabled, buildBusy, buildToPause,
+  onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
@@ -193,6 +229,7 @@ export function WorkspaceOverlays({
 
   return (
     <>
+      {proposalArrival === undefined ? null : <ProposalArrivalFocus proposalArrival={proposalArrival} workspace={workspace} />}
       <PauseBuildDialog build={buildToPause} busy={buildBusy} onClose={onClosePauseBuild} />
       <BaselineOutputDialog
         output={adoption.state.output}

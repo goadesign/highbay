@@ -50,6 +50,7 @@ interface DecisionStepperProps {
   draft: QuestionDraft;
   disabled: boolean;
   previewOption: StudioDecisionOption | undefined;
+  reviewLater?: React.ReactNode;
   onPreview: (option: StudioDecisionOption, trigger: HTMLButtonElement) => void;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) => void;
@@ -59,7 +60,7 @@ interface DecisionStepperProps {
 
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
-  snapshot, questions, activeKey, draft, disabled, previewOption, onPreview,
+  snapshot, questions, activeKey, draft, disabled, previewOption, onPreview, reviewLater,
   onDraft, onAnswer, onSkip, onBack,
 }: DecisionStepperProps) {
   const index = questions.findIndex((item) => item.key === activeKey);
@@ -105,6 +106,7 @@ export function DecisionStepper({
           label, inDraft: active.ambiguity?.draft_option === label,
         })) ?? []}
         progress={questions.length > 1 ? { position: index + 1, count: questions.length } : undefined}
+        headerAction={reviewLater}
         answer={active.answer} answerNotice={answerNotice} draft={draft} disabled={disabled}
         impactSummary={summary} onDraft={onDraft} onAnswer={(answer) => onAnswer(active, answer)}
         onSkip={onSkip} onBack={onBack}

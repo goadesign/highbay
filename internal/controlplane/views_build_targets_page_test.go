@@ -170,9 +170,9 @@ page.close();
 `)
 }
 
-// TestViewsPageDefersTheExactBuildProposal reopens the browser after Not now.
-// The owner no longer owes a review, and the same proposal stays available from Build.
-func TestViewsPageDefersTheExactBuildProposal(t *testing.T) {
+// TestViewsPageKeepsASeparateProposalInWork reopens a ready proposal whose
+// change is outside the active build after the owner chooses Not now.
+func TestViewsPageKeepsASeparateProposalInWork(t *testing.T) {
 	t.Parallel()
 	fixture := newBuildProposalPageFixture(t, true)
 	latest := fixture.latest
@@ -190,15 +190,123 @@ const request = await until(() => page.sent("POST", "/changes/" + input.change +
 expect(request.body.request_revision === input.revision, "Not now did not name the revision being read");
 expect(page.sent("POST", "/changes/confirm").length === 0 && page.sent("POST", "/build/target").length === 0,
   "postponing the review agreed to the proposal or changed the build");
-await until(() => page.$('main[data-view="build"]'), "the active Build did not return after deferral");
+await until(() => {
+  const card = page.win.document.activeElement;
+  return card?.closest('section[aria-label="Designing"]') &&
+    card.textContent.includes("Kept for later · Ready to review") && card.textContent.includes(input.title);
+}, "deferral did not focus the kept proposal row in Work");
 page.close();
 
-page = await openPage(origin, {link: input.link + "-1", search: "?view=build"});
-const proposal = await until(() => page.$('.build-waiting a[href="/views' + proposalURL + '"]'),
+page = await openPage(origin, {link: input.link + "-1", search: ""});
+const proposal = await until(() => page.$('.workspace-rows a[href="/views' + proposalURL + '"]'),
   "the same proposal could not be reopened after deferral");
 expect(!page.$(".workspace-count"), "the postponed proposal returned to Needs you after reload");
 proposal.click();
 await until(() => page.text("main h1") === input.title, "the exact deferred proposal did not reopen");
+page.close();
+`)
+}
+
+// TestViewsPageKeepsProposalQuestionsAnswerable leaves an unrelated review in
+// Needs you while the kept change reopens with both of its questions.
+func TestViewsPageKeepsProposalQuestionsAnswerable(t *testing.T) {
+	t.Parallel()
+	fixture := newBuildProposalPageFixture(t, true)
+	const title = "Decide how to notify customers"
+	card := mustPropose(t, fixture.ControlPlane, asCaller(pageOwner, CallerGuide), "notices", title,
+		refundAnalysis(title, answerQuestions(payoutDraft)...))
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": card.ChangeID, "revision": card.RequestRevision, "title": card.Summary,
+		"question": card.Ambiguities[0].ID, "first": payoutQuestion, "second": noticeQuestion,
+	}, `
+const proposal = "?change=" + input.change + "&revision=" + input.revision;
+let page = await openPage(origin, {link: input.link, search: proposal + "&decision=" + input.question});
+await until(() => page.text(".workspace-count") === "3", "both questions and the unrelated review were not present");
+const notNow = await until(() => page.$$("main button").find(button => button.textContent === "Not now" && !button.disabled),
+  "the active question offered no way to keep the proposal");
+notNow.click();
+await until(() => page.text(".workspace-count") === "1" &&
+  page.win.document.activeElement?.textContent.includes("Kept for later · 2 questions"),
+  "Work did not keep two questions and drop only their Needs you entries");
+expect(page.sent("POST", "/team/messages").length === 0, "Not now posted a message");
+page.close();
+
+page = await openPage(origin, {link: input.link + "-1"});
+const open = await until(() => page.$('.workspace-rows a[href="/views' + proposal + '"]'),
+  "the deferred change did not survive reopening Work");
+open.click();
+await until(() => page.text(".decision-stepper h2") === input.first && page.text(".proposal-deferred") === "Kept for later",
+  "reopening did not show the first kept question");
+const answer = await until(() => page.$$(".ui-question-pick").find(button => button.textContent.trim().startsWith("Original payment") && !button.disabled),
+  "the kept question could not be answered");
+answer.click();
+await until(() => page.text(".decision-stepper h2") === input.second && page.text(".workspace-count") === "2",
+  "saving the answer did not clear the deferral and restore the remaining question to Needs you");
+expect(page.$(".proposal-deferred") === null, "the proposal stayed kept after recording an answer");
+page.close();
+`)
+}
+
+// TestViewsPageLandsOnTheBuildUpdate follows Not now and Discard update for
+// the active build's own change, including a reload after the discard.
+func TestViewsPageLandsOnTheBuildUpdate(t *testing.T) {
+	t.Parallel()
+	fixture := newBuildProposalPageFixture(t, true)
+	user := asCaller(pageOwner, CallerUser)
+	guide := asCaller(pageOwner, CallerGuide)
+	agreed := fixture.progress.Target.Agreements[0]
+	card, err := fixture.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	payload := revisionPayload(card.ChangeID, card.RequestRevision, "Change the shipment receipt", card.Examples[0].ID)
+	payload.Analysis.Ambiguities = []*genhighbay.CP1AnalysisAmbiguity{}
+	proposed, err := fixture.ReviseChange(guide, payload)
+	require.NoError(t, err)
+	require.NotNil(t, proposed.ProposedRevision)
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{
+		"change": card.ChangeID, "revision": proposed.ProposedRevision.RequestRevision, "title": proposed.ProposedRevision.Summary,
+		"agreed": card.Summary,
+	}, `
+const proposal = "?change=" + input.change + "&revision=" + input.revision;
+let page = await openPage(origin, {link: input.link, search: proposal});
+const notNow = await until(() => page.$$("main button").find(button => button.textContent === "Not now" && !button.disabled),
+  "the update offered no way to keep it for later");
+notNow.click();
+const card = await until(() => {
+  const active = page.win.document.activeElement;
+  return active?.closest('section[aria-label="Proposed during this build"]') &&
+    active.textContent.includes("Kept for later") && active.textContent.includes(input.title) && active;
+}, "deferral did not focus the kept update card on Build").catch(error => {
+  const request = page.sent("POST", "/changes/" + input.change + "/defer")[0];
+  const active = page.win.document.activeElement;
+  throw new Error(error.message + "\n" + JSON.stringify({
+    view: page.win.location.search, step: page.text("main h1"),
+    active: active?.outerHTML.slice(0, 320), rail: page.text(".build-waiting").slice(0, 500),
+    response: request?.status,
+  }));
+});
+card.querySelector("a").click();
+const discard = await until(() => page.$$("main button").find(button => button.textContent === "Discard update" && !button.disabled),
+  "the kept update could not be discarded");
+discard.click();
+const confirm = await until(() => page.$$("dialog[open] button").find(button => button.textContent === "Discard update" && !button.disabled),
+  "discard did not ask for confirmation");
+confirm.click();
+await until(() => {
+  const active = page.win.document.activeElement;
+  return active?.closest('section[aria-label="Proposed during this build"]') &&
+    active.textContent.includes("Discarded") && active.textContent.includes("This build doesn’t change.");
+}, "discard did not focus the confirmation card on Build");
+expect(page.text('section[aria-label="In this build"]').includes(input.agreed),
+  "discard changed the build's saved agreement");
+page.close();
+
+page = await openPage(origin, {link: input.link + "-1", search: "?view=build"});
+await until(() => page.text('section[aria-label="In this build"]').includes(input.agreed),
+  "reopening did not show the original agreement");
+expect(!page.text('section[aria-label="Proposed during this build"]').includes("Discarded"),
+  "discard confirmation was saved across visits");
 page.close();
 `)
 }

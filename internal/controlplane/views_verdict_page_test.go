@@ -239,6 +239,12 @@ func TestViewsPageShowsReviewAfterAgreement(t *testing.T) {
 				})
 				assert.NoError(t, err)
 			})
+			ps.act("keep-update", func() {
+				_, err := cp.DeferProposal(asCaller(pageOwner, CallerUser), &genhighbay.ChangeRevision{
+					ChangeID: agreed.ChangeID, RequestRevision: nextRevision,
+				})
+				assert.NoError(t, err)
+			})
 			runPageScript(t, ps, map[string]any{
 				"change": agreed.ChangeID, "want": check.want, "nextRevision": nextRevision, "agreedRevision": agreed.RequestRevision,
 				"agreedSummary": agreed.Summary, "nextReady": check.name == "dissent",
@@ -289,6 +295,11 @@ if (input.nextRevision) {
   const update = page.$('main a[href="/views?change=' + input.change + '&revision=' + input.nextRevision + '"]');
   expect(input.nextReady ? update?.textContent.trim() === "Read the update" : update === null,
     "the build did not match the waiting proposal's readiness");
+  await control(origin, "act", { key: "keep-update" });
+  page.win.history.pushState(null, "", address);
+  page.win.dispatchEvent(new page.win.PopStateEvent("popstate"));
+  await until(() => review()?.textContent.includes(input.want) && page.$(".verification-update") === null,
+    "Validate still prompted to read the kept update");
 }
 page.close();
 `)

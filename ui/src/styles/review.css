@@ -85,6 +85,14 @@
   min-inline-size: 0;
 }
 
+.ui-question-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
 .ui-question-turn {
   margin: 0;
   display: inline-flex;

@@ -686,8 +686,9 @@ type Service interface {
 	// verification settings, where no test writer is used, is refused and changes
 	// nothing.
 	ReportTestsFinished(context.Context, *ReportTestsFinishedPayload) (res *TestWriterAssignmentSummary, err error)
-	// Take the exact proposal out of Needs you so the owner can review it later.
-	// The proposal stays available to read and agree to.
+	// Take the exact proposal and its open questions out of Needs you so the owner
+	// can review it later. The proposal stays available to read, answer, and agree
+	// to.
 	DeferProposal(context.Context, *ChangeRevision) (res *WorkspaceOverview, err error)
 	// Add an ordered prefix of the waiting agreements to the build. Highbay checks
 	// the exact agreements and the newest accepted target, then saves the new
@@ -3329,6 +3330,14 @@ type PromotionApproval struct {
 	// Where the verification tests came from: evaluator when using the operator's
 	// stored evaluator, or written_tests with their commit and a notice.
 	TestSource VerificationTestSource
+}
+
+// A saved choice to review a proposal later. The proposal stays available in
+// Work and its questions stay answerable.
+type ProposalDeferral struct {
+	// Decision keys and ambiguity IDs still available to answer on this proposal.
+	// An empty list means there are no open questions.
+	QuestionKeys []string
 }
 
 // ProposeChangePayload is the payload type of the highbay service
@@ -6299,6 +6308,8 @@ type WorkspaceChange struct {
 	State string
 	// The proposed revision when state is proposal.
 	RequestRevision *string
+	// The owner's choice to review this exact proposed revision later, when saved.
+	Deferral *ProposalDeferral
 	// Notification state for a request saved during repository setup.
 	Delivery *BriefDelivery
 	// The action the workspace can offer for a saved brief. Absent on a proposal.
@@ -13493,6 +13504,24 @@ func validatejsonPromotionApprovalTransport(value *jsonPromotionApprovalTranspor
 			}
 		}
 
+	}
+	return err
+}
+
+// jsonProposalDeferralTransport stores JSON fields until they have been validated.
+type jsonProposalDeferralTransport struct {
+	// Decision keys and ambiguity IDs still available to answer on this proposal.
+	// An empty list means there are no open questions.
+	QuestionKeys []string `json:"question_keys"`
+}
+
+// validatejsonProposalDeferralTransport checks decoded JSON before it becomes a service value.
+func validatejsonProposalDeferralTransport(value *jsonProposalDeferralTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.QuestionKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_keys", "body"))
 	}
 	return err
 }
@@ -21808,6 +21837,8 @@ type jsonWorkspaceChangeTransport struct {
 	State *string `json:"state"`
 	// The proposed revision when state is proposal.
 	RequestRevision *string `json:"request_revision,omitempty"`
+	// The owner's choice to review this exact proposed revision later, when saved.
+	Deferral *jsonProposalDeferralTransport `json:"deferral,omitempty"`
 	// Notification state for a request saved during repository setup.
 	Delivery *jsonBriefDeliveryTransport `json:"delivery,omitempty"`
 	// The action the workspace can offer for a saved brief. Absent on a proposal.
@@ -21831,6 +21862,11 @@ func validatejsonWorkspaceChangeTransport(value *jsonWorkspaceChangeTransport) (
 	if value.State != nil {
 		if !(*value.State == "brief_saved" || *value.State == "reading" || *value.State == "proposal") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"brief_saved", "reading", "proposal"}))
+		}
+	}
+	if value.Deferral != nil {
+		if err2 := validatejsonProposalDeferralTransport(value.Deferral); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	if value.Delivery != nil {
@@ -26019,6 +26055,14 @@ func validateProjectTeamRoleOriginal(value *ProjectTeamRole) (err error) {
 	return err
 }
 
+// validateProposalDeferralOriginal checks the original typed value before JSON conversion.
+func validateProposalDeferralOriginal(value *ProposalDeferral) (err error) {
+	if value.QuestionKeys == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_keys", "value"))
+	}
+	return err
+}
+
 // validateProposeChangePayloadOriginal checks the original typed value before JSON conversion.
 func validateProposeChangePayloadOriginal(value *ProposeChangePayload) (err error) {
 	if value.Analysis == nil {
@@ -28748,6 +28792,11 @@ func validateWorkspaceVerdictOriginal(value *WorkspaceVerdict) (err error) {
 func validateWorkspaceChangeOriginal(value *WorkspaceChange) (err error) {
 	if !(value.State == "brief_saved" || value.State == "reading" || value.State == "proposal") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"brief_saved", "reading", "proposal"}))
+	}
+	if value.Deferral != nil {
+		if err2 := validateProposalDeferralOriginal(value.Deferral); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
 	}
 	if value.Delivery != nil {
 		if err2 := validateBriefDeliveryOriginal(value.Delivery); err2 != nil {
@@ -51972,6 +52021,95 @@ func DecodePromotionApproval(data []byte) (out *PromotionApproval, err error) {
 	return out, nil
 }
 
+// EncodeProposalDeferral turns a service value into JSON using the field names in the Goa design.
+func EncodeProposalDeferral(in *ProposalDeferral) ([]byte, error) {
+	if err := checkProposalDeferralValue(in); err != nil {
+		return nil, fmt.Errorf("encode ProposalDeferral JSON: %w", err)
+	}
+	if err := validateProposalDeferralOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate ProposalDeferral value: %w", err)
+	}
+	var body *jsonProposalDeferralTransport
+	{
+		body = &jsonProposalDeferralTransport{}
+		body.QuestionKeys = make([]string, len(in.QuestionKeys))
+		for i, val := range in.QuestionKeys {
+			body.QuestionKeys[i] = val
+		}
+	}
+	if err := validatejsonProposalDeferralTransport(body); err != nil {
+		return nil, fmt.Errorf("validate ProposalDeferral JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode ProposalDeferral JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateProposalDeferralValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateProposalDeferralValue(in *ProposalDeferral) error {
+	if err := checkProposalDeferralValue(in); err != nil {
+		return fmt.Errorf("validate ProposalDeferral value: %w", err)
+	}
+	if err := validateProposalDeferralOriginal(in); err != nil {
+		return fmt.Errorf("validate ProposalDeferral value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "ProposalDeferral")
+	}
+
+	var body *jsonProposalDeferralTransport
+	{
+		body = &jsonProposalDeferralTransport{}
+		body.QuestionKeys = make([]string, len(in.QuestionKeys))
+		for i, val := range in.QuestionKeys {
+			body.QuestionKeys[i] = val
+		}
+	}
+	if err := validatejsonProposalDeferralTransport(body); err != nil {
+		return fmt.Errorf("validate ProposalDeferral value: %w", err)
+	}
+	return nil
+}
+
+// DecodeProposalDeferral checks JSON field names from the Goa design and returns a service value.
+func DecodeProposalDeferral(data []byte) (out *ProposalDeferral, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode ProposalDeferral JSON: %w", err)
+	}
+	if err := validateProposalDeferralJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode ProposalDeferral JSON: %w", err)
+	}
+	var body *jsonProposalDeferralTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode ProposalDeferral JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode ProposalDeferral JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode ProposalDeferral JSON after first value: %w", err)
+	}
+	if err := validatejsonProposalDeferralTransport(body); err != nil {
+		return out, fmt.Errorf("validate ProposalDeferral JSON: %w", err)
+	}
+	{
+		out = &ProposalDeferral{}
+		out.QuestionKeys = make([]string, len(body.QuestionKeys))
+		for i, val := range body.QuestionKeys {
+			out.QuestionKeys[i] = val
+		}
+	}
+	return out, nil
+}
+
 // EncodeProposeChangePayload turns a service value into JSON using the field names in the Goa design.
 func EncodeProposeChangePayload(in *ProposeChangePayload) ([]byte, error) {
 	if err := checkProposeChangePayloadValue(in); err != nil {
@@ -72400,6 +72538,9 @@ func EncodeWorkspaceChange(in *WorkspaceChange) ([]byte, error) {
 			action := jsonBriefActionTransport(*in.Action)
 			body.Action = &action
 		}
+		if in.Deferral != nil {
+			body.Deferral = encodeProposalDeferralToProposalDeferralTransport(in.Deferral)
+		}
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport3(in.Delivery)
 		}
@@ -72440,6 +72581,9 @@ func ValidateWorkspaceChangeValue(in *WorkspaceChange) error {
 		if in.Action != nil {
 			action := jsonBriefActionTransport(*in.Action)
 			body.Action = &action
+		}
+		if in.Deferral != nil {
+			body.Deferral = encodeProposalDeferralToProposalDeferralTransport(in.Deferral)
 		}
 		if in.Delivery != nil {
 			body.Delivery = encodeBriefDeliveryToBriefDeliveryTransport3(in.Delivery)
@@ -72485,6 +72629,9 @@ func DecodeWorkspaceChange(data []byte) (out *WorkspaceChange, err error) {
 		if body.Action != nil {
 			action := BriefAction(*body.Action)
 			out.Action = &action
+		}
+		if body.Deferral != nil {
+			out.Deferral = decodeProposalDeferralTransportToProposalDeferral(body.Deferral)
 		}
 		if body.Delivery != nil {
 			out.Delivery = decodeBriefDeliveryTransportToBriefDelivery(body.Delivery)
@@ -75275,6 +75422,16 @@ func decodePromotionApprovalTransportToPromotionApproval(v *jsonPromotionApprova
 	return res
 }
 
+func decodeProposalDeferralTransportToProposalDeferral(v *jsonProposalDeferralTransport) *ProposalDeferral {
+	res := &ProposalDeferral{}
+	res.QuestionKeys = make([]string, len(v.QuestionKeys))
+	for i, val := range v.QuestionKeys {
+		res.QuestionKeys[i] = val
+	}
+
+	return res
+}
+
 func decodeProposedRevisionTransportToProposedRevision(v *jsonProposedRevisionTransport) *ProposedRevision {
 	res := &ProposedRevision{
 		Prompt:          *v.Prompt,
@@ -77923,6 +78080,9 @@ func decodeWorkspaceChangeTransportToWorkspaceChange(v *jsonWorkspaceChangeTrans
 		action := BriefAction(*v.Action)
 		res.Action = &action
 	}
+	if v.Deferral != nil {
+		res.Deferral = decodeProposalDeferralTransportToProposalDeferral(v.Deferral)
+	}
 	if v.Delivery != nil {
 		res.Delivery = decodeBriefDeliveryTransportToBriefDelivery(v.Delivery)
 	}
@@ -80248,6 +80408,16 @@ func encodePromotionApprovalToPromotionApprovalTransport4(v *PromotionApproval) 
 		testSourceValue = u
 	}
 	res.TestSource = &testSourceValue
+
+	return res
+}
+
+func encodeProposalDeferralToProposalDeferralTransport(v *ProposalDeferral) *jsonProposalDeferralTransport {
+	res := &jsonProposalDeferralTransport{}
+	res.QuestionKeys = make([]string, len(v.QuestionKeys))
+	for i, val := range v.QuestionKeys {
+		res.QuestionKeys[i] = val
+	}
 
 	return res
 }
@@ -84097,6 +84267,9 @@ func encodeWorkspaceChangeToWorkspaceChangeTransport(v *WorkspaceChange) *jsonWo
 	if v.Action != nil {
 		action := jsonBriefActionTransport(*v.Action)
 		res.Action = &action
+	}
+	if v.Deferral != nil {
+		res.Deferral = encodeProposalDeferralToProposalDeferralTransport(v.Deferral)
 	}
 	if v.Delivery != nil {
 		res.Delivery = encodeBriefDeliveryToBriefDeliveryTransport3(v.Delivery)
@@ -99409,6 +99582,66 @@ func validateProjectTeamJSONValue3(path string, value any, description string) e
 	return nil
 }
 
+// validateProposalDeferralJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposalDeferralJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "question_keys":
+			if err := validateProposalDeferralJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Decision keys and ambiguity IDs still available to answer on this proposal. An empty list means there are no open questions.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"question_keys",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposalDeferralJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposalDeferralJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // validateProposeChangePayloadJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateProposeChangePayloadJSONValue(path string, value any, description string) error {
 	field := path
@@ -110725,6 +110958,13 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 			); err != nil {
 				return err
 			}
+		case "deferral":
+			if err := validateProposalDeferralJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The owner's choice to review this exact proposed revision later, when saved.",
+			); err != nil {
+				return err
+			}
 		case "delivery":
 			if err := validateBriefDeliveryJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -110757,6 +110997,7 @@ func validateWorkspaceChangeJSONValue(path string, value any, description string
 			return unknownJSONFieldError(path, key, []string{
 				"action",
 				"change_id",
+				"deferral",
 				"delivery",
 				"request_revision",
 				"state",
@@ -119662,6 +119903,40 @@ func checkPromotionApprovalValue(in *PromotionApproval) error {
 	return nil
 }
 
+// checkProposalDeferralValue checks text and cycles before conversion.
+func checkProposalDeferralValue(in *ProposalDeferral) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkProposalDeferralProposalDeferralValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkProposalDeferralProposalDeferralValue checks one generated value on the active path.
+func checkProposalDeferralProposalDeferralValue(in *ProposalDeferral, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		for index1, item1 := range in.QuestionKeys {
+			_ = index1
+			_ = item1
+			if !utf8.ValidString(string(item1)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(generatedJSONChildPath(field, "question_keys", false), strconv.Itoa(index1), true))
+			}
+		}
+	}
+	return nil
+}
+
 // checkProposeChangePayloadValue checks text and cycles before conversion.
 func checkProposeChangePayloadValue(in *ProposeChangePayload) error {
 	if in == nil {
@@ -125960,6 +126235,9 @@ func checkWorkspaceChangeWorkspaceChangeValue(in *WorkspaceChange, field string,
 			if !utf8.ValidString(string(*in.RequestRevision)) {
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "request_revision", false))
 			}
+		}
+		if err := checkProposalDeferralProposalDeferralValue(in.Deferral, generatedJSONChildPath(field, "deferral", false), active); err != nil {
+			return err
 		}
 		if err := checkBriefDeliveryBriefDeliveryValue(in.Delivery, generatedJSONChildPath(field, "delivery", false), active); err != nil {
 			return err

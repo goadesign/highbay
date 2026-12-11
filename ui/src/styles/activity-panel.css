@@ -22,6 +22,10 @@
   scroll-padding-block-end: 72px;
 }
 
+#highbay-workspace-view [data-proposal-arrival] {
+  scroll-margin-block-end: calc(var(--workspace-activity-h) + var(--s2));
+}
+
 #highbay-workspace-view:has(> .ui-dock[data-expanded="true"]:not([data-state="closing"])) > .workspace-activity-panel {
   display: none;
 }

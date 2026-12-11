@@ -239,7 +239,7 @@ var BuildTargetChanged = Type("BuildTargetChanged", func() {
 // buildTargetMethods declares the owner's entry point into a continuous build.
 func buildTargetMethods() {
 	Method("defer_proposal", func() {
-		Description("Take the exact proposal out of Needs you so the owner can review it later. The proposal stays available to read and agree to.")
+		Description("Take the exact proposal and its open questions out of Needs you so the owner can review it later. The proposal stays available to read, answer, and agree to.")
 		Payload(ChangeRevision)
 		Result(WorkspaceOverview)
 		Error("not_found", ErrorResult, "The named Change Card does not exist.")

@@ -2,7 +2,7 @@
 // a stable left stage list (Prepare, Services, Acceptance tests, Verify) paired with a
 // calm right detail pane that keeps failed
 // verification reasons visible through repair, and shows an in-place completion hero.
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
 import type {
@@ -86,7 +86,8 @@ interface BuildViewProps {
   autoVerifyFailure?: AutoVerifyFailure;
   included: readonly BuildAgreementRow[];
   waiting: readonly BuildAgreementRow[];
-  proposals: readonly { id: string; title: string; address: WorkspaceAddress; replacement: boolean }[];
+  proposals: readonly { id: string; title: string; address: WorkspaceAddress; replacement: boolean; deferred: boolean }[];
+  discarded?: { id: string; title: string };
   onNavigate: (address: WorkspaceAddress) => void;
   offline?: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
@@ -300,7 +301,7 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, testerRole, testerBlocker, verification, autoVerifyFailure,
-  included, waiting, proposals, onNavigate,
+  included, waiting, proposals, discarded, onNavigate,
   offline = false, serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, recovery, controls, busy,
@@ -311,6 +312,37 @@ export function BuildView({
   const [focusPinned, setFocusPinned] = useState<{ targetID?: string; key: string } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const detailRef = useRef<HTMLElement | null>(null);
+  const membershipRef = useRef<HTMLElement | null>(null);
+  const membershipPosition = useRef<{ top: number; width: number } | undefined>(undefined);
+
+  useLayoutEffect(() => {
+    const membership = membershipRef.current;
+    if (membership === null) {
+      membershipPosition.current = undefined;
+      return;
+    }
+    const previous = membershipPosition.current;
+    const position = { top: membership.offsetTop, width: membership.offsetWidth };
+    membershipPosition.current = position;
+    if (previous === undefined || previous.width !== position.width || previous.top === position.top ||
+        typeof membership.getAnimations !== "function") return;
+    const style = getComputedStyle(membership);
+    const duration = Number.parseFloat(style.getPropertyValue("--dur-medium"));
+    if (!(duration > 0)) return;
+    const running = membership.getAnimations().find((animation) => animation.id === "build-membership-position");
+    const transform = running === undefined ? "none" : style.transform;
+    const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+    running?.cancel();
+    // Let the current agreement move from its last visible position when
+    // a proposal arrives or leaves the rail above it.
+    membership.animate([
+      { transform: `translateY(${previous.top - position.top + offset}px)` },
+      { transform: "translateY(0)" },
+    ], {
+      id: "build-membership-position", duration, fill: "backwards",
+      easing: style.getPropertyValue("--ease-decel").trim(),
+    });
+  });
 
   useEffect(() => {
     if (focusPinned === null || detailRef.current === null || typeof document === "undefined") return;
@@ -320,7 +352,9 @@ export function BuildView({
   });
 
   const rebuild = controls?.rebuild === undefined ? undefined : { title: controls.title, ...controls.rebuild };
-  const membershipTitle = included.length > 1 ? "In the build" : "What you agreed to";
+  const addWaiting = onAddWaiting === undefined ? null : (
+    <Button variant="secondary" disabled={busy} onClick={onAddWaiting}>Add to this build now</Button>
+  );
   const nowMs = useCalmNow(!offline);
   const preparing = preparationSteps.length > 0;
   const setupStopped = phase === "setup_blocked";
@@ -482,38 +516,46 @@ export function BuildView({
               );
             })}
           </ul>
-          {proposals.length === 0 ? null : (
-            <section className="build-waiting">
-              <h2>Ready to review</h2>
-              <ul>
-                {proposals.map(({ id, title, address, replacement }) => <li className="workspace-actions" key={id}>
-                  <span>{title}</span>
-                  <WorkspaceLink variant="accent" address={address} onNavigate={onNavigate}
-                    label={replacement ? `Read the update: ${title}` : `Review design: ${title}`}>
-                    {replacement ? "Read the update" : "Review design"}
-                  </WorkspaceLink>
-                </li>)}
-              </ul>
-            </section>
-          )}
-          {waiting.length === 0 ? null : (
-            <section className="build-waiting">
-              <h2>Agreed for the next build</h2>
-              <ul aria-label="Waiting agreements">
-                {waiting.map((item) => <li key={item.id}>
-                  <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
-                  {item.detail === undefined ? null : <small>{item.detail}</small>}
-                </li>)}
-              </ul>
-              {onAddWaiting === undefined ? null : (
-                <Button variant="secondary" disabled={busy} onClick={onAddWaiting}>Add to this build now</Button>
+          {proposals.length === 0 && waiting.length === 0 && discarded === undefined ? null : (
+            <section className="build-waiting" aria-label="Proposed during this build">
+              <h2>Proposed during this build</h2>
+              {discarded === undefined ? null : (
+                <div className="build-proposal-card" tabIndex={-1} data-proposal-arrival={`discarded:${discarded.id}`}>
+                  <h3>Discarded</h3>
+                  <p>{discarded.title}</p>
+                  <small>This build doesn’t change.</small>
+                </div>
               )}
+              {proposals.length === 0 ? null : <ul>
+                {proposals.map(({ id, title, address, replacement, deferred }) => {
+                  const action = replacement ? "Read the update" : deferred ? "Open" : "Review design";
+                  return <li className="build-proposal-card" key={id} tabIndex={deferred ? -1 : undefined}
+                    data-proposal-arrival={deferred ? `deferred:${id}` : undefined}>
+                    <h3>{deferred ? "Kept for later" : "Ready to review"}</h3>
+                    <p>{title}</p>
+                    <WorkspaceLink variant="accent" address={address} onNavigate={onNavigate}
+                      label={`${action}: ${title}`}>{action}</WorkspaceLink>
+                  </li>;
+                })}
+              </ul>}
+              {waiting.length === 0 ? null : <>
+                <ul aria-label="Waiting agreements">
+                  {waiting.map((item) => <li className="build-proposal-card" key={item.id} tabIndex={-1}
+                    data-proposal-arrival={`agreed:${item.id}`}>
+                    <h3>Agreed for the next build</h3>
+                    <WorkspaceLink address={item.address} onNavigate={onNavigate}>{item.title}</WorkspaceLink>
+                    {item.detail === undefined ? null : <small>{item.detail}</small>}
+                    {waiting.length === 1 ? addWaiting : null}
+                  </li>)}
+                </ul>
+                {waiting.length > 1 ? addWaiting : null}
+              </>}
             </section>
           )}
           {included.length === 0 && agreedDesign === undefined ? null : (
-            <section className="build-agreement-card" aria-label={membershipTitle}>
+            <section ref={membershipRef} className="build-agreement-card" aria-label="In this build">
               <div className="build-agreement-head">
-                <h2>{membershipTitle}</h2>
+                <h2>In this build</h2>
                 {included.length === 1 && !busy ? (
                   <BuildChangeMenu item={included[0]} index={0} count={1} onSelect={setChangeToSetAside} />
                 ) : null}

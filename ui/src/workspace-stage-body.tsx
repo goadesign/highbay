@@ -1,7 +1,6 @@
 // WorkspaceStageBody selects and renders the primary stage view for the current WorkspaceAddress.
 import React from "react";
 import { BriefSources, OriginalBrief } from "./features/brief/brief-view";
-import { agreementKey } from "./features/build/build-model";
 import {
   AgreedBuildDesign, BuildStartRefused,
   ProjectBuildBand, ProjectSetAside, type BuildAgreementRow, type SetAsideSelection,
@@ -30,7 +29,7 @@ import {
 import { isActiveTestRepair } from "./domain/test-repair";
 import { serverRoleAttentionByHandle, type ConfigurableAgentRole } from "./domain/roles";
 import { choicesForLaunch, installedClient, type AgentChoices } from "./domain/launch-choices";
-import { type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
+import { changeRevisionKey, type DesignPosition, type VerdictAddress, type WorkspaceAddress, workspaceURL } from "./domain/journey";
 import { matchingGeneratedMarkers } from "./domain/document-text";
 import { designChangePosition } from "./domain/design-path";
 import type {
@@ -45,12 +44,13 @@ import {
   confirmationFor, lastDocumentEdit, pendingDocumentEdit, proposalDecisionStorageKey, reviseAnswersMessage, saveStoredValue,
   selectedDesignRevisionFor, storedValue,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
-  type SelectedChangeContent, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
 
 export interface WorkspaceStageBodyProps {
   hasCurrentDesign: boolean;
   mergeNotice?: ProjectMergeNotice;
+  proposalArrival?: ProposalArrival;
   address: WorkspaceAddress;
   workspace: WorkspaceOverview;
   disconnected: boolean;
@@ -151,7 +151,7 @@ export interface WorkspaceStageBodyProps {
 
 export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactElement {
   const {
-    hasCurrentDesign, mergeNotice, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
+    hasCurrentDesign, mergeNotice, proposalArrival, address, workspace, disconnected, disabled, buildBusy, showBuild, onPauseBuild,
     heading, buildTitle, buildAddress, buildVerdict, building, missingAgreementTitle, agreementRow,
     included, waitingAgreements, preparingAgreements, setAsideAgreements, buildDetails, buildDesign,
     testFindings, testFindingsError, buildError, buildOutcome, refusedStart, refusedAgreement,
@@ -294,6 +294,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     return (
       <WorkspaceBuildStage
         workspace={workspace}
+        proposalArrival={proposalArrival}
         heading={heading}
         buildTitle={buildTitle}
         buildAddress={buildAddress}
@@ -379,7 +380,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     );
     const canMerge = branch !== undefined && branchCommit !== undefined && completed !== undefined &&
       markedMerged === undefined && (canRetry || approval === "available");
-    const waitingProposal = workspace.ready_proposals[0];
+    const deferredProposals = new Set(workspace.designing.flatMap(({ change_id, request_revision, deferral }) =>
+      deferral !== undefined && request_revision !== undefined ? [changeRevisionKey({ change_id, request_revision })] : []));
+    const waitingProposal = workspace.ready_proposals.find((proposal) => !deferredProposals.has(changeRevisionKey(proposal)));
     const checkableTarget = targetProgress !== undefined && targetProgress.target.id === history.current_target_id &&
       assembledCommit !== undefined && !targetProgress.paused && targetProgress.setup.progress.state === "ready" &&
       latestRun?.state !== "running" ? targetProgress.target.id : undefined;
@@ -435,6 +438,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         history={history}
         currentResult={currentResult}
         currentNotice={notice?.type === "verdict" ? notice.value : undefined}
+        deferredProposals={deferredProposals}
         branch={branch}
         branchCommit={branchCommit}
         merged={markedMerged}
@@ -450,7 +454,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onCheckAgain={checkableTarget === undefined ? undefined : () => onCheckTargetAgain(checkableTarget, buildAddress, at)}
         onSetAside={target?.id !== run.target_id || target.agreements.length < 2 ||
           run.state.type !== "completed" || run.state.value.report.passed ? undefined : (agreement) => {
-          const index = target.agreements.findIndex((item) => agreementKey(item) === agreementKey(agreement));
+          const index = target.agreements.findIndex((item) => changeRevisionKey(item) === changeRevisionKey(agreement));
           if (index < 0) return;
           onSelectVerdictSetAside({
             title: agreement.summary,
@@ -683,13 +687,13 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
     );
     const confirmation = confirmationFor(changeID, design.revision);
     const pendingPredecessors = design.snapshot.based_on.slice(design.snapshot.agreed_predecessors.length);
-    const readyKeys = new Set(readyAgreements.map(agreementKey));
-    const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(agreementKey(item)));
-    const proposalsByRevision = new Map(workspace.ready_proposals.map((item) => [agreementKey(item), item]));
+    const readyKeys = new Set(readyAgreements.map(changeRevisionKey));
+    const readyPredecessors = design.snapshot.agreed_predecessors.filter((item) => readyKeys.has(changeRevisionKey(item)));
+    const proposalsByRevision = new Map(workspace.ready_proposals.map((item) => [changeRevisionKey(item), item]));
     const includedProposals = pendingPredecessors.flatMap((ref) => {
-      const proposal = proposalsByRevision.get(agreementKey(ref));
+      const proposal = proposalsByRevision.get(changeRevisionKey(ref));
       return proposal === undefined ? [] : [{
-        id: agreementKey(proposal),
+        id: changeRevisionKey(proposal),
         title: proposal.summary,
         address: { kind: "change", id: ref.change_id, proposal: { revision: ref.request_revision } } satisfies WorkspaceAddress,
       }];
@@ -795,6 +799,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         receiptUpdate={receiptUpdate}
         designUpdates={changeUpdates?.items ?? []}
         questionsToAnswer={questionsToAnswer}
+        deferred={design.deferred && selected.newerProposal === undefined}
         original={<OriginalBrief brief={brief} />}
         boundary={boundary === undefined ? undefined : (
           <DesignMarkdown
@@ -841,9 +846,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           change_id: changeID, update_id: updateID, request_revision: requestRevision, answer,
         }, address)}
         replacingBuild={replacingBuild}
-        onDefer={target === undefined || !readyProposal ? undefined : () => onUpdateProposal("defer_proposal", {
+        onDefer={!currentDesign || design.deferred || (!readyProposal && questionsToAnswer.size === 0) ? undefined : () => onUpdateProposal("defer_proposal", {
           change_id: changeID, request_revision: requestRevision,
-        }, buildAddress)}
+        }, replacingBuild ? buildAddress : { kind: "project" })}
         onDecline={savedCard?.proposed_revision?.request_revision !== requestRevision ? undefined : () =>
           onUpdateProposal(
             "decline_revision",

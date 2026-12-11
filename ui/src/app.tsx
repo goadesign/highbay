@@ -3,7 +3,7 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
-import { agreementKey, buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
+import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
 import { keepDocumentDrafts } from "./features/inspect/document-drafts";
@@ -16,7 +16,7 @@ import { hasAgentAttentionWaiting, hasLiveManagedWork, workingAgentHandles } fro
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
-  addressFromURL, workspaceURL,
+  addressFromURL, changeRevisionKey, workspaceURL,
   type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
 } from "./domain/journey";
 import type {
@@ -30,7 +30,7 @@ import { createCompanionController } from "./workspace-companion-controller";
 import { WorkspaceNeedsYouTray, WorkspaceNotices, WorkspaceOverlays } from "./workspace-overlays";
 import {
   addressForBuildTarget, browserLink, browserPause, buildVerdictAddress, buildWorkspaceAgreementLists,
-  clearProposalRevisionDrafts, collectPendingConfirmations,
+  clearProposalRevisionDrafts, collectPendingConfirmations, completedProposalArrival,
   hasMissingAgreementTitle, hasUnsentProposalDraft,
   proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange,
   resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor,
@@ -38,7 +38,7 @@ import {
   unsentProposalDraftText, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,
-  type SelectedChangeContent, type VerdictRead,
+  type ProposalArrival, type SelectedChangeContent, type VerdictRead,
 } from "./workspace-route";
 import { createSessionController } from "./workspace-session-controller";
 import { WorkspaceStageBody } from "./workspace-stage-body";
@@ -83,6 +83,7 @@ export function bootstrapViewsPage() {
   let proposalError: string | null = null;
   let proposalPending = false;
   let answerHandoff: AnswerHandoff | undefined;
+  let proposalArrival: ProposalArrival | undefined;
   let answerDraft: { key: string; value: QuestionDraft } | null = null;
   let reconnecting = false;
   // Keep the active read and its cancellation together so callers can wait
@@ -104,6 +105,7 @@ export function bootstrapViewsPage() {
       buildStartFailure = undefined;
       verdictRead = null;
       mergeNotice = undefined;
+      proposalArrival = undefined;
       adoption.resetSession();
       companion.resetSession();
       agents.resetSession();
@@ -167,8 +169,9 @@ export function bootstrapViewsPage() {
       hasUnsentProposalDraft(address, answerDraft) || documentDrafts.unsent().length > 0;
   }
 
-  function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, skipRefresh = false) {
+  function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, arrival?: ProposalArrival) {
     answerHandoff = undefined;
+    proposalArrival = arrival;
     const currentWalk = address.kind === "change" ? address.proposal?.walk : undefined;
     const nextWalk = next.kind === "change" ? next.proposal?.walk : undefined;
     const inspect = (address.kind === "change" && address.proposal?.design !== undefined) ||
@@ -195,7 +198,7 @@ export function bootstrapViewsPage() {
     brief.clearWakeMessage();
     render();
     if (!sameWalkFlow) view.focus();
-    if (!skipRefresh && !sameDesignRead && !sameMergedRead) void refresh();
+    if (!sameDesignRead && !sameMergedRead) void refresh();
   }
 
   async function refresh(preserveStage = false): Promise<boolean> {
@@ -379,7 +382,7 @@ export function bootstrapViewsPage() {
     }
     const liveTarget = refreshed ? workspace?.open_build?.target_progress?.target : acceptedTarget;
     const additionAccepted = add !== undefined && liveTarget !== undefined &&
-      add.agreements.every((agreement) => liveTarget.agreements.some((member) => agreementKey(member) === agreementKey(agreement)));
+      add.agreements.every((agreement) => liveTarget.agreements.some((member) => changeRevisionKey(member) === changeRevisionKey(agreement)));
     const rejectedBeforeAdmission = !updated.ok &&
       (updated.body?.name === "not_found" || updated.body?.name === "conflict" || updated.body?.name === "unprocessable");
     const startRefused = add?.base.kind === "no_open_build" && (refreshed || rejectedBeforeAdmission) &&
@@ -415,6 +418,7 @@ export function bootstrapViewsPage() {
     if (proposalPending || buildPending || !canAct()) return;
     const before = address;
     const owner = sessionCtrl.state.session;
+    const source = addTo === undefined ? view.querySelector(".stage-lead")?.getBoundingClientRect() : undefined;
     proposalPending = true;
     proposalError = null;
     render();
@@ -447,7 +451,9 @@ export function bootstrapViewsPage() {
         const members = openBuild?.target_progress?.target.agreements ??
           (openBuild === undefined ? undefined : [openBuild]);
         if (members !== undefined && (addTo === undefined || buildError === undefined)) {
-          navigate(addressForBuildTarget(members));
+          navigate(addressForBuildTarget(members), null, addTo === undefined ? {
+            kind: "agreed", changeID: agreement.change_id, revision: agreement.request_revision, from: source,
+          } : undefined);
         } else {
           const startError = buildError;
           navigate({ kind: "change", id: agreement.change_id, proposal: { revision: agreement.request_revision } });
@@ -465,6 +471,10 @@ export function bootstrapViewsPage() {
   ) {
     if (proposalPending || !canAct()) return;
     const before = address;
+    const previousWorkspace = workspace;
+    const previousProposal = selected?.design;
+    const source = operation === "defer_proposal" || operation === "decline_revision"
+      ? view.querySelector(".stage-lead")?.getBoundingClientRect() : undefined;
     const draftBeforeSend = submittedDraft === undefined ? null : storedValue(submittedDraft);
     proposalPending = true;
     proposalError = null;
@@ -511,8 +521,13 @@ export function bootstrapViewsPage() {
       else render();
       return result;
     }
-    if (result.ok) navigate(next);
-    else {
+    if (result.ok) {
+      if (operation === "defer_proposal" && workspace === previousWorkspace && "designing" in result.result) {
+        workspace = result.result;
+      }
+      const arrival = completedProposalArrival(operation, before, next, previousProposal, workspace?.open_build, source);
+      navigate(next, null, arrival);
+    } else {
       if (result.status === 409) await refresh();
       if (address === before && selected?.newerProposal === undefined) proposalError = result.message;
       render();
@@ -622,9 +637,9 @@ export function bootstrapViewsPage() {
     const openBuild = workspace.open_build;
     const targetProgress = openBuild?.target_progress;
     const target = targetProgress?.target;
-    const agreementTitles = new Map(workspace.agreement_summaries.map((item) => [agreementKey(item), item.summary]));
+    const agreementTitles = new Map(workspace.agreement_summaries.map((item) => [changeRevisionKey(item), item.summary]));
     const activeTitles = (target?.agreements ?? []).flatMap((item) => {
-      const summary = agreementTitles.get(agreementKey(item));
+      const summary = agreementTitles.get(changeRevisionKey(item));
       return summary === undefined ? [] : [{ change_id: item.change_id, summary }];
     });
     const changes = [...workspace.designing, ...activeTitles, ...workspace.merged, ...workspace.agreement_summaries];
@@ -812,6 +827,7 @@ export function bootstrapViewsPage() {
         )}
           <WorkspaceStageBody
           hasCurrentDesign={hasCurrentDesign}
+          proposalArrival={proposalArrival}
           mergeNotice={mergeNotice === undefined ? undefined : {
             ...mergeNotice,
             onDismiss: () => { mergeNotice = undefined; render(); },
@@ -901,6 +917,7 @@ export function bootstrapViewsPage() {
         />
         <WorkspaceOverlays
           address={address}
+          proposalArrival={proposalArrival}
           answerHandoff={answerHandoff?.changeID === current ? answerHandoff : undefined}
           stage={stage}
           disconnected={disconnected}
@@ -947,6 +964,7 @@ export function bootstrapViewsPage() {
   });
   window.addEventListener("popstate", () => {
     address = addressFromURL(window.location.search);
+    proposalArrival = undefined;
     selected = null;
     subjectError = null;
     verdictError = null;

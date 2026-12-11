@@ -2,9 +2,9 @@
 // Tester progress, server worker blockers, and persistent verification attempts
 // into the List-Detail BuildView.
 import React from "react";
-import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
+import { changeRevisionKey, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
 import {
-  activeAutoVerifyFailure, agreementKey, buildPreparationSteps, buildServices,
+  activeAutoVerifyFailure, buildPreparationSteps, buildServices,
   buildStageWorkers, buildWorkerName, builderRoleForSlice,
   workerBlockerForService, workerBlockerForTester,
 } from "./features/build/build-model";
@@ -15,11 +15,12 @@ import type {
   BuildAgreement, ChangeBuild, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
 import type { AgentsController } from "./workspace-agents-controller";
-import type { BuildOperation } from "./workspace-route";
+import type { BuildOperation, ProposalArrival } from "./workspace-route";
 import { WorkspaceLink, WorkspaceStage } from "./ui";
 
 export interface WorkspaceBuildStageProps {
   workspace: WorkspaceOverview;
+  proposalArrival?: ProposalArrival;
   heading?: string;
   buildTitle: string;
   buildAddress: WorkspaceAddress;
@@ -46,7 +47,7 @@ export interface WorkspaceBuildStageProps {
 }
 
 export function WorkspaceBuildStage({
-  workspace, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
+  workspace, proposalArrival, heading, buildTitle, buildVerdict, missingAgreementTitle, agreementRow,
   included, waitingAgreements, buildDetails, buildDesign, testFindings, testFindingsError,
   buildError, subjectError, buildBusy, disconnected, agents,
   serviceTitles, singleServiceKey, onPauseBuild, onNavigate, onRefresh, onUpdateBuild,
@@ -196,12 +197,26 @@ export function WorkspaceBuildStage({
       proposal: { revision: openBuild.request_revision, saved: true, walk: { kind: "flow", flowKey: flow.key } },
     } satisfies WorkspaceAddress,
   })) ?? [];
-  const proposals = workspace.ready_proposals.map((proposal) => ({
-    id: agreementKey(proposal),
-    title: proposal.summary,
-    address: { kind: "change", id: proposal.change_id, proposal: { revision: proposal.request_revision } } satisfies WorkspaceAddress,
-    replacement: activeTarget.agreements.some((item) => item.change_id === proposal.change_id),
-  }));
+  const readyProposals = new Set(workspace.ready_proposals.map(changeRevisionKey));
+  const proposals = workspace.designing.flatMap((proposal) => {
+    const revision = proposal.request_revision;
+    if (revision === undefined) return [];
+    const id = changeRevisionKey({ change_id: proposal.change_id, request_revision: revision });
+    const deferred = proposal.deferral !== undefined;
+    const replacement = activeTarget.agreements.some((item) => item.change_id === proposal.change_id);
+    if (!readyProposals.has(id) && !(deferred && replacement)) return [];
+    return [{
+      id, title: proposal.summary, deferred, replacement,
+      address: { kind: "change", id: proposal.change_id, proposal: { revision } } satisfies WorkspaceAddress,
+    }];
+  });
+  const discarded = proposalArrival?.kind === "discarded" && proposalArrival.buildStartedAt === openBuild.started_at &&
+    !workspace.designing.some((proposal) => proposal.change_id === proposalArrival.changeID) &&
+    !workspace.waiting.some(({ request }) => request.type === "design_update" && request.value.change_id === proposalArrival.changeID) &&
+    !workspace.activity.some(({ subject, work }) => subject.type === "change" &&
+      subject.value === proposalArrival.changeID && work.some(({ actor }) => actor.type === "design_update"))
+    ? { id: changeRevisionKey({ change_id: proposalArrival.changeID, request_revision: proposalArrival.revision }), title: proposalArrival.title }
+    : undefined;
 
   return (
     <BuildView
@@ -218,6 +233,7 @@ export function WorkspaceBuildStage({
       verification={verification}
       autoVerifyFailure={autoVerifyFailure}
       proposals={proposals}
+      discarded={discarded}
       included={included}
       waiting={waitingAgreements}
       onNavigate={onNavigate}
