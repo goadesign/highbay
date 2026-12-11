@@ -202,6 +202,14 @@
   font-size: 13px;
 }
 
+.decision-impact-card {
+  transition: opacity var(--dur-short) var(--ease-standard), transform var(--dur-short) var(--ease-decel);
+}
+
+@starting-style {
+  .decision-impact-card { opacity: 0.88; transform: translateY(-4px); }
+}
+
 .decision-rail-head {
   display: flex;
   flex-wrap: wrap;

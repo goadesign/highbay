@@ -192,6 +192,8 @@ export function ModalDialog({
       id={id}
       className="highbay-modal"
       data-variant={variant}
+      data-closing={!open || undefined}
+      inert={!open}
       aria-labelledby={titleId}
       aria-describedby={descId}
       onPointerDown={(event) => {

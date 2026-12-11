@@ -177,7 +177,8 @@ export function SourceView({ snapshot, position, address, onNavigate, request, o
     <pre className="goa-source-code" ref={code} aria-label={file} tabIndex={0}><code>
       {tokens.map((row, index) => (
         <span className="goa-source-line" key={index + 1} data-line={index + 1} tabIndex={-1}
-          data-selected={line === index + 1 || undefined}>
+          data-selected={line === index + 1 || undefined}
+          data-jump-highlight={line === index + 1 || undefined}>
           {row.map((token) => {
             const location = token.kind === "identifier" ? references.get(`${index + 1}:${token.column}`) : undefined;
             return (

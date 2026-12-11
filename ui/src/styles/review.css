@@ -388,7 +388,7 @@
 .live-team-toggle .icon {
   inline-size: 13px;
   block-size: 13px;
-  transition: transform 140ms ease-out;
+  transition: transform var(--dur-micro) var(--ease-standard);
 }
 .live-team-toggle[aria-expanded="true"] .icon {
   transform: rotate(180deg);
@@ -466,6 +466,7 @@
 }
 
 .ui-pill-option {
+  position: relative;
   appearance: none;
   display: inline-flex;
   align-items: center;
@@ -479,7 +480,6 @@
   font: 550 13.5px/1.25 var(--font);
   text-align: start;
   cursor: pointer;
-  transition: border-color 120ms ease-out;
 }
 .ui-pill-option::before {
   content: "";
@@ -489,6 +489,20 @@
   border-radius: 50%;
   border: 1.5px solid var(--faint);
   background: var(--surface);
+}
+
+.ui-pill-option::after {
+  content: "";
+  position: absolute;
+  inset-inline-start: 12px;
+  inset-block-start: 50%;
+  inline-size: 6px;
+  block-size: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  translate: 0 -50%;
+  transform: scale(0);
+  transition: transform var(--dur-micro) var(--ease-standard);
 }
 .ui-pill-option:hover {
   color: var(--text);
@@ -502,9 +516,10 @@
 }
 .ui-pill-option[aria-pressed="true"]::before {
   border-color: var(--accent);
-  background: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--accent-soft);
+  background: var(--accent-soft);
 }
+
+.ui-pill-option[aria-pressed="true"]::after { transform: scale(1); }
 .ui-pill-option:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

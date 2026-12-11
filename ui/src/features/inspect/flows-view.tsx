@@ -285,7 +285,7 @@ export function FlowsView({
                 {hasMultipleStories ? (
                   <p className="fl-story">{activeFlow.story}</p>
                 ) : null}
-                <div className="fl-head">
+                <div className="fl-head" data-jump-highlight={activeFlow.key === selectedFlowKey || undefined}>
                   <h2>{activeFlow.title}</h2>
                   <div className="fl-actions">
                     {subject === undefined ? null : (

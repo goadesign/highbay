@@ -1,6 +1,29 @@
 /* Form primitives, Radix Select popovers (ported directly from DDD assets/popovers.css),
    and inline row-request correction boxes (ported directly from DDD assets/row-request.css). */
 
+.workspace-options-panel {
+  z-index: 45;
+  min-width: 154px;
+  padding: var(--s1);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-lg);
+  transform-origin: var(--radix-dropdown-menu-content-transform-origin, top right);
+}
+
+.workspace-option {
+  padding: var(--s2) var(--s3);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+.workspace-option[data-highlighted] {
+  outline: none;
+  background: var(--accent-soft);
+}
+
 .ui-textarea,
 .ui-text-input {
   min-block-size: 36px;
@@ -12,7 +35,6 @@
   color: var(--text);
   font: inherit;
   line-height: 1.48;
-  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 
 .ui-textarea {
@@ -78,7 +100,6 @@
   cursor: pointer;
   font: 500 13.5px/1.25 var(--font);
   text-align: start;
-  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 
 .ui-select[data-size="sm"] {
@@ -120,6 +141,11 @@
   display: inline-grid;
   place-items: center;
   color: var(--muted);
+  transition: transform var(--dur-micro) var(--ease-standard);
+}
+
+.ui-select[data-state="open"] .ui-select-icon {
+  transform: rotate(180deg);
 }
 
 .ui-select-icon .icon {
@@ -140,6 +166,18 @@
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-lg);
+  transform-origin: var(--radix-select-content-transform-origin, top);
+}
+
+.workspace-options-panel[data-state="open"],
+.ui-select-content[data-state="open"] {
+  animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
+}
+
+.workspace-options-panel[data-state="closed"],
+.ui-select-content[data-state="closed"] {
+  pointer-events: none;
+  animation: highbay-menu-out 110ms var(--ease-accel) both;
 }
 
 .ui-select-viewport {
@@ -231,6 +269,11 @@
   background: var(--surface-2);
   color: var(--text);
   font-size: 14.5px;
+  transition: opacity var(--dur-short) var(--ease-standard), transform var(--dur-short) var(--ease-decel);
+}
+
+@starting-style {
+  .row-request { opacity: 0.88; transform: translateY(-4px); }
 }
 
 .row-request-label {
@@ -307,7 +350,7 @@
   inset-inline-start: 4px;
   inline-size: 1px;
   background: var(--border);
-  transition: background-color 120ms ease-out, inline-size 120ms ease-out, inset-inline-start 120ms ease-out;
+  transition: transform var(--dur-micro) var(--ease-standard);
 }
 
 .ui-split-handle::after {
@@ -321,14 +364,13 @@
   border-radius: var(--r-pill);
   background: var(--border-strong);
   opacity: 0.55;
-  transition: opacity 120ms ease-out, background-color 120ms ease-out;
+  transition: opacity var(--dur-micro) var(--ease-standard);
 }
 
 .ui-split-handle:hover::before,
 .ui-split-handle:focus-visible::before,
 .ui-split-pane[data-dragging="true"] .ui-split-handle::before {
-  inset-inline-start: 3px;
-  inline-size: 3px;
+  transform: scaleX(3);
   background: var(--accent);
 }
 

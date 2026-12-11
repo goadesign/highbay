@@ -439,7 +439,7 @@ export function BuildView({
   };
 
   return <>
-    <WorkspaceStage layout="wide" view="build">
+    <WorkspaceStage layout="wide" view="build" motionKey={stickyKey}>
       <header className="build-stage-header">
         <div className="build-stage-title">
           <h1>{heading}</h1>
@@ -497,7 +497,7 @@ export function BuildView({
                     onClick={() => onSelectRow(row.key)}
                     onKeyDown={(event) => onTabKeyDown(event, index)}
                   >
-                    <BuildStatusMark status={row.status} animated={row.pulse} />
+                    <BuildStatusMark key={targetID} status={row.status} animated={row.pulse} settle={!paused && !offline} />
                     <span className="build-list-copy">
                       <strong>{row.title}</strong>
                       <span>{row.summary}</span>

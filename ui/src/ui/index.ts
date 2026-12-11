@@ -2,7 +2,7 @@
 export { Alert, Badge, Button, Checkbox, FileInput, LinkButton, Textarea, TextInput } from "./primitives";
 export { Select, type SelectOption } from "./select";
 export { DropdownItem, DropdownMenu } from "./dropdown";
-export { Dock } from "./dock";
+export { Dock, DockTabActive } from "./dock";
 export { Popover } from "./popover";
 export { AgentChoiceFields, LaunchChoicesBox } from "./launch-choices";
 export { renderMessageMarkdown } from "./message-markdown";
@@ -26,7 +26,7 @@ export {
   ArrivalToast, NeedsYouTray,
   type ArrivalToastProps, type NeedsYouTrayProps,
 } from "./attention";
-export { isNarrowEditableFocused, usePresence, type PresenceState } from "./motion";
+export { isNarrowEditableFocused, useCheckSettling, usePresence, type PresenceState } from "./motion";
 export {
   LiveTeamCard,
   RoleAvatar,

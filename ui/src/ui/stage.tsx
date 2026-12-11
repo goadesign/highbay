@@ -1,6 +1,6 @@
 // Shared page stage frames keep solo forms, lead-and-rail decisions, wide
 // design overviews, and split rehearsals on one centralized layout system.
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 const NARROW_VIEWPORT_QUERY = "(max-width: 900px)";
 
@@ -40,6 +40,7 @@ interface WorkspaceStageProps {
   layout?: StageLayout;
   view?: string;
   section?: string;
+  motionKey?: string;
   question?: boolean;
   readyWalk?: boolean;
   children: React.ReactNode;
@@ -47,12 +48,29 @@ interface WorkspaceStageProps {
 
 // WorkspaceStage is the single <main> frame owner across all workspace views.
 export function WorkspaceStage({
-  layout = "solo", view, section, question, readyWalk, children,
+  layout = "solo", view, section, motionKey, question, readyWalk, children,
 }: WorkspaceStageProps) {
   const banner = useContext(StageBannerContext);
+  const frame = useRef<HTMLElement>(null);
+  const previousMotionKey = useRef(motionKey);
+  useLayoutEffect(() => {
+    const previous = previousMotionKey.current;
+    previousMotionKey.current = motionKey;
+    const element = frame.current;
+    if (motionKey === undefined || motionKey === previous || typeof element?.animate !== "function") return;
+    const styles = getComputedStyle(element);
+    const duration = Number.parseFloat(styles.getPropertyValue("--dur-short"));
+    if (!(duration > 0)) return;
+    const motion = element.animate([{ opacity: 0.88 }, { opacity: 1 }], {
+      duration,
+      easing: styles.getPropertyValue("--ease-standard").trim(),
+    });
+    return () => motion.cancel();
+  }, [motionKey]);
+
   if (layout === "walk") {
     return (
-      <main className="walk-page" data-layout={layout} data-view={view} data-section={section}>
+      <main ref={frame} className="walk-page" data-layout={layout} data-view={view} data-section={section}>
         {banner}
         {children}
       </main>
@@ -60,14 +78,14 @@ export function WorkspaceStage({
   }
   if (layout === "inspect") {
     return (
-      <main className="inspect-page" data-layout={layout} data-view={view} data-section={section}>
+      <main ref={frame} className="inspect-page" data-layout={layout} data-view={view} data-section={section}>
         {banner}
         {children}
       </main>
     );
   }
   return (
-    <main className="workspace-main" data-layout={layout} data-view={view}
+    <main ref={frame} className="workspace-main" data-layout={layout} data-view={view}
       data-section={section} data-question={question || undefined} data-ready-walk={readyWalk}>
       {banner}
       {children}

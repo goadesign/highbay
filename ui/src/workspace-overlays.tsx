@@ -9,7 +9,7 @@ import { SessionEndedNotice } from "./features/project/session-view";
 import { SupportInfo } from "./features/project/support-info";
 import { UpdateBanner, type UpdateProgress } from "./features/project/update-view";
 import { ProjectChannel } from "./features/agents/project-channel";
-import { DeliveryStatusLine, QuickMessagePopover } from "./features/agents/quick-message";
+import { FloatingDeliveryDock, QuickMessagePopover } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
@@ -344,146 +344,145 @@ export function WorkspaceOverlays({
         onClose={() => { companionState.supportOpen = false; onRender(); }}
         onRefresh={() => void companion.readSupport(true)}
       />
-      {agentsState.open ? (
-        <Dock<AgentsTab>
-          label="Agents"
-          value={agentsState.tab}
-          headerExtra={activeFaces.length === 0 ? undefined : (
-            <span className="workspace-crew-faces" aria-hidden="true">
-              {activeFaces.map((face) => <RoleAvatar key={face.key} role={face.role} initial={face.initial} />)}
-            </span>
-          )}
-          onClose={() => agents.close()}
-          onChange={agents.selectTab}
-          tabs={[
-            {
-              id: "channel",
-              label: "Project channel",
-              content: (
-                <ProjectChannel
-                  active={agentsState.tab === "channel"}
-                  conversation={agentsState.conversation}
-                  team={team}
-                  serviceTitles={serviceTitles}
-                  singleServiceKey={singleServiceKey}
-                  onTerminal={agents.openTerminal}
-                  onMentionRole={(role) => agents.mentionAgentInChannel(role, serviceTitles, singleServiceKey)}
-                  onStartRole={startRoleFromTracker}
-                  words={agentsState.channelDraft.words}
-                  files={agentsState.channelFiles}
-                  focusSeq={agentsState.focusComposerSeq}
-                  focusMessageID={agentsState.focusMessageID}
-                  focusMessageMode={agentsState.focusMessageMode}
-                  focusMessageSeq={agentsState.focusMessageSeq}
-                  waitingMessageKeys={waitingMessageKeys}
-                  dismissingMessageKeys={agentsState.dismissingMessageKeys}
-                  onDismissMessage={(ref) => void agents.dismissMessage(ref)}
-                  deliveryTracker={deliveryTracker}
-                  offline={disconnected}
-                  readingPosition={agentsState.channelReading}
-                  onRememberReading={agents.rememberChannelReading}
-                  busy={agentsState.sendingMessage}
-                  disabled={disabled || agentsState.channelReadError !== null}
-                  message={agentsState.channelError ?? agentsState.dismissMessageError}
-                  readError={agentsState.channelReadError}
-                  onRefresh={agents.forceChannelRefresh}
-                  replyTo={agentsState.channelDraft.replyTo}
-                  onReply={agents.setChannelReply}
-                  onReplyMessage={(entry) => agents.replyToMessage(entry, team.roles)}
-                  recipient={agentsState.channelDraft.recipient}
-                  onRecipient={agents.setChannelRecipient}
-                  onFiles={agents.setChannelFiles}
-                  onWords={agents.setChannelWords}
-                  onSend={() => void agents.sendChannelMessage()}
-                />
-              ),
-            },
-            {
-              id: "terminals",
-              label: "Terminals",
-              content:
-                terminalRole === null ? (
-                  terminals.length === 0 ? (
-                    <p>Start an agent in Models to open its terminal.</p>
-                  ) : (
-                    <ul className="terminal-roster">
-                      {terminals.map((item) => (
-                        <li key={item.handle}>
-                          <Button variant="ghost" onClick={() => agents.openTerminal(item)}>
-                            <RoleAvatar role={item.role} />
-                            {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )
+      <Dock<AgentsTab>
+        open={agentsState.open}
+        label="Agents"
+        value={agentsState.tab}
+        headerExtra={activeFaces.length === 0 ? undefined : (
+          <span className="workspace-crew-faces" aria-hidden="true">
+            {activeFaces.map((face) => <RoleAvatar key={face.key} role={face.role} initial={face.initial} />)}
+          </span>
+        )}
+        onClose={() => agents.close()}
+        onChange={agents.selectTab}
+        tabs={[
+          {
+            id: "channel",
+            label: "Project channel",
+            content: (
+              <ProjectChannel
+                active={channelVisible}
+                conversation={agentsState.conversation}
+                team={team}
+                serviceTitles={serviceTitles}
+                singleServiceKey={singleServiceKey}
+                onTerminal={agents.openTerminal}
+                onMentionRole={(role) => agents.mentionAgentInChannel(role, serviceTitles, singleServiceKey)}
+                onStartRole={startRoleFromTracker}
+                words={agentsState.channelDraft.words}
+                files={agentsState.channelFiles}
+                focusSeq={agentsState.focusComposerSeq}
+                focusMessageID={agentsState.focusMessageID}
+                focusMessageMode={agentsState.focusMessageMode}
+                focusMessageSeq={agentsState.focusMessageSeq}
+                waitingMessageKeys={waitingMessageKeys}
+                dismissingMessageKeys={agentsState.dismissingMessageKeys}
+                onDismissMessage={(ref) => void agents.dismissMessage(ref)}
+                deliveryTracker={deliveryTracker}
+                offline={disconnected}
+                readingPosition={agentsState.channelReading}
+                onRememberReading={agents.rememberChannelReading}
+                busy={agentsState.sendingMessage}
+                disabled={disabled || agentsState.channelReadError !== null}
+                message={agentsState.channelError ?? agentsState.dismissMessageError}
+                readError={agentsState.channelReadError}
+                onRefresh={agents.forceChannelRefresh}
+                replyTo={agentsState.channelDraft.replyTo}
+                onReply={agents.setChannelReply}
+                onReplyMessage={(entry) => agents.replyToMessage(entry, team.roles)}
+                recipient={agentsState.channelDraft.recipient}
+                onRecipient={agents.setChannelRecipient}
+                onFiles={agents.setChannelFiles}
+                onWords={agents.setChannelWords}
+                onSend={() => void agents.sendChannelMessage()}
+              />
+            ),
+          },
+          {
+            id: "terminals",
+            label: "Terminals",
+            content:
+              terminalRole === null ? (
+                terminals.length === 0 ? (
+                  <p>Start an agent in Models to open its terminal.</p>
                 ) : (
-                  <section className="workspace-terminal" aria-label={ROLE_TITLES[terminalRole.role] + " terminal"}>
-                    <TerminalPane
-                      key={terminalRole.handle}
-                      role={terminalRole.role}
-                      roleState={terminalRole}
-                      roleAttention={roleAttention}
-                      changes={changes}
-                      autoFocus={agentsState.terminalAutoFocus}
-                      restartSeq={agentsState.terminalRevision}
-                      disabled={disabled}
-                      restarting={agentsState.restartRole}
-                      showPaneLabel
-                      labelledByTab={false}
-                      toolbarLeading={terminals.length > 1 ? (
-                        <ul className="terminal-switcher" aria-label="Switch terminal">
-                          {terminals.map((item) => (
-                            <li key={item.handle}>
-                              <Button
-                                variant="ghost"
-                                aria-pressed={item.handle === terminalRole.handle}
-                                onClick={() => agents.openTerminal(item)}
-                              >
-                                <RoleAvatar role={item.role} />
-                                {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
-                              </Button>
-                            </li>
-                          ))}
-                        </ul>
-                      ) : undefined}
-                      toolbarError={agentsState.terminalError}
-                      showEscapeHint
-                      onConsumeAutoFocus={agents.consumeTerminalAutoFocus}
-                      onCreateTicket={(_, signal) => agents.createTerminalTicket(terminalRole, signal)}
-                      onRestart={isConfigurableAgentRole(terminalRole.role) ? () => void agents.restartTerminal(terminalRole) : undefined}
-                      onFocusEscape={() => document.getElementById("highbay-dock-close")?.focus()}
-                    />
-                  </section>
-                ),
-            },
-            {
-              id: "models",
-              label: "Models",
-              content: (
-                <ModelsView
-                  team={team}
-                  roleAttention={roleAttention}
-                  options={agentsState.options}
-                  draft={agentsState.modelDraft}
-                  discoveryError={agentsState.optionsError}
-                  actionError={agentsState.teamActionError}
-                  refreshing={agentsState.refreshingOptions}
-                  working={disabled || agentsState.teamActionPending || agentsState.restartRole}
-                  serviceTitles={serviceTitles}
-                  singleServiceKey={singleServiceKey}
-                  onRefresh={() => void agents.refreshOptions()}
-                  onChoice={agents.setModelDraftChoice}
-                  onSave={agents.saveModelChoice}
-                  onStart={agents.startModelRole}
-                  onRestart={(role, choice) => void agents.restartTerminal(role, choice)}
-                  onLimit={agents.setParallelBuilderLimit}
-                />
+                  <ul className="terminal-roster">
+                    {terminals.map((item) => (
+                      <li key={item.handle}>
+                        <Button variant="ghost" onClick={() => agents.openTerminal(item)}>
+                          <RoleAvatar role={item.role} />
+                          {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : (
+                <section className="workspace-terminal" aria-label={ROLE_TITLES[terminalRole.role] + " terminal"}>
+                  <TerminalPane
+                    key={terminalRole.handle}
+                    role={terminalRole.role}
+                    roleState={terminalRole}
+                    roleAttention={roleAttention}
+                    changes={changes}
+                    autoFocus={agentsState.terminalAutoFocus}
+                    restartSeq={agentsState.terminalRevision}
+                    disabled={disabled}
+                    restarting={agentsState.restartRole}
+                    showPaneLabel
+                    labelledByTab={false}
+                    toolbarLeading={terminals.length > 1 ? (
+                      <ul className="terminal-switcher" aria-label="Switch terminal">
+                        {terminals.map((item) => (
+                          <li key={item.handle}>
+                            <Button
+                              variant="ghost"
+                              aria-pressed={item.handle === terminalRole.handle}
+                              onClick={() => agents.openTerminal(item)}
+                            >
+                              <RoleAvatar role={item.role} />
+                              {formatSenderName(item.role, item.service_key, serviceTitles, singleServiceKey)}
+                            </Button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : undefined}
+                    toolbarError={agentsState.terminalError}
+                    showEscapeHint
+                    onConsumeAutoFocus={agents.consumeTerminalAutoFocus}
+                    onCreateTicket={(_, signal) => agents.createTerminalTicket(terminalRole, signal)}
+                    onRestart={isConfigurableAgentRole(terminalRole.role) ? () => void agents.restartTerminal(terminalRole) : undefined}
+                    onFocusEscape={() => document.getElementById("highbay-dock-close")?.focus()}
+                  />
+                </section>
               ),
-            },
-          ]}
-        />
-      ) : null}
+          },
+          {
+            id: "models",
+            label: "Models",
+            content: (
+              <ModelsView
+                team={team}
+                roleAttention={roleAttention}
+                options={agentsState.options}
+                draft={agentsState.modelDraft}
+                discoveryError={agentsState.optionsError}
+                actionError={agentsState.teamActionError}
+                refreshing={agentsState.refreshingOptions}
+                working={disabled || agentsState.teamActionPending || agentsState.restartRole}
+                serviceTitles={serviceTitles}
+                singleServiceKey={singleServiceKey}
+                onRefresh={() => void agents.refreshOptions()}
+                onChoice={agents.setModelDraftChoice}
+                onSave={agents.saveModelChoice}
+                onStart={agents.startModelRole}
+                onRestart={(role, choice) => void agents.restartTerminal(role, choice)}
+                onLimit={agents.setParallelBuilderLimit}
+              />
+            ),
+          },
+        ]}
+      />
       {agentsState.needsYouOpen ? null : (
         <ArrivalToast
           request={arrivalRequest}
@@ -521,18 +520,16 @@ export function WorkspaceOverlays({
         onOpenChannel={agents.openChannel}
         onStartRole={startRoleFromTracker}
       />
-      {showFloatingDelivery && deliveryTracker !== undefined ? (
-        <div className="floating-delivery-dock">
-          <DeliveryStatusLine
-            tracker={deliveryTracker}
-            offline={disconnected}
-            serviceTitles={serviceTitles}
-            singleServiceKey={singleServiceKey}
-            onOpenChannel={agents.openChannel}
-            onStartRole={startRoleFromTracker}
-            compact
-          />
-        </div>
+      {deliveryTracker !== undefined ? (
+        <FloatingDeliveryDock
+          open={showFloatingDelivery}
+          tracker={deliveryTracker}
+          offline={disconnected}
+          serviceTitles={serviceTitles}
+          singleServiceKey={singleServiceKey}
+          onOpenChannel={agents.openChannel}
+          onStartRole={startRoleFromTracker}
+        />
       ) : null}
     </>
   );

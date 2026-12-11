@@ -3,6 +3,12 @@
 /* Cold-start & Request Composer */
 .workspace-first {
   padding-block-start: clamp(var(--s4), 4vh, var(--s7));
+  opacity: 1;
+  transition: opacity var(--dur-medium) var(--ease-standard);
+}
+
+@starting-style {
+  .workspace-first { opacity: 0; }
 }
 
 [data-brief-form] > :is(h1, h2) {
@@ -18,7 +24,6 @@
   border: 1px solid var(--border-strong);
   border-radius: var(--r-lg);
   overflow: hidden;
-  transition: border-color 140ms ease-out, box-shadow 140ms ease-out;
 }
 .brief-field:focus-within {
   border-color: var(--accent);

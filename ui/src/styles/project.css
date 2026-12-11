@@ -43,13 +43,20 @@
   background: transparent;
   color: var(--text);
 }
-.project-tabs .workspace-link[aria-current]::after {
+.project-tabs .workspace-link::after {
   content: "";
   position: absolute;
   inset-inline: 0;
   inset-block-end: -1px;
   block-size: 2px;
   background: var(--accent);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition: opacity var(--dur-micro) var(--ease-standard), transform var(--dur-micro) var(--ease-standard);
+}
+.project-tabs .workspace-link[aria-current]::after {
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 .project-merge-notice {
@@ -62,6 +69,10 @@
   border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border));
   border-radius: var(--r-lg);
   background: var(--success-soft);
+  transition: opacity var(--dur-short) var(--ease-standard);
+}
+@starting-style {
+  .project-merge-notice { opacity: 0.82; }
 }
 .project-merge-copy {
   display: grid;

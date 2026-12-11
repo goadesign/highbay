@@ -139,9 +139,10 @@ To review the real UI interactively without LLMs or Docker, run:
 - Remove directories that only wrap another directory in `src/`. Use
   `highbay-workspace-` for the workspace page's root, status, and view IDs.
 - All CSS lives in `src/styles/`, split by layer and surface (`reset.css`,
-  `tokens.css`, `primitives.css`, `controls.css`, `review.css`, `diagram.css`,
+  `tokens.css`, `primitives.css`, `controls.css`, `dock.css`, `review.css`, `diagram.css`,
   `frame.css`, `attention.css`, `overview.css`, `walk.css`, `project.css`,
-  `delivery.css`, `verdict.css`, `team.css`, `models.css`, `live-work.css`),
+  `design-doc.css`, `design-updates.css`, `delivery.css`, `verdict.css`,
+  `team.css`, `models.css`, `live-work.css`),
   with each stylesheet kept under 750 lines and imported with an
   explicit `layer(...)` in `index.css`. Port design board tokens and shared
   styles directly into these sheets rather than approximating styles per page.
@@ -165,7 +166,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `Checkbox`, `TextInput` | Choose a labeled boolean or single-line text setting with themed controls. |
 | `Select`, `SelectOption` | Choose one option from a themed Radix combobox list. |
 | `DropdownMenu`, `DropdownItem` | Open a set of actions with keyboard navigation and focus return. |
-| `Dock` | Open a tabbed companion view below the workspace bar. |
+| `Dock`, `DockTabActive` | Open a tabbed companion view below the workspace bar and close portaled menus when their anchor becomes inactive. |
 | `Popover` | Open a small set of choices beside their action. |
 | `AgentChoiceFields`, `LaunchChoicesBox` | Show installed agent capabilities and the choices for a role's next launch. |
 | `renderMessageMarkdown` | Render a channel message and copyable code blocks as React elements. |
@@ -180,6 +181,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `WorkspaceStage`, `StageBannerProvider`, `StageLead`, `StageRail`, `StageLayout`, `useNarrowViewport` | Frame solo, two-column lead-and-rail, and wide overview pages on one responsive grid, with stage-aligned top banners and one shared mobile-breakpoint hook (`max-width: 900px`). |
 | `NeedsYouTray`, `NeedsYouTrayProps`, `ArrivalToast`, `ArrivalToastProps` | Render the top-bar `Needs you` anchored popover tray and 7 s auto-tucking arrival toast for inbound attention with silent server-owned `Dismiss` and pre-bound `Reply` without shifting layout. |
 | `usePresence`, `PresenceState`, `isNarrowEditableFocused` | Keep animated floating overlays mounted through their CSS exit transitions before unmounting (`{ mounted: boolean; state: "open" \| "closing" }`), unmounting immediately when `prefers-reduced-motion` reduces animations to `0ms`, and detect phone-width editable focus so floating toasts never occlude active drafting. |
+| `useCheckSettling` | Animate a mounted check once when it first becomes complete. |
 | `RoleAvatar`, `StageAttentionBanner`, `AgentWorkCard`, `RoleLiveWorkBody`, `resolveRoleLiveWork`, `resolveScopedRoleLiveWork`, `roleMatchesChangeScope`, `RoleLiveWork`, `useCalmNow`, `StageLiveRegion`, `stageWorkRoleHandles`, `LiveTeamCard`, `renderProseWithMentions`, `summarizeWorkingRoles` | Display team role avatars, stage-scoped observed `needs_you` attention banners, single-precedence scoped live work resolution (`progress` > `observed_activity` > `activity`) and 30s relative freshness, shared live work checklists, single-owner stage-work role lookup, newest-first expandable channel activity, and working heartbeats. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |

@@ -9,6 +9,14 @@ export interface PresenceState {
 const NARROW_TOAST_MEDIA = "(max-width: 680px)";
 const EDITABLE_FOCUS_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
 
+// useCheckSettling animates a mounted check only when it becomes complete.
+export function useCheckSettling(done: boolean, enabled: boolean): boolean {
+  const [transition, setTransition] = useState({ done, settling: false });
+  if (transition.done !== done) setTransition({ done, settling: done && enabled });
+  else if (transition.settling && !enabled) setTransition({ done, settling: false });
+  return transition.settling && enabled;
+}
+
 // isNarrowEditableFocused reports whether a phone-width viewport currently has
 // keyboard focus inside an editable control outside the arrival toast, so the
 // toast stays quiet instead of occluding active drafting or virtual keyboards.

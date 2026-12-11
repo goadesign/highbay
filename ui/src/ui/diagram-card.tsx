@@ -12,6 +12,7 @@ import {
   type DiagramSnapshot, type DiffMarkKind, type SelectionRecord,
 } from "./diagram-card-data";
 import { Icon } from "./icon";
+import { usePresence } from "./motion";
 import { Badge, Button, LinkButton } from "./primitives";
 import { useNarrowViewport } from "./stage";
 import { WorkspaceLink } from "./workspace-bar";
@@ -40,9 +41,10 @@ const CLIENT_KIND_LABELS: Record<StudioClientPackage["kind"], string> = {
 // DiagramSelectionCard renders rich DDD-aligned details for any selected element
 // or relationship on desktop (floating 4-corner card) and mobile (shelf + sheet).
 export function DiagramSelectionCard({
-  slotRef, floating, itemKey, record, service, stream, pool, diffMark, snapshot, stageRef, showSource, address,
+  open = true, slotRef, floating, itemKey, record, service, stream, pool, diffMark, snapshot, stageRef, showSource, address,
   onNavigate, onAskSelection, focusSelection, onMobileSheetChange, onClear,
 }: {
+  open?: boolean;
   slotRef?: React.RefObject<HTMLDivElement | null>;
   floating: boolean;
   itemKey: string;
@@ -75,18 +77,19 @@ export function DiagramSelectionCard({
   }, [itemKey]);
 
   useEffect(() => {
-    onMobileSheetChange?.(narrow && mobileExpanded);
+    onMobileSheetChange?.(open && narrow && mobileExpanded);
     return () => onMobileSheetChange?.(false);
-  }, [narrow, mobileExpanded, onMobileSheetChange]);
+  }, [open, narrow, mobileExpanded, onMobileSheetChange]);
 
   const showPanel = !narrow || mobileExpanded;
   const showShelf = narrow && !mobileExpanded;
+  const panelPresence = usePresence(showPanel, panelRef);
 
   // Move keyboard focus onto the newly selected result after cross-scope or
   // toolbar service lookup so focus never drops to document.body on view mount.
   useEffect(() => {
     const token = focusSelection?.token ?? 0;
-    if (token <= 0 || token === lastFocusedTokenRef.current) return;
+    if (!open || token <= 0 || token === lastFocusedTokenRef.current) return;
     lastFocusedTokenRef.current = token;
     const frame = window.requestAnimationFrame(() => {
       if (narrow) {
@@ -97,12 +100,12 @@ export function DiagramSelectionCard({
       }
     });
     return () => window.cancelAnimationFrame(frame);
-  }, [focusSelection?.token, itemKey, narrow]);
+  }, [open, focusSelection?.token, itemKey, narrow]);
 
   // On mobile viewports, scroll the selected node into the visible band above
   // the open bottom sheet so long descriptions never obscure the chosen node.
   useEffect(() => {
-    if (!narrow || !mobileExpanded) return;
+    if (!open || !narrow || !mobileExpanded) return;
     const align = () => keepSelectionVisibleAboveSheet(stageRef.current, panelRef.current);
     const frame = window.requestAnimationFrame(() => {
       align();
@@ -113,7 +116,7 @@ export function DiagramSelectionCard({
       window.cancelAnimationFrame(frame);
       window.removeEventListener("resize", align);
     };
-  }, [narrow, mobileExpanded, itemKey, stageRef]);
+  }, [open, narrow, mobileExpanded, itemKey, stageRef]);
 
   const dismiss = () => {
     if (narrow && openedFromShelfRef.current) {
@@ -136,6 +139,7 @@ export function DiagramSelectionCard({
   dismissRef.current = dismiss;
 
   useEffect(() => {
+    if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== "Escape") return;
       event.preventDefault();
@@ -143,7 +147,7 @@ export function DiagramSelectionCard({
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, []);
+  }, [open]);
 
   const isRelationship = record?.kind === "Relationship" || record?.kind === "Proposed relationship";
   const isPerson = record?.kind === "Person";
@@ -326,6 +330,8 @@ export function DiagramSelectionCard({
     <div
       ref={slotRef}
       className="diagram-card"
+      data-state={open ? "open" : "closing"}
+      inert={!open}
       data-diagram-card-presentation={floating ? "architecture" : "inline"}
       data-diagram-card-floating={floating ? "true" : undefined}
     >
@@ -347,10 +353,12 @@ export function DiagramSelectionCard({
           </Button>
         </div>
       ) : null}
-      {showPanel ? (
+      {panelPresence.mounted ? (
         <section
           ref={panelRef}
           className="diagram-card-panel"
+          data-state={open ? panelPresence.state : "closing"}
+          inert={!open || !showPanel}
           aria-label="Selected diagram item"
           tabIndex={-1}
         >
