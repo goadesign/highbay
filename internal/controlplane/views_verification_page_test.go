@@ -147,7 +147,10 @@ expect(!page.$$("main button").some(button => button.textContent.trim() === "Mer
 expect(page.text("main h1") === "Approval on record", "the earlier approval still claimed a pending merge");
 const approval = page.$$("main a").find(link => link.textContent === "Verification and approval record");
 approval.click();
-await until(() => page.text("main").includes("Approved by"), "the superseded approval record could not be read");
+const recorded = await until(() => page.$$(".verification-record").find(section =>
+  section.querySelector("h2")?.textContent === "Approval on record"), "the superseded approval record could not be read");
+expect(!recorded.textContent.includes("Approved by") && !recorded.textContent.includes("uid:"),
+  "the approval evidence disclosed the owner's internal identifier");
 page.close();
 `)
 }

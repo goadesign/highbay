@@ -3832,11 +3832,12 @@ test("build preparation steps stream live progress across initial and successor 
     included: [],
     waiting: [],
     proposals: [],
-    controls: { title: "Build", resume: () => {}, attachedWorkers: [] },
+    controls: { title: "Build", resume: () => {} },
     busy: false,
     onNavigate: () => {},
   }));
-  assert.ok(pausedHtml.includes("work waits until you resume."), "paused preparing build omits auto-start wording");
+  assert.ok(pausedHtml.includes("Build paused") && !pausedHtml.includes("preparing working copies and build agents automatically"),
+    "paused preparing build shows the pause in the heading without auto-start wording");
   assert.equal(pausedHtml.includes('data-animated="true"'), false, "paused preparing build stays motionless");
 });
 
@@ -4052,6 +4053,13 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   assert.equal(popHtml.includes("@Architect"), false, "Rule 9/10: quick message must use plain role labels matching Project channel");
   assert.ok(popHtml.includes('readOnly=""') && !/<textarea[^>]*\bdisabled\b/.test(popHtml),
     "QuickMessagePopover textarea must use readOnly while sending so focus does not drop to BODY");
+
+  const workingReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: working }));
+  assert.match(workingReceipt, /Read by Architect · Working…/);
+  assert.doesNotMatch(workingReceipt, /delivery-detail|Modeling refund approval flow/,
+    "Reading a reply must not repeat the Architect's previous work in the delivery receipt");
+  const queuedReceipt = renderToStaticMarkup(React.createElement(qm.DeliveryStatusLine, { tracker: queued }));
+  assert.match(queuedReceipt, /Busy: Modeling refund approval flow · your message is waiting/);
 
   // 7a. Blocked DeliveryStatusLine shows calm status text without duplicating StageAttentionBanner's Open terminal button.
   const blockedTracker = conv.messageDeliveryStatus(
@@ -10158,8 +10166,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         verification: { latest_attempt: repairAttempt, repair_attempt: repairAttempt },
       }));
     });
-    assert.ok(detail().textContent.includes("Attempt #1 failed — paused") &&
-      detail().textContent.includes("Build is paused.") &&
+    assert.ok(detail().textContent.includes("Attempt #1 failed") &&
+      !detail().textContent.includes("paused") &&
       !detail().textContent.includes("repair in progress") &&
       !detail().textContent.includes("Builders are repairing"),
       "paused during repair never claims repair is in progress");

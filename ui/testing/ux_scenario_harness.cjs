@@ -2205,6 +2205,27 @@ async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
           await setViewportAndTheme(tab, vp, theme);
         }
       }
+      const switched = await evaluate(tab, `(async () => {
+        const dock = document.querySelector("#highbay-agents");
+        const panel = dock.querySelector(".workspace-terminal").closest("[role='tabpanel']");
+        const channel = Array.from(dock.querySelectorAll("[role='tab']"))
+          .find(entry => entry.textContent.trim() === "Project channel");
+        return new Promise(resolve => {
+          const observer = new MutationObserver(() => {
+            if (!panel.hidden) return;
+            observer.disconnect();
+            clearTimeout(timeout);
+            requestAnimationFrame(() => resolve({ connected: panel.isConnected, display: getComputedStyle(panel).display }));
+          });
+          const timeout = setTimeout(() => { observer.disconnect(); resolve(null); }, 2000);
+          observer.observe(panel, { attributes: true, attributeFilter: ["hidden"] });
+          channel.focus();
+          channel.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        });
+      })()`);
+      if (!switched?.connected || switched.display !== "none") {
+        throw new Error(`${vp.name}: switching to Project channel must hide the mounted terminal before the first frame (${JSON.stringify(switched)})`);
+      }
     }
     await closeAgentsDock(tab);
   }

@@ -59,7 +59,6 @@ export function DeliveryStatusLine({
       break;
     case "working":
       summary = `Read by ${name} · Working…`;
-      detail = currentWork;
       break;
     case "blocked":
       if (tracker.blockedReason === "error") {

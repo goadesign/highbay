@@ -208,7 +208,6 @@ function VerificationRecord({ result }: { result: VerificationReviewResult }) {
   return <>
     {saved === undefined ? null : <section className="verification-record surface-card">
       <h2>Approval on record</h2>
-      <p>Approved by {saved.approved_by}</p>
       {approval.state === "unverified" ? <p role="alert" className="workspace-error">{approval.reason}</p> : null}
     </section>}
     <section className="verification-record surface-card">
