@@ -2917,6 +2917,7 @@ function sameAnchors(before, after, label) {
 
 // checkMobileBuildHeader checks each production heading with the largest action
 // group, an empty action row, and a Paused badge in the real page's styles.
+// The title always has space for two lines as the system font varies.
 async function checkMobileBuildHeader(tab, themes) {
   await evaluate(tab, 'document.querySelector("[data-build-stage=service]").click()');
   const resultAction = await until(tab, 'document.querySelector(".build-stage-actions a[data-variant=primary]") !== null');
@@ -2924,7 +2925,7 @@ async function checkMobileBuildHeader(tab, themes) {
   for (const width of [320, 390]) {
     for (const theme of themes) {
       await setViewportAndTheme(tab, { width, height: 844, mobile: true }, theme);
-      const failures = await evaluate(tab, `(() => {
+      const layout = await evaluate(tab, `(() => {
         const live = document.querySelector(".build-stage-header");
         const header = live.cloneNode(true);
         header.inert = true;
@@ -2939,7 +2940,11 @@ async function checkMobileBuildHeader(tab, themes) {
         badge.dataset.variant = "default";
         badge.textContent = "Paused";
         const failures = [];
-        let headerHeight;
+        const headerStyle = getComputedStyle(header);
+        const titleStyle = getComputedStyle(title);
+        const lineHeight = Number.parseFloat(titleStyle.lineHeight);
+        const titleFrameHeight = 2 * lineHeight;
+        const expectedHeaderHeight = titleFrameHeight + Number.parseFloat(headerStyle.rowGap) + 44;
         for (const titleText of ${JSON.stringify(buildHeadingCases.map(({ title }) => title))}) {
           title.textContent = titleText;
           for (const mode of ["actions", "empty", "paused"]) {
@@ -2948,25 +2953,29 @@ async function checkMobileBuildHeader(tab, themes) {
             else badge.remove();
             const frameBounds = header.getBoundingClientRect();
             const titleBounds = title.getBoundingClientRect();
-            headerHeight ??= frameBounds.height;
-            const lineHeight = Number.parseFloat(getComputedStyle(title).lineHeight);
             const actionBounds = actions.getBoundingClientRect();
             const fits = Array.from(actions.children).every(control => {
               const rect = control.getBoundingClientRect();
               return rect.height >= 44 && rect.left >= frameBounds.left - 1 && rect.right <= frameBounds.right + 1 &&
                 Math.abs(rect.top - actionBounds.top) <= 1 && Math.abs(rect.bottom - actionBounds.bottom) <= 1;
             });
-            if (Math.abs(titleBounds.height - lineHeight) > 1 || Math.abs(frameBounds.height - headerHeight) > 1 || !fits ||
+            if (Math.abs(titleBounds.height - titleFrameHeight) > 1 || title.scrollWidth > title.clientWidth ||
+                Math.abs(frameBounds.height - expectedHeaderHeight) > 1 || !fits ||
                 (mode === "paused" && badge.getBoundingClientRect().right > actionBounds.left)) {
               failures.push({ title: titleText, mode, lineHeight, titleHeight: titleBounds.height,
-                headerHeight: frameBounds.height, expectedHeaderHeight: headerHeight, actionsFit: fits });
+                titleWidth: titleBounds.width, titleScrollWidth: title.scrollWidth, headerHeight: frameBounds.height,
+                expectedHeaderHeight, actionsFit: fits });
             }
           }
         }
+        const layout = { viewportWidth: window.innerWidth, gridColumns: headerStyle.gridTemplateColumns,
+          titleFont: titleStyle.font, failures };
         header.remove();
-        return failures;
+        return layout;
       })()`);
-      if (failures.length > 0) throw new Error(`Build header at ${width}px/${theme}: ${JSON.stringify(failures)}`);
+      if (layout.failures.length > 0 || layout.viewportWidth !== width) {
+        throw new Error(`Build header at ${width}px/${theme}: ${JSON.stringify(layout)}`);
+      }
     }
   }
   await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');

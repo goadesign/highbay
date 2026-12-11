@@ -4750,7 +4750,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   );
   assert.equal(
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r6", state: "running", inputs_current: true, accepted_at: "2026-12-09T18:08:00Z" })),
-    "Verifying the build",
+    "Running tests against the assembled build",
   );
   for (const example of buildHeadingCases) {
     assert.equal(buildModel.buildHeading({

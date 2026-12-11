@@ -83,8 +83,8 @@ export interface BuildStageListItem {
 }
 
 const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {
-  prepare_base: "Generating service code",
-  carry_work: "Carrying checked services",
+  prepare_base: "Generating service contracts and code",
+  carry_work: "Carrying checked services forward",
   prepare_workers: "Preparing working copies",
   start_workers: "Starting build agents",
 };
@@ -509,7 +509,7 @@ export function buildHeading(open: WorkspaceOpenBuild, target: BuildTargetProgre
   if (target.setup.progress.state === "preparing") {
     return preparingHeadings[target.setup.progress.step];
   }
-  if (target.phase === "verifying") return "Verifying the build";
+  if (target.phase === "verifying") return "Running tests against the assembled build";
   if (target.phase === "repairing") return "Repairing";
   if (open.total_slices === undefined || open.checked_slices === undefined) return "Build in progress";
   if (open.total_slices === 1) return open.checked_slices === 1 ? "Service checked" : "Building the service";
