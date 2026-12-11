@@ -99,6 +99,35 @@
   0%, 100% { transform: scale(1); }
   40% { transform: scale(1.16); }
 }
+@keyframes highbay-check-settle {
+  from { opacity: 0; transform: scale(0.65); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+[data-check-settling] {
+  animation: highbay-check-settle var(--dur-medium) var(--ease-decel) both;
+}
+
+[data-jump-highlight] {
+  position: relative;
+  isolation: isolate;
+}
+
+[data-jump-highlight]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--accent-soft);
+  pointer-events: none;
+  animation: highbay-focus-wash var(--dur-wash) var(--ease-standard) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-jump-highlight] { background: var(--accent-soft); }
+  [data-jump-highlight]::after { display: none; }
+}
 
 .highbay-role-dot {
   position: relative;
@@ -212,10 +241,13 @@
   font-size: 14px;
   font-weight: 550;
   box-shadow: var(--shadow-card);
-  transition: border-color 120ms ease-out, box-shadow 120ms ease-out;
 }
 .ui-button:hover:not(:disabled) {
   background-color: var(--surface-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ui-button { transition: transform 80ms var(--ease-standard); }
+  .ui-button:active:not(:disabled) { transform: scale(0.985); }
 }
 .ui-button:focus-visible,
 .ui-link-button[data-variant="text"]:focus-visible,
@@ -354,163 +386,16 @@ summary:focus-visible {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-lg);
+  transform-origin: var(--radix-popover-content-transform-origin, top);
 }
 
-/* Docked Team Room (DDD .hb-room / team-room.css) */
-#highbay-workspace-view:has(> .ui-dock) {
-  --sticky-top: 0px;
-  --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
+.ui-popover[data-state="open"] {
+  animation: highbay-menu-in var(--dur-short) var(--ease-decel) both;
 }
 
-.ui-dock {
-  position: relative;
-  flex: none;
-  block-size: 348px;
-  min-block-size: 180px;
-  max-block-size: 75dvh;
-  border-block-start: 1px solid var(--border-strong);
-  background: var(--surface);
-  box-shadow: var(--shadow-dock);
-}
-
-.ui-dock[data-tab="channel"]:not([data-expanded="true"]) {
-  block-size: min(504px, 58dvh);
-}
-
-.ui-dock[data-tab="models"]:not([data-expanded="true"]) {
-  block-size: min(520px, 60dvh);
-}
-
-.ui-dock[data-expanded="true"] {
-  flex: 1;
-  min-block-size: 0;
-  max-block-size: none;
-}
-
-.ui-dock-tabs {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.ui-dock-grip {
-  position: absolute;
-  inset-block-start: 3px;
-  inset-inline-start: calc(50% - 20px);
-  inline-size: 40px;
-  block-size: 8px;
-  padding-block: 2px;
-  border-radius: var(--r-pill);
-  background: var(--surface-3) content-box;
-  cursor: ns-resize;
-  touch-action: none;
-}
-
-.ui-dock-header {
-  display: flex;
-  align-items: center;
-  gap: var(--s1);
-  min-block-size: 42px;
-  padding: 6px var(--s6) 0;
-  border-block-end: 1px solid var(--border);
-}
-
-.ui-dock-tab-list {
-  flex: 1;
-  display: flex;
-  align-items: stretch;
-  gap: 4px;
-  min-width: 0;
-}
-
-.ui-dock-tab,
-.ui-dock-window {
-  border: 0;
-  padding: 4px 10px 6px;
-  min-height: 34px;
-  background: transparent;
-  color: var(--muted);
-  cursor: pointer;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.ui-dock-tab {
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
-  border-bottom: 2px solid transparent;
-}
-
-.ui-dock-tab[data-state="active"] {
-  border-bottom-color: var(--accent);
-  color: var(--text);
-  font-weight: 650;
-}
-
-.ui-dock-tab:hover,
-.ui-dock-window:hover {
-  color: var(--text);
-  background: var(--hover);
-}
-
-.ui-dock-extra {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-  margin-block-end: 4px;
-}
-
-.ui-dock-window {
-  flex: none;
-  min-width: 34px;
-  min-height: 34px;
-  padding: 0;
-  border-radius: var(--r-sm);
-  display: inline-grid;
-  place-items: center;
-  margin-block-end: 4px;
-}
-
-.ui-dock-content {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  padding: var(--s3) var(--s6) var(--s4);
-}
-
-.ui-dock[data-tab="channel"] .ui-dock-content {
-  padding-block: var(--s1) var(--s3);
-}
-
-.ui-dock[data-tab="terminals"] .ui-dock-content {
-  padding: var(--s2) var(--s4);
-}
-
-.ui-dock-content[hidden] {
-  display: none;
-}
-
-@media (max-width: 640px) {
-  .ui-dock,
-  .ui-dock[data-tab="channel"]:not([data-expanded="true"]),
-  .ui-dock[data-tab="models"]:not([data-expanded="true"]) { block-size: min(72dvh, 520px); }
-}
-
-@media (max-width: 520px) {
-  .ui-dock-header { gap: 0; padding: 12px var(--s1) 0; }
-  .ui-dock-content { padding-inline: var(--s3); }
-  .ui-dock-tab-list { flex-wrap: wrap; }
-  .ui-dock-tab { padding-inline: var(--s1); }
-  .ui-dock-extra { display: none; }
-}
-
-@media (max-width: 360px) {
-  .ui-dock-tab-list { gap: 0; justify-content: space-evenly; }
-  .ui-dock-tab { padding-inline: calc(var(--s1) / 2); }
+.ui-popover[data-state="closed"] {
+  pointer-events: none;
+  animation: highbay-menu-out 110ms var(--ease-accel) both;
 }
 
 .ui-alert {
@@ -648,7 +533,11 @@ summary:focus-visible {
   inline-size: min(100%, 30rem);
   max-block-size: 100dvh;
   margin: 0;
+  overflow: clip;
+  border: 0;
   border-radius: 0;
+  background: transparent;
+  box-shadow: none;
 }
 .highbay-modal:modal {
   overscroll-behavior: contain;
@@ -658,14 +547,74 @@ summary:focus-visible {
   overflow: hidden;
   overscroll-behavior: contain;
 }
-.highbay-modal[open] .highbay-modal-surface {
+.highbay-modal-surface {
   display: flex;
   flex-direction: column;
   max-block-size: min(85dvh, 46rem);
 }
-.highbay-modal[data-variant="sheet"][open] .highbay-modal-surface {
+.highbay-modal[data-variant="sheet"] .highbay-modal-surface {
   block-size: 100dvh;
   max-block-size: 100dvh;
+  border-inline-start: 1px solid var(--border);
+  background: var(--surface);
+}
+
+/* Keep the finished paint in the top layer while the native dialog releases focus. */
+@supports (overlay: auto) and (transition-behavior: allow-discrete) {
+  .highbay-modal {
+    opacity: 0;
+    transition:
+      opacity var(--dialog-motion-duration) var(--ease-standard),
+      transform var(--dialog-motion-duration) var(--ease-standard),
+      display var(--dialog-motion-duration) allow-discrete,
+      overlay var(--dialog-motion-duration) allow-discrete;
+  }
+
+  .highbay-modal[data-closing] {
+    --dialog-motion-duration: var(--dur-short);
+    pointer-events: none;
+  }
+
+  .highbay-modal[data-variant="sheet"] { --dialog-motion-duration: var(--dur-panel); }
+  .highbay-modal[data-variant="sheet"][data-closing] { --dialog-motion-duration: var(--dur-panel-exit); }
+  .highbay-modal[data-closing]::backdrop { pointer-events: none; }
+
+  .highbay-modal[data-variant="center"]:not([open]) {
+    transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
+  }
+
+  .highbay-modal[open] { opacity: 1; }
+
+  .highbay-modal::backdrop {
+    opacity: 0;
+    transition:
+      opacity var(--dialog-motion-duration) var(--ease-standard),
+      display var(--dialog-motion-duration) allow-discrete,
+      overlay var(--dialog-motion-duration) allow-discrete;
+  }
+
+  .highbay-modal[open]::backdrop { opacity: 1; }
+
+  .highbay-modal[data-variant="sheet"] .highbay-modal-surface {
+    transform: translateX(100%);
+    transition: transform var(--dur-panel-exit) var(--ease-accel);
+  }
+
+  .highbay-modal[data-variant="sheet"][open] .highbay-modal-surface {
+    transform: none;
+    transition: transform var(--dur-panel) var(--ease-decel);
+  }
+
+  @starting-style {
+    .highbay-modal[open],
+    .highbay-modal[open]::backdrop { opacity: 0; }
+    .highbay-modal[data-variant="center"][open] {
+      transform: translateY(var(--motion-y-sm)) scale(var(--motion-scale-in));
+    }
+    .highbay-modal[data-variant="sheet"][open] .highbay-modal-surface {
+      transform: translateX(100%);
+    }
+  }
 }
 .highbay-modal-header {
   display: flex;

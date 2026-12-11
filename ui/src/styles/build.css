@@ -100,7 +100,6 @@
   font: inherit;
   text-align: left;
   box-shadow: none;
-  transition: border-color 120ms ease-out;
 }
 
 .build-list > li > .ui-button:hover {

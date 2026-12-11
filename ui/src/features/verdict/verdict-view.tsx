@@ -74,6 +74,7 @@ export function VerdictView({
 }: VerdictViewProps) {
   const [confirmPrevious, setConfirmPrevious] = useState<PreviousVerifiedResult>();
   const activeTab: VerdictTab = address.tab ?? "overview";
+  const motionKey = activeTab + (address.evidenceRunID ?? "");
   const verdictBase: VerdictAddress = { kind: "verdict", id: address.id, runID: address.runID };
   const tryAddress: VerdictAddress = { ...verdictBase, tab: "try" };
   const evidenceAddress: VerdictAddress = { ...verdictBase, tab: "evidence" };
@@ -158,7 +159,7 @@ export function VerdictView({
 
   if (activeTab === "evidence") {
     return (
-      <WorkspaceStage layout="wide" view="verdict">
+      <WorkspaceStage layout="wide" view="verdict" motionKey={motionKey}>
         {tabBar}
         <VerificationEvidencePanel
           address={address}
@@ -177,7 +178,7 @@ export function VerdictView({
 
   if (activeTab === "try") {
     return (
-      <WorkspaceStage layout="wide" view="verdict">
+      <WorkspaceStage layout="wide" view="verdict" motionKey={motionKey}>
         {tabBar}
         {liveTrial === undefined ? (
           <section className="surface-card">
@@ -213,7 +214,7 @@ export function VerdictView({
   }
 
   return (
-    <WorkspaceStage layout="split" view="verdict">
+    <WorkspaceStage layout="split" view="verdict" motionKey={motionKey}>
       <div className="verdict-split-header">
         {tabBar}
       </div>

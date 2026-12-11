@@ -2109,6 +2109,89 @@ async function visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewpor
   ];
 }
 
+// verifyAgentsDockMotion exercises the same close, reopen, and resize controls
+// people use, including the short phone layout and an active exit transition.
+async function verifyAgentsDockMotion(tab, viewports, theme) {
+  const dock = "#highbay-agents";
+  const toggle = "#highbay-agents-toggle";
+  for (const vp of viewports) {
+    await setViewportAndTheme(tab, vp, theme);
+    await evaluate(tab, `document.querySelector("${toggle}").focus()`);
+    await openProjectChannel(tab);
+    const settled = await until(tab, `document.querySelector("${dock}")?.getAnimations().length === 0`, 3000);
+    if (settled.timed_out) throw new Error(`${vp.name}: dock entry did not finish`);
+    const drag = await evaluate(tab, `(() => {
+      const pane = document.querySelector("${dock}");
+      const handle = pane.querySelector("[role='separator']");
+      const grip = handle.getBoundingClientRect();
+      const x = grip.x + grip.width / 2;
+      const y = grip.y + grip.height / 2;
+      const hit = document.elementFromPoint(x, y);
+      return { x, y, height: pane.offsetHeight, hit: hit?.className };
+    })()`);
+    await tab.dt.send("Input.dispatchMouseEvent", {
+      type: "mousePressed", button: "left", buttons: 1, clickCount: 1, x: drag.x, y: drag.y,
+    }, tab.sessionId);
+    await tab.dt.send("Input.dispatchMouseEvent", {
+      type: "mouseMoved", buttons: 1, x: drag.x, y: drag.y + 32,
+    }, tab.sessionId);
+    await waitForPaint(tab);
+    const resized = await evaluate(tab, `(() => {
+      const pane = document.querySelector("${dock}");
+      return { dragging: pane.dataset.dragging, height: pane.offsetHeight,
+        transition: getComputedStyle(pane).transitionProperty };
+    })()`);
+    await tab.dt.send("Input.dispatchMouseEvent", {
+      type: "mouseReleased", button: "left", clickCount: 1, x: drag.x, y: drag.y + 32,
+    }, tab.sessionId);
+    if (resized.dragging !== "true" || Math.abs(resized.height - (drag.height - 32)) > 1 || resized.transition !== "none") {
+      throw new Error(`${vp.name}: dock drag did not resize immediately: ${JSON.stringify({ drag, resized })}`);
+    }
+    const released = await until(tab, `document.querySelector("${dock}")?.dataset.dragging === undefined`, 1000);
+    if (released.timed_out) throw new Error(`${vp.name}: releasing the pointer left the dock in drag mode`);
+
+    const exit = await evaluate(tab, `(async () => {
+      document.querySelector("#highbay-dock-close").click();
+      await new Promise(requestAnimationFrame);
+      const pane = document.querySelector("${dock}");
+      const trigger = document.querySelector("${toggle}");
+      const correctExit = pane?.inert === true && getComputedStyle(pane).position === "fixed" &&
+        trigger.getAttribute("aria-expanded") === "false" && trigger === document.activeElement;
+      trigger.click();
+      await new Promise(requestAnimationFrame);
+      return correctExit && document.querySelector("${dock}") === pane && !pane.inert &&
+        trigger.getAttribute("aria-expanded") === "true";
+    })()`);
+    if (!exit) throw new Error(`${vp.name}: dock exit, focus return, or rapid reopen lost its state`);
+    await closeAgentsDock(tab);
+  }
+
+  await setViewportAndTheme(tab, viewports[0], theme);
+  await tab.dt.send("Emulation.setEmulatedMedia", {
+    features: [
+      { name: "prefers-color-scheme", value: theme },
+      { name: "prefers-reduced-motion", value: "reduce" },
+    ],
+  }, tab.sessionId);
+  await openProjectChannel(tab);
+  const noMotion = await evaluate(tab, `(() => {
+    const pane = document.querySelector("${dock}");
+    const grip = pane.querySelector("[role='separator']");
+    grip.focus();
+    return pane.getAnimations().length === 0 && document.activeElement === grip;
+  })()`);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  await tab.dt.send("Input.dispatchKeyEvent", {
+    type: "keyUp", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
+  }, tab.sessionId);
+  const closed = await until(tab, `document.querySelector("${dock}") === null &&
+    document.activeElement === document.querySelector("${toggle}")`, 1500);
+  if (!noMotion || closed.timed_out) throw new Error("reduced-motion dock did not close cleanly with Escape");
+  await setViewportAndTheme(tab, viewports[0], theme);
+}
+
 // Reopen the browser link after approval completes and exercise the saved
 // result, its verification evidence, and the Architect's idle state.
 async function reopenCompletedProject(tab, origin, captureDir, scenarioName, viewports, themes) {
@@ -2152,6 +2235,7 @@ async function reopenCompletedProject(tab, origin, captureDir, scenarioName, vie
     throw new Error("verify-repair-recovery: could not return to the merged overview");
   }
 
+  await verifyAgentsDockMotion(tab, viewports, themes[0]);
   await openProjectChannel(tab);
   const modelsTab = await evaluate(tab, `(() => {
     const tab = Array.from(document.querySelectorAll(".ui-dock [role='tab']"))

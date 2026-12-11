@@ -4,6 +4,7 @@
 @import "./tokens.css" layer(tokens);
 @import "./primitives.css" layer(primitives);
 @import "./controls.css" layer(primitives);
+@import "./dock.css" layer(primitives);
 @import "./frame.css" layer(frame);
 @import "./attention.css" layer(frame);
 @import "./review.css" layer(review);
@@ -12,6 +13,7 @@
 @import "./flows.css" layer(layouts);
 @import "./stepper.css" layer(layouts);
 @import "./design-doc.css" layer(layouts);
+@import "./design-updates.css" layer(layouts);
 @import "./contracts.css" layer(layouts);
 @import "./goa-source.css" layer(layouts);
 @import "./walk.css" layer(layouts);

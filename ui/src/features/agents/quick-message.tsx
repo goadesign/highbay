@@ -9,7 +9,10 @@ import {
 } from "../../domain/conversation";
 import { formatSenderName } from "../../domain/roles";
 import type { TeamRoleState } from "../../types";
-import { Button, Icon, LinkButton, RoleAvatar, Select, Textarea, type SelectOption } from "../../ui";
+import {
+  Button, DockTabActive, Icon, LinkButton, RoleAvatar, Select, Textarea,
+  usePresence, type SelectOption,
+} from "../../ui";
 
 export interface DeliveryStatusLineProps {
   tracker: MessageDeliveryTracker;
@@ -20,6 +23,19 @@ export interface DeliveryStatusLineProps {
   onStartRole?: (role: TeamRoleState) => void;
   compact?: boolean;
   inChannel?: boolean;
+}
+
+// FloatingDeliveryDock shows delivery status while the channel and composer are closed.
+export function FloatingDeliveryDock({
+  open, ...status
+}: Omit<DeliveryStatusLineProps, "compact" | "inChannel"> & { open: boolean }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const { mounted, state } = usePresence(open, panel);
+  return mounted ? (
+    <div className="floating-delivery-dock" ref={panel} data-state={state} inert={!open}>
+      <DeliveryStatusLine {...status} compact />
+    </div>
+  ) : null;
 }
 
 // DeliveryStatusLine renders the truthful 4-stage Chorus delivery and processing
@@ -159,6 +175,8 @@ export function QuickMessagePopover({
   onStartRole,
 }: QuickMessagePopoverProps) {
   const titleID = useId();
+  const panel = useRef<HTMLElement>(null);
+  const { mounted, state } = usePresence(open, panel);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -171,7 +189,7 @@ export function QuickMessagePopover({
 
   useEffect(() => {
     if (!open) return;
-    const frame = window.requestAnimationFrame(() => inputRef.current?.focus());
+    inputRef.current?.focus({ preventScroll: true });
     const onEscape = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== "Escape") return;
       if (document.querySelector("[data-radix-popper-content-wrapper]") !== null) return;
@@ -180,7 +198,6 @@ export function QuickMessagePopover({
     };
     document.addEventListener("keydown", onEscape);
     return () => {
-      window.cancelAnimationFrame(frame);
       document.removeEventListener("keydown", onEscape);
     };
   }, [open]);
@@ -193,7 +210,7 @@ export function QuickMessagePopover({
     }
   }, [busy, open]);
 
-  if (!open) return null;
+  if (!mounted) return null;
 
   const recipientOptions: SelectOption[] = [
     { value: "guide", label: "Architect", detail: "Always notify the Architect" },
@@ -220,23 +237,28 @@ export function QuickMessagePopover({
   return (
     <aside
       className="quick-message-popover"
+      ref={panel}
+      data-state={state}
+      inert={!open}
       role="dialog"
       aria-labelledby={titleID}
     >
       <div className="quick-message-head">
         <div className="quick-message-title" id={titleID}>
           <RoleAvatar role={targetRole?.role ?? "guide"} />
-          <Select
-            size="sm"
-            aria-label="Message recipient"
-            value={activeRecipientValue}
-            options={recipientOptions}
-            disabled={busy || disabled}
-            onValueChange={(next) => {
-              const parsed = decodeRecipient(next);
-              if (parsed !== undefined) onRecipient(parsed);
-            }}
-          />
+          <DockTabActive.Provider value={open}>
+            <Select
+              size="sm"
+              aria-label="Message recipient"
+              value={activeRecipientValue}
+              options={recipientOptions}
+              disabled={busy || disabled}
+              onValueChange={(next) => {
+                const parsed = decodeRecipient(next);
+                if (parsed !== undefined) onRecipient(parsed);
+              }}
+            />
+          </DockTabActive.Provider>
         </div>
         <div className="quick-message-head-actions">
           <LinkButton variant="text" onClick={onOpenChannel}>

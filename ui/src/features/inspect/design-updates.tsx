@@ -89,7 +89,8 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
   return (
     <div className="request-card">
       {status.state === "needs_attention" ? <span className="conflict-label">Needs you</span> : null}
-      <div className="request-card-head" id={"design-update-" + id} tabIndex={id === controls.selected ? -1 : undefined}>
+      <div className="request-card-head" id={"design-update-" + id} tabIndex={id === controls.selected ? -1 : undefined}
+        data-jump-highlight={id === controls.selected || undefined}>
         <strong title={path}>{title}</strong>
         {status.state === "needs_attention" ? null : <Badge variant="outline">{STATUS[status.state]}</Badge>}
       </div>

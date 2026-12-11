@@ -1,0 +1,203 @@
+/* The open Agents dock reserves space below the workspace. */
+#highbay-workspace-view:has(> .ui-dock:not([data-state="closing"])) {
+  --sticky-top: 0px;
+  --stage-avail-h: calc(100dvh - var(--topbar-h) - var(--workspace-dock-h));
+}
+
+.ui-dock {
+  position: relative;
+  flex: none;
+  block-size: 348px;
+  min-block-size: 180px;
+  max-block-size: 75dvh;
+  border-block-start: 1px solid var(--border-strong);
+  background: var(--surface);
+  box-shadow: var(--shadow-dock);
+  transition: transform var(--dur-panel) var(--ease-decel);
+}
+
+.ui-dock[data-tab="channel"]:not([data-expanded="true"], [data-state="closing"]) {
+  block-size: min(504px, 58dvh);
+}
+
+.ui-dock[data-tab="models"]:not([data-expanded="true"], [data-state="closing"]) {
+  block-size: min(520px, 60dvh);
+}
+
+.ui-dock[data-expanded="true"] {
+  flex: 1;
+  min-block-size: 0;
+  max-block-size: none;
+}
+
+.ui-dock[data-state="closing"] {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 25;
+  block-size: var(--workspace-dock-h);
+  max-block-size: none;
+  pointer-events: none;
+  transform: translateY(100%);
+  transition: transform var(--dur-panel-exit) var(--ease-accel);
+}
+
+.ui-dock[data-dragging="true"]:not([data-state="closing"]) {
+  transition: none !important;
+  user-select: none;
+}
+
+@starting-style {
+  .ui-dock[data-state="open"] { transform: translateY(100%); }
+}
+
+.ui-dock-tabs {
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+}
+
+.ui-dock-grip {
+  position: absolute;
+  inset-block-start: 3px;
+  inset-inline-start: calc(50% - 20px);
+  inline-size: 40px;
+  block-size: 8px;
+  padding-block: 2px;
+  border-radius: var(--r-pill);
+  background: var(--surface-3) content-box;
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.ui-dock-header {
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  min-block-size: 42px;
+  padding: 6px var(--s6) 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.ui-dock-tab-list {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ui-dock-tab,
+.ui-dock-window {
+  border: 0;
+  padding: 4px 10px 6px;
+  min-height: 34px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ui-dock-tab {
+  position: relative;
+  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  border-bottom: 2px solid transparent;
+  font-weight: 600;
+}
+
+.ui-dock-tab[data-state="active"] {
+  color: var(--text);
+}
+
+.ui-dock-tab::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -2px;
+  block-size: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition: opacity var(--dur-micro) var(--ease-standard), transform var(--dur-micro) var(--ease-standard);
+}
+
+.ui-dock-tab[data-state="active"]::after {
+  opacity: 1;
+  transform: scaleX(1);
+}
+
+.ui-dock-tab:hover,
+.ui-dock-window:hover {
+  color: var(--text);
+  background: var(--hover);
+}
+
+.ui-dock-extra {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  margin-block-end: 4px;
+}
+
+.ui-dock-window {
+  flex: none;
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: var(--r-sm);
+  display: inline-grid;
+  place-items: center;
+  margin-block-end: 4px;
+}
+
+.ui-dock-content {
+  grid-column: 1;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--s3) var(--s6) var(--s4);
+  transition: opacity var(--dur-short) var(--ease-standard), display var(--dur-short) allow-discrete;
+}
+
+.ui-dock[data-tab="channel"] .ui-dock-content {
+  padding-block: var(--s1) var(--s3);
+}
+
+.ui-dock[data-tab="terminals"] .ui-dock-content {
+  padding: var(--s2) var(--s4);
+}
+
+.ui-dock-content[hidden] {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+@starting-style {
+  .ui-dock-content:not([hidden]) { opacity: 0; }
+}
+
+@media (max-width: 640px) {
+  .ui-dock:not([data-state="closing"]),
+  .ui-dock[data-tab="channel"]:not([data-expanded="true"], [data-state="closing"]),
+  .ui-dock[data-tab="models"]:not([data-expanded="true"], [data-state="closing"]) { block-size: min(72dvh, 520px); }
+}
+
+@media (max-width: 520px) {
+  .ui-dock-header { gap: 0; padding: 12px var(--s1) 0; }
+  .ui-dock-content { padding-inline: var(--s3); }
+  .ui-dock-tab-list { flex-wrap: wrap; }
+  .ui-dock-tab { padding-inline: var(--s1); }
+  .ui-dock-extra { display: none; }
+}
+
+@media (max-width: 360px) {
+  .ui-dock-tab-list { flex-wrap: nowrap; gap: 0; justify-content: space-between; }
+  .ui-dock-tab { padding-inline: 2px; font-size: 12px; }
+}

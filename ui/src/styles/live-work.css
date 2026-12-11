@@ -309,6 +309,23 @@ main:where([data-layout="overview"], [data-layout="walk"], [data-layout="inspect
   inset-block-end: var(--s4);
   z-index: 30;
   width: min(420px, calc(100vw - 24px));
+  transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
+}
+
+.floating-delivery-dock[data-state="closing"],
+.quick-message-popover[data-state="closing"] {
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(var(--motion-y-md)) scale(var(--motion-scale-in));
+  transition: transform var(--dur-short) var(--ease-accel), opacity var(--dur-short) var(--ease-standard);
+}
+
+@starting-style {
+  .floating-delivery-dock[data-state="open"],
+  .quick-message-popover[data-state="open"] {
+    opacity: 0;
+    transform: translateY(var(--motion-y-md)) scale(var(--motion-scale-in));
+  }
 }
 
 .quick-message-popover {

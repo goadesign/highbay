@@ -152,10 +152,13 @@ export function DesignDocument({ snapshot, position, address, onNavigate, flowAd
       parentLabel = currentH3 ?? currentH2;
     }
     headings.push({ id, label, level, parentLabel, partStart, offset });
+    const targeted = position.section === id || undefined;
     if (level === 1) {
-      return <h2 className="doc-h1" id={sectionID(id)} key={key} tabIndex={-1}>{content}</h2>;
+      return <h2 className="doc-h1" id={sectionID(id)} key={key} tabIndex={-1} data-jump-highlight={targeted}>{content}</h2>;
     }
-    return React.createElement(`h${Math.min(level, 6)}`, { id: sectionID(id), key, tabIndex: -1 }, content);
+    return React.createElement(`h${Math.min(level, 6)}`, {
+      id: sectionID(id), key, tabIndex: -1, "data-jump-highlight": targeted,
+    }, content);
   };
 
   const rendered = display !== undefined ? documentParts(display).map((part) => {

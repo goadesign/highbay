@@ -10,6 +10,7 @@ import vm from "node:vm";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { buildSync } from "esbuild";
+import postcss from "postcss";
 import { generateTypesModule } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
 
@@ -7843,6 +7844,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     // 1. Real mounted Dock writes, updates, preserves across 0-height, and removes --workspace-dock-h.
     React.act(() => {
       root.render(React.createElement(Dock, {
+        open: true,
         label: "Agents",
         value: "channel",
         tabs: [{ id: "channel", label: "Project channel", content: React.createElement("p", null, "Channel") }],
@@ -9105,23 +9107,35 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     "highbay-menu-out",
     "highbay-focus-wash",
     "highbay-count-bump",
+    "highbay-check-settle",
   ];
-  for (const name of expectedKeyframes) {
-    assert.ok(css.includes(`@keyframes ${name}`), `embedded CSS defines ${name}`);
-  }
-  const keyframeBlocks = css.match(/@keyframes\s+[^{]+\{(?:[^{}]|\{[^{}]*\})*\}/g) ?? [];
-  assert.equal(keyframeBlocks.length, expectedKeyframes.length,
-    `embedded CSS keeps only the ${expectedKeyframes.length} GPU-composited keyframes`);
-  const forbiddenKeyframeProp = /(?:^|[;{\s])(box-shadow|height|block-size|width|inline-size|top|left|right|bottom|inset|margin|padding)\s*:/i;
-  for (const block of keyframeBlocks) {
-    assert.equal(forbiddenKeyframeProp.test(block), false,
-      `keyframe must not animate layout/shadow properties: ${block}`);
-  }
-  const attentionCss = fs.readFileSync(path.join(dirname, "src/styles/attention.css"), "utf8");
-  const transitionLines = attentionCss.match(/transition\s*:[^;]+;/gi) ?? [];
-  for (const line of transitionLines) {
-    assert.equal(/\b(box-shadow|height|block-size|width|inline-size|top|left|right|bottom|inset|margin|padding)\b/i.test(line), false,
-      `attention.css transition must not animate layout/shadow properties: ${line}`);
+  const composited = new Set(["opacity", "transform", "translate", "rotate", "scale"]);
+  const embeddedKeyframes = [];
+  postcss.parse(css).walkAtRules("keyframes", (keyframes) => {
+    embeddedKeyframes.push(keyframes.params);
+    keyframes.walkDecls(({ prop }) => {
+      assert.ok(composited.has(prop), `${keyframes.params} animates ${prop}`);
+    });
+  });
+  assert.deepEqual(embeddedKeyframes.sort(), expectedKeyframes.sort());
+  const stylesDirectory = path.join(dirname, "src/styles");
+  for (const sheet of fs.readdirSync(stylesDirectory).filter((name) => name.endsWith(".css"))) {
+    const source = postcss.parse(fs.readFileSync(path.join(stylesDirectory, sheet), "utf8"));
+    source.walkDecls(/^transition(?:-property|-duration)?$/, (declaration) => {
+      const { prop, value, source: location } = declaration;
+      const where = `${sheet}:${location.start.line}`;
+      if (prop === "transition-duration") {
+        assert.equal(value, "0ms", `${where} must name the transitioned property`);
+        return;
+      }
+      for (const item of postcss.list.comma(value)) {
+        const [property, ...timing] = postcss.list.space(item);
+        const discreteExit = prop === "transition" && timing.includes("allow-discrete")
+          && (property === "display" || property === "overlay");
+        assert.ok(composited.has(property) || property === "none" || discreteExit,
+          `${where} must name a composited property or discrete display/overlay transition: ${item}`);
+      }
+    });
   }
   assert.ok(/\.workspace-crew-dot\[data-pulse=(?:"true"|true)\]/.test(css),
     "embedded CSS styles top-bar Agents live pulse");
@@ -9471,8 +9485,8 @@ test("Project channel auto-follow, clean question callouts, unified server atten
       form.dispatchEvent(new dom.window.Event("submit", { bubbles: true, cancelable: true }));
     });
     assert.equal(sends, 1, "submitting composer calls onSend");
-    assert.equal(host.querySelector(".channel-jump") === null, true,
-      "sending a reply immediately hides Jump to latest and re-anchors auto-follow");
+    assert.ok(host.querySelector(".channel-jump[data-state='closing'][inert]"),
+      "sending a reply immediately makes Jump to latest inert during its exit");
 
     currentMessages = [
       ...longMessages,
@@ -9515,7 +9529,7 @@ test("Project channel auto-follow, clean question callouts, unified server atten
         readingPosition: { firstVisibleID: null, seenID: "#proj:25", scrollTop: 40, following: true, hasOffscreenLatest: false, followSeq: 1 },
       })));
     });
-    assert.equal(host.querySelector(".channel-jump") === null, true,
+    assert.equal(host.querySelector(".channel-jump:not([inert])"), null,
       "external send while ProjectChannel is hidden on another tab re-anchors auto-follow");
     assert.equal(pane.scrollTop, 1040,
       "returning to ProjectChannel after an external send scrolls to the latest message");
@@ -9531,7 +9545,7 @@ test("Project channel auto-follow, clean question callouts, unified server atten
   const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   assert.ok(/\.ui-dock\{[^}]*border-block-start:1px solid var\(--border-strong\)/.test(css),
     "dock uses strong top border for clear dark-mode separation");
-  assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\]:not\(\[data-expanded=(?:"true"|true)\]\)\{block-size:min\(504px,58dvh\)\}/.test(css),
+  assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\]:not\(\[data-expanded=(?:"true"|true)\],\[data-state=(?:"closing"|closing)\]\)\{block-size:min\(504px,58dvh\)\}/.test(css),
     "desktop Project channel dock reserves enough height for >= 70% feed viewport");
   assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\] \.ui-dock-content\{padding-block:var\(--s1\) var\(--s3\)\}/.test(css),
     "channel dock content overrides padding-block only so mobile <=520px keeps 12px inline padding");
@@ -10422,6 +10436,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "focus inside #build-stage-detail survives service transitioning to checked during verifying");
     assert.equal(dom.window.document.activeElement, builderFocusBtn,
       "Builder button stays mounted and focused when the service becomes checked");
+    assert.ok(host.querySelector('[id="build-tab-service:catalog"] [data-check-settling]'),
+      "the same service row settles its check when it becomes checked");
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
@@ -11028,10 +11044,10 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     "ProjectChannel moves leading @You addressing into a subtle header cue and keeps message prose clean");
 
   // 5. Decorative dock avatars hide on narrow screens so dock tabs stay single-row at 320px.
-  const builtPrimitivesCss = fs.readFileSync(path.join(dirname, "src/styles/primitives.css"), "utf8");
-  const narrowDockMedia = builtPrimitivesCss.match(/@media \(max-width:\s*520px\)\s*\{([\s\S]*?)\n\}/);
+  const dockCss = fs.readFileSync(path.join(dirname, "src/styles/dock.css"), "utf8");
+  const narrowDockMedia = dockCss.match(/@media \(max-width:\s*520px\)\s*\{([\s\S]*?)\n\}/);
   assert.ok(narrowDockMedia && /\.ui-dock-extra\s*\{\s*display:\s*none;\s*\}/.test(narrowDockMedia[1]),
-    "primitives.css hides decorative .ui-dock-extra avatars at <=520px so dock tabs do not wrap at 320px");
+    "dock.css hides decorative .ui-dock-extra avatars at <=520px so dock tabs do not wrap at 320px");
 });
 
 test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate truth, Story grouping, and arch guardrails", () => {

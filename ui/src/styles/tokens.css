@@ -122,6 +122,7 @@
   --dur-panel: 260ms;
   --dur-panel-exit: 180ms;
   --dur-wash: 1100ms;
+  --dialog-motion-duration: var(--dur-medium);
 
   /* Spatial displacement tokens (collapsed to zero under prefers-reduced-motion) */
   --motion-y-sm: 6px;

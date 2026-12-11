@@ -17,7 +17,7 @@ import {
 } from "./build-model";
 import {
   Alert, Badge, Button, Icon, LinkButton, RoleAvatar, WorkspaceLink,
-  resolveScopedRoleLiveWork, roleMatchesChangeScope,
+  resolveScopedRoleLiveWork, roleMatchesChangeScope, useCheckSettling,
 } from "../../ui";
 
 // BuildServiceDetailRow carries the data required to render one service slice detail pane.
@@ -80,9 +80,15 @@ export interface BuildDetailPaneProps {
 }
 
 // BuildStatusMark renders an accessible non-color-only status icon for each Build stage row.
-export function BuildStatusMark({ status, animated }: { status: BuildRowStatus; animated: boolean }) {
+export function BuildStatusMark({ status, animated, settle = false }: {
+  status: BuildRowStatus;
+  animated: boolean;
+  settle?: boolean;
+}) {
+  const settling = useCheckSettling(status === "done", settle);
   return (
-    <span className="build-status-mark" data-status={status} data-animated={status === "active" && animated || undefined} aria-hidden="true">
+    <span className="build-status-mark" data-status={status} data-check-settling={settling || undefined}
+      data-animated={status === "active" && animated || undefined} aria-hidden="true">
       {status === "done" ? <Icon name="check" />
         : status === "failed" ? <Icon name="close" />
         : status === "attention" ? <Icon name="warn" />

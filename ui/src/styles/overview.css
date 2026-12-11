@@ -330,10 +330,28 @@
   display: none;
 }
 .overview-tabs .workspace-link {
+  position: relative;
   flex: none;
   white-space: nowrap;
   padding: 5px 11px;
   border-radius: var(--r-sm);
+}
+
+.overview-tabs .workspace-link::after {
+  content: "";
+  position: absolute;
+  inset-inline: 11px;
+  inset-block-end: 1px;
+  block-size: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition: opacity var(--dur-micro) var(--ease-standard), transform var(--dur-micro) var(--ease-standard);
+}
+
+.overview-tabs .workspace-link[aria-current]::after {
+  opacity: 1;
+  transform: scaleX(1);
 }
 
 .inspect-status {

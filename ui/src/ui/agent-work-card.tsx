@@ -9,6 +9,7 @@ import {
 export { roleMatchesChangeScope };
 import type { ProgressStep, TeamRoleState } from "../types";
 import { Icon } from "./icon";
+import { useCheckSettling } from "./motion";
 import { LinkButton } from "./primitives";
 import { RoleAvatar, StageAttentionBanner } from "./team-activity";
 
@@ -174,9 +175,7 @@ export function RoleLiveWorkBody({ work, animate = false }: { work: RoleLiveWork
               data-animated={step.status === "in_progress" && animate || undefined}
               aria-current={step.status === "in_progress" ? "step" : undefined}
             >
-              <span className="agent-work-mark" aria-hidden="true">
-                {step.status === "done" ? <Icon name="check" /> : null}
-              </span>
+              <WorkStepMark done={step.status === "done"} animate={animate} />
               <span className="agent-work-step-copy">
                 <span>{step.title}</span>
                 {step.detail === undefined ? null : (
@@ -188,6 +187,16 @@ export function RoleLiveWorkBody({ work, animate = false }: { work: RoleLiveWork
         </ol>
       )}
     </>
+  );
+}
+
+// WorkStepMark settles a check only when this mounted step finishes.
+function WorkStepMark({ done, animate }: { done: boolean; animate: boolean }) {
+  const settling = useCheckSettling(done, animate);
+  return (
+    <span className="agent-work-mark" aria-hidden="true" data-check-settling={settling || undefined}>
+      {done ? <Icon name="check" /> : null}
+    </span>
   );
 }
 

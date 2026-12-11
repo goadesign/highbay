@@ -3,7 +3,7 @@
 import React, { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
   Button, DropdownItem, DropdownMenu, FileInput, Icon, LinkButton, RoleAvatar, Select, Textarea,
-  renderMessageMarkdown, type SelectOption,
+  renderMessageMarkdown, usePresence, type SelectOption,
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import {
@@ -327,6 +327,13 @@ export function ProjectChannel({
         candidate.insert.toLowerCase().includes(mentionQuery) ||
         candidate.detail.toLowerCase().includes(mentionQuery));
   const selectedMentionIndex = matchingMentions.length === 0 ? -1 : Math.min(activeMention, matchingMentions.length - 1);
+  const mentionsOpen = active && matchingMentions.length > 0;
+  const mentionMenu = useRef<HTMLUListElement>(null);
+  const mentionPresence = usePresence(mentionsOpen, mentionMenu);
+  const lastMentions = useRef(matchingMentions);
+  useLayoutEffect(() => {
+    if (mentionsOpen) lastMentions.current = matchingMentions;
+  }, [matchingMentions, mentionsOpen]);
 
   function insertMention(candidate: MentionCandidate) {
     if (mentionAt === undefined) return;
@@ -418,7 +425,9 @@ export function ProjectChannel({
     });
   }
 
-  const showJumpToLatest = !following && (hasOffscreenLatest || unseen > 0);
+  const showJumpToLatest = active && !following && (hasOffscreenLatest || unseen > 0);
+  const jumpButton = useRef<HTMLDivElement>(null);
+  const jumpPresence = usePresence(showJumpToLatest, jumpButton);
 
   return (
     <div className="workspace-channel">
@@ -477,6 +486,7 @@ export function ProjectChannel({
                   className="channel-line"
                   tabIndex={-1}
                   data-highlighted={highlightedID === entry.id || undefined}
+                  data-jump-highlight={highlightedID === entry.id || undefined}
                   data-needs-you={needsYouDismiss || undefined}
                 >
                   <RoleAvatar role={entry.sender_role} initial={messageSenderInitial(entry)} />
@@ -557,8 +567,8 @@ export function ProjectChannel({
             })}
           </ol>
         </div>
-        {showJumpToLatest ? (
-          <div className="channel-jump">
+        {jumpPresence.mounted ? (
+          <div ref={jumpButton} className="channel-jump" data-state={jumpPresence.state} inert={!showJumpToLatest}>
             <Button variant="secondary" onClick={() => jumpToLatest(true)}>
               Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
             </Button>
@@ -583,14 +593,17 @@ export function ProjectChannel({
           </div>
         )}
         <div className="channel-compose-wrap">
-          {matchingMentions.length === 0 ? null : (
+          {mentionPresence.mounted ? (
             <ul
               id={mentionListID}
+              ref={mentionMenu}
               className="channel-mention-menu"
+              data-state={mentionPresence.state}
+              inert={!mentionsOpen}
               role="listbox"
               aria-label="Mention an agent"
             >
-              {matchingMentions.map((candidate, index) => (
+              {(mentionsOpen ? matchingMentions : lastMentions.current).map((candidate, index) => (
                 <li
                   key={candidate.key}
                   id={`${mentionListID}-${index}`}
@@ -607,13 +620,13 @@ export function ProjectChannel({
                 </li>
               ))}
             </ul>
-          )}
+          ) : null}
           <div className="channel-compose-bar">
             <Textarea
               ref={composer}
               value={words}
               aria-label="Message the agents"
-              aria-controls={matchingMentions.length === 0 ? undefined : mentionListID}
+              aria-controls={mentionsOpen ? mentionListID : undefined}
               aria-activedescendant={selectedMentionIndex < 0 ? undefined : `${mentionListID}-${selectedMentionIndex}`}
               placeholder="Write a message"
               maxLength={3500}

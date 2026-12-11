@@ -94,6 +94,7 @@ export function createAgentsController(host: AgentsControllerHost) {
     sendingMessage: false,
     channelError: null as string | null,
     channelReadError: null as string | null,
+    // The closed dock can finish drawing this selection before it unmounts.
     terminal: null as TeamRoleState | null,
     get visibleTerminalHandle(): string | undefined {
       return this.open && this.tab === "terminals" ? this.terminal?.handle : undefined;
@@ -452,6 +453,7 @@ export function createAgentsController(host: AgentsControllerHost) {
 
   function reveal(tab: AgentsTab, opener?: HTMLElement) {
     if (!state.open) {
+      if (tab !== "terminals") state.terminal = null;
       state.opener = opener ?? (typeof document !== "undefined" && document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null);
@@ -504,10 +506,10 @@ export function createAgentsController(host: AgentsControllerHost) {
   function close(opener = state.opener) {
     state.open = false;
     state.opener = null;
-    state.terminal = null;
     state.terminalAutoFocus = false;
     host.render();
     window.requestAnimationFrame(() => {
+      if (state.open) return;
       if (opener?.isConnected) opener.focus();
       else document.getElementById("highbay-agents-toggle")?.focus();
     });

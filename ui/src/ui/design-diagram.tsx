@@ -15,6 +15,7 @@ import {
   computeDiagramFit, computeResizedDiagramState, type DiagramViewportLayout,
 } from "./diagram-layout";
 import { Icon } from "./icon";
+import { usePresence } from "./motion";
 import { Button } from "./primitives";
 
 export { computeCenteredZoomLayout, computeDiagramFit, computeResizedDiagramState };
@@ -106,6 +107,7 @@ function FittedDiagram({
   const scroller = useRef<HTMLDivElement | null>(null);
   const viewer = useRef<ModelViewerHandle | null>(null);
   const cardSlot = useRef<HTMLDivElement | null>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const maximizeButton = useRef<HTMLButtonElement | null>(null);
   const panned = useRef(false);
   const userZoomed = useRef(false);
@@ -113,6 +115,7 @@ function FittedDiagram({
     arrangement?.editing ? "details" : embedded ? "compact" : "fit",
   );
   const [maximized, setMaximized] = useState(false);
+  const maximizePresence = usePresence(maximized, backdrop);
   const [ready, setReady] = useState(false);
   const [smallNames, setSmallNames] = useState(false);
   const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
@@ -140,6 +143,12 @@ function FittedDiagram({
   );
   const hasSelection = selectedKey !== undefined && (record !== undefined || service !== undefined || stream !== undefined || pool !== undefined);
   const selectedDiffMark = selectedKey === undefined ? undefined : props.diffMarks?.[selectedKey];
+  const selectionPresence = usePresence(hasSelection, cardSlot);
+  const cardDetails = hasSelection ? { itemKey: selectedKey, record, service, stream, pool, diffMark: selectedDiffMark } : undefined;
+  const lastCardDetails = useRef(cardDetails);
+  useClientLayoutEffect(() => {
+    if (cardDetails !== undefined) lastCardDetails.current = cardDetails;
+  }, [cardDetails]);
 
   // Treat maximized mode as a true modal surface: move focus onto Restore when
   // opened, trap Tab/Shift+Tab inside the maximized figure, and restore on Escape
@@ -493,9 +502,34 @@ function FittedDiagram({
     }
   };
 
+  const displayedCard = cardDetails ?? lastCardDetails.current;
+  const selectionCard = selectionPresence.mounted && displayedCard !== undefined ? (
+    <DiagramSelectionCard
+      {...displayedCard}
+      open={hasSelection}
+      slotRef={cardSlot}
+      floating={!effectiveEmbedded}
+      snapshot={snapshot}
+      stageRef={host}
+      showSource={props.showSource}
+      address={address}
+      onNavigate={onNavigate}
+      onAskSelection={onAskSelection}
+      focusSelection={focusSelection}
+      onMobileSheetChange={setMobileSheetOpen}
+      onClear={() => {
+        setMobileSheetOpen(false);
+        select(undefined);
+      }}
+    />
+  ) : null;
+
   return (
     <>
-      {maximized ? <div className="ui-diagram-backdrop" aria-hidden="true" onClick={toggleMaximize} /> : null}
+      {maximizePresence.mounted ? (
+        <div ref={backdrop} className="ui-diagram-backdrop" data-state={maximizePresence.state}
+          aria-hidden="true" inert={!maximized} onClick={toggleMaximize} />
+      ) : null}
       <figure
         ref={figure}
         className="ui-design-diagram"
@@ -570,57 +604,12 @@ function FittedDiagram({
               </div>
             ) : null}
           </div>
-          {!effectiveEmbedded && hasSelection ? (
-            <DiagramSelectionCard
-              slotRef={cardSlot}
-              floating
-              itemKey={selectedKey}
-              record={record}
-              service={service}
-              stream={stream}
-              pool={pool}
-              diffMark={selectedDiffMark}
-              snapshot={snapshot}
-              stageRef={host}
-              showSource={props.showSource}
-              address={address}
-              onNavigate={onNavigate}
-              onAskSelection={onAskSelection}
-              focusSelection={focusSelection}
-              onMobileSheetChange={setMobileSheetOpen}
-              onClear={() => {
-                setMobileSheetOpen(false);
-                select(undefined);
-              }}
-            />
-          ) : null}
+          {effectiveEmbedded ? null : selectionCard}
         </div>
         {legend !== undefined ? <DiagramLegend legend={legend} embedded={effectiveEmbedded} /> : null}
         {(compact || sequence) && smallNames && !hasSelection ? <p className="model-scale-hint">Zoom or select to read names</p> : null}
         {exportError === null ? null : <p role="alert">{exportError}</p>}
-        {effectiveEmbedded && hasSelection ? (
-          <DiagramSelectionCard
-            floating={false}
-            itemKey={selectedKey}
-            record={record}
-            service={service}
-            stream={stream}
-            pool={pool}
-            diffMark={selectedDiffMark}
-            snapshot={snapshot}
-            stageRef={host}
-            showSource={props.showSource}
-            address={address}
-            onNavigate={onNavigate}
-            onAskSelection={onAskSelection}
-            focusSelection={focusSelection}
-            onMobileSheetChange={setMobileSheetOpen}
-            onClear={() => {
-              setMobileSheetOpen(false);
-              select(undefined);
-            }}
-          />
-        ) : null}
+        {effectiveEmbedded ? selectionCard : null}
       </figure>
     </>
   );
