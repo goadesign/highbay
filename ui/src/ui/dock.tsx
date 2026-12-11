@@ -89,18 +89,20 @@ function DockPanel<T extends string>({
     if (drag === undefined) return;
     const gesture = new AbortController();
     const resize = (event: PointerEvent) => {
-      if (event.pointerId === drag.pointerID) {
-        setHeight(boundedDockHeight(drag.height + drag.y - event.clientY));
+      if (event.pointerId !== drag.pointerID) return;
+      if ((event.buttons & 1) === 0) {
+        setDrag(undefined);
+        return;
       }
+      setHeight(boundedDockHeight(drag.height + drag.y - event.clientY));
     };
     const finish = (event: PointerEvent) => {
       if (event.pointerId === drag.pointerID) setDrag(undefined);
     };
-    // The pointer's path can leave the dock as its edge moves.
+    // The pointer's path can leave the dock as its edge moves, even if capture is lost.
     window.addEventListener("pointermove", resize, { signal: gesture.signal });
     window.addEventListener("pointerup", finish, { signal: gesture.signal });
     window.addEventListener("pointercancel", finish, { signal: gesture.signal });
-    window.addEventListener("lostpointercapture", finish, { signal: gesture.signal });
     window.addEventListener("blur", () => setDrag(undefined), { signal: gesture.signal });
     return () => gesture.abort();
   }, [drag]);

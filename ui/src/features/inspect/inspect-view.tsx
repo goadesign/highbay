@@ -73,7 +73,7 @@ export function InspectView({ snapshot, request, onRefresh, position, subject, o
   const hasSourceFiles = Object.keys(snapshot.design_docs.source_files).length > 0;
   const hasDesignDocs = snapshot.design_docs.files.length > 0;
   return (
-    <WorkspaceStage layout="inspect" view="inspect" section={position.kind} motionKey={JSON.stringify(position)}>
+    <WorkspaceStage layout="inspect" view="inspect" section={position.kind} motionKey={position.kind}>
       {subject === undefined ? (
         <header className="inspect-header">
           {position.kind === "document" && documentHistory !== undefined ? (

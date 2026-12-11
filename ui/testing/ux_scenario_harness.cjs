@@ -2147,6 +2147,8 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
     if (resized.dragging !== "true" || Math.abs(resized.height - (drag.height - 32)) > 1 || resized.transition !== "none") {
       throw new Error(`${vp.name}: dock drag did not resize immediately: ${JSON.stringify({ drag, resized })}`);
     }
+    const released = await until(tab, `document.querySelector("${dock}")?.dataset.dragging === undefined`, 1000);
+    if (released.timed_out) throw new Error(`${vp.name}: releasing the pointer left the dock in drag mode`);
 
     const exit = await evaluate(tab, `(async () => {
       document.querySelector("#highbay-dock-close").click();

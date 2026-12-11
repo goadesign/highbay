@@ -1067,12 +1067,26 @@ async function runDiagramExportScenario(dt, input, facts) {
     return r.width > 0 && r.height > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
   })()`);
   if (phoneNode.timed_out) throw new Error("Phone maximized diagram had no visible node");
+  await evaluate(tab, `(() => {
+    const main = document.querySelector("main");
+    const animate = main.animate;
+    window.__diagramStageAnimations = 0;
+    main.animate = function (...args) {
+      window.__diagramStageAnimations += 1;
+      return animate.apply(this, args);
+    };
+  })()`);
   for (const type of ["mousePressed", "mouseReleased"]) {
     await tab.dt.send("Input.dispatchMouseEvent", { ...phoneNode.value, type, button: "left", clickCount: 1 }, tab.sessionId);
   }
   if ((await until(tab, `document.querySelector('.diagram-card-shelf') !== null`)).timed_out) {
     throw new Error("Clicking a node at 390px did not show the collapsed selection shelf");
   }
+  const stageAnimations = await evaluate(tab, `(() => {
+    delete document.querySelector("main").animate;
+    return window.__diagramStageAnimations;
+  })()`);
+  if (stageAnimations !== 0) throw new Error("Selecting a diagram node animated the whole stage");
   await tab.dt.send("Input.dispatchKeyEvent", {
     type: "keyDown", key: "Escape", code: "Escape", windowsVirtualKeyCode: 27,
   }, tab.sessionId);
