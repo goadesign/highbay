@@ -787,8 +787,10 @@ type Service interface {
 	// Queue a reversal of one applied update while preserving edits accepted after
 	// it.
 	UndoDesignUpdate(context.Context, *UndoDesignUpdatePayload) (res *DesignUpdate, err error)
-	// Queue an earlier evaluated design as a further proposal on this change. An
-	// existing agreement and build remain readable at their original revisions.
+	// Queue an earlier evaluated design as a further proposal on this change. If
+	// the proposal changes before the restore starts, the update waits for the
+	// person to review the newer design and request the restore again. An existing
+	// agreement and build remain readable at their original revisions.
 	RestoreDesignRevision(context.Context, *RestoreDesignRevisionPayload) (res *DesignUpdate, err error)
 	// Take the oldest available Design update and prepare its source against the
 	// change's current revision. An update waiting for the person keeps later
@@ -2241,7 +2243,8 @@ type DesignUpdateEditBranchUndo struct {
 type DesignUpdateNotApplied struct {
 }
 
-// The Architect found a constraint that prevents applying the edit as supplied.
+// A constraint prevents applying the edit as supplied, such as a newer
+// proposal published before a restore could start.
 type DesignUpdateObstacleBranchCannotApply struct {
 	// Plain-English reason and the step that can make progress.
 	Reason string
@@ -89821,7 +89824,7 @@ func validateChangeCardJSONValue18(path string, value any, description string) e
 	case "opened_question":
 		return validateChangeCardJSONValue20(path, branch, "The Architect opened a question the person must answer before the edit can proceed.")
 	case "cannot_apply":
-		return validateChangeCardJSONValue21(path, branch, "The Architect found a constraint that prevents applying the edit as supplied.")
+		return validateChangeCardJSONValue21(path, branch, "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.")
 	default:
 		return fmt.Errorf("%s: unknown union discriminator %q", field, discriminator)
 	}

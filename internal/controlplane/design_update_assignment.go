@@ -52,12 +52,12 @@ func (c *ControlPlane) TakeDesignUpdate(
 		}
 		return assignedDesignUpdate(update.Item.UpdateID, revision, directory), nil
 	}
-	files, conflict, err := c.prepareDesignUpdate(ctx, record, *update)
+	files, attention, err := c.prepareDesignUpdate(ctx, record, *update)
 	if err != nil {
 		return nil, err
 	}
 	var prepared string
-	if conflict == nil {
+	if attention == nil {
 		prepared, err = c.cards.stageDesignUpdateInputs(ctx, *update, files)
 		if err != nil {
 			return nil, err
@@ -76,10 +76,12 @@ func (c *ControlPlane) TakeDesignUpdate(
 		!sameDesignUpdatePreparation(update, first) {
 		return nil, genhighbay.MakeConflict(errors.New("the Design update or current proposal changed while it was being prepared"))
 	}
-	if conflict != nil {
-		first.ResolveAgainst = revision
+	if attention != nil {
+		if _, ok := attention.AsConflict(); ok {
+			first.ResolveAgainst = revision
+		}
 		first.Item.Status = genhighbay.NewDesignUpdateStateNeedsAttention(&genhighbay.DesignUpdateAttention{
-			Attention: genhighbay.NewDesignUpdateObstacleConflict(conflict),
+			Attention: *attention,
 		})
 		if err := c.cards.save(current); err != nil {
 			return nil, err
@@ -142,14 +144,26 @@ func (c *ControlPlane) ReportDesignUpdateAttention(
 	return &genhighbay.DesignUpdateAcknowledged{UpdateID: update.UpdateID}, nil
 }
 
-// prepareDesignUpdate applies mechanical edits and reports overlaps before
-// the Architect works on semantics. Outside edits to generated blocks stay
-// in the accepted input file and leave the rendered blocks intact.
+// prepareDesignUpdate applies mechanical edits before the Architect works on
+// semantics. Overlapping edits and restores against an older proposal need
+// the person. Outside edits to generated blocks leave those blocks intact.
 func (c *ControlPlane) prepareDesignUpdate(
 	ctx context.Context, record storedChangeCard, update savedDesignUpdate,
-) (map[string]string, *genhighbay.DesignUpdateObstacleBranchConflict, error) {
+) (map[string]string, *genhighbay.DesignUpdateObstacle, error) {
 	latest := record.latest()
 	if restore, ok := update.Item.Input.AsRestore(); ok {
+		base, _ := update.Item.Base.From.AsRevision()
+		if base.RequestRevision != latest.card.RequestRevision {
+			reason := "The design changed after this restore was requested."
+			if note := latest.card.RevisionNote; note != nil {
+				reason += fmt.Sprintf(" Restoring this version would also replace the change described as %q.", *note)
+			}
+			reason += " Cancel this update and review the current design before restoring again."
+			attention := genhighbay.NewDesignUpdateObstacleCannotApply(&genhighbay.DesignUpdateObstacleBranchCannotApply{
+				Reason: reason,
+			})
+			return nil, &attention, nil
+		}
 		files, err := c.cards.readDesignCommit(ctx, record.designAtRevision(restore.TargetRevision))
 		return files, nil, err
 	}
@@ -159,7 +173,14 @@ func (c *ControlPlane) prepareDesignUpdate(
 	}
 	if edit, ok := update.Item.Input.AsDocumentEdit(); ok {
 		_, conflict, err := c.prepareDesignDocument(ctx, record, update, edit, files, latest.card.RequestRevision)
-		return files, conflict, err
+		if err != nil {
+			return nil, nil, err
+		}
+		if conflict != nil {
+			attention := genhighbay.NewDesignUpdateObstacleConflict(conflict)
+			return nil, &attention, nil
+		}
+		return files, nil, nil
 	}
 	useEdit := update.ResolveAgainst == latest.card.RequestRevision
 	if undo, ok := update.Item.Input.AsUndo(); ok {
@@ -181,8 +202,12 @@ func (c *ControlPlane) prepareDesignUpdate(
 			}
 			current, exists := files[path]
 			conflict, err := applyDesignTextChange(ctx, files, path, base, previous, hadPrevious, current, exists, useEdit)
-			if err != nil || conflict != nil {
-				return nil, conflict, err
+			if err != nil {
+				return nil, nil, err
+			}
+			if conflict != nil {
+				attention := genhighbay.NewDesignUpdateObstacleConflict(conflict)
+				return nil, &attention, nil
 			}
 		}
 	}

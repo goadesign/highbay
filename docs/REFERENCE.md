@@ -2033,6 +2033,12 @@ head of the queue until the person responds or cancels it, storing the
 decision's `question_id` and plain-English `prompt` (or the constraint's
 `reason`) on the saved update row.
 
+`restore_design_revision` queues an earlier evaluated design using the
+`base_revision` the owner reviewed. If a newer proposal exists when the
+Architect takes the restore, Highbay holds it in `needs_attention` with a
+`cannot_apply` reason before preparing any files. The owner can cancel the
+held restore and request it again against the newer revision.
+
 #### `submit_design_review`
 
 `POST /changes/{change_id}/design-review` or the MCP tool of the same name.

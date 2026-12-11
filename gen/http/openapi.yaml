@@ -2494,7 +2494,7 @@ paths:
             tags:
                 - highbay
             summary: restore_design_revision highbay
-            description: Queue an earlier evaluated design as a further proposal on this change. An existing agreement and build remain readable at their original revisions.
+            description: Queue an earlier evaluated design as a further proposal on this change. If the proposal changes before the restore starts, the update waits for the person to review the newer design and request the restore again. An existing agreement and build remain readable at their original revisions.
             operationId: highbay#restore_design_revision
             parameters:
                 - name: change_id
