@@ -42,7 +42,6 @@ interface ActivityPresentation {
   row: ActivityPanelRow;
   role: ActivityPanelRole;
   runID?: string;
-  agent?: true;
 }
 
 // WorkspaceActivity keeps the user's disclosure preference across routes and reloads.
@@ -172,12 +171,12 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     : undefined;
   const first = selectedGroup?.presented[0] ?? deliveryOnly;
   const workingAgents = groups.reduce((count, group) =>
-    count + group.presented.filter((entry) => entry.agent && entry.row.tone === "working").length, 0);
+    count + group.presented.filter(({ role }) => role.working).length, 0);
   const row = first === undefined ? undefined : {
     ...first.row,
     title: selectedGroup !== undefined && selectedGroup.id !== visible && address.kind !== "project" && selectedGroup.title !== undefined
       ? selectedGroup.title + " · " + first.row.title : first.row.title,
-    detail: address.kind === "project" && workingAgents > 1 && first.agent && first.row.tone === "working"
+    detail: address.kind === "project" && workingAgents > 1 && first.role.working
       ? `${workingAgents} agents working` : first.row.detail,
   };
   // Recent work supplies the summary. Saved operations and the team's order
@@ -319,7 +318,6 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     },
   };
   return {
-    agent: true,
     row: {
       title: name,
       detail: sent ?? (tone === "working" && doing >= 0 ? work.steps[doing].title : detail),
@@ -328,6 +326,7 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     },
     role: {
       handle: role.handle, title: name, summary: sent ?? detail, steps: work.steps, messages,
+      working: tone === "working",
       error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
       actions: [recovery, terminal, message].filter((item) => item !== undefined),
     },

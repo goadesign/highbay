@@ -131,11 +131,26 @@
 }
 
 .activity-panel-details {
+  position: relative;
   flex: 1;
   overflow: auto;
   padding-block: 4px 6px;
   overscroll-behavior: contain;
   transition: transform var(--dur-medium) var(--ease-decel), opacity var(--dur-medium) var(--ease-standard);
+}
+
+.activity-panel-overflow {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding: var(--s1) var(--s3);
+  border-block-start: 1px solid var(--border);
+}
+
+.activity-panel-overflow .icon {
+  inline-size: 13px;
+  block-size: 13px;
+  transform: rotate(90deg);
 }
 
 .activity-panel-group + .activity-panel-group,

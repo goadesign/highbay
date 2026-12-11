@@ -568,7 +568,7 @@ export function ProjectChannel({
           </ol>
         </div>
         {jumpPresence.mounted ? (
-          <div ref={jumpButton} className="channel-jump" data-state={jumpPresence.state} inert={!showJumpToLatest}>
+          <div ref={jumpButton} className="channel-jump ui-scroll-jump" data-state={jumpPresence.state} inert={!showJumpToLatest}>
             <Button variant="secondary" onClick={() => jumpToLatest(true)}>
               Jump to latest{unseen === 0 ? "" : ` · ${unseen} new`}
             </Button>

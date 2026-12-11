@@ -414,6 +414,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 
 	scenarios := []string{
 		"build-turn-pause",
+		"build-activity-overflow",
+		"build-activity-recovery",
 		"verify-repair-recovery",
 		"identity-wake-spoof",
 		"reopen-architect-delivery",
@@ -499,7 +501,9 @@ func TestUXScenariosInBrowser(t *testing.T) {
 					assert.Empty(t, unexpectedHandles, "%s/%s (%s) leaked raw agent handles", sc.Scenario, st.StepName, vpName)
 				}
 				if st.Phase == "transition" && !st.RouteChanged {
-					if sc.Scenario == "build-turn-pause" || sc.Scenario == "verify-repair-recovery" ||
+					if sc.Scenario == "build-turn-pause" || sc.Scenario == "build-activity-overflow" ||
+						sc.Scenario == "build-activity-recovery" ||
+						sc.Scenario == "verify-repair-recovery" ||
 						sc.Scenario == "identity-wake-spoof" || sc.Scenario == "reopen-architect-delivery" ||
 						sc.Scenario == "answer-receipt" {
 						assertWorkspaceLayoutShift(t, sc.Scenario, st)

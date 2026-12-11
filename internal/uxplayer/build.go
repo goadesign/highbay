@@ -132,11 +132,23 @@ func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision stri
 // reportTesterBeforeBuilder gives the open Activity panel one real checklist
 // before the Builder starts a turn and appears above the Tester in team order.
 func reportTesterBeforeBuilder(ctx context.Context, ws *workspace) error {
+	return reportActivityWorkerFirst(ctx, ws, "test_writer", "The Tester reported a checklist before the Builder starts.")
+}
+
+// reportBuilderBeforeTester gives Activity one Builder checklist before the
+// Tester starts below it.
+func reportBuilderBeforeTester(ctx context.Context, ws *workspace) error {
+	return reportActivityWorkerFirst(ctx, ws, "builder", "The Builder reported a checklist before the Tester starts.")
+}
+
+// reportActivityWorkerFirst leaves the other worker idle until the browser
+// opens Activity over the first checklist.
+func reportActivityWorkerFirst(ctx context.Context, ws *workspace, first, summary string) error {
 	if err := ws.readAssignments(ctx); err != nil {
 		return err
 	}
 	for _, worker := range ws.run.workers {
-		if worker.role == "test_writer" {
+		if worker.role == first {
 			if err := ws.progress(ctx, worker, 1); err != nil {
 				return err
 			}
@@ -144,19 +156,55 @@ func reportTesterBeforeBuilder(ctx context.Context, ws *workspace) error {
 			return err
 		}
 	}
-	ws.run.summary = "The Tester reported a checklist before the Builder starts."
+	ws.run.summary = summary
 	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
-		testerReported, buildersIdle := false, true
+		reported, othersIdle := false, true
 		for _, role := range view.Team.Roles {
-			if role.Role == "test_writer" {
-				testerReported = role.Progress != nil
-			}
-			if role.Role == "builder" {
-				buildersIdle = buildersIdle && role.State == "waiting" && role.Progress == nil
+			switch {
+			case role.Role == first:
+				reported = role.Progress != nil
+			case role.Role == "builder" || role.Role == "test_writer":
+				othersIdle = othersIdle && role.State == "waiting" && role.Progress == nil
 			}
 		}
-		return testerReported && buildersIdle
+		return reported && othersIdle
 	})
+}
+
+// reportTesterJoiningActivity reports the new checklist beneath the Builder.
+func reportTesterJoiningActivity(ctx context.Context, ws *workspace) error {
+	if err := ws.setWorkerStatus("working"); err != nil {
+		return err
+	}
+	for _, worker := range ws.run.workers {
+		if worker.role == "test_writer" {
+			if err := ws.progress(ctx, worker, 1); err != nil {
+				return err
+			}
+		}
+	}
+	ws.run.summary = "The Tester starts below the Builder's checklist."
+	return ws.awaitWorkspace(ctx, ws.progressVisible)
+}
+
+// reportBuilderFailure publishes a real recovery request for the new Builder row.
+func reportBuilderFailure(ctx context.Context, ws *workspace) error {
+	for _, worker := range ws.run.workers {
+		if worker.role != "builder" {
+			continue
+		}
+		if err := ws.setTerminalStatus(worker.handle, "error"); err != nil {
+			return err
+		}
+		ws.run.summary = "Needs you offers to open the stopped Builder's activity."
+		return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+			return slices.ContainsFunc(view.Waiting, func(item *genhighbay.WorkspaceAttention) bool {
+				request, ok := item.Request.AsAgent()
+				return ok && request.Handle == worker.handle && request.Kind == "error"
+			})
+		})
+	}
+	return errors.New("no Builder is available for the Activity recovery fixture")
 }
 
 // reportBuilderJoiningActivity publishes the Builder checklist in the
@@ -596,8 +644,9 @@ func textOrEmpty(text *string) string {
 // builderCount is the expected fixture role count across the product's unified
 // two-service and parallel three-service paths.
 func (ws *workspace) builderCount() int {
-	if ws.run.name == "build-turn-pause" {
+	services := len(libraryServices(ws.run.name))
+	if services == 2 {
 		return 1
 	}
-	return len(libraryServices(ws.run.name))
+	return services
 }

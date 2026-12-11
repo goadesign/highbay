@@ -22,6 +22,17 @@ const reopenArchitectScenario = "reopen-architect-delivery"
 const reopenedBrief = "Add draft reservations to the library service."
 
 var scenarios = map[string][]step{
+	"build-activity-overflow": {
+		{name: "agreement-ready", run: prepareBuild},
+		{name: "builder-reports-first", run: reportBuilderBeforeTester},
+		{name: "tester-joins", run: reportTesterJoiningActivity},
+		{name: "workers-between-turns", run: pauseWorkerTurns},
+	},
+	"build-activity-recovery": {
+		{name: "agreement-ready", run: prepareBuild},
+		{name: "tester-reports-first", run: reportTesterBeforeBuilder},
+		{name: "builder-recovery-needed", run: reportBuilderFailure},
+	},
 	"build-turn-pause": {
 		{name: "agreement-ready", run: prepareBuild},
 		{name: "tester-reports-first", run: reportTesterBeforeBuilder},
