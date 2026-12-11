@@ -144,7 +144,11 @@ func channelRequests(
 	for _, role := range roles {
 		rolesByHandle[role.Handle] = role
 	}
-	replied := make(map[int]bool)
+	type replyKey struct {
+		sequence int
+		sender   string
+	}
+	replied := make(map[replyKey]bool)
 	next := channel.HeadSeq
 	if n := len(channel.Messages); n > 0 {
 		// A concurrent send can publish the message before advancing the head.
@@ -162,10 +166,14 @@ func channelRequests(
 			model = *message.Model
 		}
 		human := message.Human != nil && *message.Human || model == "human"
-		if message.Sender == user && human && message.ReplyTo != nil && *message.ReplyTo < message.Seq {
-			replied[*message.ReplyTo] = true
+		agent := message.Human == nil && model != "human" && model != "service"
+		// A reply settles a request only from its author or the verified owner.
+		canSettle := (agent && message.Sender != user) || (human && message.Sender == user)
+		if canSettle && message.ReplyTo != nil && *message.ReplyTo < message.Seq {
+			replied[replyKey{sequence: *message.ReplyTo, sender: message.Sender}] = true
 		}
-		if message.Human != nil || model == "human" || model == "service" || replied[message.Seq] ||
+		if !agent || replied[replyKey{sequence: message.Seq, sender: user}] ||
+			replied[replyKey{sequence: message.Seq, sender: message.Sender}] ||
 			messageDismissed(record, channel.Name, message) {
 			continue
 		}
@@ -210,8 +218,8 @@ func channelRequestSummary(paragraph string, end int) string {
 	return truncateWordSafe(clean, channelRequestSummaryLimit)
 }
 
-// channelOwnerAddress returns text from the start of the first top-level
-// paragraph addressed to the owner and the end of its mention. An address
+// channelOwnerAddress returns the first top-level paragraph addressed to the
+// owner and the end of its mention within that paragraph. An address
 // in a quote, code example, or the middle of a paragraph is ordinary prose.
 // Remove this convention when structured questions replace channel requests.
 func channelOwnerAddress(message, owner string) (string, int) {
@@ -224,7 +232,9 @@ func channelOwnerAddress(message, owner string) (string, int) {
 		if !ok || paragraph.Lines().Len() == 0 {
 			continue
 		}
-		prose := strings.TrimLeftFunc(message[paragraph.Lines().At(0).Start:], unicode.IsSpace)
+		lines := paragraph.Lines()
+		first, last := lines.At(0), lines.At(lines.Len()-1)
+		prose := strings.TrimLeftFunc(message[first.Start:last.Stop], unicode.IsSpace)
 		if !strings.HasPrefix(prose, "@") {
 			continue
 		}

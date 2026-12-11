@@ -383,6 +383,10 @@ terminal opens read-only. Reply in the window where you started it. Use Models
 to save a choice for the next start or restart an eligible managed agent. To
 limit parallel work on a new build, set **Max parallel Builders** in Models.
 
+For a Project channel question, **Needs you** shows the paragraph addressed to
+you. Open the message to read the rest and reply in its thread. The request
+clears when you reply or when the asker posts the resolution in that thread.
+
 ## Workspace reference
 
 Open **Reference** (`?`) in the top bar to see what the design terms mean. When
