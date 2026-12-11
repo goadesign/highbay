@@ -246,7 +246,7 @@ func postQueueScaleNotices(ctx context.Context, ws *workspace) error {
 // postArchitectQuestion sends a real project-channel entry from the fixture's
 // registered Architect and waits until Highbay's browser read includes it.
 func postArchitectQuestion(ctx context.Context, ws *workspace) error {
-	const question = "@You Should reservations expire at closing time or after 24 hours?"
+	const question = "I reviewed the branch pickup rules.\n\n@You Should reservations expire at closing time or after 24 hours?"
 	if err := ws.postAndObserveQuestion(ctx, ws.guideHandle, question, true); err != nil {
 		return err
 	}
@@ -381,6 +381,9 @@ func (ws *workspace) postAndObserveQuestion(ctx context.Context, sender, message
 	})
 	if waiting != needsYou {
 		return fmt.Errorf("expected question in Needs you = %t, got %t", needsYou, waiting)
+	}
+	if post.AddressesOwner != needsYou {
+		return fmt.Errorf("expected the channel to address the owner = %t, got %t", needsYou, post.AddressesOwner)
 	}
 	if needsYou {
 		ws.guideQuestion = post.Seq

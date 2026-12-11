@@ -210,6 +210,61 @@ func TestWorkspaceKeepsReadableChanges(t *testing.T) {
 	assert.Equal(t, initial.Waiting, repaired.Waiting)
 }
 
+// TestWorkspaceOffersAnAnswerOnAnUnfinishedFlow reads the user's question,
+// submits a draft option on that revision, and reads the saved result.
+func TestWorkspaceOffersAnAnswerOnAnUnfinishedFlow(t *testing.T) {
+	t.Parallel()
+	const flow = "draft-retry"
+	const decision = "retry-timing"
+	const prompt = "When should a failed request retry?"
+	const choice = "Retry tomorrow"
+	cp := pageControlPlane(t, Options{Team: &TeamBinding{Owner: studioOwner, Service: &teamServiceFixture{}}})
+	guide := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "guide", Kind: CallerGuide})
+	user := WithPrincipal(t.Context(), Principal{ID: studioOwner, CallerID: "browser", Kind: CallerUser})
+	eval := baseStudioSystemEval()
+	eval.Flows = append(eval.Flows, &genhighbay.StudioFlow{Key: flow, Title: "Retry a request", Story: "Delivery"})
+	eval.Decisions = []*genhighbay.StudioDecision{{
+		Key: decision, FlowKey: flow, Prompt: prompt,
+		Options: []*genhighbay.StudioDecisionOption{{Label: choice, Draft: true}},
+	}}
+	op := seedStudioRefreshOp(t, cp, studioOwner, strings.Repeat("e", 32), "draft-retry-design", eval)
+	card, err := proposeWithBriefFixture(t, cp, guide, "Retry failed deliveries.", &genhighbay.ProposeChangePayload{
+		ChangeID: "retry-delivery", StoryRefreshOpID: &op, Analysis: studioCP1Analysis(),
+	})
+	require.NoError(t, err)
+
+	before, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Equal(t, []*genhighbay.WorkspaceProposal{{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary,
+	}}, before.ReadyProposals, "the unfinished flow's question must not prevent reviewing the proposal")
+	require.Len(t, before.Waiting, 1, "Needs you asks for the answer before offering the proposal")
+	question, ok := before.Waiting[0].Request.AsQuestion()
+	require.True(t, ok, "the request must open the unanswered question")
+	assert.Equal(t, &genhighbay.WorkspaceQuestion{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary,
+		DecisionKey: decision, Prompt: prompt,
+	}, question)
+	answer, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: []*genhighbay.DecisionSubmission{{
+			DecisionKey: decision, Answer: genhighbay.NewDecisionChoiceSelectedOption(choice),
+		}},
+	})
+	require.NoError(t, err)
+	saved := findAnswerByKey(answer.DecisionAnswers, decision)
+	require.NotNil(t, saved)
+	assert.Equal(t, choice, saved.Answer)
+	assert.Equal(t, decisionStatusDraft, saved.Status)
+
+	after, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	for _, item := range after.Waiting {
+		_, isQuestion := item.Request.AsQuestion()
+		assert.False(t, isQuestion, "the Architect now owes work on the saved answer")
+	}
+}
+
 // TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement reports each
 // revision where the owner can read it, even after rerunning the merged checks.
 func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) {

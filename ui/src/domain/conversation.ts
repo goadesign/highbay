@@ -125,16 +125,6 @@ export function stripLeadingYouMention(prose: string): string {
   return stripped === "" ? prose : stripped;
 }
 
-// messageAddressesYou reports whether a project agent message directly mentions or messages the user.
-export function messageAddressesYou(message: TeamMessage): boolean {
-  if (message.sender_role === "you" || message.sender_role === "service" || message.sender_role === "peer") {
-    return false;
-  }
-  if (message.target.startsWith("@")) return true;
-  if (message.mentions.some((mention) => mention.role === "you")) return true;
-  return /(?:^|[^a-zA-Z0-9_-])@you\b/i.test(message.text);
-}
-
 // teamMessageRefID returns the DOM/list identifier combining channel and sequence.
 export function teamMessageRefID(ref: TeamMessageRef): string {
   return `${ref.channel}:${ref.seq}`;
@@ -262,7 +252,7 @@ export function messageDeliveryStatus(
     if (follow.sender_role === "service" || follow.sender_role === "you") continue;
     const sameAgent = follow.sender === agent.handle ||
       (follow.sender_role === agent.role && agent.service_key === undefined);
-    if (sameAgent && (follow.reply_to === sent.seq || messageAddressesYou(follow))) {
+    if (sameAgent && (follow.reply_to === sent.seq || follow.addresses_owner)) {
       return undefined;
     }
   }

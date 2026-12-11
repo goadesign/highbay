@@ -5486,6 +5486,7 @@ paths:
                             - sender_role
                             - text
                             - mentions
+                            - addresses_owner
                             - sent_at_ms
                             - dismissed
                 "403":
@@ -63814,7 +63815,8 @@ definitions:
                     $ref: '#/definitions/TeamMessage'
                 description: 'Chronological messages across the project''s #channel and @you direct messages.'
                 example:
-                    - dismissed: true
+                    - addresses_owner: false
+                      dismissed: true
                       id: Maiores ut modi.
                       mentions:
                         - handle: hf7
@@ -63837,7 +63839,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - dismissed: true
+                    - addresses_owner: false
+                      dismissed: true
                       id: Maiores ut modi.
                       mentions:
                         - handle: hf7
@@ -63871,7 +63874,8 @@ definitions:
             channel: Voluptatibus dolor.
             chorus_status: unavailable
             messages:
-                - dismissed: true
+                - addresses_owner: false
+                  dismissed: true
                   id: Maiores ut modi.
                   mentions:
                     - handle: hf7
@@ -63894,7 +63898,8 @@ definitions:
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
                   text: Occaecati ut quia laborum.
-                - dismissed: true
+                - addresses_owner: false
+                  dismissed: true
                   id: Maiores ut modi.
                   mentions:
                     - handle: hf7
@@ -63918,6 +63923,7 @@ definitions:
                   target: Rerum vel aspernatur corrupti.
                   text: Occaecati ut quia laborum.
             pin:
+                addresses_owner: false
                 dismissed: true
                 id: Maiores ut modi.
                 mentions:
@@ -63951,6 +63957,10 @@ definitions:
         title: TeamMessage
         type: object
         properties:
+            addresses_owner:
+                type: boolean
+                description: True when a project agent sent the owner a direct message or addressed them at the start of a Project channel paragraph.
+                example: false
             dismissed:
                 type: boolean
                 description: True when the project owner silently dismissed this message from Needs you without posting a reply.
@@ -64026,6 +64036,7 @@ definitions:
                 example: Occaecati ut quia laborum.
         description: One message in the project's Chorus channel or direct-message thread.
         example:
+            addresses_owner: false
             dismissed: true
             id: Maiores ut modi.
             mentions:
@@ -64057,6 +64068,7 @@ definitions:
             - sender_role
             - text
             - mentions
+            - addresses_owner
             - sent_at_ms
             - dismissed
     TeamMessageAttachment:
@@ -64482,7 +64494,8 @@ definitions:
                     $ref: '#/definitions/TeamMessage'
                 description: Up to five newest messages in the project's primary Chorus channel, oldest first. Empty before any channel message.
                 example:
-                    - dismissed: true
+                    - addresses_owner: false
+                      dismissed: true
                       id: Maiores ut modi.
                       mentions:
                         - handle: hf7
@@ -64505,7 +64518,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - dismissed: true
+                    - addresses_owner: false
+                      dismissed: true
                       id: Maiores ut modi.
                       mentions:
                         - handle: hf7
@@ -64528,7 +64542,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - dismissed: true
+                    - addresses_owner: false
+                      dismissed: true
                       id: Maiores ut modi.
                       mentions:
                         - handle: hf7
@@ -64762,7 +64777,8 @@ definitions:
                 - single_agent_family
             max_parallel_builders: 3
             recent_messages:
-                - dismissed: true
+                - addresses_owner: false
+                  dismissed: true
                   id: Maiores ut modi.
                   mentions:
                     - handle: hf7
@@ -64785,7 +64801,8 @@ definitions:
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
                   text: Occaecati ut quia laborum.
-                - dismissed: true
+                - addresses_owner: false
+                  dismissed: true
                   id: Maiores ut modi.
                   mentions:
                     - handle: hf7
@@ -64808,7 +64825,8 @@ definitions:
                   seq: 5256674202862748998
                   target: Rerum vel aspernatur corrupti.
                   text: Occaecati ut quia laborum.
-                - dismissed: true
+                - addresses_owner: false
+                  dismissed: true
                   id: Maiores ut modi.
                   mentions:
                     - handle: hf7
@@ -76061,7 +76079,8 @@ definitions:
                     - single_agent_family
                 max_parallel_builders: 3
                 recent_messages:
-                    - dismissed: true
+                    - addresses_owner: false
+                      dismissed: true
                       id: Maiores ut modi.
                       mentions:
                         - handle: hf7
@@ -76084,7 +76103,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - dismissed: true
+                    - addresses_owner: false
+                      dismissed: true
                       id: Maiores ut modi.
                       mentions:
                         - handle: hf7
@@ -76107,7 +76127,8 @@ definitions:
                       seq: 5256674202862748998
                       target: Rerum vel aspernatur corrupti.
                       text: Occaecati ut quia laborum.
-                    - dismissed: true
+                    - addresses_owner: false
+                      dismissed: true
                       id: Maiores ut modi.
                       mentions:
                         - handle: hf7

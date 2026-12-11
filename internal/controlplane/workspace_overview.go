@@ -243,10 +243,12 @@ func (c *ControlPlane) appendProposalRequests(
 			}
 		}
 	}
+	listedQuestion := false
 	question := func(key, prompt string) {
 		if handled[key] {
 			return
 		}
+		listedQuestion = true
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestQuestion(&genhighbay.WorkspaceQuestion{
 				ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision,
@@ -254,14 +256,19 @@ func (c *ControlPlane) appendProposalRequests(
 			}),
 		})
 	}
-	decisions, answers, _ := decisionsForAgreement(revision)
-	hasOpenQuestion := false
+	decisions, answers, unfinishedFlows := studioDecisionsAndAnswers(revision)
+	questionBlocksAgreement := false
 	for _, decision := range decisions {
+		if decision == nil {
+			continue
+		}
 		answer := answers[decision.Key]
 		if isDecisionResolvedForAgreement(answer, answers) {
 			continue
 		}
-		hasOpenQuestion = true
+		if !unfinishedFlows[decision.FlowKey] {
+			questionBlocksAgreement = true
+		}
 		if answer == nil || answer.Status == decisionStatusOptionsUpdated || answer.Status == decisionStatusSuperseded {
 			question(decision.Key, decision.Prompt)
 		}
@@ -271,15 +278,15 @@ func (c *ControlPlane) appendProposalRequests(
 		if _, answered := accepted[ambiguity.ID]; answered {
 			continue
 		}
-		hasOpenQuestion = true
+		questionBlocksAgreement = true
 		if _, waiting := pending[ambiguity.ID]; !waiting {
 			question(ambiguity.ID, ambiguity.Question)
 		}
 	}
 	if len(pending) != 0 {
-		hasOpenQuestion = true
+		questionBlocksAgreement = true
 	}
-	if hasOpenQuestion || record.designUpdateAgreementBlocker() != nil {
+	if questionBlocksAgreement || record.designUpdateAgreementBlocker() != nil {
 		return nil
 	}
 	var opState string
@@ -310,7 +317,8 @@ func (c *ControlPlane) appendProposalRequests(
 	}
 	proposal := &genhighbay.WorkspaceProposal{ChangeID: card.ChangeID, Summary: card.Summary, RequestRevision: card.RequestRevision}
 	overview.ReadyProposals = append(overview.ReadyProposals, proposal)
-	if record.deferredProposalRevision != card.RequestRevision {
+	// Keep the proposal reachable for review while Needs you shows its question.
+	if !listedQuestion && record.deferredProposalRevision != card.RequestRevision {
 		overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
 			Request: genhighbay.NewWorkspaceRequestProposal(proposal),
 		})

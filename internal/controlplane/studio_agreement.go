@@ -158,10 +158,13 @@ func computeStudioAgreementReadiness(
 	if updateBlocker != nil {
 		blockers = append(blockers, updateBlocker)
 	}
-	decisions, answersByKey, unfinishedFlows := decisionsForAgreement(base)
+	decisions, answersByKey, unfinishedFlows := studioDecisionsAndAnswers(base)
 
 	// 1. User decisions on finished Flows.
 	for _, dec := range decisions {
+		if dec == nil || unfinishedFlows[dec.FlowKey] {
+			continue
+		}
 		decKey := dec.Key
 		ans := answersByKey[decKey]
 		if ans == nil {
@@ -382,9 +385,9 @@ func isDecisionResolvedForAgreement(
 	return false
 }
 
-// decisionsForAgreement returns the decisions outside unfinished flows and the
-// saved answers used to resolve them, including answers superseded by another key.
-func decisionsForAgreement(
+// studioDecisionsAndAnswers returns saved decisions, the answers used to
+// resolve them, and the unfinished flows that are exempt from Agreement.
+func studioDecisionsAndAnswers(
 	base storedRevision,
 ) ([]*genhighbay.StudioDecision, map[string]*genhighbay.DecisionAnswerState, map[string]bool) {
 	answers := make(map[string]*genhighbay.DecisionAnswerState, len(base.decisionAnswers))
@@ -396,12 +399,8 @@ func decisionsForAgreement(
 	var decisions []*genhighbay.StudioDecision
 	var unfinished map[string]bool
 	if base.systemEval != nil {
+		decisions = base.systemEval.Decisions
 		unfinished = uniqueUnfinishedFlowKeys(base.systemEval.Flows)
-		for _, decision := range base.systemEval.Decisions {
-			if decision != nil && !unfinished[decision.FlowKey] {
-				decisions = append(decisions, decision)
-			}
-		}
 	}
 	return decisions, answers, unfinished
 }

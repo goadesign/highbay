@@ -1242,6 +1242,7 @@ export interface TeamConversation {
 }
 
 export interface TeamMessage {
+  addresses_owner: boolean;
   dismissed: boolean;
   id: string;
   mentions: TeamMessageMention[];
@@ -9137,10 +9138,14 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "sender_role",
       "text",
       "mentions",
+      "addresses_owner",
       "sent_at_ms",
       "dismissed"
     ],
     "properties": {
+      "addresses_owner": {
+        "type": "boolean"
+      },
       "dismissed": {
         "type": "boolean"
       },

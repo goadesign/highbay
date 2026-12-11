@@ -1706,6 +1706,9 @@ type SendTeamMessageResponseBody struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions" json:"mentions" xml:"mentions"`
+	// True when a project agent sent the owner a direct message or addressed them
+	// at the start of a Project channel paragraph.
+	AddressesOwner bool `form:"addresses_owner" json:"addresses_owner" xml:"addresses_owner"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -12447,6 +12450,9 @@ type TeamMessageResponseBody struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions" json:"mentions" xml:"mentions"`
+	// True when a project agent sent the owner a direct message or addressed them
+	// at the start of a Project channel paragraph.
+	AddressesOwner bool `form:"addresses_owner" json:"addresses_owner" xml:"addresses_owner"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -24321,16 +24327,17 @@ func NewGetTeamConversationResponseBody(res *highbay.TeamConversation) *GetTeamC
 // of the "send_team_message" endpoint of the "highbay" service.
 func NewSendTeamMessageResponseBody(res *highbay.TeamMessage) *SendTeamMessageResponseBody {
 	body := &SendTeamMessageResponseBody{
-		ID:         res.ID,
-		Target:     res.Target,
-		Seq:        res.Seq,
-		Sender:     res.Sender,
-		SenderRole: res.SenderRole,
-		Model:      res.Model,
-		Text:       res.Text,
-		ReplyTo:    res.ReplyTo,
-		SentAtMs:   res.SentAtMs,
-		Dismissed:  res.Dismissed,
+		ID:             res.ID,
+		Target:         res.Target,
+		Seq:            res.Seq,
+		Sender:         res.Sender,
+		SenderRole:     res.SenderRole,
+		Model:          res.Model,
+		Text:           res.Text,
+		AddressesOwner: res.AddressesOwner,
+		ReplyTo:        res.ReplyTo,
+		SentAtMs:       res.SentAtMs,
+		Dismissed:      res.Dismissed,
 	}
 	if res.Mentions != nil {
 		body.Mentions = make([]*TeamMessageMentionResponseBody, len(res.Mentions))

@@ -4,7 +4,6 @@
 import React, { useState } from "react";
 import {
   channelMessageContent,
-  messageAddressesYou,
   replyRecipientForMessage,
   rewriteTeamMentions,
   splitProseMentions,
@@ -273,7 +272,7 @@ export function LiveTeamCard({
             const fullProse = rewriteTeamMentions(content.prose, message.mentions, serviceTitles, singleServiceKey);
             const when = formatRelativeTime(message.sent_at_ms);
             const older = visible.length > 3 && index >= 3;
-            const mentionsYou = messageAddressesYou(message);
+            const mentionsYou = message.addresses_owner;
             const expandable = content.prose.includes("\n") || content.prose.length > 105 || content.files.length > 0;
             const isExpanded = expandedIDs.has(message.id);
 

@@ -17976,16 +17976,17 @@ func unmarshalProgressStepResponseBodyToHighbayProgressStep(v *ProgressStepRespo
 // *highbay.TeamMessage from a value of type *TeamMessageResponseBody.
 func unmarshalTeamMessageResponseBodyToHighbayTeamMessage(v *TeamMessageResponseBody) *highbay.TeamMessage {
 	res := &highbay.TeamMessage{
-		ID:         *v.ID,
-		Target:     *v.Target,
-		Seq:        *v.Seq,
-		Sender:     *v.Sender,
-		SenderRole: *v.SenderRole,
-		Model:      v.Model,
-		Text:       *v.Text,
-		ReplyTo:    v.ReplyTo,
-		SentAtMs:   *v.SentAtMs,
-		Dismissed:  *v.Dismissed,
+		ID:             *v.ID,
+		Target:         *v.Target,
+		Seq:            *v.Seq,
+		Sender:         *v.Sender,
+		SenderRole:     *v.SenderRole,
+		Model:          v.Model,
+		Text:           *v.Text,
+		AddressesOwner: *v.AddressesOwner,
+		ReplyTo:        v.ReplyTo,
+		SentAtMs:       *v.SentAtMs,
+		Dismissed:      *v.Dismissed,
 	}
 	res.Mentions = make([]*highbay.TeamMessageMention, len(v.Mentions))
 	for i, val := range v.Mentions {

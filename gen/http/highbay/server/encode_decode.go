@@ -13347,16 +13347,17 @@ func marshalHighbayProgressStepToProgressStepResponseBody(v *highbay.ProgressSte
 // *TeamMessageResponseBody from a value of type *highbay.TeamMessage.
 func marshalHighbayTeamMessageToTeamMessageResponseBody(v *highbay.TeamMessage) *TeamMessageResponseBody {
 	res := &TeamMessageResponseBody{
-		ID:         v.ID,
-		Target:     v.Target,
-		Seq:        v.Seq,
-		Sender:     v.Sender,
-		SenderRole: v.SenderRole,
-		Model:      v.Model,
-		Text:       v.Text,
-		ReplyTo:    v.ReplyTo,
-		SentAtMs:   v.SentAtMs,
-		Dismissed:  v.Dismissed,
+		ID:             v.ID,
+		Target:         v.Target,
+		Seq:            v.Seq,
+		Sender:         v.Sender,
+		SenderRole:     v.SenderRole,
+		Model:          v.Model,
+		Text:           v.Text,
+		AddressesOwner: v.AddressesOwner,
+		ReplyTo:        v.ReplyTo,
+		SentAtMs:       v.SentAtMs,
+		Dismissed:      v.Dismissed,
 	}
 	if v.Mentions != nil {
 		res.Mentions = make([]*TeamMessageMentionResponseBody, len(v.Mentions))

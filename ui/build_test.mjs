@@ -421,7 +421,7 @@ test("terminal OSC 52 decoder accepts UTF-8 writes, rejects read queries, and re
   assert.equal(canAcceptTerminalOsc52(true, false), false, "unfocused terminal must ignore OSC 52");
 });
 
-test("messageAddressesYou and TeamMessageRef helpers identify server-attributed @You messages and exact refs", () => {
+test("TeamMessageRef helpers identify exact message refs", () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/domain/conversation.ts")],
     bundle: true,
@@ -432,20 +432,16 @@ test("messageAddressesYou and TeamMessageRef helpers identify server-attributed 
   const module = { exports: {} };
   vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports });
   const {
-    messageAddressesYou, teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
+    teamMessageRefID, teamMessageRefKey, teamMessageRefMatches, teamMessageToRef,
   } = module.exports;
 
-  const msg = (id, seq, sender_role, text, mentions = [], target = "#proj") => ({
-    id, seq, sender: `${sender_role}-1`, sender_role, target, text, mentions, sent_at_ms: seq * 1000, dismissed: false,
-  });
-  const agentPeer = msg("#proj:1", 1, "guide", "@skeptic-1 please review the flows", [{ handle: "skeptic-1", role: "skeptic" }]);
-  const askYou = msg("#proj:2", 2, "guide", "@You should canary rollback require approval?", []);
-  const userReply = msg("#proj:3", 3, "you", "@guide-1 Yes, always require responder approval.", [{ handle: "guide-1", role: "guide" }]);
+  const askYou = {
+    id: "#proj:2", seq: 2, target: "#proj", sender: "guide-1", sender_role: "guide",
+    text: "@You should canary rollback require approval?", mentions: [], addresses_owner: true,
+    sent_at_ms: 2000, dismissed: false,
+  };
   const ref = teamMessageToRef(askYou);
 
-  assert.equal(messageAddressesYou(agentPeer), false);
-  assert.equal(messageAddressesYou(askYou), true);
-  assert.equal(messageAddressesYou(userReply), false);
   assert.deepEqual({ ...ref }, { channel: "#proj", seq: 2, sent_at_ms: 2000 });
   assert.equal(teamMessageRefID(ref), "#proj:2");
   assert.equal(teamMessageRefKey(ref), "#proj:2:2000");
@@ -2817,12 +2813,12 @@ test("silent dismissal calls dismiss_team_message without posting to Chorus and 
   };
   const first = {
     id: target + ":1", seq: 1, target, sender: role.handle, sender_role: role.role,
-    text: "@You Which amount is allowed?", mentions: [], sent_at_ms: 1000, dismissed: false,
+    text: "@You Which amount is allowed?", mentions: [], addresses_owner: true, sent_at_ms: 1000, dismissed: false,
   };
   const second = { ...first, id: target + ":2", seq: 2, text: "@You May I reuse the endpoint?", sent_at_ms: 1500 };
   const update = {
     id: target + ":3", seq: 3, target, sender: "you", sender_role: "you",
-    text: "@all The demo moved.", mentions: [], sent_at_ms: 2000, dismissed: false,
+    text: "@all The demo moved.", mentions: [], addresses_owner: false, sent_at_ms: 2000, dismissed: false,
   };
   const team = { team: "team", channel: target, roles: [role], recent_messages: [first, second, update] };
   const waiting = [second, first].map((message) => ({
@@ -9215,14 +9211,7 @@ test("Project channel auto-follow, clean question callouts, unified server atten
     "multiple active builders render with × multiplier rather than a space");
   assert.deepEqual(Array.from(rolesMod.activeCrewFaces([makeBuilder(1, "catalog")]), (f) => f.initial), ["B"]);
 
-  // 3. Server-driven Agents attention dot never contradicts empty Waiting, and peer messages never address You.
-  const peerMsg = {
-    id: "#proj:9", seq: 9, target: "#proj", sender: "guide-lookalike-2", sender_role: "peer",
-    text: "@You Should the reminder name the branch library?", mentions: [{ handle: "you", role: "you" }],
-    sent_at_ms: now,
-  };
-  assert.equal(convMod.messageAddressesYou(peerMsg), false,
-    "unbound external peer messages must not trigger agent @You detection");
+  // 3. Server-driven Agents attention dot never contradicts empty Waiting.
   assert.equal(rolesMod.hasAgentAttentionWaiting([]), false,
     "empty server waiting list keeps Agents attention dot off");
   assert.equal(
@@ -11016,6 +11005,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
         sender_role: "guide",
         text: "@You Should reservations expire at closing time?",
         mentions: [{ handle: "you", role: "you" }],
+        addresses_owner: true,
         sent_at_ms: 1733800000000,
       }],
     },
@@ -11616,12 +11606,12 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
               messages: [
                 {
                   id: "#shop:1", seq: 1, target: "#shop", sender: "builder-old", sender_role: "builder",
-                  text: "@You Older builder question?", mentions: [{ handle: "you", role: "you" }],
+                  text: "@You Older builder question?", mentions: [{ handle: "you", role: "you" }], addresses_owner: true,
                   sent_at_ms: 1700000001000, dismissed: false,
                 },
                 {
                   id: "#shop:7", seq: 7, target: "#shop", sender: "guide-1", sender_role: "guide",
-                  text: "@You Newest question?", mentions: [{ handle: "you", role: "you" }],
+                  text: "@You Newest question?", mentions: [{ handle: "you", role: "you" }], addresses_owner: true,
                   sent_at_ms: 1700000007000, dismissed: false,
                 },
               ],
@@ -11988,13 +11978,23 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     const dismissedRefs = [];
     const chanMsg = {
       id: "#shop:1", seq: 1, target: "#shop", sender: "guide-1", sender_role: "guide",
-      text: "@You Confirm checkout hold window?", mentions: [{ handle: "you", role: "you" }],
+      text: "The checkout flow is drafted.\n\n@You Confirm checkout hold window?", mentions: [{ handle: "you", role: "you" }],
+      addresses_owner: true,
       sent_at_ms: 1700000001000, dismissed: false,
     };
     await React.act(async () => {
       root.render(React.createElement(channelMod.ProjectChannel, {
         active: true,
-        conversation: { team: "shop", channel: "#shop", chorus_status: "connected", messages: [chanMsg] },
+        conversation: {
+          team: "shop", channel: "#shop", chorus_status: "connected",
+          messages: [
+            chanMsg,
+            {
+              ...chanMsg, id: "#shop:2", seq: 2, sent_at_ms: 1700000002000,
+              text: "> @You Confirm checkout hold window?", addresses_owner: false,
+            },
+          ],
+        },
         team: { ...team, recent_messages: [chanMsg] },
         words: "",
         files: [],
@@ -12026,6 +12026,8 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
     assert.ok(composerEl !== null, "ProjectChannel composer rendered");
     assert.equal(dom.window.document.activeElement, composerEl,
       "Reply mode scrolls/highlights message without stealing focus from composer");
+    assert.equal(host.querySelectorAll(".channel-addressed-you").length, 1,
+      "Project channel marks the addressed paragraph and leaves the quote unmarked");
     const inlineDismiss = host.querySelector('button[aria-label="Dismiss from Needs you"]');
     assert.ok(inlineDismiss !== null, "ProjectChannel renders quiet inline Dismiss on unanswered @You message");
     await React.act(async () => inlineDismiss.click());

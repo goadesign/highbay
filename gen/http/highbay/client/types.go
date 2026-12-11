@@ -1706,6 +1706,9 @@ type SendTeamMessageResponseBody struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions,omitempty" json:"mentions,omitempty" xml:"mentions,omitempty"`
+	// True when a project agent sent the owner a direct message or addressed them
+	// at the start of a Project channel paragraph.
+	AddressesOwner *bool `form:"addresses_owner,omitempty" json:"addresses_owner,omitempty" xml:"addresses_owner,omitempty"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -12447,6 +12450,9 @@ type TeamMessageResponseBody struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMentionResponseBody `form:"mentions,omitempty" json:"mentions,omitempty" xml:"mentions,omitempty"`
+	// True when a project agent sent the owner a direct message or addressed them
+	// at the start of a Project channel paragraph.
+	AddressesOwner *bool `form:"addresses_owner,omitempty" json:"addresses_owner,omitempty" xml:"addresses_owner,omitempty"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int `form:"reply_to,omitempty" json:"reply_to,omitempty" xml:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -27005,16 +27011,17 @@ func NewGetTeamConversationForbidden(body *GetTeamConversationForbiddenResponseB
 // "send_team_message" endpoint result from a HTTP "Created" response.
 func NewSendTeamMessageTeamMessageCreated(body *SendTeamMessageResponseBody) *highbay.TeamMessage {
 	v := &highbay.TeamMessage{
-		ID:         *body.ID,
-		Target:     *body.Target,
-		Seq:        *body.Seq,
-		Sender:     *body.Sender,
-		SenderRole: *body.SenderRole,
-		Model:      body.Model,
-		Text:       *body.Text,
-		ReplyTo:    body.ReplyTo,
-		SentAtMs:   *body.SentAtMs,
-		Dismissed:  *body.Dismissed,
+		ID:             *body.ID,
+		Target:         *body.Target,
+		Seq:            *body.Seq,
+		Sender:         *body.Sender,
+		SenderRole:     *body.SenderRole,
+		Model:          body.Model,
+		Text:           *body.Text,
+		AddressesOwner: *body.AddressesOwner,
+		ReplyTo:        body.ReplyTo,
+		SentAtMs:       *body.SentAtMs,
+		Dismissed:      *body.Dismissed,
 	}
 	v.Mentions = make([]*highbay.TeamMessageMention, len(body.Mentions))
 	for i, val := range body.Mentions {
@@ -36234,6 +36241,9 @@ func ValidateSendTeamMessageResponseBody(body *SendTeamMessageResponseBody) (err
 	}
 	if body.Mentions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "body"))
+	}
+	if body.AddressesOwner == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("addresses_owner", "body"))
 	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
@@ -54814,6 +54824,9 @@ func ValidateTeamMessageResponseBody(body *TeamMessageResponseBody) (err error) 
 	if body.Mentions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "body"))
 	}
+	if body.AddressesOwner == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("addresses_owner", "body"))
+	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
 	}
@@ -54868,6 +54881,9 @@ func validateTeamMessageResponseBody(body *TeamMessageResponseBody, path string)
 	}
 	if body.Mentions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", path))
+	}
+	if body.AddressesOwner == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("addresses_owner", path))
 	}
 	if body.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", path))

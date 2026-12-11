@@ -127,7 +127,7 @@ func (s *Server) SendMessage(
 	effectiveRoles := s.rolesWithLiveSlices(ctx, roles)
 	channel := "#" + record.Team
 	user := userHandle(record)
-	repliedAgent := s.team.observed.replyAgent(channel, user, p.ReplyTo)
+	repliedAgent := s.team.observed.replyAgent(channel, record, p.ReplyTo)
 	text, mentions, err := messageText(p, guide, skeptic, effectiveRoles, repliedAgent, answers, planned)
 	if err != nil {
 		return nil, err
@@ -468,6 +468,8 @@ func answersContext(requested *genhighbay.DraftAmbiguityAnswers, answers []contr
 // A Chorus departure is a system notice, independent of the named member.
 func teamMessage(target string, message *genchorus.Message, record Record, roles []teamRole) *genhighbay.TeamMessage {
 	role := "peer"
+	addressesOwner := false
+	owner := userHandle(record)
 	var kind string
 	if message.Model != nil {
 		kind = *message.Model
@@ -480,7 +482,7 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 			role = "service"
 		}
 	case message.Human != nil || kind == "human":
-		if message.Sender == userHandle(record) {
+		if message.Sender == owner {
 			role = "you"
 		}
 	default:
@@ -493,19 +495,28 @@ func teamMessage(target string, message *genchorus.Message, record Record, roles
 				break
 			}
 		}
+		if role != "peer" {
+			if target == "@"+owner {
+				addressesOwner = true
+			} else {
+				_, end := channelOwnerAddress(message.Text, owner)
+				addressesOwner = end != 0
+			}
+		}
 	}
 	return &genhighbay.TeamMessage{
-		ID:         target + ":" + strconv.Itoa(message.Seq),
-		Target:     target,
-		Seq:        message.Seq,
-		Sender:     message.Sender,
-		SenderRole: role,
-		Model:      message.Model,
-		Text:       message.Text,
-		Mentions:   resolveMessageMentions(message.Text, record, roles),
-		ReplyTo:    message.ReplyTo,
-		SentAtMs:   message.SentAtMs,
-		Dismissed:  messageDismissed(record, target, message),
+		ID:             target + ":" + strconv.Itoa(message.Seq),
+		Target:         target,
+		Seq:            message.Seq,
+		Sender:         message.Sender,
+		SenderRole:     role,
+		Model:          message.Model,
+		Text:           message.Text,
+		Mentions:       resolveMessageMentions(message.Text, record, roles),
+		AddressesOwner: addressesOwner,
+		ReplyTo:        message.ReplyTo,
+		SentAtMs:       message.SentAtMs,
+		Dismissed:      messageDismissed(record, target, message),
 	}
 }
 
@@ -827,7 +838,7 @@ func (o *teamObservation) chorusView() *genchorus.SwarmView {
 // replyAgent returns the subscribed agent whom Chorus wakes from reply_to,
 // or an agent who directly requested the owner's response before departing.
 // A reply to that request stays addressed to its author.
-func (o *teamObservation) replyAgent(channel, owner string, replyTo *int) string {
+func (o *teamObservation) replyAgent(channel string, record Record, replyTo *int) string {
 	if replyTo == nil {
 		return ""
 	}
@@ -863,8 +874,10 @@ func (o *teamObservation) replyAgent(channel, owner string, replyTo *int) string
 			return agent.Handle
 		}
 	}
-	if addressesProjectOwner(text, owner) {
-		return author
+	if _, registered := record.Agents[author]; registered || record.RetiredAgentRoles[author] != "" {
+		if _, end := channelOwnerAddress(text, userHandle(record)); end != 0 {
+			return author
+		}
 	}
 	return ""
 }

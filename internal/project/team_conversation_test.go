@@ -616,13 +616,15 @@ func TestReadConversation(t *testing.T) {
 	}
 	guideMention := []*genhighbay.TeamMessageMention{{Handle: "guide-1", Role: "guide"}}
 	builderMention := []*genhighbay.TeamMessageMention{{Handle: "builder-1", Role: "builder"}}
+	direct := message("@"+user, 1, "builder-1", "builder", &model, "Tests pass", nil, nil, 30)
+	direct.AddressesOwner = true
 	assert.Equal(t, &genhighbay.TeamConversation{
 		Team: record.Team, Channel: channel, ChorusStatus: "connected",
 		Pin: message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),
 		Messages: []*genhighbay.TeamMessage{
 			message(channel, 1, user, "you", &human, "@guide-1 Build refunds", guideMention, nil, 10),
 			message(channel, 2, "guide-1", "guide", &model, "Plan: refunds", nil, &replyTo, 20),
-			message("@"+user, 1, "builder-1", "builder", &model, "Tests pass", nil, nil, 30),
+			direct,
 			message(channel, 3, teamName("highbay", record.ID), "service", &service, "@builder-1 you have an unread assignment", builderMention, nil, 40),
 			message(channel, 4, "guest", "peer", &human, "I can review", nil, nil, 50),
 			message(channel, 5, "guide-1", "service", &model, "Registration expired", nil, nil, 60),

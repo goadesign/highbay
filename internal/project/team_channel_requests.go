@@ -12,6 +12,9 @@ import (
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/hc"
+	"github.com/yuin/goldmark"
+	"github.com/yuin/goldmark/ast"
+	goldtext "github.com/yuin/goldmark/text"
 )
 
 // channelRequestSummaryLimit bounds the plain-text preview returned for one
@@ -162,8 +165,8 @@ func channelRequests(
 		if message.Sender == user && human && message.ReplyTo != nil && *message.ReplyTo < message.Seq {
 			replied[*message.ReplyTo] = true
 		}
-		if human || model == "service" || replied[message.Seq] ||
-			messageDismissed(record, channel.Name, message) || !addressesProjectOwner(message.Text, user) {
+		if message.Human != nil || model == "human" || model == "service" || replied[message.Seq] ||
+			messageDismissed(record, channel.Name, message) {
 			continue
 		}
 		role := record.RetiredAgentRoles[message.Sender]
@@ -171,18 +174,23 @@ func channelRequests(
 		if registered := rolesByHandle[message.Sender]; registered != nil {
 			role, serviceKey = registered.Role, registered.ServiceKey
 		}
-		if role != "" {
-			requests = append(requests, &genhighbay.WorkspaceAgentRequest{
-				Role: role, Handle: message.Sender, ServiceKey: serviceKey,
-				Kind:    "message",
-				Summary: channelRequestSummary(message.Text, user),
-				Message: &genhighbay.TeamMessageRef{
-					Channel:  channel.Name,
-					Seq:      message.Seq,
-					SentAtMs: message.SentAtMs,
-				},
-			})
+		if role == "" {
+			continue
 		}
+		paragraph, end := channelOwnerAddress(message.Text, user)
+		if end == 0 {
+			continue
+		}
+		requests = append(requests, &genhighbay.WorkspaceAgentRequest{
+			Role: role, Handle: message.Sender, ServiceKey: serviceKey,
+			Kind:    "message",
+			Summary: channelRequestSummary(paragraph, end),
+			Message: &genhighbay.TeamMessageRef{
+				Channel:  channel.Name,
+				Seq:      message.Seq,
+				SentAtMs: message.SentAtMs,
+			},
+		})
 	}
 	return requests, incomplete || next != 0
 }
@@ -190,42 +198,42 @@ func channelRequests(
 // channelRequestSummary removes control codes and a redundant leading @You or
 // @<owner> prefix when prose follows, then bounds the preview cleanly on a word
 // boundary so UI cards clamp without mid-word splits.
-func channelRequestSummary(text, owner string) string {
-	clean := strings.TrimLeftFunc(hc.PrintableText(text), unicode.IsSpace)
-	if strings.HasPrefix(clean, "@") {
-		for start, end := range chorusMentionSpans(clean) {
-			if start == 0 {
-				handle := clean[1:end]
-				if strings.EqualFold(handle, "you") || strings.EqualFold(handle, owner) {
-					rest := clean[end:]
-					if strings.HasPrefix(rest, ":") || strings.HasPrefix(rest, ",") {
-						rest = rest[1:]
-					}
-					rest = strings.TrimLeftFunc(rest, unicode.IsSpace)
-					if rest != "" {
-						clean = rest
-					}
-				}
-			}
-			break
-		}
+func channelRequestSummary(paragraph string, end int) string {
+	body := paragraph[end:]
+	if strings.HasPrefix(body, ":") || strings.HasPrefix(body, ",") {
+		body = body[1:]
+	}
+	clean := strings.TrimLeftFunc(hc.PrintableText(body), unicode.IsSpace)
+	if clean == "" {
+		clean = paragraph[:end]
 	}
 	return truncateWordSafe(clean, channelRequestSummaryLimit)
 }
 
-// addressesProjectOwner recognizes a leading user address. A mention inside
-// an update, email address, or quoted example does not open a request.
-func addressesProjectOwner(text, owner string) bool {
-	text = strings.TrimLeftFunc(text, unicode.IsSpace)
-	if !strings.HasPrefix(text, "@") {
-		return false
+// channelOwnerAddress returns text from the start of the first top-level
+// paragraph addressed to the owner and the end of its mention. An address
+// in a quote, code example, or the middle of a paragraph is ordinary prose.
+// Remove this convention when structured questions replace channel requests.
+func channelOwnerAddress(message, owner string) (string, int) {
+	if !strings.Contains(message, "@") {
+		return "", 0
 	}
-	for start, end := range chorusMentionSpans(text) {
-		if start == 0 {
-			handle := text[1:end]
-			return strings.EqualFold(handle, "you") || strings.EqualFold(handle, owner)
+	document := goldmark.DefaultParser().Parse(goldtext.NewReader([]byte(message)))
+	for node := document.FirstChild(); node != nil; node = node.NextSibling() {
+		paragraph, ok := node.(*ast.Paragraph)
+		if !ok || paragraph.Lines().Len() == 0 {
+			continue
 		}
-		break
+		prose := strings.TrimLeftFunc(message[paragraph.Lines().At(0).Start:], unicode.IsSpace)
+		if !strings.HasPrefix(prose, "@") {
+			continue
+		}
+		for start, end := range chorusMentionSpans(prose) {
+			if start == 0 && (strings.EqualFold(prose[1:end], "you") || strings.EqualFold(prose[1:end], owner)) {
+				return prose, end
+			}
+			break
+		}
 	}
-	return false
+	return "", 0
 }
