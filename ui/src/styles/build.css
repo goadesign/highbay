@@ -481,6 +481,36 @@
   }
 }
 
+@media (max-width: 480px) {
+  .build-stage-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--s2);
+  }
+
+  .build-stage-title {
+    display: contents;
+  }
+
+  .build-stage-title > h1 {
+    grid-column: 1 / -1;
+  }
+
+  .build-stage-title > .ui-badge {
+    grid-area: 2 / 1;
+    justify-self: start;
+  }
+
+  .build-stage-actions {
+    grid-area: 2 / 2;
+    justify-content: flex-end;
+  }
+
+  .build-stage-actions:empty {
+    display: none;
+  }
+}
+
 @media (pointer: coarse) {
   .build-stage-actions button.workspace-link {
     min-inline-size: 44px;

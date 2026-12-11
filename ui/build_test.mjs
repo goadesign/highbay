@@ -3772,7 +3772,7 @@ test("build preparation steps stream live progress across initial and successor 
   );
 
   const html = renderToStaticMarkup(React.createElement(BuildView, {
-    heading: "Generating service contracts and code",
+    heading: "Generating service code",
     phase: "preparing",
     preparationSteps: buildPreparationSteps({ ...baseTarget, setup: { progress: { state: "preparing", step: "prepare_base" } } }),
     services: [],
@@ -4730,7 +4730,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   );
   assert.equal(
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r3", state: "not_completed", inputs_current: true, accepted_at: "2026-12-09T18:07:00Z" })),
-    "Verification did not finish",
+    "Verification incomplete",
   );
   assert.equal(
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r4", state: "failed", inputs_current: false, accepted_at: "2026-12-09T18:07:00Z" })),
@@ -4749,7 +4749,7 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
   );
   assert.equal(
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r6", state: "running", inputs_current: true, accepted_at: "2026-12-09T18:08:00Z" })),
-    "Running tests against the assembled build",
+    "Verifying the build",
   );
 
   // 2. earlierRunBannerText and VerificationEvidenceView never promise Approve and merge unless current run passed on current inputs.
@@ -6144,7 +6144,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
 
   // Running verification auto-selects Verify and renders attempt number without a 1s stopwatch.
   const verifyingHtml = renderToStaticMarkup(React.createElement(BuildView, {
-    heading: "Running tests against the assembled build",
+    heading: "Verifying the build",
     phase: "verifying",
     services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [] }],
     testerStatus: { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false },
@@ -7795,7 +7795,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     ))),
     { status: "attention", summary: "Could not start", pulse: false, settled: false },
   );
-  assert.equal(buildModel.buildHeading(openBuild, failedAutoVerifyTarget), "Verification could not start");
+  assert.equal(buildModel.buildHeading(openBuild, failedAutoVerifyTarget), "Verification blocked");
 
   // WorkspaceBuildStage wires "Run verification now" to verify_build_target and shows inline error notices.
   const sentBuildOps = [];
@@ -8515,7 +8515,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   // 5. BuildView List-Detail stage marks and checklists gate pulse on !offline, !paused, !settled,
   //    server-owned work (Prepare, submitted-test check, Verify), or managed live worker activity.
   const prepBase = {
-    heading: "Generating service contracts and code",
+    heading: "Generating service code",
     phase: "preparing",
     preparationSteps: [{ key: "prepare_base", label: "Generate service contracts and code", status: "active" }],
     services: [],

@@ -2877,8 +2877,16 @@ async function elementAnchors(tab, selector, viewports, themes) {
       const point = await evaluate(tab, `(() => {
         const element = document.querySelector(${JSON.stringify(selector)});
         const rect = element?.getBoundingClientRect();
+        const buildLayout = element?.closest("#build-stage-detail") == null ? undefined : Object.fromEntries(
+          [".workspace-bar", ".change-header", ".build-stage-header", ".build-stage-title h1",
+            ".build-stage-actions", ".build-list", "#build-stage-detail"].map(selector => {
+            const bounds = document.querySelector(selector)?.getBoundingClientRect();
+            return [selector, bounds === undefined ? null : { top: bounds.top, height: bounds.height }];
+          })
+        );
         return rect ? { left: rect.left, top: rect.top + document.scrollingElement.scrollTop,
-          overflow: document.documentElement.scrollWidth - window.innerWidth } : null;
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          buildLayout } : null;
       })()`);
       if (point === null || point.overflow !== 0) {
         throw new Error(`Missing or overflowing ${selector} at ${viewport.name}/${theme}`);
@@ -2893,7 +2901,15 @@ function sameAnchors(before, after, label) {
   after.forEach((point, index) => {
     const original = before[index];
     if (Math.abs(point.left - original.left) > 1 || Math.abs(point.top - original.top) > 1) {
-      throw new Error(`${label} moved at ${point.viewport}/${point.theme}: ${JSON.stringify([original,point])}`);
+      const { buildLayout: beforeLayout, ...beforeAnchor } = original;
+      const { buildLayout: afterLayout, ...afterAnchor } = point;
+      const shifted = Object.entries(afterLayout ?? {}).flatMap(([selector, bounds]) => {
+        const previous = beforeLayout?.[selector];
+        if (previous?.top === bounds?.top && previous?.height === bounds?.height) return [];
+        return [{ selector, before: previous, after: bounds }];
+      });
+      throw new Error(`${label} moved at ${point.viewport}/${point.theme}: ${JSON.stringify([beforeAnchor, afterAnchor])}` +
+        (shifted.length === 0 ? "" : `\nBuild layout changed: ${JSON.stringify(shifted)}`));
     }
   });
 }
@@ -3121,6 +3137,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   let answerDetailsBefore;
   let repairAttemptBefore;
   const repairAttempt = "#build-stage-detail .build-attempt-card[data-tone='failed']";
+  const repairViewports = [...viewports, { name: "narrow-phone", width: 340, height: 800, mobile: true }];
   if (scenarioName === "answer-receipt") {
     const question = await until(tab, 'document.querySelector(".ui-question-pick") !== null');
     if (question.timed_out) throw new Error("answer-receipt: the saved proposal did not open");
@@ -3156,7 +3173,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         .some(button => /Builder.*loans/.test(button.textContent))`);
       if (needsYou.timed_out) throw new Error("Needs you must include the same blocked Loans Builder");
       await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
-      repairAttemptBefore = await elementAnchors(tab, repairAttempt, viewports, themes);
+      repairAttemptBefore = await elementAnchors(tab, repairAttempt, repairViewports, themes);
     }
     if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {
       const sentBefore = tab.sentMessageRequests;
@@ -3287,7 +3304,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
       const cleared = await until(tab, 'document.querySelector("#highbay-needs-you-toggle") === null');
       if (cleared.timed_out) throw new Error("Verify must remove the blocked input prompt once the Builder resumes");
-      sameAnchors(repairAttemptBefore, await elementAnchors(tab, repairAttempt, viewports, themes), "The saved Verify failure");
+      sameAnchors(repairAttemptBefore, await elementAnchors(tab, repairAttempt, repairViewports, themes), "The saved Verify failure");
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
     }
 
