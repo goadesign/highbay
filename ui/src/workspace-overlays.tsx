@@ -120,6 +120,7 @@ export interface WorkspaceOverlaysProps {
   mergedDesign: StudioSnapshot | null;
   session: BrowserSession;
   workspace: WorkspaceOverview;
+  working: ReadonlySet<string>;
   changes: { change_id: string; summary: string }[];
   buildStatus: string | undefined;
   serviceTitles: ReadonlyMap<string, string>;
@@ -135,7 +136,7 @@ export interface WorkspaceOverlaysProps {
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
   address, stage, disconnected = false, answerHandoff, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
-  card, selected, mergedDesign, session, workspace, changes, buildStatus,
+  card, selected, mergedDesign, session, workspace, working, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
   const { team } = workspace;
@@ -143,7 +144,7 @@ export function WorkspaceOverlays({
   const agentsState = agents.state;
   const companionState = companion.state;
   const designNote = companionState.designNote;
-  const activeFaces = activeCrewFaces(team.roles, roleAttention);
+  const activeFaces = activeCrewFaces(team.roles, working, roleAttention);
   const changeUpdates = card?.design_updates;
   const latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision;
   const addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document"
@@ -427,6 +428,7 @@ export function WorkspaceOverlays({
                     key={terminalRole.handle}
                     role={terminalRole.role}
                     roleState={terminalRole}
+                    working={working.has(terminalRole.handle)}
                     roleAttention={roleAttention}
                     changes={changes}
                     autoFocus={agentsState.terminalAutoFocus}
@@ -508,6 +510,7 @@ export function WorkspaceOverlays({
         open={agentsState.quickMessageOpen}
         stage={quickStage}
         roles={team.roles}
+        working={working}
         words={agentsState.channelDraft.words}
         recipient={agentsState.channelDraft.recipient}
         busy={agentsState.sendingMessage}

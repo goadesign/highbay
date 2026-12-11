@@ -12702,7 +12702,8 @@ type WorkspaceActivityWorkResponseBody struct {
 type WorkspaceAgentActivityResponseBody struct {
 	// The role's handle in the same workspace's team snapshot.
 	Handle *string `form:"handle,omitempty" json:"handle,omitempty" xml:"handle,omitempty"`
-	// Observed work, startup, or input state for this role.
+	// Observed role state. Between steps keeps the current checklist while the
+	// role waits between turns.
 	State *string `form:"state,omitempty" json:"state,omitempty" xml:"state,omitempty"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
@@ -56746,8 +56747,8 @@ func ValidateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "starting" || *body.State == "waiting_to_open" || *body.State == "reading" || *body.State == "working" || *body.State == "stopped" || *body.State == "stopped_before_open" || *body.State == "auth" || *body.State == "permission" || *body.State == "question" || *body.State == "silent" || *body.State == "error" || *body.State == "input") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
+		if !(*body.State == "starting" || *body.State == "waiting_to_open" || *body.State == "reading" || *body.State == "working" || *body.State == "between_steps" || *body.State == "stopped" || *body.State == "stopped_before_open" || *body.State == "auth" || *body.State == "permission" || *body.State == "question" || *body.State == "silent" || *body.State == "error" || *body.State == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
 		}
 	}
 	for _, e := range body.Steps {
@@ -56778,8 +56779,8 @@ func validateWorkspaceAgentActivityResponseBody(body *WorkspaceAgentActivityResp
 		}
 	}
 	if body.State != nil {
-		if !(*body.State == "starting" || *body.State == "waiting_to_open" || *body.State == "reading" || *body.State == "working" || *body.State == "stopped" || *body.State == "stopped_before_open" || *body.State == "auth" || *body.State == "permission" || *body.State == "question" || *body.State == "silent" || *body.State == "error" || *body.State == "input") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
+		if !(*body.State == "starting" || *body.State == "waiting_to_open" || *body.State == "reading" || *body.State == "working" || *body.State == "between_steps" || *body.State == "stopped" || *body.State == "stopped_before_open" || *body.State == "auth" || *body.State == "permission" || *body.State == "question" || *body.State == "silent" || *body.State == "error" || *body.State == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".state", *body.State, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
 		}
 	}
 	for _, e := range body.Steps {

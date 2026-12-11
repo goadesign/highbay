@@ -17,7 +17,6 @@ import {
   type ChangeTitle,
   type RoleAttentionMap,
   describeRoleChip,
-  roleHasLiveWork,
   roleNeedsUserInput,
 } from "../domain/roles";
 import { Button } from "./primitives";
@@ -121,6 +120,7 @@ function describeClosedReason(reason: string): string {
 interface TerminalPaneProps {
   role: AgentRole;
   roleState: TeamRoleState | undefined;
+  working: boolean;
   roleAttention?: RoleAttentionMap;
   changes: readonly ChangeTitle[];
   autoFocus: boolean;
@@ -144,6 +144,7 @@ interface TerminalPaneProps {
 export function TerminalPane({
   role,
   roleState,
+  working,
   roleAttention = new Map(),
   changes,
   autoFocus,
@@ -183,7 +184,7 @@ export function TerminalPane({
   const isReadOnly = hasTerminal && !isManaged;
   const needsInput = hasTerminal && isManaged && roleState !== undefined && roleNeedsUserInput(roleState, roleAttention);
   const chip = describeRoleChip(roleState, role, changes, roleAttention);
-  const pulseWorking = !disabled && isManaged && roleState !== undefined && roleHasLiveWork(roleState);
+  const pulseWorking = !disabled && isManaged && working;
 
   useEffect(() => {
     if (!hasTerminal) {

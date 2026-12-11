@@ -75444,7 +75444,7 @@ definitions:
                         value:
                             handle: v1
                             headline: Accusantium explicabo adipisci.
-                            state: auth
+                            state: stopped
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -75463,7 +75463,7 @@ definitions:
                         value:
                             handle: v1
                             headline: Accusantium explicabo adipisci.
-                            state: auth
+                            state: stopped
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -75491,7 +75491,7 @@ definitions:
                     value:
                         handle: v1
                         headline: Accusantium explicabo adipisci.
-                        state: auth
+                        state: stopped
                         steps:
                             - detail: "12"
                               status: pending
@@ -75510,7 +75510,7 @@ definitions:
                     value:
                         handle: v1
                         headline: Accusantium explicabo adipisci.
-                        state: auth
+                        state: stopped
                         steps:
                             - detail: "12"
                               status: pending
@@ -75539,7 +75539,7 @@ definitions:
                     value:
                         handle: v1
                         headline: Accusantium explicabo adipisci.
-                        state: auth
+                        state: stopped
                         steps:
                             - detail: "12"
                               status: pending
@@ -75601,7 +75601,7 @@ definitions:
                 value:
                     handle: v1
                     headline: Accusantium explicabo adipisci.
-                    state: auth
+                    state: stopped
                     steps:
                         - detail: "12"
                           status: pending
@@ -75685,13 +75685,14 @@ definitions:
                 example: Accusantium explicabo adipisci.
             state:
                 type: string
-                description: Observed work, startup, or input state for this role.
-                example: auth
+                description: Observed role state. Between steps keeps the current checklist while the role waits between turns.
+                example: stopped
                 enum:
                     - starting
                     - waiting_to_open
                     - reading
                     - working
+                    - between_steps
                     - stopped
                     - stopped_before_open
                     - auth
@@ -75722,7 +75723,7 @@ definitions:
         example:
             handle: v1
             headline: Accusantium explicabo adipisci.
-            state: auth
+            state: stopped
             steps:
                 - detail: "12"
                   status: pending
@@ -76308,7 +76309,7 @@ definitions:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -76327,7 +76328,7 @@ definitions:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -76352,7 +76353,7 @@ definitions:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -76371,7 +76372,7 @@ definitions:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -76842,7 +76843,7 @@ definitions:
                         value:
                             handle: v1
                             headline: Accusantium explicabo adipisci.
-                            state: auth
+                            state: stopped
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -76861,7 +76862,7 @@ definitions:
                         value:
                             handle: v1
                             headline: Accusantium explicabo adipisci.
-                            state: auth
+                            state: stopped
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -76886,7 +76887,7 @@ definitions:
                         value:
                             handle: v1
                             headline: Accusantium explicabo adipisci.
-                            state: auth
+                            state: stopped
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -76905,7 +76906,7 @@ definitions:
                         value:
                             handle: v1
                             headline: Accusantium explicabo adipisci.
-                            state: auth
+                            state: stopped
                             steps:
                                 - detail: "12"
                                   status: pending

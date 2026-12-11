@@ -156,8 +156,10 @@ That card records one request and the design revisions associated with it.
 
 Open the activity panel at the bottom of the workspace to follow reported
 steps as the Architect designs a change or the Builder and Tester work on the
-build. The panel links to each agent's terminal and recent posts in **Project
-channel**. If the Architect stops before opening a saved request, use
+build. When an agent waits between turns, the panel says **Between steps**
+and keeps the checklist for its current assignment. The panel links to each
+agent's terminal and recent posts in **Project channel**. If the Architect
+stops before opening a saved request, use
 **Start** in the panel to resume. **Needs you** shows questions and decisions
 that require a response.
 

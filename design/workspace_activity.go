@@ -20,8 +20,8 @@ var VerificationActivitySubject = Type("VerificationActivitySubject", func() {
 var WorkspaceAgentActivity = Type("WorkspaceAgentActivity", func() {
 	Description("A registered agent's observed work for the selected subject and reported checklist.")
 	Attribute("handle", String, "The role's handle in the same workspace's team snapshot.", func() { MinLength(1) })
-	Attribute("state", String, "Observed work, startup, or input state for this role.", func() {
-		Enum("starting", "waiting_to_open", "reading", "working", "stopped", "stopped_before_open",
+	Attribute("state", String, "Observed role state. Between steps keeps the current checklist while the role waits between turns.", func() {
+		Enum("starting", "waiting_to_open", "reading", "working", "between_steps", "stopped", "stopped_before_open",
 			"auth", "permission", "question", "silent", "error", "input")
 	})
 	Attribute("headline", String, "The latest reported or observed work description when one exists.")

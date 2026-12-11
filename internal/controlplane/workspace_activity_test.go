@@ -32,6 +32,64 @@ func TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild(t *testing.T) {
 	}
 }
 
+// TestWorkspaceActivityKeepsChecklistsBetweenSteps keeps the build's saved
+// progress visible while the terminal reports that its turn has ended.
+func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
+	t.Parallel()
+	state, targetID := activityBuildFixture()
+	for _, builder := range state.workspaceTeam.Snapshot.Roles {
+		builder.State = "waiting"
+	}
+
+	activity := selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	target, ok := activity[0].Subject.AsBuild()
+	require.True(t, ok)
+	assert.Equal(t, targetID, target)
+	require.Len(t, activity[0].Work, 2)
+	for _, work := range activity[0].Work {
+		agent, ok := work.Actor.AsAgent()
+		require.True(t, ok)
+		assert.Equal(t, "between_steps", agent.State)
+		require.Len(t, agent.Steps, 1)
+		assert.Equal(t, "Check the saved agreement", agent.Steps[0].Title)
+	}
+
+	// A newly executing assignment may not have reported a checklist yet.
+	builder := state.workspaceTeam.Snapshot.Roles[0]
+	builder.State, builder.Progress = "working", nil
+	activity = selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	require.Len(t, activity[0].Work, 2)
+	agent, ok := activity[0].Work[1].Actor.AsAgent()
+	require.True(t, ok)
+	assert.Equal(t, builder.Handle, agent.Handle)
+	assert.Equal(t, "working", agent.State)
+	assert.Empty(t, agent.Steps)
+}
+
+// TestWorkspaceActivityShowsWorkingBeforeAssignmentRead keeps observed
+// terminal work visible while the worker's build ownership is still unknown.
+func TestWorkspaceActivityShowsWorkingBeforeAssignmentRead(t *testing.T) {
+	t.Parallel()
+	state, _ := activityBuildFixture()
+	worker := state.workspaceTeam.Snapshot.Roles[0]
+	worker.Assignment, worker.Progress = "unknown", nil
+	state.workspaceTeam.Snapshot.Roles = []*genhighbay.TeamRoleState{worker}
+	delete(state.workspaceTeam.ObservedWork, worker.Handle)
+
+	activity := selectWorkspaceActivity(state, "alice", false)
+	require.Len(t, activity, 1)
+	_, ok := activity[0].Subject.AsProject()
+	require.True(t, ok)
+	require.Len(t, activity[0].Work, 1)
+	agent, ok := activity[0].Work[0].Actor.AsAgent()
+	require.True(t, ok)
+	assert.Equal(t, worker.Handle, agent.Handle)
+	assert.Equal(t, "working", agent.State)
+	assert.Empty(t, agent.Steps)
+}
+
 // TestWorkspaceActivityExcludesPreviousTargetProgress proves that a worker
 // observed before a successor is prepared cannot describe the successor.
 func TestWorkspaceActivityExcludesPreviousTargetProgress(t *testing.T) {

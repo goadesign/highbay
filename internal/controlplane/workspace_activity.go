@@ -50,9 +50,14 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 			if state.target != nil && !state.target.Paused && facts.AssignedTarget == state.target.Target.ID {
 				subject = genhighbay.NewWorkspaceActivitySubjectBuild(facts.AssignedTarget)
 				key = "build:" + string(facts.AssignedTarget)
-			} else if attention[role.Handle] == "" {
-				continue
 			} else {
+				// A terminal can start work before Highbay observes its assignment.
+				// Show the role's activity without assigning its work to a build.
+				workingWithoutTarget := facts.AssignedTarget == "" && role.Assignment == "unknown" &&
+					(work.State == "starting" || work.State == "working")
+				if attention[role.Handle] == "" && !workingWithoutTarget {
+					continue
+				}
 				work.Headline = nil
 				work.Steps = []*genhighbay.ProgressStep{}
 			}
@@ -193,6 +198,8 @@ func selectAgentActivity(
 		kind = "starting"
 	case unopened && (role.Availability == "running" || role.Availability == "connected"):
 		kind = "waiting_to_open"
+	case role.State == "waiting" && role.Progress != nil:
+		kind = "between_steps"
 	}
 	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle, State: kind, Steps: []*genhighbay.ProgressStep{}}
 	if kind != "stopped" && kind != "stopped_before_open" && kind != "error" && role.Progress != nil &&
@@ -205,10 +212,12 @@ func selectAgentActivity(
 			return nil, ""
 		}
 		headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
-		if headline == "" {
+		// A worker can begin a turn before reporting its step or assignment.
+		if headline != "" {
+			result.Headline = &headline
+		} else if role.Assignment == "no_work" {
 			return nil, ""
 		}
-		result.Headline = &headline
 	}
 	return result, changeID
 }

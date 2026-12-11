@@ -3031,7 +3031,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -3050,51 +3050,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
-                                                steps:
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                headline: Accusantium explicabo adipisci.
-                                                state: auth
-                                                steps:
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -3119,7 +3075,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -3138,7 +3094,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -3163,7 +3119,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -3182,7 +3138,51 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: stopped
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -4075,7 +4075,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -4094,7 +4094,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -4119,7 +4119,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -4138,7 +4138,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -11865,7 +11865,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -11884,51 +11884,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
-                                                steps:
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                    - subject:
-                                        type: verification
-                                        value:
-                                            change_id: gt1
-                                            run_id: "5"
-                                      work:
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                headline: Accusantium explicabo adipisci.
-                                                state: auth
-                                                steps:
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                                    - detail: "12"
-                                                      status: pending
-                                                      title: m8
-                                        - actor:
-                                            type: agent
-                                            value:
-                                                handle: v1
-                                                headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -11953,7 +11909,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -11972,7 +11928,51 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                    - subject:
+                                        type: verification
+                                        value:
+                                            change_id: gt1
+                                            run_id: "5"
+                                      work:
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: stopped
+                                                steps:
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                                    - detail: "12"
+                                                      status: pending
+                                                      title: m8
+                                        - actor:
+                                            type: agent
+                                            value:
+                                                handle: v1
+                                                headline: Accusantium explicabo adipisci.
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -44065,7 +44065,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -44084,7 +44084,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -44109,7 +44109,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -44128,7 +44128,7 @@ paths:
                                             value:
                                                 handle: v1
                                                 headline: Accusantium explicabo adipisci.
-                                                state: auth
+                                                state: stopped
                                                 steps:
                                                     - detail: "12"
                                                       status: pending
@@ -98541,7 +98541,7 @@ components:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -98560,7 +98560,7 @@ components:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -98588,7 +98588,7 @@ components:
                         value:
                             handle: v1
                             headline: Accusantium explicabo adipisci.
-                            state: auth
+                            state: stopped
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -98607,7 +98607,7 @@ components:
                         value:
                             handle: v1
                             headline: Accusantium explicabo adipisci.
-                            state: auth
+                            state: stopped
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -98635,7 +98635,7 @@ components:
                         value:
                             handle: v1
                             headline: Accusantium explicabo adipisci.
-                            state: auth
+                            state: stopped
                             steps:
                                 - detail: "12"
                                   status: pending
@@ -98699,7 +98699,7 @@ components:
                     value:
                         handle: v1
                         headline: Accusantium explicabo adipisci.
-                        state: auth
+                        state: stopped
                         steps:
                             - detail: "12"
                               status: pending
@@ -98781,13 +98781,14 @@ components:
                     example: Accusantium explicabo adipisci.
                 state:
                     type: string
-                    description: Observed work, startup, or input state for this role.
-                    example: auth
+                    description: Observed role state. Between steps keeps the current checklist while the role waits between turns.
+                    example: stopped
                     enum:
                         - starting
                         - waiting_to_open
                         - reading
                         - working
+                        - between_steps
                         - stopped
                         - stopped_before_open
                         - auth
@@ -98818,7 +98819,7 @@ components:
             example:
                 handle: v1
                 headline: Accusantium explicabo adipisci.
-                state: auth
+                state: stopped
                 steps:
                     - detail: "12"
                       status: pending
@@ -99397,7 +99398,7 @@ components:
                                 value:
                                     handle: v1
                                     headline: Accusantium explicabo adipisci.
-                                    state: auth
+                                    state: stopped
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -99416,7 +99417,7 @@ components:
                                 value:
                                     handle: v1
                                     headline: Accusantium explicabo adipisci.
-                                    state: auth
+                                    state: stopped
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -99441,7 +99442,7 @@ components:
                                 value:
                                     handle: v1
                                     headline: Accusantium explicabo adipisci.
-                                    state: auth
+                                    state: stopped
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -99460,7 +99461,7 @@ components:
                                 value:
                                     handle: v1
                                     headline: Accusantium explicabo adipisci.
-                                    state: auth
+                                    state: stopped
                                     steps:
                                         - detail: "12"
                                           status: pending
@@ -99931,7 +99932,7 @@ components:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -99950,7 +99951,7 @@ components:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -99975,7 +99976,7 @@ components:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending
@@ -99994,7 +99995,7 @@ components:
                             value:
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
-                                state: auth
+                                state: stopped
                                 steps:
                                     - detail: "12"
                                       status: pending

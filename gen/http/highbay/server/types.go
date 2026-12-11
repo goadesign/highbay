@@ -12702,7 +12702,8 @@ type WorkspaceActivityWorkResponseBody struct {
 type WorkspaceAgentActivityResponseBody struct {
 	// The role's handle in the same workspace's team snapshot.
 	Handle string `form:"handle" json:"handle" xml:"handle"`
-	// Observed work, startup, or input state for this role.
+	// Observed role state. Between steps keeps the current checklist while the
+	// role waits between turns.
 	State string `form:"state" json:"state" xml:"state"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`

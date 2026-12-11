@@ -6255,7 +6255,8 @@ type WorkspaceAdoption struct {
 type WorkspaceAgentActivity struct {
 	// The role's handle in the same workspace's team snapshot.
 	Handle string
-	// Observed work, startup, or input state for this role.
+	// Observed role state. Between steps keeps the current checklist while the
+	// role waits between turns.
 	State string
 	// The latest reported or observed work description when one exists.
 	Headline *string
@@ -21638,7 +21639,8 @@ func validatejsonWorkspaceAdoptionTransport(value *jsonWorkspaceAdoptionTranspor
 type jsonWorkspaceAgentActivityTransport struct {
 	// The role's handle in the same workspace's team snapshot.
 	Handle *string `json:"handle"`
-	// Observed work, startup, or input state for this role.
+	// Observed role state. Between steps keeps the current checklist while the
+	// role waits between turns.
 	State *string `json:"state"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `json:"headline,omitempty"`
@@ -21667,8 +21669,8 @@ func validatejsonWorkspaceAgentActivityTransport(value *jsonWorkspaceAgentActivi
 		}
 	}
 	if value.State != nil {
-		if !(*value.State == "starting" || *value.State == "waiting_to_open" || *value.State == "reading" || *value.State == "working" || *value.State == "stopped" || *value.State == "stopped_before_open" || *value.State == "auth" || *value.State == "permission" || *value.State == "question" || *value.State == "silent" || *value.State == "error" || *value.State == "input") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"starting", "waiting_to_open", "reading", "working", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
+		if !(*value.State == "starting" || *value.State == "waiting_to_open" || *value.State == "reading" || *value.State == "working" || *value.State == "between_steps" || *value.State == "stopped" || *value.State == "stopped_before_open" || *value.State == "auth" || *value.State == "permission" || *value.State == "question" || *value.State == "silent" || *value.State == "error" || *value.State == "input") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
 		}
 	}
 	for _, e := range value.Steps {
@@ -28654,8 +28656,8 @@ func validateWorkspaceAgentActivityOriginal(value *WorkspaceAgentActivity) (err 
 	if utf8.RuneCountInString(value.Handle) < 1 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("value.handle", value.Handle, utf8.RuneCountInString(value.Handle), 1, true))
 	}
-	if !(value.State == "starting" || value.State == "waiting_to_open" || value.State == "reading" || value.State == "working" || value.State == "stopped" || value.State == "stopped_before_open" || value.State == "auth" || value.State == "permission" || value.State == "question" || value.State == "silent" || value.State == "error" || value.State == "input") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"starting", "waiting_to_open", "reading", "working", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
+	if !(value.State == "starting" || value.State == "waiting_to_open" || value.State == "reading" || value.State == "working" || value.State == "between_steps" || value.State == "stopped" || value.State == "stopped_before_open" || value.State == "auth" || value.State == "permission" || value.State == "question" || value.State == "silent" || value.State == "error" || value.State == "input") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.state", value.State, []any{"starting", "waiting_to_open", "reading", "working", "between_steps", "stopped", "stopped_before_open", "auth", "permission", "question", "silent", "error", "input"}))
 	}
 	for _, e := range value.Steps {
 		if e != nil {
@@ -110137,7 +110139,7 @@ func validateWorkspaceActivityJSONValue6(path string, value any, description str
 		case "state":
 			if err := validateAcceptanceExampleJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Observed work, startup, or input state for this role.",
+				typed[key], "Observed role state. Between steps keeps the current checklist while the role waits between turns.",
 			); err != nil {
 				return err
 			}

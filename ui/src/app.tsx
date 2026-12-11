@@ -12,7 +12,7 @@ import {
   type AgreedDiagramExport, type QuestionDraft,
 } from "./ui";
 import { ProjectTabsHeader } from "./features/project/project-view";
-import { hasAgentAttentionWaiting, hasLiveManagedWork } from "./domain/roles";
+import { hasAgentAttentionWaiting, hasLiveManagedWork, workingAgentHandles } from "./domain/roles";
 import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
@@ -703,8 +703,11 @@ export function bootstrapViewsPage() {
       (address.kind === "change" && card?.status === "confirmed" &&
         (address.proposal === undefined || address.proposal.revision === card.request_revision) &&
         selected?.design !== undefined && selected.design.revision.request_revision === card.request_revision);
-    const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles);
     const disconnected = sessionStatus === "ended" || reconnecting;
+    const activity = disconnected ? [] : workspace.activity;
+    const working = workingAgentHandles(activity);
+    const buildWork = activity.filter(({ subject }) => subject.type === "build" && subject.value === targetProgress?.target.id);
+    const barBuild = buildBarStatus(openBuild, targetProgress, buildDetails, team.roles, workingAgentHandles(buildWork));
     const settledWorkers = showBuild ? settledBuildWorkerHandles(targetProgress, buildDetails, team.roles) : undefined;
     const agentsAttention = !disconnected && hasAgentAttentionWaiting(
       waiting,
@@ -762,7 +765,7 @@ export function bootstrapViewsPage() {
           }
           showAgents={showAgents}
           agentsAttention={agentsAttention}
-          agentsWorking={!disconnected && hasLiveManagedWork(team.roles)}
+          agentsWorking={hasLiveManagedWork(team.roles, working)}
           buildStatus={!showBuild ? barBuild?.label : undefined}
           buildStatusAttention={!showBuild ? barBuild?.attention : undefined}
           buildStatusPulse={!showBuild ? barBuild?.pulse : undefined}
@@ -911,7 +914,7 @@ export function bootstrapViewsPage() {
           }}
           verdictSetAside={verdictSetAside}
           onCloseVerdictSetAside={() => { verdictSetAside = undefined; render(); }}
-          card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} changes={changes}
+          card={card} selected={selected} mergedDesign={mergedDesign} session={session} workspace={workspace} working={working} changes={changes}
           buildStatus={heading} serviceTitles={serviceTitles} singleServiceKey={singleServiceKey} settledWorkerHandles={settledWorkers}
           adoption={adoption} agents={agents} companion={companion} onNavigate={navigate} onRender={render}
         />
