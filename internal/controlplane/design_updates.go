@@ -617,6 +617,9 @@ func validateSavedDesignUpdates(file cardFile) error {
 		if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindAnswer && update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision {
 			return errors.New("a saved answer does not name the revision the person read")
 		}
+		if update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindRestore && update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision {
+			return errors.New("a saved restore does not name the revision the person reviewed")
+		}
 		if answer := update.QuestionAnswer; answer != nil && answer.Revision == "" {
 			return errors.New("a saved reply does not name the revision the person read")
 		}

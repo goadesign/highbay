@@ -4073,7 +4073,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Description: "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -6814,7 +6814,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Description: "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -8935,7 +8935,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Description: "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -14120,7 +14120,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Description: "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -24437,7 +24437,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Description: "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -29887,7 +29887,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("attention")},
 		JSONType:    "object",
-		Description: "The Architect found a constraint that prevents applying the edit as supplied.",
+		Description: "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("status"), tools.FixedField("state")},
@@ -45593,7 +45593,7 @@ func validateProposeChangeResultDesignUpdateAttentionTransportAttentionJSONValue
 	case "opened_question":
 		return validateProposeChangeResultDesignUpdateObstacleOpenedQuestionTransportJSONValue(path, branch, "The Architect opened a question the person must answer before the edit can proceed.")
 	case "cannot_apply":
-		return validateProposeChangeResultDesignUpdateObstacleCannotApplyTransportJSONValue(path, branch, "The Architect found a constraint that prevents applying the edit as supplied.")
+		return validateProposeChangeResultDesignUpdateObstacleCannotApplyTransportJSONValue(path, branch, "A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.")
 	default:
 		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"conflict", "opened_question", "cannot_apply"})
 	}

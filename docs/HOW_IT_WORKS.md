@@ -186,7 +186,9 @@ If you and the Architect changed the same lines, the update shows both
 versions and the original text before you choose.
 An applied update links to the design it produced. **Undo** requests a reversal
 of one update. **Restore this version** requests a new proposal based on that
-version. The agreement in use and its build keep their saved addresses.
+version. If another update changes the proposal first, the restore appears in
+**Needs you**. Cancel it, review the newer design, then request the restore
+again. The agreement in use and its build keep their saved addresses.
 
 ### Decisions
 

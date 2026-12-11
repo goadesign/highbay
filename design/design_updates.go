@@ -50,7 +50,7 @@ var DesignUpdateAttention = Type("DesignUpdateAttention", func() {
 			Required("question_id", "prompt")
 		})
 		Attribute("cannot_apply", func() {
-			Description("The Architect found a constraint that prevents applying the edit as supplied.")
+			Description("A constraint prevents applying the edit as supplied, such as a newer proposal published before a restore could start.")
 			Attribute("reason", String, "Plain-English reason and the step that can make progress.")
 			Required("reason")
 		})
@@ -270,7 +270,7 @@ func designUpdateMethods() {
 		})
 	})
 	Method("restore_design_revision", func() {
-		Description("Queue an earlier evaluated design as a further proposal on this change. An existing agreement and build remain readable at their original revisions.")
+		Description("Queue an earlier evaluated design as a further proposal on this change. If the proposal changes before the restore starts, the update waits for the person to review the newer design and request the restore again. An existing agreement and build remain readable at their original revisions.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card holding the design to restore.", func() { MinLength(1) })
 			Attribute("base_revision", String, "Current proposal the person saw before asking to restore.", func() { MinLength(1) })

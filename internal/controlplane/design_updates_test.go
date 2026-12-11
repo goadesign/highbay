@@ -164,6 +164,89 @@ func TestDesignUpdatesKeepOrderedEditsAcrossRestart(t *testing.T) {
 	assert.Equal(t, firstText, readDesignUpdateDocument(t, reopened, agreed.ChangeID, appliedFirst.RequestRevision, document))
 }
 
+// TestDesignUpdatesHoldRestoreAfterInterveningEdit checks that a queued
+// restore cannot erase an edit the owner had not reviewed when requesting it.
+func TestDesignUpdatesHoldRestoreAfterInterveningEdit(t *testing.T) {
+	const path = "docs/design/notes.md"
+	const initial = "# Order notes\n\nKeep receipts for five days.\n"
+	const original = "# Order notes\n\nKeep receipts for seven days.\n"
+	const reviewed = "# Order notes\n\nKeep receipts for fourteen days.\n"
+	const newer = "# Order notes\n\nKeep receipts for thirty days.\n"
+	repo, _, cp := newStudioBuildHarness(t, func(opts *Options) {
+		opts.Checker, opts.CheckHelper = nil, nil
+	})
+	files, evaluation, dependencies, module := studioTwoServiceDesign(t)
+	files[path] = initial
+	agreed := confirmStudioChange(t, cp, "restore-order-notes",
+		productionBuildGit(t, repo, "rev-parse", "HEAD"), files, module, dependencies, evaluation)
+	user := asCaller(studioOwner, CallerUser)
+	guide := asCaller(studioOwner, CallerGuide)
+	take := &genhighbay.TakeDesignUpdatePayload{ChangeID: agreed.ChangeID}
+	assignEdit := func(base, text, key string) *genhighbay.DesignUpdateWorkBranchApplying {
+		t.Helper()
+		update, err := cp.SubmitDesignUpdate(user, &genhighbay.SubmitDesignUpdatePayload{
+			ChangeID: agreed.ChangeID, Base: designRevisionBase(base), Path: path,
+			Markdown: text, IdempotencyKey: key,
+		})
+		require.NoError(t, err)
+		assignment, err := cp.TakeDesignUpdate(guide, take)
+		require.NoError(t, err)
+		work, ok := assignment.Work.AsApplying()
+		require.True(t, ok)
+		require.Equal(t, update.UpdateID, work.UpdateID)
+		return work
+	}
+	historical := assignEdit(agreed.RequestRevision, original, "seven-days")
+	target := applyAssignedDesignFixture(t, cp, repo, agreed, historical)
+	first := assignEdit(target.RequestRevision, reviewed, "fourteen-days")
+	base := applyAssignedDesignFixture(t, cp, repo, agreed, first)
+	second := assignEdit(base.RequestRevision, newer, "thirty-days")
+	restore, err := cp.RestoreDesignRevision(user, &genhighbay.RestoreDesignRevisionPayload{
+		ChangeID: agreed.ChangeID, BaseRevision: base.RequestRevision,
+		TargetRevision: target.RequestRevision, IdempotencyKey: "restore-before-edit-finishes",
+	})
+	require.NoError(t, err)
+	require.Equal(t, genhighbay.DesignUpdateStateKindPending, restore.Status.Kind())
+
+	current := applyAssignedDesignFixture(t, cp, repo, agreed, second)
+	assignment, err := cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	waiting, ok := assignment.Work.AsWaiting()
+	require.True(t, ok, "the Architect must not receive files for a restore against an older proposal")
+	assert.Equal(t, restore.UpdateID, waiting.UpdateID)
+	assert.NoDirExists(t, cp.cards.designUpdateInputPath(agreed.ChangeID, restore.UpdateID, current.RequestRevision))
+	card, err := cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, card.DesignUpdates.Items, 4)
+	attention, ok := card.DesignUpdates.Items[3].Status.AsNeedsAttention()
+	require.True(t, ok)
+	refusal, ok := attention.Attention.AsCannotApply()
+	require.True(t, ok)
+	assert.Contains(t, refusal.Reason, "changed")
+	assert.Contains(t, refusal.Reason, "Update the order notes.")
+	workspace, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Contains(t, waitingDesignUpdateIDs(workspace.Waiting), restore.UpdateID)
+	assert.Equal(t, newer, readDesignUpdateDocument(t, cp, agreed.ChangeID, current.RequestRevision, path))
+
+	_, err = cp.CancelDesignUpdate(user, &genhighbay.CancelDesignUpdatePayload{
+		ChangeID: agreed.ChangeID, UpdateID: restore.UpdateID,
+	})
+	require.NoError(t, err)
+	fresh, err := cp.RestoreDesignRevision(user, &genhighbay.RestoreDesignRevisionPayload{
+		ChangeID: agreed.ChangeID, BaseRevision: current.RequestRevision,
+		TargetRevision: target.RequestRevision, IdempotencyKey: "restore-after-review",
+	})
+	require.NoError(t, err)
+	assignment, err = cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	work, ok := assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, fresh.UpdateID, work.UpdateID)
+	applied := applyAssignedDesignFixture(t, cp, repo, agreed, work)
+	assert.Equal(t, original, readDesignUpdateDocument(t, cp, agreed.ChangeID, applied.RequestRevision, path))
+}
+
 // TestDesignUpdateKeepsLaterEditAfterCancellation verifies that accepted edits
 // retain their exact base. A second edit can apply without carrying an earlier
 // cancelled change into the proposal.

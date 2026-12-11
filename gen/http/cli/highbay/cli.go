@@ -1816,7 +1816,7 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    cancel-design-update: Cancel the named update while it is pending or waiting for the person to answer a question or resolve a constraint. Return the saved outcome.`)
 	fmt.Fprintln(os.Stderr, `    resolve-design-update: Resolve an overlapping edit by putting the person's text back in the queue or accepting the Architect's text as the outcome.`)
 	fmt.Fprintln(os.Stderr, `    undo-design-update: Queue a reversal of one applied update while preserving edits accepted after it.`)
-	fmt.Fprintln(os.Stderr, `    restore-design-revision: Queue an earlier evaluated design as a further proposal on this change. An existing agreement and build remain readable at their original revisions.`)
+	fmt.Fprintln(os.Stderr, `    restore-design-revision: Queue an earlier evaluated design as a further proposal on this change. If the proposal changes before the restore starts, the update waits for the person to review the newer design and request the restore again. An existing agreement and build remain readable at their original revisions.`)
 	fmt.Fprintln(os.Stderr, `    take-design-update: Take the oldest available Design update and prepare its source against the change's current revision. An update waiting for the person keeps later updates in order.`)
 	fmt.Fprintln(os.Stderr, `    report-design-update-attention: Record the question or constraint that keeps the Architect from applying the named update.`)
 	fmt.Fprintln(os.Stderr)
@@ -3826,7 +3826,7 @@ func highbayRestoreDesignRevisionUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Queue an earlier evaluated design as a further proposal on this change. An existing agreement and build remain readable at their original revisions.`)
+	fmt.Fprintln(os.Stderr, `Queue an earlier evaluated design as a further proposal on this change. If the proposal changes before the restore starts, the update waits for the person to review the newer design and request the restore again. An existing agreement and build remain readable at their original revisions.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
