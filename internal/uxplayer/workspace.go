@@ -151,7 +151,7 @@ func (p *Player) startWorkspace(ws *workspace) (err error) {
 		}
 	}()
 	server.BindStatusReader(plane.ProjectStatus)
-	server.BindUnopenedBriefReader(plane.OldestUnopenedBrief)
+	server.BindArchitectTaskReader(plane.NextArchitectTask)
 	server.BindShutdownWork(plane.StopWhileIdle)
 	listener, err := net.Listen("tcp", ws.state.Address())
 	if err != nil {

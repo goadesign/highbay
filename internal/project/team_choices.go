@@ -29,11 +29,11 @@ type (
 		launchArgs []string
 		firstTask  *roleTask
 	}
-	// roleTask is the instruction already assigned when a terminal starts.
-	// Only a saved brief has an ID that a concurrent wake must match.
+	// roleTask pairs the startup instruction with the saved work identity that
+	// a later wake can match against the terminal.
 	roleTask struct {
 		instruction string
-		briefID     string
+		key         string
 	}
 )
 

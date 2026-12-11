@@ -69,19 +69,19 @@ func TestOldestUnopenedBrief(t *testing.T) {
 		}, nil))
 	}
 	guide := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide", Kind: CallerGuide})
-	id, err := cp.OldestUnopenedBrief(guide)
+	task, err := cp.NextArchitectTask(guide)
 	require.NoError(t, err)
-	assert.Equal(t, "first", id)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: "first"}, task)
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: "first"})
 	require.NoError(t, err)
-	id, err = cp.OldestUnopenedBrief(guide)
+	task, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
-	assert.Equal(t, "second", id)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: "second"}, task)
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: "second"})
 	require.NoError(t, err)
-	id, err = cp.OldestUnopenedBrief(guide)
+	task, err = cp.NextArchitectTask(guide)
 	require.NoError(t, err)
-	assert.Empty(t, id)
+	assert.Equal(t, ArchitectTask{}, task)
 }
 
 // TestBriefSurvivesWakeFailureAndRestart follows the original words and file through

@@ -792,7 +792,7 @@ func (s *Server) rolesWithLiveSlices(ctx context.Context, roles []teamRole) []te
 
 // startDesignRole starts the managed terminal for a design role ("guide" or
 // "skeptic") when no running or attached agent can receive the request. It
-// reports whether a new or existing terminal already carries the task. The team lock is held.
+// reports whether a new or existing terminal carries firstTask. The team lock is held.
 func (s *Server) startDesignRole(
 	ctx context.Context, record Record, roles []teamRole, role teamRole,
 	requested *genhighbay.RoleAgentChoice, firstTask *roleTask,
@@ -807,10 +807,10 @@ func (s *Server) startDesignRole(
 	}
 	availability := s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals)
 	if availability != "stopped" {
-		if availability == "running" && firstTask != nil && firstTask.briefID != "" {
+		if availability == "running" && firstTask != nil && firstTask.key != "" {
 			for _, terminal := range terminals {
 				if terminal.Labels[labelManaged] == "true" &&
-					terminal.Labels[labelLaunchBrief] == firstTask.briefID &&
+					terminal.Labels[labelLaunchTask] == firstTask.key &&
 					hc.RoleRunning(terminal, s.team.dependencies.Shell) {
 					return true, nil
 				}
@@ -829,13 +829,27 @@ func (s *Server) startDesignRole(
 	if err := s.pruneStaleWorkerTerminals(ctx, client, roles); err != nil {
 		return false, userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
+	// A cold launch selects current saved work once. A distinct wake still
+	// posts its own notice, so the Architect can find it after the first task.
+	selected := firstTask
+	if s.team.architectTask != nil {
+		selected = nil
+	}
+	task, err := s.firstRoleTask(ctx, role, selected)
+	if err != nil {
+		return false, err
+	}
+	carriesRequestedTask := firstTask != nil && task.key == firstTask.key
+	if carriesRequestedTask {
+		task = *firstTask
+	}
 	launch := choices[role.Role]
-	launch.firstTask = firstTask
+	launch.firstTask = &task
 	choices[role.Role] = launch
 	if err := s.launchRoles(ctx, client, record, []teamRole{role}, choices, explicit); err != nil {
 		return false, err
 	}
-	return true, nil
+	return carriesRequestedTask, nil
 }
 
 // chorusView returns the swarm as last read; nil before the first read.

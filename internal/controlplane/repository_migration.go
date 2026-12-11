@@ -213,11 +213,11 @@ func (c *ControlPlane) migrationRestartPoint(
 // deliverMigrationNotice sends the Architect a separate request after the
 // original baseline passes. The caller holds the workspace lock.
 func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, featureID string, explicit bool) error {
-	claimed, err := c.claimMigrationNotice(ctx, featureID, explicit)
-	if err != nil || !claimed {
+	commit, err := c.claimMigrationNotice(ctx, featureID, explicit)
+	if err != nil || commit == "" {
 		return err
 	}
-	noticeErr := c.team.Service.WakeRepositoryMigration(ctx)
+	noticeErr := c.team.Service.WakeRepositoryMigration(ctx, featureID, commit)
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	feature, found, err := c.cards.loadBrief(featureID)
@@ -236,28 +236,28 @@ func (c *ControlPlane) deliverMigrationNotice(ctx context.Context, featureID str
 
 // claimMigrationNotice records one sender's right to notify the Architect.
 // A failed delivery is eligible for the owner's explicit retry.
-func (c *ControlPlane) claimMigrationNotice(ctx context.Context, featureID string, explicit bool) (bool, error) {
+func (c *ControlPlane) claimMigrationNotice(ctx context.Context, featureID string, explicit bool) (genhighbay.RepositoryCommit, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	feature, found, err := c.cards.loadBrief(featureID)
 	if err != nil {
-		return false, err
+		return "", err
 	}
 	if !found || feature.Owner != c.team.Owner || !briefNeedsMigration(feature) {
-		return false, genhighbay.MakeNotFound(errors.New("there is no repository migration for that saved feature"))
+		return "", genhighbay.MakeNotFound(errors.New("there is no repository migration for that saved feature"))
 	}
 	migration := feature.Delivery.Migration
 	if migration.Notice != "queued" && !(explicit && migration.Notice == "retry") {
-		return false, nil
+		return "", nil
 	}
 	if _, err := c.migrationStartingPoint(ctx, *migration); err != nil {
-		return false, err
+		return "", err
 	}
 	migration.Notice = "sending"
 	if err := c.cards.replaceBriefManifest(feature); err != nil {
-		return false, err
+		return "", err
 	}
-	return true, nil
+	return migration.Target.Commit, nil
 }
 
 // repositoryMigrationProgress projects the saved feature and its separate
