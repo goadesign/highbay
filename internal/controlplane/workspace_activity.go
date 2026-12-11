@@ -201,7 +201,12 @@ func selectAgentActivity(
 		if role.State != "working" {
 			return nil, ""
 		}
-		headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
+		headline := ""
+		if update := updates[changeID]; result.DesignUpdateID != nil &&
+			(update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindAnswer || update.Item.Reply != nil) {
+			headline = "Applying your answers"
+		}
+		headline = cmp.Or(headline, strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
 		if headline == "" {
 			return nil, ""
 		}

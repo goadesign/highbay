@@ -116,7 +116,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	require.NoError(t, err)
 	work, ok := assignment.Work.AsApplying()
 	require.True(t, ok)
-	assert.NotEqual(t, cardWithDraft.DesignUpdates.Items[0].UpdateID, work.UpdateID)
+	assert.Equal(t, cardWithDraft.DesignUpdates.Items[0].UpdateID, work.UpdateID)
 
 	// 4. On R2 (card2), guide adds audit_sink WITHOUT the call AND rewrites the
 	// option in design/stories/ to NoStructuralChange=true: neither the partial

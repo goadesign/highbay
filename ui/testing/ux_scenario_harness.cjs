@@ -2956,10 +2956,38 @@ async function changeTakenAnswer(tab) {
   if (second.timed_out || tab.decisionAnswerRequests !== before + 1) {
     throw new Error("answer-receipt: confirming the change did not queue a different saved update");
   }
+  const laterURL = await evaluate(tab, "location.href");
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const editLater = await until(tab, 'document.querySelector(".ui-question-card textarea") !== null');
+  if (editLater.timed_out) throw new Error("answer-receipt: the later answer cannot be edited");
+  await evaluate(tab, `(() => {
+    const field = document.querySelector(".ui-question-card textarea");
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    setter.call(field, "Check branch hours.");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
   await navigate(tab, url);
   const reopened = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(first)} &&
     document.querySelector(".answer-receipt").innerText.includes("One full day")`);
   if (reopened.timed_out) throw new Error("answer-receipt: changing a taken answer replaced its original receipt");
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const originalEditor = await until(tab, 'document.querySelector(".ui-question-card textarea") !== null');
+  if (originalEditor.timed_out || await evaluate(tab, 'document.querySelector(".ui-question-card textarea").value') !== "") {
+    throw new Error("answer-receipt: the later update's draft leaked into the original update");
+  }
+  const priorValue = await evaluate(tab, 'document.querySelector(".ui-question-current")?.innerText');
+  if (priorValue !== "Current answer · One full day") {
+    throw new Error("answer-receipt: the original editor showed the other update's answer");
+  }
+  await navigate(tab, laterURL);
+  const laterReceipt = await until(tab, 'document.querySelector(".answer-receipt")?.innerText.includes("Three full days")');
+  if (laterReceipt.timed_out) throw new Error("answer-receipt: the later update did not reopen");
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const restoredDraft = await until(tab, 'document.querySelector(".ui-question-card textarea")?.value === "Check branch hours."');
+  if (restoredDraft.timed_out) throw new Error("answer-receipt: the later draft was lost on reopen");
+  await navigate(tab, url);
+  const originalReceipt = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(first)}`);
+  if (originalReceipt.timed_out) throw new Error("answer-receipt: the original update did not reopen");
 }
 
 async function runScenario(dt, input, activeOrigin, scenarioName) {

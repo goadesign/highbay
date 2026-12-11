@@ -819,12 +819,11 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
           if (question.fromFlow) {
-            onUpdateProposal("answer_decisions", {
+            return onUpdateProposal("answer_decisions", {
               change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
             }, afterAnswer);
-          } else {
-            onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer);
           }
+          return onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer);
         }}
         onChangeAnswer={(updateID, answer) => onUpdateProposal("change_design_answer", {
           change_id: changeID, update_id: updateID, request_revision: requestRevision, answer,

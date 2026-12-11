@@ -46,7 +46,7 @@ interface ProposalViewProps {
   designAddress: (position: DesignPosition) => WorkspaceAddress;
   onNavigate: (address: WorkspaceAddress) => void;
   onDecision: (key: string | undefined) => void;
-  onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"], nextDecision?: string) => void;
+  onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"], nextDecision?: string) => Promise<{ ok: boolean } | undefined>;
   onChangeAnswer: (updateID: string, answer: DecisionSubmission) => Promise<Outcome<DesignUpdate> | undefined>;
   onDefer?: () => void;
   replacingBuild: boolean;
@@ -74,9 +74,9 @@ export function ProposalView({
   const [flowKey, setFlowKey] = useState<string>();
   const [requestOpen, setRequestOpen] = useState(false);
   const [inlineDrafts, setInlineDrafts] = useState<Record<string, QuestionDraft>>({});
-  const [editingAnswer, setEditingAnswer] = useState<string>();
-  const [laterAnswer, setLaterAnswer] = useState<DecisionSubmission>();
-  const [changeError, setChangeError] = useState<string>();
+  const [answerEdit, setAnswerEdit] = useState<{
+    scope: string; key: string; later?: DecisionSubmission; error?: string;
+  }>();
   const [preview, setPreview] = useState<{ decision: string; option: string }>();
   const previewTriggerRef = useRef<HTMLButtonElement | null>(null);
 
@@ -103,6 +103,10 @@ export function ProposalView({
   const repairs = findings.filter((item) => repairIDs.has(item.id));
   const fixes = findings.filter((item) => !repairIDs.has(item.id) && item.rechecks.at(-1)?.outcome === "passed").length;
   const confirmedAnswers = "status" in revision ? revision.answers : undefined;
+  const editScope = JSON.stringify([revision.request_revision, receipt]);
+  const openEdit = answerEdit?.scope === editScope ? answerEdit : undefined;
+  const editingAnswer = openEdit?.key;
+  const laterAnswer = openEdit?.later;
 
   const questions: ProposalQuestionItem[] = [
     ...snapshot.decisions.map((item) => {
@@ -150,7 +154,8 @@ export function ProposalView({
     }
   }
   const stagedQuestion = questions.find((item) => {
-    const saved = inlineDrafts[item.key] ?? readProposalAnswer(proposalDecisionStorageKey(changeID, revision.request_revision, item.key));
+    const key = proposalDecisionStorageKey(changeID, revision.request_revision, item.key);
+    const saved = inlineDrafts[key] ?? readProposalAnswer(key);
     return saved.choice !== "" || saved.words !== "";
   });
 
@@ -242,27 +247,26 @@ export function ProposalView({
     }
   }
   function finishEdit() {
-    setEditingAnswer(undefined);
-    setLaterAnswer(undefined);
-    setChangeError(undefined);
+    setAnswerEdit((current) => current?.scope === editScope ? undefined : current);
   }
-  function draftChoice(key: string, nextDraft: QuestionDraft) {
-    const storage = proposalDecisionStorageKey(changeID, revision.request_revision, key);
+  function draftChoice(key: string, nextDraft: QuestionDraft, updateID?: string) {
+    const storage = proposalDecisionStorageKey(changeID, revision.request_revision, key, updateID);
     saveStoredValue(storage, nextDraft.words === "" ? null : JSON.stringify(nextDraft));
-    setInlineDrafts((previous) => ({ ...previous, [key]: nextDraft }));
+    setInlineDrafts((previous) => ({ ...previous, [storage]: nextDraft }));
   }
   async function sendAnswer(question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) {
     const updateID = receiptChoices.get(question.key)?.updateID;
     if (editingAnswer === question.key && updateID !== undefined) {
       const submission = { decision_key: question.key, answer };
-      setChangeError(undefined);
+      setAnswerEdit({ scope: editScope, key: question.key });
       const result = await onChangeAnswer(updateID, submission);
       if (result?.ok) {
-        draftChoice(question.key, { choice: "", words: "" });
+        draftChoice(question.key, { choice: "", words: "" }, updateID);
         finishEdit();
       } else if (result !== undefined) {
-        if (result.body?.name === "answer_update_started") setLaterAnswer(submission);
-        else setChangeError(result.message);
+        setAnswerEdit((current) => current?.scope !== editScope || current.key !== question.key ? current
+          : result.body?.name === "answer_update_started" ? { ...current, later: submission }
+            : { ...current, error: result.message });
       }
       return;
     }
@@ -275,20 +279,17 @@ export function ProposalView({
         compact={nextQuestion !== undefined} disabled={disabled} editing={editingAnswer}
         onChange={(key) => {
           if (key === editingAnswer) finishEdit();
-          else {
-            setEditingAnswer(key);
-            setChangeError(undefined);
-          }
+          else setAnswerEdit({ scope: editScope, key });
         }} onNavigate={onNavigate} />
-      {changeError === undefined ? null : <p className="workspace-error" role="alert">{changeError}</p>}
+      {openEdit?.error === undefined ? null : <p className="workspace-error" role="alert">{openEdit.error}</p>}
       {laterAnswer === undefined ? null : (
         <div className="answer-receipt-confirm">
           <p>The Architect has started on these answers. A change will apply after it finishes.</p>
           <div className="workspace-actions">
-            <Button variant="primary" disabled={disabled} onClick={() => {
+            <Button variant="primary" disabled={disabled} onClick={async () => {
               const question = questions.find((item) => item.key === laterAnswer.decision_key);
-              if (question !== undefined) {
-                onAnswer(question, laterAnswer.answer);
+              if (question !== undefined && (await onAnswer(question, laterAnswer.answer))?.ok) {
+                draftChoice(question.key, { choice: "", words: "" }, receiptChoices.get(question.key)?.updateID);
                 finishEdit();
               }
             }}>Send it</Button>
@@ -298,16 +299,20 @@ export function ProposalView({
       )}
     </>
   );
-  const activeDraft = activeQuestionKey === undefined || (decisionKey === activeQuestionKey && editingAnswer === undefined)
-    ? draft
-    : inlineDrafts[activeQuestionKey] ?? readProposalAnswer(proposalDecisionStorageKey(changeID, revision.request_revision, activeQuestionKey));
+  const savedChoice = editingAnswer === undefined ? undefined : receiptChoices.get(editingAnswer);
+  const editingUpdate = savedChoice?.updateID;
+  const editorQuestions = savedChoice === undefined ? questions : questions.map((question) => question.key === savedChoice.key
+    ? { ...question, answer: savedChoice.answer, answerStatus: undefined } : question);
+  const activeDraftKey = activeQuestionKey === undefined || (decisionKey === activeQuestionKey && editingAnswer === undefined)
+    ? undefined : proposalDecisionStorageKey(changeID, revision.request_revision, activeQuestionKey, editingUpdate);
+  const activeDraft = activeDraftKey === undefined ? draft : inlineDrafts[activeDraftKey] ?? readProposalAnswer(activeDraftKey);
   const questionCard = showInlineStepper && activeQuestionKey !== undefined ? (
     <DecisionStepper
-      snapshot={snapshot} questions={questions} activeKey={activeQuestionKey} draft={activeDraft}
+      snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
       disabled={disabled} previewOption={previewOption} onPreview={openPreview}
       onDraft={(nextDraft) => {
         if (decisionKey === activeQuestionKey && editingAnswer === undefined) onDraft(nextDraft);
-        else draftChoice(activeQuestionKey, nextDraft);
+        else draftChoice(activeQuestionKey, nextDraft, editingUpdate);
       }} onAnswer={(question, answer) => void sendAnswer(question, answer)}
       onSkip={decisionKey === undefined || editingAnswer !== undefined ? undefined : skipQuestion}
       onBack={editingAnswer !== undefined ? finishEdit

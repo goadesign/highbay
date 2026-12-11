@@ -169,13 +169,16 @@ export function pendingDocumentEdit(items: readonly DesignUpdate[], file: string
 }
 
 // proposalDecisionStorageKey ties unfinished answers to one exact change,
-// revision, and decision key across focused and inline stepper views.
+// revision, decision, and the addressed update when changing a saved answer.
 export function proposalDecisionStorageKey(
   changeID: string,
   revision: string | undefined,
   decisionKey: string,
+  updateID?: string,
 ): string {
-  return "highbay.proposal-answer:" + JSON.stringify([changeID, revision, decisionKey]);
+  const parts = [changeID, revision, decisionKey];
+  if (updateID !== undefined) parts.push(updateID);
+  return "highbay.proposal-answer:" + JSON.stringify(parts);
 }
 
 // proposalAnswerKey ties unfinished answers to the exact question the person saw.
@@ -189,6 +192,7 @@ export function proposalAnswerKey(address: WorkspaceAddress): string | null {
 export function readProposalRevisionDrafts(
   changeID: string,
   revision: string | undefined,
+  updateID?: string,
 ): { choice: string; words: string }[] {
   if (revision === undefined) return [];
   const prefix = "highbay.proposal-answer:" + JSON.stringify([changeID, revision]).slice(0, -1) + ",";
@@ -198,6 +202,8 @@ export function readProposalRevisionDrafts(
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (key === null || !key.startsWith(prefix)) continue;
+      const parts: unknown = JSON.parse(key.slice("highbay.proposal-answer:".length));
+      if (!Array.isArray(parts) || (parts.length === 4 && parts[3] !== updateID)) continue;
       const draft = readProposalAnswer(key);
       if (draft.choice !== "" || draft.words !== "") found.push(draft);
     }
@@ -236,7 +242,8 @@ export function hasUnsentProposalDraft(
     if (draft.choice !== "" || draft.words !== "") return true;
   }
   return address.kind === "change" && address.proposal !== undefined &&
-    readProposalRevisionDrafts(address.id, address.proposal.revision).length > 0;
+    readProposalRevisionDrafts(address.id, address.proposal.revision,
+      address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined).length > 0;
 }
 
 // unsentProposalDraftText returns the focused question's draft text or any
@@ -248,10 +255,12 @@ export function unsentProposalDraftText(
   const key = proposalAnswerKey(address);
   if (key !== null) {
     const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-    return draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words;
+    if (draft.choice.startsWith("option:")) return draft.choice.slice("option:".length);
+    if (draft.words !== "") return draft.words;
   }
   if (address.kind !== "change" || address.proposal === undefined) return "";
-  return readProposalRevisionDrafts(address.id, address.proposal.revision)
+  return readProposalRevisionDrafts(address.id, address.proposal.revision,
+    address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined)
     .map((draft) => draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words)
     .filter(Boolean)
     .join("\n");
