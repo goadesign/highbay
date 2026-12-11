@@ -9534,8 +9534,8 @@ test("Project channel auto-follow, clean question callouts, unified server atten
   const css = html.match(/<style>([\s\S]*?)<\/style>/)?.[1] ?? "";
   assert.ok(/\.ui-dock\{[^}]*border-block-start:1px solid var\(--border-strong\)/.test(css),
     "dock uses strong top border for clear dark-mode separation");
-  assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\]:not\(\[data-expanded=(?:"true"|true)\],\[data-state=(?:"closing"|closing)\]\)\{block-size:min\(504px,58dvh\)\}/.test(css),
-    "desktop Project channel dock reserves enough height for >= 70% feed viewport");
+  assert.ok(/\.ui-dock\{[^}]*block-size:min\(520px,60dvh\)/.test(css),
+    "the desktop dock reserves the same viewport-scaled height for every tab");
   assert.ok(/\.ui-dock\[data-tab=(?:"channel"|channel)\] \.ui-dock-content\{padding-block:var\(--s1\) var\(--s3\)\}/.test(css),
     "channel dock content overrides padding-block only so mobile <=520px keeps 12px inline padding");
   assert.ok(/\.workspace-channel-compose\{[^}]*grid-template-columns:minmax\(0,1fr\)/.test(css) &&
