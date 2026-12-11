@@ -3243,6 +3243,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
   if (scenarioName === "answer-receipt") {
     const question = await until(tab, 'document.querySelector(".ui-question-pick") !== null');
     if (question.timed_out) throw new Error("answer-receipt: the saved proposal did not open");
+    // Open the exact proposal before the refresh so a focused choice can
+    // remain on the revision the person is reading.
+    await evaluate(tab, `Array.from(document.querySelectorAll("a")).find(link =>
+      link.textContent.trim() === "Overview" && new URL(link.href).searchParams.has("revision"))?.click()`);
+    const exact = await until(tab, `new URL(location.href).searchParams.has("revision") &&
+      document.querySelector(".ui-question-pick") !== null`);
+    if (exact.timed_out) throw new Error("answer-receipt: could not open the exact proposal");
     await recordStep(state, "initial", null, "", "");
   }
 
@@ -3379,6 +3386,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     } else if (scenarioName === "answer-receipt" && state.step_name === "architect-evaluated-draft") {
       const question = ".ui-question-card";
       const before = await elementAnchors(tab, question, [primaryVP], [primaryTheme]);
+      const focused = await evaluate(tab, `(() => {
+        const option = document.querySelector(".ui-question-pick");
+        option?.focus({ preventScroll: true });
+        return option !== null && document.activeElement === option;
+      })()`);
+      if (!focused) throw new Error("answer-receipt: could not focus an open Decision");
+      let newerRevision;
       const published = await advanceStep(origin, "answer-receipt/architect-revised-proposal");
       try {
         await evaluate(tab, "window.__proposalOverviewHold.release(0)");
@@ -3388,6 +3402,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         if (revisions.some(revision => !revision) || revisions[0] === revisions[1]) {
           throw new Error("answer-receipt: expected workspace responses on both sides of proposal publication");
         }
+        newerRevision = revisions[1];
         const stillReading = await evaluate(tab, 'document.querySelector(".ui-question-pick") !== null');
         if (!stillReading) throw new Error("answer-receipt: a workspace response for the earlier revision removed the open question");
         sameAnchors(before, await elementAnchors(tab, question, [primaryVP], [primaryTheme]), "The open question");
@@ -3395,6 +3410,21 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         await evaluate(tab, "window.__proposalOverviewHold.finish()");
       }
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${published.step_name}`);
+      const retained = await evaluate(tab, `(() => {
+        const decision = document.querySelector(".ui-question-card");
+        const proposal = document.querySelector(".proposal-version-notice");
+        const status = document.querySelector("main")?.innerText ?? "";
+        return Boolean(decision?.querySelector(".ui-question-pick:disabled") && proposal?.querySelector("button") &&
+          !status.includes("The Architect is updating the proposal for: How long does the library hold"));
+      })()`);
+      if (!retained) throw new Error("answer-receipt: publishing a newer proposal hid the focused question or misreported it as being updated");
+      if (captureDir !== "") {
+        await measureAndCaptureViewports(tab, captureDir, scenarioName, "older-proposal-question", viewports, themes);
+      }
+      await evaluate(tab, 'document.querySelector(".proposal-version-notice button").click()');
+      const reopened = await until(tab, `new URL(location.href).searchParams.get("revision") === ${JSON.stringify(newerRevision)} &&
+        document.querySelector(".ui-question-pick:not(:disabled)") !== null`);
+      if (reopened.timed_out) throw new Error("answer-receipt: the revised proposal did not reopen for answering");
     } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
       const activityTop = 'document.querySelector(".workspace-activity-panel[data-expanded=true]")?.getBoundingClientRect().top';
       const beforeTop = await evaluate(tab, activityTop);

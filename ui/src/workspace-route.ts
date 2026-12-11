@@ -79,7 +79,11 @@ export function verdictRunKey(address: VerdictAddress): string {
 export interface SelectedChangeContent {
   brief: SubmittedBrief;
   card?: ChangeCard;
-  design?: { revision: ChangeCard | ProposedRevision; snapshot: StudioSnapshot };
+  design?: {
+    revision: ChangeCard | ProposedRevision;
+    snapshot: StudioSnapshot;
+    questionsToAnswer: ReadonlySet<string>;
+  };
   earlierDesign?: StudioSnapshot;
   newerProposal?: string;
 }
@@ -166,6 +170,12 @@ export function pendingDocumentEdit(items: readonly DesignUpdate[], file: string
     file,
     ({ state }) => state === "pending" || state === "applying" || state === "needs_attention",
   );
+}
+
+// savedUpdateAnswers yields the choices and reply recorded by a Design update.
+export function* savedUpdateAnswers(update: DesignUpdate) {
+  if (update.input.kind === "answer") yield* update.input.choices;
+  if (update.reply !== undefined) yield update.reply;
 }
 
 // proposalDecisionStorageKey ties unfinished answers to one exact change,
@@ -720,9 +730,14 @@ export async function readSelectedChange(
   }
   const revision = requested === published.request_revision ? published :
     requested === card.request_revision ? card : undefined;
+  // Keep answerability with the revision it described. A refreshed workspace
+  // can list a newer revision while the previous question remains open.
+  const questionsToAnswer = new Set(latest.waiting.flatMap(({ request }) =>
+    request.type === "question" && request.value.change_id === current.id &&
+      request.value.request_revision === requested ? [request.value.decision_key] : []));
   const nextSelected: SelectedChangeContent = revision === undefined
     ? { brief: briefRead.result, card, earlierDesign: resolved }
-    : { brief: briefRead.result, card, design: { revision, snapshot: resolved } };
+    : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer } };
   const followAddress = changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
   return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
 }

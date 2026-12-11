@@ -3454,6 +3454,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     revision: { change_id: "chg-1", summary: "Proposal summary", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
     snapshot: proposalSnapshot,
     decisionKey: undefined,
+    designUpdates: [],
     questionsToAnswer: new Set(["q1", "q2"]),
     original: React.createElement("p", null, "Request"),
     disabled: false,
@@ -3481,6 +3482,37 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, proposalBaseProps));
   assert.ok(proposalHtml.includes('class="design-studio-head"'), "ProposalView renders unified DesignStudioHeader");
   assert.ok(proposalHtml.includes('class="decision-stepper"'), "ProposalView embeds inline DecisionStepper when questions are open");
+  const waitingProps = {
+    ...proposalBaseProps,
+    snapshot: {
+      ...proposalSnapshot,
+      agreement: { state: "blocked", blockers: [
+        { kind: "decision", target_key: "q1", message: "First answer required" },
+        { kind: "decision", target_key: "q2", message: "Second answer required" },
+      ] },
+    },
+    questionsToAnswer: new Set(["q2"]),
+  };
+  const renderWaiting = (designUpdates) =>
+    renderToStaticMarkup(React.createElement(ProposalView, { ...waitingProps, designUpdates }));
+  const updatingFirst = "The Architect is updating the proposal for: First question?";
+  assert.ok(!renderWaiting([]).includes(updatingFirst), "missing attention is not evidence of work on a question");
+  const answer = { decision_key: "q1", answer: "Yes", seen_revision: "rev-1", selection: "selected_option" };
+  const acceptedUpdate = {
+    update_id: "accepted",
+    status: { state: "applying" },
+    input: { kind: "answer", choices: [answer] },
+  };
+  assert.ok(renderWaiting([acceptedUpdate]).includes(updatingFirst), "an accepted choice names its own question");
+  const documentUpdate = {
+    ...acceptedUpdate,
+    input: { kind: "document_edit", path: "docs/design.md", markdown: "Updated design." },
+  };
+  assert.ok(!renderWaiting([documentUpdate]).includes(updatingFirst), "a document update alone does not cover a question");
+  const withReply = renderWaiting([{ ...documentUpdate, reply: answer, status: { state: "pending" } }]);
+  assert.ok(withReply.includes(updatingFirst), "a saved reply on a document update names its decision");
+  assert.ok(!withReply.includes("The Architect is updating the proposal for: Second question?"),
+    "a saved answer does not cover any other open question");
   assert.ok(proposalHtml.includes("First question?") && !proposalHtml.includes("Second question?"),
     "The Design overview renders only the active question");
   assert.equal(proposalHtml.includes('class="proposal-question-row"'), false,
@@ -4628,6 +4660,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
     snapshot: snap,
     decisionKey: undefined,
+    designUpdates: [],
     questionsToAnswer: new Set(["dec-queue", "dec-window"]),
     original: React.createElement("p", null, "Add retry worker"),
     disabled: false,
@@ -6927,6 +6960,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       },
     },
     decisionKey: undefined,
+    designUpdates: [],
     questionsToAnswer: new Set(["decline-price"]),
     original: React.createElement("p", null, "Original request"),
     disabled: false,
@@ -7436,6 +7470,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       agreement: { state: "ready", blockers: [] },
     },
     decisionKey: undefined,
+    designUpdates: [],
     questionsToAnswer: new Set(),
     original: null,
     draft: { choice: "", words: "" },

@@ -5,7 +5,7 @@ import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journe
 import type { Outcome } from "../../transport";
 import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
-import { proposalDecisionStorageKey, readProposalAnswer, saveStoredValue } from "../../workspace-route";
+import { proposalDecisionStorageKey, readProposalAnswer, saveStoredValue, savedUpdateAnswers } from "../../workspace-route";
 
 export interface ReceiptChoice {
   key: string;
@@ -37,10 +37,9 @@ export function savedReceiptChoices(
     const answer = answers.find((item) => item.decision_key === receipt.decisionKey);
     if (answer !== undefined) add(answer.decision_key, answer.answer, answer.seen_revision);
   } else if (update !== undefined) {
-    if (update.input.kind === "answer") {
-      for (const choice of update.input.choices) add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);
+    for (const choice of savedUpdateAnswers(update)) {
+      add(choice.decision_key, choice.answer, choice.seen_revision, update.update_id);
     }
-    if (update.reply !== undefined) add(update.reply.decision_key, update.reply.answer, update.reply.seen_revision, update.update_id);
   }
   const openedRevision = update?.base.from.kind === "revision"
     ? update.base.from.request_revision : update?.reply?.seen_revision ?? snapshot?.request_revision;
