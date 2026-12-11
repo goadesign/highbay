@@ -1209,22 +1209,6 @@ async function runDiagramExportScenario(dt, input, facts) {
 // checkArchitectRecoveryAndDiagramShelf opens the single recovery control and
 // then clicks diagram details with the activity sheet still expanded at 390px.
 async function checkArchitectRecoveryAndDiagramShelf(tab) {
-  await evaluate(tab, `document.getElementById("highbay-needs-you-toggle")?.click(), true`);
-  const recoveryRow = `Array.from(document.querySelectorAll('#highbay-needs-you-tray [data-kind="error"]'))
-    .find((row) => row.querySelector("strong")?.textContent.trim() === "Architect")`;
-  if ((await until(tab, `(${recoveryRow}) !== undefined`)).timed_out) {
-    throw new Error("Needs you did not show the stopped Architect");
-  }
-  const recoveryButtons = `Array.from(document.querySelectorAll("button")).filter((button) =>
-    !button.disabled && button.getClientRects().length > 0 && /^(Start|Restart)( Architect)?$/.test(button.textContent.trim()))`;
-  const buttonCount = await evaluate(tab, `(${recoveryButtons}).length`);
-  if (buttonCount !== 1) throw new Error(`Expected one enabled Architect recovery action, found ${buttonCount}`);
-  await evaluate(tab, `(${recoveryRow}).querySelector("button")?.click(), true`);
-  if ((await until(tab, `(${recoveryButtons}).length === 1 &&
-    document.activeElement === (${recoveryButtons})[0] && document.activeElement.hasAttribute("data-activity-recovery")`)).timed_out) {
-    throw new Error("Open activity did not focus the only Architect recovery action");
-  }
-
   const node = await until(tab, `(() => {
     const item = document.querySelector("figure svg g[data-node], figure svg g.node");
     if (!item) return null;
@@ -1235,6 +1219,32 @@ async function checkArchitectRecoveryAndDiagramShelf(tab) {
   for (const type of ["mousePressed", "mouseReleased"]) {
     await tab.dt.send("Input.dispatchMouseEvent", { ...node.value, type, button: "left", clickCount: 1 }, tab.sessionId);
   }
+  const panelDisclosure = '.workspace-activity-panel button[aria-expanded="false"]';
+  await evaluate(tab, `document.querySelector(${JSON.stringify(panelDisclosure)})?.click(), true`);
+  if ((await until(tab,
+    `document.querySelector(".activity-panel-header strong")?.textContent.trim() === "Skeptic" &&
+     document.querySelector(".workspace-activity-panel")?.dataset.expanded === "true"`)).timed_out) {
+    throw new Error("The activity panel did not keep the working Skeptic above the stopped Architect");
+  }
+  await evaluate(tab, `document.getElementById("highbay-needs-you-toggle")?.click(), true`);
+  const recoveryRow = `Array.from(document.querySelectorAll('#highbay-needs-you-tray [data-kind="error"]'))
+    .find((row) => row.querySelector("strong")?.textContent.trim() === "Architect")`;
+  if ((await until(tab, `(${recoveryRow}) !== undefined`)).timed_out) {
+    throw new Error("Needs you did not show the stopped Architect");
+  }
+  const recoveryButtons = `Array.from(document.querySelectorAll("button")).filter((button) =>
+    !button.disabled && button.getClientRects().length > 0 && /^(Start|Restart)( Architect)?$/.test(button.textContent.trim()))`;
+  const buttonCount = await evaluate(tab, `(${recoveryButtons}).length`);
+  const panelOwnsRecovery = await evaluate(tab, `(${recoveryButtons}).every((button) => button.closest(".workspace-activity-panel"))`);
+  if (buttonCount !== 1 || !panelOwnsRecovery) {
+    throw new Error(`Expected exactly one enabled Architect recovery action in Team activity, found ${buttonCount} action(s), panel-owned=${panelOwnsRecovery}`);
+  }
+  await evaluate(tab, `(${recoveryRow}).querySelector("button")?.click(), true`);
+  if ((await until(tab, `(${recoveryButtons}).length === 1 &&
+    document.activeElement === (${recoveryButtons})[0] && document.activeElement.hasAttribute("data-activity-recovery")`)).timed_out) {
+    throw new Error("Open activity did not focus the only Architect recovery action");
+  }
+
   const shelf = await until(tab, `(() => {
     const panel = document.querySelector(".workspace-activity-panel");
     const shelf = document.querySelector(".diagram-card-shelf");
