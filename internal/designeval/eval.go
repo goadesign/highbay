@@ -709,6 +709,14 @@ func runProgram(
 	// before the program starts keeps the phase above.
 	evaluate := func(cmd *exec.Cmd) error {
 		phase = phaseEvaluateDSL
+		if execution.isGeneration {
+			// Like BuildModule, generation gives Go explicit working paths.
+			// Without HOME, its telemetry reporter cannot detach and write
+			// under the evaluation directory after we remove it.
+			cmd.Env = slices.DeleteFunc(cmd.Env, func(entry string) bool {
+				return strings.HasPrefix(entry, "HOME=")
+			})
+		}
 		return runInGroup(cmd)
 	}
 	spec := candidate.Spec{Args: execution.args(stateDir), StateDir: stateDir, LogFile: logPath}
