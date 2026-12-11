@@ -11,7 +11,7 @@ html, body {
   overflow-x: hidden;
 }
 
-html {
+body {
   /* Keep centered workspace content aligned when the page stops scrolling. */
   scrollbar-gutter: stable;
 }
