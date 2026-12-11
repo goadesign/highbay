@@ -2111,6 +2111,133 @@ async function visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewpor
   ];
 }
 
+// verifyDockTabs checks the same panel and keyboard separator as the reader
+// moves between the channel, an empty or live terminal, and Models.
+async function verifyDockTabs(tab, viewports, theme, liveTerminal, captureDir) {
+  for (const vp of viewports) {
+    await setViewportAndTheme(tab, vp, theme);
+    await openProjectChannel(tab);
+    await until(tab, `document.querySelector("#highbay-agents")?.getAnimations().length === 0`);
+    const results = await evaluate(tab, `(async () => {
+      const dock = document.querySelector("#highbay-agents");
+      const results = [];
+      for (const [id, label] of [["channel", "Project channel"], ["terminals", "Terminals"], ["models", "Models"]]) {
+        const button = Array.from(dock.querySelectorAll("[role='tab']"))
+          .find((entry) => entry.textContent.trim() === label);
+        button.focus();
+        button.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        if (dock.dataset.tab !== id) throw new Error("Could not select " + label);
+        const grip = dock.querySelector("[role='separator']");
+        results.push({
+          label, top: dock.getBoundingClientRect().top, height: dock.offsetHeight,
+          value: Number(grip.getAttribute("aria-valuenow")),
+        });
+      }
+      return results;
+    })()`);
+    const initial = results[0];
+    for (const result of results) {
+      if (result.top !== initial.top || result.height !== initial.height) {
+        throw new Error(`${vp.name}: selecting ${result.label} changed dock height from ${initial.height} to ${result.height}`);
+      }
+      if (result.value !== result.height) {
+        throw new Error(`${vp.name}: ${result.label} reports ${result.value}px for a ${result.height}px dock`);
+      }
+    }
+    if (liveTerminal) {
+      await evaluate(tab, `(() => {
+        const dock = document.querySelector("#highbay-agents");
+        const terminals = Array.from(dock.querySelectorAll("[role='tab']"))
+          .find((entry) => entry.textContent.trim() === "Terminals");
+        terminals.focus();
+        terminals.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      })()`);
+      const roster = await until(tab, `document.querySelector(".terminal-roster button") !== null`);
+      if (roster.timed_out) throw new Error("the replacement Architect terminal was not available");
+      await evaluate(tab, `document.querySelector(".terminal-roster button").click()`);
+      const rows = vp.name === "laptop" ? 18 : 1;
+      const terminal = await until(tab, `document.querySelector(".workspace-terminal .xterm-rows")?.childElementCount >= ${rows}`);
+      if (terminal.timed_out) throw new Error(`${vp.name}: the terminal has fewer than ${rows} visible rows`);
+      const height = await evaluate(tab, `document.querySelector("#highbay-agents").offsetHeight`);
+      if (height !== initial.height) throw new Error("opening the Architect terminal resized the dock");
+      if (captureDir) {
+        const settled = await until(tab, `Array.from(document.querySelectorAll(".ui-dock-content"))
+          .every((panel) => panel.getAnimations().length === 0)`);
+        if (settled.timed_out) throw new Error("the dock tab transition did not finish");
+        await capturePNG(tab, path.join(captureDir, "reopen-architect-delivery", `dock-terminal-${vp.name}-${theme}.png`));
+        if (vp.name === "phone" || vp.name === "laptop") {
+          await setViewportAndTheme(tab, vp, "dark");
+          await capturePNG(tab, path.join(captureDir, "reopen-architect-delivery", `dock-terminal-${vp.name}-dark.png`));
+          await setViewportAndTheme(tab, vp, theme);
+        }
+      }
+    }
+    await closeAgentsDock(tab);
+  }
+  await setViewportAndTheme(tab, viewports[0], theme);
+}
+
+// verifyDockPreference adjusts the separator with the keyboard, then uses the
+// normal close, reload and reset actions while checking the rendered height.
+async function verifyDockPreference(tab, viewports, theme) {
+  const laptop = viewports.find((vp) => vp.name === "laptop");
+  const phone = viewports.find((vp) => vp.name === "phone-se");
+  const selector = '#highbay-agents [role="separator"]';
+  const grip = JSON.stringify(selector);
+  const pixels = `document.querySelector("#highbay-agents")?.offsetHeight`;
+  await setViewportAndTheme(tab, laptop, theme);
+  await openProjectChannel(tab);
+  const initial = await evaluate(tab, pixels);
+  for (let step = 1; step <= 3; step++) {
+    await evaluate(tab, `(() => {
+      const grip = document.querySelector(${grip});
+      grip.focus();
+      grip.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true, cancelable: true }));
+    })()`);
+    const expected = initial + step * 24;
+    const sized = await until(tab, `${pixels} === ${expected} &&
+      Number(document.querySelector(${grip}).getAttribute("aria-valuenow")) === ${expected}`);
+    if (sized.timed_out) throw new Error("the keyboard resize or separator value did not match the dock");
+  }
+  const preferred = await evaluate(tab, pixels);
+  await evaluate(tab, `document.querySelector('button[aria-label="Maximize Agents"]').click()`);
+  const maximum = await until(tab, `${pixels} > ${preferred}`);
+  if (maximum.timed_out) throw new Error("the dock did not maximize");
+  await evaluate(tab, `document.querySelector('button[aria-label="Restore Agents"]').click()`);
+  const restored = await until(tab, `${pixels} === ${preferred}`);
+  if (restored.timed_out) throw new Error("maximizing the dock lost the chosen height");
+  await closeAgentsDock(tab);
+  await openProjectChannel(tab);
+  if ((await evaluate(tab, pixels)) !== preferred) throw new Error("closing the dock lost the chosen height");
+  const loaded = tab.dt.waitForEvent(
+    (message) => message.sessionId === tab.sessionId && message.method === "Page.loadEventFired",
+    "reloading the workspace",
+  );
+  await tab.dt.send("Page.reload", {}, tab.sessionId);
+  await loaded;
+  const ready = await until(tab, `document.querySelector("#highbay-agents-toggle") !== null`);
+  if (ready.timed_out) throw new Error("the workspace did not reopen after reloading");
+  await openProjectChannel(tab);
+  if ((await evaluate(tab, pixels)) !== preferred) throw new Error("reloading lost the chosen dock height");
+  await setViewportAndTheme(tab, phone, theme);
+  const clamped = await evaluate(tab, `(() => {
+    const size = document.querySelector(${grip});
+    return { actual: ${pixels}, maximum: Number(size.getAttribute("aria-valuemax")) };
+  })()`);
+  if (clamped.actual !== clamped.maximum || clamped.actual >= preferred) {
+    throw new Error("the small viewport did not clamp the displayed dock");
+  }
+  await setViewportAndTheme(tab, laptop, theme);
+  if ((await evaluate(tab, pixels)) !== preferred) throw new Error("a small viewport overwrote the chosen dock height");
+  await evaluate(tab, `document.querySelector(${grip}).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
+  const reset = await until(tab, `${pixels} === ${initial}`);
+  if (reset.timed_out) throw new Error("double-click did not reset the dock to its default");
+  await closeAgentsDock(tab);
+  await setViewportAndTheme(tab, viewports[0], theme);
+}
+
 // verifyAgentsDockMotion exercises the same close, reopen, and resize controls
 // people use, including the short phone layout and an active exit transition.
 async function verifyAgentsDockMotion(tab, viewports, theme) {
@@ -2165,6 +2292,12 @@ async function verifyAgentsDockMotion(tab, viewports, theme) {
         trigger.getAttribute("aria-expanded") === "true";
     })()`);
     if (!exit) throw new Error(`${vp.name}: dock exit, focus return, or rapid reopen lost its state`);
+    await closeAgentsDock(tab);
+    await openProjectChannel(tab);
+    const persistedHeight = await evaluate(tab, `document.querySelector("${dock}").offsetHeight`);
+    if (persistedHeight !== resized.height) throw new Error(`${vp.name}: reopening lost the pointer resize`);
+    await evaluate(tab, `document.querySelector("${dock} [role='separator']")
+      .dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))`);
     await closeAgentsDock(tab);
   }
 
@@ -2806,6 +2939,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (savedBrief.timed_out) {
       throw new Error("The reopened project lost the saved brief");
     }
+    await verifyDockTabs(tab, viewports, primaryTheme, false, captureDir);
   }
 
   // Step 0 (initial rendered state).
@@ -2985,6 +3119,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       extraViews.push(...explored.tabs);
       failedDesignChecks = explored.checks;
     }
+  } else if (scenarioName === "reopen-architect-delivery") {
+    await closeAgentsDock(tab);
+    await verifyDockTabs(tab, viewports, primaryTheme, true, captureDir);
+    await verifyDockPreference(tab, viewports, primaryTheme);
   } else if (scenarioName === "verify-repair-recovery") {
     await requireArchitectModelStatus(tab, "Stopped with error");
     const actionable = await until(tab, `(() => {

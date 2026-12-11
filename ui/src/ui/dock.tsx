@@ -1,34 +1,44 @@
 // The dock keeps a companion view below the workspace bar, with accessible
 // tabs, keyboard resizing, and an expanded view.
-import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Tabs } from "radix-ui";
 import { Icon } from "./icon";
 import { usePresence } from "./motion";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+const dockHeightKey = "highbay.agents.dock-height";
 
-// syncWorkspaceDockMetrics publishes the open dock's rendered height onto the
-// workspace host so CSS derives --stage-avail-h from one measured owner across
-// initial paint, drag-resizes, tab switches, and viewport changes.
-export function syncWorkspaceDockMetrics(dock: HTMLElement | null): () => void {
+interface DockSize {
+  height: number;
+  minimum: number;
+  maximum: number;
+}
+
+// syncWorkspaceDockMetrics measures the panel once for both the stage's
+// reserved space and the keyboard separator's current value.
+function syncWorkspaceDockMetrics(dock: HTMLElement | null, reportSize: (size: DockSize) => void): () => void {
   const host = dock?.parentElement;
   if (dock === null || host === null || host === undefined) return () => {};
   const update = () => {
     const dockHeight = Math.ceil(dock.getBoundingClientRect().height);
-    if (dockHeight > 0) {
-      host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
+    if (dockHeight === 0) return;
+    host.style.setProperty("--workspace-dock-h", `${dockHeight}px`);
+    if (dock.dataset.state !== "open" || dock.dataset.expanded === "true") return;
+    const style = window.getComputedStyle(dock);
+    const minimum = Number.parseFloat(style.minBlockSize);
+    const maximum = Number.parseFloat(style.maxBlockSize);
+    if (Number.isFinite(minimum) && Number.isFinite(maximum)) {
+      reportSize({ height: dock.offsetHeight, minimum: Math.round(minimum), maximum: Math.round(Math.max(minimum, maximum)) });
     }
   };
   update();
-  if (typeof ResizeObserver === "undefined") {
-    return () => {
-      host.style.removeProperty("--workspace-dock-h");
-    };
-  }
-  const observer = new ResizeObserver(update);
-  observer.observe(dock);
+  const observer = typeof ResizeObserver === "undefined" ? undefined : new ResizeObserver(update);
+  observer?.observe(dock);
+  // The bounds can change when the capped default renders at the same height.
+  window.addEventListener("resize", update);
   return () => {
-    observer.disconnect();
+    observer?.disconnect();
+    window.removeEventListener("resize", update);
     host.style.removeProperty("--workspace-dock-h");
   };
 }
@@ -52,65 +62,99 @@ interface DockProps<T extends string> {
   onClose: () => void;
 }
 
-// maximumDockHeight keeps enough of the workspace visible while resizing.
-function maximumDockHeight(): number {
-  return Math.max(180, Math.floor(window.innerHeight * 0.78));
+// storedDockHeight restores the user's preferred height before CSS applies
+// the current viewport's limits.
+function storedDockHeight(): number | undefined {
+  try {
+    const height = Number(window.localStorage.getItem(dockHeightKey));
+    return Number.isSafeInteger(height) && height > 0 ? height : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
-// boundedDockHeight applies the same limits to pointer and keyboard resizing.
-function boundedDockHeight(pixels: number): number {
-  return Math.min(maximumDockHeight(), Math.max(180, pixels));
+// saveDockHeight saves a completed resize, or removes the preference on reset.
+function saveDockHeight(height: number | undefined) {
+  try {
+    if (height === undefined) window.localStorage.removeItem(dockHeightKey);
+    else window.localStorage.setItem(dockHeightKey, String(height));
+  } catch {
+    // Resizing still works until reload when browser storage is unavailable.
+  }
+}
+
+function boundedDockHeight(pixels: number, size: DockSize): number {
+  return Math.min(size.maximum, Math.max(size.minimum, Math.round(pixels)));
 }
 
 // Dock keeps the closed panel visible only while its exit motion runs.
 export function Dock<T extends string>(props: DockProps<T>) {
   const pane = useRef<HTMLElement>(null);
+  const [preferredHeight, setPreferredHeight] = useState(storedDockHeight);
   const { mounted, state } = usePresence(props.open, pane);
-  return mounted ? <DockPanel {...props} pane={pane} state={state} /> : null;
+  const setHeight = useCallback((height: number | undefined) => {
+    setPreferredHeight(height);
+    saveDockHeight(height);
+  }, []);
+  return mounted ? (
+    <DockPanel {...props} pane={pane} state={state} preferredHeight={preferredHeight} onHeightChange={setHeight} />
+  ) : null;
 }
 
 // DockPanel owns the current panel's dimensions and tab interactions.
 function DockPanel<T extends string>({
-  open, label, value, tabs, headerExtra, onChange, onClose, pane, state,
-}: DockProps<T> & { pane: React.RefObject<HTMLElement | null>; state: "open" | "closing" }) {
-  const [drag, setDrag] = useState<{ pointerID: number; y: number; height: number }>();
+  open, label, value, tabs, headerExtra, onChange, onClose, pane, state, preferredHeight, onHeightChange,
+}: DockProps<T> & {
+  pane: React.RefObject<HTMLElement | null>;
+  state: "open" | "closing";
+  preferredHeight: number | undefined;
+  onHeightChange: (height: number | undefined) => void;
+}) {
+  const [drag, setDrag] = useState<{ pointerID: number; y: number; start: DockSize }>();
+  const [dragHeight, setDragHeight] = useState<number>();
   const [expanded, setExpanded] = useState(false);
-  const [height, setHeight] = useState<number>();
-  const defaultHeight = value === "models"
-    ? Math.min(maximumDockHeight(), 520)
-    : value === "channel"
-      ? Math.min(maximumDockHeight(), 504)
-      : Math.min(maximumDockHeight(), 348);
-  useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current), []);
+  const [size, setSize] = useState<DockSize>();
+  useIsomorphicLayoutEffect(() => syncWorkspaceDockMetrics(pane.current, setSize), [pane]);
 
-  if (!open && drag !== undefined) setDrag(undefined);
+  if (!open && drag !== undefined) {
+    setDrag(undefined);
+    setDragHeight(undefined);
+  }
 
   useIsomorphicLayoutEffect(() => {
     if (drag === undefined) return;
     const gesture = new AbortController();
+    let height = drag.start.height;
+    const finish = () => {
+      if (height !== drag.start.height) onHeightChange(height);
+      setDrag(undefined);
+      setDragHeight(undefined);
+    };
     const resize = (event: PointerEvent) => {
       if (event.pointerId !== drag.pointerID) return;
       if ((event.buttons & 1) === 0) {
-        setDrag(undefined);
+        finish();
         return;
       }
-      setHeight(boundedDockHeight(drag.height + drag.y - event.clientY));
+      height = boundedDockHeight(drag.start.height + drag.y - event.clientY, drag.start);
+      setDragHeight(height);
     };
-    const finish = (event: PointerEvent) => {
-      if (event.pointerId === drag.pointerID) setDrag(undefined);
+    const end = (event: PointerEvent) => {
+      if (event.pointerId === drag.pointerID) finish();
     };
     // The pointer's path can leave the dock as its edge moves, even if capture is lost.
     window.addEventListener("pointermove", resize, { signal: gesture.signal });
-    window.addEventListener("pointerup", finish, { signal: gesture.signal });
-    window.addEventListener("pointercancel", finish, { signal: gesture.signal });
-    window.addEventListener("blur", () => setDrag(undefined), { signal: gesture.signal });
+    window.addEventListener("pointerup", end, { signal: gesture.signal });
+    window.addEventListener("pointercancel", end, { signal: gesture.signal });
+    window.addEventListener("blur", finish, { signal: gesture.signal });
     return () => gesture.abort();
-  }, [drag]);
+  }, [drag, onHeightChange]);
 
   return (
     <aside ref={pane} id="highbay-agents" className="ui-dock" aria-label={label}
       data-state={state} inert={!open} data-tab={value} data-expanded={expanded}
-      data-dragging={drag !== undefined || undefined} style={expanded ? undefined : { height }}
+      data-dragging={drag !== undefined || undefined}
+      style={expanded || !open ? undefined : { height: dragHeight ?? preferredHeight }}
       onKeyDown={(event) => {
         if (event.key !== "Escape" || event.defaultPrevented) return;
         // Menus rendered outside the dock handle their own Escape.
@@ -120,20 +164,23 @@ function DockPanel<T extends string>({
       }}>
       {!expanded ? (
         <div className="ui-dock-grip" tabIndex={0} role="separator" aria-label={`Resize ${label}`}
-          aria-orientation="horizontal" aria-valuemin={180} aria-valuemax={maximumDockHeight()}
-          aria-valuenow={height ?? defaultHeight}
+          aria-orientation="horizontal" aria-valuemin={size?.minimum} aria-valuemax={size?.maximum}
+          aria-valuenow={size?.height}
+          title="Drag to resize. Double-click to reset."
+          onDoubleClick={() => onHeightChange(undefined)}
           onPointerDown={(event) => {
-            if (event.button !== 0 || drag !== undefined || pane.current === null) return;
+            if (event.button !== 0 || drag !== undefined || size === undefined) return;
             event.preventDefault();
             event.currentTarget.focus({ preventScroll: true });
-            setDrag({ pointerID: event.pointerId, y: event.clientY, height: pane.current.offsetHeight });
+            setDrag({ pointerID: event.pointerId, y: event.clientY, start: size });
             event.currentTarget.setPointerCapture(event.pointerId);
           }}
           onKeyDown={(event) => {
             if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+            if (size === undefined) return;
             event.preventDefault();
-            const pixels = (pane.current?.offsetHeight ?? defaultHeight) + (event.key === "ArrowUp" ? 24 : -24);
-            setHeight(boundedDockHeight(pixels));
+            const pixels = size.height + (event.key === "ArrowUp" ? 24 : -24);
+            onHeightChange(boundedDockHeight(pixels, size));
           }} />
       ) : null}
       <Tabs.Root value={value} className="ui-dock-tabs" onValueChange={(next) => {
