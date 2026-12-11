@@ -47,6 +47,10 @@ func TestOldestUnopenedBrief(t *testing.T) {
 	t.Parallel()
 	cp := newControlPlane(t, Options{})
 	now := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	queued := &briefDelivery{
+		briefRepositoryScope: briefRepositoryScope{Commit: genhighbay.RepositoryCommit(strings.Repeat("a", 40))},
+		State:                "queued",
+	}
 	for _, row := range []struct {
 		id       string
 		owner    string
@@ -54,14 +58,14 @@ func TestOldestUnopenedBrief(t *testing.T) {
 		delivery *briefDelivery
 	}{
 		{id: "foreign", owner: "other"},
-		{id: "queued", owner: cp.team.Owner, delivery: &briefDelivery{State: "queued"}},
+		{id: "queued", owner: cp.team.Owner, delivery: queued},
 		{id: "second", owner: cp.team.Owner, offset: 3 * time.Second},
 		{id: "first", owner: cp.team.Owner, offset: time.Second},
 	} {
 		require.NoError(t, cp.cards.saveBrief(briefRecord{
 			ChangeID: row.id, Owner: row.owner, SubmissionKey: row.id,
 			Brief: "Describe the requested result", SubmittedAt: now.Add(row.offset),
-			Delivery: row.delivery,
+			Delivery: row.delivery, Attachments: []briefAttachment{},
 		}, nil))
 	}
 	guide := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide", Kind: CallerGuide})
