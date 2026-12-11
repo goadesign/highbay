@@ -419,6 +419,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 		"reopen-architect-delivery",
 		"design-scale-reading",
 		"design-failed-eval",
+		"answer-receipt",
 	}
 	if only := strings.TrimSpace(os.Getenv("HIGHBAY_UX_SCENARIOS")); only != "" {
 		scenarios = strings.Split(only, ",")

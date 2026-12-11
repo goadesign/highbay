@@ -95,12 +95,11 @@ const (
 	decisionStatusSuperseded = "superseded"
 )
 
-// AnswerDecisions saves a batch of choices made on the current revision
-// atomically: every submission is validated before any answer is recorded or
-// queued, and the Change Card is written and the Architect woken once.
+// AnswerDecisions saves every valid choice in one write and returns the
+// recorded answer or the exact update that owns its remaining work.
 func (c *ControlPlane) AnswerDecisions(
 	ctx context.Context, p *genhighbay.AnswerDecisionsPayload,
-) (*genhighbay.StudioSnapshot, error) {
+) (*genhighbay.AnswerDecisionsResult, error) {
 	if _, err := c.ownedTeam(ctx); err != nil {
 		return nil, err
 	}
@@ -111,21 +110,18 @@ func (c *ControlPlane) AnswerDecisions(
 		attribute.String("highbay.change_id", p.ChangeID),
 		attribute.Int("highbay.decision_count", len(p.Answers)),
 	)
-	if err := c.saveDecisionChoices(ctx, principal, p.ChangeID, p.RequestRevision, p.Answers); err != nil {
+	receipts, err := c.saveDecisionChoices(ctx, principal, p.ChangeID, p.RequestRevision, p.Answers)
+	if err != nil {
 		return nil, err
 	}
-	return c.GetStudioSnapshot(ctx, &genhighbay.GetStudioSnapshotPayload{
-		ChangeID: &p.ChangeID, RequestRevision: &p.RequestRevision,
-	})
+	return &genhighbay.AnswerDecisionsResult{Receipts: receipts}, nil
 }
 
+// preparedDecisionSubmission binds validated words to the proposal they answer.
 type preparedDecisionSubmission struct {
-	key          string
-	choice       *genhighbay.DesignUpdateEditBranchAnswer
+	choice       *genhighbay.DesignAnswer
 	item         *genhighbay.DecisionAnswerState
 	pendingCheck *pendingDecisionOptionCheck
-	unchanged    bool
-	needsUpdate  bool
 }
 
 // saveDecisionChoices validates every submission against the saved revision
@@ -134,92 +130,107 @@ type preparedDecisionSubmission struct {
 func (c *ControlPlane) saveDecisionChoices(
 	ctx context.Context, principal Principal, changeID, requestRevision string,
 	submissions []*genhighbay.DecisionSubmission,
-) error {
+) ([]*genhighbay.DecisionAnswerReceipt, error) {
 	if len(submissions) == 0 {
-		return genhighbay.MakeUnprocessable(errors.New("at least one decision answer is required"))
+		return nil, genhighbay.MakeUnprocessable(errors.New("at least one decision answer is required"))
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	record, err := c.ownedCard(principal, changeID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := checkLatestRevision(record, requestRevision); err != nil {
-		return err
+		return nil, err
 	}
 	latest := record.latest()
-	if latest.systemEval == nil {
-		return genhighbay.MakeNotFound(fmt.Errorf("change_id %q has no evaluated System Studio decisions", changeID))
-	}
-	applyingKeys := make(map[string]bool)
-	if first := record.firstUnfinishedDesignUpdate(); first != nil && first.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
-		for _, accepted := range answersForUpdate(*first) {
-			applyingKeys[accepted.Choice.DecisionKey] = true
-		}
-	}
 	seen := make(map[string]bool, len(submissions))
 	prepared := make([]preparedDecisionSubmission, 0, len(submissions))
 	for _, sub := range submissions {
-		if sub == nil {
-			return genhighbay.MakeUnprocessable(errors.New("decision answer entry is required"))
+		entry, err := prepareDecisionSubmission(latest, sub)
+		if err != nil {
+			return nil, err
 		}
 		if seen[sub.DecisionKey] {
-			return genhighbay.MakeUnprocessable(fmt.Errorf("duplicate decision_key %q in answers batch", sub.DecisionKey))
+			return nil, genhighbay.MakeUnprocessable(fmt.Errorf("duplicate decision_key %q in answers batch", sub.DecisionKey))
 		}
 		seen[sub.DecisionKey] = true
-		decision := findDecision(latest.systemEval.Decisions, sub.DecisionKey)
-		if decision == nil {
-			return genhighbay.MakeNotFound(fmt.Errorf("unknown decision_key %q on change_id %q", sub.DecisionKey, changeID))
-		}
-		item, pendingCheck, err := prepareDecisionAnswer(latest, decision, sub.Answer)
-		if err != nil {
-			return err
-		}
-		unchanged := sameDecisionChoice(findRecordedDecisionAnswer(latest.decisionAnswers, sub.DecisionKey), item)
-		needsUpdate := !unchanged && (latest.card.Status == StatusConfirmed || item.Status != decisionStatusConfirmed)
-		if applyingKeys[sub.DecisionKey] {
-			needsUpdate = true
-		}
-		prepared = append(prepared, preparedDecisionSubmission{
-			key: sub.DecisionKey,
-			choice: &genhighbay.DesignUpdateEditBranchAnswer{
-				DecisionKey: sub.DecisionKey, Answer: item.Answer, Selection: string(sub.Answer.Kind()),
-			},
-			item:         item,
-			pendingCheck: pendingCheck,
-			unchanged:    unchanged,
-			needsUpdate:  needsUpdate,
-		})
+		prepared = append(prepared, entry)
 	}
+	receipts := make([]*genhighbay.DecisionAnswerReceipt, 0, len(prepared))
 	anyQueued := false
 	anyImmediate := false
 	for _, entry := range prepared {
-		queued, err := c.acceptDecisionUpdate(ctx, &record, entry.choice, entry.needsUpdate)
+		key := entry.choice.DecisionKey
+		recorded := findRecordedDecisionAnswer(latest.decisionAnswers, key)
+		unchanged := sameDecisionChoice(recorded, entry.item)
+		needsUpdate := !unchanged && (latest.card.Status == StatusConfirmed || entry.item.Status != decisionStatusConfirmed)
+		updateID, changed, err := c.acceptDecisionUpdate(ctx, &record, entry.choice, needsUpdate)
 		if err != nil {
-			return err
+			return nil, err
 		}
-		if queued {
-			anyQueued = true
-		}
-		immediate := !entry.needsUpdate && !entry.unchanged && latest.card.Status != StatusConfirmed
-		if immediate {
+		receipt := &genhighbay.DecisionAnswerReceipt{DecisionKey: key}
+		switch {
+		case updateID != "":
+			receipt.Destination = genhighbay.NewDecisionAnswerDestinationQueued(
+				&genhighbay.DecisionAnswerDestinationBranchQueued{UpdateID: updateID},
+			)
+			anyQueued = anyQueued || changed
+		case unchanged:
+			receipt.Destination = genhighbay.NewDecisionAnswerDestinationRecorded(recorded)
+		default:
 			record.setProposalDecision(entry.item, entry.pendingCheck)
+			receipt.Destination = genhighbay.NewDecisionAnswerDestinationRecorded(entry.item)
 			anyImmediate = true
 		}
+		receipts = append(receipts, receipt)
 	}
 	if !anyQueued && !anyImmediate {
-		return nil
+		return receipts, nil
 	}
 	if err := c.cards.save(record); err != nil {
 		span := trace.SpanFromContext(ctx)
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "save decision answers")
-		return err
+		return nil, err
 	}
 	if anyQueued {
 		c.signalDesignUpdate()
 	}
-	return nil
+	return receipts, nil
+}
+
+// prepareDecisionSubmission resolves the submitted label or words against
+// the evaluated decisions on the exact revision.
+func prepareDecisionSubmission(
+	revision storedRevision, submission *genhighbay.DecisionSubmission,
+) (preparedDecisionSubmission, error) {
+	if submission == nil {
+		return preparedDecisionSubmission{}, genhighbay.MakeUnprocessable(errors.New("decision answer entry is required"))
+	}
+	if revision.systemEval == nil {
+		return preparedDecisionSubmission{}, genhighbay.MakeNotFound(errors.New("the change has no evaluated decisions"))
+	}
+	decision := findDecision(revision.systemEval.Decisions, submission.DecisionKey)
+	if decision == nil {
+		return preparedDecisionSubmission{}, genhighbay.MakeNotFound(fmt.Errorf(
+			"unknown decision_key %q on change_id %q", submission.DecisionKey, revision.card.ChangeID,
+		))
+	}
+	item, pendingCheck, err := prepareDecisionAnswer(revision, decision, submission.Answer)
+	if err != nil {
+		return preparedDecisionSubmission{}, err
+	}
+	return preparedDecisionSubmission{
+		choice: &genhighbay.DesignAnswer{
+			DecisionKey:  submission.DecisionKey,
+			Answer:       item.Answer,
+			Selection:    string(submission.Answer.Kind()),
+			SeenRevision: revision.card.RequestRevision,
+		},
+		item:         item,
+		pendingCheck: pendingCheck,
+	}, nil
 }
 
 // sameDecisionChoice identifies a replay of a choice already on the revision.

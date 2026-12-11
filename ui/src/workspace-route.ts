@@ -94,7 +94,9 @@ export function followProposal(
   const next = { revision: revision.request_revision };
   const base = { kind: "change" as const, id: address.id };
   if (current?.decision !== undefined && !snapshot.decisions.some((item) => item.key === current.decision) &&
-    !revision.ambiguities?.some((item) => item.id === current.decision)) return { ...base, proposal: next };
+    !revision.ambiguities?.some((item) => item.id === current.decision)) {
+    return { ...base, proposal: { ...next, receipt: current.receipt } };
+  }
   if (current?.walk?.kind === "flow") {
     const walk = current.walk;
     const flow = snapshot.flows.find((item) => item.key === walk.flowKey);

@@ -3411,7 +3411,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.equal(baseSwitcherRule[1].includes("--term-dim"), false, "dark terminal-only color must not apply unconditionally to light empty state");
   assert.ok(teamCss.includes(".highbay-terminal-pane-label .terminal-switcher .ui-button"), "dark switcher override must be scoped to .highbay-terminal-pane-label");
 
-  // 3. ProposalView renders clickable Answer buttons (not static Badges) in Design questions and auto-advances to the next unanswered question.
+  // 3. ProposalView renders the active question and moves to the next unanswered question after its answer.
   assert.equal(nextUnansweredDecisionKey([{ key: "q1" }, { key: "q2" }], "q1"), "q2", "answering q1 advances to q2");
   assert.equal(nextUnansweredDecisionKey([{ key: "q1" }, { key: "q2" }], "q2"), "q1", "answering q2 out of order wraps to q1");
   assert.equal(nextUnansweredDecisionKey([{ key: "q2" }], "q2"), undefined, "answering the last remaining question returns to overview");
@@ -3469,7 +3469,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     designAddress: addr,
     onNavigate: () => {},
     onDecision: () => {},
-    onAnswerBatch: () => {},
+    onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
     onDraftNote: () => {},
@@ -3479,50 +3479,52 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, proposalBaseProps));
   assert.ok(proposalHtml.includes('class="design-studio-head"'), "ProposalView renders unified DesignStudioHeader");
   assert.ok(proposalHtml.includes('class="decision-stepper"'), "ProposalView embeds inline DecisionStepper when questions are open");
-  assert.ok(proposalHtml.includes("First question?") && proposalHtml.includes("Second question?"),
-    "DecisionStepper renders clickable step pills for all open questions");
+  assert.ok(proposalHtml.includes("First question?") && !proposalHtml.includes("Second question?"),
+    "The Design overview renders only the active question");
   assert.equal(proposalHtml.includes('class="proposal-question-row"'), false,
     "retired flat proposal-question-row table must not render");
   assert.equal(proposalHtml.includes('class="ui-badge">Answer<'), false,
     "Answer control must not be a static unclickable Badge");
 
-  // 3b. A single answer reaches the batch callback with its next question.
+  // 3b. A choice sends the active question and identifies the next unanswered one.
   const recordedAnswers = [];
   capturedQuestionCards.length = 0;
   const q1Html = renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q1",
-    onAnswerBatch: (...args) => recordedAnswers.push(args),
+    onAnswer: (...args) => recordedAnswers.push(args),
   }));
   assert.ok(q1Html.includes("First question?"), "question screen renders active decision prompt");
   assert.equal(capturedQuestionCards.length, 1, "expected one QuestionCard mounted for q1");
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "Yes" });
-  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[0])), [
-    { kind: "flow", submissions: [{ decision_key: "q1", answer: { type: "selected_option", value: "Yes" } }] }, "q2",
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[0].slice(1))), [
+    { type: "selected_option", value: "Yes" }, "q2",
   ]);
+  assert.equal(recordedAnswers[0][0].key, "q1");
 
   capturedQuestionCards.length = 0;
   renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q2",
     questionsToAnswer: new Set(["q1", "q2"]),
-    onAnswerBatch: (...args) => recordedAnswers.push(args),
+    onAnswer: (...args) => recordedAnswers.push(args),
   }));
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "No" });
-  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[1])), [
-    { kind: "flow", submissions: [{ decision_key: "q2", answer: { type: "selected_option", value: "No" } }] }, "q1",
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[1].slice(1))), [
+    { type: "selected_option", value: "No" }, "q1",
   ]);
+  assert.equal(recordedAnswers[1][0].key, "q2");
 
   capturedQuestionCards.length = 0;
   renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q2",
     questionsToAnswer: new Set(["q2"]),
-    onAnswerBatch: (...args) => recordedAnswers.push(args),
+    onAnswer: (...args) => recordedAnswers.push(args),
   }));
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "No" });
-  assert.equal(recordedAnswers[2][0].submissions[0].decision_key, "q2");
-  assert.equal(recordedAnswers[2][1], undefined);
+  assert.equal(recordedAnswers[2][0].key, "q2");
+  assert.equal(recordedAnswers[2][2], undefined);
 
   capturedQuestionCards.length = 0;
   renderToStaticMarkup(React.createElement(ProposalView, {
@@ -3533,10 +3535,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     },
     decisionKey: "amb-1",
     questionsToAnswer: new Set(["q1", "amb-1"]),
-    onAnswerBatch: (...args) => recordedAnswers.push(args),
+    onAnswer: (...args) => recordedAnswers.push(args),
   }));
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "US" });
-  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[3])), [{ kind: "ambiguity", answers: { "amb-1": "US" } }, "q1"]);
+  assert.equal(recordedAnswers[3][0].key, "amb-1");
+  assert.equal(recordedAnswers[3][0].fromFlow, false);
+  assert.equal(recordedAnswers[3][1].value, "US");
+  assert.equal(recordedAnswers[3][2], "q1");
 
   // 3c. WorkspaceStageBody routes afterAnswer to the next unanswered decision when present, and back to overview when undefined.
   const noop = () => {};
@@ -3664,8 +3669,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   });
   const firstChoice = { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } };
   const secondChoice = { decision_key: "q2", answer: { type: "selected_option", value: "No" } };
-  stageEl.props.onAnswerBatch({ kind: "flow", submissions: [firstChoice] }, "q2");
-  stageEl.props.onAnswerBatch({ kind: "flow", submissions: [secondChoice] });
+  stageEl.props.onAnswer({ key: "q1", fromFlow: true }, firstChoice.answer, "q2");
+  stageEl.props.onAnswer({ key: "q2", fromFlow: true }, secondChoice.answer);
   assert.equal(proposalUpdates[0].op, "answer_decisions");
   assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[0].body)), {
     change_id: "chg-1", request_revision: "rev-1", answers: [firstChoice],
@@ -4524,79 +4529,23 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal(headerFirstProposal.includes("Before and after"), false,
     "first proposal with comparedWith=none omits Before and after tab");
 
-  // 4. DecisionStepper restores staged localStorage choices across multiple questions and renders batch commit + impact card.
-  store.set(
-    routeMod.proposalDecisionStorageKey("chg-1", "rev-1", "dec-queue"),
-    JSON.stringify({ choice: "option:Async retry worker", words: "" }),
-  );
-  store.set(
-    routeMod.proposalDecisionStorageKey("chg-1", "rev-1", "dec-window"),
-    JSON.stringify({ choice: "option:24 hours", words: "" }),
-  );
+  // The question offers one action per choice, an independent preview, and Send for custom words.
   const items = snap.decisions.map((item) => ({
     key: item.key, text: item.prompt, fromFlow: true, decision: item,
   }));
   const stepperHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
-    changeID: "chg-1",
-    revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
     snapshot: snap,
     questions: items,
-    unanswered: items,
-    focusedKey: undefined,
     activeKey: "dec-queue",
-    draft: { choice: "", words: "" },
+    draft: { choice: "custom", words: "Route tasks to their owner." },
     disabled: false,
-    previewOpen: false,
-    onSelectKey: () => {},
-    onDraftForKey: () => {},
-    onSingleAnswer: () => {},
-    onBatchAnswer: () => {},
-    onTogglePreview: () => {},
-    previewTriggerRef: { current: null },
+    onPreview: () => {},
+    onDraft: () => {},
+    onAnswer: () => {},
   }));
-  assert.ok(stepperHtml.includes("<strong>2 of 2</strong> selected") && !stepperHtml.includes("</strong> answered"),
-    "DecisionStepper restores unsent answers from storage and labels picks as selected");
-  assert.ok(stepperHtml.includes(">Question 1<") && stepperHtml.includes(">Question 2<") && !stepperHtml.includes("Question 1 of 2"),
-    "DecisionStepper renders one compact Question N pill bar without duplicating the h2 prompt or QuestionCard counter");
-  assert.ok(stepperHtml.includes("Send 2 answers"),
-    "DecisionStepper switches primary button to atomic batch commit when all questions are staged");
-  assert.ok(stepperHtml.includes("What this choice changes") && stepperHtml.includes("Preview on architecture"),
-    "DecisionStepper surfaces live architecture impact summary and preview toggle for options with deltas");
-
-  // 4a. Mixed legacy snapshot (1 flow decision + 1 ambiguity) never claims a combined "Send 2 answers" batch CTA.
-  store.set(
-    routeMod.proposalDecisionStorageKey("chg-1", "rev-1", "amb-1"),
-    JSON.stringify({ choice: "option:Notify ops", words: "" }),
-  );
-  const mixedItems = [
-    items[0],
-    {
-      key: "amb-1",
-      text: "Who gets notified on failure?",
-      fromFlow: false,
-      ambiguity: { id: "amb-1", question: "Who gets notified on failure?", options: ["Notify ops", "Log only"] },
-    },
-  ];
-  const mixedStepperHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
-    changeID: "chg-1",
-    revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [mixedItems[1].ambiguity] },
-    snapshot: snap,
-    questions: mixedItems,
-    unanswered: mixedItems,
-    focusedKey: undefined,
-    activeKey: "dec-queue",
-    draft: { choice: "", words: "" },
-    disabled: false,
-    previewOpen: false,
-    onSelectKey: () => {},
-    onDraftForKey: () => {},
-    onSingleAnswer: () => {},
-    onBatchAnswer: () => {},
-    onTogglePreview: () => {},
-    previewTriggerRef: { current: null },
-  }));
-  assert.ok(!mixedStepperHtml.includes("Send 2 answers") && mixedStepperHtml.includes(">Answer<"),
-    "DecisionStepper never lumps flow decisions and legacy ambiguities into one misleading batch CTA");
+  assert.ok(stepperHtml.includes('class="ui-question-pick"') && !stepperHtml.includes('role="radio"'));
+  assert.ok(stepperHtml.includes("See what changes") && stepperHtml.includes("Route tasks to their owner."));
+  assert.ok(!stepperHtml.includes("Send answers") && stepperHtml.includes(">Send<"));
 
   // 4b. On narrow viewports (<=900px), DecisionImpactRail renders the active preview in a native top-layer sheet.
   narrowViewport = true;
@@ -4642,7 +4591,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
     onNavigate: () => {},
     onDecision: () => {},
-    onAnswerBatch: () => {},
+    onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
     onDraftNote: () => {},
@@ -6949,7 +6898,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     designAddress: (design) => ({ kind: "project-design", design }),
     onNavigate: () => {},
     onDecision: () => {},
-    onAnswerBatch: () => {},
+    onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
     onDraftNote: () => {},
@@ -6963,8 +6912,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.equal(proposalHtml.includes("The Architect needs to add a question for:"), false);
 
   // DecisionStepper (#5011): reopened decision whose prior choice is now modeled
-  // with a concrete commitment pre-selects it, shows the commitment, and offers "Confirm implementation".
-  const { DecisionStepper, confirmableDraftOption } = bundleModule("src/features/proposal/decision-stepper.tsx");
+  // shows its commitment and can be confirmed by choosing the modeled option.
+  const { DecisionStepper } = bundleModule("src/features/proposal/decision-stepper.tsx");
   const reopenedItem = {
     key: "decline-price",
     text: "What happens when a buyer declines a revised quote?",
@@ -6995,14 +6944,6 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       ],
     },
   };
-  assert.equal(confirmableDraftOption(reopenedItem)?.label, "Cancel the order",
-    "confirmableDraftOption matches finalized in-draft option for reopened prior choice");
-  assert.equal(confirmableDraftOption({ ...reopenedItem, answerStatus: "superseded" })?.label, "Cancel the order",
-    "confirmableDraftOption matches finalized in-draft option for superseded prior choice");
-  assert.equal(confirmableDraftOption({ ...reopenedItem, answerStatus: "current" }), undefined,
-    "confirmableDraftOption never offers Confirm implementation for a current already-recorded answer");
-  assert.equal(confirmableDraftOption({ ...reopenedItem, answerStatus: undefined }), undefined,
-    "confirmableDraftOption never matches when answerStatus is absent");
   const confirmHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
     changeID: "chg-orders",
     revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed" },
@@ -7046,18 +6987,13 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     "reopened confirmation explains that the prior choice is modeled rather than lost");
   assert.ok(confirmHtml.includes("Declining a revised quote marks the order canceled and releases reserved stock."),
     "concrete commitment text is shown alongside summary before confirmation");
-  assert.ok(confirmHtml.includes("Confirm implementation") && !confirmHtml.includes("Update answer"),
-    "reopened confirmation uses Confirm implementation instead of Update answer");
-  assert.ok(confirmHtml.includes('aria-checked="true"'),
-    "reopened confirmation pre-selects the matching modeled option for 1-click confirmation");
+  assert.ok(confirmHtml.includes('class="ui-question-pick"') && confirmHtml.includes("In this draft"));
+  assert.ok(!confirmHtml.includes('role="radio"') && !confirmHtml.includes("Confirm implementation"));
 
-  // When options genuinely changed and the prior choice is no longer offered, do not pre-select.
   const changedItem = {
     ...reopenedItem,
     answer: "Removed choice",
   };
-  assert.equal(confirmableDraftOption(changedItem), undefined,
-    "confirmableDraftOption returns undefined when prior choice is no longer offered");
   const changedHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
     changeID: "chg-orders",
     revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed" },
@@ -7471,7 +7407,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     onWalk: noop,
     onDecision: noop,
     onDraft: noop,
-    onAnswerBatch: noop,
+    onAnswer: noop,
     replacingBuild: false,
   }));
   assert.ok(proposalHtml.includes('aria-label="Resize design overview and architecture panes"'),

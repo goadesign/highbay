@@ -172,6 +172,7 @@ async function openTab(dt) {
     exceptions: [],
     lastWaitSince: "",
     sentMessageRequests: 0,
+    decisionAnswerRequests: 0,
     allCSPViolations: [],
     seenCSPKeys: new Set(),
   };
@@ -192,6 +193,8 @@ async function openTab(dt) {
           String(message.params.request.method || "").toUpperCase() === "POST"
         ) {
           tab.sentMessageRequests++;
+        } else if (u.pathname.endsWith("/decisions/answers") && message.params.request.method === "POST") {
+          tab.decisionAnswerRequests++;
         }
       } catch {
         // Non-HTTP URL.
@@ -2861,6 +2864,104 @@ async function probeDraftPreservation(tab, stepFn) {
   return { nextState, beforeMetrics, afterMetrics, probe: { exercised: typed, ...after } };
 }
 
+// answerAnchors compares a question and its receipt in the same document slot.
+async function answerAnchors(tab, selector, viewports, themes) {
+  const anchors = [];
+  for (const viewport of viewports) {
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, viewport, theme);
+      await waitForPaint(tab);
+      const point = await evaluate(tab, `(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        const rect = element?.getBoundingClientRect();
+        return rect ? { left: rect.left, top: rect.top + document.scrollingElement.scrollTop,
+          overflow: document.documentElement.scrollWidth - window.innerWidth } : null;
+      })()`);
+      if (point === null || point.overflow !== 0) {
+        throw new Error(`answer-receipt: missing or overflowing ${selector} at ${viewport.name}/${theme}`);
+      }
+      anchors.push({ viewport: viewport.name, theme, ...point });
+    }
+  }
+  return anchors;
+}
+
+function sameAnswerAnchors(before, after) {
+  after.forEach((point, index) => {
+    const original = before[index];
+    if (Math.abs(point.left - original.left) > 1 || Math.abs(point.top - original.top) > 1) {
+      throw new Error(`answer-receipt: the question moved at ${point.viewport}/${point.theme}: ${JSON.stringify([original,point])}`);
+    }
+  });
+}
+
+// exerciseAnswerReceipt activates actual controls and reopens the saved receipt.
+async function exerciseAnswerReceipt(tab, viewports, themes) {
+  const before = await answerAnchors(tab, ".ui-question-card", viewports, themes);
+  const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
+  await setViewportAndTheme(tab, phone, themes[0]);
+  const sent = tab.decisionAnswerRequests;
+  const focusMoved = await evaluate(tab, `(() => {
+    const [first, second] = document.querySelectorAll(".ui-question-pick");
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowDown", bubbles:true, cancelable:true}));
+    return document.activeElement === second;
+  })()`);
+  if (!focusMoved || tab.decisionAnswerRequests !== sent) throw new Error("answer-receipt: arrows must move focus without sending");
+  await evaluate(tab, 'document.querySelector(".ui-question-pick").click()');
+  const next = await until(tab, `document.querySelector(".answer-receipt")?.innerText.includes("One full day") &&
+    document.querySelector(".ui-question-card h2")?.innerText.includes("expired reservation notice")`);
+  if (next.timed_out || tab.decisionAnswerRequests !== sent + 1) {
+    throw new Error("answer-receipt: one pick must send once and open the next question beside its receipt");
+  }
+  const update = await evaluate(tab, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
+  if (!update) throw new Error("answer-receipt: no exact saved update");
+  await evaluate(tab, 'document.querySelector(".ui-question-pick").click()');
+  const completed = await until(tab, `document.querySelector(".answer-receipt")?.innerText.includes("The library member") &&
+    !document.querySelector(".ui-question-card")`);
+  if (completed.timed_out || tab.decisionAnswerRequests !== sent + 2) {
+    throw new Error("answer-receipt: the second pick did not join the saved receipt");
+  }
+  sameAnswerAnchors(before, await answerAnchors(tab, ".answer-receipt", viewports, themes));
+  const url = await evaluate(tab, "location.href");
+  await navigate(tab, url);
+  const reopened = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(update)} &&
+    document.querySelector(".answer-receipt").innerText.includes("The library member") &&
+    document.querySelector(".answer-receipt").innerText.includes("One full day")`);
+  if (reopened.timed_out || tab.decisionAnswerRequests !== sent + 2) {
+    throw new Error("answer-receipt: reopening lost or repeated the saved choices");
+  }
+  return before;
+}
+
+// changeTakenAnswer requires explicit permission to send a second update.
+async function changeTakenAnswer(tab) {
+  const url = await evaluate(tab, "location.href");
+  const first = await evaluate(tab, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
+  const before = tab.decisionAnswerRequests;
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const editor = await until(tab, 'document.querySelectorAll(".ui-question-pick").length === 2');
+  if (editor.timed_out) throw new Error("answer-receipt: the accepted answer could not be changed");
+  await evaluate(tab, 'document.querySelectorAll(".ui-question-pick")[1].click()');
+  const offer = await until(tab, 'document.querySelector(".answer-receipt-confirm")?.innerText.includes("A change will apply after it finishes")');
+  if (offer.timed_out || tab.decisionAnswerRequests !== before) {
+    throw new Error("answer-receipt: an already-taken update must wait for the person's confirmation before sending again");
+  }
+  await evaluate(tab, 'document.querySelector(".answer-receipt-confirm button").click()');
+  const second = await until(tab, `(() => {
+    const receipt = document.querySelector(".answer-receipt");
+    return receipt?.dataset.answerUpdate && receipt.dataset.answerUpdate !== ${JSON.stringify(first)} &&
+      receipt.innerText.includes("Three full days");
+  })()`);
+  if (second.timed_out || tab.decisionAnswerRequests !== before + 1) {
+    throw new Error("answer-receipt: confirming the change did not queue a different saved update");
+  }
+  await navigate(tab, url);
+  const reopened = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(first)} &&
+    document.querySelector(".answer-receipt").innerText.includes("One full day")`);
+  if (reopened.timed_out) throw new Error("answer-receipt: changing a taken answer replaced its original receipt");
+}
+
 async function runScenario(dt, input, activeOrigin, scenarioName) {
   const viewports = input.viewports && input.viewports.length ? input.viewports : DEFAULT_VIEWPORTS;
   const themes = input.themes && input.themes.length ? input.themes : DEFAULT_THEMES;
@@ -2973,13 +3074,24 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await verifyDockTabs(tab, viewports, primaryTheme, false, captureDir);
   }
 
+  let answerBefore;
+  if (scenarioName === "answer-receipt") {
+    const question = await until(tab, 'document.querySelector(".ui-question-pick") !== null');
+    if (question.timed_out) throw new Error("answer-receipt: the saved proposal did not open");
+    await recordStep(state, "initial", null, "", "");
+    answerBefore = await exerciseAnswerReceipt(tab, viewports, themes);
+  }
+
   // Step 0 (initial rendered state).
-  await recordStep(state, "initial", null, "", "");
+  if (scenarioName !== "answer-receipt") await recordStep(state, "initial", null, "", "");
 
   // Step through every subsequent milestone cleanly.
   while (!state.done) {
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
+    if (scenarioName === "answer-receipt" && state.step_name === "answers-taken") {
+      await changeTakenAnswer(tab);
+    }
     if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {
       const sentBefore = tab.sentMessageRequests;
       replyAction = await exerciseIdentityReply(
@@ -3147,6 +3259,14 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await recordStep(state, "transition", beforeSnapshot, beforeCapture, afterCapture, liveMetrics);
   }
 
+  if (scenarioName === "answer-receipt") {
+    const applied = await until(tab, `document.querySelector(".answer-receipt-result")?.innerText.includes("Applied") &&
+      Array.from(document.querySelectorAll(".answer-receipt-links a")).some(link => link.textContent.includes("Reservation holds") &&
+        new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`);
+    if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
+    sameAnswerAnchors(answerBefore, await answerAnchors(tab, ".answer-receipt", viewports, themes));
+  }
+
   // Explore post-scenario views (failing loudly if any expected surface is missing).
   if (scenarioName === "design-scale-reading" || scenarioName === "design-failed-eval") {
     const clickedDesign = await evaluate(
@@ -3242,6 +3362,7 @@ async function main() {
       "reopen-architect-delivery",
       "design-scale-reading",
       "design-failed-eval",
+      "answer-receipt",
     ];
     const results = [];
     let activeOrigin = input.origin;

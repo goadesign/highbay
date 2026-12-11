@@ -112,6 +112,19 @@
 .workspace-activity-panel[data-tone="you"] .activity-panel-dot { background: var(--warning); }
 .workspace-activity-panel[data-tone="stopped"] .activity-panel-dot { background: var(--faint); }
 .workspace-activity-panel[data-tone="done"] .activity-panel-dot { background: var(--success); }
+.workspace-activity-panel[data-tone="queued"] .activity-panel-dot { background: var(--muted); }
+
+.answer-handoff-dot {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 29;
+  inline-size: 8px;
+  block-size: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  opacity: 0;
+  pointer-events: none;
+}
 
 .activity-panel-details {
   overflow: auto;

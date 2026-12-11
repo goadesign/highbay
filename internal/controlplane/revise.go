@@ -394,7 +394,7 @@ func (c *ControlPlane) saveRevision(
 	var appliedAnswers map[string]bool
 	if applying != nil {
 		appliedAnswers = make(map[string]bool)
-		for _, accepted := range answersForUpdate(*applying) {
+		for accepted := range answersForUpdate(*applying) {
 			answer, check, err := current.designAnswerState(accepted)
 			if err != nil {
 				return storedChangeCard{}, err

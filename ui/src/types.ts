@@ -49,6 +49,10 @@ export interface AnswerDecisionsRequestBody {
   request_revision: string;
 }
 
+export interface AnswerDecisionsResponseBody {
+  receipts: DecisionAnswerReceipt[];
+}
+
 export interface ApplyUpdateRequestBody {
   version: string;
 }
@@ -262,6 +266,11 @@ export interface ChangeCard {
   unverified_approval?: UnverifiedApproval;
 }
 
+export interface ChangeDesignAnswerRequestBody {
+  answer: DecisionSubmission;
+  request_revision: string;
+}
+
 export interface ChangeListVersion {
   version: string;
 }
@@ -307,6 +316,11 @@ export interface ConfirmedAnswer {
   question: string;
 }
 
+export interface DecisionAnswerReceipt {
+  decision_key: string;
+  destination: ({ "answer": string; "commitment"?: string; "decision_key": string; "kind": "recorded"; "seen_revision": string; "status": "confirmed" | "draft" | "pending_architect" | "options_updated" | "superseded"; "superseded_by"?: string; "verified_at_revision"?: string } | { "kind": "queued"; "update_id": string });
+}
+
 export interface DecisionAnswerState {
   answer: string;
   commitment?: string;
@@ -327,6 +341,13 @@ export interface DeclineRevisionPayload {
   request_revision: string;
 }
 
+export interface DesignAnswer {
+  answer: string;
+  decision_key: string;
+  seen_revision: string;
+  selection: "selected_option" | "custom_answer";
+}
+
 export interface DesignTextOrigin {
   from: ({ "kind": "revision"; "request_revision": string } | { "kind": "update"; "update_id": string });
 }
@@ -334,7 +355,8 @@ export interface DesignTextOrigin {
 export interface DesignUpdate {
   accepted_at: string;
   base: DesignTextOrigin;
-  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "answer": string; "decision_key": string; "kind": "answer"; "selection": "selected_option" | "custom_answer" } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
+  input: ({ "kind": "document_edit"; "markdown": string; "path": string } | { "choices": DesignAnswer[]; "kind": "answer" } | { "kind": "restore"; "target_revision": string } | { "kind": "undo"; "target_update_id": string });
+  reply?: DesignAnswer;
   source: "document" | "outside_file" | "answer" | "restore" | "undo";
   status: ({ "state": "pending" } | { "state": "applying" } | { "attention": ({ "architect_text": string; "base_text": string; "kind": "conflict"; "path": string; "section_id"?: string; "user_text": string } | { "kind": "opened_question"; "prompt": string; "question_id": string } | { "kind": "cannot_apply"; "reason": string }); "state": "needs_attention" } | { "changes": StudioChange[]; "request_revision": string; "reworded": boolean; "state": "applied" } | { "state": "not_applied" } | { "state": "cancelled" });
   update_id: string;
@@ -1564,7 +1586,7 @@ export interface WorkspaceActivity {
 }
 
 export interface WorkspaceActivityWork {
-  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "build_setup" | "verification_running" | "verification_passed" });
+  actor: ({ "type": "agent"; "value": WorkspaceAgentActivity } | { "type": "highbay"; "value": "initializing" | "baseline" | "build_setup" | "verification_running" | "verification_passed" } | { "type": "pending_answers"; "value": WorkspacePendingAnswers });
 }
 
 export interface WorkspaceAdoption {
@@ -1574,6 +1596,7 @@ export interface WorkspaceAdoption {
 }
 
 export interface WorkspaceAgentActivity {
+  design_update_id?: string;
   handle: string;
   headline?: string;
   state: "starting" | "waiting_to_open" | "reading" | "working" | "stopped" | "stopped_before_open" | "auth" | "permission" | "question" | "silent" | "error" | "input";
@@ -1642,6 +1665,11 @@ export interface WorkspaceOverview {
   version: string;
   waiting: WorkspaceAttention[];
   waiting_agreements: BuildAgreement[];
+}
+
+export interface WorkspacePendingAnswers {
+  request_revision: string;
+  update_id: string;
 }
 
 export interface WorkspaceProposal {
@@ -1847,6 +1875,8 @@ export type RestoreDesignRevisionRequest = RestoreDesignRevisionRequestBody & { 
 
 export type AnswerDecisionsRequest = AnswerDecisionsRequestBody & { "change_id": string };
 
+export type ChangeDesignAnswerRequest = ChangeDesignAnswerRequestBody & { "change_id": string; "update_id": string };
+
 export type DeclineRevisionRequest = DeclineRevisionPayload;
 
 export type DeferProposalRequest = ChangeRevision2 & { "change_id": string };
@@ -1948,7 +1978,8 @@ export interface Operations {
   resolve_design_update: { request: ResolveDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   undo_design_update: { request: UndoDesignUpdateRequest; result: DesignUpdate; failure: ServerError };
   restore_design_revision: { request: RestoreDesignRevisionRequest; result: DesignUpdate; failure: ServerError };
-  answer_decisions: { request: AnswerDecisionsRequest; result: StudioSnapshot; failure: ServerError };
+  answer_decisions: { request: AnswerDecisionsRequest; result: AnswerDecisionsResponseBody; failure: ServerError };
+  change_design_answer: { request: ChangeDesignAnswerRequest; result: DesignUpdate; failure: ServerError };
   decline_revision: { request: DeclineRevisionRequest; result: ChangeCard; failure: ServerError };
   defer_proposal: { request: DeferProposalRequest; result: WorkspaceOverview; failure: ServerError };
   get_team_conversation: { request: GetTeamConversationRequest; result: TeamConversation; failure: ServerError };
@@ -2275,6 +2306,11 @@ function encodeRestoreDesignRevision(request: RestoreDesignRevisionRequest): Enc
 function encodeAnswerDecisions(request: AnswerDecisionsRequest): EncodedRequest {
   const { change_id: _change_id, ...payload } = request;
   return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/decisions/answers", body: JSON.stringify(payload) };
+}
+
+function encodeChangeDesignAnswer(request: ChangeDesignAnswerRequest): EncodedRequest {
+  const { change_id: _change_id, update_id: _update_id, ...payload } = request;
+  return { path: "/changes/" + encodeURIComponent(String(request.change_id)) + "/design-updates/" + encodeURIComponent(String(request.update_id)) + "/answer", body: JSON.stringify(payload) };
 }
 
 function encodeDeclineRevision(request: DeclineRevisionRequest): EncodedRequest {
@@ -2615,6 +2651,10 @@ function decodeAnswerDecisionsFailure(_status: number, value: unknown): value is
   return isServerError(value);
 }
 
+function decodeChangeDesignAnswerFailure(_status: number, value: unknown): value is Operations["change_design_answer"]["failure"] {
+  return isServerError(value);
+}
+
 function decodeDeclineRevisionFailure(_status: number, value: unknown): value is Operations["decline_revision"]["failure"] {
   return isServerError(value);
 }
@@ -2726,7 +2766,8 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   resolve_design_update: { method: "POST", success: 200, encode: encodeResolveDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeResolveDesignUpdateFailure },
   undo_design_update: { method: "POST", success: 202, encode: encodeUndoDesignUpdate, decode: isDesignUpdate, decodeFailure: decodeUndoDesignUpdateFailure },
   restore_design_revision: { method: "POST", success: 202, encode: encodeRestoreDesignRevision, decode: isDesignUpdate, decodeFailure: decodeRestoreDesignRevisionFailure },
-  answer_decisions: { method: "POST", success: 200, encode: encodeAnswerDecisions, decode: isStudioSnapshot, decodeFailure: decodeAnswerDecisionsFailure },
+  answer_decisions: { method: "POST", success: 200, encode: encodeAnswerDecisions, decode: isAnswerDecisionsResponseBody, decodeFailure: decodeAnswerDecisionsFailure },
+  change_design_answer: { method: "POST", success: 200, encode: encodeChangeDesignAnswer, decode: isDesignUpdate, decodeFailure: decodeChangeDesignAnswerFailure },
   decline_revision: { method: "POST", success: 200, encode: encodeDeclineRevision, decode: isChangeCard, decodeFailure: decodeDeclineRevisionFailure },
   defer_proposal: { method: "POST", success: 200, encode: encodeDeferProposal, decode: isWorkspaceOverview, decodeFailure: decodeDeferProposalFailure },
   get_team_conversation: { method: "GET", success: 200, encode: encodeGetTeamConversation, decode: isTeamConversation, decodeFailure: decodeGetTeamConversationFailure },
@@ -2958,6 +2999,21 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "request_revision": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "AnswerDecisionsResponseBody": {
+    "type": "object",
+    "required": [
+      "receipts"
+    ],
+    "properties": {
+      "receipts": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/DecisionAnswerReceipt"
+        }
       }
     },
     "additionalProperties": false
@@ -4256,6 +4312,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ChangeDesignAnswerRequestBody": {
+    "type": "object",
+    "required": [
+      "request_revision",
+      "answer"
+    ],
+    "properties": {
+      "answer": {
+        "$ref": "#/$defs/DecisionSubmission"
+      },
+      "request_revision": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ChangeListVersion": {
     "type": "object",
     "required": [
@@ -4407,6 +4479,90 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DecisionAnswerReceipt": {
+    "type": "object",
+    "required": [
+      "decision_key",
+      "destination"
+    ],
+    "properties": {
+      "decision_key": {
+        "type": "string"
+      },
+      "destination": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "decision_key",
+              "answer",
+              "seen_revision",
+              "status",
+              "kind"
+            ],
+            "properties": {
+              "answer": {
+                "type": "string"
+              },
+              "commitment": {
+                "type": "string"
+              },
+              "decision_key": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "recorded"
+                ]
+              },
+              "seen_revision": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "confirmed",
+                  "draft",
+                  "pending_architect",
+                  "options_updated",
+                  "superseded"
+                ]
+              },
+              "superseded_by": {
+                "type": "string"
+              },
+              "verified_at_revision": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "update_id",
+              "kind"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "queued"
+                ]
+              },
+              "update_id": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "DecisionAnswerState": {
     "type": "object",
     "required": [
@@ -4519,6 +4675,34 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "DesignAnswer": {
+    "type": "object",
+    "required": [
+      "decision_key",
+      "answer",
+      "selection",
+      "seen_revision"
+    ],
+    "properties": {
+      "answer": {
+        "type": "string"
+      },
+      "decision_key": {
+        "type": "string"
+      },
+      "seen_revision": {
+        "type": "string"
+      },
+      "selection": {
+        "type": "string",
+        "enum": [
+          "selected_option",
+          "custom_answer"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
   "DesignTextOrigin": {
     "type": "object",
     "required": [
@@ -4618,29 +4802,20 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           {
             "type": "object",
             "required": [
-              "decision_key",
-              "answer",
-              "selection",
+              "choices",
               "kind"
             ],
             "properties": {
-              "answer": {
-                "type": "string"
-              },
-              "decision_key": {
-                "type": "string"
+              "choices": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/DesignAnswer"
+                }
               },
               "kind": {
                 "type": "string",
                 "enum": [
                   "answer"
-                ]
-              },
-              "selection": {
-                "type": "string",
-                "enum": [
-                  "selected_option",
-                  "custom_answer"
                 ]
               }
             },
@@ -4685,6 +4860,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
             "additionalProperties": false
           }
         ]
+      },
+      "reply": {
+        "$ref": "#/$defs/DesignAnswer"
       },
       "source": {
         "type": "string",
@@ -11450,6 +11628,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               }
             },
             "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "pending_answers"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspacePendingAnswers"
+              }
+            },
+            "additionalProperties": false
           }
         ]
       }
@@ -11491,6 +11688,9 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "steps"
     ],
     "properties": {
+      "design_update_id": {
+        "type": "string"
+      },
       "handle": {
         "type": "string"
       },
@@ -11902,6 +12102,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "WorkspacePendingAnswers": {
+    "type": "object",
+    "required": [
+      "update_id",
+      "request_revision"
+    ],
+    "properties": {
+      "request_revision": {
+        "type": "string"
+      },
+      "update_id": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "WorkspaceProposal": {
     "type": "object",
     "required": [
@@ -12095,6 +12311,11 @@ function matchesSchema(value: unknown, schema: JSONSchemaNode): boolean {
 // isNoContent validates the absence of a body declared by a 204 response.
 export function isNoContent(value: unknown): value is undefined {
   return value === undefined;
+}
+
+// isAnswerDecisionsResponseBody validates a parsed answer against the generated AnswerDecisionsResponseBody schema.
+export function isAnswerDecisionsResponseBody(value: unknown): value is AnswerDecisionsResponseBody {
+  return matchesSchema(value, { $ref: "#/$defs/AnswerDecisionsResponseBody" });
 }
 
 // isApplyUpdateResult validates a parsed answer against the generated ApplyUpdateResult schema.

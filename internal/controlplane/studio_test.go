@@ -54,7 +54,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Equal(t, "running", *card1.SkepticStatus)
 
 	// 1. Answering NoStructuralChange confirms immediately without messaging guide.
-	snap1, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
@@ -63,13 +63,14 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
+	snap1 := readDecisionSnapshot(t, cp, userCtx, card1.ChangeID, card1.RequestRevision)
 	ansSSE := findAnswerByKey(snap1.DecisionAnswers, "keep_sse_timeline")
 	require.NotNil(t, ansSSE)
 	assert.Equal(t, "confirmed", ansSSE.Status)
 	assert.Nil(t, team.sent, "NoStructuralChange must not message guide")
 
 	// 2. An exploratory option stays visible while it waits in the Design queue.
-	snapDraft, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
@@ -78,6 +79,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
+	snapDraft := readDecisionSnapshot(t, cp, userCtx, card1.ChangeID, card1.RequestRevision)
 	ansDraft := findAnswerByKey(snapDraft.DecisionAnswers, "rollback_gate")
 	require.NotNil(t, ansDraft)
 	assert.Equal(t, "draft", ansDraft.Status)
@@ -97,7 +99,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 
 	// 3. Selecting the 2-delta Option ("adds_container audit_sink" + "adds_call commander->audit_sink")
 	// captures the pre-answer expectation and StructuralSnapshot at card1.
-	snapPending, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card1.ChangeID,
 		RequestRevision: card1.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
@@ -106,6 +108,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
+	snapPending := readDecisionSnapshot(t, cp, userCtx, card1.ChangeID, card1.RequestRevision)
 	ansPending := findAnswerByKey(snapPending.DecisionAnswers, "rollback_gate")
 	require.NotNil(t, ansPending)
 	assert.Equal(t, "pending_architect", ansPending.Status)
@@ -286,7 +289,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	open := findAnswerByKey(snapRestored.DecisionAnswers, "keep_sse_timeline")
 	require.NotNil(t, open)
 	assert.Equal(t, decisionStatusOptionsUpdated, open.Status)
-	snapReselected, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        changeID,
 		RequestRevision: restored.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
@@ -295,6 +298,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
+	snapReselected := readDecisionSnapshot(t, cp, userCtx, changeID, restored.RequestRevision)
 	reselected := findAnswerByKey(snapReselected.DecisionAnswers, "keep_sse_timeline")
 	require.NotNil(t, reselected)
 	assert.Equal(t, decisionStatusConfirmed, reselected.Status)
@@ -303,7 +307,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 	assert.Equal(t, ansSSE.Commitment, reselected.Commitment)
 
 	// Own words that happen to match the option label are still own words.
-	snapWords, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        changeID,
 		RequestRevision: restored.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
@@ -312,6 +316,7 @@ func TestStudioDecisionStateMachineAndStaleRefreshBanner(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
+	snapWords := readDecisionSnapshot(t, cp, userCtx, changeID, restored.RequestRevision)
 	words := findAnswerByKey(snapWords.DecisionAnswers, "keep_sse_timeline")
 	require.NotNil(t, words)
 	assert.Equal(t, decisionStatusPendingArchitect, words.Status)
@@ -465,7 +470,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 	assert.Equal(t, "waived_while_running", *agreed.SkepticStatus)
 
 	// Repeating an agreed answer leaves the agreement as it was.
-	answered, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        agreed.ChangeID,
 		RequestRevision: agreed.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
@@ -474,6 +479,7 @@ func TestStudioSkepticCarryForwardAgreementGateAndDidNotRun(t *testing.T) {
 		}},
 	})
 	require.NoError(t, err)
+	answered := readDecisionSnapshot(t, cp, userCtx, agreed.ChangeID, agreed.RequestRevision)
 	answer := findAnswerByKey(answered.DecisionAnswers, "keep_sse_timeline")
 	require.NotNil(t, answer)
 	assert.Equal(t, "Stream timeline over HTTP SSE", answer.Answer)
@@ -1471,7 +1477,7 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 	assert.Equal(t, "conflict", svcErr.GoaErrorName())
 
 	// 4. Valid batch commits immediate + queued decisions together and wakes once.
-	snap, err := cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.AnswerDecisions(userCtx, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        card.ChangeID,
 		RequestRevision: card.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{
@@ -1486,6 +1492,7 @@ func TestStudioAnswerDecisionsBatchAtomicity(t *testing.T) {
 		},
 	})
 	require.NoError(t, err)
+	snap := readDecisionSnapshot(t, cp, userCtx, card.ChangeID, card.RequestRevision)
 	ansSSE := findAnswerByKey(snap.DecisionAnswers, "keep_sse_timeline")
 	require.NotNil(t, ansSSE)
 	assert.Equal(t, decisionStatusConfirmed, ansSSE.Status)

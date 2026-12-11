@@ -2821,6 +2821,21 @@ type (
 		// verified_at_revision.
 		SupersededBy *string `json:"superseded_by,omitempty"`
 	}
+	// DesignAnswerTransport is the internal JSON transport type for DesignAnswerTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DesignAnswerTransport struct {
+		// Decision whose answer will change.
+		DecisionKey *string `json:"decision_key"`
+		// The person's exact answer.
+		Answer *string `json:"answer"`
+		// Whether the person selected an option or entered words.
+		Selection *string `json:"selection"`
+		// Exact proposal that defined the question and choices when the person
+		// answered.
+		SeenRevision *string `json:"seen_revision"`
+	}
 	// DesignSnapshotTransport is the internal JSON transport type for DesignSnapshotTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -2893,12 +2908,8 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	DesignUpdateEditAnswerTransport struct {
-		// Decision whose answer will change.
-		DecisionKey *string `json:"decision_key"`
-		// The person's exact answer.
-		Answer *string `json:"answer"`
-		// Whether the person selected an option or entered words.
-		Selection *string `json:"selection"`
+		// Accepted choices in order, each for a distinct Decision.
+		Choices []*DesignAnswerTransport `json:"choices"`
 	}
 	// DesignUpdateEditDocumentEditTransport is the internal JSON transport type for DesignUpdateEditDocumentEditTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2999,6 +3010,9 @@ type (
 		Source *string `json:"source"`
 		// Saved text or revision which the input started from.
 		Base *DesignTextOriginTransport `json:"base"`
+		// Reply to an Architect question on this update, when the person has answered
+		// one.
+		Reply *DesignAnswerTransport `json:"reply,omitempty"`
 		// The exact request Highbay accepted from the person.
 		Input *DesignUpdateEdit `json:"input"`
 		// The current outcome of the input.

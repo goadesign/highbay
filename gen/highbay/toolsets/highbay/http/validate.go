@@ -4269,6 +4269,39 @@ func ValidateDecisionAnswerStateTransport(body *DecisionAnswerStateTransport) (e
 	return
 }
 
+// ValidateDesignAnswerTransport runs the validations defined on DesignAnswerTransport.
+func ValidateDesignAnswerTransport(body *DesignAnswerTransport) (err error) {
+	if body.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if body.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if body.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if body.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
+	}
+	if body.DecisionKey != nil {
+		if utf8.RuneCountInString(*body.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *body.DecisionKey, utf8.RuneCountInString(*body.DecisionKey), 1, true))
+		}
+	}
+	if body.Answer != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *body.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if body.Selection != nil {
+		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *body.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	if body.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *body.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	return
+}
+
 // ValidateDesignSnapshotTransport runs the validations defined on DesignSnapshotTransport.
 func ValidateDesignSnapshotTransport(body *DesignSnapshotTransport) (err error) {
 	if body.Files == nil {
@@ -4384,18 +4417,17 @@ func ValidateDesignUpdateAttentionTransport(body *DesignUpdateAttentionTransport
 
 // ValidateDesignUpdateEditAnswerTransport runs the validations defined on DesignUpdateEditAnswerTransport.
 func ValidateDesignUpdateEditAnswerTransport(body *DesignUpdateEditAnswerTransport) (err error) {
-	if body.DecisionKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	if body.Choices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choices", "body"))
 	}
-	if body.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	if len(body.Choices) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.choices", body.Choices, len(body.Choices), 1, true))
 	}
-	if body.Selection == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
-	}
-	if body.Selection != nil {
-		if !(*body.Selection == "selected_option" || *body.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *body.Selection, []any{"selected_option", "custom_answer"}))
+	for _, e := range body.Choices {
+		if e != nil {
+			if err2 := ValidateDesignAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return
@@ -4525,6 +4557,11 @@ func ValidateDesignUpdateTransport(body *DesignUpdateTransport) (err error) {
 	}
 	if body.Base != nil {
 		if err2 := ValidateDesignTextOriginTransport(body.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Reply != nil {
+		if err2 := ValidateDesignAnswerTransport(body.Reply); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}

@@ -2015,13 +2015,14 @@ together and notifying the Architect when work is needed.
   person's words for the Architect. The Architect can prepare a finalized
   option for the person to confirm.
 
-The operation returns the addressed design snapshot. An option that a proposal
-already implements can confirm immediately. Choices that need design changes
-join the Design updates queue. A reply to a Decision blocking an assigned edit
-resumes that edit. A changed answer on an agreement can shape a new proposal
-while the original agreement remains readable. Highbay verifies an authorized
-option's structural changes before Agreement. When a new proposal changes the
-commitment, the person chooses again.
+The operation returns one receipt per submitted decision, in submission
+order. A `recorded` receipt contains the saved answer when the proposal already
+implements it. A `queued` receipt names the exact Design update to follow in
+`get_change`. New choices join the last pending answer update on the revision.
+An intervening document edit or restore keeps its place. A reply to a Decision
+blocking an assigned edit resumes that edit and returns its update ID. Highbay
+verifies an authorized option's structural changes before Agreement. When a
+new proposal changes the commitment, the person chooses again.
 
 | Refusal | When |
 | --- | --- |
@@ -2029,6 +2030,22 @@ commitment, the person chooses again.
 | `forbidden` (`403`) | The card belongs to another owner. |
 | `conflict` (`409`) | `request_revision` no longer identifies the current design. |
 | `unprocessable` (`422`) | A Decision key is repeated, the label selects no option, or a finalized option has no declared commitment. |
+
+#### `change_design_answer`
+
+`POST /changes/{change_id}/design-updates/{update_id}/answer`, the user only.
+Pass the revision on screen and an `answer` naming an existing decision in the
+update with its replacement choice. Highbay returns the update with the same
+ID and the replacement in its original position. A replacement also makes a
+failed answer update available for the Architect to take again.
+
+| Refusal | When |
+| --- | --- |
+| `not_found` (`404`) | The card, update, or decision was not found in the addressed record. |
+| `forbidden` (`403`) | The card belongs to another owner. |
+| `answer_update_started` (`409`) | The Architect is applying the update or has applied it. The person can submit a new answer to the current proposal. |
+| `conflict` (`409`) | The proposal changed, the update ended, or it is waiting for a question or a document conflict to be resolved. |
+| `unprocessable` (`422`) | The replacement option or custom answer is invalid for this proposal. |
 
 #### Design updates
 

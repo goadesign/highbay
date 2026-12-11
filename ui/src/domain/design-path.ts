@@ -71,3 +71,16 @@ export function designChangePosition(change: StudioChange): DesignPosition {
       return { kind: "changes" };
   }
 }
+
+// formatChangedDocTitle turns a design Markdown path into a readable link label.
+export function formatChangedDocTitle(title: string): string {
+  if (!title.startsWith("docs/design/") || !title.endsWith(".md")) return title;
+  const relative = title.slice("docs/design/".length, -".md".length)
+    .split("/")
+    .filter((part) => part !== "" && part !== "index")
+    .join(" ")
+    .replace(/[-_]+/g, " ")
+    .trim();
+  if (relative === "") return "Design doc";
+  return relative.charAt(0).toUpperCase() + relative.slice(1);
+}

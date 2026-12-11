@@ -347,8 +347,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 			Answer:      genhighbay.NewDecisionChoiceCustomAnswer(words),
 		}},
 	}
-	snapshot, err := cp.AnswerDecisions(user, answer)
+	receipt, err := cp.AnswerDecisions(user, answer)
 	require.NoError(t, err)
+	snapshot := readDecisionSnapshot(t, cp, user, agreed.ChangeID, agreed.RequestRevision)
 	assert.Nil(t, findAnswerByKey(snapshot.DecisionAnswers, decision))
 	_, err = cp.AnswerDecisions(user, answer)
 	require.NoError(t, err)
@@ -358,8 +359,14 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	queued := saved.DesignUpdates.Items[1]
 	choice, ok := queued.Input.AsAnswer()
 	require.True(t, ok)
-	assert.Equal(t, &genhighbay.DesignUpdateEditBranchAnswer{DecisionKey: decision, Answer: words, Selection: "custom_answer"}, choice)
+	assert.Equal(t, []*genhighbay.DesignAnswer{{
+		DecisionKey: decision, Answer: words, Selection: "custom_answer", SeenRevision: agreed.RequestRevision,
+	}}, choice.Choices)
 	assert.Equal(t, genhighbay.DesignUpdateStateKindPending, queued.Status.Kind())
+	require.Len(t, receipt.Receipts, 1)
+	destination, ok := receipt.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+	assert.Equal(t, queued.UpdateID, destination.UpdateID)
 
 	first := applyAssignedDesignFixture(t, cp, repo, agreed, work)
 	assignment, err = cp.TakeDesignUpdate(guide, take)
@@ -368,6 +375,16 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	require.True(t, ok)
 	assert.Equal(t, queued.UpdateID, work.UpdateID)
 	assert.Equal(t, first.RequestRevision, work.RequestRevision)
+	changeAnswer := &genhighbay.ChangeDesignAnswerPayload{
+		ChangeID: agreed.ChangeID, UpdateID: queued.UpdateID, RequestRevision: first.RequestRevision,
+		Answer: &genhighbay.DecisionSubmission{
+			DecisionKey: decision, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Send it downstairs."),
+		},
+	}
+	_, err = cp.ChangeDesignAnswer(user, changeAnswer)
+	var refusal interface{ GoaErrorName() string }
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, "answer_update_started", refusal.GoaErrorName())
 	applied := applyAssignedDesignFixture(t, cp, repo, agreed, work, func(files map[string]string) {
 		files[document] += "\n" + words + "\n"
 	})
@@ -380,6 +397,9 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	assert.Equal(t, words, answerState.Answer)
 	assert.Equal(t, agreed.RequestRevision, answerState.SeenRevision)
 	assert.Nil(t, answerState.Commitment)
+	_, err = cp.ChangeDesignAnswer(user, changeAnswer)
+	require.ErrorAs(t, err, &refusal)
+	assert.Equal(t, "answer_update_started", refusal.GoaErrorName())
 	assert.Equal(t, "# Order notes\n\nKeep the receipt.\n", readDesignUpdateDocument(t, cp, agreed.ChangeID, agreed.RequestRevision, document))
 
 	// A question on an assigned edit resumes that edit when answered.
@@ -420,8 +440,11 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	const reply = "Also notify the requester's supervisor."
 	answer.RequestRevision = applied.RequestRevision
 	answer.Answers[0].Answer = genhighbay.NewDecisionChoiceCustomAnswer(reply)
-	_, err = cp.AnswerDecisions(user, answer)
+	resumed, err := cp.AnswerDecisions(user, answer)
 	require.NoError(t, err)
+	resumedDestination, ok := resumed.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+	assert.Equal(t, waiting.UpdateID, resumedDestination.UpdateID)
 	assignment, err = cp.TakeDesignUpdate(guide, take)
 	require.NoError(t, err)
 	work, ok = assignment.Work.AsApplying()
@@ -430,9 +453,50 @@ func TestDecisionAnswerWaitsForAnEarlierDocumentEdit(t *testing.T) {
 	acceptedInput, err := os.ReadFile(work.AcceptedInputPath)
 	require.NoError(t, err)
 	assert.Contains(t, string(acceptedInput), reply)
+	assert.NotContains(t, string(acceptedInput), "seen_revision")
 	saved, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
 	require.NoError(t, err)
 	assert.Len(t, saved.DesignUpdates.Items, 3, "replying to the Architect should resume the existing edit")
+
+	// A different new answer queues behind a failed update. Changing its
+	// addressed reply resumes the original position and retains later work.
+	pause.Attention = genhighbay.NewReportedDesignUpdateObstacleCannotApply(
+		&genhighbay.ReportedDesignUpdateObstacleBranchCannotApply{Reason: "The supervisor is not recorded."},
+	)
+	_, err = cp.ReportDesignUpdateAttention(guide, pause)
+	require.NoError(t, err)
+	const newWords = "Use the requester’s account."
+	answer.Answers[0].Answer = genhighbay.NewDecisionChoiceCustomAnswer(newWords)
+	later, err := cp.AnswerDecisions(user, answer)
+	require.NoError(t, err)
+	laterDestination, ok := later.Receipts[0].Destination.AsQueued()
+	require.True(t, ok)
+	require.NotEqual(t, waiting.UpdateID, laterDestination.UpdateID)
+	assignment, err = cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.DesignUpdateWorkKindWaiting, assignment.Work.Kind())
+
+	changed, err := cp.ChangeDesignAnswer(user, &genhighbay.ChangeDesignAnswerPayload{
+		ChangeID: agreed.ChangeID, UpdateID: waiting.UpdateID, RequestRevision: applied.RequestRevision,
+		Answer: &genhighbay.DecisionSubmission{
+			DecisionKey: decision, Answer: genhighbay.NewDecisionChoiceCustomAnswer("Notify the requester only."),
+		},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, waiting.UpdateID, changed.UpdateID)
+	require.NotNil(t, changed.Reply)
+	assert.Equal(t, "Notify the requester only.", changed.Reply.Answer)
+	assert.Equal(t, applied.RequestRevision, changed.Reply.SeenRevision)
+	assignment, err = cp.TakeDesignUpdate(guide, take)
+	require.NoError(t, err)
+	work, ok = assignment.Work.AsApplying()
+	require.True(t, ok)
+	assert.Equal(t, waiting.UpdateID, work.UpdateID)
+	saved, err = cp.GetChange(user, &genhighbay.GetChangePayload{ChangeID: agreed.ChangeID})
+	require.NoError(t, err)
+	require.Len(t, saved.DesignUpdates.Items, 4)
+	assert.Equal(t, laterDestination.UpdateID, saved.DesignUpdates.Items[3].UpdateID)
+	assert.Equal(t, genhighbay.DesignUpdateStateKindPending, saved.DesignUpdates.Items[3].Status.Kind())
 }
 
 // TestOwnWordsDecisionHandoffAndStarterBaselineReadiness proves that a blank
@@ -603,7 +667,7 @@ var _ = Story("starter", func() {
 
 	// Confirming the finalized NoStructuralChange option confirms immediately;
 	// with zero open questions or blockers left, the proposal is ready to walk or agree.
-	snapConfirmedChoice, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 		ChangeID:        revised.ChangeID,
 		RequestRevision: revised.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
@@ -612,6 +676,7 @@ var _ = Story("starter", func() {
 		}},
 	})
 	require.NoError(t, err)
+	snapConfirmedChoice := readDecisionSnapshot(t, cp, user, revised.ChangeID, revised.RequestRevision)
 	ansConfirmed := findAnswerByKey(snapConfirmedChoice.DecisionAnswers, decision)
 	require.NotNil(t, ansConfirmed)
 	assert.Equal(t, decisionStatusConfirmed, ansConfirmed.Status)

@@ -206,11 +206,15 @@ if a notification recipient has muted a channel, should an escalation
 still reach them? The Architect ties the Decision to the flow or step it
 affects and records the alternatives the design can represent.
 
-When a proposal has open Decisions, the **Design** overview shows them inline
-in one stepper so you can move through questions, pick options or enter a
-custom answer, and submit one choice or all staged answers together. Select
-**Preview on architecture** on an option to see its structural changes on the
-diagram before submitting.
+When a proposal has open Decisions, the **Design** overview shows the first
+question. Select an option to send it. Use **See what changes** to preview an
+option's effect before choosing it, or enter your own words and select **Send**.
+The answer appears where the question was, and the next open question appears
+below it. The activity panel shows when the Architect can take the work. When
+the updated design is ready, the answer links to the parts that changed.
+
+Use **Change** to replace a waiting answer. If the Architect has already
+taken it, Highbay asks whether you want to send another answer after that work.
 
 The Skeptic independently checks the evaluated design for missed outcomes,
 failure modes, trust boundaries, and choices that need an answer. The

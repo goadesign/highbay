@@ -10024,7 +10024,7 @@ func EncodeGetStudioSourceIndexError(encoder func(context.Context, http.Response
 // the highbay answer_decisions endpoint.
 func EncodeAnswerDecisionsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.StudioSnapshot)
+		res, _ := v.(*highbay.AnswerDecisionsResult)
 		enc := encoder(ctx, w)
 		body := NewAnswerDecisionsResponseBody(res)
 		w.WriteHeader(http.StatusOK)
@@ -10133,6 +10133,147 @@ func EncodeAnswerDecisionsError(encoder func(context.Context, http.ResponseWrite
 				body = formatter(ctx, res)
 			} else {
 				body = NewAnswerDecisionsForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
+// EncodeChangeDesignAnswerResponse returns an encoder for responses returned
+// by the highbay change_design_answer endpoint.
+func EncodeChangeDesignAnswerResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.DesignUpdate)
+		enc := encoder(ctx, w)
+		body := NewChangeDesignAnswerResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeChangeDesignAnswerRequest returns a decoder for requests sent to the
+// highbay change_design_answer endpoint.
+func DecodeChangeDesignAnswerRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.ChangeDesignAnswerPayload, error) {
+	return func(r *http.Request) (*highbay.ChangeDesignAnswerPayload, error) {
+		var payload *highbay.ChangeDesignAnswerPayload
+		var (
+			body ChangeDesignAnswerRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateChangeDesignAnswerRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			changeID string
+			updateID string
+
+			params = mux.Vars(r)
+		)
+		changeID = params["change_id"]
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		updateID = params["update_id"]
+		if utf8.RuneCountInString(updateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("update_id", updateID, utf8.RuneCountInString(updateID), 1, true))
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewChangeDesignAnswerPayload(&body, changeID, updateID)
+
+		return payload, nil
+	}
+}
+
+// EncodeChangeDesignAnswerError returns an encoder for errors returned by the
+// change_design_answer highbay endpoint.
+func EncodeChangeDesignAnswerError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewChangeDesignAnswerNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "conflict":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewChangeDesignAnswerConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "answer_update_started":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewChangeDesignAnswerAnswerUpdateStartedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "unprocessable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewChangeDesignAnswerUnprocessableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewChangeDesignAnswerForbiddenResponseBody(res)
 			}
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusForbidden)
@@ -12241,6 +12382,9 @@ func marshalHighbayDesignUpdateToDesignUpdateResponseBody(v *highbay.DesignUpdat
 	if v.Base != nil {
 		res.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(v.Base)
 	}
+	if v.Reply != nil {
+		res.Reply = marshalHighbayDesignAnswerToDesignAnswerResponseBody(v.Reply)
+	}
 	if v.Input.Kind() != "" {
 		switch string(v.Input.Kind()) {
 		case "document_edit":
@@ -12396,6 +12540,19 @@ func marshalHighbayDesignTextSourceUpdateToDesignTextSourceUpdateResponseBody(v 
 	return res
 }
 
+// marshalHighbayDesignAnswerToDesignAnswerResponseBody builds a value of type
+// *DesignAnswerResponseBody from a value of type *highbay.DesignAnswer.
+func marshalHighbayDesignAnswerToDesignAnswerResponseBody(v *highbay.DesignAnswer) *DesignAnswerResponseBody {
+	res := &DesignAnswerResponseBody{
+		DecisionKey:  v.DecisionKey,
+		Answer:       v.Answer,
+		Selection:    v.Selection,
+		SeenRevision: v.SeenRevision,
+	}
+
+	return res
+}
+
 // marshalHighbayDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditResponseBody
 // builds a value of type *DesignUpdateEditDocumentEditResponseBody from a
 // value of type *highbay.DesignUpdateEditBranchDocumentEdit.
@@ -12412,10 +12569,18 @@ func marshalHighbayDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditRes
 // builds a value of type *DesignUpdateEditAnswerResponseBody from a value of
 // type *highbay.DesignUpdateEditBranchAnswer.
 func marshalHighbayDesignUpdateEditAnswerToDesignUpdateEditAnswerResponseBody(v *highbay.DesignUpdateEditBranchAnswer) *DesignUpdateEditAnswerResponseBody {
-	res := &DesignUpdateEditAnswerResponseBody{
-		DecisionKey: v.DecisionKey,
-		Answer:      v.Answer,
-		Selection:   v.Selection,
+	res := &DesignUpdateEditAnswerResponseBody{}
+	if v.Choices != nil {
+		res.Choices = make([]*DesignAnswerResponseBody, len(v.Choices))
+		for i, val := range v.Choices {
+			if val == nil {
+				res.Choices[i] = nil
+				continue
+			}
+			res.Choices[i] = marshalHighbayDesignAnswerToDesignAnswerResponseBody(val)
+		}
+	} else {
+		res.Choices = []*DesignAnswerResponseBody{}
 	}
 
 	return res
@@ -13815,6 +13980,15 @@ func marshalHighbayWorkspaceActivityWorkToWorkspaceActivityWorkResponseBody(v *h
 			u := res.Actor
 			u.SetHighbay((string)(obj))
 			res.Actor = u
+		case "pending_answers":
+			actual, _ := v.Actor.AsPendingAnswers()
+			var obj *WorkspacePendingAnswersResponseBody
+			if actual != nil {
+				obj = marshalHighbayWorkspacePendingAnswersToWorkspacePendingAnswersResponseBody(actual)
+			}
+			u := res.Actor
+			u.SetPendingAnswers((*WorkspacePendingAnswersResponseBody)(obj))
+			res.Actor = u
 		}
 	}
 
@@ -13826,9 +14000,10 @@ func marshalHighbayWorkspaceActivityWorkToWorkspaceActivityWorkResponseBody(v *h
 // type *highbay.WorkspaceAgentActivity.
 func marshalHighbayWorkspaceAgentActivityToWorkspaceAgentActivityResponseBody(v *highbay.WorkspaceAgentActivity) *WorkspaceAgentActivityResponseBody {
 	res := &WorkspaceAgentActivityResponseBody{
-		Handle:   v.Handle,
-		State:    v.State,
-		Headline: v.Headline,
+		Handle:         v.Handle,
+		State:          v.State,
+		Headline:       v.Headline,
+		DesignUpdateID: v.DesignUpdateID,
 	}
 	if v.Steps != nil {
 		res.Steps = make([]*ProgressStepResponseBody, len(v.Steps))
@@ -13841,6 +14016,18 @@ func marshalHighbayWorkspaceAgentActivityToWorkspaceAgentActivityResponseBody(v 
 		}
 	} else {
 		res.Steps = []*ProgressStepResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayWorkspacePendingAnswersToWorkspacePendingAnswersResponseBody
+// builds a value of type *WorkspacePendingAnswersResponseBody from a value of
+// type *highbay.WorkspacePendingAnswers.
+func marshalHighbayWorkspacePendingAnswersToWorkspacePendingAnswersResponseBody(v *highbay.WorkspacePendingAnswers) *WorkspacePendingAnswersResponseBody {
+	res := &WorkspacePendingAnswersResponseBody{
+		UpdateID:        v.UpdateID,
+		RequestRevision: v.RequestRevision,
 	}
 
 	return res
@@ -17322,6 +17509,50 @@ func unmarshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(v *Decisi
 		u := res.Answer
 		u.SetCustomAnswer((highbay.DecisionChoiceBranchCustomAnswer)(obj))
 		res.Answer = u
+	}
+
+	return res
+}
+
+// marshalHighbayDecisionAnswerReceiptToDecisionAnswerReceiptResponseBody
+// builds a value of type *DecisionAnswerReceiptResponseBody from a value of
+// type *highbay.DecisionAnswerReceipt.
+func marshalHighbayDecisionAnswerReceiptToDecisionAnswerReceiptResponseBody(v *highbay.DecisionAnswerReceipt) *DecisionAnswerReceiptResponseBody {
+	res := &DecisionAnswerReceiptResponseBody{
+		DecisionKey: v.DecisionKey,
+	}
+	if v.Destination.Kind() != "" {
+		switch string(v.Destination.Kind()) {
+		case "recorded":
+			actual, _ := v.Destination.AsRecorded()
+			var obj *DecisionAnswerStateResponseBody
+			if actual != nil {
+				obj = marshalHighbayDecisionAnswerStateToDecisionAnswerStateResponseBody(actual)
+			}
+			u := res.Destination
+			u.SetRecorded((*DecisionAnswerStateResponseBody)(obj))
+			res.Destination = u
+		case "queued":
+			actual, _ := v.Destination.AsQueued()
+			var obj *DecisionAnswerDestinationQueuedResponseBody
+			if actual != nil {
+				obj = marshalHighbayDecisionAnswerDestinationQueuedToDecisionAnswerDestinationQueuedResponseBody(actual)
+			}
+			u := res.Destination
+			u.SetQueued((*DecisionAnswerDestinationQueuedResponseBody)(obj))
+			res.Destination = u
+		}
+	}
+
+	return res
+}
+
+// marshalHighbayDecisionAnswerDestinationQueuedToDecisionAnswerDestinationQueuedResponseBody
+// builds a value of type *DecisionAnswerDestinationQueuedResponseBody from a
+// value of type *highbay.DecisionAnswerDestinationBranchQueued.
+func marshalHighbayDecisionAnswerDestinationQueuedToDecisionAnswerDestinationQueuedResponseBody(v *highbay.DecisionAnswerDestinationBranchQueued) *DecisionAnswerDestinationQueuedResponseBody {
+	res := &DecisionAnswerDestinationQueuedResponseBody{
+		UpdateID: v.UpdateID,
 	}
 
 	return res

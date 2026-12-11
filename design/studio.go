@@ -651,6 +651,24 @@ var DecisionSubmission = Type("DecisionSubmission", func() {
 	Required("decision_key", "answer")
 })
 
+// DecisionAnswerReceipt identifies where one submitted answer was saved.
+var DecisionAnswerReceipt = Type("DecisionAnswerReceipt", func() {
+	Description("The accepted answer and where the owner can follow it after submission.")
+	Attribute("decision_key", String, "The Decision the person answered.", func() { MinLength(1) })
+	OneOf("destination", "Whether the revision implements the answer or an update owns the remaining work.", func() {
+		TypeName("DecisionAnswerDestination")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("recorded", DecisionAnswerState)
+		Attribute("queued", func() {
+			Description("The exact Design update that accepted the answer, including a resumed edit.")
+			Attribute("update_id", String, "Design update to reopen for the outcome.", func() { MinLength(1) })
+			Required("update_id")
+		})
+	})
+	Required("decision_key", "destination")
+})
+
 // SaveDiagramLayoutPayload saves the C4 view layout object for a Change Card or repository HEAD baseline.
 var SaveDiagramLayoutPayload = Type("SaveDiagramLayoutPayload", func() {
 	Description("Save the C4 view layout JSON object (node positions, relationship bend-point routes, and deleted-route flags) for view_key into the Change Card's layout map (when change_id is set) or baseline_layout.json (when viewing repository HEAD).")
@@ -718,7 +736,7 @@ func studioMethods() {
 	})
 
 	Method("answer_decisions", func() {
-		Description("Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. A selected option authorizes its declared commitment. Choices that need design work enter Design updates alongside document edits, and the Architect is notified once.")
+		Description("Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.")
 		Payload(func() {
 			Attribute("change_id", String, "Change Card identifier.", func() { MinLength(1) })
 			Attribute("request_revision", String, "Exact proposal revision the person saw when answering.", func() {
@@ -729,7 +747,10 @@ func studioMethods() {
 			})
 			Required("change_id", "request_revision", "answers")
 		})
-		Result(StudioSnapshot)
+		Result(func() {
+			Attribute("receipts", ArrayOf(DecisionAnswerReceipt), "Where each submitted answer was saved, in submission order.", func() { MinLength(1) })
+			Required("receipts")
+		})
 		Error("not_found", ErrorResult, "No Change Card or Decision exists with the given identifiers.")
 		Error("conflict", ErrorResult, "request_revision is not the change's latest revision.")
 		Error("unprocessable", ErrorResult, "A decision key is duplicated, or a selected option is not on its decision or has no commitment to authorize.")
@@ -739,6 +760,27 @@ func studioMethods() {
 			Response("not_found", StatusNotFound)
 			Response("conflict", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
+		})
+	})
+
+	Method("change_design_answer", func() {
+		Description("Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. A replacement on an update the Architect could not apply readies that update for another attempt. If the Architect is applying the update or already applied it, return a refusal without changing it.")
+		Payload(func() {
+			designUpdateIdentity()
+			Attribute("request_revision", String, "Exact proposal revision the person saw when changing the answer.", func() {
+				Pattern("^[0-9a-f]{64}$")
+			})
+			Attribute("answer", DecisionSubmission, "The decision already in the update and its replacement choice.")
+			Required("change_id", "update_id", "request_revision", "answer")
+		})
+		Result(DesignUpdate)
+		designUpdateWriteErrors()
+		Error("answer_update_started", ErrorResult, "The Architect is applying the addressed update or already applied it. No changes were saved.")
+		HTTP(func() {
+			POST("/changes/{change_id}/design-updates/{update_id}/answer")
+			Response(StatusOK)
+			designUpdateErrorResponses()
+			Response("answer_update_started", StatusConflict)
 		})
 	})
 

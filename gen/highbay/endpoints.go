@@ -114,6 +114,7 @@ type Endpoints struct {
 	GetStudioSnapshot           goa.Endpoint
 	GetStudioSourceIndex        goa.Endpoint
 	AnswerDecisions             goa.Endpoint
+	ChangeDesignAnswer          goa.Endpoint
 	ExportAgreedDesignView      goa.Endpoint
 	SubmitDesignReview          goa.Endpoint
 	RecordDissentResponse       goa.Endpoint
@@ -241,6 +242,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetStudioSnapshot:           NewGetStudioSnapshotEndpoint(s),
 		GetStudioSourceIndex:        NewGetStudioSourceIndexEndpoint(s),
 		AnswerDecisions:             NewAnswerDecisionsEndpoint(s),
+		ChangeDesignAnswer:          NewChangeDesignAnswerEndpoint(s),
 		ExportAgreedDesignView:      NewExportAgreedDesignViewEndpoint(s),
 		SubmitDesignReview:          NewSubmitDesignReviewEndpoint(s),
 		RecordDissentResponse:       NewRecordDissentResponseEndpoint(s),
@@ -358,6 +360,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetStudioSnapshot = m(e.GetStudioSnapshot)
 	e.GetStudioSourceIndex = m(e.GetStudioSourceIndex)
 	e.AnswerDecisions = m(e.AnswerDecisions)
+	e.ChangeDesignAnswer = m(e.ChangeDesignAnswer)
 	e.ExportAgreedDesignView = m(e.ExportAgreedDesignView)
 	e.SubmitDesignReview = m(e.SubmitDesignReview)
 	e.RecordDissentResponse = m(e.RecordDissentResponse)
@@ -1240,6 +1243,15 @@ func NewAnswerDecisionsEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*AnswerDecisionsPayload)
 		return s.AnswerDecisions(ctx, p)
+	}
+}
+
+// NewChangeDesignAnswerEndpoint returns an endpoint function that calls the
+// method "change_design_answer" of service "highbay".
+func NewChangeDesignAnswerEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ChangeDesignAnswerPayload)
+		return s.ChangeDesignAnswer(ctx, p)
 	}
 }
 

@@ -287,13 +287,7 @@ func (s *cardStore) stageDesignUpdateInputs(
 			retErr = errors.Join(retErr, os.RemoveAll(directory))
 		}
 	}()
-	input, err := json.MarshalIndent(struct {
-		genhighbay.DesignUpdate
-		AnswerToOpenQuestion *savedDesignAnswer `json:"answer_to_open_question,omitempty"`
-	}{
-		DesignUpdate:         update.Item,
-		AnswerToOpenQuestion: update.QuestionAnswer,
-	}, "", "  ")
+	input, err := architectUpdateInput(update.Item)
 	if err != nil {
 		return "", err
 	}
@@ -331,6 +325,45 @@ func (s *cardStore) stageDesignUpdateInputs(
 		return "", err
 	}
 	return directory, nil
+}
+
+// architectAnswer contains the choice the Architect can act on. Highbay
+// checks the proposal revision when applying the result.
+type architectAnswer struct {
+	DecisionKey string `json:"decision_key"`
+	Answer      string `json:"answer"`
+	Selection   string `json:"selection"`
+}
+
+// architectUpdateInput writes accepted words with the assignment. A revision
+// bound to an individual choice is a control-plane check.
+func architectUpdateInput(update genhighbay.DesignUpdate) ([]byte, error) {
+	var input json.RawMessage
+	var err error
+	if answers, ok := update.Input.AsAnswer(); ok {
+		choices := make([]architectAnswer, 0, len(answers.Choices))
+		for _, choice := range answers.Choices {
+			choices = append(choices, architectAnswer{choice.DecisionKey, choice.Answer, choice.Selection})
+		}
+		input, err = json.Marshal(struct {
+			Kind    genhighbay.DesignUpdateEditKind `json:"kind"`
+			Choices []architectAnswer               `json:"choices"`
+		}{update.Input.Kind(), choices})
+	} else {
+		input, err = json.Marshal(update.Input)
+	}
+	if err != nil {
+		return nil, err
+	}
+	var reply *architectAnswer
+	if answer := update.Reply; answer != nil {
+		reply = &architectAnswer{answer.DecisionKey, answer.Answer, answer.Selection}
+	}
+	return json.MarshalIndent(struct {
+		genhighbay.DesignUpdate
+		Input json.RawMessage
+		Reply *architectAnswer `json:",omitempty"`
+	}{DesignUpdate: update, Input: input, Reply: reply}, "", "  ")
 }
 
 // publishDesignUpdateInputs installs the prepared source without overwriting

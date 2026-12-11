@@ -16,10 +16,15 @@ export type DesignPosition =
   | { kind: "document"; file?: string; section?: string; format?: "markdown"; update?: string }
   | { kind: "changes" };
 
+// AnswerReceiptAddress identifies a saved answer or the exact update that owns it.
+export type AnswerReceiptAddress =
+  | { kind: "recorded"; decisionKey: string }
+  | { kind: "update"; updateID: string };
+
 type ProposalAddress = { revision: string; saved?: true } & (
-  { decision?: string; walk?: never; design?: never } |
-  { walk: WalkPosition; decision?: never; design?: never } |
-  { design: DesignPosition; decision?: never; walk?: never }
+  { decision?: string; receipt?: AnswerReceiptAddress; walk?: never; design?: never } |
+  { walk: WalkPosition; decision?: never; design?: never; receipt?: never } |
+  { design: DesignPosition; decision?: never; walk?: never; receipt?: never }
 );
 
 // VerdictTab names the three inline sections inside Validate.
@@ -71,6 +76,9 @@ export function workspaceURL(address: WorkspaceAddress): string {
       query.set("revision", address.proposal.revision);
       if (address.proposal.saved) query.set("version", "saved");
       if (address.proposal.decision !== undefined) query.set("decision", address.proposal.decision);
+      const receipt = address.proposal.receipt;
+      if (receipt?.kind === "update") query.set("answer-update", receipt.updateID);
+      else if (receipt !== undefined) query.set("recorded-answer", receipt.decisionKey);
       const walk = address.proposal.walk;
       if (walk?.kind === "scope") query.set("walk", "scope");
       if (walk?.kind === "flow") {
@@ -112,7 +120,14 @@ export function addressFromURL(search: string): WorkspaceAddress {
       if (walk !== undefined) return { kind: "change", id: change, proposal: { revision, saved, walk } };
       const design = designFromURL(query);
       if (design !== undefined) return { kind: "change", id: change, proposal: { revision, saved, design } };
-      return { kind: "change", id: change, proposal: { revision, saved, decision: query.get("decision") || undefined } };
+      const update = query.get("answer-update");
+      const recorded = query.get("recorded-answer");
+      const receipt: AnswerReceiptAddress | undefined = update
+        ? { kind: "update", updateID: update }
+        : recorded ? { kind: "recorded", decisionKey: recorded } : undefined;
+      return { kind: "change", id: change, proposal: {
+        revision, saved, decision: query.get("decision") || undefined, receipt,
+      } };
     }
     if (query.get("stage") === "discover") {
       return { kind: "change", id: change, discover: true };

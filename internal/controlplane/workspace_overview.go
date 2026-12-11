@@ -250,8 +250,8 @@ func (c *ControlPlane) appendProposalRequests(
 		default:
 			continue
 		}
-		for _, answer := range answersForUpdate(update) {
-			handled[answer.Choice.DecisionKey] = true
+		for answer := range answersForUpdate(update) {
+			handled[answer.DecisionKey] = true
 		}
 		if waiting, ok := update.Item.Status.AsNeedsAttention(); ok {
 			if question, ok := waiting.Attention.AsOpenedQuestion(); ok {

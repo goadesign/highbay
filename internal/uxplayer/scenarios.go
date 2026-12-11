@@ -68,6 +68,11 @@ var scenarios = map[string][]step{
 		{name: "project-ready", run: showFailedDesignProject},
 		{name: "design-evaluation-failed", run: evaluateFailedDesign},
 	},
+	"answer-receipt": {
+		{name: "proposal-with-choices", run: prepareAnswerFlow},
+		{name: "answers-taken", run: takeAnswerFlow},
+		{name: "answers-applied", run: publishAnswerFlow},
+	},
 }
 
 // startArchitect starts the managed role through the real user endpoint.

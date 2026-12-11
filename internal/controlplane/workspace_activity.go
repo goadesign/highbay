@@ -76,6 +76,28 @@ func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*ge
 			work: &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorHighbay(kind)},
 		})
 	}
+	// A saved answer can wait behind an earlier edit or an unavailable
+	// Architect. Its queue entry establishes what is waiting.
+	for _, record := range state.records {
+		changeID := record.card.ChangeID
+		for _, update := range record.designUpdates {
+			if update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending {
+				continue
+			}
+			if update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindAnswer && update.Item.Reply == nil {
+				continue
+			}
+			pending := &genhighbay.WorkspacePendingAnswers{
+				UpdateID: update.Item.UpdateID, RequestRevision: record.latest().card.RequestRevision,
+			}
+			entries = append(entries, activityWork{
+				subject: genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID)),
+				key:     "change:" + changeID,
+				at:      activityTimestamp(update.Item.AcceptedAt),
+				work:    &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorPendingAnswers(pending)},
+			})
+		}
+	}
 	if state.list.InitializingPhase != nil {
 		operation(project, "project", "initializing", time.Time{})
 	} else if baselineChecking {
@@ -166,6 +188,10 @@ func selectAgentActivity(
 		kind = "waiting_to_open"
 	}
 	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle, State: kind, Steps: []*genhighbay.ProgressStep{}}
+	if update := updates[changeID]; role.Role == "guide" && update != nil &&
+		update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
+		result.DesignUpdateID = &update.Item.UpdateID
+	}
 	if kind != "stopped" && kind != "stopped_before_open" && kind != "error" && role.Progress != nil &&
 		(role.State == "working" || role.State == "waiting" || attention != "") {
 		result.Headline = &role.Progress.Headline

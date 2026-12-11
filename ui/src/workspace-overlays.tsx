@@ -22,7 +22,7 @@ import {
 import type { WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
-import { WorkspaceActivity } from "./workspace-activity";
+import { WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
@@ -108,6 +108,7 @@ export interface WorkspaceOverlaysProps {
   address: WorkspaceAddress;
   stage?: "Discover" | "Design" | "Build" | "Validate";
   disconnected?: boolean;
+  answerHandoff?: AnswerHandoff;
   disabled: boolean;
   buildBusy: boolean;
   buildToPause: PausableBuild | undefined;
@@ -133,7 +134,7 @@ export interface WorkspaceOverlaysProps {
 
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
-  address, stage, disconnected = false, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
+  address, stage, disconnected = false, answerHandoff, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
@@ -522,6 +523,7 @@ export function WorkspaceOverlays({
       />
       <WorkspaceActivity
         address={address}
+        answerHandoff={answerHandoff}
         workspace={workspace}
         delivery={backgroundDelivery}
         changes={changes}

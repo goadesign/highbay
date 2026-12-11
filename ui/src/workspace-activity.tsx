@@ -1,5 +1,5 @@
 // The shell renders the workspace's selected activity without moving the stage.
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import type { MessageDeliveryTracker } from "./domain/conversation";
 import type { WorkspaceAddress } from "./domain/journey";
 import {
@@ -28,7 +28,14 @@ interface WorkspaceActivityProps {
   agents: AgentsController;
   disabled: boolean;
   disconnected: boolean;
+  answerHandoff?: AnswerHandoff;
   onNavigate: (address: WorkspaceAddress) => void;
+}
+
+// AnswerHandoff ties one successful browser send to an accepted update.
+export interface AnswerHandoff {
+  changeID: string;
+  updateID?: string;
 }
 
 interface ActivityPresentation {
@@ -43,6 +50,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const [preference, setPreference] = useState(() => storedValue(expandedKey));
   const [phone, setPhone] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(phoneQuery).matches);
   const [openedResult, setOpenedResult] = useState(() => storedValue(openedResultKey));
+  const handoffDot = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (typeof window.matchMedia !== "function") return;
     const query = window.matchMedia(phoneQuery);
@@ -66,6 +74,35 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     : showsOpenBuild(address, workspace.open_build) && targetID !== undefined ? "build:" + targetID
       : address.kind === "change" ? "change:" + address.id : "project";
   const observed = props.disconnected ? [] : workspace.activity;
+  useEffect(() => {
+    const handoff = props.answerHandoff;
+    if (handoff === undefined) return;
+    if (handoff.updateID !== undefined && !window.matchMedia(phoneQuery).matches) setPreference("open");
+    let motion: Animation | undefined;
+    const frame = window.requestAnimationFrame(() => {
+      const source = document.querySelector<HTMLElement>(".answer-receipt");
+      const targets = Array.from(document.querySelectorAll<HTMLElement>("[data-activity-update]"))
+        .filter((element) => element.dataset.activityUpdate === handoff.updateID);
+      const target = targets.find((element) => element.classList.contains("activity-panel-role") &&
+        element.getClientRects().length > 0) ?? targets[0];
+      const focus = document.querySelector<HTMLElement>(".decision-stepper h2") ??
+        source?.querySelector<HTMLElement>(".answer-receipt-heading h2");
+      focus?.focus({ preventScroll: true });
+      if (source === null || target === undefined || typeof handoffDot.current?.animate !== "function" ||
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const from = source.getBoundingClientRect();
+      const to = target.getBoundingClientRect();
+      const easing = getComputedStyle(document.documentElement).getPropertyValue("--ease-accel").trim();
+      motion = handoffDot.current.animate([
+        { transform: `translate(${from.right - 18}px, ${from.top + 16}px)`, opacity: 1 },
+        { transform: `translate(${to.left + 14}px, ${to.top + 14}px)`, opacity: 0 },
+      ], { duration: 260, easing });
+    });
+    return () => {
+      window.cancelAnimationFrame(frame);
+      motion?.cancel();
+    };
+  }, [props.answerHandoff]);
 
   useEffect(() => {
     if (openRunID === undefined || openedResult === openRunID) return;
@@ -84,6 +121,27 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
         const role = roles.get(actor.value.handle);
         return role === undefined ? [] : [describeAgent(props, role, actor.value)];
       }
+      if (actor.type === "pending_answers" && subject.type === "change") {
+        const { update_id, request_revision } = actor.value;
+        const receipt = address.kind === "change" && address.id === subject.value ? address.proposal?.receipt : undefined;
+        const open: ActivityPanelAction = {
+          label: "Review answers",
+          onClick: () => onNavigate({ kind: "change", id: subject.value, proposal: {
+            revision: request_revision, receipt: { kind: "update", updateID: update_id },
+          } }),
+        };
+        return [{
+          row: {
+            title: "Architect", updateID: update_id, detail: "Answers waiting", tone: "queued",
+            announcement: "Answers waiting for the Architect",
+          },
+          role: {
+            handle: "answer-update:" + update_id, updateID: update_id, title: "Saved answers",
+            actions: receipt?.kind === "update" && receipt.updateID === update_id ? undefined : [{ ...open, id: "open" }],
+          },
+        } satisfies ActivityPresentation];
+      }
+      if (actor.type !== "highbay") return [];
       const run = subject.type === "verification" ? subject.value : undefined;
       const finished = actor.value === "verification_passed";
       if (finished && (run === undefined || openedResult === run.run_id)) return [];
@@ -136,13 +194,16 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
     setPreference(next);
     saveStoredValue(expandedKey, next);
   }
-  return <ActivityPanel row={row} groups={details} expanded={expanded} focusHandle={focusHandle} onToggle={toggle}
-    onFocusHandled={() => {
-      props.agents.consumeActivityFocus();
-      setPreference("open");
-      saveStoredValue(expandedKey, "open");
-    }}
-  />;
+  return <>
+    <span className="answer-handoff-dot" ref={handoffDot} aria-hidden="true" />
+    <ActivityPanel row={row} groups={details} expanded={expanded} focusHandle={focusHandle} onToggle={toggle}
+      onFocusHandled={() => {
+        props.agents.consumeActivityFocus();
+        setPreference("open");
+        saveStoredValue(expandedKey, "open");
+      }}
+    />
+  </>;
 }
 
 // describeSubject labels the server's subject while keeping its identity as the display key.
@@ -233,12 +294,13 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
   return {
     agent: true,
     row: {
-      title: name, detail: sent ?? (tone === "working" && doing >= 0 ? work.steps[doing].title : detail),
+      title: name, updateID: work.design_update_id,
+      detail: sent ?? (tone === "working" && doing >= 0 ? work.steps[doing].title : detail),
       tone, count, action: recovery ?? action,
       announcement: tone === "working" ? `${name} has work in progress` : `${name}. ${detail}`,
     },
     role: {
-      handle: role.handle, title: name, summary: sent ?? detail, steps: work.steps, messages,
+      handle: role.handle, updateID: work.design_update_id, title: name, summary: sent ?? detail, steps: work.steps, messages,
       error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
       actions: [recovery, terminal, message].filter((item) => item !== undefined),
     },

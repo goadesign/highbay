@@ -36,7 +36,7 @@ import type {
   BuildAgreement, ChangeBuild, ChangeRevision,
   Operations, RoleAgentChoice, StudioSnapshot, TestFindings, WorkspaceOverview,
 } from "./types";
-import type { Transport } from "./transport";
+import type { Outcome, Transport } from "./transport";
 import type { AdoptionController } from "./workspace-adoption-controller";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
@@ -116,11 +116,11 @@ export interface WorkspaceStageBodyProps {
     approved: readonly BuildAgreement[],
     pending: readonly ChangeRevision[],
   ) => void;
-  onUpdateProposal: <K extends "answer_decisions" | "decline_revision" | "defer_proposal" | "send_team_message">(
+  onUpdateProposal: <K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "defer_proposal" | "send_team_message">(
     operation: K,
     payload: Operations[K]["request"],
     next: WorkspaceAddress,
-  ) => void;
+  ) => Promise<Outcome<Operations[K]["result"]> | undefined>;
   waking: boolean;
   wakeMessage: string | null;
   startingSavedBrief: boolean;
@@ -768,6 +768,10 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         />
       );
     }
+    const receipt = address.proposal?.receipt;
+    const receiptUpdate = receipt?.kind === "update"
+      ? savedCard?.design_updates?.items.find((item) => item.update_id === receipt.updateID)
+      : undefined;
     return (
       <ProposalView
         key={changeID}
@@ -777,6 +781,8 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         updateNotice={revisionNotice}
         designUpdatesAction={historyButton}
         decisionKey={address.proposal?.decision}
+        receipt={receipt}
+        receiptUpdate={receiptUpdate}
         questionsToAnswer={questionsToAnswer}
         original={<OriginalBrief brief={brief} />}
         boundary={boundary === undefined ? undefined : (
@@ -809,15 +815,20 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: changeID, proposal: { revision: savedCard.request_revision, saved: true },
         }) : undefined}
         onDecision={(decision) => onNavigate({ kind: "change", id: changeID, proposal: { revision: requestRevision, decision } }, selected)}
-        onAnswerBatch={(batch, nextDecision) => {
+        onAnswer={(question, answer, nextDecision) => {
           const afterAnswer: WorkspaceAddress = nextDecision === undefined
             ? next : { kind: "change", id: changeID, proposal: { revision: requestRevision, decision: nextDecision } };
-          if (batch.kind === "flow" && batch.submissions.length > 0) {
-            onUpdateProposal("answer_decisions", { change_id: changeID, request_revision: requestRevision, answers: batch.submissions }, afterAnswer);
-          } else if (batch.kind === "ambiguity" && Object.keys(batch.answers).length > 0) {
-            onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, batch.answers), afterAnswer);
+          if (question.fromFlow) {
+            onUpdateProposal("answer_decisions", {
+              change_id: changeID, request_revision: requestRevision, answers: [{ decision_key: question.key, answer }],
+            }, afterAnswer);
+          } else {
+            onUpdateProposal("send_team_message", reviseAnswersMessage(changeID, requestRevision, { [question.key]: answer.value }), afterAnswer);
           }
         }}
+        onChangeAnswer={(updateID, answer) => onUpdateProposal("change_design_answer", {
+          change_id: changeID, update_id: updateID, request_revision: requestRevision, answer,
+        }, address)}
         replacingBuild={replacingBuild}
         onDefer={target === undefined || !readyProposal ? undefined : () => onUpdateProposal("defer_proposal", {
           change_id: changeID, request_revision: requestRevision,

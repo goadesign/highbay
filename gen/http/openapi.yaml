@@ -1625,7 +1625,7 @@ paths:
             tags:
                 - highbay
             summary: answer_decisions highbay
-            description: Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. A selected option authorizes its declared commitment. Choices that need design work enter Design updates alongside document edits, and the Architect is notified once.
+            description: Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.
             operationId: highbay#answer_decisions
             parameters:
                 - name: change_id
@@ -1646,35 +1646,9 @@ paths:
                 "200":
                     description: OK response.
                     schema:
-                        $ref: '#/definitions/StudioSnapshot'
+                        $ref: '#/definitions/HighbayAnswerDecisionsResponseBody'
                         required:
-                            - subject_kind
-                            - based_on
-                            - agreed_predecessors
-                            - head_verified
-                            - refresh_state
-                            - stale
-                            - diagnostics
-                            - model_json
-                            - system_context_views
-                            - services_views
-                            - layout_json
-                            - baseline_layout_dirty
-                            - areas
-                            - flows
-                            - proposal_flow_keys
-                            - decisions
-                            - decision_answers
-                            - skeptic_status
-                            - skeptic_findings
-                            - defects_to_recheck
-                            - trace_ticks
-                            - service_contracts
-                            - pulse_streams
-                            - pulse_pools
-                            - design_docs
-                            - compared_with
-                            - changes
+                            - receipts
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     schema:
@@ -2137,6 +2111,99 @@ paths:
                     description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
                     schema:
                         $ref: '#/definitions/HighbaySubmitDesignUpdateUnprocessableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unprocessable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /changes/{change_id}/design-updates/{update_id}/answer:
+        post:
+            tags:
+                - highbay
+            summary: change_design_answer highbay
+            description: Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. A replacement on an update the Architect could not apply readies that update for another attempt. If the Architect is applying the update or already applied it, return a refusal without changing it.
+            operationId: highbay#change_design_answer
+            parameters:
+                - name: change_id
+                  in: path
+                  description: Change Card owning the update.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: update_id
+                  in: path
+                  description: Saved Design update to act on.
+                  required: true
+                  type: string
+                  minLength: 1
+                - name: change_design_answer_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayChangeDesignAnswerRequestBody'
+                    required:
+                        - request_revision
+                        - answer
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/DesignUpdate'
+                        required:
+                            - update_id
+                            - accepted_at
+                            - source
+                            - base
+                            - input
+                            - status
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayChangeDesignAnswerForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The named change, document, or Design update does not exist.'
+                    schema:
+                        $ref: '#/definitions/HighbayChangeDesignAnswerNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: |-
+                        conflict: The saved revision, update state, or retry key does not permit the requested write.
+
+                        answer_update_started: The Architect is applying the addressed update or already applied it. No changes were saved.
+                    schema:
+                        $ref: '#/definitions/HighbayChangeDesignAnswerConflictResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: conflict
+                            temporary: false
+                            timeout: false
+                "422":
+                    description: 'unprocessable: The supplied input cannot be accepted as a Design update.'
+                    schema:
+                        $ref: '#/definitions/HighbayChangeDesignAnswerUnprocessableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -14006,6 +14073,11 @@ definitions:
                         kind: document_edit
                         markdown: Pariatur optio error et iure.
                         path: Qui voluptates sint omnis odio itaque.
+                      reply:
+                        answer: "\U000D860F"
+                        decision_key: szs
+                        seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                        selection: custom_answer
                       source: undo
                       status:
                         state: applying
@@ -14019,6 +14091,11 @@ definitions:
                         kind: document_edit
                         markdown: Pariatur optio error et iure.
                         path: Qui voluptates sint omnis odio itaque.
+                      reply:
+                        answer: "\U000D860F"
+                        decision_key: szs
+                        seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                        selection: custom_answer
                       source: undo
                       status:
                         state: applying
@@ -14032,6 +14109,11 @@ definitions:
                         kind: document_edit
                         markdown: Pariatur optio error et iure.
                         path: Qui voluptates sint omnis odio itaque.
+                      reply:
+                        answer: "\U000D860F"
+                        decision_key: szs
+                        seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                        selection: custom_answer
                       source: undo
                       status:
                         state: applying
@@ -17933,6 +18015,106 @@ definitions:
             - operation
             - uncommitted
             - uncommitted_count
+    DecisionAnswerReceipt:
+        title: DecisionAnswerReceipt
+        type: object
+        properties:
+            decision_key:
+                type: string
+                description: The Decision the person answered.
+                example: kqf
+                minLength: 1
+            destination:
+                type: object
+                description: Whether the revision implements the answer or an update owns the remaining work.
+                example:
+                    answer: w
+                    commitment: Deleniti ut quidem quis ab.
+                    decision_key: 56t
+                    kind: recorded
+                    seen_revision: hl
+                    status: superseded
+                    superseded_by: Voluptatem eos voluptas dignissimos harum at.
+                    verified_at_revision: Est dolores magni illo dolores vitae.
+                anyOf:
+                    - type: object
+                      properties:
+                        answer:
+                            type: string
+                            description: Chosen option label or custom user text.
+                            example: w4l
+                            minLength: 1
+                        commitment:
+                            type: string
+                            description: Exact promise the person authorized by selecting a declared option. Free text and exploratory choices do not authorize a declared promise.
+                            example: Vel doloribus.
+                        decision_key:
+                            type: string
+                            description: Decision key.
+                            example: 8yp
+                            minLength: 1
+                        kind:
+                            type: string
+                            enum:
+                                - recorded
+                        seen_revision:
+                            type: string
+                            description: request_revision visible to the user when the answer was submitted.
+                            example: l
+                            minLength: 1
+                        status:
+                            type: string
+                            description: 'Resolution state: confirmed, draft, pending_architect, options_updated, or superseded.'
+                            example: pending_architect
+                            enum:
+                                - confirmed
+                                - draft
+                                - pending_architect
+                                - options_updated
+                                - superseded
+                        superseded_by:
+                            type: string
+                            description: Later Decision key or gesture description that modified those keys after verified_at_revision.
+                            example: Maxime dolor qui consequuntur eaque vero est.
+                        verified_at_revision:
+                            type: string
+                            description: request_revision where the chosen Option's structural deltas were verified.
+                            example: Minima libero sit.
+                      required:
+                        - decision_key
+                        - answer
+                        - seen_revision
+                        - status
+                        - kind
+                    - type: object
+                      properties:
+                        kind:
+                            type: string
+                            enum:
+                                - queued
+                        update_id:
+                            type: string
+                            description: Design update to reopen for the outcome.
+                            example: 0g
+                            minLength: 1
+                      required:
+                        - update_id
+                        - kind
+        description: The accepted answer and where the owner can follow it after submission.
+        example:
+            decision_key: kqf
+            destination:
+                answer: w
+                commitment: Deleniti ut quidem quis ab.
+                decision_key: 56t
+                kind: recorded
+                seen_revision: hl
+                status: superseded
+                superseded_by: Voluptatem eos voluptas dignissimos harum at.
+                verified_at_revision: Est dolores magni illo dolores vitae.
+        required:
+            - decision_key
+            - destination
     DecisionAnswerState:
         title: DecisionAnswerState
         type: object
@@ -18057,6 +18239,43 @@ definitions:
         required:
             - change_id
             - request_revision
+    DesignAnswer:
+        title: DesignAnswer
+        type: object
+        properties:
+            answer:
+                type: string
+                description: The person's exact answer.
+                example: "\U000D860F"
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+            decision_key:
+                type: string
+                description: Decision whose answer will change.
+                example: szs
+                minLength: 1
+            seen_revision:
+                type: string
+                description: Exact proposal that defined the question and choices when the person answered.
+                example: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                pattern: ^[0-9a-f]{64}$
+            selection:
+                type: string
+                description: Whether the person selected an option or entered words.
+                example: custom_answer
+                enum:
+                    - selected_option
+                    - custom_answer
+        description: The Decision and option label or custom words the person asked the Architect to use.
+        example:
+            answer: "\U000D860F"
+            decision_key: szs
+            seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+            selection: custom_answer
+        required:
+            - decision_key
+            - answer
+            - selection
+            - seen_revision
     DesignSnapshot:
         title: DesignSnapshot
         type: object
@@ -18160,29 +18379,31 @@ definitions:
                         - kind
                     - type: object
                       properties:
-                        answer:
-                            type: string
-                            description: The person's exact answer.
-                            example: Ut facilis dolor repellendus impedit aspernatur.
-                        decision_key:
-                            type: string
-                            description: Decision whose answer will change.
-                            example: Harum corrupti blanditiis.
+                        choices:
+                            type: array
+                            items:
+                                $ref: '#/definitions/DesignAnswer'
+                            description: Accepted choices in order, each for a distinct Decision.
+                            example:
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                                - answer: "\U000D860F"
+                                  decision_key: szs
+                                  seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                                  selection: custom_answer
+                            minItems: 1
                         kind:
                             type: string
                             enum:
                                 - answer
-                        selection:
-                            type: string
-                            description: Whether the person selected an option or entered words.
-                            example: custom_answer
-                            enum:
-                                - selected_option
-                                - custom_answer
                       required:
-                        - decision_key
-                        - answer
-                        - selection
+                        - choices
                         - kind
                     - type: object
                       properties:
@@ -18210,6 +18431,8 @@ definitions:
                       required:
                         - target_update_id
                         - kind
+            reply:
+                $ref: '#/definitions/DesignAnswer'
             source:
                 type: string
                 description: Where the accepted input came from.
@@ -18393,6 +18616,11 @@ definitions:
                 kind: document_edit
                 markdown: Pariatur optio error et iure.
                 path: Qui voluptates sint omnis odio itaque.
+            reply:
+                answer: "\U000D860F"
+                decision_key: szs
+                seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                selection: custom_answer
             source: undo
             status:
                 state: applying
@@ -18507,6 +18735,11 @@ definitions:
                         kind: document_edit
                         markdown: Pariatur optio error et iure.
                         path: Qui voluptates sint omnis odio itaque.
+                      reply:
+                        answer: "\U000D860F"
+                        decision_key: szs
+                        seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                        selection: custom_answer
                       source: undo
                       status:
                         state: applying
@@ -18520,6 +18753,11 @@ definitions:
                         kind: document_edit
                         markdown: Pariatur optio error et iure.
                         path: Qui voluptates sint omnis odio itaque.
+                      reply:
+                        answer: "\U000D860F"
+                        decision_key: szs
+                        seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                        selection: custom_answer
                       source: undo
                       status:
                         state: applying
@@ -18533,6 +18771,11 @@ definitions:
                         kind: document_edit
                         markdown: Pariatur optio error et iure.
                         path: Qui voluptates sint omnis odio itaque.
+                      reply:
+                        answer: "\U000D860F"
+                        decision_key: szs
+                        seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                        selection: custom_answer
                       source: undo
                       status:
                         state: applying
@@ -18556,6 +18799,11 @@ definitions:
                     kind: document_edit
                     markdown: Pariatur optio error et iure.
                     path: Qui voluptates sint omnis odio itaque.
+                  reply:
+                    answer: "\U000D860F"
+                    decision_key: szs
+                    seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                    selection: custom_answer
                   source: undo
                   status:
                     state: applying
@@ -18569,6 +18817,11 @@ definitions:
                     kind: document_edit
                     markdown: Pariatur optio error et iure.
                     path: Qui voluptates sint omnis odio itaque.
+                  reply:
+                    answer: "\U000D860F"
+                    decision_key: szs
+                    seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                    selection: custom_answer
                   source: undo
                   status:
                     state: applying
@@ -18582,6 +18835,11 @@ definitions:
                     kind: document_edit
                     markdown: Pariatur optio error et iure.
                     path: Qui voluptates sint omnis odio itaque.
+                  reply:
+                    answer: "\U000D860F"
+                    decision_key: szs
+                    seen_revision: 6ad458c734649f94b493c9b74d6bce2222006569ba84bb615181982232e35ca1
+                    selection: custom_answer
                   source: undo
                   status:
                     state: applying
@@ -20199,6 +20457,81 @@ definitions:
         required:
             - request_revision
             - answers
+    HighbayAnswerDecisionsResponseBody:
+        title: HighbayAnswerDecisionsResponseBody
+        type: object
+        properties:
+            receipts:
+                type: array
+                items:
+                    $ref: '#/definitions/DecisionAnswerReceipt'
+                description: Where each submitted answer was saved, in submission order.
+                example:
+                    - decision_key: kqf
+                      destination:
+                        answer: w
+                        commitment: Deleniti ut quidem quis ab.
+                        decision_key: 56t
+                        kind: recorded
+                        seen_revision: hl
+                        status: superseded
+                        superseded_by: Voluptatem eos voluptas dignissimos harum at.
+                        verified_at_revision: Est dolores magni illo dolores vitae.
+                    - decision_key: kqf
+                      destination:
+                        answer: w
+                        commitment: Deleniti ut quidem quis ab.
+                        decision_key: 56t
+                        kind: recorded
+                        seen_revision: hl
+                        status: superseded
+                        superseded_by: Voluptatem eos voluptas dignissimos harum at.
+                        verified_at_revision: Est dolores magni illo dolores vitae.
+                    - decision_key: kqf
+                      destination:
+                        answer: w
+                        commitment: Deleniti ut quidem quis ab.
+                        decision_key: 56t
+                        kind: recorded
+                        seen_revision: hl
+                        status: superseded
+                        superseded_by: Voluptatem eos voluptas dignissimos harum at.
+                        verified_at_revision: Est dolores magni illo dolores vitae.
+                minItems: 1
+        example:
+            receipts:
+                - decision_key: kqf
+                  destination:
+                    answer: w
+                    commitment: Deleniti ut quidem quis ab.
+                    decision_key: 56t
+                    kind: recorded
+                    seen_revision: hl
+                    status: superseded
+                    superseded_by: Voluptatem eos voluptas dignissimos harum at.
+                    verified_at_revision: Est dolores magni illo dolores vitae.
+                - decision_key: kqf
+                  destination:
+                    answer: w
+                    commitment: Deleniti ut quidem quis ab.
+                    decision_key: 56t
+                    kind: recorded
+                    seen_revision: hl
+                    status: superseded
+                    superseded_by: Voluptatem eos voluptas dignissimos harum at.
+                    verified_at_revision: Est dolores magni illo dolores vitae.
+                - decision_key: kqf
+                  destination:
+                    answer: w
+                    commitment: Deleniti ut quidem quis ab.
+                    decision_key: 56t
+                    kind: recorded
+                    seen_revision: hl
+                    status: superseded
+                    superseded_by: Voluptatem eos voluptas dignissimos harum at.
+                    verified_at_revision: Est dolores magni illo dolores vitae.
+        required:
+            - receipts
     HighbayAnswerDecisionsUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
@@ -22101,6 +22434,242 @@ definitions:
             - timeout
             - fault
     HighbayCancelDesignUpdateUnprocessableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayChangeDesignAnswerAnswerUpdateStartedResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayChangeDesignAnswerConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayChangeDesignAnswerForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayChangeDesignAnswerNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayChangeDesignAnswerRequestBody:
+        title: HighbayChangeDesignAnswerRequestBody
+        type: object
+        properties:
+            answer:
+                $ref: '#/definitions/DecisionSubmission'
+            request_revision:
+                type: string
+                description: Exact proposal revision the person saw when changing the answer.
+                example: c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e
+                pattern: ^[0-9a-f]{64}$
+        example:
+            answer:
+                answer:
+                    type: selected_option
+                    value: "\U000DA5A1"
+                decision_key: "55"
+            request_revision: c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e
+        required:
+            - request_revision
+            - answer
+    HighbayChangeDesignAnswerUnprocessableResponseBody:
         title: 'Mediatype identifier: application/vnd.goa.error; view=default'
         type: object
         properties:
@@ -74873,6 +75442,7 @@ definitions:
                     - actor:
                         type: agent
                         value:
+                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -74892,6 +75462,7 @@ definitions:
                     - actor:
                         type: agent
                         value:
+                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -74920,6 +75491,7 @@ definitions:
                 - actor:
                     type: agent
                     value:
+                        design_update_id: 6g
                         handle: v1
                         headline: Accusantium explicabo adipisci.
                         state: auth
@@ -74939,6 +75511,7 @@ definitions:
                 - actor:
                     type: agent
                     value:
+                        design_update_id: 6g
                         handle: v1
                         headline: Accusantium explicabo adipisci.
                         state: auth
@@ -74964,10 +75537,11 @@ definitions:
         properties:
             actor:
                 type: object
-                description: Agent work or an operation performed by Highbay.
+                description: The role, project operation, or saved answers that have work.
                 example:
                     type: agent
                     value:
+                        design_update_id: 6g
                         handle: v1
                         headline: Accusantium explicabo adipisci.
                         state: auth
@@ -75013,11 +75587,23 @@ definitions:
                       required:
                         - type
                         - value
-        description: Observed work performed by a registered agent or by Highbay.
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - pending_answers
+                        value:
+                            $ref: '#/definitions/WorkspacePendingAnswers'
+                      required:
+                        - type
+                        - value
+        description: Work observed by the server, including accepted answers waiting for their turn.
         example:
             actor:
                 type: agent
                 value:
+                    design_update_id: 6g
                     handle: v1
                     headline: Accusantium explicabo adipisci.
                     state: auth
@@ -75093,6 +75679,11 @@ definitions:
         title: WorkspaceAgentActivity
         type: object
         properties:
+            design_update_id:
+                type: string
+                description: The Design update this role has taken, when its assignment is a Design update.
+                example: 6g
+                minLength: 1
             handle:
                 type: string
                 description: The role's handle in the same workspace's team snapshot.
@@ -75139,6 +75730,7 @@ definitions:
                       title: m8
         description: A registered agent's observed work for the selected subject and reported checklist.
         example:
+            design_update_id: 6g
             handle: v1
             headline: Accusantium explicabo adipisci.
             state: auth
@@ -75678,6 +76270,7 @@ definitions:
                         - actor:
                             type: agent
                             value:
+                                design_update_id: 6g
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
                                 state: auth
@@ -75697,6 +76290,7 @@ definitions:
                         - actor:
                             type: agent
                             value:
+                                design_update_id: 6g
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
                                 state: auth
@@ -75722,6 +76316,7 @@ definitions:
                         - actor:
                             type: agent
                             value:
+                                design_update_id: 6g
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
                                 state: auth
@@ -75741,6 +76336,7 @@ definitions:
                         - actor:
                             type: agent
                             value:
+                                design_update_id: 6g
                                 handle: v1
                                 headline: Accusantium explicabo adipisci.
                                 state: auth
@@ -76212,6 +76808,7 @@ definitions:
                     - actor:
                         type: agent
                         value:
+                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -76231,6 +76828,7 @@ definitions:
                     - actor:
                         type: agent
                         value:
+                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -76256,6 +76854,7 @@ definitions:
                     - actor:
                         type: agent
                         value:
+                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -76275,6 +76874,7 @@ definitions:
                     - actor:
                         type: agent
                         value:
+                            design_update_id: 6g
                             handle: v1
                             headline: Accusantium explicabo adipisci.
                             state: auth
@@ -77090,6 +77690,27 @@ definitions:
             - has_current_design
             - waiting
             - unreadable
+    WorkspacePendingAnswers:
+        title: WorkspacePendingAnswers
+        type: object
+        properties:
+            request_revision:
+                type: string
+                description: Proposal to open beside the waiting answers.
+                example: t
+                minLength: 1
+            update_id:
+                type: string
+                description: Exact saved update holding the waiting answers.
+                example: "7"
+                minLength: 1
+        description: Answers saved on a Change Card that the Architect has yet to take.
+        example:
+            request_revision: t
+            update_id: "7"
+        required:
+            - update_id
+            - request_revision
     WorkspaceProposal:
         title: WorkspaceProposal
         type: object

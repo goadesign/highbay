@@ -17,7 +17,7 @@ import { isUnblockedNewWorkspace } from "./domain/adoption";
 import type { AgentChoices } from "./domain/launch-choices";
 import {
   addressFromURL, workspaceURL,
-  type VerdictAddress, type WorkspaceAddress,
+  type AnswerReceiptAddress, type VerdictAddress, type WorkspaceAddress,
 } from "./domain/journey";
 import type {
   BuildAgreement, ChangeBuild, ChangeRevision,
@@ -42,6 +42,7 @@ import {
 } from "./workspace-route";
 import { createSessionController } from "./workspace-session-controller";
 import { WorkspaceStageBody } from "./workspace-stage-body";
+import type { AnswerHandoff } from "./workspace-activity";
 
 const waitRetryMS = 4000;
 
@@ -81,6 +82,7 @@ export function bootstrapViewsPage() {
   let subjectError: string | null = null;
   let proposalError: string | null = null;
   let proposalPending = false;
+  let answerHandoff: AnswerHandoff | undefined;
   let answerDraft: { key: string; value: QuestionDraft } | null = null;
   let reconnecting = false;
   // Keep the active read and its cancellation together so callers can wait
@@ -166,6 +168,7 @@ export function bootstrapViewsPage() {
   }
 
   function navigate(next: WorkspaceAddress, content: SelectedChangeContent | null = null, skipRefresh = false) {
+    answerHandoff = undefined;
     const currentWalk = address.kind === "change" ? address.proposal?.walk : undefined;
     const nextWalk = next.kind === "change" ? next.proposal?.walk : undefined;
     const inspect = (address.kind === "change" && address.proposal?.design !== undefined) ||
@@ -195,13 +198,13 @@ export function bootstrapViewsPage() {
     if (!skipRefresh && !sameDesignRead && !sameMergedRead) void refresh();
   }
 
-  async function refresh(): Promise<boolean> {
+  async function refresh(preserveStage = false): Promise<boolean> {
     if (!sessionCtrl.isActive()) return false;
     const session = sessionCtrl.state.session;
     const current = address;
     refreshRequest?.controller.abort();
     const controller = new AbortController();
-    let read = { address: current, controller, result: refreshOnce(current, controller) };
+    let read = { address: current, controller, result: refreshOnce(current, controller, preserveStage) };
     refreshRequest = read;
     let updated = await read.result;
     while (!updated && read.controller.signal.aborted && sessionCtrl.state.session === session &&
@@ -224,7 +227,7 @@ export function bootstrapViewsPage() {
   }
 
   // Refresh one address from the workspace and the reads its view requires.
-  async function refreshOnce(current: WorkspaceAddress, controller: AbortController): Promise<boolean> {
+  async function refreshOnce(current: WorkspaceAddress, controller: AbortController, preserveStage: boolean): Promise<boolean> {
     const repository = current.kind === "project-design" ? request("get_studio_snapshot", {}, controller.signal) : null;
     const [overview, latestDesign] = await Promise.all([request("get_workspace", {}, controller.signal), repository]);
     if (controller.signal.aborted) return false;
@@ -301,7 +304,7 @@ export function bootstrapViewsPage() {
     reconnecting = false;
     readError = null;
     documentDrafts.resume();
-    render(address !== current);
+    render(preserveStage || address !== current);
     const agreement = selected?.design?.snapshot.agreement?.state;
     if (!agents.state.optionsChecked && (current.kind === "project" || agreement === "ready" || agreement === "skeptic_running")) {
       void agents.refreshOptions();
@@ -457,7 +460,7 @@ export function bootstrapViewsPage() {
     }
   }
 
-  async function updateProposal<K extends "answer_decisions" | "decline_revision" | "defer_proposal" | "send_team_message">(
+  async function updateProposal<K extends "answer_decisions" | "change_design_answer" | "decline_revision" | "defer_proposal" | "send_team_message">(
     operation: K, payload: Operations[K]["request"], next: WorkspaceAddress,
   ) {
     if (proposalPending || !canAct()) return;
@@ -480,7 +483,33 @@ export function bootstrapViewsPage() {
     }
     if (address !== before) {
       render();
-      return;
+      return result;
+    }
+    if (result.ok && "receipts" in result.result && before.kind === "change" && selected?.design !== undefined) {
+      const [accepted] = result.result.receipts;
+      if (accepted !== undefined) {
+        const previous = before.proposal?.receipt;
+        const receipt: AnswerReceiptAddress = accepted.destination.kind === "queued"
+          ? { kind: "update", updateID: accepted.destination.update_id }
+          : previous?.kind === "update" ? previous : { kind: "recorded", decisionKey: accepted.decision_key };
+        answerHandoff = {
+          changeID: before.id,
+          updateID: accepted.destination.kind === "queued" ? accepted.destination.update_id : undefined,
+        };
+        address = { kind: "change", id: before.id, proposal: {
+          revision: selected.design.revision.request_revision,
+          decision: before.proposal?.decision,
+          receipt,
+        } };
+        window.history.replaceState(null, "", workspaceURL(address));
+        await refresh(true);
+        return result;
+      }
+    }
+    if (operation === "change_design_answer") {
+      if (result.ok) await refresh();
+      else render();
+      return result;
     }
     if (result.ok) navigate(next);
     else {
@@ -488,6 +517,7 @@ export function bootstrapViewsPage() {
       if (address === before && selected?.newerProposal === undefined) proposalError = result.message;
       render();
     }
+    return result;
   }
 
   async function follow() {
@@ -635,9 +665,10 @@ export function bootstrapViewsPage() {
       (current === null ? undefined : selected?.design?.revision.summary ?? card?.summary);
     const changeUpdates = card?.design_updates;
     const pendingUpdates = changeUpdates?.pending_count ?? 0;
+    const readingReceipt = address.kind === "change" && address.proposal?.receipt !== undefined;
     const historyButton = card === undefined || changeUpdates === undefined ? undefined : (
       <Button variant="ghost" onClick={() => companion.showDesignUpdates(card.change_id)}>
-        {pendingUpdates > 0 ? `Design updates · ${pendingUpdates} pending` : "Design updates"}
+        {pendingUpdates > 0 && !readingReceipt ? `Design updates · ${pendingUpdates} pending` : "Design updates"}
       </Button>
     );
     const verdict = address.kind === "verdict" && verdictRead?.runKey === verdictRunKey(address) ? verdictRead : null;
@@ -843,7 +874,7 @@ export function bootstrapViewsPage() {
             render();
           }}
           onAgreeProposal={(payload, addTo, approved, pending) => void agreeProposal(payload, addTo, approved, pending)}
-          onUpdateProposal={(op, payload, next) => void updateProposal(op, payload, next)}
+          onUpdateProposal={updateProposal}
           waking={briefState.waking}
           wakeMessage={briefState.wakeMessage}
           startingSavedBrief={briefState.startingSaved}
@@ -867,6 +898,7 @@ export function bootstrapViewsPage() {
         />
         <WorkspaceOverlays
           address={address}
+          answerHandoff={answerHandoff?.changeID === current ? answerHandoff : undefined}
           stage={stage}
           disconnected={disconnected}
           disabled={disabled}
