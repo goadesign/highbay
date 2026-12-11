@@ -2,11 +2,10 @@
 import React, { useEffect, useId, useLayoutEffect, useRef } from "react";
 import type { ProgressStep } from "../types";
 import { Icon } from "./icon";
-import { motionDuration } from "./motion";
+import { animateLiveLayout, finishLiveLayout } from "./motion";
 import { Button, LinkButton } from "./primitives";
 
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
-const rowMotion = "activity-row-position";
 
 export interface ActivityPanelAction {
   label: string;
@@ -87,27 +86,12 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
     const after = new Map<HTMLElement, number>();
     rowPositions.current = after;
     if (!expanded || viewport === null || viewport.getClientRects().length === 0) return;
-    const style = getComputedStyle(viewport);
-    const duration = motionDuration(style, "--dur-short");
-    const easing = style.getPropertyValue("--ease-standard").trim();
     for (const item of viewport.querySelectorAll<HTMLElement>("[data-activity-role]")) {
-      const top = item.offsetTop;
-      after.set(item, top);
-      const previous = before.get(item);
-      if (previous === undefined || previous === top || !(duration > 0) ||
-        typeof item.getAnimations !== "function") continue;
-      const running = item.getAnimations().find((animation) => animation.id === rowMotion);
-      const transform = running === undefined ? "none" : getComputedStyle(item).transform;
-      const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
-      running?.cancel();
-      // Keep a surviving row at its previous visual position in the first
-      // frame, then move it into the space left by completed work.
-      item.animate([
-        { transform: `translateY(${previous - top + offset}px)` },
-        { transform: "translateY(0)" },
-      ], { id: rowMotion, duration, easing, fill: "backwards" });
+      after.set(item, item.offsetTop);
     }
-  }, [expanded, groups]);
+    if (focusHandle) finishLiveLayout(viewport);
+    else animateLiveLayout(before, after, viewport, "--dur-short", "--ease-standard");
+  }, [expanded, groups, focusHandle]);
   useEffect(() => {
     if (!expanded || !focusHandle) return;
     const frame = window.requestAnimationFrame(() => {

@@ -24,11 +24,13 @@ const reopenedBrief = "Add draft reservations to the library service."
 var scenarios = map[string][]step{
 	"build-turn-pause": {
 		{name: "agreement-ready", run: prepareBuild},
-		{name: "workers-report-progress", run: reportWorkerProgress},
+		{name: "tester-reports-first", run: reportTesterBeforeBuilder},
+		{name: "workers-report-progress", run: reportBuilderJoiningActivity},
 		{name: "workers-between-turns", run: pauseWorkerTurns},
 		{name: "workers-resume", run: resumeWorkerTurns},
 		{name: "workers-finish", run: finishWorkerTurns},
 		{name: "first-update-ready", run: proposePickupUpdate},
+		{name: "another-proposal-ready", run: proposeAdditionalBuildChange},
 		{name: "second-update-ready", run: proposeExpiryUpdate},
 		{name: "build-question-ready", run: proposeBuildQuestion},
 	},

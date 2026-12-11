@@ -19,7 +19,7 @@ import {
 import {
   Alert, Badge, Button, DropdownItem, DropdownMenu, Icon, ModalDialog,
   StageLead, StageRail, WorkspaceLink, WorkspaceStage,
-  motionDuration, renderMessageMarkdown,
+  animateLiveLayout, renderMessageMarkdown,
 } from "../../ui";
 
 // An agreement row links to what the person agreed to and can offer an action for that exact row.
@@ -311,36 +311,21 @@ export function BuildView({
   const [focusPinned, setFocusPinned] = useState<{ targetID?: string; key: string } | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const detailRef = useRef<HTMLElement | null>(null);
-  const membershipRef = useRef<HTMLElement | null>(null);
-  const membershipPosition = useRef<{ top: number; width: number } | undefined>(undefined);
+  const railRef = useRef<HTMLDivElement | null>(null);
+  const railLayout = useRef<{ width: number; positions: Map<HTMLElement, number> } | undefined>(undefined);
 
   useLayoutEffect(() => {
-    const membership = membershipRef.current;
-    if (membership === null) {
-      membershipPosition.current = undefined;
-      return;
-    }
-    const previous = membershipPosition.current;
-    const position = { top: membership.offsetTop, width: membership.offsetWidth };
-    membershipPosition.current = position;
-    if (previous === undefined || previous.width !== position.width || previous.top === position.top ||
-        typeof membership.getAnimations !== "function") return;
-    const style = getComputedStyle(membership);
-    const duration = motionDuration(style, "--dur-medium");
-    if (!(duration > 0)) return;
-    const running = membership.getAnimations().find((animation) => animation.id === "build-membership-position");
-    const transform = running === undefined ? "none" : style.transform;
-    const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
-    running?.cancel();
-    // Let the current agreement move from its last visible position when
-    // a proposal arrives or leaves the rail above it.
-    membership.animate([
-      { transform: `translateY(${previous.top - position.top + offset}px)` },
-      { transform: "translateY(0)" },
-    ], {
-      id: "build-membership-position", duration, fill: "backwards",
-      easing: style.getPropertyValue("--ease-decel").trim(),
-    });
+    const rail = railRef.current;
+    if (rail === null) return;
+    const previous = railLayout.current;
+    const items = rail.querySelectorAll<HTMLElement>(".build-waiting > h2, .build-proposal-card, .build-agreement-card");
+    const positions = new Map<HTMLElement, number>();
+    for (const item of items) positions.set(item, item.offsetTop);
+    const width = rail.offsetWidth;
+    railLayout.current = { width, positions };
+    if (previous === undefined || previous.width !== width) return;
+    // Keep each part of the rail readable when a proposal arrives or leaves.
+    animateLiveLayout(previous.positions, positions, rail, "--dur-medium", "--ease-decel");
   });
 
   useEffect(() => {
@@ -478,7 +463,7 @@ export function BuildView({
         </div>
       )}
       <div className="build-workspace">
-        <div className="build-sidebar">
+        <div ref={railRef} className="build-sidebar">
           <ul className="build-list" role="tablist" aria-orientation="vertical" aria-label="Build stages">
             {rows.map((row, index) => {
               const selected = row.key === selectedRow?.key;
@@ -545,7 +530,7 @@ export function BuildView({
             </section>
           )}
           {included.length === 0 && agreedDesign === undefined ? null : (
-            <section ref={membershipRef} className="build-agreement-card" aria-label="In this build">
+            <section className="build-agreement-card" aria-label="In this build">
               <div className="build-agreement-head">
                 <h2>In this build</h2>
                 {included.length === 1 && !busy ? (

@@ -8,12 +8,69 @@ export interface PresenceState {
 
 const NARROW_TOAST_MEDIA = "(max-width: 680px)";
 const EDITABLE_FOCUS_SELECTOR = 'input, textarea, select, [contenteditable="true"], [role="textbox"]';
+const LIVE_ITEM_POSITION = "live-item-position";
+const REVEAL_AFTER_MOVE = "reveal-after-move";
 
 // motionDuration reads a computed CSS duration for Web Animations, which expects milliseconds.
 export function motionDuration(style: CSSStyleDeclaration, token: `--dur-${string}`): number {
   const duration = /^([+-]?(?:\d*\.)?\d+(?:e[+-]?\d+)?)(ms|s)$/i.exec(style.getPropertyValue(token).trim());
   if (duration === null) return Number.NaN;
   return Number(duration[1]) * (duration[2].toLowerCase() === "s" ? 1000 : 1);
+}
+
+// animateLiveLayout moves surviving rows from their previous positions and
+// reveals an insertion only after the rows that cross its space move away.
+export function animateLiveLayout(
+  before: ReadonlyMap<HTMLElement, number>,
+  after: ReadonlyMap<HTMLElement, number>,
+  container: HTMLElement,
+  durationToken: `--dur-${string}`,
+  easingToken: `--ease-${string}`,
+): void {
+  if (typeof container.getAnimations !== "function") return;
+  const style = getComputedStyle(container);
+  const slide = motionDuration(style, durationToken);
+  if (!(slide > 0)) return;
+  const slideEase = style.getPropertyValue(easingToken).trim();
+  const moves: { top: number; bottom: number }[] = [];
+  for (const [element, top] of after) {
+    const previous = before.get(element);
+    if (previous === undefined || previous === top) continue;
+    const running = element.getAnimations().find((animation) => animation.id === LIVE_ITEM_POSITION);
+    const transform = running === undefined ? "none" : getComputedStyle(element).transform;
+    const offset = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m42;
+    const shift = previous - top + offset;
+    running?.cancel();
+    const bounds = element.getBoundingClientRect();
+    moves.push({ top: Math.min(bounds.top, bounds.top + shift), bottom: Math.max(bounds.bottom, bounds.bottom + shift) });
+    element.animate([
+      { transform: `translateY(${shift}px)` },
+      { transform: "translateY(0)" },
+    ], { id: LIVE_ITEM_POSITION, duration: slide, fill: "backwards", easing: slideEase });
+  }
+  if (moves.length === 0) return;
+  const fade = motionDuration(style, "--dur-short");
+  if (!(fade > 0)) return;
+  const fadeEase = style.getPropertyValue("--ease-standard").trim();
+  for (const element of after.keys()) {
+    const pending = element.getAnimations().find((animation) =>
+      animation.id === REVEAL_AFTER_MOVE && animation.effect?.getComputedTiming().progress === 0);
+    if (before.has(element) && pending === undefined) continue;
+    const { top, bottom } = element.getBoundingClientRect();
+    if (!moves.some((move) => top < move.bottom && bottom > move.top)) continue;
+    pending?.cancel();
+    element.animate([
+      { opacity: 0, visibility: "hidden" },
+      { opacity: 1, visibility: "visible" },
+    ], { id: REVEAL_AFTER_MOVE, delay: slide, duration: fade, fill: "backwards", easing: fadeEase });
+  }
+}
+
+// finishLiveLayout settles rows immediately before an explicit focus request.
+export function finishLiveLayout(container: HTMLElement): void {
+  for (const animation of container.getAnimations?.({ subtree: true }) ?? []) {
+    if (animation.id === LIVE_ITEM_POSITION || animation.id === REVEAL_AFTER_MOVE) animation.cancel();
+  }
 }
 
 // useCheckSettling animates a mounted check only when it becomes complete.
