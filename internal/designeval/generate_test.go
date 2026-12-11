@@ -74,6 +74,34 @@ func TestGenerateReturnsWhatGoaGenWrites(t *testing.T) {
 	assert.Contains(t, res.Declarations, "Service:orders/Method:get_order")
 }
 
+// TestGenerateRunsGoWithoutWritingTelemetry checks Go as seen by the actual
+// generator. A telemetry reporter can detach from the generator's process
+// group and write into the evaluation directory after cleanup.
+func TestGenerateRunsGoWithoutWritingTelemetry(t *testing.T) {
+	t.Parallel()
+	if testing.Short() {
+		t.Skip("runs the Go generator and its child tool")
+	}
+	files := testmodule.Snapshot(t, completeSourcesGoa, minimalDesign)
+	files["design/go_environment.go"] = `package design
+
+import (
+	"fmt"
+	"os/exec"
+	"strings"
+)
+
+func init() {
+	out, err := exec.Command("go", "env", "GOTELEMETRY").CombinedOutput()
+	if mode := strings.TrimSpace(string(out)); err != nil || mode != "off" {
+		panic(fmt.Sprintf("generator go env GOTELEMETRY = %q (%v), want off", mode, err))
+	}
+}
+`
+	_, err := testEvaluator.Generate(t.Context(), files)
+	require.NoError(t, err)
+}
+
 // TestGenerateUsesTheEffectiveGoaVersion covers released single-service
 // targets and projects using a versioned replacement.
 func TestGenerateUsesTheEffectiveGoaVersion(t *testing.T) {
