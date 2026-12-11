@@ -349,7 +349,7 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
 | `examples/incidents` | `(cd examples/incidents && bash ../../.github/scripts/go-test.sh -- ./...) </dev/null` |
 | `examples/incidents/eval` | `(cd examples/incidents/eval && go test -race -tags e2e ./acceptance) </dev/null` |
 | Starter generation | `go test -race -count=1 -timeout 60m -tags scaffold ./internal/scaffold </dev/null` |
-| `hc` integration (opt-in) | `go test -race -count=1 -tags herdr -run TestHC ./internal/hc ./cmd/highbay </dev/null` |
+| `hc` integration (opt-in) | `go test -race -count=1 -timeout 5m -json -tags herdr -run '^TestHC(Client\|Wake)?$' ./internal/hc ./internal/project ./cmd/highbay </dev/null \| go run ./.github/scripts/testcheck/main.go` |
 | Views page policy, session, or layout (PR CI `Full / browser`) | `go test -race -count=1 -tags browser ./internal/project </dev/null` |
 | Views page TypeScript & architecture | `npm --prefix ui run typecheck </dev/null`, `node ui/build.mjs --check </dev/null`, and `node --test ui/build_test.mjs </dev/null` |
 
