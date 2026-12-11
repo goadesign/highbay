@@ -370,17 +370,30 @@ func checkRepositoryAdoptionInBrowser(t *testing.T) {
 
 	helperDir := t.TempDir()
 	modeFile := filepath.Join(helperDir, "mode.txt")
-	require.NoError(t, os.WriteFile(modeFile, []byte("fail\n"), 0o600))
+	require.NoError(t, os.WriteFile(modeFile, []byte("hold-fail\n"), 0o600))
 	helperScript := filepath.Join(helperDir, "baseline_helper.cjs")
 	require.NoError(t, os.WriteFile(helperScript, []byte(`"use strict";
 const fs = require("node:fs");
 const path = require("node:path");
 const readline = require("node:readline");
 const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
-rl.once("line", (line) => {
+rl.once("line", async (line) => {
   rl.close();
   const spec = JSON.parse(line);
-  const mode = fs.readFileSync(process.argv[2], "utf8").trim();
+  const modeFile = process.argv[2];
+  const mode = fs.readFileSync(modeFile, "utf8").trim();
+  if (mode === "hold-fail") {
+    // Leave the first check running until the browser has read the composer.
+    await new Promise((resolve) => {
+      const finish = () => {
+        if (fs.readFileSync(modeFile, "utf8").trim() !== "fail") return;
+        fs.unwatchFile(modeFile, finish);
+        resolve();
+      };
+      fs.watchFile(modeFile, { interval: 25 }, finish);
+      finish();
+    });
+  }
   const passing = mode === "pass";
   const output = passing
     ? "ok  example.com/orders/cmd/worker 0.01s\n"
@@ -405,6 +418,14 @@ rl.once("line", (line) => {
 	})
 	upstream := *vp.handler.Load()
 	var routed http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/__test/finish-baseline" {
+			if err := os.WriteFile(modeFile, []byte("fail\n"), 0o600); err != nil {
+				http.Error(w, err.Error(), http.StatusInternalServerError)
+				return
+			}
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
 		if r.Method == http.MethodPost && r.URL.Path == "/__test/commit-fix" {
 			if err := os.WriteFile(modeFile, []byte("pass\n"), 0o600); err != nil {
 				http.Error(w, err.Error(), http.StatusInternalServerError)

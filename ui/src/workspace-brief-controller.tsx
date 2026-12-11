@@ -233,13 +233,11 @@ export function createBriefController(host: BriefControllerHost) {
           ? adoption?.next === "fix_tests"
             ? "Saves your request now. Fix the failing baseline tests first, then Highbay migrates the existing behavior before starting it."
             : `Saves your request, checks commit ${repoCommitShort}, and migrates existing behavior to the Golden Path first.`
-          : adoption?.next === "wait_for_baseline"
-            ? "Highbay is checking your existing tests and will start designing once they pass."
-            : adoption?.next === "run_baseline"
-              ? "Highbay runs your existing tests first."
-              : adoption?.next === "fix_tests"
-                ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
-                : undefined
+          : adoption?.next === "run_baseline"
+            ? "Highbay runs your existing tests first."
+            : adoption?.next === "fix_tests"
+              ? "Saves your request now. Commit a fix for the failing tests, then start design on the new commit."
+              : undefined
         : undefined;
     return (
       <BriefComposer
