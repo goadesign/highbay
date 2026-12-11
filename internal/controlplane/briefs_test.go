@@ -41,6 +41,49 @@ func TestSubmitBriefHTTP(t *testing.T) {
 	assert.NotContains(t, body, "aGVsbG8=")
 }
 
+// TestOldestUnopenedBrief selects the project's first eligible request and
+// skips it once the project Architect opens it.
+func TestOldestUnopenedBrief(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	now := time.Date(2026, time.January, 1, 0, 0, 0, 0, time.UTC)
+	queued := &briefDelivery{
+		briefRepositoryScope: briefRepositoryScope{Commit: genhighbay.RepositoryCommit(strings.Repeat("a", 40))},
+		State:                "queued",
+	}
+	for _, row := range []struct {
+		id       string
+		owner    string
+		offset   time.Duration
+		delivery *briefDelivery
+	}{
+		{id: "foreign", owner: "other"},
+		{id: "queued", owner: cp.team.Owner, delivery: queued},
+		{id: "second", owner: cp.team.Owner, offset: 3 * time.Second},
+		{id: "first", owner: cp.team.Owner, offset: time.Second},
+	} {
+		require.NoError(t, cp.cards.saveBrief(briefRecord{
+			ChangeID: row.id, Owner: row.owner, SubmissionKey: row.id,
+			Brief: "Describe the requested result", SubmittedAt: now.Add(row.offset),
+			Delivery: row.delivery, Attachments: []briefAttachment{},
+		}, nil))
+	}
+	guide := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide", Kind: CallerGuide})
+	task, err := cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: "first"}, task)
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: "first"})
+	require.NoError(t, err)
+	task, err = cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: "second"}, task)
+	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: "second"})
+	require.NoError(t, err)
+	task, err = cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{}, task)
+}
+
 // TestBriefSurvivesWakeFailureAndRestart follows the original words and file through
 // a lost reply, recovery from the saved key, and the Architect's first read
 // after a read-only Skeptic inspection.

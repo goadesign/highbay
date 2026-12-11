@@ -837,8 +837,10 @@ func TestViewsPageStudioDecisionDraftBadgeAndBriefStartupStatus(t *testing.T) {
 const page = await openPage(origin, { link: input.link });
 const row = await until(() => page.$('a[href="/views?change=' + input.change + '"]'), "the saved brief was not listed");
 row.click();
-await until(() => page.text("main h1") === "Architect is reading your request", "the submitted request did not open with live Architect status");
-expect(page.text("main").includes("Architect is opening your request and inspecting the workspace…"), "the healthy startup heartbeat was missing");
+const waitingLabel = "Waiting for the Architect to open your request…";
+await until(() => page.text("main h1") === waitingLabel, "the submitted request did not show its unread startup state");
+expect(page.text("main").split(waitingLabel).length === 2, "startup status appears more than once");
+expect(!page.text("main").includes("inspecting the workspace"), "the brief claimed work that had not been observed");
 expect(page.$(".ui-design-stages [aria-current=step]")?.textContent === "Outcomes", "design stages were not visible on first contact");
 expect(!page.$$("main button").some((btn) => btn.textContent.includes("Send to Architect")),
   "healthy brief startup exposed a premature resend button");

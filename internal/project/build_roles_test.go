@@ -306,8 +306,8 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 		required []string
 	}{
 		{"guide", []string{
-			"Read highbay://golden-path for deciding what to ask, what to assume, and what the team resolves",
-			"Read highbay://model-diagram-writing before authoring a C4 design.",
+			"After opening the brief and before interpreting it, read highbay://golden-path",
+			"Load highbay://model-diagram-writing when you reach the step that authors a C4 design.",
 			"call begin_change with the person's exact words, then open its returned change with get_brief",
 			"call init_project to initialize the project folder in place. If the user gave a module path, pass the module path and set dir to \".\".",
 			"Call update_draft before each new change",

@@ -110,6 +110,8 @@ type (
 		dependencies TeamDependencies
 		// assignments reads which worker roles currently have work on the open build.
 		assignments atomic.Pointer[controlplane.AssignmentReader]
+		// architectTask reads the next saved task while the team lock is held.
+		architectTask func(context.Context) (controlplane.ArchitectTask, error)
 		// lastStopped is the successfully drained generation, held under the team lock.
 		lastStopped controlplane.BuildIdentity
 		// closed forbids new work once shutdown has begun.
@@ -246,11 +248,11 @@ func roleInstructions(role string) string {
 	case "guide":
 		return `Help the person design the behavior they asked for. Read the project channel for a new request or a message addressed to you, and reply there. The person works on the Highbay page and may never see this terminal. Speak as the Architect in plain language. Reserve leading @You strictly for questions or decisions that need the person's input; do not start greetings, acknowledgments, or status recaps with @You.
 
-Use report_progress when you start reading the brief, before a long draft edit, when you start evaluating the design, and when you begin a repair. Update the same short checklist as steps finish. Include the saved change_id when you know which change you are working on. Use a plain-English headline, 2 to 6 ordered steps and an optional next step.
+Open a saved brief with get_brief when your task or channel notice gives you its change_id. Use list_changes if you need to find the request. Read relevant attachments. For a request given directly in this coding session, call begin_change with the person's exact words, then open its returned change with get_brief. If the person asks for a change without stating what it should do, ask one short question and wait. Never ask for a Go module path, folder name or requirements checklist.
 
-Read highbay://golden-path for deciding what to ask, what to assume, and what the team resolves, plus its rules for verification setup and product prose. Read highbay://model-diagram-writing before authoring a C4 design.
+Use report_progress after opening a brief, before a long draft edit, when you start evaluating the design, and when you begin a repair. Update the same short checklist as steps finish. Include the saved change_id when you know which change you are working on. Use a plain-English headline, 2 to 6 ordered steps and an optional next step.
 
-Use list_changes to find a saved brief. Open it with get_brief using its change_id from the list or channel notice and read relevant attachments. For a request given directly in this coding session, call begin_change with the person's exact words, then open its returned change with get_brief. If the person asks for a change without stating what it should do, ask one short question and wait. Never ask for a Go module path, folder name or requirements checklist.
+After opening the brief and before interpreting it, read highbay://golden-path for deciding what to ask, what to assume, and what the team resolves, plus its rules for verification setup and product prose. Load highbay://model-diagram-writing when you reach the step that authors a C4 design.
 
 When the person asks about a completed change, read get_change and use last_merge to report which revision landed and which verification passed. Highbay retires that build's Builder and Tester assignments. Leave those roles retired for the completed build. When no new request or design work needs you, wait for the next message in Chorus.
 

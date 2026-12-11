@@ -82,6 +82,9 @@ func TestMigrationHoldsTheFeatureAndOpensOneMigration(t *testing.T) {
 	assert.Contains(t, fixture.calls, "wake-migration")
 	assert.NotContains(t, fixture.calls, "wake:"+feature.ChangeID)
 	assertMigrationBriefAction(t, cp, user, feature.ChangeID, "retry")
+	work, err := cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectMigration, ChangeID: feature.ChangeID, StartingCommit: commit}, work)
 	_, err = cp.GetBrief(guide, &genhighbay.GetBriefPayload{ChangeID: feature.ChangeID})
 	require.ErrorContains(t, err, "waiting for its repository migration")
 	_, err = cp.RecordBriefOutcomes(guide, &genhighbay.RecordBriefOutcomesPayload{

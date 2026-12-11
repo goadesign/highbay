@@ -493,7 +493,7 @@ func (c *ControlPlane) deliverDesignUpdate(ctx context.Context, changeID, update
 			span.SetStatus(codes.Error, "deliver Design update")
 		}
 	}()
-	if err := c.team.Service.WakeDesignUpdate(ctx, changeID); err != nil {
+	if err := c.team.Service.WakeDesignUpdate(ctx, changeID, updateID); err != nil {
 		return err
 	}
 	c.mu.Lock()

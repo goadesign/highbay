@@ -22,11 +22,18 @@ type (
 		Thinking *string `json:"thinking,omitempty"`
 		Yolo     bool    `json:"yolo"`
 	}
-	// roleLaunch pairs a resolved role choice with the internal CLI switches
-	// observed for that executable during the same installed-agent probe.
+	// roleLaunch carries the resolved client, its supported launch switches,
+	// and any saved work the new terminal should open first.
 	roleLaunch struct {
 		choice     *genhighbay.RoleAgentChoice
 		launchArgs []string
+		firstTask  *roleTask
+	}
+	// roleTask pairs the startup instruction with the saved work identity that
+	// a later wake can match against the terminal.
+	roleTask struct {
+		instruction string
+		key         string
 	}
 )
 

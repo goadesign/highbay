@@ -185,6 +185,9 @@ export interface WorkspaceBriefStageProps {
     strategy: AdoptionStrategy | undefined,
   ) => void;
   onSendBrief: (changeID: string) => void;
+  onStartArchitect: () => void;
+  startingArchitect: boolean;
+  startArchitectError: string | null;
   onCorrect: (subject: string) => void;
   onDraftNote: (words: string) => void;
   onCancelNote: () => void;
@@ -206,7 +209,8 @@ export function WorkspaceBriefStage({
   disconnected = false, disabled, waking, wakeMessage, startingSavedBrief, startSavedBriefMessage,
   savedServiceChoices, savedStrategyChoices, activeNote, sendingNote,
   agentsChannelOpen, onChangeSavedService, onChangeSavedStrategy,
-  onStartSavedBrief, onSendBrief, onCorrect, onDraftNote, onCancelNote,
+  onStartSavedBrief, onSendBrief, onStartArchitect, startingArchitect, startArchitectError,
+  onCorrect, onDraftNote, onCancelNote,
   onSendNote, visibleTerminalHandle, onFocusAgent, onOpenTerminal, onToggleChannel, onToggleTerminal, onReplyMessage, onNavigate, onRefresh,
 }: WorkspaceBriefStageProps): React.ReactElement {
   const changeID = brief.change_id;
@@ -301,6 +305,9 @@ export function WorkspaceBriefStage({
       sendingNote={sendingNote}
       agentsChannelOpen={agentsChannelOpen}
       onSend={() => onSendBrief(changeID)}
+      onStartArchitect={onStartArchitect}
+      startingArchitect={startingArchitect}
+      startArchitectError={startArchitectError}
       onStartSaved={canStartSaved
         ? () => onStartSavedBrief(changeID, currentCommit, resolvedSavedService, resolvedSavedStrategy)
         : undefined}

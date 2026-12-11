@@ -201,7 +201,7 @@ func (f *teamServiceFixture) SendMessage(
 
 // WakeArchitect records an attempt to deliver a saved brief to the fixture's Architect.
 // WakeDesignUpdate records and accepts notifications in the team fixture.
-func (f *teamServiceFixture) WakeDesignUpdate(_ context.Context, changeID string) error {
+func (f *teamServiceFixture) WakeDesignUpdate(_ context.Context, changeID, _ string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "wake_design_update:"+changeID)
@@ -216,7 +216,7 @@ func (f *teamServiceFixture) WakeArchitect(_ context.Context, changeID string, _
 }
 
 // WakeRepositoryMigration records a migration-only notice.
-func (f *teamServiceFixture) WakeRepositoryMigration(context.Context) error {
+func (f *teamServiceFixture) WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.calls = append(f.calls, "wake-migration")

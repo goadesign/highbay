@@ -63,9 +63,9 @@ type (
 		// WakeArchitect starts a missing Architect and tells it which saved brief to open.
 		WakeArchitect(context.Context, string, *genhighbay.WorkspaceAdoption) error
 		// WakeRepositoryMigration asks the Architect to frame a separate migration.
-		WakeRepositoryMigration(context.Context) error
+		WakeRepositoryMigration(context.Context, string, genhighbay.RepositoryCommit) error
 		// WakeDesignUpdate tells the Architect which change has a pending Design update.
-		WakeDesignUpdate(context.Context, string) error
+		WakeDesignUpdate(context.Context, string, string) error
 		// StartTestRepairWorker binds and starts a credential for one isolated repair.
 		StartTestRepairWorker(ctx context.Context, handle, folder string) error
 		// RepositoryWorkerNeedsResume observes whether an exact repair or cleanup worker stopped.

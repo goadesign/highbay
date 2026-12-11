@@ -159,6 +159,10 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	sending, err := client.ReadSubmittedBrief(user, &genhighbay.ReadSubmittedBriefPayload{ChangeID: inFlight})
 	require.NoError(t, err)
 	require.Equal(t, "sending", sending.Delivery.State)
+	work, err := cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{Kind: ArchitectBrief, ChangeID: inFlight}, work,
+		"a cold launch must see the request during its initial delivery")
 	claimed, err := cp.claimRepositoryBrief(inFlight, commit, false)
 	require.NoError(t, err)
 	require.False(t, claimed, "an observer of a queued request cannot post after another sender claims it")
@@ -257,6 +261,9 @@ func TestRepositoryBriefCompletesAfterBrowserDisconnect(t *testing.T) {
 	assert.Equal(t, stale.ChangeID, replay.ChangeID)
 	assert.Equal(t, stale.Delivery, replay.Delivery)
 	assert.Equal(t, genhighbay.BriefAction("start"), replay.Action)
+	work, err = cp.NextArchitectTask(guide)
+	require.NoError(t, err)
+	assert.Equal(t, ArchitectTask{}, work, "an earlier request bound to an old commit cannot take the next launch")
 
 	advanced, err = client.GetWorkspace(user)
 	require.NoError(t, err)

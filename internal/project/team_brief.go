@@ -1,4 +1,4 @@
-// This file wakes the project's Architect for a brief the control plane already saved.
+// This file wakes the Architect for work the control plane already saved.
 package project
 
 import (
@@ -7,27 +7,86 @@ import (
 
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/controlplane"
 )
 
-// WakeArchitect delivers a pointer to a saved brief, without sending its words or files
-// through Chorus. It can wake either the managed Architect or the user's attached one.
+// WakeArchitect delivers a saved brief in a new Architect's first task or
+// posts its ID to an Architect who is already running or attached.
 func (s *Server) WakeArchitect(ctx context.Context, changeID string, adoption *genhighbay.WorkspaceAdoption) error {
-	return s.wakeArchitect(ctx, architectBriefMessage(changeID, adoption))
+	return s.wakeArchitect(ctx, controlplane.ArchitectTask{
+		Kind: controlplane.ArchitectBrief, ChangeID: changeID,
+	}, adoption)
 }
 
-// WakeRepositoryMigration asks the Architect to frame the saved migration.
-func (s *Server) WakeRepositoryMigration(ctx context.Context) error {
-	return s.wakeArchitect(ctx, "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it.")
+// WakeRepositoryMigration asks the Architect to frame the authorized migration.
+func (s *Server) WakeRepositoryMigration(ctx context.Context, featureID string, commit genhighbay.RepositoryCommit) error {
+	return s.wakeArchitect(ctx, controlplane.ArchitectTask{
+		Kind: controlplane.ArchitectMigration, ChangeID: featureID, StartingCommit: commit,
+	}, nil)
 }
 
-// WakeDesignUpdate delivers a pointer to the saved update without publishing
-// the person's document text in the project channel.
-func (s *Server) WakeDesignUpdate(ctx context.Context, changeID string) error {
-	return s.wakeArchitect(ctx, fmt.Sprintf("A Design update is ready. Call take_design_update for change `%s`.", changeID))
+// WakeDesignUpdate delivers a pointer to one saved update, keeping the person's
+// document text out of the project channel.
+func (s *Server) WakeDesignUpdate(ctx context.Context, changeID, updateID string) error {
+	return s.wakeArchitect(ctx, controlplane.ArchitectTask{
+		Kind: controlplane.ArchitectDesignUpdate, ChangeID: changeID, UpdateID: updateID,
+	}, nil)
 }
 
-// wakeArchitect starts the Architect when needed and delivers its next action.
-func (s *Server) wakeArchitect(ctx context.Context, message string) error {
+// BindArchitectTaskReader connects Architect startup to the saved work owner.
+// The reader runs with the team lock held and cannot call back into the team.
+func (s *Server) BindArchitectTaskReader(read func(context.Context) (controlplane.ArchitectTask, error)) {
+	s.team.Lock()
+	defer s.team.Unlock()
+	s.team.architectTask = read
+}
+
+// firstRoleTask reads saved work unless the caller already selected a task.
+// An empty result starts the role with its ordinary first message.
+func (s *Server) firstRoleTask(ctx context.Context, role teamRole, assigned *roleTask) (roleTask, error) {
+	if assigned != nil {
+		return *assigned, nil
+	}
+	if role.Role != "guide" || s.team.architectTask == nil {
+		return roleTask{}, nil
+	}
+	work, err := s.team.architectTask(ctx)
+	if err != nil {
+		return roleTask{}, userTeamError(stateUnavailable(ctx, "read_architect_task", err))
+	}
+	task, _ := architectLaunchTask(work, nil)
+	return task, nil
+}
+
+// architectLaunchTask gives the managed terminal its instruction and the
+// channel the corresponding notice when a different launch already exists.
+func architectLaunchTask(work controlplane.ArchitectTask, adoption *genhighbay.WorkspaceAdoption) (roleTask, string) {
+	key := string(work.Kind) + ":" + work.ChangeID
+	switch work.Kind {
+	case controlplane.ArchitectBrief:
+		notice := architectBriefMessage(work.ChangeID, adoption)
+		return roleTask{
+			key: key,
+			instruction: "Open the saved request before reading any background guidance. " + notice +
+				" Make get_brief your first Highbay call.",
+		}, notice
+	case controlplane.ArchitectDesignUpdate:
+		notice := fmt.Sprintf("A Design update is ready. Call take_design_update for change `%s`.", work.ChangeID)
+		return roleTask{key: key + ":" + work.UpdateID, instruction: notice}, notice
+	case controlplane.ArchitectMigration:
+		notice := "The owner chose to migrate this repository before starting their saved feature. Its starting tests passed. Inspect the existing Go module, then call begin_migration_change with a brief describing the existing behavior to preserve. Open the returned migration change to design it."
+		return roleTask{key: key + ":" + string(work.StartingCommit), instruction: notice}, notice
+	default:
+		return roleTask{}, ""
+	}
+}
+
+// wakeArchitect starts an Architect if needed. It posts the notice unless a
+// managed terminal already carries the same task in its first message.
+func (s *Server) wakeArchitect(
+	ctx context.Context, work controlplane.ArchitectTask, adoption *genhighbay.WorkspaceAdoption,
+) error {
+	task, message := architectLaunchTask(work, adoption)
 	ctx, cancel := s.acceptedTeamContext(ctx)
 	defer cancel()
 	s.team.Lock()
@@ -37,8 +96,12 @@ func (s *Server) wakeArchitect(ctx context.Context, message string) error {
 	}
 	record, roles := s.currentTeam()
 	guide := s.guide(record, roles)
-	if err := s.startGuide(ctx, record, roles, guide, nil); err != nil {
+	carryingTask, err := s.startDesignRole(ctx, record, roles, guide, nil, &task)
+	if err != nil {
 		return err
+	}
+	if carryingTask {
+		return nil
 	}
 	chorus, err := s.team.chorus.client(ctx, s.team.dependencies.ConnectChorus)
 	if err != nil {
