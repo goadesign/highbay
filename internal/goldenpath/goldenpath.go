@@ -6,6 +6,8 @@
 // resource so coding agents read it before drafting or reviewing a system design.
 package goldenpath
 
+//go:generate go run ./modelguide
+
 import (
 	_ "embed"
 )
