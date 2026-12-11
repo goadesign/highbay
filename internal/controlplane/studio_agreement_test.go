@@ -214,7 +214,8 @@ func TestStudioAnswerDurabilityUnfinishedDraftsAndDay2Gate(t *testing.T) {
 	item := withAnswer.DesignUpdates.Items[0]
 	accepted, ok := item.Input.AsAnswer()
 	require.True(t, ok)
-	assert.Equal(t, "Voice call", accepted.Answer)
+	require.Len(t, accepted.Choices, 1)
+	assert.Equal(t, "Voice call", accepted.Choices[0].Answer)
 	_, err = cp.CancelDesignUpdate(userCtx, &genhighbay.CancelDesignUpdatePayload{ChangeID: card.ChangeID, UpdateID: item.UpdateID})
 	require.NoError(t, err)
 

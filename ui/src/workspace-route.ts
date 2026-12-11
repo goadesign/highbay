@@ -94,7 +94,9 @@ export function followProposal(
   const next = { revision: revision.request_revision };
   const base = { kind: "change" as const, id: address.id };
   if (current?.decision !== undefined && !snapshot.decisions.some((item) => item.key === current.decision) &&
-    !revision.ambiguities?.some((item) => item.id === current.decision)) return { ...base, proposal: next };
+    !revision.ambiguities?.some((item) => item.id === current.decision)) {
+    return { ...base, proposal: { ...next, receipt: current.receipt } };
+  }
   if (current?.walk?.kind === "flow") {
     const walk = current.walk;
     const flow = snapshot.flows.find((item) => item.key === walk.flowKey);
@@ -167,13 +169,16 @@ export function pendingDocumentEdit(items: readonly DesignUpdate[], file: string
 }
 
 // proposalDecisionStorageKey ties unfinished answers to one exact change,
-// revision, and decision key across focused and inline stepper views.
+// revision, decision, and the addressed update when changing a saved answer.
 export function proposalDecisionStorageKey(
   changeID: string,
   revision: string | undefined,
   decisionKey: string,
+  updateID?: string,
 ): string {
-  return "highbay.proposal-answer:" + JSON.stringify([changeID, revision, decisionKey]);
+  const parts = [changeID, revision, decisionKey];
+  if (updateID !== undefined) parts.push(updateID);
+  return "highbay.proposal-answer:" + JSON.stringify(parts);
 }
 
 // proposalAnswerKey ties unfinished answers to the exact question the person saw.
@@ -187,6 +192,7 @@ export function proposalAnswerKey(address: WorkspaceAddress): string | null {
 export function readProposalRevisionDrafts(
   changeID: string,
   revision: string | undefined,
+  updateID?: string,
 ): { choice: string; words: string }[] {
   if (revision === undefined) return [];
   const prefix = "highbay.proposal-answer:" + JSON.stringify([changeID, revision]).slice(0, -1) + ",";
@@ -196,6 +202,8 @@ export function readProposalRevisionDrafts(
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (key === null || !key.startsWith(prefix)) continue;
+      const parts: unknown = JSON.parse(key.slice("highbay.proposal-answer:".length));
+      if (!Array.isArray(parts) || (parts.length === 4 && parts[3] !== updateID)) continue;
       const draft = readProposalAnswer(key);
       if (draft.choice !== "" || draft.words !== "") found.push(draft);
     }
@@ -234,7 +242,8 @@ export function hasUnsentProposalDraft(
     if (draft.choice !== "" || draft.words !== "") return true;
   }
   return address.kind === "change" && address.proposal !== undefined &&
-    readProposalRevisionDrafts(address.id, address.proposal.revision).length > 0;
+    readProposalRevisionDrafts(address.id, address.proposal.revision,
+      address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined).length > 0;
 }
 
 // unsentProposalDraftText returns the focused question's draft text or any
@@ -246,10 +255,12 @@ export function unsentProposalDraftText(
   const key = proposalAnswerKey(address);
   if (key !== null) {
     const draft = inMemoryDraft?.key === key ? inMemoryDraft.value : readProposalAnswer(key);
-    return draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words;
+    if (draft.choice.startsWith("option:")) return draft.choice.slice("option:".length);
+    if (draft.words !== "") return draft.words;
   }
   if (address.kind !== "change" || address.proposal === undefined) return "";
-  return readProposalRevisionDrafts(address.id, address.proposal.revision)
+  return readProposalRevisionDrafts(address.id, address.proposal.revision,
+    address.proposal.receipt?.kind === "update" ? address.proposal.receipt.updateID : undefined)
     .map((draft) => draft.choice.startsWith("option:") ? draft.choice.slice("option:".length) : draft.words)
     .filter(Boolean)
     .join("\n");
@@ -269,21 +280,6 @@ export function reviseAnswersMessage(
       value: { change_id: changeID, request_revision: requestRevision, answers },
     },
   };
-}
-
-// submittedBatchDecisionKeys returns the storage keys cleared after answer_decisions succeeds.
-export function submittedBatchDecisionKeys(payload: unknown): string[] {
-  if (typeof payload !== "object" || payload === null) return [];
-  if (!("change_id" in payload) || typeof payload.change_id !== "string") return [];
-  if (!("request_revision" in payload) || typeof payload.request_revision !== "string") return [];
-  if (!("answers" in payload) || !Array.isArray(payload.answers)) return [];
-  const keys: string[] = [];
-  for (const item of payload.answers) {
-    if (typeof item === "object" && item !== null && "decision_key" in item && typeof item.decision_key === "string") {
-      keys.push(proposalDecisionStorageKey(payload.change_id, payload.request_revision, item.decision_key));
-    }
-  }
-  return keys;
 }
 
 // confirmationFor sends the stored examples and answers of the proposal the owner selected.
@@ -695,7 +691,7 @@ export async function readSelectedChange(
   const retain = existing?.brief.change_id === current.id &&
     existing.design?.revision.request_revision === opened?.revision ? existing : null;
   if (keepDraft() && retain !== null) {
-    return { kind: "ok", selected: { ...retain, newerProposal: published.request_revision }, subjectError: null };
+    return { kind: "ok", selected: { ...retain, card, newerProposal: published.request_revision }, subjectError: null };
   }
   const requested = changed && (opened.saved || keepDraft()) ? opened.revision : published.request_revision;
   const snapshot = await request("get_studio_snapshot", {
@@ -707,7 +703,7 @@ export async function readSelectedChange(
     const earlierDesign = requested === opened?.revision ? resolved : undefined;
     return {
       kind: "ok",
-      selected: { ...(retain ?? { brief: briefRead.result, card, earlierDesign }), newerProposal: published.request_revision },
+      selected: { ...(retain ?? { brief: briefRead.result, earlierDesign }), card, newerProposal: published.request_revision },
       subjectError: null,
     };
   }

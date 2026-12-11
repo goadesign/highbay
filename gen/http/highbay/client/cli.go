@@ -3002,6 +3002,70 @@ func BuildAnswerDecisionsPayload(highbayAnswerDecisionsBody *string, highbayAnsw
 	return v, nil
 }
 
+// BuildChangeDesignAnswerPayload builds the payload for the highbay
+// change_design_answer endpoint from CLI flags.
+func BuildChangeDesignAnswerPayload(highbayChangeDesignAnswerBody *string, highbayChangeDesignAnswerChangeID *string, highbayChangeDesignAnswerUpdateID *string) (*highbay.ChangeDesignAnswerPayload, error) {
+	var err error
+	var body ChangeDesignAnswerRequestBody
+	{
+		if highbayChangeDesignAnswerBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*highbayChangeDesignAnswerBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"answer\": {\n         \"answer\": {\n            \"type\": \"selected_option\",\n            \"value\": \"\U000da5a1\"\n         },\n         \"decision_key\": \"55\"\n      },\n      \"request_revision\": \"c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e\"\n   }'")
+		}
+		if body.Answer == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+		}
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", body.RequestRevision, "^[0-9a-f]{64}$"))
+		if body.Answer != nil {
+			if err2 := validateDecisionSubmissionRequestBody(body.Answer, "body.answer"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var changeID string
+	{
+		if highbayChangeDesignAnswerChangeID == nil {
+			return nil, fmt.Errorf("missing required flag --change-id")
+		}
+		changeID = *highbayChangeDesignAnswerChangeID
+		if utf8.RuneCountInString(changeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var updateID string
+	{
+		if highbayChangeDesignAnswerUpdateID == nil {
+			return nil, fmt.Errorf("missing required flag --update-id")
+		}
+		updateID = *highbayChangeDesignAnswerUpdateID
+		if utf8.RuneCountInString(updateID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("update_id", updateID, utf8.RuneCountInString(updateID), 1, true))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.ChangeDesignAnswerPayload{
+		RequestRevision: body.RequestRevision,
+	}
+	if body.Answer != nil {
+		v.Answer = marshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(body.Answer)
+	}
+	v.ChangeID = changeID
+	v.UpdateID = updateID
+
+	return v, nil
+}
+
 // BuildExportAgreedDesignViewPayload builds the payload for the highbay
 // export_agreed_design_view endpoint from CLI flags.
 func BuildExportAgreedDesignViewPayload(highbayExportAgreedDesignViewBody *string) (*highbay.ExportAgreedDesignViewPayload, error) {

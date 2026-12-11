@@ -245,13 +245,14 @@ func TestWorkspaceOffersAnAnswerOnAnUnfinishedFlow(t *testing.T) {
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Summary: card.Summary,
 		DecisionKey: decision, Prompt: prompt,
 	}, question)
-	answer, err := cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
+	_, err = cp.AnswerDecisions(user, &genhighbay.AnswerDecisionsPayload{
 		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
 		Answers: []*genhighbay.DecisionSubmission{{
 			DecisionKey: decision, Answer: genhighbay.NewDecisionChoiceSelectedOption(choice),
 		}},
 	})
 	require.NoError(t, err)
+	answer := readDecisionSnapshot(t, cp, user, card.ChangeID, card.RequestRevision)
 	saved := findAnswerByKey(answer.DecisionAnswers, decision)
 	require.NotNil(t, saved)
 	assert.Equal(t, choice, saved.Answer)

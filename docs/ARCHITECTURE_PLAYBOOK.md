@@ -534,6 +534,12 @@ publishes the new proposal and the update's result in the same card write.
 The private file issued to an outside editor keeps its accepted base, so a
 later save can still be compared with the current proposal.
 
+The control plane groups successive choices on one proposal when they share
+the same pending update. An intervening document edit keeps its queue position.
+Changing a waiting answer keeps the update ID and position. Highbay checks the
+complete input again before claiming work prepared outside the write lock, and
+uses each choice's own proposal revision to verify its declared commitment.
+
 Agreement captures the diagram arrangement alongside the evaluated design.
 Opening an earlier agreement reads its saved views and arrangement. An SVG
 export calls the pinned Model Go package with those inputs. Model starts

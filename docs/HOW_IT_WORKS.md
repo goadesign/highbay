@@ -161,6 +161,10 @@ channel**. If the Architect stops before opening a saved request, use
 **Start** in the panel to resume. **Needs you** shows questions and decisions
 that require a response.
 
+When Highbay evaluates a draft for the open proposal, the activity panel
+shows that work while you keep reading the saved design. If the checks block
+agreement, use **View design checks** beside **Agree and build** to see why.
+
 When the proposal includes a **System boundary**, it describes what the
 project takes responsibility for and what it relies on from other systems.
 Select **Where the Architect looked** to read any source notes the Architect
@@ -206,11 +210,20 @@ if a notification recipient has muted a channel, should an escalation
 still reach them? The Architect ties the Decision to the flow or step it
 affects and records the alternatives the design can represent.
 
-When a proposal has open Decisions, the **Design** overview shows them inline
-in one stepper so you can move through questions, pick options or enter a
-custom answer, and submit one choice or all staged answers together. Select
-**Preview on architecture** on an option to see its structural changes on the
-diagram before submitting.
+When a proposal has open Decisions, the **Design** overview shows the first
+question. Select an option to send it. Use **See what changes** to preview an
+option's effect before choosing it, or enter your own words and select **Send**.
+The answer appears where the question was, and the next open question appears
+below it. The activity panel shows when the Architect can take the work. When
+the updated design is ready, the answer links to the parts that changed.
+
+Use **Change** to replace a waiting answer. If the Architect has already
+taken it, Highbay asks whether you want to send another answer after that work.
+When several parts of the design changed, follow their links from the receipt
+or open the full result in **Design updates**. Use **Unsent change · Open** to
+recover words you closed without sending. If the current proposal still asks
+the same question, **Send as a new answer** submits those words as a new update.
+If the question changed, you can read and copy your original words.
 
 The Skeptic independently checks the evaluated design for missed outcomes,
 failure modes, trust boundaries, and choices that need an answer. The

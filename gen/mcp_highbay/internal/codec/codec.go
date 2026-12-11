@@ -305,6 +305,55 @@ func ValidateApproveMergeResultChangeRevisionTransport(value *ApproveMergeResult
 	return err
 }
 
+// ApproveMergeResultDesignAnswerTransport stores JSON fields until they have been validated.
+type ApproveMergeResultDesignAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+	// Exact proposal that defined the question and choices when the person
+	// answered.
+	SeenRevision *string `json:"seen_revision"`
+}
+
+// ValidateApproveMergeResultDesignAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateApproveMergeResultDesignAnswerTransport(value *ApproveMergeResultDesignAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	if value.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *value.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ApproveMergeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ApproveMergeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -466,12 +515,8 @@ func ValidateApproveMergeResultDesignUpdateCancelledTransport(value *ApproveMerg
 
 // ApproveMergeResultDesignUpdateEditAnswerTransport stores JSON fields until they have been validated.
 type ApproveMergeResultDesignUpdateEditAnswerTransport struct {
-	// Decision whose answer will change.
-	DecisionKey *string `json:"decision_key"`
-	// The person's exact answer.
-	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
-	Selection *string `json:"selection"`
+	// Accepted choices in order, each for a distinct Decision.
+	Choices []*ApproveMergeResultDesignAnswerTransport `json:"choices"`
 }
 
 // ValidateApproveMergeResultDesignUpdateEditAnswerTransport checks decoded JSON before it becomes a service value.
@@ -479,18 +524,17 @@ func ValidateApproveMergeResultDesignUpdateEditAnswerTransport(value *ApproveMer
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.DecisionKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	if value.Choices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choices", "body"))
 	}
-	if value.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	if len(value.Choices) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.choices", value.Choices, len(value.Choices), 1, true))
 	}
-	if value.Selection == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
-	}
-	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+	for _, e := range value.Choices {
+		if e != nil {
+			if err2 := ValidateApproveMergeResultDesignAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -707,6 +751,9 @@ type ApproveMergeResultDesignUpdateTransport struct {
 	Source *string `json:"source"`
 	// Saved text or revision which the input started from.
 	Base *ApproveMergeResultDesignTextOriginTransport `json:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *ApproveMergeResultDesignAnswerTransport `json:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input *ApproveMergeResultDesignUpdateEditTransport `json:"input"`
 	// The current outcome of the input.
@@ -746,6 +793,11 @@ func ValidateApproveMergeResultDesignUpdateTransport(value *ApproveMergeResultDe
 	}
 	if value.Base != nil {
 		if err2 := ValidateApproveMergeResultDesignTextOriginTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Reply != nil {
+		if err2 := ValidateApproveMergeResultDesignAnswerTransport(value.Reply); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -3199,6 +3251,55 @@ func ValidateConfirmIntentResultChangeRevisionTransport(value *ConfirmIntentResu
 	return err
 }
 
+// ConfirmIntentResultDesignAnswerTransport stores JSON fields until they have been validated.
+type ConfirmIntentResultDesignAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+	// Exact proposal that defined the question and choices when the person
+	// answered.
+	SeenRevision *string `json:"seen_revision"`
+}
+
+// ValidateConfirmIntentResultDesignAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateConfirmIntentResultDesignAnswerTransport(value *ConfirmIntentResultDesignAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	if value.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *value.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ConfirmIntentResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -3360,12 +3461,8 @@ func ValidateConfirmIntentResultDesignUpdateCancelledTransport(value *ConfirmInt
 
 // ConfirmIntentResultDesignUpdateEditAnswerTransport stores JSON fields until they have been validated.
 type ConfirmIntentResultDesignUpdateEditAnswerTransport struct {
-	// Decision whose answer will change.
-	DecisionKey *string `json:"decision_key"`
-	// The person's exact answer.
-	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
-	Selection *string `json:"selection"`
+	// Accepted choices in order, each for a distinct Decision.
+	Choices []*ConfirmIntentResultDesignAnswerTransport `json:"choices"`
 }
 
 // ValidateConfirmIntentResultDesignUpdateEditAnswerTransport checks decoded JSON before it becomes a service value.
@@ -3373,18 +3470,17 @@ func ValidateConfirmIntentResultDesignUpdateEditAnswerTransport(value *ConfirmIn
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.DecisionKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	if value.Choices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choices", "body"))
 	}
-	if value.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	if len(value.Choices) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.choices", value.Choices, len(value.Choices), 1, true))
 	}
-	if value.Selection == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
-	}
-	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+	for _, e := range value.Choices {
+		if e != nil {
+			if err2 := ValidateConfirmIntentResultDesignAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -3601,6 +3697,9 @@ type ConfirmIntentResultDesignUpdateTransport struct {
 	Source *string `json:"source"`
 	// Saved text or revision which the input started from.
 	Base *ConfirmIntentResultDesignTextOriginTransport `json:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *ConfirmIntentResultDesignAnswerTransport `json:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input *ConfirmIntentResultDesignUpdateEditTransport `json:"input"`
 	// The current outcome of the input.
@@ -3640,6 +3739,11 @@ func ValidateConfirmIntentResultDesignUpdateTransport(value *ConfirmIntentResult
 	}
 	if value.Base != nil {
 		if err2 := ValidateConfirmIntentResultDesignTextOriginTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Reply != nil {
+		if err2 := ValidateConfirmIntentResultDesignAnswerTransport(value.Reply); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -5090,6 +5194,55 @@ func ValidateDeclineRevisionResultChangeRevisionTransport(value *DeclineRevision
 	return err
 }
 
+// DeclineRevisionResultDesignAnswerTransport stores JSON fields until they have been validated.
+type DeclineRevisionResultDesignAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+	// Exact proposal that defined the question and choices when the person
+	// answered.
+	SeenRevision *string `json:"seen_revision"`
+}
+
+// ValidateDeclineRevisionResultDesignAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateDeclineRevisionResultDesignAnswerTransport(value *DeclineRevisionResultDesignAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	if value.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *value.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // DeclineRevisionResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type DeclineRevisionResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -5251,12 +5404,8 @@ func ValidateDeclineRevisionResultDesignUpdateCancelledTransport(value *DeclineR
 
 // DeclineRevisionResultDesignUpdateEditAnswerTransport stores JSON fields until they have been validated.
 type DeclineRevisionResultDesignUpdateEditAnswerTransport struct {
-	// Decision whose answer will change.
-	DecisionKey *string `json:"decision_key"`
-	// The person's exact answer.
-	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
-	Selection *string `json:"selection"`
+	// Accepted choices in order, each for a distinct Decision.
+	Choices []*DeclineRevisionResultDesignAnswerTransport `json:"choices"`
 }
 
 // ValidateDeclineRevisionResultDesignUpdateEditAnswerTransport checks decoded JSON before it becomes a service value.
@@ -5264,18 +5413,17 @@ func ValidateDeclineRevisionResultDesignUpdateEditAnswerTransport(value *Decline
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.DecisionKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	if value.Choices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choices", "body"))
 	}
-	if value.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	if len(value.Choices) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.choices", value.Choices, len(value.Choices), 1, true))
 	}
-	if value.Selection == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
-	}
-	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+	for _, e := range value.Choices {
+		if e != nil {
+			if err2 := ValidateDeclineRevisionResultDesignAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -5492,6 +5640,9 @@ type DeclineRevisionResultDesignUpdateTransport struct {
 	Source *string `json:"source"`
 	// Saved text or revision which the input started from.
 	Base *DeclineRevisionResultDesignTextOriginTransport `json:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DeclineRevisionResultDesignAnswerTransport `json:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input *DeclineRevisionResultDesignUpdateEditTransport `json:"input"`
 	// The current outcome of the input.
@@ -5531,6 +5682,11 @@ func ValidateDeclineRevisionResultDesignUpdateTransport(value *DeclineRevisionRe
 	}
 	if value.Base != nil {
 		if err2 := ValidateDeclineRevisionResultDesignTextOriginTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Reply != nil {
+		if err2 := ValidateDeclineRevisionResultDesignAnswerTransport(value.Reply); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -9834,6 +9990,55 @@ func ValidateGetChangeResultChangeRevisionTransport(value *GetChangeResultChange
 	return err
 }
 
+// GetChangeResultDesignAnswerTransport stores JSON fields until they have been validated.
+type GetChangeResultDesignAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+	// Exact proposal that defined the question and choices when the person
+	// answered.
+	SeenRevision *string `json:"seen_revision"`
+}
+
+// ValidateGetChangeResultDesignAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateGetChangeResultDesignAnswerTransport(value *GetChangeResultDesignAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	if value.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *value.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // GetChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type GetChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -9995,12 +10200,8 @@ func ValidateGetChangeResultDesignUpdateCancelledTransport(value *GetChangeResul
 
 // GetChangeResultDesignUpdateEditAnswerTransport stores JSON fields until they have been validated.
 type GetChangeResultDesignUpdateEditAnswerTransport struct {
-	// Decision whose answer will change.
-	DecisionKey *string `json:"decision_key"`
-	// The person's exact answer.
-	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
-	Selection *string `json:"selection"`
+	// Accepted choices in order, each for a distinct Decision.
+	Choices []*GetChangeResultDesignAnswerTransport `json:"choices"`
 }
 
 // ValidateGetChangeResultDesignUpdateEditAnswerTransport checks decoded JSON before it becomes a service value.
@@ -10008,18 +10209,17 @@ func ValidateGetChangeResultDesignUpdateEditAnswerTransport(value *GetChangeResu
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.DecisionKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	if value.Choices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choices", "body"))
 	}
-	if value.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	if len(value.Choices) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.choices", value.Choices, len(value.Choices), 1, true))
 	}
-	if value.Selection == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
-	}
-	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+	for _, e := range value.Choices {
+		if e != nil {
+			if err2 := ValidateGetChangeResultDesignAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -10236,6 +10436,9 @@ type GetChangeResultDesignUpdateTransport struct {
 	Source *string `json:"source"`
 	// Saved text or revision which the input started from.
 	Base *GetChangeResultDesignTextOriginTransport `json:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *GetChangeResultDesignAnswerTransport `json:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input *GetChangeResultDesignUpdateEditTransport `json:"input"`
 	// The current outcome of the input.
@@ -10275,6 +10478,11 @@ func ValidateGetChangeResultDesignUpdateTransport(value *GetChangeResultDesignUp
 	}
 	if value.Base != nil {
 		if err2 := ValidateGetChangeResultDesignTextOriginTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Reply != nil {
+		if err2 := ValidateGetChangeResultDesignAnswerTransport(value.Reply); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -19454,6 +19662,55 @@ func ValidateProposeChangeResultChangeRevisionTransport(value *ProposeChangeResu
 	return err
 }
 
+// ProposeChangeResultDesignAnswerTransport stores JSON fields until they have been validated.
+type ProposeChangeResultDesignAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+	// Exact proposal that defined the question and choices when the person
+	// answered.
+	SeenRevision *string `json:"seen_revision"`
+}
+
+// ValidateProposeChangeResultDesignAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateProposeChangeResultDesignAnswerTransport(value *ProposeChangeResultDesignAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	if value.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *value.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ProposeChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ProposeChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -19615,12 +19872,8 @@ func ValidateProposeChangeResultDesignUpdateCancelledTransport(value *ProposeCha
 
 // ProposeChangeResultDesignUpdateEditAnswerTransport stores JSON fields until they have been validated.
 type ProposeChangeResultDesignUpdateEditAnswerTransport struct {
-	// Decision whose answer will change.
-	DecisionKey *string `json:"decision_key"`
-	// The person's exact answer.
-	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
-	Selection *string `json:"selection"`
+	// Accepted choices in order, each for a distinct Decision.
+	Choices []*ProposeChangeResultDesignAnswerTransport `json:"choices"`
 }
 
 // ValidateProposeChangeResultDesignUpdateEditAnswerTransport checks decoded JSON before it becomes a service value.
@@ -19628,18 +19881,17 @@ func ValidateProposeChangeResultDesignUpdateEditAnswerTransport(value *ProposeCh
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.DecisionKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	if value.Choices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choices", "body"))
 	}
-	if value.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	if len(value.Choices) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.choices", value.Choices, len(value.Choices), 1, true))
 	}
-	if value.Selection == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
-	}
-	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+	for _, e := range value.Choices {
+		if e != nil {
+			if err2 := ValidateProposeChangeResultDesignAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -19856,6 +20108,9 @@ type ProposeChangeResultDesignUpdateTransport struct {
 	Source *string `json:"source"`
 	// Saved text or revision which the input started from.
 	Base *ProposeChangeResultDesignTextOriginTransport `json:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *ProposeChangeResultDesignAnswerTransport `json:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input *ProposeChangeResultDesignUpdateEditTransport `json:"input"`
 	// The current outcome of the input.
@@ -19895,6 +20150,11 @@ func ValidateProposeChangeResultDesignUpdateTransport(value *ProposeChangeResult
 	}
 	if value.Base != nil {
 		if err2 := ValidateProposeChangeResultDesignTextOriginTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Reply != nil {
+		if err2 := ValidateProposeChangeResultDesignAnswerTransport(value.Reply); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -24705,6 +24965,55 @@ func ValidateReviseChangeResultChangeRevisionTransport(value *ReviseChangeResult
 	return err
 }
 
+// ReviseChangeResultDesignAnswerTransport stores JSON fields until they have been validated.
+type ReviseChangeResultDesignAnswerTransport struct {
+	// Decision whose answer will change.
+	DecisionKey *string `json:"decision_key"`
+	// The person's exact answer.
+	Answer *string `json:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection *string `json:"selection"`
+	// Exact proposal that defined the question and choices when the person
+	// answered.
+	SeenRevision *string `json:"seen_revision"`
+}
+
+// ValidateReviseChangeResultDesignAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateReviseChangeResultDesignAnswerTransport(value *ReviseChangeResultDesignAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.DecisionKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if value.Selection == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
+	}
+	if value.SeenRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("seen_revision", "body"))
+	}
+	if value.DecisionKey != nil {
+		if utf8.RuneCountInString(*value.DecisionKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.decision_key", *value.DecisionKey, utf8.RuneCountInString(*value.DecisionKey), 1, true))
+		}
+	}
+	if value.Answer != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.answer", *value.Answer, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+	}
+	if value.Selection != nil {
+		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+		}
+	}
+	if value.SeenRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.seen_revision", *value.SeenRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
 // ReviseChangeResultDesignTextOriginTransport stores JSON fields until they have been validated.
 type ReviseChangeResultDesignTextOriginTransport struct {
 	// Select the recorded source of the original text.
@@ -24866,12 +25175,8 @@ func ValidateReviseChangeResultDesignUpdateCancelledTransport(value *ReviseChang
 
 // ReviseChangeResultDesignUpdateEditAnswerTransport stores JSON fields until they have been validated.
 type ReviseChangeResultDesignUpdateEditAnswerTransport struct {
-	// Decision whose answer will change.
-	DecisionKey *string `json:"decision_key"`
-	// The person's exact answer.
-	Answer *string `json:"answer"`
-	// Whether the person selected an option or entered words.
-	Selection *string `json:"selection"`
+	// Accepted choices in order, each for a distinct Decision.
+	Choices []*ReviseChangeResultDesignAnswerTransport `json:"choices"`
 }
 
 // ValidateReviseChangeResultDesignUpdateEditAnswerTransport checks decoded JSON before it becomes a service value.
@@ -24879,18 +25184,17 @@ func ValidateReviseChangeResultDesignUpdateEditAnswerTransport(value *ReviseChan
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.DecisionKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("decision_key", "body"))
+	if value.Choices == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("choices", "body"))
 	}
-	if value.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	if len(value.Choices) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.choices", value.Choices, len(value.Choices), 1, true))
 	}
-	if value.Selection == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("selection", "body"))
-	}
-	if value.Selection != nil {
-		if !(*value.Selection == "selected_option" || *value.Selection == "custom_answer") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.selection", *value.Selection, []any{"selected_option", "custom_answer"}))
+	for _, e := range value.Choices {
+		if e != nil {
+			if err2 := ValidateReviseChangeResultDesignAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
 		}
 	}
 	return err
@@ -25107,6 +25411,9 @@ type ReviseChangeResultDesignUpdateTransport struct {
 	Source *string `json:"source"`
 	// Saved text or revision which the input started from.
 	Base *ReviseChangeResultDesignTextOriginTransport `json:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *ReviseChangeResultDesignAnswerTransport `json:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input *ReviseChangeResultDesignUpdateEditTransport `json:"input"`
 	// The current outcome of the input.
@@ -25146,6 +25453,11 @@ func ValidateReviseChangeResultDesignUpdateTransport(value *ReviseChangeResultDe
 	}
 	if value.Base != nil {
 		if err2 := ValidateReviseChangeResultDesignTextOriginTransport(value.Base); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if value.Reply != nil {
+		if err2 := ValidateReviseChangeResultDesignAnswerTransport(value.Reply); err2 != nil {
 			err = goa.MergeErrors(err, err2)
 		}
 	}
@@ -42949,6 +43261,138 @@ func encodeDecisionAnswerStateToGetStudioSnapshotResultDecisionAnswerStateTransp
 	return res
 }
 
+func encodeDesignAnswerToApproveMergeResultDesignAnswerTransport(v *highbay.DesignAnswer) *ApproveMergeResultDesignAnswerTransport {
+	res := &ApproveMergeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToApproveMergeResultDesignAnswerTransport2(v *highbay.DesignAnswer) *ApproveMergeResultDesignAnswerTransport {
+	res := &ApproveMergeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToConfirmIntentResultDesignAnswerTransport(v *highbay.DesignAnswer) *ConfirmIntentResultDesignAnswerTransport {
+	res := &ConfirmIntentResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToConfirmIntentResultDesignAnswerTransport2(v *highbay.DesignAnswer) *ConfirmIntentResultDesignAnswerTransport {
+	res := &ConfirmIntentResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToDeclineRevisionResultDesignAnswerTransport(v *highbay.DesignAnswer) *DeclineRevisionResultDesignAnswerTransport {
+	res := &DeclineRevisionResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToDeclineRevisionResultDesignAnswerTransport2(v *highbay.DesignAnswer) *DeclineRevisionResultDesignAnswerTransport {
+	res := &DeclineRevisionResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToGetChangeResultDesignAnswerTransport(v *highbay.DesignAnswer) *GetChangeResultDesignAnswerTransport {
+	res := &GetChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToGetChangeResultDesignAnswerTransport2(v *highbay.DesignAnswer) *GetChangeResultDesignAnswerTransport {
+	res := &GetChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToProposeChangeResultDesignAnswerTransport(v *highbay.DesignAnswer) *ProposeChangeResultDesignAnswerTransport {
+	res := &ProposeChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToProposeChangeResultDesignAnswerTransport2(v *highbay.DesignAnswer) *ProposeChangeResultDesignAnswerTransport {
+	res := &ProposeChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport(v *highbay.DesignAnswer) *ReviseChangeResultDesignAnswerTransport {
+	res := &ReviseChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
+func encodeDesignAnswerToReviseChangeResultDesignAnswerTransport2(v *highbay.DesignAnswer) *ReviseChangeResultDesignAnswerTransport {
+	res := &ReviseChangeResultDesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
+
 func encodeDesignTextOriginToApproveMergeResultDesignTextOriginTransport(v *highbay.DesignTextOrigin) *ApproveMergeResultDesignTextOriginTransport {
 	res := &ApproveMergeResultDesignTextOriginTransport{}
 	var fromValue ApproveMergeResultDesignTextSourceTransport
@@ -43522,60 +43966,84 @@ func encodeDesignUpdateCancelledToReviseChangeResultDesignUpdateCancelledTranspo
 }
 
 func encodeDesignUpdateEditAnswerToApproveMergeResultDesignUpdateEditAnswerTransport(v *highbay.DesignUpdateEditBranchAnswer) *ApproveMergeResultDesignUpdateEditAnswerTransport {
-	res := &ApproveMergeResultDesignUpdateEditAnswerTransport{
-		DecisionKey: &v.DecisionKey,
-		Answer:      &v.Answer,
-		Selection:   &v.Selection,
+	res := &ApproveMergeResultDesignUpdateEditAnswerTransport{}
+	res.Choices = make([]*ApproveMergeResultDesignAnswerTransport, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = encodeDesignAnswerToApproveMergeResultDesignAnswerTransport2(val)
 	}
 
 	return res
 }
 
 func encodeDesignUpdateEditAnswerToConfirmIntentResultDesignUpdateEditAnswerTransport(v *highbay.DesignUpdateEditBranchAnswer) *ConfirmIntentResultDesignUpdateEditAnswerTransport {
-	res := &ConfirmIntentResultDesignUpdateEditAnswerTransport{
-		DecisionKey: &v.DecisionKey,
-		Answer:      &v.Answer,
-		Selection:   &v.Selection,
+	res := &ConfirmIntentResultDesignUpdateEditAnswerTransport{}
+	res.Choices = make([]*ConfirmIntentResultDesignAnswerTransport, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = encodeDesignAnswerToConfirmIntentResultDesignAnswerTransport2(val)
 	}
 
 	return res
 }
 
 func encodeDesignUpdateEditAnswerToDeclineRevisionResultDesignUpdateEditAnswerTransport(v *highbay.DesignUpdateEditBranchAnswer) *DeclineRevisionResultDesignUpdateEditAnswerTransport {
-	res := &DeclineRevisionResultDesignUpdateEditAnswerTransport{
-		DecisionKey: &v.DecisionKey,
-		Answer:      &v.Answer,
-		Selection:   &v.Selection,
+	res := &DeclineRevisionResultDesignUpdateEditAnswerTransport{}
+	res.Choices = make([]*DeclineRevisionResultDesignAnswerTransport, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = encodeDesignAnswerToDeclineRevisionResultDesignAnswerTransport2(val)
 	}
 
 	return res
 }
 
 func encodeDesignUpdateEditAnswerToGetChangeResultDesignUpdateEditAnswerTransport(v *highbay.DesignUpdateEditBranchAnswer) *GetChangeResultDesignUpdateEditAnswerTransport {
-	res := &GetChangeResultDesignUpdateEditAnswerTransport{
-		DecisionKey: &v.DecisionKey,
-		Answer:      &v.Answer,
-		Selection:   &v.Selection,
+	res := &GetChangeResultDesignUpdateEditAnswerTransport{}
+	res.Choices = make([]*GetChangeResultDesignAnswerTransport, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = encodeDesignAnswerToGetChangeResultDesignAnswerTransport2(val)
 	}
 
 	return res
 }
 
 func encodeDesignUpdateEditAnswerToProposeChangeResultDesignUpdateEditAnswerTransport(v *highbay.DesignUpdateEditBranchAnswer) *ProposeChangeResultDesignUpdateEditAnswerTransport {
-	res := &ProposeChangeResultDesignUpdateEditAnswerTransport{
-		DecisionKey: &v.DecisionKey,
-		Answer:      &v.Answer,
-		Selection:   &v.Selection,
+	res := &ProposeChangeResultDesignUpdateEditAnswerTransport{}
+	res.Choices = make([]*ProposeChangeResultDesignAnswerTransport, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = encodeDesignAnswerToProposeChangeResultDesignAnswerTransport2(val)
 	}
 
 	return res
 }
 
 func encodeDesignUpdateEditAnswerToReviseChangeResultDesignUpdateEditAnswerTransport(v *highbay.DesignUpdateEditBranchAnswer) *ReviseChangeResultDesignUpdateEditAnswerTransport {
-	res := &ReviseChangeResultDesignUpdateEditAnswerTransport{
-		DecisionKey: &v.DecisionKey,
-		Answer:      &v.Answer,
-		Selection:   &v.Selection,
+	res := &ReviseChangeResultDesignUpdateEditAnswerTransport{}
+	res.Choices = make([]*ReviseChangeResultDesignAnswerTransport, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = encodeDesignAnswerToReviseChangeResultDesignAnswerTransport2(val)
 	}
 
 	return res
@@ -44086,6 +44554,9 @@ func encodeDesignUpdateToApproveMergeResultDesignUpdateTransport(v *highbay.Desi
 		Source:     &v.Source,
 	}
 	res.Base = encodeDesignTextOriginToApproveMergeResultDesignTextOriginTransport(v.Base)
+	if v.Reply != nil {
+		res.Reply = encodeDesignAnswerToApproveMergeResultDesignAnswerTransport(v.Reply)
+	}
 	var inputValue ApproveMergeResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
 	case "document_edit":
@@ -44195,6 +44666,9 @@ func encodeDesignUpdateToConfirmIntentResultDesignUpdateTransport(v *highbay.Des
 		Source:     &v.Source,
 	}
 	res.Base = encodeDesignTextOriginToConfirmIntentResultDesignTextOriginTransport(v.Base)
+	if v.Reply != nil {
+		res.Reply = encodeDesignAnswerToConfirmIntentResultDesignAnswerTransport(v.Reply)
+	}
 	var inputValue ConfirmIntentResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
 	case "document_edit":
@@ -44304,6 +44778,9 @@ func encodeDesignUpdateToDeclineRevisionResultDesignUpdateTransport(v *highbay.D
 		Source:     &v.Source,
 	}
 	res.Base = encodeDesignTextOriginToDeclineRevisionResultDesignTextOriginTransport(v.Base)
+	if v.Reply != nil {
+		res.Reply = encodeDesignAnswerToDeclineRevisionResultDesignAnswerTransport(v.Reply)
+	}
 	var inputValue DeclineRevisionResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
 	case "document_edit":
@@ -44413,6 +44890,9 @@ func encodeDesignUpdateToGetChangeResultDesignUpdateTransport(v *highbay.DesignU
 		Source:     &v.Source,
 	}
 	res.Base = encodeDesignTextOriginToGetChangeResultDesignTextOriginTransport(v.Base)
+	if v.Reply != nil {
+		res.Reply = encodeDesignAnswerToGetChangeResultDesignAnswerTransport(v.Reply)
+	}
 	var inputValue GetChangeResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
 	case "document_edit":
@@ -44522,6 +45002,9 @@ func encodeDesignUpdateToProposeChangeResultDesignUpdateTransport(v *highbay.Des
 		Source:     &v.Source,
 	}
 	res.Base = encodeDesignTextOriginToProposeChangeResultDesignTextOriginTransport(v.Base)
+	if v.Reply != nil {
+		res.Reply = encodeDesignAnswerToProposeChangeResultDesignAnswerTransport(v.Reply)
+	}
 	var inputValue ProposeChangeResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
 	case "document_edit":
@@ -44631,6 +45114,9 @@ func encodeDesignUpdateToReviseChangeResultDesignUpdateTransport(v *highbay.Desi
 		Source:     &v.Source,
 	}
 	res.Base = encodeDesignTextOriginToReviseChangeResultDesignTextOriginTransport(v.Base)
+	if v.Reply != nil {
+		res.Reply = encodeDesignAnswerToReviseChangeResultDesignAnswerTransport(v.Reply)
+	}
 	var inputValue ReviseChangeResultDesignUpdateEditTransport
 	switch string(v.Input.Kind()) {
 	case "document_edit":

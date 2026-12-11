@@ -1851,6 +1851,188 @@ func (u *ChangeBuildState) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// DecisionAnswerDestination holds exactly one of its branch values.
+type DecisionAnswerDestination struct {
+	kind     DecisionAnswerDestinationKind
+	recorded *DecisionAnswerState
+	queued   *DecisionAnswerDestinationBranchQueued
+}
+
+// DecisionAnswerDestinationKind records which DecisionAnswerDestination branch is selected.
+type DecisionAnswerDestinationKind string
+
+const (
+	// DecisionAnswerDestinationKindRecorded identifies the recorded branch.
+	DecisionAnswerDestinationKindRecorded DecisionAnswerDestinationKind = "recorded"
+	// DecisionAnswerDestinationKindQueued identifies the queued branch.
+	DecisionAnswerDestinationKindQueued DecisionAnswerDestinationKind = "queued"
+)
+
+// Kind returns the selected branch.
+func (u DecisionAnswerDestination) Kind() DecisionAnswerDestinationKind {
+	return u.kind
+}
+
+// NewDecisionAnswerDestinationRecorded constructs DecisionAnswerDestination with the recorded branch set.
+func NewDecisionAnswerDestinationRecorded(v *DecisionAnswerState) DecisionAnswerDestination {
+	return DecisionAnswerDestination{
+		kind:     DecisionAnswerDestinationKindRecorded,
+		recorded: v,
+	}
+}
+
+// AsRecorded returns the value when the recorded branch is selected.
+func (u DecisionAnswerDestination) AsRecorded() (_ *DecisionAnswerState, ok bool) {
+	if u.kind != DecisionAnswerDestinationKindRecorded {
+		return
+	}
+	return u.recorded, true
+}
+
+// SetRecorded selects the recorded branch and stores v.
+func (u *DecisionAnswerDestination) SetRecorded(v *DecisionAnswerState) {
+	*u = DecisionAnswerDestination{
+		kind:     DecisionAnswerDestinationKindRecorded,
+		recorded: v,
+	}
+}
+
+// NewDecisionAnswerDestinationQueued constructs DecisionAnswerDestination with the queued branch set.
+func NewDecisionAnswerDestinationQueued(v *DecisionAnswerDestinationBranchQueued) DecisionAnswerDestination {
+	return DecisionAnswerDestination{
+		kind:   DecisionAnswerDestinationKindQueued,
+		queued: v,
+	}
+}
+
+// AsQueued returns the value when the queued branch is selected.
+func (u DecisionAnswerDestination) AsQueued() (_ *DecisionAnswerDestinationBranchQueued, ok bool) {
+	if u.kind != DecisionAnswerDestinationKindQueued {
+		return
+	}
+	return u.queued, true
+}
+
+// SetQueued selects the queued branch and stores v.
+func (u *DecisionAnswerDestination) SetQueued(v *DecisionAnswerDestinationBranchQueued) {
+	*u = DecisionAnswerDestination{
+		kind:   DecisionAnswerDestinationKindQueued,
+		queued: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DecisionAnswerDestination) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DecisionAnswerDestination) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DecisionAnswerDestinationKindRecorded),
+			string(DecisionAnswerDestinationKindQueued),
+		})
+	case DecisionAnswerDestinationKindRecorded:
+		if u.recorded == nil {
+			return nil, goa.MissingFieldError("value", "DecisionAnswerDestination")
+		}
+		return u.recorded, nil
+	case DecisionAnswerDestinationKindQueued:
+		if u.queued == nil {
+			return nil, goa.MissingFieldError("value", "DecisionAnswerDestination")
+		}
+		return u.queued, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DecisionAnswerDestinationKindRecorded),
+			string(DecisionAnswerDestinationKindQueued),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DecisionAnswerDestination) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DecisionAnswerDestination branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DecisionAnswerDestination) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DecisionAnswerDestination")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DecisionAnswerDestinationKindRecorded):
+		var v *DecisionAnswerState
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecorded(v)
+	case string(DecisionAnswerDestinationKindQueued):
+		var v *DecisionAnswerDestinationBranchQueued
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQueued(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DecisionAnswerDestination")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DecisionAnswerDestinationKindRecorded),
+			string(DecisionAnswerDestinationKindQueued),
+		})
+	}
+	return nil
+}
+
 // DecisionChoice holds exactly one of its branch values.
 type DecisionChoice struct {
 	kind           DecisionChoiceKind
@@ -6747,9 +6929,10 @@ func (u *VerificationTestSource) UnmarshalJSON(data []byte) error {
 
 // WorkspaceActivityActor holds exactly one of its branch values.
 type WorkspaceActivityActor struct {
-	kind    WorkspaceActivityActorKind
-	agent   *WorkspaceAgentActivity
-	highbay WorkspaceOperationActivity
+	kind           WorkspaceActivityActorKind
+	agent          *WorkspaceAgentActivity
+	highbay        WorkspaceOperationActivity
+	pendingAnswers *WorkspacePendingAnswers
 }
 
 // WorkspaceActivityActorKind records which WorkspaceActivityActor branch is selected.
@@ -6760,6 +6943,8 @@ const (
 	WorkspaceActivityActorKindAgent WorkspaceActivityActorKind = "agent"
 	// WorkspaceActivityActorKindHighbay identifies the highbay branch.
 	WorkspaceActivityActorKindHighbay WorkspaceActivityActorKind = "highbay"
+	// WorkspaceActivityActorKindPendingAnswers identifies the pending_answers branch.
+	WorkspaceActivityActorKindPendingAnswers WorkspaceActivityActorKind = "pending_answers"
 )
 
 // Kind returns the selected branch.
@@ -6815,6 +7000,30 @@ func (u *WorkspaceActivityActor) SetHighbay(v WorkspaceOperationActivity) {
 	}
 }
 
+// NewWorkspaceActivityActorPendingAnswers constructs WorkspaceActivityActor with the pending_answers branch set.
+func NewWorkspaceActivityActorPendingAnswers(v *WorkspacePendingAnswers) WorkspaceActivityActor {
+	return WorkspaceActivityActor{
+		kind:           WorkspaceActivityActorKindPendingAnswers,
+		pendingAnswers: v,
+	}
+}
+
+// AsPendingAnswers returns the value when the pending_answers branch is selected.
+func (u WorkspaceActivityActor) AsPendingAnswers() (_ *WorkspacePendingAnswers, ok bool) {
+	if u.kind != WorkspaceActivityActorKindPendingAnswers {
+		return
+	}
+	return u.pendingAnswers, true
+}
+
+// SetPendingAnswers selects the pending_answers branch and stores v.
+func (u *WorkspaceActivityActor) SetPendingAnswers(v *WorkspacePendingAnswers) {
+	*u = WorkspaceActivityActor{
+		kind:           WorkspaceActivityActorKindPendingAnswers,
+		pendingAnswers: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u WorkspaceActivityActor) Validate() error {
 	_, err := u.Value()
@@ -6829,6 +7038,7 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
+			string(WorkspaceActivityActorKindPendingAnswers),
 		})
 	case WorkspaceActivityActorKindAgent:
 		if u.agent == nil {
@@ -6837,10 +7047,16 @@ func (u WorkspaceActivityActor) Value() (any, error) {
 		return u.agent, nil
 	case WorkspaceActivityActorKindHighbay:
 		return u.highbay, nil
+	case WorkspaceActivityActorKindPendingAnswers:
+		if u.pendingAnswers == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivityActor")
+		}
+		return u.pendingAnswers, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
+			string(WorkspaceActivityActorKindPendingAnswers),
 		})
 	}
 }
@@ -6888,6 +7104,12 @@ func (u *WorkspaceActivityActor) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetHighbay(v)
+	case string(WorkspaceActivityActorKindPendingAnswers):
+		var v *WorkspacePendingAnswers
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPendingAnswers(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceActivityActor")
@@ -6895,6 +7117,7 @@ func (u *WorkspaceActivityActor) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceActivityActorKindAgent),
 			string(WorkspaceActivityActorKindHighbay),
+			string(WorkspaceActivityActorKindPendingAnswers),
 		})
 	}
 	return nil

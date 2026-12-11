@@ -22,7 +22,7 @@ import {
 import type { WorkspaceAddress } from "./domain/journey";
 import type { BrowserSession, ChangeCard, StudioSnapshot, UpdateStatusResult, WorkspaceOverview } from "./types";
 import type { AdoptionController } from "./workspace-adoption-controller";
-import { WorkspaceActivity } from "./workspace-activity";
+import { WorkspaceActivity, type AnswerHandoff } from "./workspace-activity";
 import type { AgentsController } from "./workspace-agents-controller";
 import type { CompanionController } from "./workspace-companion-controller";
 import {
@@ -108,6 +108,7 @@ export interface WorkspaceOverlaysProps {
   address: WorkspaceAddress;
   stage?: "Discover" | "Design" | "Build" | "Validate";
   disconnected?: boolean;
+  answerHandoff?: AnswerHandoff;
   disabled: boolean;
   buildBusy: boolean;
   buildToPause: PausableBuild | undefined;
@@ -133,7 +134,7 @@ export interface WorkspaceOverlaysProps {
 
 // WorkspaceOverlays composes global dialogs and the docked Agents room below the stage.
 export function WorkspaceOverlays({
-  address, stage, disconnected = false, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
+  address, stage, disconnected = false, answerHandoff, disabled, buildBusy, buildToPause, onClosePauseBuild, verdictSetAside, onCloseVerdictSetAside,
   card, selected, mergedDesign, session, workspace, changes, buildStatus,
   serviceTitles, singleServiceKey, settledWorkerHandles, adoption, agents, companion, onNavigate, onRender,
 }: WorkspaceOverlaysProps) {
@@ -147,7 +148,10 @@ export function WorkspaceOverlays({
   const latestRevision = card?.proposed_revision?.request_revision ?? card?.request_revision;
   const addressedDocument = address.kind === "change" && address.proposal?.design?.kind === "document"
     ? address.proposal : undefined;
-  const selectedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : undefined;
+  const addressedUpdate = addressedDocument?.design?.kind === "document" ? addressedDocument.design.update : undefined;
+  const openedUpdates = companionState.openDesignUpdates?.changeID === card?.change_id
+    ? companionState.openDesignUpdates : null;
+  const selectedUpdate = addressedUpdate ?? openedUpdates?.updateID;
   const terminalRole = team.roles.find((item) => item.handle === agentsState.terminal?.handle) ?? agentsState.terminal;
   const terminals = team.roles.filter((item) =>
     item.has_terminal ||
@@ -235,13 +239,13 @@ export function WorkspaceOverlays({
           changeID={card.change_id}
           revision={latestRevision}
           updates={changeUpdates}
-          open={companionState.openDesignUpdates === card.change_id || selectedUpdate !== undefined}
+          open={openedUpdates !== null || addressedUpdate !== undefined}
           selected={selectedUpdate}
           disabled={disabled || companionState.designUpdatePending}
           error={companionState.designUpdateError}
           onClose={() => {
             companionState.openDesignUpdates = null;
-            if (addressedDocument?.design?.kind === "document" && selectedUpdate !== undefined) {
+            if (addressedDocument?.design?.kind === "document" && addressedUpdate !== undefined) {
               onNavigate({
                 kind: "change",
                 id: card.change_id,
@@ -522,6 +526,7 @@ export function WorkspaceOverlays({
       />
       <WorkspaceActivity
         address={address}
+        answerHandoff={answerHandoff}
         workspace={workspace}
         delivery={backgroundDelivery}
         changes={changes}

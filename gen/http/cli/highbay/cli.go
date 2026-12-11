@@ -25,7 +25,7 @@ import (
 func UsageCommands() []string {
 	return []string{
 		"project (identity|ensure-team|attach-guide|status|stop|stop-for-upgrade|browser-link|exchange-browser-link|get-browser-session|get-update-status|apply-update)",
-		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
+		"highbay (golden-path|model-diagram-writing|propose-change|revise-change|confirm-intent|get-change|decline-revision|preview-architecture|draft-override|start-live-target|stop-live-target|get-live-target|verify-change|get-verification|list-verifications|approve-merge|diff|configure-model|get-model-connection|hand-over-model-settings|init-project|generate-code|check-project|update-dependencies|read-check-output|list-traces|refresh-story|get-story-refresh|update-draft|get-team|get-team-conversation|send-team-message|dismiss-team-message|start-team-agents|start-team-role|set-parallel-builder-limit|set-team-agent-choice|restart-team-role|create-terminal-ticket|attach-role-terminal|list-team-agent-options|dismiss-team-notice|report-progress|open-views|merge-change|approve-and-merge|run-baseline-check|get-workspace|list-changes|wait-for-changes|submit-brief|start-repository-brief|start-saved-repository-brief|recover-brief-submission|read-submitted-brief|send-brief-to-architect|begin-change|get-brief|record-brief-outcomes|begin-migration-change|skip-legacy-cleanup|start-legacy-cleanup|approve-legacy-cleanup|discard-legacy-cleanup|get-legacy-cleanup-diff|get-legacy-cleanup-assignment|check-legacy-cleanup|start-test-repair|approve-test-repair|discard-test-repair|get-test-repair-diff|get-test-repair-assignment|check-test-repair|drop-build|get-build|get-test-findings|list-builder-assignments|wait-for-builder-assignment|get-builder-assignment|list-test-writer-assignments|wait-for-test-writer-assignment|get-test-writer-assignment|report-tests-finished|defer-proposal|add-to-build|pause-build|resume-build|finish-build-setup|start-build-workers|set-aside-change|restore-set-aside-change|rebuild-from-scratch|verify-build-target|list-target-verifications|run-checks-again|review-verification|get-studio-snapshot|get-studio-source-index|answer-decisions|change-design-answer|export-agreed-design-view|submit-design-review|record-dissent-response|save-diagram-layout|write-baseline-layout|submit-design-update|open-design-document|cancel-design-update|resolve-design-update|undo-design-update|restore-design-revision|take-design-update|report-design-update-attention)",
 	}
 }
 
@@ -401,6 +401,11 @@ func ParseEndpoint(
 		highbayAnswerDecisionsBodyFlag     = new(cliStringFlag)
 		highbayAnswerDecisionsChangeIDFlag = new(cliStringFlag)
 
+		highbayChangeDesignAnswerFlags        = flag.NewFlagSet("change-design-answer", flag.ExitOnError)
+		highbayChangeDesignAnswerBodyFlag     = new(cliStringFlag)
+		highbayChangeDesignAnswerChangeIDFlag = new(cliStringFlag)
+		highbayChangeDesignAnswerUpdateIDFlag = new(cliStringFlag)
+
 		highbayExportAgreedDesignViewFlags    = flag.NewFlagSet("export-agreed-design-view", flag.ExitOnError)
 		highbayExportAgreedDesignViewBodyFlag = new(cliStringFlag)
 
@@ -557,6 +562,9 @@ func ParseEndpoint(
 	highbayGetStudioSourceIndexFlags.Var(highbayGetStudioSourceIndexBodyFlag, "body", "")
 	highbayAnswerDecisionsFlags.Var(highbayAnswerDecisionsBodyFlag, "body", "")
 	highbayAnswerDecisionsFlags.Var(highbayAnswerDecisionsChangeIDFlag, "change-id", "Change Card identifier.")
+	highbayChangeDesignAnswerFlags.Var(highbayChangeDesignAnswerBodyFlag, "body", "")
+	highbayChangeDesignAnswerFlags.Var(highbayChangeDesignAnswerChangeIDFlag, "change-id", "Change Card owning the update.")
+	highbayChangeDesignAnswerFlags.Var(highbayChangeDesignAnswerUpdateIDFlag, "update-id", "Saved Design update to act on.")
 	highbayExportAgreedDesignViewFlags.Var(highbayExportAgreedDesignViewBodyFlag, "body", "")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewBodyFlag, "body", "")
 	highbaySubmitDesignReviewFlags.Var(highbaySubmitDesignReviewChangeIDFlag, "change-id", "Reviewed Change Card identifier.")
@@ -696,6 +704,7 @@ func ParseEndpoint(
 	highbayGetStudioSnapshotFlags.Usage = highbayGetStudioSnapshotUsage
 	highbayGetStudioSourceIndexFlags.Usage = highbayGetStudioSourceIndexUsage
 	highbayAnswerDecisionsFlags.Usage = highbayAnswerDecisionsUsage
+	highbayChangeDesignAnswerFlags.Usage = highbayChangeDesignAnswerUsage
 	highbayExportAgreedDesignViewFlags.Usage = highbayExportAgreedDesignViewUsage
 	highbaySubmitDesignReviewFlags.Usage = highbaySubmitDesignReviewUsage
 	highbayRecordDissentResponseFlags.Usage = highbayRecordDissentResponseUsage
@@ -1080,6 +1089,9 @@ func ParseEndpoint(
 			case "answer-decisions":
 				epf = highbayAnswerDecisionsFlags
 
+			case "change-design-answer":
+				epf = highbayChangeDesignAnswerFlags
+
 			case "export-agreed-design-view":
 				epf = highbayExportAgreedDesignViewFlags
 
@@ -1450,6 +1462,9 @@ func ParseEndpoint(
 			case "answer-decisions":
 				endpoint = c.AnswerDecisions()
 				data, err = highbayc.BuildAnswerDecisionsPayload(highbayAnswerDecisionsBodyFlag.value, highbayAnswerDecisionsChangeIDFlag.value)
+			case "change-design-answer":
+				endpoint = c.ChangeDesignAnswer()
+				data, err = highbayc.BuildChangeDesignAnswerPayload(highbayChangeDesignAnswerBodyFlag.value, highbayChangeDesignAnswerChangeIDFlag.value, highbayChangeDesignAnswerUpdateIDFlag.value)
 			case "export-agreed-design-view":
 				endpoint = c.ExportAgreedDesignView()
 				data, err = highbayc.BuildExportAgreedDesignViewPayload(highbayExportAgreedDesignViewBodyFlag.value)
@@ -1805,7 +1820,8 @@ func highbayUsage() {
 	fmt.Fprintln(os.Stderr, `    review-verification: Read one saved run for the authenticated user before approval: its existing builder-safe result, the Story recorded at acceptance and exact required-test mapping when known, and the owner's current approval observation. This read records no approval and changes no workflow state. Agents use get_verification instead.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-snapshot: Return the evaluated design for repository HEAD or an exact saved revision of a change, including previously applied Design updates.`)
 	fmt.Fprintln(os.Stderr, `    get-studio-source-index: Read definitions and references in the authored Go files of the exact design already open in the browser.`)
-	fmt.Fprintln(os.Stderr, `    answer-decisions: Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. A selected option authorizes its declared commitment. Choices that need design work enter Design updates alongside document edits, and the Architect is notified once.`)
+	fmt.Fprintln(os.Stderr, `    answer-decisions: Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.`)
+	fmt.Fprintln(os.Stderr, `    change-design-answer: Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. A replacement on an update the Architect could not apply readies that update for another attempt. If the Architect is applying the update or already applied it, return a refusal without changing it.`)
 	fmt.Fprintln(os.Stderr, `    export-agreed-design-view: Render one diagram from the owner's exact agreed revision, including an earlier agreement. Spatial views use the saved arrangement and flow views can render as sequences. Export does not change the design.`)
 	fmt.Fprintln(os.Stderr, `    submit-design-review: Save the Skeptic's findings and assigned defect rechecks for the revision inspected. The server issues IDs for new findings and retains the original observations. Only a passed recheck on the current proposal can close a defect. A report on a proposal whose review was waived is recorded against the agreement that adopted it.`)
 	fmt.Fprintln(os.Stderr, `    record-dissent-response: Record the Architect's reason for keeping a proposal after a dissent. The saved finding keeps the Skeptic's original observation.`)
@@ -3608,7 +3624,7 @@ func highbayAnswerDecisionsUsage() {
 
 	// Description
 	fmt.Fprintln(os.Stderr)
-	fmt.Fprintln(os.Stderr, `Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. A selected option authorizes its declared commitment. Choices that need design work enter Design updates alongside document edits, and the Architect is notified once.`)
+	fmt.Fprintln(os.Stderr, `Save one or more answers to Decisions on the revision the person read. Validate every answer before writing the Change Card once. Return where each choice was recorded, or the exact Design update that owns the remaining work.`)
 
 	// Flags list
 	fmt.Fprintln(os.Stderr, `    -body JSON: `)
@@ -3617,6 +3633,28 @@ func highbayAnswerDecisionsUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay answer-decisions --body '{\n      \"answers\": [\n         {\n            \"answer\": {\n               \"type\": \"selected_option\",\n               \"value\": \"\U000da5a1\"\n            },\n            \"decision_key\": \"55\"\n         }\n      ],\n      \"request_revision\": \"07488d785e0ae5a23e03119b272b0462dbae65396066458a585fe0404db37743\"\n   }' --change-id \"is2\"")
+}
+
+func highbayChangeDesignAnswerUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] highbay change-design-answer", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -change-id STRING")
+	fmt.Fprint(os.Stderr, " -update-id STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Replace one accepted answer in its exact Design update on the proposal the person read. Keep the update ID and the other choices in order. A replacement on an update the Architect could not apply readies that update for another attempt. If the Architect is applying the update or already applied it, return a refusal without changing it.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -change-id STRING: Change Card owning the update.`)
+	fmt.Fprintln(os.Stderr, `    -update-id STRING: Saved Design update to act on.`)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "highbay change-design-answer --body '{\n      \"answer\": {\n         \"answer\": {\n            \"type\": \"selected_option\",\n            \"value\": \"\U000da5a1\"\n         },\n         \"decision_key\": \"55\"\n      },\n      \"request_revision\": \"c0bd58bc39bf650e1f15d065cbc8ddf5a792dae1ecd43f76067a29ebe0418b1e\"\n   }' --change-id \"9\" --update-id \"nl5\"")
 }
 
 func highbayExportAgreedDesignViewUsage() {

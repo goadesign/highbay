@@ -13,6 +13,7 @@ import { buildSync } from "esbuild";
 import postcss from "postcss";
 import { generateTypesModule } from "./build.mjs";
 import { checkWorkspaceArchitecture } from "./arch_check.mjs";
+import buildHeadingCases from "./testing/build_heading_cases.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
@@ -3195,6 +3196,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     export { DesignDiagram } from "./src/ui/design-diagram.tsx";
     export { TerminalPane } from "./src/ui/terminal.tsx";
     export { ProposalView, nextUnansweredDecisionKey } from "./src/features/proposal/proposal-view.tsx";
+    export { AnswerReceipt } from "./src/features/proposal/answer-receipt.tsx";
     export { WorkspaceStageBody } from "./src/workspace-stage-body.tsx";
     export { createAdoptionController } from "./src/workspace-adoption-controller.ts";
     export { QuestionCard } from "./src/ui/design-review.tsx";
@@ -3253,7 +3255,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     Intl,
   });
   const {
-    DesignDiagram, TerminalPane, ProposalView, nextUnansweredDecisionKey,
+    DesignDiagram, TerminalPane, ProposalView, AnswerReceipt, nextUnansweredDecisionKey,
     WorkspaceStageBody, createAdoptionController, React, renderToStaticMarkup,
   } = module.exports;
 
@@ -3411,7 +3413,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   assert.equal(baseSwitcherRule[1].includes("--term-dim"), false, "dark terminal-only color must not apply unconditionally to light empty state");
   assert.ok(teamCss.includes(".highbay-terminal-pane-label .terminal-switcher .ui-button"), "dark switcher override must be scoped to .highbay-terminal-pane-label");
 
-  // 3. ProposalView renders clickable Answer buttons (not static Badges) in Design questions and auto-advances to the next unanswered question.
+  // 3. ProposalView renders the active question and moves to the next unanswered question after its answer.
   assert.equal(nextUnansweredDecisionKey([{ key: "q1" }, { key: "q2" }], "q1"), "q2", "answering q1 advances to q2");
   assert.equal(nextUnansweredDecisionKey([{ key: "q1" }, { key: "q2" }], "q2"), "q1", "answering q2 out of order wraps to q1");
   assert.equal(nextUnansweredDecisionKey([{ key: "q2" }], "q2"), undefined, "answering the last remaining question returns to overview");
@@ -3469,7 +3471,7 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     designAddress: addr,
     onNavigate: () => {},
     onDecision: () => {},
-    onAnswerBatch: () => {},
+    onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
     onDraftNote: () => {},
@@ -3479,50 +3481,76 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   const proposalHtml = renderToStaticMarkup(React.createElement(ProposalView, proposalBaseProps));
   assert.ok(proposalHtml.includes('class="design-studio-head"'), "ProposalView renders unified DesignStudioHeader");
   assert.ok(proposalHtml.includes('class="decision-stepper"'), "ProposalView embeds inline DecisionStepper when questions are open");
-  assert.ok(proposalHtml.includes("First question?") && proposalHtml.includes("Second question?"),
-    "DecisionStepper renders clickable step pills for all open questions");
+  assert.ok(proposalHtml.includes("First question?") && !proposalHtml.includes("Second question?"),
+    "The Design overview renders only the active question");
   assert.equal(proposalHtml.includes('class="proposal-question-row"'), false,
     "retired flat proposal-question-row table must not render");
   assert.equal(proposalHtml.includes('class="ui-badge">Answer<'), false,
     "Answer control must not be a static unclickable Badge");
 
-  // 3b. A single answer reaches the batch callback with its next question.
+  const failedReceipt = {
+    changeID: "chg-1",
+    update: {
+      update_id: "update-1",
+      accepted_at: "2026-01-01T00:00:00Z",
+      status: { state: "needs_attention", attention: { kind: "cannot_apply", reason: "The selected contact is unavailable." } },
+    },
+    compact: false,
+    disabled: false,
+    onChange: () => {},
+    onNavigate: () => {},
+  };
+  const failedChoices = [
+    { key: "q1", question: "First question?", answer: "Yes", updateID: "update-1" },
+    { key: "q2", question: "Second question?", answer: "No", updateID: "update-1" },
+  ];
+  const failedGroup = renderToStaticMarkup(React.createElement(AnswerReceipt, { ...failedReceipt, choices: failedChoices }));
+  assert.ok(failedGroup.includes('aria-label="Change answer to First question?"') &&
+    failedGroup.includes('aria-label="Change answer to Second question?"') && !failedGroup.includes("Choose again"),
+  "a failed group offers the replacement for each addressed choice without another chooser");
+  const failedSingle = renderToStaticMarkup(React.createElement(AnswerReceipt, { ...failedReceipt, choices: failedChoices.slice(0, 1) }));
+  assert.ok(failedSingle.includes("Choose again") && !failedSingle.includes("Change answer to"),
+    "one failed choice has a single recovery action");
+
+  // 3b. A choice sends the active question and identifies the next unanswered one.
   const recordedAnswers = [];
   capturedQuestionCards.length = 0;
   const q1Html = renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q1",
-    onAnswerBatch: (...args) => recordedAnswers.push(args),
+    onAnswer: (...args) => recordedAnswers.push(args),
   }));
   assert.ok(q1Html.includes("First question?"), "question screen renders active decision prompt");
   assert.equal(capturedQuestionCards.length, 1, "expected one QuestionCard mounted for q1");
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "Yes" });
-  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[0])), [
-    { kind: "flow", submissions: [{ decision_key: "q1", answer: { type: "selected_option", value: "Yes" } }] }, "q2",
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[0].slice(1))), [
+    { type: "selected_option", value: "Yes" }, "q2",
   ]);
+  assert.equal(recordedAnswers[0][0].key, "q1");
 
   capturedQuestionCards.length = 0;
   renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q2",
     questionsToAnswer: new Set(["q1", "q2"]),
-    onAnswerBatch: (...args) => recordedAnswers.push(args),
+    onAnswer: (...args) => recordedAnswers.push(args),
   }));
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "No" });
-  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[1])), [
-    { kind: "flow", submissions: [{ decision_key: "q2", answer: { type: "selected_option", value: "No" } }] }, "q1",
+  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[1].slice(1))), [
+    { type: "selected_option", value: "No" }, "q1",
   ]);
+  assert.equal(recordedAnswers[1][0].key, "q2");
 
   capturedQuestionCards.length = 0;
   renderToStaticMarkup(React.createElement(ProposalView, {
     ...proposalBaseProps,
     decisionKey: "q2",
     questionsToAnswer: new Set(["q2"]),
-    onAnswerBatch: (...args) => recordedAnswers.push(args),
+    onAnswer: (...args) => recordedAnswers.push(args),
   }));
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "No" });
-  assert.equal(recordedAnswers[2][0].submissions[0].decision_key, "q2");
-  assert.equal(recordedAnswers[2][1], undefined);
+  assert.equal(recordedAnswers[2][0].key, "q2");
+  assert.equal(recordedAnswers[2][2], undefined);
 
   capturedQuestionCards.length = 0;
   renderToStaticMarkup(React.createElement(ProposalView, {
@@ -3533,10 +3561,13 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     },
     decisionKey: "amb-1",
     questionsToAnswer: new Set(["q1", "amb-1"]),
-    onAnswerBatch: (...args) => recordedAnswers.push(args),
+    onAnswer: (...args) => recordedAnswers.push(args),
   }));
   capturedQuestionCards[0].onAnswer({ type: "selected_option", value: "US" });
-  assert.deepEqual(JSON.parse(JSON.stringify(recordedAnswers[3])), [{ kind: "ambiguity", answers: { "amb-1": "US" } }, "q1"]);
+  assert.equal(recordedAnswers[3][0].key, "amb-1");
+  assert.equal(recordedAnswers[3][0].fromFlow, false);
+  assert.equal(recordedAnswers[3][1].value, "US");
+  assert.equal(recordedAnswers[3][2], "q1");
 
   // 3c. WorkspaceStageBody routes afterAnswer to the next unanswered decision when present, and back to overview when undefined.
   const noop = () => {};
@@ -3664,8 +3695,8 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
   });
   const firstChoice = { decision_key: "q1", answer: { type: "selected_option", value: "Yes" } };
   const secondChoice = { decision_key: "q2", answer: { type: "selected_option", value: "No" } };
-  stageEl.props.onAnswerBatch({ kind: "flow", submissions: [firstChoice] }, "q2");
-  stageEl.props.onAnswerBatch({ kind: "flow", submissions: [secondChoice] });
+  stageEl.props.onAnswer({ key: "q1", fromFlow: true }, firstChoice.answer, "q2");
+  stageEl.props.onAnswer({ key: "q2", fromFlow: true }, secondChoice.answer);
   assert.equal(proposalUpdates[0].op, "answer_decisions");
   assert.deepEqual(JSON.parse(JSON.stringify(proposalUpdates[0].body)), {
     change_id: "chg-1", request_revision: "rev-1", answers: [firstChoice],
@@ -3742,7 +3773,7 @@ test("build preparation steps stream live progress across initial and successor 
   );
 
   const html = renderToStaticMarkup(React.createElement(BuildView, {
-    heading: "Generating service contracts and code",
+    heading: "Generating service code",
     phase: "preparing",
     preparationSteps: buildPreparationSteps({ ...baseTarget, setup: { progress: { state: "preparing", step: "prepare_base" } } }),
     services: [],
@@ -4524,79 +4555,23 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
   assert.equal(headerFirstProposal.includes("Before and after"), false,
     "first proposal with comparedWith=none omits Before and after tab");
 
-  // 4. DecisionStepper restores staged localStorage choices across multiple questions and renders batch commit + impact card.
-  store.set(
-    routeMod.proposalDecisionStorageKey("chg-1", "rev-1", "dec-queue"),
-    JSON.stringify({ choice: "option:Async retry worker", words: "" }),
-  );
-  store.set(
-    routeMod.proposalDecisionStorageKey("chg-1", "rev-1", "dec-window"),
-    JSON.stringify({ choice: "option:24 hours", words: "" }),
-  );
+  // The question offers one action per choice, an independent preview, and Send for custom words.
   const items = snap.decisions.map((item) => ({
     key: item.key, text: item.prompt, fromFlow: true, decision: item,
   }));
   const stepperHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
-    changeID: "chg-1",
-    revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [] },
     snapshot: snap,
     questions: items,
-    unanswered: items,
-    focusedKey: undefined,
     activeKey: "dec-queue",
-    draft: { choice: "", words: "" },
+    draft: { choice: "custom", words: "Route tasks to their owner." },
     disabled: false,
-    previewOpen: false,
-    onSelectKey: () => {},
-    onDraftForKey: () => {},
-    onSingleAnswer: () => {},
-    onBatchAnswer: () => {},
-    onTogglePreview: () => {},
-    previewTriggerRef: { current: null },
+    onPreview: () => {},
+    onDraft: () => {},
+    onAnswer: () => {},
   }));
-  assert.ok(stepperHtml.includes("<strong>2 of 2</strong> selected") && !stepperHtml.includes("</strong> answered"),
-    "DecisionStepper restores unsent answers from storage and labels picks as selected");
-  assert.ok(stepperHtml.includes(">Question 1<") && stepperHtml.includes(">Question 2<") && !stepperHtml.includes("Question 1 of 2"),
-    "DecisionStepper renders one compact Question N pill bar without duplicating the h2 prompt or QuestionCard counter");
-  assert.ok(stepperHtml.includes("Send 2 answers"),
-    "DecisionStepper switches primary button to atomic batch commit when all questions are staged");
-  assert.ok(stepperHtml.includes("What this choice changes") && stepperHtml.includes("Preview on architecture"),
-    "DecisionStepper surfaces live architecture impact summary and preview toggle for options with deltas");
-
-  // 4a. Mixed legacy snapshot (1 flow decision + 1 ambiguity) never claims a combined "Send 2 answers" batch CTA.
-  store.set(
-    routeMod.proposalDecisionStorageKey("chg-1", "rev-1", "amb-1"),
-    JSON.stringify({ choice: "option:Notify ops", words: "" }),
-  );
-  const mixedItems = [
-    items[0],
-    {
-      key: "amb-1",
-      text: "Who gets notified on failure?",
-      fromFlow: false,
-      ambiguity: { id: "amb-1", question: "Who gets notified on failure?", options: ["Notify ops", "Log only"] },
-    },
-  ];
-  const mixedStepperHtml = renderToStaticMarkup(React.createElement(stepperMod.DecisionStepper, {
-    changeID: "chg-1",
-    revision: { change_id: "chg-1", summary: "Add retry worker", status: "needs_confirmation", request_revision: "rev-1", ambiguities: [mixedItems[1].ambiguity] },
-    snapshot: snap,
-    questions: mixedItems,
-    unanswered: mixedItems,
-    focusedKey: undefined,
-    activeKey: "dec-queue",
-    draft: { choice: "", words: "" },
-    disabled: false,
-    previewOpen: false,
-    onSelectKey: () => {},
-    onDraftForKey: () => {},
-    onSingleAnswer: () => {},
-    onBatchAnswer: () => {},
-    onTogglePreview: () => {},
-    previewTriggerRef: { current: null },
-  }));
-  assert.ok(!mixedStepperHtml.includes("Send 2 answers") && mixedStepperHtml.includes(">Answer<"),
-    "DecisionStepper never lumps flow decisions and legacy ambiguities into one misleading batch CTA");
+  assert.ok(stepperHtml.includes('class="ui-question-pick"') && !stepperHtml.includes('role="radio"'));
+  assert.ok(stepperHtml.includes("See what changes") && stepperHtml.includes("Route tasks to their owner."));
+  assert.ok(!stepperHtml.includes("Send answers") && stepperHtml.includes(">Send<"));
 
   // 4b. On narrow viewports (<=900px), DecisionImpactRail renders the active preview in a native top-layer sheet.
   narrowViewport = true;
@@ -4642,7 +4617,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
     designAddress: (position) => ({ kind: "change", id: "chg-1", proposal: { revision: "rev-1", design: position } }),
     onNavigate: () => {},
     onDecision: () => {},
-    onAnswerBatch: () => {},
+    onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
     onDraftNote: () => {},
@@ -4777,6 +4752,15 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     buildModel.buildHeading(baseOpen, makeTarget({ run_id: "r6", state: "running", inputs_current: true, accepted_at: "2026-12-09T18:08:00Z" })),
     "Running tests against the assembled build",
   );
+  for (const example of buildHeadingCases) {
+    assert.equal(buildModel.buildHeading({
+      total_slices: example.total, checked_slices: example.checked,
+    }, {
+      phase: example.phase, paused: example.paused ?? false,
+      setup: { progress: example.setup ?? { state: "ready" } },
+      verification: example.attempt === undefined ? undefined : { latest_attempt: { state: example.attempt } },
+    }), example.title, `the real-browser fixture covers the ${example.phase} heading`);
+  }
 
   // 2. earlierRunBannerText and VerificationEvidenceView never promise Approve and merge unless current run passed on current inputs.
   const makeRun = (runID, commit, inputsCurrent, state) => ({
@@ -6131,8 +6115,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
   assert.ok(waitingForTestsHtml.includes('data-build-row="tests"') && waitingForTestsHtml.includes(">Tester</button>"),
     "auto-follow selects active Acceptance tests row once services are checked");
 
-  // Genuine needs_attention blockers render a single top-level Open terminal banner
-  // without duplicating Open terminal inside the detail pane, and settled rows clear stale errors.
+  // Build rows report the blocked slice. Activity and Needs you own terminal actions.
   const blockedBuilder = { ...baseRole, state: "needs_you", attention: "permission", progress: undefined };
   const permissionBlocker = {
     worker: { role: "builder", handle: "builder-orders", service_key: "orders" },
@@ -6145,23 +6128,15 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
       id: "orders", title: "Orders", detail: "Needs permission", checked: false, attention: true,
       conflicts: [], builder: blockedBuilder, blocker: permissionBlocker,
     }],
-    attentionPrompts: [{
-      key: "builder:orders:builder-orders",
-      message: "Builder · orders is waiting for permission in its terminal.",
-      role: blockedBuilder,
-    }],
     included: [{ id: "k1", title: "Add checkout", address: { kind: "change", id: "chg-orders" } }],
     waiting: [],
     proposals: [],
     onNavigate: () => {},
     onFocusAgent: () => {},
-    onOpenTerminal: () => {},
     busy: false,
   }));
-  assert.ok(blockedHtml.includes("waiting for permission in its terminal."),
-    "blocked worker renders concise plain-English blocker status");
-  assert.equal((blockedHtml.match(/Open terminal/g) ?? []).length, 1,
-    "blocked worker exposes exactly one Open terminal button without duplicating it in detail pane");
+  assert.ok(blockedHtml.includes("Needs permission"), "the stage reports the blocked slice");
+  assert.equal(blockedHtml.includes("Open terminal"), false, "the stage leaves the terminal action with Activity and Needs you");
   const settledErrorBuilder = { ...baseRole, state: "error", attention: "none", progress: undefined };
   const settledHtml = renderToStaticMarkup(React.createElement(BuildView, {
     heading: "Service checked",
@@ -6179,7 +6154,7 @@ test("Build stage derives Tester visibility, inline worker cards, and channel-fi
 
   // Running verification auto-selects Verify and renders attempt number without a 1s stopwatch.
   const verifyingHtml = renderToStaticMarkup(React.createElement(BuildView, {
-    heading: "Running tests against the assembled build",
+    heading: "Verifying the build",
     phase: "verifying",
     services: [{ id: "orders", title: "Orders", detail: "Checked", checked: true, conflicts: [] }],
     testerStatus: { state: "accepted", label: "Tests accepted", ready: true, active: false, attention: false },
@@ -6949,7 +6924,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     designAddress: (design) => ({ kind: "project-design", design }),
     onNavigate: () => {},
     onDecision: () => {},
-    onAnswerBatch: () => {},
+    onAnswer: () => {},
     replacingBuild: false,
     onCorrect: () => {},
     onDraftNote: () => {},
@@ -6963,8 +6938,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   assert.equal(proposalHtml.includes("The Architect needs to add a question for:"), false);
 
   // DecisionStepper (#5011): reopened decision whose prior choice is now modeled
-  // with a concrete commitment pre-selects it, shows the commitment, and offers "Confirm implementation".
-  const { DecisionStepper, confirmableDraftOption } = bundleModule("src/features/proposal/decision-stepper.tsx");
+  // shows its commitment and can be confirmed by choosing the modeled option.
+  const { DecisionStepper } = bundleModule("src/features/proposal/decision-stepper.tsx");
   const reopenedItem = {
     key: "decline-price",
     text: "What happens when a buyer declines a revised quote?",
@@ -6995,14 +6970,6 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       ],
     },
   };
-  assert.equal(confirmableDraftOption(reopenedItem)?.label, "Cancel the order",
-    "confirmableDraftOption matches finalized in-draft option for reopened prior choice");
-  assert.equal(confirmableDraftOption({ ...reopenedItem, answerStatus: "superseded" })?.label, "Cancel the order",
-    "confirmableDraftOption matches finalized in-draft option for superseded prior choice");
-  assert.equal(confirmableDraftOption({ ...reopenedItem, answerStatus: "current" }), undefined,
-    "confirmableDraftOption never offers Confirm implementation for a current already-recorded answer");
-  assert.equal(confirmableDraftOption({ ...reopenedItem, answerStatus: undefined }), undefined,
-    "confirmableDraftOption never matches when answerStatus is absent");
   const confirmHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
     changeID: "chg-orders",
     revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed" },
@@ -7046,18 +7013,13 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     "reopened confirmation explains that the prior choice is modeled rather than lost");
   assert.ok(confirmHtml.includes("Declining a revised quote marks the order canceled and releases reserved stock."),
     "concrete commitment text is shown alongside summary before confirmation");
-  assert.ok(confirmHtml.includes("Confirm implementation") && !confirmHtml.includes("Update answer"),
-    "reopened confirmation uses Confirm implementation instead of Update answer");
-  assert.ok(confirmHtml.includes('aria-checked="true"'),
-    "reopened confirmation pre-selects the matching modeled option for 1-click confirmation");
+  assert.ok(confirmHtml.includes('class="ui-question-pick"') && confirmHtml.includes("In this draft"));
+  assert.ok(!confirmHtml.includes('role="radio"') && !confirmHtml.includes("Confirm implementation"));
 
-  // When options genuinely changed and the prior choice is no longer offered, do not pre-select.
   const changedItem = {
     ...reopenedItem,
     answer: "Removed choice",
   };
-  assert.equal(confirmableDraftOption(changedItem), undefined,
-    "confirmableDraftOption returns undefined when prior choice is no longer offered");
   const changedHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
     changeID: "chg-orders",
     revision: { change_id: "chg-orders", request_revision: "rev-2", summary: "Checkout order", status: "proposed" },
@@ -7471,7 +7433,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
     onWalk: noop,
     onDecision: noop,
     onDraft: noop,
-    onAnswerBatch: noop,
+    onAnswer: noop,
     replacingBuild: false,
   }));
   assert.ok(proposalHtml.includes('aria-label="Resize design overview and architecture panes"'),
@@ -8563,7 +8525,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   // 5. BuildView List-Detail stage marks and checklists gate pulse on !offline, !paused, !settled,
   //    server-owned work (Prepare, submitted-test check, Verify), or managed live worker activity.
   const prepBase = {
-    heading: "Generating service contracts and code",
+    heading: "Generating service code",
     phase: "preparing",
     preparationSteps: [{ key: "prepare_base", label: "Generate service contracts and code", status: "active" }],
     services: [],
@@ -9899,11 +9861,10 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
     assert.equal(detail().getAttribute("data-build-row"), "verify",
       "Verify renders immediately from workspace overview while service details are loading");
     assert.ok(detail().textContent.includes("Stock check failed.") &&
-      detail().textContent.includes("Highbay is sending these failures to the Builders to repair automatically"),
+      detail().textContent.includes("Highbay sends these failures to the Builders for repair"),
       "unblocked verification_failed explains automatic repair handoff immediately");
 
-    // 7. Worker recovery + permission prompts sit inside #build-stage-detail (zero .build-alerts above list)
-    //    and never duplicate permission text or Run verification now buttons.
+    // 7. Retrying verification has one action within the detail pane.
     React.act(() => {
       root.render(React.createElement(BuildView, {
         ...baseProps,
@@ -9911,22 +9872,13 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
         phase: "verification_blocked",
         recovery: { reason: "Automatic verification could not start: docker unreachable", action: "Run verification now", recover: () => {} },
         autoVerifyFailure: { reason: "docker unreachable", failed_at: "2026-12-09T12:06:00Z" },
-        attentionPrompts: [{ key: "builder:loans:builder-loans", message: "Builder · loans is waiting for permission in its terminal.", role: loansRole }],
-        onOpenTerminal: () => {},
         onVerifyNow: () => {},
       }));
     });
     assert.equal(host.querySelector(".build-alerts"), null,
-      "recovery and worker attention prompts live inside #build-stage-detail so .build-list never shifts");
+      "recovery lives inside #build-stage-detail so .build-list never shifts");
     assert.equal((detail().textContent.match(/Run verification now/g) ?? []).length, 1,
       "Run verification now is rendered once, not duplicated");
-
-    React.act(() => { host.querySelector('[id="build-tab-service:loans"]')?.click(); });
-    assert.equal(
-      (detail().textContent.match(/Builder · loans is waiting for permission in its terminal\./g) ?? []).length,
-      1,
-      "worker permission prompt is rendered once beside Open terminal, not duplicated below it",
-    );
 
     // 8. Service repair panel filters failure reasons to that service plus unattributed holdouts.
     const buildModelMod = bundleModule("src/features/build/build-model.ts");
@@ -10009,8 +9961,8 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
       "focus inside #build-stage-detail prevents auto-switching away to Verify on review_ready");
     assert.equal(dom.window.document.activeElement, builderFocusBtn,
       "keyboard focus stays on the focused Builder button across checked -> review_ready");
-    assert.ok(host.querySelector(".build-stage-actions")?.textContent?.includes("Review verified build"),
-      "header primary action announces Review verified build while user remains in service detail");
+    assert.ok(host.querySelector(".build-stage-actions")?.textContent?.includes("Review result"),
+      "the header opens the verification result while the user remains in service detail");
     // If the focused control is ever unmounted (for example builder role disappears), focusPinned clears
     // instead of leaving the user stuck on the service panel.
     React.act(() => {
@@ -10889,8 +10841,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
   assert.ok(replacementHomeHtml.includes('href="/views?change=chg-fresh"'),
     "ProjectChangeRow keeps canonical ?change=<id> for Designing changes not in open_build");
 
-  // 7. Server-owned workspace.waiting drives finished-worker permission prompts inside BuildDetailBlockers
-  //    (zero top-banner jump on BuildView) while surfacing them in StageAttentionBanner on Validate.
+  // 7. Finished workers' terminal requests remain with Activity and Needs you.
   const { WorkspaceBuildStage } = bundleModule("src/workspace-build-stage.tsx");
   const finishedCatalogBuilder = {
     role: "builder", handle: "builder-catalog", service_key: "catalog",
@@ -10918,7 +10869,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       },
     },
   };
-  const buildStagePermissionHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+  const buildStageProps = {
     workspace: {
       target_branch: "main",
       has_current_design: true,
@@ -10957,10 +10908,45 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     onNavigate: () => {},
     onRefresh: () => {},
     onUpdateBuild: () => {},
+  };
+  const buildStagePermissionHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, buildStageProps));
+  assert.equal(buildStagePermissionHtml.includes("Open terminal"), false,
+    "WorkspaceBuildStage leaves a finished worker's terminal request with Activity and Needs you");
+
+  const stoppedWorkerBuild = {
+    ...openBuildReady,
+    target_progress: {
+      ...openBuildReady.target_progress,
+      phase: "verification_failed",
+      worker_blockers: [{
+        worker: { role: "builder", handle: "builder-catalog", service_key: "catalog" },
+        blocker: { kind: "ended_managed" },
+      }],
+      verification: {
+        latest_attempt: {
+          ...openBuildReady.target_progress.verification.latest_attempt,
+          state: "failed",
+          failure_reasons: [{ reason: "The catalog check failed." }],
+        },
+      },
+    },
+  };
+  const stoppedWorkerHtml = renderToStaticMarkup(React.createElement(WorkspaceBuildStage, {
+    ...buildStageProps,
+    workspace: {
+      ...buildStageProps.workspace,
+      open_build: stoppedWorkerBuild,
+      waiting: [],
+      team: {
+        ...buildStageProps.workspace.team,
+        roles: [{ ...finishedCatalogBuilder, state: "ended", attention: "none", assignment: "nothing_owed",
+          has_terminal: false, availability: "stopped" }],
+      },
+    },
+    heading: "Verification failed",
   }));
-  assert.ok(buildStagePermissionHtml.includes("Builder · Catalog is waiting for permission in its terminal.") &&
-    buildStagePermissionHtml.includes("Open terminal"),
-    "WorkspaceBuildStage surfaces a finished worker's permission prompt inside BuildDetailBlockers");
+  assert.match(stoppedWorkerHtml, /The catalog check failed\.[\s\S]*Start the agents/,
+    "a stopped Builder exposes target-wide recovery below the failed attempt");
 
   // 8. arch_check.mjs rejects hiding global .workspace-run in @media and rejects raw .state === "needs_you", raw role.attention, and runtime `as` casts.
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "highbay-arch-guard-"));

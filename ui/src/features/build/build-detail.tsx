@@ -34,20 +34,6 @@ export interface BuildServiceDetailRow {
   blocker?: BuildWorkerBlocker;
 }
 
-// BuildWorkerAttentionNotice surfaces one worker waiting on human input in its terminal.
-export interface BuildWorkerAttentionNotice {
-  key: string;
-  message: string;
-  role?: TeamRoleState;
-}
-
-// BuildDetailRecovery names one actionable recovery rendered inside the stable detail pane.
-export interface BuildDetailRecovery {
-  reason: string;
-  action: string;
-  recover: () => void;
-}
-
 export interface BuildDetailPaneProps {
   selectedRow?: BuildStageListItem;
   phase: BuildTargetProgress["phase"];
@@ -64,8 +50,7 @@ export interface BuildDetailPaneProps {
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
   autoVerifyFailure?: AutoVerifyFailure;
-  recovery?: BuildDetailRecovery;
-  attentionPrompts?: readonly BuildWorkerAttentionNotice[];
+  hasRecovery: boolean;
   serviceTitles?: ReadonlyMap<string, string>;
   flowLabels?: ReadonlyMap<string, string>;
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
@@ -74,7 +59,6 @@ export interface BuildDetailPaneProps {
   testFeedback?: React.ReactNode;
   onNavigate: (address: WorkspaceAddress) => void;
   onFocusAgent?: (role: TeamRoleState) => void;
-  onOpenTerminal?: (role: TeamRoleState) => void;
   onVerifyNow?: () => void;
 }
 
@@ -203,43 +187,12 @@ function filterServiceFailureReasons(
   return matched.length > 0 ? matched : reasons;
 }
 
-// BuildDetailBlockers renders all actionable worker/setup/verification blockers
-// in one stable place inside the right detail pane so the stage list never shifts.
-function BuildDetailBlockers({
-  recovery, prompts, busy, onOpenTerminal,
-}: {
-  recovery?: BuildDetailRecovery;
-  prompts: readonly BuildWorkerAttentionNotice[];
-  busy: boolean;
-  onOpenTerminal?: (role: TeamRoleState) => void;
-}) {
-  if (recovery === undefined && prompts.length === 0) return null;
-  return <>
-    {recovery === undefined ? null : (
-      <Alert variant="warning" role="alert">
-        <p>{recovery.reason}</p>
-        <Button variant="primary" disabled={busy} onClick={recovery.recover}>{recovery.action}</Button>
-      </Alert>
-    )}
-    {prompts.map((prompt) => (
-      <div key={prompt.key} className="build-blocker-banner" role="alert">
-        <p>{prompt.message}</p>
-        {prompt.role === undefined || onOpenTerminal === undefined ? null : (
-          <Button variant="secondary" disabled={busy} onClick={() => onOpenTerminal(prompt.role!)}>
-            Open terminal
-          </Button>
-        )}
-      </div>
-    ))}
-  </>;
-}
-
 // BuildDetailPane displays the selected stage row inside the fixed-height detail surface.
 export function BuildDetailPane({
   selectedRow, phase, paused, offline, busy, nowMs, allReady = false, loadingSlices = false, preparationSteps, services,
-  testerStatus, testerRole, testerBlocker, verification, autoVerifyFailure, recovery,
-  attentionPrompts = [], serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
-  onNavigate, onFocusAgent, onOpenTerminal, onVerifyNow,
+  testerStatus, testerRole, testerBlocker, verification, autoVerifyFailure, hasRecovery,
+  serviceTitles, flowLabels, flowServices, singleServiceKey, verdict, testFeedback,
+  onNavigate, onFocusAgent, onVerifyNow,
 }: BuildDetailPaneProps) {
   if (selectedRow === undefined) {
     return <p className="build-detail-note">{loadingSlices ? "Loading build progress…" : "Preparing build workspace…"}</p>;
@@ -263,7 +216,6 @@ export function BuildDetailPane({
         </div>
         <Badge variant={setupStopped ? "warning" : "accent"}>{setupStopped ? "Stopped" : "Preparing"}</Badge>
       </div>
-      <BuildDetailBlockers recovery={recovery} prompts={attentionPrompts} busy={busy} onOpenTerminal={onOpenTerminal} />
       <p className="build-detail-note">
         {paused
           ? "Build is paused — setup is finishing in the background; work waits until you resume."
@@ -295,12 +247,6 @@ export function BuildDetailPane({
       service.blocker.blocker.reason === "error"
       ? role?.activity?.trim() || undefined
       : undefined;
-    const blockerCoveredByBanner = service.blocker !== undefined && (
-      (service.blocker.blocker.kind === "needs_attention" &&
-        attentionPrompts.some((prompt) => prompt.role?.handle === service.blocker?.worker.handle ||
-          prompt.key === `${service.blocker?.worker.role}:${service.blocker?.worker.service_key ?? ""}:${service.blocker?.worker.handle}`)) ||
-      (service.blocker.blocker.kind !== "needs_attention" && recovery !== undefined)
-    );
     const checkedStatusNote = phase === "review_ready"
       ? "Verification passed."
       : phase === "verifying"
@@ -328,7 +274,6 @@ export function BuildDetailPane({
           {serviceBadgeLabel}
         </Badge>
       </div>
-      <BuildDetailBlockers recovery={recovery} prompts={attentionPrompts} busy={busy} onOpenTerminal={onOpenTerminal} />
       {role === undefined ? null : (
         <div className="build-detail-worker">
           <RoleAvatar role="builder" />
@@ -346,7 +291,7 @@ export function BuildDetailPane({
           Checked by {workerLabel}. {checkedStatusNote}
         </p>
       ) : <>
-        {blockerText !== undefined && !blockerCoveredByBanner ? (
+        {blockerText !== undefined && !hasRecovery ? (
           <p className="build-detail-note">
             {errorDetail === undefined ? blockerText : `${blockerText} ${errorDetail}`}
           </p>
@@ -384,12 +329,6 @@ export function BuildDetailPane({
     const blockerText = testerBlocker !== undefined
       ? describeWorkerBlocker(testerBlocker, serviceTitles)
       : undefined;
-    const blockerCoveredByBanner = testerBlocker !== undefined && (
-      (testerBlocker.blocker.kind === "needs_attention" &&
-        attentionPrompts.some((prompt) => prompt.role?.handle === testerBlocker.worker.handle ||
-          prompt.key === `${testerBlocker.worker.role}:${testerBlocker.worker.service_key ?? ""}:${testerBlocker.worker.handle}`)) ||
-      (testerBlocker.blocker.kind !== "needs_attention" && recovery !== undefined)
-    );
     return <>
       <div className="build-detail-head">
         <div className="build-detail-title">
@@ -400,7 +339,6 @@ export function BuildDetailPane({
           {testerStatus.label}
         </Badge>
       </div>
-      <BuildDetailBlockers recovery={recovery} prompts={attentionPrompts} busy={busy} onOpenTerminal={onOpenTerminal} />
       {role === undefined ? null : (
         <div className="build-detail-worker">
           <RoleAvatar role="test_writer" />
@@ -425,7 +363,7 @@ export function BuildDetailPane({
         </p>
       ) : <>
         {testerStatus.detail === undefined ? null : <p className="build-detail-note">{testerStatus.detail}</p>}
-        {blockerText === undefined || blockerCoveredByBanner ? null : <p className="build-detail-note">{blockerText}</p>}
+        {blockerText === undefined || hasRecovery ? null : <p className="build-detail-note">{blockerText}</p>}
         {testFeedback}
       </>}
     </>;
@@ -444,7 +382,6 @@ export function BuildDetailPane({
         {selectedRow.summary}
       </Badge>
     </div>
-    <BuildDetailBlockers recovery={recovery} prompts={attentionPrompts} busy={busy} onOpenTerminal={onOpenTerminal} />
     {phase === "review_ready" ? (
       <section className="build-hero" aria-label="Build verified">
         <div className="build-hero-head">
@@ -508,9 +445,7 @@ export function BuildDetailPane({
       <p className="build-detail-note">
         {paused
           ? "Build is paused. Resume when you're ready for Builders to repair the failure above."
-          : recovery !== undefined || attentionPrompts.length > 0
-            ? "Repair is waiting on the blocked agent above before Builders can fix the failure."
-            : "Highbay is sending these failures to the Builders to repair automatically. You don't need to act."}
+          : "Highbay sends these failures to the Builders for repair."}
       </p>
     ) : null}
     {phase === "repairing" ? (
@@ -520,7 +455,7 @@ export function BuildDetailPane({
           : "Builders are repairing the failure above. Highbay will run verification again once updated slices are checked."}
       </p>
     ) : null}
-    {autoVerifyFailure !== undefined && recovery === undefined && phase !== "review_ready" ? (
+    {autoVerifyFailure !== undefined && !hasRecovery && phase !== "review_ready" ? (
       <Alert variant="warning" role="alert">
         <p>Automatic verification could not start: {autoVerifyFailure.reason}</p>
         {onVerifyNow === undefined ? null : (

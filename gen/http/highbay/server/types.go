@@ -554,6 +554,15 @@ type AnswerDecisionsRequestBody struct {
 	Answers []*DecisionSubmissionRequestBody `form:"answers,omitempty" json:"answers,omitempty" xml:"answers,omitempty"`
 }
 
+// ChangeDesignAnswerRequestBody is the type of the "highbay" service
+// "change_design_answer" endpoint HTTP request body.
+type ChangeDesignAnswerRequestBody struct {
+	// Exact proposal revision the person saw when changing the answer.
+	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
+	// The decision already in the update and its replacement choice.
+	Answer *DecisionSubmissionRequestBody `form:"answer,omitempty" json:"answer,omitempty" xml:"answer,omitempty"`
+}
+
 // ExportAgreedDesignViewRequestBody is the type of the "highbay" service
 // "export_agreed_design_view" endpoint HTTP request body.
 type ExportAgreedDesignViewRequestBody struct {
@@ -3164,89 +3173,28 @@ type GetStudioSourceIndexResponseBody struct {
 // AnswerDecisionsResponseBody is the type of the "highbay" service
 // "answer_decisions" endpoint HTTP response body.
 type AnswerDecisionsResponseBody struct {
-	// Which subject this snapshot describes.
-	SubjectKind string `form:"subject_kind" json:"subject_kind" xml:"subject_kind"`
-	// Bound Change Card ID when subject_kind is proposal or confirmed.
-	ChangeID *string `form:"change_id,omitempty" json:"change_id,omitempty" xml:"change_id,omitempty"`
-	// Bound request_revision when subject_kind is proposal or confirmed.
-	RequestRevision *string `form:"request_revision,omitempty" json:"request_revision,omitempty" xml:"request_revision,omitempty"`
-	// Earlier design revisions Highbay recorded with this exact design, in design
-	// order. Empty for the project design and standalone changes.
-	BasedOn []*ChangeRevisionResponseBody `form:"based_on" json:"based_on" xml:"based_on"`
-	// The first earlier designs whose current agreements keep the reviewed design
-	// and commitments. Stops before the first predecessor that has no matching
-	// agreement.
-	AgreedPredecessors []*BuildAgreementResponseBody `form:"agreed_predecessors" json:"agreed_predecessors" xml:"agreed_predecessors"`
-	// Repository HEAD commit when subject_kind is repository_head.
-	HeadCommit *string `form:"head_commit,omitempty" json:"head_commit,omitempty" xml:"head_commit,omitempty"`
-	// True when repository_head has a passed verification report; false shows
-	// Design read from repository · Not yet checked.
-	HeadVerified bool `form:"head_verified" json:"head_verified" xml:"head_verified"`
-	// Latest system design evaluation state.
-	RefreshState string `form:"refresh_state" json:"refresh_state" xml:"refresh_state"`
-	// True when the latest draft evaluation failed and the canvas retains the last
-	// valid twin.
-	Stale bool `form:"stale" json:"stale" xml:"stale"`
-	// Structured system design evaluation diagnostics.
-	Diagnostics []*StudioDesignDiagnosticResponseBody `form:"diagnostics" json:"diagnostics" xml:"diagnostics"`
-	// Evaluated goa.design/model JSON consumed by ModelViewer, including the scope
-	// and sequence views returned on this snapshot.
-	ModelJSON string `form:"model_json" json:"model_json" xml:"model_json"`
-	// Authored System context views in model order. Empty when there is no System
-	// context view.
-	SystemContextViews []*StudioModelViewResponseBody `form:"system_context_views" json:"system_context_views" xml:"system_context_views"`
-	// Authored Services views in model order. Empty when there is no Services view.
-	ServicesViews []*StudioModelViewResponseBody `form:"services_views" json:"services_views" xml:"services_views"`
-	// Exact Model view for elements and connections reached by this proposal, when
-	// any are known.
-	ProposalViewKey *string `form:"proposal_view_key,omitempty" json:"proposal_view_key,omitempty" xml:"proposal_view_key,omitempty"`
-	// Merged diagram layout JSON string keyed by viewKey -> elementKey.
-	LayoutJSON string `form:"layout_json" json:"layout_json" xml:"layout_json"`
-	// True when viewing repository_head with unsaved drags in baseline_layout.json
-	// ready to write to diagram/layout.json.
-	BaselineLayoutDirty bool `form:"baseline_layout_dirty" json:"baseline_layout_dirty" xml:"baseline_layout_dirty"`
-	// Declared domain Areas.
-	Areas []*StudioAreaResponseBody `form:"areas" json:"areas" xml:"areas"`
-	// Declared causal Flows.
-	Flows []*StudioFlowResponseBody `form:"flows" json:"flows" xml:"flows"`
-	// Flows still present in the proposal that changed relative to its base, in
-	// Flow order. All Flows on an initial proposal and empty for repository_head.
-	ProposalFlowKeys []string `form:"proposal_flow_keys" json:"proposal_flow_keys" xml:"proposal_flow_keys"`
-	// All declared Decisions across Flows.
-	Decisions []*StudioDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
-	// Revision-bound Decision answer records.
-	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
-	// Skeptic review state for this revision.
-	SkepticStatus string `form:"skeptic_status" json:"skeptic_status" xml:"skeptic_status"`
-	// Server-owned Skeptic findings.
-	SkepticFindings []*SkepticFindingResponseBody `form:"skeptic_findings" json:"skeptic_findings" xml:"skeptic_findings"`
-	// Finding IDs the Skeptic must recheck on this proposal. Empty when no check
-	// is owed.
-	DefectsToRecheck []string `form:"defects_to_recheck" json:"defects_to_recheck" xml:"defects_to_recheck"`
-	// Server-evaluated Agreement gate readiness, present if and only if
-	// subject_kind is proposal.
-	Agreement *StudioAgreementReadinessResponseBody `form:"agreement,omitempty" json:"agreement,omitempty" xml:"agreement,omitempty"`
-	// Compiled Step-through TraceTicks across Flows, Branches, and Examples.
-	TraceTicks []*TraceTickResponseBody `form:"trace_ticks" json:"trace_ticks" xml:"trace_ticks"`
-	// Per-service Contract Sheet summaries.
-	ServiceContracts []*StudioServiceContractResponseBody `form:"service_contracts" json:"service_contracts" xml:"service_contracts"`
-	// Declared Pulse event streams.
-	PulseStreams []*StudioPulseStreamResponseBody `form:"pulse_streams" json:"pulse_streams" xml:"pulse_streams"`
-	// Declared Pulse worker pools.
-	PulsePools []*StudioPulsePoolResponseBody `form:"pulse_pools" json:"pulse_pools" xml:"pulse_pools"`
-	// Modular docs/design/ specifications and read-only Go design source tree.
-	DesignDocs *StudioDesignDocsResponseBody `form:"design_docs" json:"design_docs" xml:"design_docs"`
-	// Comparison baseline used to compute changes: none when viewing
-	// repository_head or an initial greenfield Change Card with no prior baseline;
-	// base_commit when comparing against the Change Card's starting repository
-	// commit; confirmed_revision when comparing a waiting mid-build Proposed
-	// Revision against the agreed revision in force.
-	ComparedWith string `form:"compared_with" json:"compared_with" xml:"compared_with"`
-	// Repository commit SHA compared against when compared_with is base_commit.
-	BaseCommit *string `form:"base_commit,omitempty" json:"base_commit,omitempty" xml:"base_commit,omitempty"`
-	// Added, changed, and removed items relative to compared_with (empty when
-	// compared_with is none or nothing changed).
-	Changes []*StudioChangeResponseBody `form:"changes" json:"changes" xml:"changes"`
+	// Where each submitted answer was saved, in submission order.
+	Receipts []*DecisionAnswerReceiptResponseBody `form:"receipts" json:"receipts" xml:"receipts"`
+}
+
+// ChangeDesignAnswerResponseBody is the type of the "highbay" service
+// "change_design_answer" endpoint HTTP response body.
+type ChangeDesignAnswerResponseBody struct {
+	// Identifier issued when Highbay saved the input.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
+	// Time Highbay saved the input.
+	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// Where the accepted input came from.
+	Source string `form:"source" json:"source" xml:"source"`
+	// Saved text or revision which the input started from.
+	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DesignAnswerResponseBody `form:"reply,omitempty" json:"reply,omitempty" xml:"reply,omitempty"`
+	// The exact request Highbay accepted from the person.
+	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
+	// The current outcome of the input.
+	Status DesignUpdateStateResponseBody `form:"status" json:"status" xml:"status"`
 }
 
 // ExportAgreedDesignViewResponseBody is the type of the "highbay" service
@@ -3329,6 +3277,9 @@ type SubmitDesignUpdateResponseBody struct {
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
 	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DesignAnswerResponseBody `form:"reply,omitempty" json:"reply,omitempty" xml:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
@@ -3355,6 +3306,9 @@ type CancelDesignUpdateResponseBody struct {
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
 	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DesignAnswerResponseBody `form:"reply,omitempty" json:"reply,omitempty" xml:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
@@ -3372,6 +3326,9 @@ type ResolveDesignUpdateResponseBody struct {
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
 	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DesignAnswerResponseBody `form:"reply,omitempty" json:"reply,omitempty" xml:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
@@ -3389,6 +3346,9 @@ type UndoDesignUpdateResponseBody struct {
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
 	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DesignAnswerResponseBody `form:"reply,omitempty" json:"reply,omitempty" xml:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
@@ -3406,6 +3366,9 @@ type RestoreDesignRevisionResponseBody struct {
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
 	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DesignAnswerResponseBody `form:"reply,omitempty" json:"reply,omitempty" xml:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
@@ -10470,6 +10433,98 @@ type AnswerDecisionsForbiddenResponseBody struct {
 	Fault bool `form:"fault" json:"fault" xml:"fault"`
 }
 
+// ChangeDesignAnswerNotFoundResponseBody is the type of the "highbay" service
+// "change_design_answer" endpoint HTTP response body for the "not_found" error.
+type ChangeDesignAnswerNotFoundResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ChangeDesignAnswerConflictResponseBody is the type of the "highbay" service
+// "change_design_answer" endpoint HTTP response body for the "conflict" error.
+type ChangeDesignAnswerConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ChangeDesignAnswerAnswerUpdateStartedResponseBody is the type of the
+// "highbay" service "change_design_answer" endpoint HTTP response body for the
+// "answer_update_started" error.
+type ChangeDesignAnswerAnswerUpdateStartedResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ChangeDesignAnswerUnprocessableResponseBody is the type of the "highbay"
+// service "change_design_answer" endpoint HTTP response body for the
+// "unprocessable" error.
+type ChangeDesignAnswerUnprocessableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
+// ChangeDesignAnswerForbiddenResponseBody is the type of the "highbay" service
+// "change_design_answer" endpoint HTTP response body for the "forbidden" error.
+type ChangeDesignAnswerForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name string `form:"name" json:"name" xml:"name"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID string `form:"id" json:"id" xml:"id"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message string `form:"message" json:"message" xml:"message"`
+	// Is the error temporary?
+	Temporary bool `form:"temporary" json:"temporary" xml:"temporary"`
+	// Is the error a timeout?
+	Timeout bool `form:"timeout" json:"timeout" xml:"timeout"`
+	// Is the error a server-side fault?
+	Fault bool `form:"fault" json:"fault" xml:"fault"`
+}
+
 // ExportAgreedDesignViewNotFoundResponseBody is the type of the "highbay"
 // service "export_agreed_design_view" endpoint HTTP response body for the
 // "not_found" error.
@@ -11765,6 +11820,9 @@ type DesignUpdateResponseBody struct {
 	Source string `form:"source" json:"source" xml:"source"`
 	// Saved text or revision which the input started from.
 	Base *DesignTextOriginResponseBody `form:"base" json:"base" xml:"base"`
+	// Reply to an Architect question on this update, when the person has answered
+	// one.
+	Reply *DesignAnswerResponseBody `form:"reply,omitempty" json:"reply,omitempty" xml:"reply,omitempty"`
 	// The exact request Highbay accepted from the person.
 	Input DesignUpdateEditResponseBody `form:"input" json:"input" xml:"input"`
 	// The current outcome of the input.
@@ -11791,6 +11849,19 @@ type DesignTextSourceUpdateResponseBody struct {
 	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
 }
 
+// DesignAnswerResponseBody is used to define fields on response body types.
+type DesignAnswerResponseBody struct {
+	// Decision whose answer will change.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// The person's exact answer.
+	Answer string `form:"answer" json:"answer" xml:"answer"`
+	// Whether the person selected an option or entered words.
+	Selection string `form:"selection" json:"selection" xml:"selection"`
+	// Exact proposal that defined the question and choices when the person
+	// answered.
+	SeenRevision string `form:"seen_revision" json:"seen_revision" xml:"seen_revision"`
+}
+
 // DesignUpdateEditDocumentEditResponseBody is used to define fields on
 // response body types.
 type DesignUpdateEditDocumentEditResponseBody struct {
@@ -11803,12 +11874,8 @@ type DesignUpdateEditDocumentEditResponseBody struct {
 // DesignUpdateEditAnswerResponseBody is used to define fields on response body
 // types.
 type DesignUpdateEditAnswerResponseBody struct {
-	// Decision whose answer will change.
-	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
-	// The person's exact answer.
-	Answer string `form:"answer" json:"answer" xml:"answer"`
-	// Whether the person selected an option or entered words.
-	Selection string `form:"selection" json:"selection" xml:"selection"`
+	// Accepted choices in order, each for a distinct Decision.
+	Choices []*DesignAnswerResponseBody `form:"choices" json:"choices" xml:"choices"`
 }
 
 // DesignUpdateEditRestoreResponseBody is used to define fields on response
@@ -12626,7 +12693,7 @@ type VerificationActivitySubjectResponseBody struct {
 // WorkspaceActivityWorkResponseBody is used to define fields on response body
 // types.
 type WorkspaceActivityWorkResponseBody struct {
-	// Agent work or an operation performed by Highbay.
+	// The role, project operation, or saved answers that have work.
 	Actor WorkspaceActivityActorResponseBody `form:"actor" json:"actor" xml:"actor"`
 }
 
@@ -12639,9 +12706,21 @@ type WorkspaceAgentActivityResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 	// The latest reported or observed work description when one exists.
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// The Design update this role has taken, when its assignment is a Design
+	// update.
+	DesignUpdateID *string `form:"design_update_id,omitempty" json:"design_update_id,omitempty" xml:"design_update_id,omitempty"`
 	// Ordered steps the role reported for this work. Empty until the role reports
 	// a checklist.
 	Steps []*ProgressStepResponseBody `form:"steps" json:"steps" xml:"steps"`
+}
+
+// WorkspacePendingAnswersResponseBody is used to define fields on response
+// body types.
+type WorkspacePendingAnswersResponseBody struct {
+	// Exact saved update holding the waiting answers.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
+	// Proposal to open beside the waiting answers.
+	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
 }
 
 // WorkspaceChangeResponseBody is used to define fields on response body types.
@@ -14540,6 +14619,23 @@ type StudioSourceRevisionResponseBody struct {
 	ChangeID string `form:"change_id" json:"change_id" xml:"change_id"`
 	// Exact saved revision displayed in the workspace.
 	RequestRevision string `form:"request_revision" json:"request_revision" xml:"request_revision"`
+}
+
+// DecisionAnswerReceiptResponseBody is used to define fields on response body
+// types.
+type DecisionAnswerReceiptResponseBody struct {
+	// The Decision the person answered.
+	DecisionKey string `form:"decision_key" json:"decision_key" xml:"decision_key"`
+	// Whether the revision implements the answer or an update owns the remaining
+	// work.
+	Destination DecisionAnswerDestinationResponseBody `form:"destination" json:"destination" xml:"destination"`
+}
+
+// DecisionAnswerDestinationQueuedResponseBody is used to define fields on
+// response body types.
+type DecisionAnswerDestinationQueuedResponseBody struct {
+	// Design update to reopen for the outcome.
+	UpdateID string `form:"update_id" json:"update_id" xml:"update_id"`
 }
 
 // DesignUpdateAssignmentIdleResponseBody is used to define fields on response
@@ -16987,6 +17083,188 @@ func (u *ChangeBuildStateResponseBody) UnmarshalJSON(data []byte) error {
 			string(ChangeBuildStateResponseBodyKindNotStarted),
 			string(ChangeBuildStateResponseBodyKindStarted),
 			string(ChangeBuildStateResponseBodyKindMerged),
+		})
+	}
+	return nil
+}
+
+// DecisionAnswerDestinationResponseBody holds exactly one of its branch values.
+type DecisionAnswerDestinationResponseBody struct {
+	kind     DecisionAnswerDestinationResponseBodyKind
+	recorded *DecisionAnswerStateResponseBody
+	queued   *DecisionAnswerDestinationQueuedResponseBody
+}
+
+// DecisionAnswerDestinationResponseBodyKind records which DecisionAnswerDestinationResponseBody branch is selected.
+type DecisionAnswerDestinationResponseBodyKind string
+
+const (
+	// DecisionAnswerDestinationResponseBodyKindRecorded identifies the recorded branch.
+	DecisionAnswerDestinationResponseBodyKindRecorded DecisionAnswerDestinationResponseBodyKind = "recorded"
+	// DecisionAnswerDestinationResponseBodyKindQueued identifies the queued branch.
+	DecisionAnswerDestinationResponseBodyKindQueued DecisionAnswerDestinationResponseBodyKind = "queued"
+)
+
+// Kind returns the selected branch.
+func (u DecisionAnswerDestinationResponseBody) Kind() DecisionAnswerDestinationResponseBodyKind {
+	return u.kind
+}
+
+// NewDecisionAnswerDestinationResponseBodyRecorded constructs DecisionAnswerDestinationResponseBody with the recorded branch set.
+func NewDecisionAnswerDestinationResponseBodyRecorded(v *DecisionAnswerStateResponseBody) DecisionAnswerDestinationResponseBody {
+	return DecisionAnswerDestinationResponseBody{
+		kind:     DecisionAnswerDestinationResponseBodyKindRecorded,
+		recorded: v,
+	}
+}
+
+// AsRecorded returns the value when the recorded branch is selected.
+func (u DecisionAnswerDestinationResponseBody) AsRecorded() (_ *DecisionAnswerStateResponseBody, ok bool) {
+	if u.kind != DecisionAnswerDestinationResponseBodyKindRecorded {
+		return
+	}
+	return u.recorded, true
+}
+
+// SetRecorded selects the recorded branch and stores v.
+func (u *DecisionAnswerDestinationResponseBody) SetRecorded(v *DecisionAnswerStateResponseBody) {
+	*u = DecisionAnswerDestinationResponseBody{
+		kind:     DecisionAnswerDestinationResponseBodyKindRecorded,
+		recorded: v,
+	}
+}
+
+// NewDecisionAnswerDestinationResponseBodyQueued constructs DecisionAnswerDestinationResponseBody with the queued branch set.
+func NewDecisionAnswerDestinationResponseBodyQueued(v *DecisionAnswerDestinationQueuedResponseBody) DecisionAnswerDestinationResponseBody {
+	return DecisionAnswerDestinationResponseBody{
+		kind:   DecisionAnswerDestinationResponseBodyKindQueued,
+		queued: v,
+	}
+}
+
+// AsQueued returns the value when the queued branch is selected.
+func (u DecisionAnswerDestinationResponseBody) AsQueued() (_ *DecisionAnswerDestinationQueuedResponseBody, ok bool) {
+	if u.kind != DecisionAnswerDestinationResponseBodyKindQueued {
+		return
+	}
+	return u.queued, true
+}
+
+// SetQueued selects the queued branch and stores v.
+func (u *DecisionAnswerDestinationResponseBody) SetQueued(v *DecisionAnswerDestinationQueuedResponseBody) {
+	*u = DecisionAnswerDestinationResponseBody{
+		kind:   DecisionAnswerDestinationResponseBodyKindQueued,
+		queued: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u DecisionAnswerDestinationResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u DecisionAnswerDestinationResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(DecisionAnswerDestinationResponseBodyKindRecorded),
+			string(DecisionAnswerDestinationResponseBodyKindQueued),
+		})
+	case DecisionAnswerDestinationResponseBodyKindRecorded:
+		if u.recorded == nil {
+			return nil, goa.MissingFieldError("value", "DecisionAnswerDestinationResponseBody")
+		}
+		return u.recorded, nil
+	case DecisionAnswerDestinationResponseBodyKindQueued:
+		if u.queued == nil {
+			return nil, goa.MissingFieldError("value", "DecisionAnswerDestinationResponseBody")
+		}
+		return u.queued, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(DecisionAnswerDestinationResponseBodyKindRecorded),
+			string(DecisionAnswerDestinationResponseBodyKindQueued),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u DecisionAnswerDestinationResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("DecisionAnswerDestinationResponseBody branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *DecisionAnswerDestinationResponseBody) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "DecisionAnswerDestinationResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(DecisionAnswerDestinationResponseBodyKindRecorded):
+		var v *DecisionAnswerStateResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRecorded(v)
+	case string(DecisionAnswerDestinationResponseBodyKindQueued):
+		var v *DecisionAnswerDestinationQueuedResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetQueued(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "DecisionAnswerDestinationResponseBody")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(DecisionAnswerDestinationResponseBodyKindRecorded),
+			string(DecisionAnswerDestinationResponseBodyKindQueued),
 		})
 	}
 	return nil
@@ -22225,9 +22503,10 @@ func (u *VerificationTestSourceResponseBody) UnmarshalJSON(data []byte) error {
 
 // WorkspaceActivityActorResponseBody holds exactly one of its branch values.
 type WorkspaceActivityActorResponseBody struct {
-	kind    WorkspaceActivityActorResponseBodyKind
-	agent   *WorkspaceAgentActivityResponseBody
-	highbay string
+	kind           WorkspaceActivityActorResponseBodyKind
+	agent          *WorkspaceAgentActivityResponseBody
+	highbay        string
+	pendingAnswers *WorkspacePendingAnswersResponseBody
 }
 
 // WorkspaceActivityActorResponseBodyKind records which WorkspaceActivityActorResponseBody branch is selected.
@@ -22238,6 +22517,8 @@ const (
 	WorkspaceActivityActorResponseBodyKindAgent WorkspaceActivityActorResponseBodyKind = "agent"
 	// WorkspaceActivityActorResponseBodyKindHighbay identifies the highbay branch.
 	WorkspaceActivityActorResponseBodyKindHighbay WorkspaceActivityActorResponseBodyKind = "highbay"
+	// WorkspaceActivityActorResponseBodyKindPendingAnswers identifies the pending_answers branch.
+	WorkspaceActivityActorResponseBodyKindPendingAnswers WorkspaceActivityActorResponseBodyKind = "pending_answers"
 )
 
 // Kind returns the selected branch.
@@ -22293,6 +22574,30 @@ func (u *WorkspaceActivityActorResponseBody) SetHighbay(v string) {
 	}
 }
 
+// NewWorkspaceActivityActorResponseBodyPendingAnswers constructs WorkspaceActivityActorResponseBody with the pending_answers branch set.
+func NewWorkspaceActivityActorResponseBodyPendingAnswers(v *WorkspacePendingAnswersResponseBody) WorkspaceActivityActorResponseBody {
+	return WorkspaceActivityActorResponseBody{
+		kind:           WorkspaceActivityActorResponseBodyKindPendingAnswers,
+		pendingAnswers: v,
+	}
+}
+
+// AsPendingAnswers returns the value when the pending_answers branch is selected.
+func (u WorkspaceActivityActorResponseBody) AsPendingAnswers() (_ *WorkspacePendingAnswersResponseBody, ok bool) {
+	if u.kind != WorkspaceActivityActorResponseBodyKindPendingAnswers {
+		return
+	}
+	return u.pendingAnswers, true
+}
+
+// SetPendingAnswers selects the pending_answers branch and stores v.
+func (u *WorkspaceActivityActorResponseBody) SetPendingAnswers(v *WorkspacePendingAnswersResponseBody) {
+	*u = WorkspaceActivityActorResponseBody{
+		kind:           WorkspaceActivityActorResponseBodyKindPendingAnswers,
+		pendingAnswers: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u WorkspaceActivityActorResponseBody) Validate() error {
 	_, err := u.Value()
@@ -22307,6 +22612,7 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return nil, goa.InvalidEnumValueError("type", "", []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
+			string(WorkspaceActivityActorResponseBodyKindPendingAnswers),
 		})
 	case WorkspaceActivityActorResponseBodyKindAgent:
 		if u.agent == nil {
@@ -22315,10 +22621,16 @@ func (u WorkspaceActivityActorResponseBody) Value() (any, error) {
 		return u.agent, nil
 	case WorkspaceActivityActorResponseBodyKindHighbay:
 		return u.highbay, nil
+	case WorkspaceActivityActorResponseBodyKindPendingAnswers:
+		if u.pendingAnswers == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceActivityActorResponseBody")
+		}
+		return u.pendingAnswers, nil
 	default:
 		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
+			string(WorkspaceActivityActorResponseBodyKindPendingAnswers),
 		})
 	}
 }
@@ -22366,6 +22678,12 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetHighbay(v)
+	case string(WorkspaceActivityActorResponseBodyKindPendingAnswers):
+		var v *WorkspacePendingAnswersResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPendingAnswers(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("type", "WorkspaceActivityActorResponseBody")
@@ -22373,6 +22691,7 @@ func (u *WorkspaceActivityActorResponseBody) UnmarshalJSON(data []byte) error {
 		return goa.InvalidEnumValueError("type", raw.Type, []any{
 			string(WorkspaceActivityActorResponseBodyKindAgent),
 			string(WorkspaceActivityActorResponseBodyKindHighbay),
+			string(WorkspaceActivityActorResponseBodyKindPendingAnswers),
 		})
 	}
 	return nil
@@ -27510,224 +27829,134 @@ func NewGetStudioSourceIndexResponseBody(res *highbay.StudioSourceIndex) *GetStu
 
 // NewAnswerDecisionsResponseBody builds the HTTP response body from the result
 // of the "answer_decisions" endpoint of the "highbay" service.
-func NewAnswerDecisionsResponseBody(res *highbay.StudioSnapshot) *AnswerDecisionsResponseBody {
-	body := &AnswerDecisionsResponseBody{
-		SubjectKind:         res.SubjectKind,
-		ChangeID:            res.ChangeID,
-		RequestRevision:     res.RequestRevision,
-		HeadCommit:          res.HeadCommit,
-		HeadVerified:        res.HeadVerified,
-		RefreshState:        res.RefreshState,
-		Stale:               res.Stale,
-		ModelJSON:           res.ModelJSON,
-		ProposalViewKey:     res.ProposalViewKey,
-		LayoutJSON:          res.LayoutJSON,
-		BaselineLayoutDirty: res.BaselineLayoutDirty,
-		SkepticStatus:       res.SkepticStatus,
-		ComparedWith:        res.ComparedWith,
-		BaseCommit:          res.BaseCommit,
-	}
-	if res.BasedOn != nil {
-		body.BasedOn = make([]*ChangeRevisionResponseBody, len(res.BasedOn))
-		for i, val := range res.BasedOn {
+func NewAnswerDecisionsResponseBody(res *highbay.AnswerDecisionsResult) *AnswerDecisionsResponseBody {
+	body := &AnswerDecisionsResponseBody{}
+	if res.Receipts != nil {
+		body.Receipts = make([]*DecisionAnswerReceiptResponseBody, len(res.Receipts))
+		for i, val := range res.Receipts {
 			if val == nil {
-				body.BasedOn[i] = nil
+				body.Receipts[i] = nil
 				continue
 			}
-			body.BasedOn[i] = marshalHighbayChangeRevisionToChangeRevisionResponseBody(val)
+			body.Receipts[i] = marshalHighbayDecisionAnswerReceiptToDecisionAnswerReceiptResponseBody(val)
 		}
 	} else {
-		body.BasedOn = []*ChangeRevisionResponseBody{}
+		body.Receipts = []*DecisionAnswerReceiptResponseBody{}
 	}
-	if res.AgreedPredecessors != nil {
-		body.AgreedPredecessors = make([]*BuildAgreementResponseBody, len(res.AgreedPredecessors))
-		for i, val := range res.AgreedPredecessors {
-			if val == nil {
-				body.AgreedPredecessors[i] = nil
-				continue
+	return body
+}
+
+// NewChangeDesignAnswerResponseBody builds the HTTP response body from the
+// result of the "change_design_answer" endpoint of the "highbay" service.
+func NewChangeDesignAnswerResponseBody(res *highbay.DesignUpdate) *ChangeDesignAnswerResponseBody {
+	body := &ChangeDesignAnswerResponseBody{
+		UpdateID:   res.UpdateID,
+		AcceptedAt: res.AcceptedAt,
+		Source:     res.Source,
+	}
+	if res.Base != nil {
+		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
+	}
+	if res.Reply != nil {
+		body.Reply = marshalHighbayDesignAnswerToDesignAnswerResponseBody(res.Reply)
+	}
+	if res.Input.Kind() != "" {
+		switch string(res.Input.Kind()) {
+		case "document_edit":
+			actual, _ := res.Input.AsDocumentEdit()
+			var obj *DesignUpdateEditDocumentEditResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditResponseBody(actual)
 			}
-			body.AgreedPredecessors[i] = marshalHighbayBuildAgreementToBuildAgreementResponseBody(val)
-		}
-	} else {
-		body.AgreedPredecessors = []*BuildAgreementResponseBody{}
-	}
-	if res.Diagnostics != nil {
-		body.Diagnostics = make([]*StudioDesignDiagnosticResponseBody, len(res.Diagnostics))
-		for i, val := range res.Diagnostics {
-			if val == nil {
-				body.Diagnostics[i] = nil
-				continue
+			u := body.Input
+			u.SetDocumentEdit((*DesignUpdateEditDocumentEditResponseBody)(obj))
+			body.Input = u
+		case "answer":
+			actual, _ := res.Input.AsAnswer()
+			var obj *DesignUpdateEditAnswerResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditAnswerToDesignUpdateEditAnswerResponseBody(actual)
 			}
-			body.Diagnostics[i] = marshalHighbayStudioDesignDiagnosticToStudioDesignDiagnosticResponseBody(val)
-		}
-	} else {
-		body.Diagnostics = []*StudioDesignDiagnosticResponseBody{}
-	}
-	if res.SystemContextViews != nil {
-		body.SystemContextViews = make([]*StudioModelViewResponseBody, len(res.SystemContextViews))
-		for i, val := range res.SystemContextViews {
-			if val == nil {
-				body.SystemContextViews[i] = nil
-				continue
+			u := body.Input
+			u.SetAnswer((*DesignUpdateEditAnswerResponseBody)(obj))
+			body.Input = u
+		case "restore":
+			actual, _ := res.Input.AsRestore()
+			var obj *DesignUpdateEditRestoreResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditRestoreToDesignUpdateEditRestoreResponseBody(actual)
 			}
-			body.SystemContextViews[i] = marshalHighbayStudioModelViewToStudioModelViewResponseBody(val)
-		}
-	} else {
-		body.SystemContextViews = []*StudioModelViewResponseBody{}
-	}
-	if res.ServicesViews != nil {
-		body.ServicesViews = make([]*StudioModelViewResponseBody, len(res.ServicesViews))
-		for i, val := range res.ServicesViews {
-			if val == nil {
-				body.ServicesViews[i] = nil
-				continue
+			u := body.Input
+			u.SetRestore((*DesignUpdateEditRestoreResponseBody)(obj))
+			body.Input = u
+		case "undo":
+			actual, _ := res.Input.AsUndo()
+			var obj *DesignUpdateEditUndoResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateEditUndoToDesignUpdateEditUndoResponseBody(actual)
 			}
-			body.ServicesViews[i] = marshalHighbayStudioModelViewToStudioModelViewResponseBody(val)
+			u := body.Input
+			u.SetUndo((*DesignUpdateEditUndoResponseBody)(obj))
+			body.Input = u
 		}
-	} else {
-		body.ServicesViews = []*StudioModelViewResponseBody{}
 	}
-	if res.Areas != nil {
-		body.Areas = make([]*StudioAreaResponseBody, len(res.Areas))
-		for i, val := range res.Areas {
-			if val == nil {
-				body.Areas[i] = nil
-				continue
+	if res.Status.Kind() != "" {
+		switch string(res.Status.Kind()) {
+		case "pending":
+			actual, _ := res.Status.AsPending()
+			var obj *DesignUpdatePendingResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdatePendingToDesignUpdatePendingResponseBody(actual)
 			}
-			body.Areas[i] = marshalHighbayStudioAreaToStudioAreaResponseBody(val)
-		}
-	} else {
-		body.Areas = []*StudioAreaResponseBody{}
-	}
-	if res.Flows != nil {
-		body.Flows = make([]*StudioFlowResponseBody, len(res.Flows))
-		for i, val := range res.Flows {
-			if val == nil {
-				body.Flows[i] = nil
-				continue
+			u := body.Status
+			u.SetPending((*DesignUpdatePendingResponseBody)(obj))
+			body.Status = u
+		case "applying":
+			actual, _ := res.Status.AsApplying()
+			var obj *DesignUpdateApplyingResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateApplyingToDesignUpdateApplyingResponseBody(actual)
 			}
-			body.Flows[i] = marshalHighbayStudioFlowToStudioFlowResponseBody(val)
-		}
-	} else {
-		body.Flows = []*StudioFlowResponseBody{}
-	}
-	if res.ProposalFlowKeys != nil {
-		body.ProposalFlowKeys = make([]string, len(res.ProposalFlowKeys))
-		for i, val := range res.ProposalFlowKeys {
-			body.ProposalFlowKeys[i] = val
-		}
-	} else {
-		body.ProposalFlowKeys = []string{}
-	}
-	if res.Decisions != nil {
-		body.Decisions = make([]*StudioDecisionResponseBody, len(res.Decisions))
-		for i, val := range res.Decisions {
-			if val == nil {
-				body.Decisions[i] = nil
-				continue
+			u := body.Status
+			u.SetApplying((*DesignUpdateApplyingResponseBody)(obj))
+			body.Status = u
+		case "needs_attention":
+			actual, _ := res.Status.AsNeedsAttention()
+			var obj *DesignUpdateAttentionResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateAttentionToDesignUpdateAttentionResponseBody(actual)
 			}
-			body.Decisions[i] = marshalHighbayStudioDecisionToStudioDecisionResponseBody(val)
-		}
-	} else {
-		body.Decisions = []*StudioDecisionResponseBody{}
-	}
-	if res.DecisionAnswers != nil {
-		body.DecisionAnswers = make([]*DecisionAnswerStateResponseBody, len(res.DecisionAnswers))
-		for i, val := range res.DecisionAnswers {
-			if val == nil {
-				body.DecisionAnswers[i] = nil
-				continue
+			u := body.Status
+			u.SetNeedsAttention((*DesignUpdateAttentionResponseBody)(obj))
+			body.Status = u
+		case "applied":
+			actual, _ := res.Status.AsApplied()
+			var obj *DesignUpdateStateAppliedResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateStateAppliedToDesignUpdateStateAppliedResponseBody(actual)
 			}
-			body.DecisionAnswers[i] = marshalHighbayDecisionAnswerStateToDecisionAnswerStateResponseBody(val)
-		}
-	} else {
-		body.DecisionAnswers = []*DecisionAnswerStateResponseBody{}
-	}
-	if res.SkepticFindings != nil {
-		body.SkepticFindings = make([]*SkepticFindingResponseBody, len(res.SkepticFindings))
-		for i, val := range res.SkepticFindings {
-			if val == nil {
-				body.SkepticFindings[i] = nil
-				continue
+			u := body.Status
+			u.SetApplied((*DesignUpdateStateAppliedResponseBody)(obj))
+			body.Status = u
+		case "not_applied":
+			actual, _ := res.Status.AsNotApplied()
+			var obj *DesignUpdateNotAppliedResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateNotAppliedToDesignUpdateNotAppliedResponseBody(actual)
 			}
-			body.SkepticFindings[i] = marshalHighbaySkepticFindingToSkepticFindingResponseBody(val)
-		}
-	} else {
-		body.SkepticFindings = []*SkepticFindingResponseBody{}
-	}
-	if res.DefectsToRecheck != nil {
-		body.DefectsToRecheck = make([]string, len(res.DefectsToRecheck))
-		for i, val := range res.DefectsToRecheck {
-			body.DefectsToRecheck[i] = val
-		}
-	} else {
-		body.DefectsToRecheck = []string{}
-	}
-	if res.Agreement != nil {
-		body.Agreement = marshalHighbayStudioAgreementReadinessToStudioAgreementReadinessResponseBody(res.Agreement)
-	}
-	if res.TraceTicks != nil {
-		body.TraceTicks = make([]*TraceTickResponseBody, len(res.TraceTicks))
-		for i, val := range res.TraceTicks {
-			if val == nil {
-				body.TraceTicks[i] = nil
-				continue
+			u := body.Status
+			u.SetNotApplied((*DesignUpdateNotAppliedResponseBody)(obj))
+			body.Status = u
+		case "cancelled":
+			actual, _ := res.Status.AsCancelled()
+			var obj *DesignUpdateCancelledResponseBody
+			if actual != nil {
+				obj = marshalHighbayDesignUpdateCancelledToDesignUpdateCancelledResponseBody(actual)
 			}
-			body.TraceTicks[i] = marshalHighbayTraceTickToTraceTickResponseBody(val)
+			u := body.Status
+			u.SetCancelled((*DesignUpdateCancelledResponseBody)(obj))
+			body.Status = u
 		}
-	} else {
-		body.TraceTicks = []*TraceTickResponseBody{}
-	}
-	if res.ServiceContracts != nil {
-		body.ServiceContracts = make([]*StudioServiceContractResponseBody, len(res.ServiceContracts))
-		for i, val := range res.ServiceContracts {
-			if val == nil {
-				body.ServiceContracts[i] = nil
-				continue
-			}
-			body.ServiceContracts[i] = marshalHighbayStudioServiceContractToStudioServiceContractResponseBody(val)
-		}
-	} else {
-		body.ServiceContracts = []*StudioServiceContractResponseBody{}
-	}
-	if res.PulseStreams != nil {
-		body.PulseStreams = make([]*StudioPulseStreamResponseBody, len(res.PulseStreams))
-		for i, val := range res.PulseStreams {
-			if val == nil {
-				body.PulseStreams[i] = nil
-				continue
-			}
-			body.PulseStreams[i] = marshalHighbayStudioPulseStreamToStudioPulseStreamResponseBody(val)
-		}
-	} else {
-		body.PulseStreams = []*StudioPulseStreamResponseBody{}
-	}
-	if res.PulsePools != nil {
-		body.PulsePools = make([]*StudioPulsePoolResponseBody, len(res.PulsePools))
-		for i, val := range res.PulsePools {
-			if val == nil {
-				body.PulsePools[i] = nil
-				continue
-			}
-			body.PulsePools[i] = marshalHighbayStudioPulsePoolToStudioPulsePoolResponseBody(val)
-		}
-	} else {
-		body.PulsePools = []*StudioPulsePoolResponseBody{}
-	}
-	if res.DesignDocs != nil {
-		body.DesignDocs = marshalHighbayStudioDesignDocsToStudioDesignDocsResponseBody(res.DesignDocs)
-	}
-	if res.Changes != nil {
-		body.Changes = make([]*StudioChangeResponseBody, len(res.Changes))
-		for i, val := range res.Changes {
-			if val == nil {
-				body.Changes[i] = nil
-				continue
-			}
-			body.Changes[i] = marshalHighbayStudioChangeToStudioChangeResponseBody(val)
-		}
-	} else {
-		body.Changes = []*StudioChangeResponseBody{}
 	}
 	return body
 }
@@ -27825,6 +28054,9 @@ func NewSubmitDesignUpdateResponseBody(res *highbay.DesignUpdate) *SubmitDesignU
 	}
 	if res.Base != nil {
 		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
+	}
+	if res.Reply != nil {
+		body.Reply = marshalHighbayDesignAnswerToDesignAnswerResponseBody(res.Reply)
 	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
@@ -27950,6 +28182,9 @@ func NewCancelDesignUpdateResponseBody(res *highbay.DesignUpdate) *CancelDesignU
 	if res.Base != nil {
 		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
 	}
+	if res.Reply != nil {
+		body.Reply = marshalHighbayDesignAnswerToDesignAnswerResponseBody(res.Reply)
+	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
 		case "document_edit":
@@ -28061,6 +28296,9 @@ func NewResolveDesignUpdateResponseBody(res *highbay.DesignUpdate) *ResolveDesig
 	}
 	if res.Base != nil {
 		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
+	}
+	if res.Reply != nil {
+		body.Reply = marshalHighbayDesignAnswerToDesignAnswerResponseBody(res.Reply)
 	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
@@ -28174,6 +28412,9 @@ func NewUndoDesignUpdateResponseBody(res *highbay.DesignUpdate) *UndoDesignUpdat
 	if res.Base != nil {
 		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
 	}
+	if res.Reply != nil {
+		body.Reply = marshalHighbayDesignAnswerToDesignAnswerResponseBody(res.Reply)
+	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
 		case "document_edit":
@@ -28285,6 +28526,9 @@ func NewRestoreDesignRevisionResponseBody(res *highbay.DesignUpdate) *RestoreDes
 	}
 	if res.Base != nil {
 		body.Base = marshalHighbayDesignTextOriginToDesignTextOriginResponseBody(res.Base)
+	}
+	if res.Reply != nil {
+		body.Reply = marshalHighbayDesignAnswerToDesignAnswerResponseBody(res.Reply)
 	}
 	if res.Input.Kind() != "" {
 		switch string(res.Input.Kind()) {
@@ -33971,6 +34215,79 @@ func NewAnswerDecisionsForbiddenResponseBody(res *goa.ServiceError) *AnswerDecis
 	return body
 }
 
+// NewChangeDesignAnswerNotFoundResponseBody builds the HTTP response body from
+// the result of the "change_design_answer" endpoint of the "highbay" service.
+func NewChangeDesignAnswerNotFoundResponseBody(res *goa.ServiceError) *ChangeDesignAnswerNotFoundResponseBody {
+	body := &ChangeDesignAnswerNotFoundResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewChangeDesignAnswerConflictResponseBody builds the HTTP response body from
+// the result of the "change_design_answer" endpoint of the "highbay" service.
+func NewChangeDesignAnswerConflictResponseBody(res *goa.ServiceError) *ChangeDesignAnswerConflictResponseBody {
+	body := &ChangeDesignAnswerConflictResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewChangeDesignAnswerAnswerUpdateStartedResponseBody builds the HTTP
+// response body from the result of the "change_design_answer" endpoint of the
+// "highbay" service.
+func NewChangeDesignAnswerAnswerUpdateStartedResponseBody(res *goa.ServiceError) *ChangeDesignAnswerAnswerUpdateStartedResponseBody {
+	body := &ChangeDesignAnswerAnswerUpdateStartedResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewChangeDesignAnswerUnprocessableResponseBody builds the HTTP response body
+// from the result of the "change_design_answer" endpoint of the "highbay"
+// service.
+func NewChangeDesignAnswerUnprocessableResponseBody(res *goa.ServiceError) *ChangeDesignAnswerUnprocessableResponseBody {
+	body := &ChangeDesignAnswerUnprocessableResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
+// NewChangeDesignAnswerForbiddenResponseBody builds the HTTP response body
+// from the result of the "change_design_answer" endpoint of the "highbay"
+// service.
+func NewChangeDesignAnswerForbiddenResponseBody(res *goa.ServiceError) *ChangeDesignAnswerForbiddenResponseBody {
+	body := &ChangeDesignAnswerForbiddenResponseBody{
+		Name:      res.Name,
+		ID:        res.ID,
+		Message:   res.Message,
+		Temporary: res.Temporary,
+		Timeout:   res.Timeout,
+		Fault:     res.Fault,
+	}
+	return body
+}
+
 // NewExportAgreedDesignViewNotFoundResponseBody builds the HTTP response body
 // from the result of the "export_agreed_design_view" endpoint of the "highbay"
 // service.
@@ -35853,6 +36170,19 @@ func NewAnswerDecisionsPayload(body *AnswerDecisionsRequestBody, changeID string
 	return v
 }
 
+// NewChangeDesignAnswerPayload builds a highbay service change_design_answer
+// endpoint payload.
+func NewChangeDesignAnswerPayload(body *ChangeDesignAnswerRequestBody, changeID string, updateID string) *highbay.ChangeDesignAnswerPayload {
+	v := &highbay.ChangeDesignAnswerPayload{
+		RequestRevision: *body.RequestRevision,
+	}
+	v.Answer = unmarshalDecisionSubmissionRequestBodyToHighbayDecisionSubmission(body.Answer)
+	v.ChangeID = changeID
+	v.UpdateID = updateID
+
+	return v
+}
+
 // NewExportAgreedDesignViewPayload builds a highbay service
 // export_agreed_design_view endpoint payload.
 func NewExportAgreedDesignViewPayload(body *ExportAgreedDesignViewRequestBody) *highbay.ExportAgreedDesignViewPayload {
@@ -37165,6 +37495,26 @@ func ValidateAnswerDecisionsRequestBody(body *AnswerDecisionsRequestBody) (err e
 			if err2 := validateDecisionSubmissionRequestBody(e, "body.answers[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateChangeDesignAnswerRequestBody runs the validations defined on
+// ChangeDesignAnswerRequestBody
+func ValidateChangeDesignAnswerRequestBody(body *ChangeDesignAnswerRequestBody) (err error) {
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	if body.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *body.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	if body.Answer != nil {
+		if err2 := validateDecisionSubmissionRequestBody(body.Answer, "body.answer"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return

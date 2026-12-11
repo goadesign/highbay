@@ -158,18 +158,15 @@ question.click();
 await until(() => page.text(".ui-question-card h2") === "How are large refunds handled?", "the named question did not open");
 expect(page.text(".ui-question-card").includes("Question 1 of 2"), "the first question did not show its progress");
 expect(page.text(".ui-question-card").includes("In this draft"), "the draft choice was not identified");
-expect(page.$('.ui-question-card [role="radio"][aria-checked="true"]') === null, "the draft choice was selected automatically");
+expect(page.$(".ui-question-pick") !== null && page.sent("POST", "/team/messages").length === 0,
+  "opening the question must show options without sending an answer");
 page.$$(".ui-question-card button").find((item) => item.textContent === "Skip for now").click();
 await until(() => page.text(".ui-question-card h2") === "Who tells the customer?", "skipping did not open the next question");
 expect(page.text(".ui-question-card").includes("Question 2 of 2"), "the second question did not show its progress");
 expect(page.sent("POST", "/team/messages").length === 0, "skipping sent an answer");
 page.$$(".ui-question-card button").find((item) => item.textContent === "Skip for now").click();
-const firstQuestion = await until(() => page.$$("main button").find((item) =>
-  (item.getAttribute("aria-label") || "").includes("How are large refunds handled?")),
-  "the skipped question was removed from the proposal");
-firstQuestion.click();
-await until(() => page.text(".ui-question-card h2") === "How are large refunds handled?", "the skipped question did not reopen");
-page.$$('.ui-question-card [role="radio"]').at(-1).click();
+await until(() => page.text(".ui-question-card h2") === "How are large refunds handled?",
+  "returning to Overview did not reopen the skipped question");
 const field = await until(() => page.$(".ui-question-card textarea"), "the custom answer did not open");
 page.type(field, "Ask the manager who approved the order.");
 const search = page.win.location.search;
@@ -231,7 +228,6 @@ func TestViewsPageRestoresArchivedQuestionContext(t *testing.T) {
 const search = "?change=" + input.change + "&revision=" + input.revision + "&decision=undeliverable_receipts";
 const page = await openPage(origin, { link: input.link, search });
 await until(() => page.text(".ui-question-card h2") === input.question, "the question did not open");
-page.$$('.ui-question-card [role="radio"]').at(-1).click();
 const answer = await until(() => page.$(".ui-question-card textarea"), "the answer field did not open");
 page.type(answer, "Keep them available for five days.");
 await control(origin, "act", { key: "remove-question" });
@@ -856,22 +852,24 @@ expect(options[0].textContent.includes("Dashboard inbox") && options[0].textCont
   "the implemented NoStructuralChange option was missing In this draft");
 expect(options[1].textContent.includes("Explore webhook export") && !options[1].textContent.includes("In this draft"),
   "an exploratory DraftOption was falsely labeled In this draft");
-options[1].querySelector('[role="radio"]').click();
-await until(() => !page.$$(".ui-question-card button").find((btn) => btn.textContent === "Answer")?.disabled,
-  "selecting an exploratory option did not enable Answer");
 const draftPrefix = "highbay.proposal-answer:";
-const pendingKey = Object.keys(page.win.localStorage).find((key) => key.startsWith(draftPrefix) &&
-  key.endsWith('"receipt_channel"]'));
-expect(pendingKey !== undefined && JSON.parse(page.win.localStorage.getItem(pendingKey)).choice === "option:Explore webhook export",
-  "the selected option was not saved as a draft before submission");
 const previousKey = draftPrefix + JSON.stringify([input.change, "0".repeat(64), "receipt_channel"]);
 const previousDraft = JSON.stringify({ choice: "custom", words: "Earlier notes." });
 page.win.localStorage.setItem(previousKey, previousDraft);
 
-page.$$(".ui-question-card button").find((btn) => btn.textContent === "Answer").click();
-await until(() => page.text("main").includes("Waiting on the Architect") &&
-  page.text("main").includes("The Architect is updating the proposal for: Where should receipts be delivered?"),
-  "pending Architect decision blocker did not render plain-English waiting copy");
+const picks = page.$$(".ui-question-pick");
+picks[0].focus();
+picks[0].dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true }));
+expect(page.win.document.activeElement === picks[1], "ArrowDown did not move choice focus");
+expect(page.requests.every(({ method, path }) => method !== "POST" || !path.includes("/decisions/")),
+  "moving focus submitted a choice");
+picks[1].click();
+await until(() => page.text(".answer-receipt").includes("Explore webhook export"),
+  "one click did not replace the question with its saved answer");
+await until(() => page.$(".workspace-activity-panel")?.dataset.expanded === "true",
+  "the saved answer did not open Team activity");
+const receipt = page.$(".answer-receipt").dataset.answerUpdate;
+expect(receipt && page.$("[data-activity-update='" + receipt + "']"), "activity did not link the exact saved answer");
 const submissions = page.requests.filter(({ method, path }) => method === "POST" && path.includes("/decisions/"));
 expect(submissions.length === 1 && submissions[0].path.endsWith("/decisions/answers"),
   "a single answer must use the same endpoint as multiple answers");
@@ -880,13 +878,19 @@ expect(submitted.answers?.length === 1 && submitted.answers[0].decision_key === 
   submitted.answers[0].answer.type === "selected_option" && submitted.answers[0].answer.value === "Explore webhook export",
   "the one-item request did not include the chosen option");
 const acceptedKey = draftPrefix + JSON.stringify([input.change, submitted.request_revision, "receipt_channel"]);
-expect(acceptedKey === pendingKey && page.win.localStorage.getItem(acceptedKey) === null &&
+expect(page.win.localStorage.getItem(acceptedKey) === null &&
   page.win.localStorage.getItem(previousKey) === previousDraft,
   "submitting cleared the wrong revision's draft");
 
 expect(!page.text("main").includes("pending_architect") && !page.text("main").includes("receipt_delivery"),
   "proposal view leaked internal decision status code or key");
+const receiptURL = page.win.location.search;
+const reopened = await openPage(origin, { search: receiptURL, storage: page.win.localStorage });
 page.close();
+await until(() => reopened.text(".answer-receipt").includes("Explore webhook export"),
+  "opening the receipt again lost the accepted answer");
+expect(reopened.$(".answer-receipt").dataset.answerUpdate === receipt, "the receipt reopened a different update");
+reopened.close();
 `)
 }
 
@@ -1117,11 +1121,8 @@ page.close();
 `)
 }
 
-// TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog verifies that
-// ArrowLeft/ArrowRight inside an open narrow-viewport Architecture impact
-// preview sheet never close the dialog or switch the obscured DecisionStepper
-// behind it, while ArrowLeft/ArrowRight on a focused stepper pill still steps
-// cleanly between unanswered questions.
+// TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog checks that
+// moving within the phone preview leaves the question and answer untouched.
 func TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog(t *testing.T) {
 	t.Parallel()
 
@@ -1145,56 +1146,30 @@ func TestViewsPageDecisionStepperArrowsRespectOpenPreviewDialog(t *testing.T) {
 	require.NoError(t, err)
 
 	ps := startPageServer(t, cp)
-	runPageScript(t, ps, map[string]any{"change": card.ChangeID}, `
-const page = await openPage(origin, { link: input.link, search: "?change=" + input.change, narrow: true });
-await until(() => page.text(".ui-question-card h2") === "How should live incident timeline updates reach responders?",
-  "question 1 did not open inline on the proposal");
-
-const q2Pill = await until(() => page.$$(".decision-step-pill button").find((btn) =>
-  (btn.getAttribute("aria-label") || "").includes("Where should confirmed rollback audit records be stored?")),
-  "question 2 pill was not rendered");
-q2Pill.click();
+	runPageScript(t, ps, map[string]any{"change": card.ChangeID, "revision": card.RequestRevision}, `
+const page = await openPage(origin, {
+  link: input.link, search: "?change=" + input.change + "&revision=" + input.revision + "&decision=rollback_gate", narrow: true,
+});
 await until(() => page.text(".ui-question-card h2") === "Where should confirmed rollback audit records be stored?",
-  "question 2 did not open");
-
-const radios = page.$$('.ui-question-card [role="radio"]');
-expect(radios.length >= 1, "question 2 had no options");
-radios[0].click();
-const previewBtn = await until(() => page.$$(".decision-impact-card button").find((btn) =>
-  btn.textContent.trim() === "Preview on architecture"),
-  "option delta did not expose Preview on architecture");
-previewBtn.click();
+  "the addressed question did not open");
+const preview = await until(() => page.$(".ui-question-option button[aria-expanded]"),
+  "option delta did not expose See what changes");
+preview.click();
 
 const dialog = await until(() => page.$("#workspace-decision-preview[open]"),
-  "Preview on architecture did not open the narrow-viewport dialog");
-const backBtn = await until(() => Array.from(dialog.querySelectorAll("button")).find((btn) =>
-  btn.textContent.trim() === "Back to flow"),
-  "preview dialog did not render Back to flow");
-backBtn.focus();
-backBtn.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
-await sleep(50);
-expect(page.$("#workspace-decision-preview[open]") !== null,
-  "ArrowLeft inside open preview dialog closed the dialog");
+  "See what changes did not open the narrow-viewport dialog");
+const back = await until(() => Array.from(dialog.querySelectorAll("button")).find((btn) =>
+  btn.textContent.trim() === "Back to flow"), "preview did not render Back to flow");
+back.focus();
+back.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
+expect(page.$("#workspace-decision-preview[open]") !== null, "ArrowLeft closed the preview");
 expect(page.text(".ui-question-card h2") === "Where should confirmed rollback audit records be stored?",
-  "ArrowLeft inside open preview dialog switched the obscured stepper to question 1");
-
-backBtn.click();
-await until(() => page.$("#workspace-decision-preview[open]") === null,
-  "clicking Back to flow did not close the preview dialog");
-
-const activeQ2Pill = await until(() => page.$('.decision-step-pill [aria-current="step"]'),
-  "active question 2 pill was missing");
-activeQ2Pill.focus();
-activeQ2Pill.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true, cancelable: true }));
-await until(() => page.text(".ui-question-card h2") === "How should live incident timeline updates reach responders?",
-  "ArrowLeft on a focused stepper pill did not step back to question 1");
-
-const activeQ1Pill = await until(() => page.$('.decision-step-pill [aria-current="step"]'),
-  "active question 1 pill was missing");
-activeQ1Pill.focus();
-activeQ1Pill.dispatchEvent(new page.win.KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true, cancelable: true }));
-await until(() => page.text(".ui-question-card h2") === "Where should confirmed rollback audit records be stored?",
-  "ArrowRight on a focused stepper pill did not advance to question 2");
+  "ArrowLeft changed the question behind the preview");
+back.click();
+await until(() => page.$("#workspace-decision-preview[open]") === null, "Back to flow did not close the preview");
+await until(() => page.win.document.activeElement === preview, "the preview did not restore trigger focus");
+expect(page.requests.every(({ method, path }) => method !== "POST" || !path.includes("/decisions/")),
+  "preview and arrow movement must not send an answer");
 page.close();
 `)
 }

@@ -3724,6 +3724,31 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply")},
+		JSONType:    "object",
+		Description: "Reply to an Architect question on this update, when the person has answered one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
 		Description: "The exact request Highbay accepted from the person.",
@@ -3774,7 +3799,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "An answer the person asked the Architect to implement.",
+		Description: "The ordered choices the person asked the Architect to implement together.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -3783,7 +3808,29 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices")},
+		JSONType:    "array",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("decision_key")},
 		JSONType:    "string",
 		Description: "Decision whose answer will change.",
 		Branches: []tools.UnionBranch{
@@ -3794,7 +3841,7 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "The person's exact answer.",
 		Branches: []tools.UnionBranch{
@@ -3805,9 +3852,20 @@ var approveMergeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
 		Description: "Whether the person selected an option or entered words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -6465,6 +6523,31 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply")},
+		JSONType:    "object",
+		Description: "Reply to an Architect question on this update, when the person has answered one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
 		Description: "The exact request Highbay accepted from the person.",
@@ -6515,7 +6598,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "An answer the person asked the Architect to implement.",
+		Description: "The ordered choices the person asked the Architect to implement together.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -6524,7 +6607,29 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices")},
+		JSONType:    "array",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("decision_key")},
 		JSONType:    "string",
 		Description: "Decision whose answer will change.",
 		Branches: []tools.UnionBranch{
@@ -6535,7 +6640,7 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "The person's exact answer.",
 		Branches: []tools.UnionBranch{
@@ -6546,9 +6651,20 @@ var confirmIntentResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
 		Description: "Whether the person selected an option or entered words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -8586,6 +8702,31 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply")},
+		JSONType:    "object",
+		Description: "Reply to an Architect question on this update, when the person has answered one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
 		Description: "The exact request Highbay accepted from the person.",
@@ -8636,7 +8777,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "An answer the person asked the Architect to implement.",
+		Description: "The ordered choices the person asked the Architect to implement together.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -8645,7 +8786,29 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices")},
+		JSONType:    "array",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("decision_key")},
 		JSONType:    "string",
 		Description: "Decision whose answer will change.",
 		Branches: []tools.UnionBranch{
@@ -8656,7 +8819,7 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "The person's exact answer.",
 		Branches: []tools.UnionBranch{
@@ -8667,9 +8830,20 @@ var declineRevisionResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
 		Description: "Whether the person selected an option or entered words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -13771,6 +13945,31 @@ var getChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply")},
+		JSONType:    "object",
+		Description: "Reply to an Architect question on this update, when the person has answered one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
 		Description: "The exact request Highbay accepted from the person.",
@@ -13821,7 +14020,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "An answer the person asked the Architect to implement.",
+		Description: "The ordered choices the person asked the Architect to implement together.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -13830,7 +14029,29 @@ var getChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices")},
+		JSONType:    "array",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("decision_key")},
 		JSONType:    "string",
 		Description: "Decision whose answer will change.",
 		Branches: []tools.UnionBranch{
@@ -13841,7 +14062,7 @@ var getChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "The person's exact answer.",
 		Branches: []tools.UnionBranch{
@@ -13852,9 +14073,20 @@ var getChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
 		Description: "Whether the person selected an option or entered words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -24088,6 +24320,31 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply")},
+		JSONType:    "object",
+		Description: "Reply to an Architect question on this update, when the person has answered one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
 		Description: "The exact request Highbay accepted from the person.",
@@ -24138,7 +24395,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "An answer the person asked the Architect to implement.",
+		Description: "The ordered choices the person asked the Architect to implement together.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -24147,7 +24404,29 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices")},
+		JSONType:    "array",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("decision_key")},
 		JSONType:    "string",
 		Description: "Decision whose answer will change.",
 		Branches: []tools.UnionBranch{
@@ -24158,7 +24437,7 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "The person's exact answer.",
 		Branches: []tools.UnionBranch{
@@ -24169,9 +24448,20 @@ var proposeChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
 		Description: "Whether the person selected an option or entered words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -29538,6 +29828,31 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply")},
+		JSONType:    "object",
+		Description: "Reply to an Architect question on this update, when the person has answered one.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("decision_key")},
+		JSONType:    "string",
+		Description: "Decision whose answer will change.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("answer")},
+		JSONType:    "string",
+		Description: "The person's exact answer.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("selection")},
+		JSONType:    "string",
+		Description: "Whether the person selected an option or entered words.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("reply"), tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
 		Description: "The exact request Highbay accepted from the person.",
@@ -29588,7 +29903,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input")},
 		JSONType:    "object",
-		Description: "An answer the person asked the Architect to implement.",
+		Description: "The ordered choices the person asked the Architect to implement together.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -29597,7 +29912,29 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("decision_key")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices")},
+		JSONType:    "array",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Accepted choices in order, each for a distinct Decision.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("decision_key")},
 		JSONType:    "string",
 		Description: "Decision whose answer will change.",
 		Branches: []tools.UnionBranch{
@@ -29608,7 +29945,7 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("answer")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("answer")},
 		JSONType:    "string",
 		Description: "The person's exact answer.",
 		Branches: []tools.UnionBranch{
@@ -29619,9 +29956,20 @@ var reviseChangeResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
-		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("selection")},
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("selection")},
 		JSONType:    "string",
 		Description: "Whether the person selected an option or entered words.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
+				Value:         "answer",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("choices"), tools.DynamicField{}, tools.FixedField("seen_revision")},
+		JSONType:    "string",
+		Description: "Exact proposal that defined the question and choices when the person answered.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("design_updates"), tools.FixedField("items"), tools.DynamicField{}, tools.FixedField("input"), tools.FixedField("kind")},
@@ -45102,6 +45450,13 @@ func validateProposeChangeResultDesignUpdateTransportJSONValue(path string, valu
 			); err != nil {
 				return err
 			}
+		case "reply":
+			if err := validateProposeChangeResultDesignAnswerTransportJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Reply to an Architect question on this update, when the person has answered one.",
+			); err != nil {
+				return err
+			}
 		case "source":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -45128,6 +45483,7 @@ func validateProposeChangeResultDesignUpdateTransportJSONValue(path string, valu
 				"accepted_at",
 				"base",
 				"input",
+				"reply",
 				"source",
 				"status",
 				"update_id",
@@ -45307,7 +45663,7 @@ func validateProposeChangeResultDesignUpdateTransportInputJSONValue(path string,
 	case "document_edit":
 		return validateProposeChangeResultDesignUpdateEditDocumentEditTransportJSONValue(path, branch, "The text the person saved to a document.")
 	case "answer":
-		return validateProposeChangeResultDesignUpdateEditAnswerTransportJSONValue(path, branch, "An answer the person asked the Architect to implement.")
+		return validateProposeChangeResultDesignUpdateEditAnswerTransportJSONValue(path, branch, "The ordered choices the person asked the Architect to implement together.")
 	case "restore":
 		return validateProposeChangeResultDesignUpdateEditRestoreTransportJSONValue(path, branch, "An earlier design the person wants to restore as a new proposal.")
 	case "undo":
@@ -45381,6 +45737,66 @@ func validateProposeChangeResultDesignUpdateEditAnswerTransportJSONValue(path st
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "choices":
+			if err := validateProposeChangeResultDesignUpdateEditAnswerTransportChoicesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Accepted choices in order, each for a distinct Decision.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"choices",
+			})
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignUpdateEditAnswerTransportChoicesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignUpdateEditAnswerTransportChoicesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateProposeChangeResultDesignAnswerTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateProposeChangeResultDesignAnswerTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateProposeChangeResultDesignAnswerTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
 		case "answer":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -45395,6 +45811,13 @@ func validateProposeChangeResultDesignUpdateEditAnswerTransportJSONValue(path st
 			); err != nil {
 				return err
 			}
+		case "seen_revision":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact proposal that defined the question and choices when the person answered.",
+			); err != nil {
+				return err
+			}
 		case "selection":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -45406,6 +45829,7 @@ func validateProposeChangeResultDesignUpdateEditAnswerTransportJSONValue(path st
 			return unknownJSONFieldError(path, key, []string{
 				"answer",
 				"decision_key",
+				"seen_revision",
 				"selection",
 			})
 		}
@@ -61993,6 +62417,9 @@ func decodeDesignUpdateTransportToDesignUpdate(v *toolhttp.DesignUpdateTransport
 		Source:     *v.Source,
 	}
 	res.Base = decodeDesignTextOriginTransportToDesignTextOrigin(v.Base)
+	if v.Reply != nil {
+		res.Reply = decodeDesignAnswerTransportToDesignAnswer(v.Reply)
+	}
 	switch string(v.Input.Kind()) {
 	case "document_edit":
 		actual, _ := v.Input.AsDocumentEdit()
@@ -62129,6 +62556,16 @@ func decodeDesignTextSourceUpdateTransportToDesignTextSourceUpdate(v *toolhttp.D
 
 	return res
 }
+func decodeDesignAnswerTransportToDesignAnswer(v *toolhttp.DesignAnswerTransport) *DesignAnswer {
+	res := &DesignAnswer{
+		DecisionKey:  *v.DecisionKey,
+		Answer:       *v.Answer,
+		Selection:    *v.Selection,
+		SeenRevision: *v.SeenRevision,
+	}
+
+	return res
+}
 func decodeDesignUpdateEditDocumentEditTransportToDesignUpdateEditDocumentEdit(v *toolhttp.DesignUpdateEditDocumentEditTransport) *DesignUpdateEditDocumentEdit {
 	res := &DesignUpdateEditDocumentEdit{
 		Path:     *v.Path,
@@ -62138,10 +62575,14 @@ func decodeDesignUpdateEditDocumentEditTransportToDesignUpdateEditDocumentEdit(v
 	return res
 }
 func decodeDesignUpdateEditAnswerTransportToDesignUpdateEditAnswer(v *toolhttp.DesignUpdateEditAnswerTransport) *DesignUpdateEditAnswer {
-	res := &DesignUpdateEditAnswer{
-		DecisionKey: *v.DecisionKey,
-		Answer:      *v.Answer,
-		Selection:   *v.Selection,
+	res := &DesignUpdateEditAnswer{}
+	res.Choices = make([]*DesignAnswer, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = decodeDesignAnswerTransportToDesignAnswer(val)
 	}
 
 	return res
@@ -62662,6 +63103,9 @@ func encodeDesignUpdateToDesignUpdateTransport(v *DesignUpdate) *toolhttp.Design
 		Source:     &v.Source,
 	}
 	res.Base = encodeDesignTextOriginToDesignTextOriginTransport(v.Base)
+	if v.Reply != nil {
+		res.Reply = encodeDesignAnswerToDesignAnswerTransport(v.Reply)
+	}
 	var inputValue toolhttp.DesignUpdateEdit
 	switch string(v.Input.Kind()) {
 	case "document_edit":
@@ -62804,6 +63248,16 @@ func encodeDesignTextSourceUpdateToDesignTextSourceUpdateTransport(v *DesignText
 
 	return res
 }
+func encodeDesignAnswerToDesignAnswerTransport(v *DesignAnswer) *toolhttp.DesignAnswerTransport {
+	res := &toolhttp.DesignAnswerTransport{
+		DecisionKey:  &v.DecisionKey,
+		Answer:       &v.Answer,
+		Selection:    &v.Selection,
+		SeenRevision: &v.SeenRevision,
+	}
+
+	return res
+}
 func encodeDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditTransport(v *DesignUpdateEditDocumentEdit) *toolhttp.DesignUpdateEditDocumentEditTransport {
 	res := &toolhttp.DesignUpdateEditDocumentEditTransport{
 		Path:     &v.Path,
@@ -62813,10 +63267,14 @@ func encodeDesignUpdateEditDocumentEditToDesignUpdateEditDocumentEditTransport(v
 	return res
 }
 func encodeDesignUpdateEditAnswerToDesignUpdateEditAnswerTransport(v *DesignUpdateEditAnswer) *toolhttp.DesignUpdateEditAnswerTransport {
-	res := &toolhttp.DesignUpdateEditAnswerTransport{
-		DecisionKey: &v.DecisionKey,
-		Answer:      &v.Answer,
-		Selection:   &v.Selection,
+	res := &toolhttp.DesignUpdateEditAnswerTransport{}
+	res.Choices = make([]*toolhttp.DesignAnswerTransport, len(v.Choices))
+	for i, val := range v.Choices {
+		if val == nil {
+			res.Choices[i] = nil
+			continue
+		}
+		res.Choices[i] = encodeDesignAnswerToDesignAnswerTransport(val)
 	}
 
 	return res

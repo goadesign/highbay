@@ -20,7 +20,7 @@ type activityWork struct {
 
 // selectWorkspaceActivity relates live role work to its exact saved subject.
 // A report bound to an old build target cannot describe its successor.
-func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*genhighbay.WorkspaceActivity {
+func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecking bool) []*genhighbay.WorkspaceActivity {
 	project := genhighbay.NewWorkspaceActivitySubjectProject(&genhighbay.ProjectActivitySubject{})
 	briefs := make(map[string]briefRecord, len(state.pendingBriefs))
 	for _, brief := range state.pendingBriefs {
@@ -76,10 +76,38 @@ func selectWorkspaceActivity(state *projectChanges, baselineChecking bool) []*ge
 			work: &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorHighbay(kind)},
 		})
 	}
+	// A saved answer can wait behind an earlier edit or an unavailable
+	// Architect. Its queue entry establishes what is waiting.
+	for _, record := range state.records {
+		changeID := record.card.ChangeID
+		for _, update := range record.designUpdates {
+			if update.Item.Status.Kind() != genhighbay.DesignUpdateStateKindPending {
+				continue
+			}
+			if update.Item.Input.Kind() != genhighbay.DesignUpdateEditKindAnswer && update.Item.Reply == nil {
+				continue
+			}
+			pending := &genhighbay.WorkspacePendingAnswers{
+				UpdateID: update.Item.UpdateID, RequestRevision: record.latest().card.RequestRevision,
+			}
+			entries = append(entries, activityWork{
+				subject: genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID)),
+				key:     "change:" + changeID,
+				at:      activityTimestamp(update.Item.AcceptedAt),
+				work:    &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorPendingAnswers(pending)},
+			})
+		}
+	}
 	if state.list.InitializingPhase != nil {
 		operation(project, "project", "initializing", time.Time{})
 	} else if baselineChecking {
 		operation(project, "project", "baseline", time.Time{})
+	}
+	if state.storyRefreshState == storyRefreshStateRunning {
+		if changeID, _ := activeWorkspaceProposal(state.records, owner); changeID != "" {
+			subject := genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID))
+			operation(subject, "change:"+changeID, "evaluating_design", time.Time{})
+		}
 	}
 	if open, target := state.list.OpenBuild, state.target; open != nil && target != nil && !target.Paused {
 		if _, preparing := target.Setup.Progress.AsPreparing(); preparing {
@@ -166,6 +194,10 @@ func selectAgentActivity(
 		kind = "waiting_to_open"
 	}
 	result := &genhighbay.WorkspaceAgentActivity{Handle: role.Handle, State: kind, Steps: []*genhighbay.ProgressStep{}}
+	if update := updates[changeID]; role.Role == "guide" && update != nil &&
+		update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying {
+		result.DesignUpdateID = &update.Item.UpdateID
+	}
 	if kind != "stopped" && kind != "stopped_before_open" && kind != "error" && role.Progress != nil &&
 		(role.State == "working" || role.State == "waiting" || attention != "") {
 		result.Headline = &role.Progress.Headline
@@ -175,7 +207,12 @@ func selectAgentActivity(
 		if role.State != "working" {
 			return nil, ""
 		}
-		headline := cmp.Or(strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
+		headline := ""
+		if update := updates[changeID]; result.DesignUpdateID != nil &&
+			(update.Item.Input.Kind() == genhighbay.DesignUpdateEditKindAnswer || update.Item.Reply != nil) {
+			headline = "Applying your answers"
+		}
+		headline = cmp.Or(headline, strings.TrimSpace(derefString(role.ObservedActivity)), strings.TrimSpace(derefString(role.Activity)))
 		if headline == "" {
 			return nil, ""
 		}

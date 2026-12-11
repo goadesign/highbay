@@ -12,15 +12,17 @@ export interface ActivityPanelAction {
 
 export interface ActivityPanelRow {
   title: string;
+  updateID?: string;
   detail: string;
   count?: string;
-  tone: "working" | "you" | "stopped" | "done";
+  tone: "working" | "queued" | "you" | "stopped" | "done";
   announcement: string;
   action?: ActivityPanelAction;
 }
 
 export interface ActivityPanelRole {
   handle: string;
+  updateID?: string;
   title: string;
   summary?: string;
   error?: string | null;
@@ -93,7 +95,7 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
             disclosure.current?.focus();
           }}
         >
-          <div className="activity-panel-header">
+          <div className="activity-panel-header" data-activity-update={row.updateID}>
             <Button
               variant="ghost"
               ref={disclosure}
@@ -120,7 +122,8 @@ export function ActivityPanel({ row, groups, expanded, focusHandle, onFocusHandl
               <div className="activity-panel-group" key={group.id} data-activity-subject={group.id}>
                 {group.title === undefined ? null : <h2 className="activity-panel-subject">{group.title}</h2>}
                 {group.roles.map((role) => (
-                  <div className="activity-panel-role" key={role.handle} data-activity-role={role.handle} tabIndex={-1}>
+                  <div className="activity-panel-role" key={role.handle} data-activity-role={role.handle}
+                    data-activity-update={role.updateID} tabIndex={-1}>
                     <p className="activity-panel-role-title"><strong>{role.title}</strong>
                       {role.summary === undefined ? null : <span>{role.summary}</span>}
                     </p>

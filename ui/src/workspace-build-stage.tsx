@@ -4,15 +4,12 @@
 import React from "react";
 import type { DesignPosition, WorkspaceAddress } from "./domain/journey";
 import {
-  formatSenderName, roleAttentionKind, serverRoleAttentionByHandle,
-} from "./domain/roles";
-import {
   activeAutoVerifyFailure, agreementKey, buildPreparationSteps, buildServices,
-  buildStageWorkers, buildWorkerName, builderRoleForSlice, describeWorkerAttention, describeWorkerBlocker,
+  buildStageWorkers, buildWorkerName, builderRoleForSlice,
   workerBlockerForService, workerBlockerForTester,
 } from "./features/build/build-model";
 import {
-  AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow, type WorkerAttentionPrompt,
+  AgreedBuildDesign, BuildTestFindings, BuildView, type BuildAgreementRow,
 } from "./features/build/build-view";
 import type {
   BuildAgreement, ChangeBuild, StudioSnapshot, TestFindings, WorkspaceOverview,
@@ -111,41 +108,6 @@ export function WorkspaceBuildStage({
     action: "Run verification now",
     recover: verifyNow,
   } : undefined;
-
-  // Surface every managed or attached worker waiting on human input with its
-  // own Open terminal action inside BuildDetailBlockers (both active build
-  // blockers and finished workers asking for permission, e.g. Try it live) so
-  // BuildView stays vertically stable with zero top-banner jumps.
-  const roleAttention = serverRoleAttentionByHandle(workspace.waiting);
-  const blockerPrompts: WorkerAttentionPrompt[] = paused
-    ? []
-    : worker_blockers
-        .filter(({ blocker }) => blocker.kind === "needs_attention")
-        .map((item) => {
-          const role = team.roles.find((candidate) => candidate.handle === item.worker.handle);
-          return {
-            key: `${item.worker.role}:${item.worker.service_key ?? ""}:${item.worker.handle}`,
-            message: describeWorkerBlocker(item, serviceTitles),
-            role,
-          };
-        });
-  const coveredHandles = new Set(worker_blockers.map((item) => item.worker.handle));
-  const extraPrompts: WorkerAttentionPrompt[] = paused
-    ? []
-    : team.roles.flatMap((role) => {
-        if ((role.role !== "builder" && role.role !== "test_writer") || coveredHandles.has(role.handle)) {
-          return [];
-        }
-        const kind = roleAttentionKind(role, roleAttention);
-        if (kind === undefined || kind === "error") return [];
-        const name = formatSenderName(role.role, role.service_key, serviceTitles, singleServiceKey);
-        return [{
-          key: `${role.role}:${role.service_key ?? ""}:${role.handle}`,
-          message: describeWorkerAttention(name, kind),
-          role,
-        }];
-      });
-  const attentionPrompts: WorkerAttentionPrompt[] = [...blockerPrompts, ...extraPrompts];
 
   const evaluation = buildDesign?.targetID === activeTarget.id ? buildDesign.snapshot : undefined;
   const evaluatedServices = new Map(evaluation?.service_contracts.map((service) => [service.service_key, service]));
@@ -255,7 +217,6 @@ export function WorkspaceBuildStage({
       testerBlocker={testerBlocker}
       verification={verification}
       autoVerifyFailure={autoVerifyFailure}
-      attentionPrompts={attentionPrompts}
       proposals={proposals}
       included={included}
       waiting={waitingAgreements}
@@ -266,7 +227,6 @@ export function WorkspaceBuildStage({
       flowServices={flowServices}
       singleServiceKey={singleServiceKey}
       onFocusAgent={(role) => agents.focusAgentInChannel(role, undefined, team.recent_messages)}
-      onOpenTerminal={(role) => agents.openTerminal(role)}
       onVerifyNow={verifyNow}
       busy={buildBusy}
       verdict={buildVerdict}

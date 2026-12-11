@@ -2383,6 +2383,18 @@ type (
 		// verified_at_revision.
 		SupersededBy *string
 	}
+	// DesignAnswer is a nested type used by the generated JSON contract.
+	DesignAnswer = struct {
+		// Decision whose answer will change.
+		DecisionKey string
+		// The person's exact answer.
+		Answer string
+		// Whether the person selected an option or entered words.
+		Selection string
+		// Exact proposal that defined the question and choices when the person
+		// answered.
+		SeenRevision string
+	}
 	// DesignSnapshot is a nested type used by the generated JSON contract.
 	DesignSnapshot = struct {
 		// File contents keyed by module-relative path, such as design/design.go or
@@ -2414,6 +2426,9 @@ type (
 		Source string
 		// Saved text or revision which the input started from.
 		Base *DesignTextOrigin
+		// Reply to an Architect question on this update, when the person has answered
+		// one.
+		Reply *DesignAnswer
 		// The exact request Highbay accepted from the person.
 		Input DesignUpdateEdit
 		// The current outcome of the input.
@@ -2440,12 +2455,8 @@ type (
 	}
 	// DesignUpdateEditAnswer is a nested type used by the generated JSON contract.
 	DesignUpdateEditAnswer = struct {
-		// Decision whose answer will change.
-		DecisionKey string
-		// The person's exact answer.
-		Answer string
-		// Whether the person selected an option or entered words.
-		Selection string
+		// Accepted choices in order, each for a distinct Decision.
+		Choices []*DesignAnswer
 	}
 	// DesignUpdateEditDocumentEdit is a nested type used by the generated JSON contract.
 	DesignUpdateEditDocumentEdit = struct {

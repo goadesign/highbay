@@ -103,7 +103,16 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
           </LinkButton>
         )}
       </div>
-      {input.kind === "answer" ? <blockquote className="request-answer-quote">{renderMessageMarkdown(input.answer, { softBreak: "space" })}</blockquote> : null}
+      {input.kind === "answer" ? input.choices.map((choice) => (
+        <blockquote className="request-answer-quote" key={choice.decision_key}>
+          {renderMessageMarkdown(choice.answer, { softBreak: "space" })}
+        </blockquote>
+      )) : null}
+      {item.reply === undefined ? null : (
+        <blockquote className="request-answer-quote">
+          {renderMessageMarkdown(item.reply.answer, { softBreak: "space" })}
+        </blockquote>
+      )}
       {input.kind !== "document_edit" || !readText ? null : <pre tabIndex={0}><code>{input.markdown}</code></pre>}
       {status.state === "needs_attention" ? <UpdateAttention attention={status.attention} id={id} controls={controls} /> : null}
       {canCancel ? (

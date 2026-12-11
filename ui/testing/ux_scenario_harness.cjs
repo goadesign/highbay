@@ -11,6 +11,7 @@
 
 const fs = require("node:fs");
 const path = require("node:path");
+const buildHeadingCases = require("./build_heading_cases.cjs");
 
 const STEP_TIMEOUT_MS = 20000;
 const POLL_MS = 40;
@@ -55,7 +56,10 @@ const BOOTSTRAP_COLLECTORS =
                 value: entry.value || 0,
                 start_time: entry.startTime || 0,
                 activity_only: activityOnly,
-                sources: sources.map(({ node }) => node?.nodeName + "." + (node?.className || "")),
+                sources: sources.map(({ node, previousRect, currentRect }) => {
+                  const move = Math.round(currentRect.y - previousRect.y);
+                  return node?.nodeName + "." + (node?.className || "") + (move === 0 ? "" : " Δy=" + move);
+                }),
               });
             }
           }
@@ -172,6 +176,7 @@ async function openTab(dt) {
     exceptions: [],
     lastWaitSince: "",
     sentMessageRequests: 0,
+    decisionAnswerRequests: 0,
     allCSPViolations: [],
     seenCSPKeys: new Set(),
   };
@@ -192,6 +197,8 @@ async function openTab(dt) {
           String(message.params.request.method || "").toUpperCase() === "POST"
         ) {
           tab.sentMessageRequests++;
+        } else if (u.pathname.endsWith("/decisions/answers") && message.params.request.method === "POST") {
+          tab.decisionAnswerRequests++;
         }
       } catch {
         // Non-HTTP URL.
@@ -2861,6 +2868,226 @@ async function probeDraftPreservation(tab, stepFn) {
   return { nextState, beforeMetrics, afterMetrics, probe: { exercised: typed, ...after } };
 }
 
+// elementAnchors measures a stable content position before and after a live change.
+async function elementAnchors(tab, selector, viewports, themes) {
+  const anchors = [];
+  for (const viewport of viewports) {
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, viewport, theme);
+      await waitForPaint(tab);
+      const point = await evaluate(tab, `(() => {
+        const element = document.querySelector(${JSON.stringify(selector)});
+        const rect = element?.getBoundingClientRect();
+        const buildLayout = element?.closest("#build-stage-detail") == null ? undefined : Object.fromEntries(
+          [".workspace-bar", ".change-header", ".build-stage-header", ".build-stage-title h1",
+            ".build-stage-actions", ".build-list", "#build-stage-detail"].map(selector => {
+            const bounds = document.querySelector(selector)?.getBoundingClientRect();
+            return [selector, bounds === undefined ? null : { top: bounds.top, height: bounds.height }];
+          })
+        );
+        return rect ? { left: rect.left, top: rect.top + document.scrollingElement.scrollTop,
+          overflow: document.documentElement.scrollWidth - window.innerWidth,
+          buildLayout } : null;
+      })()`);
+      if (point === null || point.overflow !== 0) {
+        throw new Error(`Missing or overflowing ${selector} at ${viewport.name}/${theme}`);
+      }
+      anchors.push({ viewport: viewport.name, theme, ...point });
+    }
+  }
+  return anchors;
+}
+
+function sameAnchors(before, after, label) {
+  after.forEach((point, index) => {
+    const original = before[index];
+    if (Math.abs(point.left - original.left) > 1 || Math.abs(point.top - original.top) > 1) {
+      const { buildLayout: beforeLayout, ...beforeAnchor } = original;
+      const { buildLayout: afterLayout, ...afterAnchor } = point;
+      const shifted = Object.entries(afterLayout ?? {}).flatMap(([selector, bounds]) => {
+        const previous = beforeLayout?.[selector];
+        if (previous?.top === bounds?.top && previous?.height === bounds?.height) return [];
+        return [{ selector, before: previous, after: bounds }];
+      });
+      throw new Error(`${label} moved at ${point.viewport}/${point.theme}: ${JSON.stringify([beforeAnchor, afterAnchor])}` +
+        (shifted.length === 0 ? "" : `\nBuild layout changed: ${JSON.stringify(shifted)}`));
+    }
+  });
+}
+
+// checkMobileBuildHeader checks each production heading with the largest action
+// group, an empty action row, and a Paused badge in the real page's styles.
+// The title always has space for two lines as the system font varies.
+async function checkMobileBuildHeader(tab, themes) {
+  await evaluate(tab, 'document.querySelector("[data-build-stage=service]").click()');
+  const resultAction = await until(tab, 'document.querySelector(".build-stage-actions a[data-variant=primary]") !== null');
+  if (resultAction.timed_out) throw new Error("Build header fixture needs the review action beside the other run controls");
+  for (const width of [320, 390]) {
+    for (const theme of themes) {
+      await setViewportAndTheme(tab, { width, height: 844, mobile: true }, theme);
+      const layout = await evaluate(tab, `(() => {
+        const live = document.querySelector(".build-stage-header");
+        const header = live.cloneNode(true);
+        header.inert = true;
+        Object.assign(header.style, {position: "absolute", visibility: "hidden",
+          inlineSize: live.getBoundingClientRect().width + "px"});
+        live.parentElement.append(header);
+        const title = header.querySelector("h1");
+        const actions = header.querySelector(".build-stage-actions");
+        const buttons = Array.from(actions.children);
+        const badge = document.createElement("span");
+        badge.className = "ui-badge";
+        badge.dataset.variant = "default";
+        badge.textContent = "Paused";
+        const failures = [];
+        const headerStyle = getComputedStyle(header);
+        const titleStyle = getComputedStyle(title);
+        const lineHeight = Number.parseFloat(titleStyle.lineHeight);
+        const titleFrameHeight = 2 * lineHeight;
+        const expectedHeaderHeight = titleFrameHeight + Number.parseFloat(headerStyle.rowGap) + 44;
+        for (const titleText of ${JSON.stringify(buildHeadingCases.map(({ title }) => title))}) {
+          title.textContent = titleText;
+          for (const mode of ["actions", "empty", "paused"]) {
+            actions.replaceChildren(...(mode === "empty" ? [] : buttons));
+            if (mode === "paused") title.after(badge);
+            else badge.remove();
+            const frameBounds = header.getBoundingClientRect();
+            const titleBounds = title.getBoundingClientRect();
+            const actionBounds = actions.getBoundingClientRect();
+            const fits = Array.from(actions.children).every(control => {
+              const rect = control.getBoundingClientRect();
+              return rect.height >= 44 && rect.left >= frameBounds.left - 1 && rect.right <= frameBounds.right + 1 &&
+                Math.abs(rect.top - actionBounds.top) <= 1 && Math.abs(rect.bottom - actionBounds.bottom) <= 1;
+            });
+            if (Math.abs(titleBounds.height - titleFrameHeight) > 1 || title.scrollWidth > title.clientWidth ||
+                Math.abs(frameBounds.height - expectedHeaderHeight) > 1 || !fits ||
+                (mode === "paused" && badge.getBoundingClientRect().right > actionBounds.left)) {
+              failures.push({ title: titleText, mode, lineHeight, titleHeight: titleBounds.height,
+                titleWidth: titleBounds.width, titleScrollWidth: title.scrollWidth, headerHeight: frameBounds.height,
+                expectedHeaderHeight, actionsFit: fits });
+            }
+          }
+        }
+        const layout = { viewportWidth: window.innerWidth, gridColumns: headerStyle.gridTemplateColumns,
+          titleFont: titleStyle.font, failures };
+        header.remove();
+        return layout;
+      })()`);
+      if (layout.failures.length > 0 || layout.viewportWidth !== width) {
+        throw new Error(`Build header at ${width}px/${theme}: ${JSON.stringify(layout)}`);
+      }
+    }
+  }
+  await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
+}
+
+// exerciseAnswerReceipt activates actual controls and reopens the saved receipt.
+async function exerciseAnswerReceipt(tab, viewports, themes) {
+  const before = await elementAnchors(tab, ".ui-question-card", viewports, themes);
+  const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
+  await setViewportAndTheme(tab, phone, themes[0]);
+  const sent = tab.decisionAnswerRequests;
+  const focusMoved = await evaluate(tab, `(() => {
+    const [first, second] = document.querySelectorAll(".ui-question-pick");
+    first.focus();
+    first.dispatchEvent(new KeyboardEvent("keydown", {key:"ArrowDown", bubbles:true, cancelable:true}));
+    return document.activeElement === second;
+  })()`);
+  if (!focusMoved || tab.decisionAnswerRequests !== sent) throw new Error("answer-receipt: arrows must move focus without sending");
+  await evaluate(tab, 'document.querySelector(".ui-question-pick").click()');
+  const next = await until(tab, `document.querySelector(".answer-receipt")?.innerText.includes("One full day") &&
+    document.querySelector(".ui-question-card h2")?.innerText.includes("expired reservation notice")`);
+  if (next.timed_out || tab.decisionAnswerRequests !== sent + 1) {
+    throw new Error("answer-receipt: one pick must send once and open the next question beside its receipt");
+  }
+  const update = await evaluate(tab, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
+  if (!update) throw new Error("answer-receipt: no exact saved update");
+  await evaluate(tab, 'document.querySelector(".ui-question-pick").click()');
+  const completed = await until(tab, `document.querySelector(".answer-receipt")?.innerText.includes("The library member") &&
+    !document.querySelector(".ui-question-card")`);
+  if (completed.timed_out || tab.decisionAnswerRequests !== sent + 2) {
+    throw new Error("answer-receipt: the second pick did not join the saved receipt");
+  }
+  sameAnchors(before, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
+  const url = await evaluate(tab, "location.href");
+  await navigate(tab, url);
+  const reopened = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(update)} &&
+    document.querySelector(".answer-receipt").innerText.includes("The library member") &&
+    document.querySelector(".answer-receipt").innerText.includes("One full day")`);
+  if (reopened.timed_out || tab.decisionAnswerRequests !== sent + 2) {
+    throw new Error("answer-receipt: reopening lost or repeated the saved choices");
+  }
+  return before;
+}
+
+// typeAnswerDraft edits words in the open answer field without submitting them.
+async function typeAnswerDraft(tab, words) {
+  await evaluate(tab, `(() => {
+    const field = document.querySelector(".ui-question-card textarea");
+    const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value").set;
+    setter.call(field, ${JSON.stringify(words)});
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+  })()`);
+}
+
+// changeTakenAnswer requires explicit permission to send a second update.
+async function changeTakenAnswer(tab) {
+  const url = await evaluate(tab, "location.href");
+  const first = await evaluate(tab, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
+  const before = tab.decisionAnswerRequests;
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const editor = await until(tab, 'document.querySelectorAll(".ui-question-pick").length === 2');
+  if (editor.timed_out) throw new Error("answer-receipt: the accepted answer could not be changed");
+  await evaluate(tab, 'document.querySelectorAll(".ui-question-pick")[1].click()');
+  const offer = await until(tab, 'document.querySelector(".answer-receipt-confirm")?.innerText.includes("A change will apply after it finishes")');
+  if (offer.timed_out || tab.decisionAnswerRequests !== before) {
+    throw new Error("answer-receipt: an already-taken update must wait for the person's confirmation before sending again");
+  }
+  await evaluate(tab, 'document.querySelector(".answer-receipt-confirm button").click()');
+  const second = await until(tab, `(() => {
+    const receipt = document.querySelector(".answer-receipt");
+    return receipt?.dataset.answerUpdate && receipt.dataset.answerUpdate !== ${JSON.stringify(first)} &&
+      receipt.innerText.includes("Three full days");
+  })()`);
+  if (second.timed_out || tab.decisionAnswerRequests !== before + 1) {
+    throw new Error("answer-receipt: confirming the change did not queue a different saved update");
+  }
+  const laterURL = await evaluate(tab, "location.href");
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const editLater = await until(tab, 'document.querySelector(".ui-question-card textarea") !== null');
+  if (editLater.timed_out) throw new Error("answer-receipt: the later answer cannot be edited");
+  await typeAnswerDraft(tab, "Check branch hours.");
+  await navigate(tab, url);
+  const reopened = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(first)} &&
+    document.querySelector(".answer-receipt").innerText.includes("One full day")`);
+  if (reopened.timed_out) throw new Error("answer-receipt: changing a taken answer replaced its original receipt");
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const originalEditor = await until(tab, 'document.querySelector(".ui-question-card textarea") !== null');
+  if (originalEditor.timed_out || await evaluate(tab, 'document.querySelector(".ui-question-card textarea").value') !== "") {
+    throw new Error("answer-receipt: the later update's draft leaked into the original update");
+  }
+  const priorValue = await evaluate(tab, 'document.querySelector(".ui-question-current")?.innerText');
+  if (priorValue !== "Current answer · One full day") {
+    throw new Error("answer-receipt: the original editor showed the other update's answer");
+  }
+  await navigate(tab, laterURL);
+  const laterReceipt = await until(tab, 'document.querySelector(".answer-receipt")?.innerText.includes("Three full days")');
+  if (laterReceipt.timed_out) throw new Error("answer-receipt: the later update did not reopen");
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const restoredDraft = await until(tab, 'document.querySelector(".ui-question-card textarea")?.value === "Check branch hours."');
+  if (restoredDraft.timed_out) throw new Error("answer-receipt: the later draft was lost on reopen");
+  await navigate(tab, url);
+  const originalReceipt = await until(tab, `document.querySelector(".answer-receipt")?.dataset.answerUpdate === ${JSON.stringify(first)}`);
+  if (originalReceipt.timed_out) throw new Error("answer-receipt: the original update did not reopen");
+  await evaluate(tab, 'document.querySelector(".answer-receipt button").click()');
+  const editOriginal = await until(tab, 'document.querySelector(".ui-question-card textarea") !== null');
+  if (editOriginal.timed_out) throw new Error("answer-receipt: the original editor did not open");
+  await typeAnswerDraft(tab, "Check how long the original hold lasts.");
+  await evaluate(tab, 'document.querySelector(".ui-question-skip button").click()');
+  const closed = await until(tab, '!document.querySelector(".ui-question-card")');
+  if (closed.timed_out) throw new Error("answer-receipt: closing the editor kept it open");
+}
+
 async function runScenario(dt, input, activeOrigin, scenarioName) {
   const viewports = input.viewports && input.viewports.length ? input.viewports : DEFAULT_VIEWPORTS;
   const themes = input.themes && input.themes.length ? input.themes : DEFAULT_THEMES;
@@ -2973,13 +3200,48 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     await verifyDockTabs(tab, viewports, primaryTheme, false, captureDir);
   }
 
+  let answerBefore;
+  let answerDetailsBefore;
+  let repairAttemptBefore;
+  const repairAttempt = "#build-stage-detail .build-attempt-card[data-tone='failed']";
+  const repairViewports = [...viewports, { name: "narrow-phone", width: 340, height: 800, mobile: true }];
+  if (scenarioName === "answer-receipt") {
+    const question = await until(tab, 'document.querySelector(".ui-question-pick") !== null');
+    if (question.timed_out) throw new Error("answer-receipt: the saved proposal did not open");
+    await recordStep(state, "initial", null, "", "");
+  }
+
   // Step 0 (initial rendered state).
-  await recordStep(state, "initial", null, "", "");
+  if (scenarioName !== "answer-receipt") await recordStep(state, "initial", null, "", "");
 
   // Step through every subsequent milestone cleanly.
   while (!state.done) {
     // 1. Perform any user browser gesture required BEFORE advancing the server milestone,
     // so the pre-step snapshot reflects the clean state immediately before POST /__ux/step.
+    if (scenarioName === "answer-receipt" && state.step_name === "answers-taken") {
+      await changeTakenAnswer(tab);
+      answerDetailsBefore = await elementAnchors(tab, ".walk-foot", viewports, themes);
+    }
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-awaiting-worker") {
+      await evaluate(tab, 'document.querySelector("[data-build-stage=verify]").click()');
+      const blocked = await until(tab, `(() => {
+        const pane = document.querySelector("#build-stage-detail");
+        const activity = document.querySelector(".workspace-activity-panel");
+        return pane?.querySelector(".build-attempt-card[data-tone=failed]")?.innerText.includes("Attempt #1") &&
+          /Builder.*loans/.test(activity?.textContent ?? "") &&
+          Array.from(activity.querySelectorAll("button")).some(button => button.textContent.trim() === "Open terminal");
+      })()`);
+      if (blocked.timed_out) throw new Error("Verify must show the failed attempt while Activity offers the blocked Loans Builder's terminal");
+      const stageTerminal = await evaluate(tab, `Array.from(document.querySelectorAll("#build-stage-detail button"))
+        .some(button => button.textContent.trim() === "Open terminal")`);
+      if (stageTerminal) throw new Error("Verify duplicated the terminal action from Activity and Needs you");
+      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      const needsYou = await until(tab, `Array.from(document.querySelectorAll("#highbay-needs-you-tray .needs-you-tray-row button"))
+        .some(button => /Builder.*loans/.test(button.textContent))`);
+      if (needsYou.timed_out) throw new Error("Needs you must include the same blocked Loans Builder");
+      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      repairAttemptBefore = await elementAnchors(tab, repairAttempt, repairViewports, themes);
+    }
     if (scenarioName === "reopen-architect-delivery" && state.step_name === "project-reopened") {
       const sentBefore = tab.sentMessageRequests;
       replyAction = await exerciseIdentityReply(
@@ -3058,7 +3320,23 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     // 3. Advance the real server milestone and synchronize via Highbay's real wait_for_changes digest barrier.
-    if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
+    if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+      const [stepped, evaluating] = await Promise.all([
+        advanceStep(origin, "answer-receipt/architect-revised-proposal"),
+        until(tab, `(() => {
+          const panel = document.querySelector(".workspace-activity-panel");
+          if (!panel?.innerText.includes("Evaluating the draft")) {
+            panel?.querySelector(".activity-panel-header > button[aria-expanded=false]")?.click();
+            return false;
+          }
+          return document.querySelector(".proposal-agreement-reason")?.innerText.includes("View design checks") &&
+            document.querySelector(".proposal-agreement button:disabled") !== null &&
+            document.querySelector(".answer-receipt") === null;
+        })()`, 15000),
+      ]);
+      if (evaluating.timed_out) throw new Error("answer-receipt: an ordinary Architect revision must show evaluation in Activity and checks beside disabled Agree");
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
+    } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
       const res = await probeDraftPreservation(tab, async () => {
         await advanceStep(origin, `${scenarioName}/workers-finish`);
         return waitForRenderedVersion(tab, origin, `${scenarioName}/workers-finish`);
@@ -3088,6 +3366,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           { cause: error });
       });
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
+    }
+
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {
+      const cleared = await until(tab, 'document.querySelector("#highbay-needs-you-toggle") === null');
+      if (cleared.timed_out) throw new Error("Verify must remove the blocked input prompt once the Builder resumes");
+      sameAnchors(repairAttemptBefore, await elementAnchors(tab, repairAttempt, repairViewports, themes), "The saved Verify failure");
+      await setViewportAndTheme(tab, primaryVP, primaryTheme);
     }
 
     if ((scenarioName === "build-turn-pause" && state.step_name === "workers-report-progress") ||
@@ -3145,6 +3430,54 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     await recordStep(state, "transition", beforeSnapshot, beforeCapture, afterCapture, liveMetrics);
+    if (scenarioName === "verify-repair-recovery" && state.step_name === "verification-passed") {
+      await checkMobileBuildHeader(tab, themes);
+    }
+    if (scenarioName === "answer-receipt" && state.step_name === "architect-revised-proposal") {
+      answerBefore = await exerciseAnswerReceipt(tab, viewports, themes);
+    }
+  }
+
+  if (scenarioName === "answer-receipt") {
+    const showsApplied = `document.querySelector(".answer-receipt-result")?.innerText.includes("Applied") &&
+      Array.from(document.querySelectorAll(".answer-receipt-links a")).some(link => link.textContent.includes("Reservation holds") &&
+        new URL(link.href).searchParams.get("file") === "docs/design/reservation-holds.md")`;
+    const applied = await until(tab, showsApplied);
+    if (applied.timed_out) throw new Error("answer-receipt: the exact update did not show its applied design link");
+    sameAnchors(answerBefore, await elementAnchors(tab, ".answer-receipt", viewports, themes), "The question");
+    sameAnchors(answerDetailsBefore, await elementAnchors(tab, ".walk-foot", viewports, themes), "Design details");
+    if (await evaluate(tab, 'document.querySelector(".proposal-agreement-note")?.textContent.includes("when the Architect finishes")')) {
+      throw new Error("answer-receipt: the applied receipt still says the Architect must finish");
+    }
+    const openDraft = `document.querySelector('.answer-receipt [aria-label^="Unsent change · Open"]')`;
+    const dialog = 'document.querySelector("#workspace-receipt-unsent-change[open]")';
+    const originalWords = "Check how long the original hold lasts.";
+    const originalUpdate = await evaluate(tab, 'document.querySelector(".answer-receipt").dataset.answerUpdate');
+    const requests = tab.decisionAnswerRequests;
+    const originalURL = await evaluate(tab, "location.href");
+    for (const visit of ["live application", "reload"]) {
+      if (visit === "reload") await navigate(tab, originalURL);
+      const closedDraft = await until(tab, `${showsApplied} && ${openDraft} !== null && ${dialog} === null`);
+      if (closedDraft.timed_out) throw new Error(`answer-receipt: the saved draft must stay closed after ${visit}`);
+      await evaluate(tab, `${openDraft}.click()`);
+      const draft = await until(tab, `${dialog}?.querySelector("textarea")?.value === ${JSON.stringify(originalWords)} &&
+        ${dialog}?.querySelector(".highbay-modal-footer button")?.innerText === "Send as a new answer"`);
+      if (draft.timed_out || tab.decisionAnswerRequests !== requests) {
+        throw new Error(`answer-receipt: opening the saved draft after ${visit} must show its original text without sending`);
+      }
+      if (visit === "live application") {
+        await evaluate(tab, `${dialog}.querySelector("button[aria-label='Close Unsent change']").click()`);
+      }
+    }
+    await evaluate(tab, `${dialog}.querySelector(".highbay-modal-footer button").click()`);
+    const sent = await until(tab, `(() => {
+      const receipt = document.querySelector(".answer-receipt");
+      return receipt?.dataset.answerUpdate && receipt.dataset.answerUpdate !== ${JSON.stringify(originalUpdate)} &&
+        receipt.innerText.includes(${JSON.stringify(originalWords)});
+    })()`);
+    if (sent.timed_out || tab.decisionAnswerRequests !== requests + 1) {
+      throw new Error("answer-receipt: sending a saved draft must create a new update on the current proposal");
+    }
   }
 
   // Explore post-scenario views (failing loudly if any expected surface is missing).
@@ -3242,6 +3575,7 @@ async function main() {
       "reopen-architect-delivery",
       "design-scale-reading",
       "design-failed-eval",
+      "answer-receipt",
     ];
     const results = [];
     let activeOrigin = input.origin;

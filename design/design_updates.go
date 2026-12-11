@@ -78,6 +78,20 @@ var DesignUpdateCancelled = Type("DesignUpdateCancelled", func() {
 	Description("The person cancelled the pending update before the Architect took it.")
 })
 
+// DesignAnswer holds the exact choice accepted for a Decision.
+var DesignAnswer = Type("DesignAnswer", func() {
+	Description("The Decision and option label or custom words the person asked the Architect to use.")
+	Attribute("decision_key", String, "Decision whose answer will change.", func() { MinLength(1) })
+	Attribute("answer", String, "The person's exact answer.", func() { Pattern(nonBlank) })
+	Attribute("selection", String, "Whether the person selected an option or entered words.", func() {
+		Enum("selected_option", "custom_answer")
+	})
+	Attribute("seen_revision", String, "Exact proposal that defined the question and choices when the person answered.", func() {
+		Pattern("^[0-9a-f]{64}$")
+	})
+	Required("decision_key", "answer", "selection", "seen_revision")
+})
+
 // DesignUpdate records the words a person saved and the result they reached.
 var DesignUpdate = Type("DesignUpdate", func() {
 	Description("One saved input in a change's ordered Design updates history.")
@@ -87,6 +101,7 @@ var DesignUpdate = Type("DesignUpdate", func() {
 		Enum("document", "outside_file", "answer", "restore", "undo")
 	})
 	Attribute("base", DesignTextOrigin, "Saved text or revision which the input started from.")
+	Attribute("reply", DesignAnswer, "Reply to an Architect question on this update, when the person has answered one.")
 	OneOf("input", "The exact request Highbay accepted from the person.", func() {
 		TypeName("DesignUpdateEdit")
 		Meta("oneof:json:flatten")
@@ -98,13 +113,11 @@ var DesignUpdate = Type("DesignUpdate", func() {
 			Required("path", "markdown")
 		})
 		Attribute("answer", func() {
-			Description("An answer the person asked the Architect to implement.")
-			Attribute("decision_key", String, "Decision whose answer will change.")
-			Attribute("answer", String, "The person's exact answer.")
-			Attribute("selection", String, "Whether the person selected an option or entered words.", func() {
-				Enum("selected_option", "custom_answer")
+			Description("The ordered choices the person asked the Architect to implement together.")
+			Attribute("choices", ArrayOf(DesignAnswer), "Accepted choices in order, each for a distinct Decision.", func() {
+				MinLength(1)
 			})
-			Required("decision_key", "answer", "selection")
+			Required("choices")
 		})
 		Attribute("restore", func() {
 			Description("An earlier design the person wants to restore as a new proposal.")

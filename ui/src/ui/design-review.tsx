@@ -1,7 +1,6 @@
 // These components describe design progress and let the person ask the Architect
 // to change a specific outcome, flow step, or assumption directly inline.
 import React, { useEffect, useId, useRef } from "react";
-import { RadioGroup } from "radix-ui";
 import { Icon } from "./icon";
 import { Badge, Button, Textarea } from "./primitives";
 import { renderMessageMarkdown } from "./message-markdown";
@@ -149,14 +148,17 @@ interface QuestionCardProps {
   explanation?: string;
   exampleCase?: string;
   progress?: { position: number; count: number };
-  options: readonly { label: string; detail?: string; inDraft: boolean }[];
+  options: readonly {
+    label: string;
+    detail?: string;
+    inDraft: boolean;
+    preview?: (trigger: HTMLButtonElement) => void;
+    previewOpen?: boolean;
+  }[];
   answer?: string;
   answerNotice?: React.ReactNode;
   draft: QuestionDraft;
   disabled: boolean;
-  submitLabel?: string;
-  submitEnabled?: boolean;
-  extraActions?: React.ReactNode;
   impactSummary?: React.ReactNode;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (answer: { type: "selected_option" | "custom_answer"; value: string }) => void;
@@ -164,53 +166,31 @@ interface QuestionCardProps {
   onBack?: () => void;
 }
 
-// QuestionDraft holds a choice and the person's unfinished answer to one question.
+// QuestionDraft holds the person's unfinished words and any previously staged choice.
 export interface QuestionDraft {
   choice: string;
   words: string;
 }
 
-// QuestionCard keeps the choices unselected until the person reviews their consequences.
+// QuestionCard sends an option on activation and keeps impact preview beside it.
 export function QuestionCard({
   question, explanation, exampleCase, progress, options, answer, answerNotice, draft, disabled,
-  submitLabel, submitEnabled, extraActions, impactSummary, onDraft, onAnswer, onSkip, onBack,
+  impactSummary, onDraft, onAnswer, onSkip, onBack,
 }: QuestionCardProps) {
   const id = useId();
-  const option = options.find((item) => "option:" + item.label === draft.choice);
-  const custom = draft.choice === "custom";
-  const value = custom ? draft.words.trim() : option?.label;
-  const canSubmit = submitEnabled ?? (value !== undefined && value !== "");
-  const submitAnswer = () => {
-    if (!disabled && value !== undefined && value !== "") {
-      onAnswer({ type: custom ? "custom_answer" : "selected_option", value });
-    } else if (!disabled && submitEnabled && value === undefined) {
-      onAnswer({ type: "selected_option", value: "" });
-    }
-  };
+  const words = draft.words.trim();
+  function sendWords() {
+    if (!disabled && words !== "") onAnswer({ type: "custom_answer", value: words });
+  }
   return (
-    <form
-      className="ui-question-card"
-      onSubmit={(event) => {
-        event.preventDefault();
-        submitAnswer();
-      }}
-      onKeyDown={(event) => {
-        if (disabled || event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
-        const target = event.target;
-        if (target instanceof HTMLElement && (target.tagName === "TEXTAREA" || target.tagName === "INPUT" || target.isContentEditable)) return;
-        if (/^[1-9]$/.test(event.key)) {
-          const picked = options[Number(event.key) - 1];
-          if (picked !== undefined) {
-            event.preventDefault();
-            onDraft({ ...draft, choice: "option:" + picked.label });
-          }
-        }
-      }}
-    >
-      {progress !== undefined
-        ? <p className="ui-question-turn">Question {progress.position} of {progress.count}</p>
-        : null}
-      <h2 id={id}>{question}</h2>
+    <form className="ui-question-card" onSubmit={(event) => {
+      event.preventDefault();
+      sendWords();
+    }}>
+      {progress === undefined ? null : (
+        <p className="ui-question-turn">Question {progress.position} of {progress.count}</p>
+      )}
+      <h2 id={id} tabIndex={-1}>{question}</h2>
       {explanation ? <div className="ui-question-sub">{renderMessageMarkdown(explanation, { softBreak: "space" })}</div> : null}
       {answerNotice !== undefined ? (
         <p className="ui-question-current" role="status">{answerNotice}</p>
@@ -223,58 +203,62 @@ export function QuestionCard({
             <span>Example case: <strong>{exampleCase}</strong></span>
           </div>
         )}
-        <RadioGroup.Root value={draft.choice} onValueChange={(choice) => onDraft({ ...draft, choice })}
-          disabled={disabled} aria-labelledby={id}>
-          {options.map((item) => (
-            <label key={item.label} className="ui-question-option">
-              <RadioGroup.Item className="ui-question-radio" value={"option:" + item.label}>
-                <RadioGroup.Indicator className="ui-question-indicator" />
-              </RadioGroup.Item>
-              <span>
-                <strong>{item.label}{item.inDraft ? <> <Badge variant="accent">In this draft</Badge></> : null}</strong>
-                {item.detail ? <div>{renderMessageMarkdown(item.detail, { softBreak: "space" })}</div> : null}
-              </span>
-            </label>
-          ))}
-          <label className="ui-question-option" data-custom="true">
-            <RadioGroup.Item className="ui-question-radio" value="custom">
-              <RadioGroup.Indicator className="ui-question-indicator" />
-            </RadioGroup.Item>
-            <span>Answer in your own words</span>
-          </label>
-        </RadioGroup.Root>
-        {custom ? (
-          <div className="ui-question-custom">
-            <Textarea
-              aria-label="Your answer"
-              value={draft.words}
-              onChange={(event) => onDraft({ ...draft, words: event.currentTarget.value })}
-              onKeyDown={(event) => {
-                if (event.nativeEvent.isComposing) return;
-                if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
-                  event.preventDefault();
-                  submitAnswer();
-                }
-              }}
-              rows={3}
-              readOnly={disabled}
-            />
-          </div>
-        ) : null}
+        <div role="group" aria-labelledby={id} onKeyDown={(event) => {
+          if (disabled || event.metaKey || event.ctrlKey || event.altKey) return;
+          const buttons = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>(".ui-question-pick"));
+          const index = buttons.findIndex((button) => button === event.target);
+          if (index < 0) return;
+          const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1
+            : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0;
+          if (step === 0) return;
+          event.preventDefault();
+          buttons[(index + step + buttons.length) % buttons.length]?.focus();
+        }}>
+          {options.map((item, index) => {
+            const labelID = `${id}-option-${index}`;
+            return (
+              <div className="ui-question-option" key={item.label} data-preview={item.previewOpen || undefined}>
+                <button className="ui-question-pick" type="button" disabled={disabled} aria-labelledby={labelID}
+                  aria-describedby={item.detail === undefined ? undefined : labelID + "-detail"}
+                  onClick={() => onAnswer({ type: "selected_option", value: item.label })}>
+                  <span>
+                    <strong id={labelID}>{item.label}</strong>
+                    {item.inDraft ? <Badge variant="accent">In this draft</Badge> : null}
+                    {item.detail === undefined ? null : <span id={labelID + "-detail"}>{item.detail}</span>}
+                  </span>
+                  <Icon name="chevron" />
+                </button>
+                {item.preview === undefined ? null : (
+                  <Button variant="ghost" disabled={disabled} aria-expanded={item.previewOpen ?? false}
+                    aria-label={"See what changes with " + item.label}
+                    onClick={(event) => item.preview?.(event.currentTarget)}>
+                    See what changes
+                  </Button>
+                )}
+              </div>
+            );
+          })}
+        </div>
         {impactSummary}
         <div className="ui-question-foot">
-          <Button type="submit" variant="primary" disabled={disabled || !canSubmit}>
-            {submitLabel ?? (answer === undefined ? "Answer" : "Update answer")}
-          </Button>
-          {extraActions}
-          {onSkip === undefined && onBack === undefined ? null : (
-            <div className="ui-question-skip">
-              {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}
-              {onSkip === undefined ? null : <Button variant="ghost" onClick={onSkip}>Skip for now</Button>}
-            </div>
-          )}
+          <Textarea aria-label="Your answer" placeholder="Answer in your own words" rows={1}
+            value={draft.words} readOnly={disabled}
+            onChange={(event) => onDraft({ choice: "custom", words: event.currentTarget.value })}
+            onKeyDown={(event) => {
+              if (!event.nativeEvent.isComposing && (event.metaKey || event.ctrlKey) && event.key === "Enter") {
+                event.preventDefault();
+                sendWords();
+              }
+            }} />
+          <Button type="submit" variant="primary" disabled={disabled || words === ""}>Send</Button>
         </div>
       </div>
+      {onSkip === undefined && onBack === undefined ? null : (
+        <div className="ui-question-skip">
+          {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}
+          {onSkip === undefined ? null : <Button variant="ghost" onClick={onSkip}>Skip for now</Button>}
+        </div>
+      )}
     </form>
   );
 }

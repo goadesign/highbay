@@ -10,7 +10,7 @@ import type {
   TeamRoleState,
 } from "../../types";
 import {
-  BuildDetailPane, BuildStatusMark, type BuildDetailRecovery, type BuildServiceDetailRow, type BuildWorkerAttentionNotice,
+  BuildDetailPane, BuildStatusMark, type BuildServiceDetailRow,
 } from "./build-detail";
 import {
   buildVerifySummary, defaultSelectedBuildRow,
@@ -44,7 +44,11 @@ export interface SetAsideSelection {
 export type BuildServiceRow = BuildServiceDetailRow;
 
 // A recovery points to the action available for the observed failure.
-type BuildRecovery = BuildDetailRecovery;
+interface BuildRecovery {
+  reason: string;
+  action: string;
+  recover: () => void;
+}
 
 // BuildRebuild names the saved branch or commit the server will rebuild from.
 interface BuildRebuild {
@@ -67,9 +71,6 @@ export interface PausableBuild {
   pause: () => void;
 }
 
-// WorkerAttentionPrompt surfaces one managed or attached worker waiting on human input in its terminal.
-export type WorkerAttentionPrompt = BuildWorkerAttentionNotice;
-
 interface BuildViewProps {
   targetID?: string;
   heading: string;
@@ -83,7 +84,6 @@ interface BuildViewProps {
   testerBlocker?: BuildWorkerBlocker;
   verification?: BuildVerificationProgress;
   autoVerifyFailure?: AutoVerifyFailure;
-  attentionPrompts?: readonly WorkerAttentionPrompt[];
   included: readonly BuildAgreementRow[];
   waiting: readonly BuildAgreementRow[];
   proposals: readonly { id: string; title: string; address: WorkspaceAddress; replacement: boolean }[];
@@ -94,7 +94,6 @@ interface BuildViewProps {
   flowServices?: ReadonlyMap<string, ReadonlySet<string>>;
   singleServiceKey?: string;
   onFocusAgent?: (role: TeamRoleState) => void;
-  onOpenTerminal?: (role: TeamRoleState) => void;
   onVerifyNow?: () => void;
   verdict?: WorkspaceAddress;
   onAddWaiting?: () => void;
@@ -301,8 +300,8 @@ export function PauseBuildDialog({ build, busy, onClose }: {
 export function BuildView({
   targetID, heading, phase = "implementing", paused = false, preparationSteps = [], loadingSlices = false,
   services, testerStatus, testerRole, testerBlocker, verification, autoVerifyFailure,
-  attentionPrompts = [], included, waiting, proposals, onNavigate,
-  offline = false, serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent, onOpenTerminal,
+  included, waiting, proposals, onNavigate,
+  offline = false, serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
   onVerifyNow, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, recovery, controls, busy,
 }: BuildViewProps) {
@@ -422,7 +421,7 @@ export function BuildView({
         <div className="build-stage-actions">
           {phase === "review_ready" && selectedRow?.kind !== "verify" && verdict !== undefined ? (
             <WorkspaceLink variant="primary" address={verdict} onNavigate={onNavigate}>
-              Review verified build <Icon name="arrow" />
+              Review result <Icon name="arrow" />
             </WorkspaceLink>
           ) : null}
           {controls?.pause === undefined ? null : (
@@ -430,8 +429,9 @@ export function BuildView({
               <Icon name="pause" /> Pause
             </Button>
           )}
-          {rebuild === undefined || busy ? null : (
-            <BuildActionMenu label="Build options" action="Rebuild from scratch" onSelect={() => setBuildToRebuild(rebuild)} />
+          {rebuild === undefined ? null : (
+            <BuildActionMenu label="Build options" action="Rebuild from scratch" disabled={busy}
+              onSelect={() => setBuildToRebuild(rebuild)} />
           )}
         </div>
       </header>
@@ -570,8 +570,7 @@ export function BuildView({
             testerBlocker={testerBlocker}
             verification={verification}
             autoVerifyFailure={autoVerifyFailure}
-            recovery={recovery}
-            attentionPrompts={attentionPrompts}
+            hasRecovery={recovery !== undefined}
             serviceTitles={serviceTitles}
             flowLabels={flowLabels}
             flowServices={flowServices}
@@ -580,9 +579,14 @@ export function BuildView({
             testFeedback={testFeedback}
             onNavigate={onNavigate}
             onFocusAgent={onFocusAgent}
-            onOpenTerminal={onOpenTerminal}
             onVerifyNow={onVerifyNow}
           />
+          {recovery === undefined ? null : (
+            <Alert variant="warning" role="alert">
+              <p>{recovery.reason}</p>
+              <Button variant="primary" disabled={busy} onClick={recovery.recover}>{recovery.action}</Button>
+            </Alert>
+          )}
         </section>
       </div>
     </WorkspaceStage>
@@ -636,13 +640,15 @@ function BuildChangeMenu({ item, index, count, onSelect }: {
 }
 
 // BuildActionMenu waits for focus to return to the trigger before opening the confirmation.
-function BuildActionMenu({ label, action, onSelect }: { label: string; action: string; onSelect: () => void }) {
+function BuildActionMenu({ label, action, disabled, onSelect }: {
+  label: string; action: string; disabled?: boolean; onSelect: () => void;
+}) {
   const pending = useRef<(() => void) | undefined>(undefined);
-  return <DropdownMenu label={label} trigger={<Icon name="more" />}
+  return <DropdownMenu label={label} trigger={<Icon name="more" />} disabled={disabled}
     onClosed={() => {
       const selected = pending.current;
       pending.current = undefined;
-      selected?.();
+      if (!disabled) selected?.();
     }}>
     <DropdownItem onSelect={() => { pending.current = onSelect; }}>{action}</DropdownItem>
   </DropdownMenu>;
