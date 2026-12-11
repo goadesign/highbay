@@ -110,6 +110,8 @@ type (
 		dependencies TeamDependencies
 		// assignments reads which worker roles currently have work on the open build.
 		assignments atomic.Pointer[controlplane.AssignmentReader]
+		// unopenedBrief reads the oldest recoverable request while the team lock is held.
+		unopenedBrief func(context.Context) (string, error)
 		// lastStopped is the successfully drained generation, held under the team lock.
 		lastStopped controlplane.BuildIdentity
 		// closed forbids new work once shutdown has begun.

@@ -27,7 +27,13 @@ type (
 	roleLaunch struct {
 		choice     *genhighbay.RoleAgentChoice
 		launchArgs []string
-		firstTask  string
+		firstTask  *roleTask
+	}
+	// roleTask is the instruction already assigned when a terminal starts.
+	// Only a saved brief has an ID that a concurrent wake must match.
+	roleTask struct {
+		instruction string
+		briefID     string
 	}
 )
 

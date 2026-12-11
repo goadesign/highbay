@@ -22,6 +22,7 @@ import (
 	genchorus "github.com/goadesign/chorus/gen/view"
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/controlplane"
+	"github.com/goadesign/highbay/internal/hc"
 	"go.opentelemetry.io/otel"
 )
 
@@ -134,14 +135,14 @@ func (s *Server) SendMessage(
 	}
 	broadcast := slices.Contains(mentions, "all")
 	if broadcast || repliedAgent == guide.Handle || slices.Contains(mentions, guide.Handle) {
-		if _, err := s.startDesignRole(ctx, record, roles, guide, p.GuideChoice, ""); err != nil {
+		if _, err := s.startDesignRole(ctx, record, roles, guide, p.GuideChoice, nil); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
 	}
 	if _, registered := skepticRole(roles); broadcast && registered || repliedAgent == skeptic.Handle ||
 		slices.Contains(mentions, skeptic.Handle) {
-		if _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, ""); err != nil {
+		if _, err := s.startDesignRole(ctx, record, roles, skeptic, nil, nil); err != nil {
 			return nil, err
 		}
 		record, roles = s.currentTeam()
@@ -791,10 +792,10 @@ func (s *Server) rolesWithLiveSlices(ctx context.Context, roles []teamRole) []te
 
 // startDesignRole starts the managed terminal for a design role ("guide" or
 // "skeptic") when no running or attached agent can receive the request. It
-// returns true when Highbay starts a terminal. The team lock is held.
+// reports whether a new or existing terminal already carries the task. The team lock is held.
 func (s *Server) startDesignRole(
 	ctx context.Context, record Record, roles []teamRole, role teamRole,
-	requested *genhighbay.RoleAgentChoice, firstTask string,
+	requested *genhighbay.RoleAgentChoice, firstTask *roleTask,
 ) (bool, error) {
 	client, err := s.team.terminals.client(ctx, s.team.dependencies.DialTerminals)
 	if err != nil {
@@ -804,7 +805,17 @@ func (s *Server) startDesignRole(
 	if err != nil {
 		return false, userTeamError(teamUnavailable(ctx, "list_terminals", "hc"))
 	}
-	if s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals) != "stopped" {
+	availability := s.team.observed.liveAvailability(s.now(), role, s.team.dependencies.Shell, terminals)
+	if availability != "stopped" {
+		if availability == "running" && firstTask != nil && firstTask.briefID != "" {
+			for _, terminal := range terminals {
+				if terminal.Labels[labelManaged] == "true" &&
+					terminal.Labels[labelLaunchBrief] == firstTask.briefID &&
+					hc.RoleRunning(terminal, s.team.dependencies.Shell) {
+					return true, nil
+				}
+			}
+		}
 		return false, nil
 	}
 	explicit := map[string]*genhighbay.RoleAgentChoice{}

@@ -155,7 +155,7 @@ export function stageWorkRoleHandles(
   changeIDs?: ReadonlySet<string>,
 ): ReadonlySet<string> {
   const stageRoles = STAGE_WORK_ROLES[stage];
-  const relevant = roles.filter((role) => stageRoles.includes(role.role));
+  const relevant = roles.filter((role) => stageRoles.includes(role.role) && showsStageWorkRole(stage, role));
   return new Set(activeStageWorkRoles(relevant, changeID, changeIDs).map(({ role }) => role.handle));
 }
 
@@ -288,6 +288,12 @@ const STAGE_WORK_ROLES: Readonly<Record<StageLiveRegionProps["stage"], readonly 
   validate: ["builder", "test_writer", "guide"],
 };
 
+// showsStageWorkRole keeps startup and the first read in Discover's heading
+// and adds the Architect's work card once a progress report is available.
+function showsStageWorkRole(stage: StageLiveRegionProps["stage"], role: TeamRoleState): boolean {
+  return stage !== "discover" || role.role !== "guide" || role.progress !== undefined;
+}
+
 // StageLiveRegion composes the stage-scoped recovery banner (needs_you for
 // roles belonging to this stage) and stage-relevant live AgentWorkCard without
 // duplicating non-stage inbound attention owned by the anchored Needs you tray.
@@ -314,7 +320,8 @@ export function StageLiveRegion({
   const stageRoles = roles.filter((role) => allowed.includes(role.role));
   const hasBlocked = !offline && stageRoles.some((role) =>
     !suppressedBannerHandles?.has(role.handle) && roleAttention.has(role.handle));
-  const hasWork = showWorkCard && activeStageWorkRoles(stageRoles, changeID, changeIDs).length > 0;
+  const workRoles = stageRoles.filter((role) => showsStageWorkRole(stage, role));
+  const hasWork = showWorkCard && activeStageWorkRoles(workRoles, changeID, changeIDs).length > 0;
   if (!hasBlocked && !hasWork) return null;
 
   return (
@@ -336,7 +343,7 @@ export function StageLiveRegion({
       />
       {showWorkCard ? (
         <AgentWorkCard
-          roles={stageRoles}
+          roles={workRoles}
           changeID={changeID}
           changeIDs={changeIDs}
           offline={offline}

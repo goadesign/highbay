@@ -1210,7 +1210,9 @@ returns the original brief. Different words or files with that UUID return
 
 A newly launched Architect receives the saved change ID in its first task
 and opens it with `get_brief`. A running or attached Architect receives the
-ID in a Project channel notice.
+ID in a Project channel notice. If the Architect stops before opening a saved
+request, **Start the Architect** gives the replacement the oldest request
+that is ready and still unopened.
 
 #### `run_baseline_check`
 

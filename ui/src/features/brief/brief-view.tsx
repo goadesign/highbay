@@ -1,6 +1,5 @@
 // A submitted request stays readable beside its interpreted outcomes and live
-// Architect activity from second 0 (ported from DDD start--sent.html and start--understood.html),
-// driving Start and Retry actions strictly from the server's projected brief.action.
+// Architect activity, using the saved delivery and the server’s role observation.
 import React, { useState } from "react";
 import {
   Button, Icon, Ledger, LedgerRow, LinkButton, LiveTeamCard, ModalDialog, RowRequest, Stage, StageLead, StageRail,
@@ -42,6 +41,9 @@ interface BriefViewProps {
   sendingNote: boolean;
   agentsChannelOpen?: boolean;
   onSend: () => void;
+  onStartArchitect: () => void;
+  startingArchitect?: boolean;
+  startArchitectError?: string | null;
   onStartSaved?: () => void;
   onCorrect: (subject: string) => void;
   onDraftNote: (words: string) => void;
@@ -79,6 +81,9 @@ export function BriefView({
   sendingNote,
   agentsChannelOpen = false,
   onSend,
+  onStartArchitect,
+  startingArchitect = false,
+  startArchitectError = null,
   onStartSaved,
   onCorrect,
   onDraftNote,
@@ -115,10 +120,13 @@ export function BriefView({
   const architect = team?.roles.find((role) => role.role === "guide");
   const offline = team?.chorus_status === "unavailable";
   const running = agentIsRunning(architect);
-  const idleWithoutUnread = architect?.state === "waiting" && architect.assignment !== "unread";
-  const showManualRetry = brief.action === "retry" && (
-    adoptionPending || heldByMigration || offline || message !== null || !running || idleWithoutUnread
-  );
+  const sent = delivery?.state === "sent" && !staleDelivery;
+  const hasDesign = designAddress !== undefined;
+  const architectStopped = !read && !hasDesign && !waitingOnAdoption && !staleDelivery &&
+    architect?.availability === "stopped" &&
+    (architect.state === "ended" || architect.state === "error" || sent);
+  const showManualRetry = !architectStopped && brief.action === "retry" &&
+    (waitingOnAdoption || !running);
 
   const activity = team?.roles.filter((role) =>
     (role.active_change_id === brief.change_id ||
@@ -131,12 +139,15 @@ export function BriefView({
     stageWorkRoleHandles("discover", team?.roles ?? [], brief.change_id).has(architect.handle);
   const architectNarrating = architectShownInStage && architect?.progress !== undefined;
   const readingBrief = !heldByMigration && !canStartSaved && direction === undefined && !architectNarrating && read;
-  const startupStatus = !read && (running || (delivery?.state === "sent" && !staleDelivery))
-    ? architect?.state === "starting"
-      ? "Starting the Architect…"
-      : "Waiting for the Architect to open your request…"
-    : undefined;
-  const hasDesign = designAddress !== undefined;
+  const startupStatus = read
+    ? undefined
+    : architectStopped
+      ? "The Architect stopped before opening your request"
+      : running
+        ? architect?.state === "starting"
+          ? "Starting the Architect…"
+          : "Waiting for the Architect to open your request…"
+        : undefined;
   const heading = heldByMigration && (!isActiveTestRepair(testRepair) || migration.state !== "waiting_for_baseline")
     ? migrationHeadingForBrief(migration, brief.action, adoption?.next === "fix_tests")
     : canStartSaved
@@ -153,23 +164,29 @@ export function BriefView({
             ? "Designing your request"
             : readingBrief
               ? "Architect is reading your request"
-              : delivery?.state === "sending"
-                ? "Sending your request to the Architect…"
-                : delivery?.state === "retry" && !staleDelivery
-                  ? "Could not confirm delivery to the Architect"
-                  : waitingOnAdoption && isActiveTestRepair(testRepair)
-                    ? repairHeadingForBrief(testRepair)
-                    : waitingOnAdoption && adoption !== undefined
-                      ? adoption.next === "wait_for_baseline"
-                        ? "Checking baseline tests before starting"
-                        : adoption.next === "fix_tests"
-                          ? "Fix failing baseline tests before starting"
-                          : adoption.next === "run_baseline"
-                            ? "Run baseline tests before starting"
-                            : adoption.next === "resolve_findings"
-                              ? "Resolve repository blockers before starting"
-                              : "Sending your request to the Architect…"
-                      : startupStatus ?? (offline ? "Project channel is offline" : "Waiting to start the Architect");
+              : !waitingOnAdoption && startupStatus !== undefined
+                ? startupStatus
+                : delivery?.state === "sending"
+                  ? "Sending your request to the Architect…"
+                  : delivery?.state === "retry" && !staleDelivery
+                    ? "Could not confirm delivery to the Architect"
+                    : waitingOnAdoption && isActiveTestRepair(testRepair)
+                      ? repairHeadingForBrief(testRepair)
+                      : waitingOnAdoption && adoption !== undefined
+                        ? adoption.next === "wait_for_baseline"
+                          ? "Checking baseline tests before starting"
+                          : adoption.next === "fix_tests"
+                            ? "Fix failing baseline tests before starting"
+                            : adoption.next === "run_baseline"
+                              ? "Run baseline tests before starting"
+                              : adoption.next === "resolve_findings"
+                                ? "Resolve repository blockers before starting"
+                                : "Sending your request to the Architect…"
+                        : sent
+                          ? "Request sent to the Architect"
+                          : offline
+                            ? "Project channel is offline"
+                            : "Waiting to start the Architect";
 
   const visibleActivity = readingBrief
     ? activity.filter((role) => !(role.role === "guide" && role.activity === "Reading the brief"))
@@ -183,7 +200,7 @@ export function BriefView({
           ? "Architect opened your request"
           : "Architect saved these outcomes"
         : direction === undefined
-          ? "Mapping outcomes…"
+          ? undefined
           : "Architect is drafting the proposal";
 
   function rowNoteFor(subject: string): DesignNoteDraft | null {
@@ -215,6 +232,9 @@ export function BriefView({
     <WorkspaceStage layout="split" view="brief">
       <StageLead>
         <h1>{heading}</h1>
+        <span className="highbay-visually-hidden" role="status">
+          {readingBrief ? "Reading the brief" : ""}
+        </span>
         {staleDelivery && !migrationRestart && delivery !== undefined && currentCommitShort !== undefined ? (
           <p className="stage-subtitle">
             This request was started on commit <code>{shortCommit(delivery.commit)}</code>, and the repository is now at{" "}
@@ -313,19 +333,24 @@ export function BriefView({
             />
           </div>
         )}
-        {showManualRetry || sending ? (
+        {architectStopped ? (
           <div className="brief-delivery">
-            <p>
-              {offline
-                ? <>Project channel is offline. Run <code>highbay up</code> in your terminal, then send your request to the Architect.</>
-                : heldByMigration && migration.state === "retry_architect"
-                  ? "Highbay could not confirm that the Architect received the migration notice. Send it again to continue."
-                  : delivery?.state === "retry"
-                    ? "Highbay could not confirm that the Architect received this request. Send it again to continue."
-                  : !running
-                    ? "The Architect is not running yet."
-                    : "The Architect is idle and has not opened this request yet."}
-            </p>
+            <Button
+              variant="primary"
+              disabled={disabled || startingArchitect}
+              onClick={onStartArchitect}
+            >
+              {startingArchitect ? "Starting…" : "Start the Architect"}
+            </Button>
+            {startArchitectError ? <p className="workspace-error" role="alert">{startArchitectError}</p> : null}
+          </div>
+        ) : showManualRetry || (sending && !running) ? (
+          <div className="brief-delivery">
+            {offline ? (
+              <p>Run <code>highbay up</code> in your terminal, then send your request to the Architect.</p>
+            ) : heldByMigration && migration.state === "retry_architect" ? (
+              <p>Highbay could not confirm that the Architect received the migration notice.</p>
+            ) : null}
             <Button
               variant="primary"
               disabled={disabled || sending}

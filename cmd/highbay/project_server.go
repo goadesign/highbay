@@ -586,6 +586,7 @@ func (runtime projectRuntime) serveUntilStopped(stateDir string, handoff serverH
 		return nil, err
 	}
 	management.BindStatusReader(cp.ProjectStatus)
+	management.BindUnopenedBriefReader(cp.OldestUnopenedBrief)
 	management.BindShutdownWork(cp.StopWhileIdle)
 
 	listener, err := runtime.listen("tcp", state.Address())

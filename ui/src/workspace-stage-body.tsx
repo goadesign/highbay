@@ -868,6 +868,9 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
         onChangeSavedStrategy={onChangeSavedStrategy}
         onStartSavedBrief={onStartSavedBrief}
         onSendBrief={onSendBrief}
+        onStartArchitect={() => void agents.startModelRole("guide")}
+        startingArchitect={agentsState.teamActionPending}
+        startArchitectError={agentsState.teamActionError}
         onCorrect={(subject) => companion.openDesignNote(changeID, subject)}
         onDraftNote={companion.draftDesignNote}
         onCancelNote={companion.closeDesignNote}

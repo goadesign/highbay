@@ -89,8 +89,9 @@ const (
 	labelProject = "highbay.project"
 	labelRole    = "highbay.role"
 	labelManaged = "highbay.managed"
-	// Launch labels bind the client and its options to the terminal that used them.
+	// Launch labels bind the first brief, client, and options to the terminal that used them.
 	labelLaunchClient          = "highbay.launch.client"
+	labelLaunchBrief           = "highbay.launch.brief"
 	labelLaunchModel           = "highbay.launch.model"
 	labelLaunchEffort          = "highbay.launch.effort"
 	labelLaunchSkipPermissions = "highbay.launch.skip-permissions"

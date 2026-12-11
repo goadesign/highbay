@@ -74,6 +74,39 @@ func (c *ControlPlane) ReadSubmittedBrief(ctx context.Context, p *genhighbay.Rea
 	return c.submittedBriefResponse(ctx, brief), nil
 }
 
+// OldestUnopenedBrief returns the exact saved request a newly launched
+// Architect can recover, or an empty ID when none awaits an initial read.
+// It holds only the card lock so it can run during serialized team startup.
+// GetBrief still enforces current repository and migration requirements.
+func (c *ControlPlane) OldestUnopenedBrief(ctx context.Context) (string, error) {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	cards, unreadable, err := c.cards.scan()
+	if err != nil {
+		return "", err
+	}
+	briefs, err := c.cards.readUnevaluatedBriefs(c.team.Owner, cards, unreadable)
+	if err != nil {
+		return "", err
+	}
+	var oldest briefRecord
+	for _, brief := range briefs.pending {
+		if brief.ArchitectReadAt != nil || brief.Outcomes != nil || briefNeedsMigration(brief) {
+			continue
+		}
+		if brief.Delivery != nil && brief.Delivery.State != "sent" && brief.Delivery.State != "retry" {
+			continue
+		}
+		if oldest.ChangeID == "" || brief.SubmittedAt.Before(oldest.SubmittedAt) {
+			oldest = brief
+		}
+	}
+	return oldest.ChangeID, nil
+}
+
 // SendBriefToArchitect wakes an Architect for an existing change, without resubmitting it.
 func (c *ControlPlane) SendBriefToArchitect(
 	ctx context.Context, p *genhighbay.SendBriefToArchitectPayload,

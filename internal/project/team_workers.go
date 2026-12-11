@@ -434,6 +434,13 @@ func (s *Server) restartTargetLocked(
 	if err := s.prepareWorkerTrust(ctx, record, []teamRole{target}, choices, true); err != nil {
 		return err
 	}
+	launch := choices[target.Role]
+	task, err := s.firstRoleTask(ctx, target, launch.firstTask)
+	if err != nil {
+		return err
+	}
+	launch.firstTask = &task
+	choices[target.Role] = launch
 	if err := s.removeManagedWorkerTerminals(ctx, client, target); err != nil {
 		return userTeamError(teamUnavailable(ctx, "stop_role", "hc"))
 	}
@@ -554,6 +561,11 @@ func (s *Server) startRole(
 	if err := s.checkRoleFolder(ctx, role); err != nil {
 		return err
 	}
+	task, err := s.firstRoleTask(ctx, role, launch.firstTask)
+	if err != nil {
+		return err
+	}
+	launch.firstTask = &task
 	if err := s.replaceWorkerTerminals(ctx, client, record, role, ""); err != nil {
 		return userTeamError(teamUnavailable(ctx, "clear_role", "hc"))
 	}
@@ -581,8 +593,8 @@ func (s *Server) runRole(
 ) (err error) {
 	choice := launch.choice
 	message := roleFirstMessage(role, record.Team)
-	if launch.firstTask != "" {
-		message = launch.firstTask + "\n\n" + message
+	if launch.firstTask != nil && launch.firstTask.instruction != "" {
+		message = launch.firstTask.instruction + "\n\n" + message
 	}
 	argv, err := s.team.dependencies.AgentCommand(choice, launch.launchArgs, message)
 	if err != nil {
@@ -592,6 +604,9 @@ func (s *Server) runRole(
 	labels[labelManaged] = "true"
 	labels[labelAssignedChorusIdentity] = "true"
 	labels[labelLaunchClient] = choice.Client
+	if launch.firstTask != nil && launch.firstTask.briefID != "" {
+		labels[labelLaunchBrief] = launch.firstTask.briefID
+	}
 	labels[labelLaunchSkipPermissions] = strconv.FormatBool(choice.Yolo)
 	if choice.Model != nil {
 		labels[labelLaunchModel] = *choice.Model

@@ -788,6 +788,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     sendingNote: false,
     onSend: () => {},
     onStartSaved: () => {},
+    onStartArchitect: () => {},
     onCorrect: () => {},
     onDraftNote: () => {},
     onCancelNote: () => {},
@@ -808,7 +809,7 @@ test("Discover views derive manual actions strictly from server brief.action and
     ...baseBriefProps,
     brief: sentBrief,
   }));
-  assert.ok(sentHtml.includes("Waiting for the Architect to open your request…"));
+  assert.ok(sentHtml.includes("Request sent to the Architect"));
   assert.ok(sentHtml.includes("cmd/orders"), "right rail must show the bound service scope");
   assert.equal(sentHtml.includes("Send to Architect"), false, "durable sent state must never show manual Send");
   assert.equal(sentHtml.includes("Start designing"), false, "durable sent state must never show Start designing");
@@ -821,6 +822,30 @@ test("Discover views derive manual actions strictly from server brief.action and
     }] },
   }));
   assert.equal(startingHtml.split("Starting the Architect…").length, 2, "show one startup status");
+  const stoppedHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    brief: sentBrief,
+    team: { ...idleTeam, roles: [{
+      role: "guide", handle: "guide-1", state: "ended", availability: "stopped",
+      attention: "none", assignment: "nothing_owed", has_terminal: false, terminal_managed: true,
+    }] },
+  }));
+  assert.ok(stoppedHtml.includes("The Architect stopped before opening your request"));
+  assert.ok(stoppedHtml.includes("Start the Architect"), "the stopped Architect can be started");
+  assert.equal(stoppedHtml.includes("Send to Architect"), false, "Start is the only recovery action");
+  const waitingHtml = renderToStaticMarkup(React.createElement(BriefView, {
+    ...baseBriefProps,
+    adoption: undefined,
+    brief: { ...sentBrief, action: "retry", delivery: undefined },
+    team: { ...idleTeam, roles: [{
+      role: "guide", handle: "guide-1", state: "waiting", availability: "running",
+      attention: "none", assignment: "nothing_owed", has_terminal: true, terminal_managed: true,
+    }] },
+  }));
+  assert.equal(waitingHtml.split("Waiting for the Architect to open your request…").length, 2);
+  assert.equal(waitingHtml.includes("Send to Architect"), false, "a reachable Architect already received the request");
+  assert.equal(waitingHtml.includes("The Architect is idle"), false, "show one waiting cue");
+
 
   // Queued on current commit after baseline passed (before automatic claim): action is "none" -> zero manual Send button.
   const queuedHtml = renderToStaticMarkup(React.createElement(BriefView, {
@@ -5026,10 +5051,10 @@ test("Wave 5C: truthful failed-current Build heading, Validate history banner, a
     onToggleChannel: () => {},
   }));
   assert.ok(readingHtml.includes("<h1>Architect is reading your request</h1>"));
-  assert.equal(readingHtml.includes("Reading the brief"), false,
-    "Discover channel footer must not repeat 'Reading the brief' under 'Architect is reading your request'");
-  assert.ok(readingHtml.includes('<div class="live-team-status"><span class="live-team-pip" aria-hidden="true"></span><span>Mapping outcomes…</span></div>'),
-    "Discover channel footer keeps the activity dot attached inside .live-team-status with compact 'Mapping outcomes…' copy");
+  assert.ok(readingHtml.includes('<span class="highbay-visually-hidden" role="status">Reading the brief</span>'),
+    "announce the first read without adding a second visible line");
+  assert.equal(readingHtml.split("Reading the brief").length, 2);
+  assert.equal(readingHtml.includes("Mapping outcomes…"), false, "wait for a reported step before showing it");
 
   const definingHtml = renderToStaticMarkup(React.createElement(briefMod.BriefView, {
     brief: briefRecord,
