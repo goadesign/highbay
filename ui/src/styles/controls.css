@@ -1,6 +1,25 @@
 /* Form primitives, Radix Select popovers (ported directly from DDD assets/popovers.css),
    and inline row-request correction boxes (ported directly from DDD assets/row-request.css). */
 
+.ui-scroll-jump .ui-button {
+  pointer-events: auto;
+  min-block-size: 32px;
+  padding-inline: 14px;
+  border-radius: var(--r-pill);
+  border-color: var(--accent-border);
+  background: var(--surface);
+  color: var(--accent);
+  font-size: 12.5px;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+
+.ui-scroll-jump .ui-button:hover:not(:disabled) {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
 .workspace-options-panel {
   z-index: 45;
   min-width: 154px;

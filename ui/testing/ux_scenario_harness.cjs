@@ -766,7 +766,7 @@ async function openScenarioStart(tab, origin, scenarioName, state) {
     }
   }
 
-  if (scenarioName === "build-turn-pause" || scenarioName === "verify-repair-recovery") {
+  if (["build-turn-pause", "build-activity-overflow", "build-activity-recovery", "verify-repair-recovery"].includes(scenarioName)) {
     const onBuild = await evaluate(
       tab,
       `(() => {
@@ -3411,6 +3411,200 @@ async function setQuestionActivity(tab, expanded) {
   if (ready.timed_out) throw new Error("answer-receipt: the Activity disclosure did not change");
 }
 
+// checkActivityOverflow keeps Activity open in two real readers while the
+// Tester joins below the visible Builder, then exercises the scroll cue.
+async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports, themes, captureDir) {
+  const phone = viewports.find(viewport => viewport.mobile);
+  if (phone === undefined) throw new Error("Activity overflow requires a phone viewport");
+  const activate = reader => dt.send("Target.activateTarget", { targetId: reader.targetId });
+  const measure = `(() => {
+    const panel = document.querySelector(".workspace-activity-panel");
+    const list = panel.querySelector(".activity-panel-details");
+    const bounds = list.getBoundingClientRect();
+    const builder = list.querySelector(".activity-panel-role-title").getBoundingClientRect();
+    const title = Array.from(list.querySelectorAll(".activity-panel-role-title strong"))
+      .find(node => node.textContent === "Tester");
+    const tester = title?.getBoundingClientRect();
+    const cue = Array.from(panel.querySelectorAll("button"))
+      .find(button => button.textContent.trim() === "Tester below");
+    const cueBounds = cue?.getBoundingClientRect();
+    const unreachable = Array.from(list.querySelectorAll(".activity-panel-actions button")).flatMap(button => {
+      const rect = button.getBoundingClientRect();
+      const x = (rect.left + rect.right) / 2;
+      const y = (rect.top + rect.bottom) / 2;
+      return y >= bounds.top && y < bounds.bottom && document.elementFromPoint(x, y)?.closest("button") !== button
+        ? [button.textContent.trim()] : [];
+    });
+    return {
+      top: panel.getBoundingClientRect().top,
+      panelHeight: panel.offsetHeight,
+      height: list.clientHeight,
+      footerHeight: panel.querySelector(".activity-panel-overflow")?.offsetHeight ?? 0,
+      builderTop: builder.top,
+      builderOffset: builder.top - bounds.top + list.scrollTop,
+      contentHeight: list.scrollHeight,
+      scroll: list.scrollTop,
+      testerBelow: tester !== undefined && tester.top >= bounds.bottom - 1,
+      testerVisible: tester !== undefined && tester.top >= bounds.top && tester.bottom <= bounds.bottom,
+      testerFocused: title?.closest("[data-activity-role]") === document.activeElement,
+      cue: cueBounds !== undefined && cueBounds.height > 0 && cueBounds.bottom <= innerHeight &&
+        getComputedStyle(cue).visibility === "visible",
+      unreachable,
+    };
+  })()`;
+  // Keep each reader's disclosure preference independent while toggling it.
+  const { browserContextId } = await dt.send("Target.createBrowserContext");
+  const reader = await openTab(dt, browserContextId);
+  const capture = async (target, name) => {
+    if (captureDir === "") return;
+    await capturePNG(target, path.join(captureDir, scenario, name + ".png"));
+  };
+  try {
+    const { url } = await uxRequest(origin, "POST", "/__ux/link");
+    await setViewportAndTheme(reader, phone, themes[0]);
+    await navigate(reader, url);
+    await openScenarioStart(reader, origin, scenario, state);
+    const readers = [[tab, viewports[0]], [reader, phone]];
+    const before = [];
+    for (const [target] of readers) {
+      await activate(target);
+      await setQuestionActivity(target, true);
+      const ready = await until(target, `document.querySelectorAll(".activity-panel-checklist").length === 1`);
+      if (ready.timed_out) throw new Error("Activity overflow requires one visible Builder checklist");
+      const settled = await until(target, `document.querySelector(".activity-panel-details").getAnimations()
+        .every(animation => animation.playState !== "running")`);
+      if (settled.timed_out) throw new Error("Activity overflow did not finish opening the panel");
+      before.push(await evaluate(target, measure));
+    }
+    const next = await advanceStep(origin, scenario + "/tester-joins");
+    for (const [index, [target, viewport]] of readers.entries()) {
+      await activate(target);
+      await waitForRenderedVersion(target, origin, scenario + "/tester-joins");
+      const size = viewport.name;
+      for (const theme of themes) {
+        await setViewportAndTheme(target, viewport, theme);
+        const after = await evaluate(target, measure);
+        await capture(target, `${size}-tester-arrived-${theme}`);
+        const opened = before[index];
+        if (!after.testerBelow || !after.cue || after.footerHeight === 0 ||
+            Math.abs(opened.top - after.top) > 1 || opened.panelHeight !== after.panelHeight ||
+            Math.abs(opened.height - after.height - after.footerHeight) > 1 ||
+            Math.abs(opened.builderTop - after.builderTop) > 1 || opened.scroll !== after.scroll ||
+            after.unreachable.length !== 0) {
+          throw new Error(`Activity overflow (${size}, ${theme}) must announce the hidden Tester without moving the panel:
+            before ${JSON.stringify(before[index])}; after ${JSON.stringify(after)}`);
+        }
+      }
+      await setViewportAndTheme(target, viewport, themes[0]);
+      const message = `Array.from(document.querySelectorAll(".activity-panel-role .activity-panel-actions button"))
+        .find(button => button.textContent.trim() === "Message")`;
+      await evaluate(target, `(() => {
+        const button = ${message};
+        const list = button.closest(".activity-panel-details");
+        list.scrollTop += button.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom + 2;
+      })()`);
+      const reachable = await until(target, `(() => {
+        const button = ${message};
+        const rect = button.getBoundingClientRect();
+        return document.elementFromPoint((rect.left + rect.right) / 2, (rect.top + rect.bottom) / 2)
+          ?.closest("button") === button;
+      })()`);
+      if (reachable.timed_out) throw new Error(`Activity overflow (${size}) blocked the Builder's Message action`);
+      await evaluate(target, 'document.querySelector(".activity-panel-details").scrollTop = 0');
+      const returnedCue = await until(target, `(${measure}).cue`);
+      if (returnedCue.timed_out) throw new Error(`Activity overflow (${size}) did not restore the cue on scrolling back`);
+      await evaluate(target, `Array.from(document.querySelectorAll(".workspace-activity-panel button"))
+        .find(button => button.textContent.trim() === "Tester below").click()`);
+      const revealed = await until(target, `(() => {
+        const state = ${measure};
+        return state.testerVisible && state.testerFocused && !state.cue &&
+          state.panelHeight === ${before[index].panelHeight} && state.height === ${before[index].height} &&
+          Math.abs(state.builderOffset - ${before[index].builderOffset}) <= 1 && state.unreachable.length === 0;
+      })()`);
+      if (revealed.timed_out) throw new Error(`Activity overflow (${size}) did not scroll to and focus the Tester`);
+      await capture(target, size + "-tester-revealed");
+      await setQuestionActivity(target, false);
+      await setQuestionActivity(target, true);
+      const reopened = await until(target,
+        `(() => { const state = ${measure}; return state.height > ${before[index].height} && state.testerVisible && !state.cue; })()`);
+      if (reopened.timed_out) throw new Error(`Activity overflow (${size}) did not remeasure on reopening`);
+      await capture(target, size + "-reopened");
+    }
+    return next;
+  } finally {
+    await closeTab(reader);
+    await dt.send("Target.disposeBrowserContext", { browserContextId });
+    await activate(tab);
+  }
+}
+
+// checkActivityRecovery freezes the real Builder arrival at its first frame
+// so Needs you must hand focus to a row that is still hidden.
+async function checkActivityRecovery(tab, origin, captureDir) {
+  await setQuestionActivity(tab, true);
+  const tester = await until(tab, `(() => {
+    const roles = document.querySelectorAll(".activity-panel-role-title strong");
+    return roles.length === 1 && roles[0].innerText === "Tester";
+  })()`);
+  if (tester.timed_out) throw new Error("Activity recovery requires the Tester alone in the open panel");
+  await evaluate(tab, `(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      const animation = animate.call(this, frames, options);
+      if (options?.id === "reveal-after-move" &&
+          this.matches("[data-activity-role]") && this.querySelector("strong")?.textContent.startsWith("Builder")) {
+        animation.pause();
+        animation.currentTime = 0;
+        window.__heldRecoveryRow = this;
+      }
+      return animation;
+    };
+    window.__restoreActivityAnimation = () => { Element.prototype.animate = animate; };
+  })()`);
+  const scenario = "build-activity-recovery";
+  const snapshot = `(() => {
+    const role = window.__heldRecoveryRow;
+    const style = role === undefined ? undefined : getComputedStyle(role);
+    return {
+      expanded: document.querySelector(".workspace-activity-panel")?.dataset.expanded === "true",
+      visibility: style?.visibility,
+      opacity: style?.opacity,
+      focused: role !== undefined && role.contains(document.activeElement),
+      held: role?.getAnimations().some(animation => animation.id === "reveal-after-move") ?? false,
+    };
+  })()`;
+  try {
+    await advanceStep(origin, scenario + "/builder-recovery-needed");
+    const state = await waitForRenderedVersion(tab, origin, scenario + "/builder-recovery-needed");
+    const before = await evaluate(tab, snapshot);
+    if (!before.expanded || !before.held || before.visibility !== "hidden" || before.opacity !== "0") {
+      throw new Error(`Activity recovery must begin with a hidden Builder in an open panel: ${JSON.stringify(before)}`);
+    }
+    await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+    const clicked = await until(tab, `(() => {
+      const action = Array.from(document.querySelectorAll('.needs-you-tray-item[data-kind="error"] button'))
+        .find(button => !button.disabled && button.textContent.trim() === "Open activity");
+      action?.click();
+      return action !== undefined;
+    })()`);
+    if (clicked.timed_out) throw new Error("Needs you did not offer Open activity for the Builder");
+    const focused = await until(tab, `(() => {
+      const activity = ${snapshot};
+      return activity.expanded && !activity.held && activity.focused &&
+        activity.visibility === "visible" && activity.opacity === "1";
+    })()`);
+    if (focused.timed_out) {
+      throw new Error(`Open activity must reveal and focus the held Builder: ${JSON.stringify(await evaluate(tab, snapshot))}`);
+    }
+    if (captureDir !== "") {
+      await capturePNG(tab, path.join(captureDir, scenario, "builder-recovery-focused.png"));
+    }
+    return state;
+  } finally {
+    await evaluate(tab, "window.__restoreActivityAnimation()");
+  }
+}
+
 // armQuestionArrival samples Activity on the first frame with answer controls.
 async function armQuestionArrival(tab) {
   await evaluate(tab, `(() => {
@@ -4133,6 +4327,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       state = res.nextState;
       phoneDraftCheck = res.check;
       await setViewportAndTheme(tab, primaryVP, primaryTheme);
+    } else if (scenarioName === "build-activity-overflow" && state.step_name === "builder-reports-first") {
+      state = await checkActivityOverflow(tab, dt, origin, scenarioName, state, viewports, themes, captureDir);
+    } else if (scenarioName === "build-activity-recovery" && state.step_name === "tester-reports-first") {
+      state = await checkActivityRecovery(tab, origin, captureDir);
     } else {
       const stepped = await advanceStep(origin, `${scenarioName}/after-${state.step_name}`).catch((error) => {
         if (scenarioName !== "reopen-architect-delivery" || state.step_name !== "project-reopened") {
@@ -4354,6 +4552,8 @@ async function main() {
     const version = await dt.send("Browser.getVersion");
     const scenarios = input.scenarios || [
       "build-turn-pause",
+      "build-activity-overflow",
+      "build-activity-recovery",
       "verify-repair-recovery",
       "identity-wake-spoof",
       "reopen-architect-delivery",

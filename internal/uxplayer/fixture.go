@@ -51,7 +51,8 @@ func main() {
 }
 `
 	}
-	build := scenario == "build-turn-pause" || scenario == "verify-repair-recovery"
+	build := scenario == "build-turn-pause" || scenario == "build-activity-overflow" ||
+		scenario == "build-activity-recovery" || scenario == "verify-repair-recovery"
 	if build {
 		files["eval/go.mod"] = suiteManifest(files["go.mod"])
 		files["eval/design/design.go"] = suiteDesign
@@ -472,7 +473,7 @@ var Definition = Service(%q, func() {
 // run side by side through the product's parallel Builder path.
 func libraryServices(scenario string) []string {
 	switch scenario {
-	case "build-turn-pause":
+	case "build-turn-pause", "build-activity-overflow", "build-activity-recovery":
 		return fixtureServices[:2]
 	case "design-failed-eval":
 		return fixtureServices[:1]
