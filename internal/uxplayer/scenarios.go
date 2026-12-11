@@ -30,6 +30,7 @@ var scenarios = map[string][]step{
 		{name: "workers-finish", run: finishWorkerTurns},
 		{name: "first-update-ready", run: proposePickupUpdate},
 		{name: "second-update-ready", run: proposeExpiryUpdate},
+		{name: "build-question-ready", run: proposeBuildQuestion},
 	},
 	"verify-repair-recovery": {
 		{name: "build-ready", run: prepareRepairBuild},
@@ -71,6 +72,7 @@ var scenarios = map[string][]step{
 		{name: "design-evaluation-failed", run: evaluateFailedDesign},
 	},
 	"answer-receipt": {
+		{name: "brief-saved", run: saveAnswerBrief},
 		{name: "proposal-with-choices", run: prepareAnswerFlow},
 		{name: "architect-evaluated-draft", run: evaluateDraftBeforeAnswers},
 		{name: "architect-revised-proposal", run: reviseProposalBeforeAnswers},
