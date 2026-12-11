@@ -1,6 +1,6 @@
 // Build presentation reads one accepted target and the checks recorded for it.
 import {
-  ROLE_TITLES, describeRoleAttention, roleHasLiveWork, roleMatchesChangeScope,
+  ROLE_TITLES, describeRoleAttention, hasLiveManagedWork, roleMatchesChangeScope,
 } from "../../domain/roles";
 import type {
   AutoVerifyFailure, BuildAgreement, BuilderSliceProgress, BuildTargetProgress, BuildVerificationProgress,
@@ -331,6 +331,7 @@ export function buildBarStatus(
   targetProgress: BuildTargetProgress | undefined,
   saved: ChangeBuild["build"] | null,
   roles: readonly TeamRoleState[],
+  working: ReadonlySet<string>,
 ): WorkspaceBuildBarStatus | undefined {
   if (openBuild === undefined || targetProgress === undefined) return undefined;
   const { phase } = targetProgress;
@@ -362,7 +363,7 @@ export function buildBarStatus(
     if (slices.length === 0) return !allSlicesCheckedSummary;
     return role.service_key === undefined || unresolvedBuilderKeys.has(role.service_key);
   });
-  const hasLiveManagedWorker = relevantWorkers.some((role) => role.availability === "running" && roleHasLiveWork(role));
+  const hasLiveManagedWorker = hasLiveManagedWork(relevantWorkers, working);
   const checkingSubmittedTests = currentDetails?.test_writer.tests.state === "reported";
   const pulse = targetProgress.setup.progress.state === "preparing" || checkingSubmittedTests || hasLiveManagedWorker;
   if (phase === "repairing") {

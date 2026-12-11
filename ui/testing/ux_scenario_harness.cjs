@@ -3349,6 +3349,29 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       extraViews.push(...(await visitProjectHomeAfterMerge(tab, captureDir, scenarioName, viewports, themes)));
       extraViews.push(...(await reopenCompletedProject(tab, origin, captureDir, scenarioName, viewports, themes)));
     }
+    if (scenarioName === "build-turn-pause" && state.step_name === "workers-between-turns") {
+      const work = await openTab(dt);
+      try {
+        await setViewportAndTheme(work, primaryVP, primaryTheme);
+        await navigate(work, origin + "/views");
+        await waitForRenderedVersion(work, origin, "workers between turns on Work");
+        const activity = await evaluate(work, `(() => ({
+          headline: document.querySelector(".activity-panel-line")?.innerText ?? "",
+          roles: Array.from(document.querySelectorAll(".activity-panel-role-title"), (row) => row.textContent),
+          working: document.querySelector("#highbay-agents-toggle")?.dataset.working === "true",
+        }))()`);
+        if (activity.working || activity.headline.includes("agents working") ||
+          activity.roles.filter((role) => role.includes("Between steps")).length !== 2) {
+          throw new Error(`build-turn-pause: two idle roles must keep their checklists without claiming work: ${JSON.stringify(activity)}`);
+        }
+        if (captureDir !== "") {
+          await evaluate(work, 'document.querySelector(".activity-panel-header button[aria-expanded=false]")?.click()');
+          await measureAndCaptureViewports(work, captureDir, scenarioName, "work-between-steps", viewports, themes);
+        }
+      } finally {
+        await closeTab(work);
+      }
+    }
 
     // 2. Capture the exact pre-step snapshot and frame immediately before POST /__ux/step.
     await setViewportAndTheme(tab, primaryVP, primaryTheme);

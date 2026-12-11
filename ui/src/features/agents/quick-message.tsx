@@ -123,6 +123,7 @@ export interface QuickMessagePopoverProps {
   open: boolean;
   stage: "project" | "discover" | "design" | "build" | "validate";
   roles: readonly TeamRoleState[];
+  working: ReadonlySet<string>;
   words: string;
   recipient: ChannelRecipientTarget;
   busy: boolean;
@@ -147,6 +148,7 @@ export function QuickMessagePopover({
   open,
   stage,
   roles,
+  working,
   words,
   recipient,
   busy,
@@ -172,8 +174,7 @@ export function QuickMessagePopover({
   const wasBusyRef = useRef(busy);
   const builders = roles.filter((role) => role.role === "builder");
   const tester = roles.find((role) => role.role === "test_writer");
-  const hasWorking = roles.some((role) => role.state === "working");
-  const suggestions = contextualQuickPrompts(stage, hasWorking);
+  const suggestions = contextualQuickPrompts(stage, working.size > 0);
   const canSend = !busy && !disabled && words.trim() !== "";
 
   useEffect(() => {
@@ -258,7 +259,7 @@ export function QuickMessagePopover({
           </Button>
         </div>
       </div>
-      {targetRole?.state === "working" ? (
+      {targetRole !== undefined && working.has(targetRole.handle) ? (
         <p className="quick-message-busy">
           {tracker?.phase === "queued"
             ? "Busy · your message is waiting"

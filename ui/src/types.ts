@@ -1598,7 +1598,7 @@ export interface WorkspaceAdoption {
 export interface WorkspaceAgentActivity {
   handle: string;
   headline?: string;
-  state: "starting" | "waiting_to_open" | "reading" | "working" | "stopped" | "stopped_before_open" | "auth" | "permission" | "question" | "silent" | "error" | "input";
+  state: "starting" | "waiting_to_open" | "reading" | "working" | "between_steps" | "stopped" | "stopped_before_open" | "auth" | "permission" | "question" | "silent" | "error" | "input";
   steps: ProgressStep[];
 }
 
@@ -11704,6 +11704,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "waiting_to_open",
           "reading",
           "working",
+          "between_steps",
           "stopped",
           "stopped_before_open",
           "auth",

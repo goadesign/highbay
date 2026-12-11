@@ -3993,33 +3993,52 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
     { ...blockedBuilder, handle: "builder-loans", service_key: "loans" },
     { ...baseRole, handle: "tester", role: "test_writer" },
   ];
-  const activityWithOrder = (roles) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
+  const renderProjectActivity = (work, roles = roster) => renderToStaticMarkup(React.createElement(WorkspaceActivity, {
     workspace: {
       designing: [], merged: [], waiting: [],
       activity: [{
         subject: { type: "project", value: {} },
-        work: roles.map((role) => ({
-          actor: { type: "agent", value: { handle: role.handle, state: "working", steps: [] } },
-        })),
+        work,
       }],
-      team: { roles: roster, recent_messages: [], channel: "#team" },
+      team: { roles, recent_messages: [], channel: "#team" },
     },
     address: { kind: "project" },
     changes: [], serviceTitles: new Map(), agents: { state: {} },
     disabled: false, disconnected: false,
   }));
   for (const order of [[roster[0], roster[2], roster[1]], [roster[2], roster[1], roster[0]]]) {
-    const activity = activityWithOrder(order);
+    const activity = renderProjectActivity(order.map((role) => ({
+      actor: { type: "agent", value: { handle: role.handle, state: "working", steps: [] } },
+    })));
     assertAppearsBefore(activity, 'data-activity-role="builder-catalog"', 'data-activity-role="builder-loans"',
       "a progress update must keep the Builder rows in roster order");
     assertAppearsBefore(activity, 'data-activity-role="builder-loans"', 'data-activity-role="tester"',
       "a progress update must keep the Tester below the Builders");
   }
+  const mixedRoster = [
+    { ...roster[2], availability: "connected", terminal_managed: false },
+    { ...roster[0], state: "waiting" },
+    { ...roster[1], state: "waiting" },
+  ];
+  const mixedWork = mixedRoster.map((role, index) => ({
+    actor: { type: "agent", value: {
+      handle: role.handle, state: index === 0 ? "working" : "between_steps",
+      steps: [{ title: "Check the saved agreement", status: "in_progress" }],
+    } },
+  }));
+  const mixedActivity = renderProjectActivity(mixedWork, mixedRoster);
+  assert.equal((mixedActivity.match(/Between steps/g) ?? []).length, 2);
+  assert.doesNotMatch(mixedActivity, /agents working/, "one active role is not multiplied by two retained checklists");
+  const { workingAgentHandles, hasLiveManagedWork } = bundleModule("src/domain/roles.ts");
+  const workingHandles = workingAgentHandles([{ subject: { type: "project", value: {} }, work: mixedWork }]);
+  assert.deepEqual(Array.from(workingHandles), [mixedRoster[0].handle]);
+  assert.equal(hasLiveManagedWork(mixedRoster, workingHandles), false, "the one active attached role does not pulse the managed Agents dot");
 
   // 7. QuickMessagePopover uses plain labels (matching Project channel), truthful observed copy,
   // readOnly while busy so focus stays off BODY, and DeliveryStatusLine without duplicate terminal buttons.
   const popHtml = renderToStaticMarkup(React.createElement(qm.QuickMessagePopover, {
     open: true, stage: "build", roles: [baseRole, blockedBuilder],
+    working: new Set([baseRole.handle]),
     words: "", recipient: { to: "guide" }, busy: true, disabled: false, error: null,
     tracker: queued, onClose: () => {}, onWords: () => {}, onRecipient: () => {},
     onSend: () => {}, onOpenChannel: () => {},
@@ -4166,6 +4185,7 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   // and Agents dock header carries active crew faces off the invariant top bar.
   const overlayEl = ov.WorkspaceOverlays({
     address: { kind: "project" },
+    working: new Set(["builder-1"]),
     disabled: false,
     buildBusy: false,
     buildToPause: undefined,
@@ -6835,6 +6855,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   const { QuickMessagePopover } = bundleModule("src/features/agents/quick-message.tsx");
   const idlePopHtml = renderToStaticMarkup(React.createElement(QuickMessagePopover, {
     open: true,
+    working: new Set(["guide-1"]),
     stage: "design",
     roles: [{ role: "guide", handle: "guide-1", state: "working", terminal_managed: true, availability: "running", has_terminal: true }],
     words: "",
@@ -7205,29 +7226,30 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
   // Top-bar pill: server worker_blockers raises amber attention; autonomous verification failure/repair stays calm.
   const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.deepEqual(
-    plain(buildBarStatus(openBuildFixture, blockedTargetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole])),
+    plain(buildBarStatus(openBuildFixture, blockedTargetFixture, savedBuildFixture, [blockedBuilderRole, blockedTesterRole], new Set())),
     { label: "Build needs attention", attention: true, pulse: false },
     "top-bar build pill reflects server worker_blockers instead of claiming green Building",
   );
   assert.deepEqual(
-    plain(buildBarStatus(openBuildFixture, { ...blockedTargetFixture, phase: "verifying", verification: { latest_attempt: { number: 1, run_id: "r1", target_id: "tgt-1", state: "running", inputs_current: true, accepted_at: "2026-12-09T12:00:00Z", failure_reasons: [] } } }, savedBuildFixture, [blockedTesterRole])),
+    plain(buildBarStatus(openBuildFixture, { ...blockedTargetFixture, phase: "verifying", verification: { latest_attempt: { number: 1, run_id: "r1", target_id: "tgt-1", state: "running", inputs_current: true, accepted_at: "2026-12-09T12:00:00Z", failure_reasons: [] } } }, savedBuildFixture, [blockedTesterRole], new Set())),
     { label: "Verifying", attention: false, pulse: true },
     "active verification takes precedence over worker blockers in top-bar pill",
   );
   assert.deepEqual(
-    plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed" }, savedBuildFixture, [])),
+    plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "verification_failed" }, savedBuildFixture, [], new Set())),
     { label: "Repairing", attention: false, pulse: false },
     "autonomous verification failure stays calm in top-bar pill instead of raising amber attention",
   );
   assert.deepEqual(
     plain(buildBarStatus(openBuildFixture, { ...targetFixture, phase: "repairing" }, savedBuildFixture, [
       { ...blockedBuilderRole, state: "working", attention: "none" },
-    ])),
+    ], new Set([blockedBuilderRole.handle]))),
     { label: "Repairing", attention: false, pulse: true },
     "autonomous repair stays calm and pulses while managed Builder is working",
   );
   assert.deepEqual(
-    plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [unrelatedArchitect, unrelatedTester])),
+    plain(buildBarStatus(openBuildFixture, targetFixture, savedBuildFixture, [unrelatedArchitect, unrelatedTester],
+      new Set([unrelatedArchitect.handle, unrelatedTester.handle]))),
     { label: "Building", attention: false, pulse: false },
     "unrelated Architect or prior-change Tester never flips top-bar build pill or causes false pulse",
   );
@@ -7856,7 +7878,7 @@ test("Build auto-verify retry, single stage recovery owner, inline role restart,
     "non-current earlier verification run still surfaces active auto_verify_failure",
   );
   assert.deepEqual(
-    JSON.parse(JSON.stringify(buildModel.buildBarStatus(openBuild, failedAutoVerifyTarget, null, []))),
+    JSON.parse(JSON.stringify(buildModel.buildBarStatus(openBuild, failedAutoVerifyTarget, null, [], new Set()))),
     { label: "Build needs attention", attention: true, pulse: false },
     "top bar signals Build needs attention without pulsing when automatic verification could not start",
   );
@@ -8401,10 +8423,16 @@ test("Pulsating background-activity beacons animate live managed work and stay q
 
   // 1. Live-work predicate: settled post-merge Architect (working + no_work + no work evidence)
   //    stays quiet across top-bar beacon, active crew faces, and channel heartbeat footer.
-  assert.equal(rolesMod.roleHasLiveWork(baseRole), false,
-    "working role with assignment=no_work and no progress/observed/activity must not trigger live beacon");
-  assert.equal(rolesMod.hasLiveManagedWork([baseRole]), false);
-  assert.equal(rolesMod.activeCrewFaces([baseRole]).length, 0);
+  const workFor = (...agents) => rolesMod.workingAgentHandles([{
+    subject: { type: "project", value: {} },
+    work: agents.map(([role, state]) => ({
+      actor: { type: "agent", value: { handle: role.handle, state, steps: role.progress?.steps ?? [] } },
+    })),
+  }]);
+  const noWorking = workFor();
+  assert.equal(rolesMod.hasLiveManagedWork([baseRole], noWorking), false,
+    "a terminal working without selected workspace work must not pulse the Agents beacon");
+  assert.equal(rolesMod.activeCrewFaces([baseRole], noWorking).length, 0);
 
   const startingRole = { ...baseRole, state: "starting" };
   const progressRole = {
@@ -8418,12 +8446,22 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     assignment: "nothing_owed",
   };
   const attachedRole = { ...progressRole, terminal_managed: false, availability: "connected" };
+  const observingAssignment = { ...assignedBuilder, assignment: "unknown" };
+  const reading = workFor([progressRole, "reading"]);
+  const attachedWork = workFor([attachedRole, "working"]);
+  const assignedWork = workFor([assignedBuilder, "working"]);
+  const waitingWork = workFor([progressRole, "waiting_to_open"], [assignedBuilder, "between_steps"]);
 
-  assert.equal(rolesMod.hasLiveManagedWork([startingRole]), true, "managed starting role pulses Agents beacon");
-  assert.equal(rolesMod.hasLiveManagedWork([progressRole]), true, "managed role with live progress pulses Agents beacon");
-  assert.equal(rolesMod.hasLiveManagedWork([assignedBuilder]), true, "managed assigned builder pulses Agents beacon");
-  assert.equal(rolesMod.hasLiveManagedWork([attachedRole]), false, "attached unmanaged session never pulses Agents beacon");
-  assert.equal(rolesMod.activeCrewFaces([progressRole]).length, 1);
+  assert.equal(rolesMod.hasLiveManagedWork([startingRole], workFor([startingRole, "starting"])), true,
+    "selected managed startup pulses the Agents beacon");
+  assert.equal(rolesMod.hasLiveManagedWork([progressRole], reading), true, "selected managed reading pulses the Agents beacon");
+  assert.equal(rolesMod.hasLiveManagedWork([assignedBuilder], assignedWork), true, "managed assigned builder pulses the Agents beacon");
+  assert.equal(rolesMod.hasLiveManagedWork([observingAssignment], workFor([observingAssignment, "working"])), true,
+    "managed terminal activity can pulse the Agents beacon before the worker's build is known");
+  assert.equal(rolesMod.hasLiveManagedWork([attachedRole], attachedWork), false, "attached session never pulses the managed Agents beacon");
+  assert.equal(rolesMod.hasLiveManagedWork([progressRole, assignedBuilder], waitingWork), false, "queued or waiting work stays quiet");
+  assert.equal(rolesMod.activeCrewFaces([progressRole], reading).length, 1);
+  assert.equal(rolesMod.activeCrewFaces([progressRole, assignedBuilder], waitingWork).length, 0);
 
   // 2. WorkspaceBar: constant-width Agents dot, cross-scope Build run pip, attention priority, and offline silence.
   const barProps = {
@@ -8531,16 +8569,16 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   };
   const attachedBuilder = { ...assignedBuilder, active_change_id: "chg-1", service_key: "orders", terminal_managed: false, availability: "connected" };
   const managedBuilder = { ...assignedBuilder, active_change_id: "chg-1", service_key: "orders", terminal_managed: true, availability: "running" };
-  assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [])?.pulse, false,
+  assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [], noWorking)?.pulse, false,
     "ready build with no active workers must not pulse top-bar pip");
-  assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [attachedBuilder])?.pulse, false,
+  assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [attachedBuilder], assignedWork)?.pulse, false,
     "ready build with only an attached external builder must not pulse top-bar pip");
-  assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [managedBuilder])?.pulse, true,
+  assert.equal(buildModelMod.buildBarStatus(openBuild, readyTarget, startedBuild, [managedBuilder], assignedWork)?.pulse, true,
     "ready build with an active managed builder pulses top-bar pip");
-  assert.equal(buildModelMod.buildBarStatus(openBuild, preparingTarget, null, [])?.pulse, true,
+  assert.equal(buildModelMod.buildBarStatus(openBuild, preparingTarget, null, [], noWorking)?.pulse, true,
     "server-owned build preparation pulses top-bar pip");
   assert.equal(
-    buildModelMod.buildBarStatus(openBuild, readyTarget, { ...startedBuild, test_writer: { tests: { state: "reported" } } }, [])?.pulse,
+    buildModelMod.buildBarStatus(openBuild, readyTarget, { ...startedBuild, test_writer: { tests: { state: "reported" } } }, [], noWorking)?.pulse,
     true,
     "server-owned submitted-test check pulses top-bar pip",
   );
@@ -8562,18 +8600,21 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const managedTermHtml = renderToStaticMarkup(React.createElement(terminalMod.TerminalPane, {
     ...termBase,
     roleState: progressRole,
+    working: reading.has(progressRole.handle),
   }));
   assert.ok(managedTermHtml.includes('class="highbay-role-dot" data-tone="working" data-pulse="true"'),
     "Managed working terminal header pulses role dot");
   const settledTermHtml = renderToStaticMarkup(React.createElement(terminalMod.TerminalPane, {
     ...termBase,
     roleState: baseRole,
+    working: noWorking.has(baseRole.handle),
   }));
   assert.equal(settledTermHtml.includes('data-pulse="true"'), false,
     "Settled working terminal header without live work evidence stays motionless");
   const attachedTermHtml = renderToStaticMarkup(React.createElement(terminalMod.TerminalPane, {
     ...termBase,
     roleState: attachedRole,
+    working: attachedWork.has(attachedRole.handle),
   }));
   assert.equal(attachedTermHtml.includes('data-pulse="true"'), false,
     "Attached unmanaged terminal header stays motionless");
@@ -8581,6 +8622,7 @@ test("Pulsating background-activity beacons animate live managed work and stay q
     ...termBase,
     disabled: true,
     roleState: progressRole,
+    working: reading.has(progressRole.handle),
   }));
   assert.equal(disabledTermHtml.includes('data-pulse="true"'), false,
     "Disabled/offline terminal header pauses role dot pulse");
@@ -8810,10 +8852,10 @@ test("Project channel auto-follow, clean question callouts, unified server atten
     makeBuilder(1, "catalog"),
     makeBuilder(2, "loans"),
     makeBuilder(3, "notices"),
-  ]);
+  ], new Set(["builder-1", "builder-2", "builder-3"]));
   assert.deepEqual(Array.from(faces, (f) => f.initial), ["B×3"],
     "multiple active builders render with × multiplier rather than a space");
-  assert.deepEqual(Array.from(rolesMod.activeCrewFaces([makeBuilder(1, "catalog")]), (f) => f.initial), ["B"]);
+  assert.deepEqual(Array.from(rolesMod.activeCrewFaces([makeBuilder(1, "catalog")], new Set(["builder-1"])), (f) => f.initial), ["B"]);
 
   // 3. Server-driven Agents attention dot never contradicts empty Waiting.
   assert.equal(rolesMod.hasAgentAttentionWaiting([]), false,
@@ -10879,6 +10921,7 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       { target: { id: "tgt-1", agreements: [] }, paused: false, phase: "setup_blocked", setup: { progress: { state: "stopped", reason: "git error" } }, running_attached_workers: [], worker_blockers: [] },
       null,
       [],
+      new Set(),
     ))),
     { label: "Build needs attention", attention: true, pulse: false },
     "setup_blocked surfaces Build needs attention in the global bar",

@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 import type { MessageDeliveryTracker } from "./domain/conversation";
 import type { WorkspaceAddress } from "./domain/journey";
 import {
-  canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole,
+  agentActivityIsWorking, canRestartErroredRole, canStartRoleSession, formatSenderName, isConfigurableAgentRole,
 } from "./domain/roles";
 import type {
   TeamRoleState, WorkspaceActivity as ObservedActivity, WorkspaceAgentActivity, WorkspaceActivityWork, WorkspaceOverview,
@@ -167,7 +167,7 @@ export function WorkspaceActivity(props: WorkspaceActivityProps) {
   const selectedGroup = visibleGroup ?? groups[0];
   const deliveryOnly = !props.disconnected && delivery !== undefined && !delivery.readByAgent &&
     !groups.some((group) => group.presented.some((item) => item.role.handle === delivery.agent.handle))
-    ? describeAgent(props, delivery.agent, { handle: delivery.agent.handle, state: "working", steps: [] })
+    ? describeAgent(props, delivery.agent, { handle: delivery.agent.handle, state: "waiting_to_open", steps: [] })
     : undefined;
   const first = selectedGroup?.presented[0] ?? deliveryOnly;
   const workingAgents = groups.reduce((count, group) =>
@@ -255,7 +255,8 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     starting: "Starting…",
     waiting_to_open: "Waiting to open your request",
     reading: "Reading your request",
-    working: work.headline ?? "",
+    working: work.headline ?? "Working",
+    between_steps: "Between steps",
     stopped: "Isn’t running",
     stopped_before_open: "Stopped before opening your request",
     auth: "Waiting for sign-in",
@@ -265,11 +266,11 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
     error: "Stopped with an error",
     input: "Needs your attention",
   }[work.state];
-  let tone: ActivityPanelRow["tone"] = "working";
+  let tone: ActivityPanelRow["tone"] = agentActivityIsWorking(work.state) ? "working" : "queued";
   let action: ActivityPanelAction | undefined;
   let recovery: (ActivityPanelAction & { id: string }) | undefined;
   switch (work.state) {
-    case "starting": case "waiting_to_open": case "reading": case "working": break;
+    case "starting": case "waiting_to_open": case "reading": case "working": case "between_steps": break;
     case "stopped": case "stopped_before_open":
       tone = "stopped";
       recovery = restart ?? start;
@@ -281,7 +282,7 @@ function describeAgent(props: WorkspaceActivityProps, role: TeamRoleState, work:
   }
 
   // A browser send can report immediate delivery before the next workspace read.
-  const sent = tone === "working" && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
+  const sent = (tone === "working" || tone === "queued") && delivery?.agent.handle === role.handle && !delivery.readByAgent ? {
     waking: "Sent · Starting…",
     queued: "Sent · Waiting for its turn",
     offline: "Sent · Project channel is offline",
