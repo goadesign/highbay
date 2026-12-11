@@ -5204,6 +5204,9 @@ type TeamMessage struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*TeamMessageMention
+	// True when a project agent sent the owner a direct message or addressed them
+	// at the start of a Project channel paragraph.
+	AddressesOwner bool
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *int
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -18389,6 +18392,9 @@ type jsonTeamMessageTransport struct {
 	// Project handles mentioned with '@handle' in text, in order of first
 	// appearance.
 	Mentions []*jsonTeamMessageMentionTransport `json:"mentions"`
+	// True when a project agent sent the owner a direct message or addressed them
+	// at the start of a Project channel paragraph.
+	AddressesOwner *bool `json:"addresses_owner"`
 	// Optional sequence number in target that this message replies to.
 	ReplyTo *teamConversationIntTransport `json:"reply_to,omitempty"`
 	// Unix timestamp in milliseconds when Chorus recorded the message.
@@ -18423,6 +18429,9 @@ func validatejsonTeamMessageTransport(value *jsonTeamMessageTransport) (err erro
 	}
 	if value.Mentions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("mentions", "body"))
+	}
+	if value.AddressesOwner == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("addresses_owner", "body"))
 	}
 	if value.SentAtMs == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
@@ -62409,13 +62418,14 @@ func EncodeTeamMessage(in *TeamMessage) ([]byte, error) {
 	var body *jsonTeamMessageTransport
 	{
 		body = &jsonTeamMessageTransport{
-			ID:         &in.ID,
-			Target:     &in.Target,
-			Sender:     &in.Sender,
-			SenderRole: &in.SenderRole,
-			Model:      in.Model,
-			Text:       &in.Text,
-			Dismissed:  &in.Dismissed,
+			ID:             &in.ID,
+			Target:         &in.Target,
+			Sender:         &in.Sender,
+			SenderRole:     &in.SenderRole,
+			Model:          in.Model,
+			Text:           &in.Text,
+			AddressesOwner: &in.AddressesOwner,
+			Dismissed:      &in.Dismissed,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -62462,13 +62472,14 @@ func ValidateTeamMessageValue(in *TeamMessage) error {
 	var body *jsonTeamMessageTransport
 	{
 		body = &jsonTeamMessageTransport{
-			ID:         &in.ID,
-			Target:     &in.Target,
-			Sender:     &in.Sender,
-			SenderRole: &in.SenderRole,
-			Model:      in.Model,
-			Text:       &in.Text,
-			Dismissed:  &in.Dismissed,
+			ID:             &in.ID,
+			Target:         &in.Target,
+			Sender:         &in.Sender,
+			SenderRole:     &in.SenderRole,
+			Model:          in.Model,
+			Text:           &in.Text,
+			AddressesOwner: &in.AddressesOwner,
+			Dismissed:      &in.Dismissed,
 		}
 		seq := teamConversationIntTransport(in.Seq)
 		body.Seq = &seq
@@ -62519,15 +62530,16 @@ func DecodeTeamMessage(data []byte) (out *TeamMessage, err error) {
 	}
 	{
 		out = &TeamMessage{
-			ID:         *body.ID,
-			Target:     *body.Target,
-			Seq:        int(*body.Seq),
-			Sender:     *body.Sender,
-			SenderRole: *body.SenderRole,
-			Model:      body.Model,
-			Text:       *body.Text,
-			SentAtMs:   int64(*body.SentAtMs),
-			Dismissed:  *body.Dismissed,
+			ID:             *body.ID,
+			Target:         *body.Target,
+			Seq:            int(*body.Seq),
+			Sender:         *body.Sender,
+			SenderRole:     *body.SenderRole,
+			Model:          body.Model,
+			Text:           *body.Text,
+			AddressesOwner: *body.AddressesOwner,
+			SentAtMs:       int64(*body.SentAtMs),
+			Dismissed:      *body.Dismissed,
 		}
 		if body.ReplyTo != nil {
 			replyTo := int(*body.ReplyTo)
@@ -74478,15 +74490,16 @@ func decodeTeamMessageRefTransportToTeamMessageRef(v *jsonTeamMessageRefTranspor
 
 func decodeTeamMessageTransportToTeamMessage(v *jsonTeamMessageTransport) *TeamMessage {
 	res := &TeamMessage{
-		ID:         *v.ID,
-		Target:     *v.Target,
-		Seq:        int(*v.Seq),
-		Sender:     *v.Sender,
-		SenderRole: *v.SenderRole,
-		Model:      v.Model,
-		Text:       *v.Text,
-		SentAtMs:   int64(*v.SentAtMs),
-		Dismissed:  *v.Dismissed,
+		ID:             *v.ID,
+		Target:         *v.Target,
+		Seq:            int(*v.Seq),
+		Sender:         *v.Sender,
+		SenderRole:     *v.SenderRole,
+		Model:          v.Model,
+		Text:           *v.Text,
+		AddressesOwner: *v.AddressesOwner,
+		SentAtMs:       int64(*v.SentAtMs),
+		Dismissed:      *v.Dismissed,
 	}
 	if v.ReplyTo != nil {
 		replyTo := int(*v.ReplyTo)
@@ -80291,13 +80304,14 @@ func encodeTeamMessageRefToTeamMessageRefTransport(v *TeamMessageRef) *jsonTeamM
 
 func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:         &v.ID,
-		Target:     &v.Target,
-		Sender:     &v.Sender,
-		SenderRole: &v.SenderRole,
-		Model:      v.Model,
-		Text:       &v.Text,
-		Dismissed:  &v.Dismissed,
+		ID:             &v.ID,
+		Target:         &v.Target,
+		Sender:         &v.Sender,
+		SenderRole:     &v.SenderRole,
+		Model:          v.Model,
+		Text:           &v.Text,
+		AddressesOwner: &v.AddressesOwner,
+		Dismissed:      &v.Dismissed,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -80321,13 +80335,14 @@ func encodeTeamMessageToTeamMessageTransport(v *TeamMessage) *jsonTeamMessageTra
 
 func encodeTeamMessageToTeamMessageTransport2(v *TeamMessage) *jsonTeamMessageTransport {
 	res := &jsonTeamMessageTransport{
-		ID:         &v.ID,
-		Target:     &v.Target,
-		Sender:     &v.Sender,
-		SenderRole: &v.SenderRole,
-		Model:      v.Model,
-		Text:       &v.Text,
-		Dismissed:  &v.Dismissed,
+		ID:             &v.ID,
+		Target:         &v.Target,
+		Sender:         &v.Sender,
+		SenderRole:     &v.SenderRole,
+		Model:          v.Model,
+		Text:           &v.Text,
+		AddressesOwner: &v.AddressesOwner,
+		Dismissed:      &v.Dismissed,
 	}
 	seq := teamConversationIntTransport(v.Seq)
 	res.Seq = &seq
@@ -104152,6 +104167,13 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "addresses_owner":
+			if err := validateAgentPolicyJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when a project agent sent the owner a direct message or addressed them at the start of a Project channel paragraph.",
+			); err != nil {
+				return err
+			}
 		case "dismissed":
 			if err := validateAgentPolicyJSONValue2(
 				generatedJSONChildPath(path, key, false),
@@ -104231,6 +104253,7 @@ func validateTeamConversationJSONValue3(path string, value any, description stri
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"addresses_owner",
 				"dismissed",
 				"id",
 				"mentions",

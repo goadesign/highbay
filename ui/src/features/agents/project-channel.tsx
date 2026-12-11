@@ -7,7 +7,7 @@ import {
 } from "../../ui";
 import { attachmentError } from "../../domain/attachments";
 import {
-  channelMessageContent, decodeRecipient, encodeRecipient, messageAddressesYou, replyRecipientForMessage,
+  channelMessageContent, decodeRecipient, encodeRecipient, replyRecipientForMessage,
   rewriteTeamMentions, stripLeadingYouMention, teamMessageRefKey, teamMessageToRef,
   type ChannelRecipientTarget, type MessageDeliveryTracker,
 } from "../../domain/conversation";
@@ -458,7 +458,7 @@ export function ProjectChannel({
               const sender = formatMessageSender(entry);
               const parent = messagesByID.get(entry.target + ":" + entry.reply_to);
               const content = channelMessageContent(entry.text);
-              const addressedToYou = messageAddressesYou(entry);
+              const addressedToYou = entry.addresses_owner;
               const rewritten = rewriteTeamMentions(content.prose, entry.mentions, serviceTitles, singleServiceKey);
               const prose = addressedToYou ? stripLeadingYouMention(rewritten) : rewritten;
               const canChannelReply = entry.target === conversation?.channel;

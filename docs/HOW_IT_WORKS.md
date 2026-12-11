@@ -340,8 +340,9 @@ operator action.
 
 ## When an agent needs you
 
-Open **Needs you** to find proposals to review, unanswered questions, agent
-requests (sign-in, permission, questions, blocked terminal input, non-responding
+Open **Needs you** to find proposals to review, unanswered questions even
+while the Architect is drafting their flows, agent requests (sign-in,
+permission, questions, blocked terminal input, non-responding
 agents that owe work, failed active sessions, and unanswered `@You` Project
 channel messages), and passing verifications. While agents work, live progress
 checklists appear inline inside **Discover** (as the Architect drafts) and

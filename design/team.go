@@ -191,10 +191,11 @@ var TeamMessage = Type("TeamMessage", func() {
 	Attribute("model", String, "Reported model or participant kind (for example human, service, or model name).")
 	Attribute("text", String, "Markdown message text.")
 	Attribute("mentions", ArrayOf(TeamMessageMention), "Project handles mentioned with '@handle' in text, in order of first appearance.")
+	Attribute("addresses_owner", Boolean, "True when a project agent sent the owner a direct message or addressed them at the start of a Project channel paragraph.")
 	Attribute("reply_to", Int, "Optional sequence number in target that this message replies to.", func() { Minimum(1) })
 	Attribute("sent_at_ms", Int64, "Unix timestamp in milliseconds when Chorus recorded the message.")
 	Attribute("dismissed", Boolean, "True when the project owner silently dismissed this message from Needs you without posting a reply.")
-	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "sent_at_ms", "dismissed")
+	Required("id", "target", "seq", "sender", "sender_role", "text", "mentions", "addresses_owner", "sent_at_ms", "dismissed")
 })
 
 // TeamConversation is the browser workspace's live Chorus conversation snapshot.

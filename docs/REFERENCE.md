@@ -1564,9 +1564,10 @@ Returns required `version`, `team`, `designing`, `ready_proposals`,
   `target_branch` and `target_branch_commit` when available.
 
 Each request in `waiting` identifies a saved proposal, an unanswered question
-in that proposal, a Design update needing attention, an agent request
-(`WorkspaceAgentRequest`), or a passed verification of the open build's agreed
-revision. Agent requests use `kind` values `auth`, `permission`, `question`
+in that proposal (including questions on unfinished flows), a Design update
+needing attention, an agent request (`WorkspaceAgentRequest`), or a passed
+verification of the open build's agreed revision. Agent requests use `kind`
+values `auth`, `permission`, `question`
 (always surfaced unless suppressed, including for a finished worker asked to
 start a live target on **Try it live**), `unknown` (a blocked terminal without
 a specific prompt kind — always surfaced for the Architect and helper roles,
@@ -1575,14 +1576,16 @@ and for Builders, Testers, and Skeptics while their assignment is `unread` or
 while owing work — an active assignment (`unread` or `nothing_owed`) for a
 Builder, Tester, or Skeptic, pending design work for the Architect, or an
 active repair/cleanup), `error` (a failed session that still owes active work),
-and `message` (an unanswered Project channel post beginning with `@You`,
+and `message` (an unanswered Project channel post from a project agent with
+`@You` or the owner's handle at the start of a top-level paragraph,
 identifying the exact Chorus post via `message` (`TeamMessageRef`: `channel`,
 `seq`, `sent_at_ms`), cleared when the owner replies or silently dismisses it
 with **Dismiss** via [`dismiss_team_message`](#dismiss_team_message)). Automatically restarting
 workers and paused build workers stay quiet across `get_workspace`,
 `BuildTargetProgress`, and `ProjectStatus`. When Chorus no longer supplies the
 full history, `channel_history_incomplete` indicates that older requests may be
-unavailable.
+unavailable. `TeamMessage.addresses_owner` identifies the same channel address
+and direct messages a project agent sends to the owner.
 If a card or pending brief cannot be read, the response includes a warning in
 `unreadable` alongside readable changes and requests. The warning identifies
 the change when a readable matching brief proves it belongs to the project
