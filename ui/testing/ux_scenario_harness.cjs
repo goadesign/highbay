@@ -249,6 +249,8 @@ async function navigate(tab, url) {
   await loaded;
 }
 
+// evaluate returns a serializable browser value. Keep DOM elements in the page
+// and return a boolean or the fields the test needs.
 async function evaluate(tab, expression) {
   const { result, exceptionDetails } = await tab.dt.send(
     "Runtime.evaluate",
@@ -3063,9 +3065,70 @@ async function observeWorkspaceMotion(tab) {
   await evaluate(tab, `(() => {
     const animate = Element.prototype.animate;
     const effects = {};
+    const sampleReveal = (arrival, slides, duration, kept) => {
+      const group = arrival.closest(".build-waiting");
+      const reveal = arrival.getAnimations().find(effect => effect.id === "reveal-after-move") ??
+        group?.getAnimations().find(effect => effect.id === "reveal-after-move");
+      const revealTiming = reveal?.effect.getTiming();
+      const fade = revealTiming?.duration ?? 0;
+      const slideTimes = slides.map(slide => slide.currentTime);
+      const revealTime = reveal?.currentTime;
+      slides.forEach(slide => slide.pause());
+      reveal?.pause();
+      const overlaps = (a, b) => a.top < b.bottom && a.bottom > b.top;
+      const sample = (time) => {
+        slides.forEach(slide => { slide.currentTime = time; });
+        if (reveal !== undefined) reveal.currentTime = time;
+        const style = getComputedStyle(arrival);
+        const opacity = Number(style.opacity) * (group === null ? 1 : Number(getComputedStyle(group).opacity));
+        const entering = arrival.getBoundingClientRect();
+        const membership = slides.find(slide => slide.effect.target.matches(".build-agreement-card"));
+        const heading = kept?.closest(".build-waiting").querySelector("h2");
+        return {
+          opacity,
+          visibility: style.visibility,
+          coversVisibleArrival: opacity > 0 && style.visibility === "visible" &&
+            slides.some(slide => overlaps(slide.effect.target.getBoundingClientRect(), entering)),
+            keptVisible: kept === undefined ||
+              (getComputedStyle(kept).visibility === "visible" && getComputedStyle(kept).opacity === "1" &&
+              getComputedStyle(heading).visibility === "visible" && getComputedStyle(heading).opacity === "1" &&
+              getComputedStyle(kept.closest(".build-waiting")).opacity === "1" &&
+              !overlaps(membership.effect.target.getBoundingClientRect(), kept.getBoundingClientRect())),
+        };
+      };
+      try {
+        const samples = [0, duration / 2, duration - 1, duration + fade / 2, duration + fade].map(sample);
+        return {
+          delay: revealTiming?.delay,
+          fade,
+          initial: samples[0],
+          midpoint: samples[1],
+          entering: samples[3],
+          settled: samples[4],
+          overlap: samples.some(point => point.coversVisibleArrival),
+        };
+      } finally {
+        slides.forEach((slide, index) => {
+          slide.currentTime = slideTimes[index];
+          slide.play();
+        });
+        if (reveal !== undefined) {
+          reveal.currentTime = revealTime;
+          reveal.play();
+        }
+      }
+    };
     Element.prototype.animate = function (frames, options) {
       const animation = animate.call(this, frames, options);
-      const name = options?.id ?? (this.matches("main[data-view=build]") ? "stage" : "");
+      const id = options?.id;
+      const name = id === "live-item-position"
+        ? this.matches("[data-activity-role]") ? "activity-row-position"
+          : this.matches(".build-agreement-card") ? "build-membership-position" : ""
+        : id ?? (this.matches("main[data-view=build]") ? "stage" : "");
+      if (name === "reveal-after-move") {
+        effects[name] = { duration: animation.effect.getTiming().duration };
+        return animation;
+      }
       if (!["stage", "activity-row-position", "build-membership-position"].includes(name)) return animation;
       const duration = animation.effect.getTiming().duration;
       const value = () => {
@@ -3083,10 +3146,55 @@ async function observeWorkspaceMotion(tab) {
       animation.currentTime = 0;
       animation.play();
       effects[name] = { duration, from, middle, to };
+      if (name === "build-membership-position") {
+        queueMicrotask(() => {
+          const group = this.parentElement.querySelector(".build-waiting");
+          if (group === null) return;
+          if (window.__buildProposalReveal === undefined) {
+            const card = group.querySelector(".build-proposal-card");
+            const heading = group.querySelector("h2");
+            if (card !== null && heading !== null) {
+              window.__buildProposalReveal = {
+                card: sampleReveal(card, [animation], duration),
+                heading: sampleReveal(heading, [animation], duration),
+              };
+            }
+          }
+          const kept = window.__keptProposalBeforeArrival;
+          if (kept === undefined || !group.contains(kept) || window.__additionalProposalReveal !== undefined) return;
+          const arrival = Array.from(group.querySelectorAll(".build-proposal-card"))
+            .find(card => card.querySelector("p")?.textContent === "Show which titles are available at the current branch");
+          if (arrival !== undefined) {
+            const keptSlide = kept.getAnimations().find(effect => effect.id === "live-item-position");
+            const slides = keptSlide === undefined ? [animation] : [animation, keptSlide];
+            window.__additionalProposalReveal = sampleReveal(arrival, slides, duration, kept);
+          }
+        });
+      }
+      if (name === "activity-row-position" && window.__observeBuilderArrival &&
+        this.querySelector("strong")?.innerText === "Tester" && window.__activityArrivalReveal === undefined) {
+        queueMicrotask(() => {
+          const preceding = this.previousElementSibling;
+          if (preceding?.querySelector("strong")?.textContent.startsWith("Builder")) {
+            window.__activityArrivalReveal = sampleReveal(preceding, [animation], duration);
+          }
+        });
+      }
       return animation;
     };
     window.__workspaceMotion = effects;
   })()`);
+}
+
+// assertRevealAfterSlide checks the real opacity, focus visibility, and
+// overlap during a held arrival, while entering, and after it settles.
+function assertRevealAfterSlide(reveal, duration, surface) {
+  if (reveal?.midpoint.opacity !== 0 || reveal.midpoint.visibility !== "hidden" || reveal.overlap ||
+    !reveal.initial.keptVisible || !reveal.midpoint.keptVisible ||
+    reveal.delay !== duration || reveal.fade !== 150 ||
+    !(reveal.entering.opacity > 0 && reveal.entering.opacity < 1) || reveal.settled.opacity !== 1) {
+    throw new Error(`build-turn-pause: ${surface} must appear after its previous occupant moves: ${JSON.stringify(reveal)}`);
+  }
 }
 
 // selectBuildStage opens a different row while keeping the live build in view.
@@ -3177,16 +3285,28 @@ async function checkLiveBuildUpdate(tab, reducedTab, dt, origin, viewports, capt
     if (incorrect.length > 0) {
       throw new Error(`build-turn-pause: expected animation durations and intermediate positions ${JSON.stringify(expected)}, got ${JSON.stringify(effects)}`);
     }
+    const reveal = await evaluate(tab, "window.__buildProposalReveal");
+    assertRevealAfterSlide(reveal?.card, expected["build-membership-position"], "the first proposal card");
+    assertRevealAfterSlide(reveal?.heading, expected["build-membership-position"], "the first proposal heading");
     const reduced = await evaluate(reducedTab, `(() => {
       const style = getComputedStyle(document.querySelector("main"));
-      return { effects: window.__workspaceMotion, tokens: ["--dur-short", "--dur-medium"].map(token => style.getPropertyValue(token)) };
+      const items = document.querySelectorAll(".build-waiting h2, .build-waiting .build-proposal-card");
+      return {
+        effects: window.__workspaceMotion,
+        tokens: ["--dur-short", "--dur-medium"].map(token => style.getPropertyValue(token)),
+        visible: items.length === 2 && Array.from(items).every(item => {
+          const appearance = getComputedStyle(item);
+          return appearance.opacity === "1" && appearance.visibility === "visible";
+        }),
+      };
     })()`);
-    if (Object.keys(reduced.effects).length !== 0 || reduced.tokens.some((token) => !/^0(?:ms|s)$/.test(token.trim()))) {
-      throw new Error(`build-turn-pause: reduced motion should skip the stage, Activity, and rail effects: ${JSON.stringify(reduced)}`);
+    if (Object.keys(reduced.effects).length !== 0 || reduced.tokens.some((token) => !/^0(?:ms|s)$/.test(token.trim())) ||
+        !reduced.visible) {
+      throw new Error(`build-turn-pause: reduced motion must show the proposal immediately without effects: ${JSON.stringify(reduced)}`);
     }
     if (captureDir !== "") {
       fs.writeFileSync(path.join(captureDir, "build-turn-pause", "motion-timings.json"),
-        JSON.stringify({ effects, reduced }, null, 2));
+        JSON.stringify({ effects, reveal, reduced }, null, 2));
     }
     return state;
   } finally {
@@ -3197,7 +3317,7 @@ async function checkLiveBuildUpdate(tab, reducedTab, dt, origin, viewports, capt
 
 // exerciseBuildUpdate opens an exact replacement and verifies the outcome
 // card without changing the build's accepted design.
-async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir) {
+async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, origin) {
   const phone = viewports.find((viewport) => viewport.mobile) ?? viewports[0];
   await setViewportAndTheme(tab, phone, themes[0]);
   const activityWasExpanded = await evaluate(tab, `(() => {
@@ -3248,12 +3368,24 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir) {
     }
   };
   await click(".build-proposal-card a", "Read the update");
+  let observed;
   if (agree) {
     await click("main button", "Agree for after this build");
     await checkArrival("agreed", "Agreed for the next build");
   } else {
     await click("main button", "Not now");
     await checkArrival("deferred", "Kept for later");
+    await evaluate(tab, 'window.__keptProposalBeforeArrival = document.activeElement, true');
+    const milestone = "another-proposal-ready";
+    await advanceStep(origin, milestone);
+    observed = await waitForRenderedVersion(tab, origin, milestone);
+    const arrival = await evaluate(tab, "window.__additionalProposalReveal");
+    assertRevealAfterSlide(arrival, 200, "another proposal beside the kept one");
+    if (captureDir !== "") {
+      fs.writeFileSync(path.join(captureDir, "build-turn-pause", "additional-proposal-motion.json"),
+        JSON.stringify(arrival, null, 2));
+    }
+    await evaluate(tab, "delete window.__keptProposalBeforeArrival");
     await click('[data-proposal-arrival^="deferred:"] a', "Read the update");
     await click("main button", "Discard update");
     await click("dialog[open] button", "Discard update");
@@ -3264,6 +3396,7 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir) {
     await evaluate(tab, 'document.querySelector(".activity-panel-header > button[aria-expanded=false]")?.click()');
   }
   await setViewportAndTheme(tab, viewports[0], themes[0]);
+  return observed;
 }
 
 // setQuestionActivity sets the same Activity preference a reader would choose.
@@ -3844,6 +3977,7 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
         }
       } finally {
         await closeTab(work);
+        await dt.send("Target.activateTarget", { targetId: tab.targetId });
       }
     }
 
@@ -3859,7 +3993,42 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     }
 
     // 3. Advance the real server milestone and synchronize via Highbay's real wait_for_changes digest barrier.
-    if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
+    if (scenarioName === "build-turn-pause" && state.step_name === "tester-reports-first") {
+      await evaluate(tab, 'document.querySelector(".activity-panel-header button[aria-expanded=false]")?.click()');
+      const testerOnly = await until(tab, `(() => {
+        const roles = document.querySelectorAll(".activity-panel-details:not([hidden]) [data-activity-role]");
+        return roles.length === 1 && roles[0].querySelector("strong").innerText === "Tester";
+      })()`);
+      if (testerOnly.timed_out) throw new Error("build-turn-pause: expected the Tester to be alone in the open panel");
+      const phone = viewports.find(viewport => viewport.mobile) ?? primaryVP;
+      reducedBuildReader = await openReducedBuildReader(tab, dt, origin, phone, primaryTheme);
+      await evaluate(tab, "window.__observeBuilderArrival = true");
+      const joined = await advanceStep(origin, "build-turn-pause/workers-report-progress");
+      state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${joined.step_name}`);
+      const reveal = await evaluate(tab, "window.__activityArrivalReveal");
+      assertRevealAfterSlide(reveal, 150, "the arriving Builder");
+      await dt.send("Target.activateTarget", { targetId: reducedBuildReader.targetId });
+      await waitForRenderedVersion(reducedBuildReader, origin, "Builder arrives in reduced motion");
+      const reduced = await evaluate(reducedBuildReader, `(() => {
+        const rows = document.querySelectorAll(".activity-panel-details:not([hidden]) [data-activity-role]");
+        return { roles: Array.from(rows, row => ({
+          title: row.querySelector("strong").innerText,
+          opacity: getComputedStyle(row).opacity,
+          visibility: getComputedStyle(row).visibility,
+        })), effects: window.__workspaceMotion };
+      })()`);
+      if (Object.keys(reduced.effects).length !== 0 || reduced.roles.length !== 2 ||
+        !reduced.roles[0].title.startsWith("Builder") || reduced.roles[1].title !== "Tester" ||
+        reduced.roles.some(role => role.opacity !== "1" || role.visibility !== "visible")) {
+        throw new Error(`build-turn-pause: reduced motion must show both roles immediately: ${JSON.stringify(reduced)}`);
+      }
+      await dt.send("Target.activateTarget", { targetId: tab.targetId });
+      if (captureDir !== "") {
+        fs.mkdirSync(path.join(captureDir, scenarioName), { recursive: true });
+        fs.writeFileSync(path.join(captureDir, scenarioName, "activity-entry-motion.json"),
+          JSON.stringify({ reveal, reduced }, null, 2));
+      }
+    } else if (scenarioName === "answer-receipt" && state.step_name === "proposal-with-choices") {
       await holdProposalOverviews(tab, state.change_id);
       const [stepped, evaluating] = await Promise.all([
         advanceStep(origin, "answer-receipt/architect-evaluated-draft"),
@@ -3926,8 +4095,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     } else if (scenarioName === "build-turn-pause" && state.step_name === "workers-finish") {
       state = await checkLiveBuildUpdate(tab, reducedBuildReader, dt, origin, viewports, captureDir);
     } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
-      const phone = viewports.find(viewport => viewport.mobile) ?? primaryVP;
-      reducedBuildReader = await openReducedBuildReader(tab, dt, origin, phone, primaryTheme);
       const reducedBefore = await evaluate(reducedBuildReader, testerActivityOffset);
       const activityTop = 'document.querySelector(".workspace-activity-panel[data-expanded=true]")?.getBoundingClientRect().top';
       const beforeTop = await evaluate(tab, activityTop);
@@ -4047,7 +4214,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       answerBefore = await exerciseAnswerReceipt(tab, viewports, themes);
     }
     if (scenarioName === "build-turn-pause" && (state.step_name === "first-update-ready" || state.step_name === "second-update-ready")) {
-      await exerciseBuildUpdate(tab, state.step_name === "second-update-ready", viewports, themes, captureDir);
+      const observed = await exerciseBuildUpdate(tab, state.step_name === "second-update-ready", viewports, themes, captureDir, origin);
+      state = observed ?? state;
     }
     if (scenarioName === "build-turn-pause" && state.step_name === "build-question-ready") {
       await checkBuildQuestionReentry(tab, state.change_id, viewports, themes, captureDir);

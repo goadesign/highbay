@@ -45,7 +45,10 @@ happening, whether they need to do anything, and what they can do if they want t
    visible across momentary turn pauses until the assignment finishes or is
    replaced, and keep each live status in one authoritative place inside a fixed
    frame so live updates never jump layout anchors (`CLS = 0`) or silently erase
-   an active failure while recovery runs.
+   an active failure while recovery runs. When an existing card moves across a
+   newly inserted card, reserve the new card's space and reveal it after the
+   movement. For reduced motion or an explicit focus action, show the card
+   immediately.
 6. **Show the work, calmly — no stopwatches.** Progress is the result growing:
    Flows appearing, checks passing, and plain-English updates inside a fixed
    frame. Never show fake percentages, time estimates, or ticking 1-second
@@ -180,6 +183,7 @@ To review the real UI interactively without LLMs or Docker, run:
 | `ActivityPanel`, `ActivityPanelAction`, `ActivityPanelGroup`, `ActivityPanelRole`, `ActivityPanelRow` | Render the workspace shell’s one activity disclosure, a separate recovery action, and grouped observed work with links to Project channel. |
 | `useCheckSettling` | Animate a mounted check once when it first becomes complete. |
 | `motionDuration` | Read a computed CSS duration token in milliseconds for Web Animations. |
+| `animateLiveLayout`, `finishLiveLayout` | Move existing rows together and reveal a new item after its space clears. Settle the movement before focusing a row. |
 | `RoleAvatar`, `renderProseWithMentions` | Render role identity and display Project channel prose. |
 | `DesignDiagram`, `AgreedDiagramExport` | Fit a named scope with Model and download the chosen view. Agreed diagrams use the saved revision and view key. |
 | `DesignStudioHeader`, `DesignStudioHeaderProps`, `DesignStudioTab` | Render the unified non-morphing header and tab bar shared across a change's Design Overview, Architecture, Contracts, Goa source, Design doc, and Before-and-after views. |

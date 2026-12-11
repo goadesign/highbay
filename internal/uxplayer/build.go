@@ -35,22 +35,9 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
-		&genhighbay.BeginChangePayload{Brief: libraryChange})
+	proposal, err := ws.proposeLibraryChange(ctx, draft, libraryChange)
 	if err != nil {
-		return fmt.Errorf("begin library change: %w", err)
-	}
-	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(),
-		&genhighbay.ProposeChangePayload{
-			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID,
-			Analysis: &genhighbay.CP1Analysis{
-				Summary: libraryChange, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
-				Examples:           []*genhighbay.CP1AnalysisExample{},
-				PreservedBehaviors: []string{"Members can still search the catalog."},
-			},
-		})
-	if err != nil {
-		return fmt.Errorf("propose library change: %w", err)
+		return err
 	}
 	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision); err != nil {
 		return fmt.Errorf("review library design: %w", err)
@@ -76,6 +63,30 @@ func prepareBuild(ctx context.Context, ws *workspace) error {
 	}
 	ws.run.summary = "The agreed library change is in Build."
 	return nil
+}
+
+// proposeLibraryChange publishes the evaluated draft as a new change.
+func (ws *workspace) proposeLibraryChange(
+	ctx context.Context, draft *genhighbay.StoryRefresh, summary string,
+) (*genhighbay.ChangeCard, error) {
+	begun, err := invoke[genhighbay.BegunChange](ctx, ws.guide.BeginChange(),
+		&genhighbay.BeginChangePayload{Brief: summary})
+	if err != nil {
+		return nil, fmt.Errorf("begin library change: %w", err)
+	}
+	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(),
+		&genhighbay.ProposeChangePayload{
+			ChangeID: begun.ChangeID, StoryRefreshOpID: draft.OpID,
+			Analysis: &genhighbay.CP1Analysis{
+				Summary: summary, Ambiguities: []*genhighbay.CP1AnalysisAmbiguity{},
+				Examples:           []*genhighbay.CP1AnalysisExample{},
+				PreservedBehaviors: []string{"Members can still search the catalog."},
+			},
+		})
+	if err != nil {
+		return nil, fmt.Errorf("propose library change: %w", err)
+	}
+	return proposal, nil
 }
 
 // reviewProposal reads and reports on the exact proposal as its Skeptic.
@@ -116,6 +127,45 @@ func (ws *workspace) reviewProposal(ctx context.Context, changeID, revision stri
 	}
 	_, _, err = ws.postAndObserve(ctx, handle, "I reviewed the reservation design and found no issues that need a change.")
 	return err
+}
+
+// reportTesterBeforeBuilder gives the open Activity panel one real checklist
+// before the Builder starts a turn and appears above the Tester in team order.
+func reportTesterBeforeBuilder(ctx context.Context, ws *workspace) error {
+	if err := ws.readAssignments(ctx); err != nil {
+		return err
+	}
+	for _, worker := range ws.run.workers {
+		if worker.role == "test_writer" {
+			if err := ws.progress(ctx, worker, 1); err != nil {
+				return err
+			}
+		} else if err := ws.setTerminalStatus(worker.handle, "idle"); err != nil {
+			return err
+		}
+	}
+	ws.run.summary = "The Tester reported a checklist before the Builder starts."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		testerReported, buildersIdle := false, true
+		for _, role := range view.Team.Roles {
+			if role.Role == "test_writer" {
+				testerReported = role.Progress != nil
+			}
+			if role.Role == "builder" {
+				buildersIdle = buildersIdle && role.State == "waiting" && role.Progress == nil
+			}
+		}
+		return testerReported && buildersIdle
+	})
+}
+
+// reportBuilderJoiningActivity publishes the Builder checklist in the
+// expanded panel while the Tester's checklist remains visible.
+func reportBuilderJoiningActivity(ctx context.Context, ws *workspace) error {
+	if err := reportWorkerProgress(ctx, ws); err != nil {
+		return err
+	}
+	return ws.setWorkerStatus("working")
 }
 
 // reportWorkerProgress records two independent workers' six-step plans.
@@ -181,6 +231,29 @@ func proposePickupUpdate(ctx context.Context, ws *workspace) error {
 	return proposeBuildUpdate(ctx, ws, "Explain where members collect a reservation")
 }
 
+// proposeAdditionalBuildChange adds an independent, ready proposal while the
+// first update is kept, so both cards can be read on the same Build.
+func proposeAdditionalBuildChange(ctx context.Context, ws *workspace) error {
+	const summary = "Show which titles are available at the current branch"
+	draft, err := ws.refreshLibraryFlowTitle(ctx, "catalog", summary)
+	if err != nil {
+		return err
+	}
+	proposal, err := ws.proposeLibraryChange(ctx, draft, summary)
+	if err != nil {
+		return err
+	}
+	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision); err != nil {
+		return err
+	}
+	ws.run.summary = summary
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.ReadyProposals, func(ready *genhighbay.WorkspaceProposal) bool {
+			return ready.ChangeID == proposal.ChangeID && ready.RequestRevision == proposal.RequestRevision
+		})
+	})
+}
+
 // proposeExpiryUpdate gives the person another update to agree for the next build.
 func proposeExpiryUpdate(ctx context.Context, ws *workspace) error {
 	return proposeBuildUpdate(ctx, ws, "Explain when unclaimed reservations expire")
@@ -212,27 +285,7 @@ func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) erro
 	if err != nil {
 		return err
 	}
-	draft, err := ws.refresh(ctx)
-	if err != nil {
-		return err
-	}
-	if err := ws.editLibraryDraft(draft); err != nil {
-		return err
-	}
-	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
-	words, err := os.ReadFile(story)
-	if err != nil {
-		return err
-	}
-	currentFlow := flowSource("loans", 1, "See whether a book is available to reserve", false, true)
-	if !strings.Contains(string(words), currentFlow) {
-		return errors.New("the fixture has no loans availability flow to revise")
-	}
-	revisedFlow := flowSource("loans", 1, summary, false, true)
-	if err := os.WriteFile(story, []byte(strings.Replace(string(words), currentFlow, revisedFlow, 1)), 0o600); err != nil {
-		return err
-	}
-	draft, err = ws.refresh(ctx)
+	draft, err := ws.refreshLibraryFlowTitle(ctx, "loans", summary)
 	if err != nil {
 		return err
 	}
@@ -275,6 +328,31 @@ func proposeBuildUpdate(ctx context.Context, ws *workspace, summary string) erro
 	}
 	ws.run.summary = summary
 	return nil
+}
+
+// refreshLibraryFlowTitle evaluates a library draft with one revised flow.
+func (ws *workspace) refreshLibraryFlowTitle(ctx context.Context, service, title string) (*genhighbay.StoryRefresh, error) {
+	draft, err := ws.refresh(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := ws.editLibraryDraft(draft); err != nil {
+		return nil, err
+	}
+	story := filepath.Join(draft.DraftFolder, "design", "stories", "story.go")
+	words, err := os.ReadFile(story)
+	if err != nil {
+		return nil, err
+	}
+	currentFlow := flowSource(service, 1, "See whether a book is available to reserve", false, true)
+	if !strings.Contains(string(words), currentFlow) {
+		return nil, fmt.Errorf("the fixture has no %s availability flow to revise", service)
+	}
+	revisedFlow := flowSource(service, 1, title, false, true)
+	if err := os.WriteFile(story, []byte(strings.Replace(string(words), currentFlow, revisedFlow, 1)), 0o600); err != nil {
+		return nil, err
+	}
+	return ws.refresh(ctx)
 }
 
 // passBaseline accepts a baseline check for the commit the user can see.

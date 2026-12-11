@@ -13,7 +13,7 @@ import { QuickMessagePopover } from "./features/agents/quick-message";
 import { ModelsView } from "./features/agents/models-view";
 import { DesignUpdates } from "./features/inspect/design-updates";
 import { ProposalVersionNotice } from "./features/proposal/proposal-view";
-import { ArrivalToast, Button, Dock, Icon, ModalDialog, NeedsYouTray, RoleAvatar, TerminalPane, Textarea, TextInput } from "./ui";
+import { ArrivalToast, Button, Dock, Icon, ModalDialog, NeedsYouTray, RoleAvatar, TerminalPane, Textarea, TextInput, finishLiveLayout } from "./ui";
 import { teamMessageRefKey, teamMessageRefMatches } from "./domain/conversation";
 import {
   ROLE_TITLES, activeCrewFaces, formatSenderName, isConfigurableAgentRole,
@@ -147,6 +147,8 @@ function ProposalArrivalFocus({ proposalArrival, workspace }: {
       .find((element) => element.dataset.proposalArrival === `${proposalArrival.kind}:${revision}`);
     if (target === undefined) return;
     focusedArrival.current = proposalArrival;
+    const rail = target.closest<HTMLElement>(".build-sidebar");
+    if (rail !== null) finishLiveLayout(rail);
     target.scrollIntoView?.({ block: "nearest" });
     target.focus({ preventScroll: true });
     const source = proposalArrival.from;
