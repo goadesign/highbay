@@ -61,6 +61,8 @@ type (
 		Scenario           string                         `json:"scenario"`
 		Origin             string                         `json:"origin"`
 		TotalSteps         int                            `json:"total_steps"`
+		WorkspaceSetupMS   int64                          `json:"workspace_setup_ms"`
+		JourneyMS          int64                          `json:"journey_ms"`
 		WakeLog            []uxWakeObservation            `json:"wake_log"`
 		DismissCheck       *uxDismissCheck                `json:"dismiss_check,omitempty"`
 		PhoneDraftCheck    *uxPhoneDraftCheck             `json:"phone_draft_check,omitempty"`
@@ -397,10 +399,12 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	require.NoError(t, err)
 
 	previewBin := filepath.Join(t.TempDir(), "uxpreview")
+	previewBuildStarted := time.Now()
 	buildCmd := exec.CommandContext(t.Context(), "go", "build", "-o", previewBin, "./internal/uxplayer/cmd/uxpreview")
 	buildCmd.Dir = repoRoot
 	buildOut, err := buildCmd.CombinedOutput()
 	require.NoError(t, err, "build uxpreview helper:\n%s", buildOut)
+	t.Logf("UX timing: preview build=%s", time.Since(previewBuildStarted).Round(time.Millisecond))
 
 	buildCache := os.Getenv("HIGHBAY_UX_BUILD_CACHE")
 	if buildCache == "" {
@@ -428,6 +432,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer cancel()
+	initialWorkspaceStarted := time.Now()
 	player, err := uxplayer.New(ctx, uxplayer.Config{
 		Root:       t.TempDir(),
 		Source:     repoRoot,
@@ -435,9 +440,12 @@ func TestUXScenariosInBrowser(t *testing.T) {
 		Executable: previewBin,
 	}, scenarios[0])
 	require.NoError(t, err)
+	t.Logf("UX timing: %s initial workspace=%s", scenarios[0], time.Since(initialWorkspaceStarted).Round(time.Millisecond))
 	t.Cleanup(func() { assert.NoError(t, player.Close()) })
 
+	browserStarted := time.Now()
 	browser := project.StartTestBrowser(t, executable, t.TempDir())
+	t.Logf("UX timing: browser startup=%s", time.Since(browserStarted).Round(time.Millisecond))
 	t.Cleanup(func() { browser.StopAndCheck(t) })
 
 	// Always enforce layout geometry across widescreen, desktop, laptop, phone,
@@ -470,8 +478,10 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	cmd.Env = append(os.Environ(), "CI=true")
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
+	driverStarted := time.Now()
 	out, err := cmd.Output()
 	require.NoError(t, err, "ux_scenario_harness failed:\n%s\nobserved: %s", stderr.String(), out)
+	t.Logf("UX timing: complete browser driver=%s", time.Since(driverStarted).Round(time.Millisecond))
 
 	var report uxHarnessReport
 	require.NoError(t, json.Unmarshal(out, &report), "decode ux harness report: %s", out)
@@ -479,6 +489,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 
 	for _, sc := range report.Scenarios {
 		t.Run(sc.Scenario, func(t *testing.T) {
+			t.Logf("UX timing: %s workspace switch=%s browser journey=%s",
+				sc.Scenario, time.Duration(sc.WorkspaceSetupMS)*time.Millisecond, time.Duration(sc.JourneyMS)*time.Millisecond)
 			assert.Empty(t, sc.CSPViolations, "CSP violations in %s", sc.Scenario)
 			assert.Empty(t, sc.Exceptions, "uncaught page exceptions in %s", sc.Scenario)
 			assert.Empty(t, sc.ConsoleErrors, "console errors in %s", sc.Scenario)
