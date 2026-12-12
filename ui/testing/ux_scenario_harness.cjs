@@ -4216,13 +4216,15 @@ async function openBuilderCopyReview(tab, captureDir, scenario, viewports, theme
 // capturing, it pauses HTTP delivery long enough to show the pending action.
 async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
   const reviewID = await evaluate(tab, 'document.querySelector("[data-copy-review]")?.dataset.copyReview');
-  const focused = await evaluate(tab, `(() => {
+  const point = await evaluate(tab, `(() => {
     const button = document.querySelector("[data-copy-review-check]");
-    if (button === null || button.disabled) return false;
-    button.focus({ preventScroll: true });
-    return true;
+    if (button === null || button.disabled) return null;
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
   })()`);
-  if (!focused) throw new Error("Build did not offer the saved review's recheck");
+  if (point === null) throw new Error("Build did not offer a visible recheck for the saved review");
   if (checkingCapture !== undefined) {
     await tab.dt.send("Fetch.enable", { patterns: [{
       urlPattern: origin + "/build/target/*/working-copy-reviews/*/check", requestStage: "Request",
@@ -4232,9 +4234,9 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
     const requestPaused = checkingCapture === undefined ? null : tab.dt.waitForEvent(event =>
       event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused" &&
       event.params.request.method === "POST", "the owner's working copy recheck");
-    const enter = { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 };
-    await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "rawKeyDown" }, tab.sessionId);
-    await tab.dt.send("Input.dispatchKeyEvent", { ...enter, type: "keyUp" }, tab.sessionId);
+    const press = { ...point, button: "left", clickCount: 1 };
+    await tab.dt.send("Input.dispatchMouseEvent", { ...press, type: "mousePressed" }, tab.sessionId);
+    await tab.dt.send("Input.dispatchMouseEvent", { ...press, type: "mouseReleased" }, tab.sessionId);
     if (requestPaused !== null) {
       const { params } = await requestPaused;
       const pending = await until(tab, `(() => {
@@ -4250,7 +4252,7 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
   }
   const expected = remaining === 0 ? 'document.querySelector("[data-copy-review]") === null' : `(() => {
     const review = document.querySelector("[data-copy-review]");
-    return review?.dataset.copyReview === ${JSON.stringify(reviewID)} &&
+    return review !== null && review.dataset.copyReview === ${JSON.stringify(reviewID)} &&
       review.textContent.includes("${remaining} unexpected files") &&
       review.querySelectorAll('[aria-label="Unexpected files"] li').length === 5 &&
       !review.querySelector("[data-copy-review-check]").disabled;

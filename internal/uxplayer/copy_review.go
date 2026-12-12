@@ -78,8 +78,8 @@ func preserveBuilderWorkingCopy(ctx context.Context, ws *workspace) error {
 	if err != nil {
 		return err
 	}
-	paths := append([]string{"git", "add", "--", copyReviewFile}, copyReviewFollowupFiles()...)
-	if _, err := command(ctx, worker.folder, paths...); err != nil {
+	paths := append([]string{"add", "--", copyReviewFile}, copyReviewFollowupFiles()...)
+	if _, err := command(ctx, worker.folder, "git", paths...); err != nil {
 		return err
 	}
 	if _, err := command(ctx, worker.folder, "git", "commit", "-m", "Keep the library notes"); err != nil {
