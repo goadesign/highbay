@@ -13,9 +13,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -61,6 +64,8 @@ type (
 		Scenario           string                         `json:"scenario"`
 		Origin             string                         `json:"origin"`
 		TotalSteps         int                            `json:"total_steps"`
+		WorkspaceSetupMS   int64                          `json:"workspace_setup_ms"`
+		JourneyMS          int64                          `json:"journey_ms"`
 		WakeLog            []uxWakeObservation            `json:"wake_log"`
 		DismissCheck       *uxDismissCheck                `json:"dismiss_check,omitempty"`
 		PhoneDraftCheck    *uxPhoneDraftCheck             `json:"phone_draft_check,omitempty"`
@@ -379,11 +384,45 @@ type (
 	}
 )
 
+// uxScenarioGroups assigns the fixture registry to three browser jobs.
+// Group sizes reflect the time their journeys took on hosted Linux.
+var uxScenarioGroups = map[string][]string{
+	"build-and-channel": {
+		"build-turn-pause",
+		"identity-wake-spoof",
+	},
+	"verify-and-reopen": {
+		"verify-repair-recovery",
+		"reopen-architect-delivery",
+	},
+	"activity-and-design": {
+		"build-activity-overflow",
+		"build-activity-recovery",
+		"design-scale-reading",
+		"design-failed-eval",
+		"answer-receipt",
+	},
+}
+
+// TestMain lets the browser test executable serve the same fixture check and
+// verification child processes as uxpreview.
+func TestMain(m *testing.M) {
+	if handled, err := uxplayer.RunFixtureCommand(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	m.Run()
+}
+
 // TestUXScenariosInBrowser drives the scripted zero-LLM UX scenarios
 // against a real Highbay project server in Chromium and verifies live rendering,
 // CSP cleanliness, zero horizontal overflow across viewports, and focus/draft
 // preservation across live updates.
 func TestUXScenariosInBrowser(t *testing.T) {
+	scenarios := uxScenariosForRun(t)
 	executable := project.FindTestBrowser(t)
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -396,11 +435,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	harness, err := filepath.Abs("../../ui/testing/ux_scenario_harness.cjs")
 	require.NoError(t, err)
 
-	previewBin := filepath.Join(t.TempDir(), "uxpreview")
-	buildCmd := exec.CommandContext(t.Context(), "go", "build", "-o", previewBin, "./internal/uxplayer/cmd/uxpreview")
-	buildCmd.Dir = repoRoot
-	buildOut, err := buildCmd.CombinedOutput()
-	require.NoError(t, err, "build uxpreview helper:\n%s", buildOut)
+	self, err := os.Executable()
+	require.NoError(t, err)
 
 	buildCache := os.Getenv("HIGHBAY_UX_BUILD_CACHE")
 	if buildCache == "" {
@@ -411,30 +447,17 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	}
 	require.NoError(t, os.MkdirAll(buildCache, 0o700))
 
-	scenarios := []string{
-		"build-turn-pause",
-		"build-activity-overflow",
-		"build-activity-recovery",
-		"verify-repair-recovery",
-		"identity-wake-spoof",
-		"reopen-architect-delivery",
-		"design-scale-reading",
-		"design-failed-eval",
-		"answer-receipt",
-	}
-	if only := strings.TrimSpace(os.Getenv("HIGHBAY_UX_SCENARIOS")); only != "" {
-		scenarios = strings.Split(only, ",")
-	}
-
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Minute)
 	defer cancel()
+	initialWorkspaceStarted := time.Now()
 	player, err := uxplayer.New(ctx, uxplayer.Config{
 		Root:       t.TempDir(),
 		Source:     repoRoot,
 		BuildCache: buildCache,
-		Executable: previewBin,
+		Executable: self,
 	}, scenarios[0])
 	require.NoError(t, err)
+	initialWorkspaceSetup := time.Since(initialWorkspaceStarted)
 	t.Cleanup(func() { assert.NoError(t, player.Close()) })
 
 	browser := project.StartTestBrowser(t, executable, t.TempDir())
@@ -477,7 +500,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	require.NoError(t, json.Unmarshal(out, &report), "decode ux harness report: %s", out)
 	require.Len(t, report.Scenarios, len(scenarios))
 
-	for _, sc := range report.Scenarios {
+	for i, sc := range report.Scenarios {
 		t.Run(sc.Scenario, func(t *testing.T) {
 			assert.Empty(t, sc.CSPViolations, "CSP violations in %s", sc.Scenario)
 			assert.Empty(t, sc.Exceptions, "uncaught page exceptions in %s", sc.Scenario)
@@ -657,9 +680,33 @@ func TestUXScenariosInBrowser(t *testing.T) {
 				assert.True(t, sc.FailedDesignChecks["design_doc"].HasDocProse, "Design doc must stay readable when evaluation fails")
 			}
 
-			logScenarioAudit(t, sc)
+			workspaceSetup := time.Duration(sc.WorkspaceSetupMS) * time.Millisecond
+			if i == 0 {
+				workspaceSetup += initialWorkspaceSetup
+			}
+			logScenarioAudit(t, sc, workspaceSetup)
 		})
 	}
+}
+
+// uxScenariosForRun checks that every fixture belongs to exactly one group.
+// CI selects a group by name. Local runs can select scenarios or run them all.
+func uxScenariosForRun(t *testing.T) []string {
+	t.Helper()
+	var all []string
+	for _, name := range slices.Sorted(maps.Keys(uxScenarioGroups)) {
+		all = append(all, uxScenarioGroups[name]...)
+	}
+	require.ElementsMatch(t, uxplayer.Names(), all, "assign every browser fixture to exactly one scenario group")
+	if group := os.Getenv("HIGHBAY_UX_SCENARIO_GROUP"); group != "" {
+		scenarios := uxScenarioGroups[group]
+		require.NotEmpty(t, scenarios, "unknown or empty browser scenario group %q", group)
+		return scenarios
+	}
+	if only := strings.TrimSpace(os.Getenv("HIGHBAY_UX_SCENARIOS")); only != "" {
+		return strings.Split(only, ",")
+	}
+	return all
 }
 
 // assertStableWorkspaceTransition checks anchor movement and layout shift on
@@ -696,9 +743,8 @@ func uxMilestone(t *testing.T, sc uxScenarioReport, name string) uxStepReport {
 	return uxStepReport{}
 }
 
-// logScenarioAudit prints a concise per-scenario summary of layout stability,
-// per-worker checklist continuity, calm-time, plumbing, and clipped-input metrics.
-func logScenarioAudit(t *testing.T, sc uxScenarioReport) {
+// logScenarioAudit reports browser checks and elapsed time for each scenario.
+func logScenarioAudit(t *testing.T, sc uxScenarioReport, workspaceSetup time.Duration) {
 	t.Helper()
 	var maxCLS float64
 	var vanishedSteps, vanishedFailures, stopwatches, rawHandles, rawSnakes, clipped int
@@ -726,8 +772,9 @@ func logScenarioAudit(t *testing.T, sc uxScenarioReport) {
 			clipped += len(m.ClippedInputs)
 		}
 	}
-	t.Logf("%s: steps=%d maxCLS=%.4f vanishedChecklists=%d vanishedFailures=%d stopwatches=%d rawHandles=%d rawSnakeBranches=%d clippedInputs=%d wakeEvents=%d",
-		sc.Scenario, sc.TotalSteps, maxCLS, vanishedSteps, vanishedFailures, stopwatches, rawHandles, rawSnakes, clipped, len(sc.WakeLog))
+	t.Logf("%s: workspaceSetup=%s browserJourney=%s steps=%d maxCLS=%.4f vanishedChecklists=%d vanishedFailures=%d stopwatches=%d rawHandles=%d rawSnakeBranches=%d clippedInputs=%d wakeEvents=%d",
+		sc.Scenario, workspaceSetup.Round(time.Millisecond), time.Duration(sc.JourneyMS)*time.Millisecond,
+		sc.TotalSteps, maxCLS, vanishedSteps, vanishedFailures, stopwatches, rawHandles, rawSnakes, clipped, len(sc.WakeLog))
 }
 
 // assertDesignReadingInvariants enforces design reading, responsive diagram,

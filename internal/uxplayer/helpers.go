@@ -17,6 +17,24 @@ import (
 	"github.com/goadesign/highbay/internal/verifyrun"
 )
 
+// RunFixtureCommand runs a check or verification when the caller starts the
+// preview or browser test executable with the corresponding child arguments.
+// It returns false for arguments that belong to the caller's normal entry point.
+func RunFixtureCommand(args []string, in io.Reader, out, errLog io.Writer) (bool, error) {
+	switch {
+	case len(args) == 1 && args[0] == "fixture-check":
+		return true, fixtureCheck(in, out)
+	case len(args) == 4 && args[0] == "verify-run":
+		self, err := os.Executable()
+		if err != nil {
+			return true, err
+		}
+		return true, fixtureVerification(args[1], args[2], args[3], self, out, errLog)
+	default:
+		return false, nil
+	}
+}
+
 // checkCommand is invoked through the project's normal check helper launcher.
 func checkCommand(self string) controlplane.CheckHelper {
 	return func() *exec.Cmd {
@@ -24,9 +42,9 @@ func checkCommand(self string) controlplane.CheckHelper {
 	}
 }
 
-// FixtureCheck returns deterministic outcomes in the helper process. It
+// fixtureCheck returns deterministic outcomes in the helper process. It
 // checks the operation's inherited directory before writing its public output.
-func FixtureCheck(in io.Reader, out io.Writer) error {
+func fixtureCheck(in io.Reader, out io.Writer) error {
 	var spec struct {
 		Tool string `json:"tool"`
 		Dir  string `json:"dir"`
@@ -77,9 +95,9 @@ func FixtureCheck(in io.Reader, out io.Writer) error {
 	}
 }
 
-// FixtureVerification keeps the actual process and result contracts of a
+// fixtureVerification keeps the actual process and result contracts of a
 // verification run. The fixture repository's suite contains no model call.
-func FixtureVerification(role, dir, cache, self string, out, errLog io.Writer) error {
+func fixtureVerification(role, dir, cache, self string, out, errLog io.Writer) error {
 	switch role {
 	case "supervise":
 		return verifyrun.Supervise(dir, []string{self}, cache)

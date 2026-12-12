@@ -4132,11 +4132,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
 
   // Reuse the active server if freshly initialized at step 0 for this scenario;
   // otherwise switch to a fresh project server on a new loopback origin.
+  const setupStarted = performance.now();
   let state = await uxRequest(activeOrigin, "GET", "/__ux/state");
   if (state.scenario !== scenarioName || state.step_index !== 0) {
     state = await uxRequest(activeOrigin, "POST", "/__ux/scenario", { name: scenarioName });
   }
   const origin = state.origin || activeOrigin;
+  const journeyStarted = performance.now();
   const { url } = await uxRequest(origin, "POST", "/__ux/link");
 
   const tab = await openTab(dt);
@@ -4731,6 +4733,8 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     scenario: scenarioName,
     origin,
     total_steps: stepsReport.length,
+    workspace_setup_ms: Math.round(journeyStarted - setupStarted),
+    journey_ms: Math.round(performance.now() - journeyStarted),
     wake_log: finalState.wake_log || [],
     dismiss_check: dismissCheck,
     phone_draft_check: phoneDraftCheck,
@@ -4759,20 +4763,9 @@ async function main() {
   const dt = await DevTools.connect(input.devtools);
   try {
     const version = await dt.send("Browser.getVersion");
-    const scenarios = input.scenarios || [
-      "build-turn-pause",
-      "build-activity-overflow",
-      "build-activity-recovery",
-      "verify-repair-recovery",
-      "identity-wake-spoof",
-      "reopen-architect-delivery",
-      "design-scale-reading",
-      "design-failed-eval",
-      "answer-receipt",
-    ];
     const results = [];
     let activeOrigin = input.origin;
-    for (const name of scenarios) {
+    for (const name of input.scenarios) {
       const result = await runScenario(dt, input, activeOrigin, name);
       activeOrigin = result.origin || activeOrigin;
       results.push(result);
