@@ -1,5 +1,7 @@
-// This file verifies the workers' waiting reads of their assignment lists:
-// when they return, what they return, and that the history does not save them.
+// This file verifies the workers' waiting reads: the builder's waiting
+// list read and the test writer's waiting work read, when they return,
+// what they return, and that the history does not save them. Both roles
+// wait on the one bounded poll in assignment_wait.go.
 package controlplane
 
 import (
@@ -16,117 +18,176 @@ import (
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// TestAssignmentWaitReturnsTheListAndItsVersion follows both roles' waits
+// TestAssignmentWaitReturnsTheListAndItsVersion follows the builder's wait
 // through an open build: the first call returns the list at once with the
 // hash of its encoding, and dropping the build ends a wait with the empty list.
 func TestAssignmentWaitReturnsTheListAndItsVersion(t *testing.T) {
-	type wait struct {
-		// assignments is how many assignments the wait returned.
-		assignments int
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	saveAssignedBuildFixture(t, cp, agreed)
+	makeBuildFixtureBuilderCopy(t, cp)
+	started := mustStartedBuild(t, cp, agreedUser, "chg").StartedAt
+	cp.assignmentPoll = 5 * time.Millisecond
+
+	wait := func(ctx context.Context, since *string) (int, string, error) {
+		got, err := cp.WaitForBuilderAssignment(WithPrincipal(ctx, Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}),
+			&genhighbay.WaitForBuilderAssignmentPayload{SinceVersion: since})
+		if err != nil {
+			return 0, "", err
+		}
+		return len(got.Assignments), got.Version, nil
+	}
+	listVersion := func() string {
+		list, err := cp.ListBuilderAssignments(agreedBuilder)
+		require.NoError(t, err)
+		raw, err := genhighbay.EncodeBuilderAssignmentList(list)
+		require.NoError(t, err)
+		sum := sha256.Sum256(raw)
+		return hex.EncodeToString(sum[:])
+	}
+
+	// No since_version, and an empty one, return at once.
+	cp.assignmentWait = time.Minute
+	count, version, err := wait(t.Context(), nil)
+	require.NoError(t, err)
+	assert.Equal(t, 1, count)
+	assert.Equal(t, listVersion(), version)
+	empty := ""
+	againCount, againVersion, err := wait(t.Context(), &empty)
+	require.NoError(t, err)
+	assert.Equal(t, count, againCount)
+	assert.Equal(t, version, againVersion)
+	stale := "an earlier version"
+	againCount, againVersion, err = wait(t.Context(), &stale)
+	require.NoError(t, err)
+	assert.Equal(t, count, againCount)
+	assert.Equal(t, version, againVersion)
+
+	// A caller that goes away ends its wait with its context's error.
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	_, _, err = wait(gone, &version)
+	require.ErrorIs(t, err, context.Canceled)
+
+	// Dropping the build ends an open wait with the list it left.
+	type waited struct {
+		// count is how many assignments the wait returned.
+		count int
 		// version names the returned list.
 		version string
 	}
-	for _, role := range []struct {
-		// name is the worker role.
-		name string
-		// wait calls the role's waiting read as that role.
-		wait func(cp *ControlPlane, ctx context.Context, since *string) (wait, error)
-		// listVersion hashes the role's plain list read.
-		listVersion func(t *testing.T, cp *ControlPlane) string
-	}{
-		{
-			name: "builder",
-			wait: func(cp *ControlPlane, ctx context.Context, since *string) (wait, error) {
-				got, err := cp.WaitForBuilderAssignment(WithPrincipal(ctx, Principal{ID: agreedOwner, CallerID: "builder", Kind: CallerBuilder}),
-					&genhighbay.WaitForBuilderAssignmentPayload{SinceVersion: since})
-				if err != nil {
-					return wait{}, err
-				}
-				return wait{len(got.Assignments), got.Version}, nil
-			},
-			listVersion: func(t *testing.T, cp *ControlPlane) string {
-				list, err := cp.ListBuilderAssignments(agreedBuilder)
-				require.NoError(t, err)
-				raw, err := genhighbay.EncodeBuilderAssignmentList(list)
-				require.NoError(t, err)
-				sum := sha256.Sum256(raw)
-				return hex.EncodeToString(sum[:])
-			},
-		},
-		{
-			name: "test writer",
-			wait: func(cp *ControlPlane, ctx context.Context, since *string) (wait, error) {
-				got, err := cp.WaitForTestWriterAssignment(WithPrincipal(ctx, Principal{ID: agreedOwner, CallerID: "tests", Kind: CallerTestWriter}),
-					&genhighbay.WaitForTestWriterAssignmentPayload{SinceVersion: since})
-				if err != nil {
-					return wait{}, err
-				}
-				return wait{len(got.Assignments), got.Version}, nil
-			},
-			listVersion: func(t *testing.T, cp *ControlPlane) string {
-				list, err := cp.ListTestWriterAssignments(agreedTestWriter)
-				require.NoError(t, err)
-				raw, err := genhighbay.EncodeTestWriterAssignmentList(list)
-				require.NoError(t, err)
-				sum := sha256.Sum256(raw)
-				return hex.EncodeToString(sum[:])
-			},
-		},
-	} {
-		t.Run(role.name, func(t *testing.T) {
-			cp := newBuildControlPlane(t, Options{})
-			agreed := confirmAgreedTerms(t, cp, "chg")
-			saveAssignedBuildFixture(t, cp, agreed)
-			makeBuildFixtureBuilderCopy(t, cp)
-			started := mustStartedBuild(t, cp, agreedUser, "chg").StartedAt
-			cp.assignmentPoll = 5 * time.Millisecond
-
-			// No since_version, and an empty one, return at once.
-			cp.assignmentWait = time.Minute
-			first, err := role.wait(cp, t.Context(), nil)
-			require.NoError(t, err)
-			assert.Equal(t, 1, first.assignments)
-			assert.Equal(t, role.listVersion(t, cp), first.version)
-			empty := ""
-			again, err := role.wait(cp, t.Context(), &empty)
-			require.NoError(t, err)
-			assert.Equal(t, first, again)
-			stale := "an earlier version"
-			again, err = role.wait(cp, t.Context(), &stale)
-			require.NoError(t, err)
-			assert.Equal(t, first, again)
-
-			// A caller that goes away ends its wait with its context's error.
-			gone, cancel := context.WithCancel(t.Context())
-			cancel()
-			_, err = role.wait(cp, gone, &first.version)
-			require.ErrorIs(t, err, context.Canceled)
-
-			// Dropping the build ends an open wait with the list it left.
-			done := make(chan wait, 1)
-			failed := make(chan error, 1)
-			go func() {
-				got, err := role.wait(cp, t.Context(), &first.version)
-				if err != nil {
-					failed <- err
-					return
-				}
-				done <- got
-			}()
-			_, err = cp.DropBuild(agreedUser, &genhighbay.DropBuildPayload{ChangeID: "chg", StartedAt: started})
-			require.NoError(t, err)
-			select {
-			case got := <-done:
-				assert.Zero(t, got.assignments)
-				assert.NotEqual(t, first.version, got.version)
-				assert.Equal(t, role.listVersion(t, cp), got.version)
-			case err := <-failed:
-				require.NoError(t, err)
-			case <-time.After(10 * time.Second):
-				t.Fatal("the wait did not end when the build was dropped")
-			}
-		})
+	done := make(chan waited, 1)
+	failed := make(chan error, 1)
+	go func() {
+		count, version, err := wait(t.Context(), &version)
+		if err != nil {
+			failed <- err
+			return
+		}
+		done <- waited{count, version}
+	}()
+	_, err = cp.DropBuild(agreedUser, &genhighbay.DropBuildPayload{ChangeID: "chg", StartedAt: started})
+	require.NoError(t, err)
+	select {
+	case got := <-done:
+		assert.Zero(t, got.count)
+		assert.NotEqual(t, version, got.version)
+		assert.Equal(t, listVersion(), got.version)
+	case err := <-failed:
+		require.NoError(t, err)
+	case <-time.After(10 * time.Second):
+		t.Fatal("the wait did not end when the build was dropped")
 	}
+}
+
+// TestTestWriterWorkReadWaitsForWorkAndVerdicts follows the test writer's
+// one read through its waiting states: with no build it waits for work to
+// start, a needs_changes verdict arrives as findings material, and a read
+// report awaiting its verdict waits until the acceptance lands.
+func TestTestWriterWorkReadWaitsForWorkAndVerdicts(t *testing.T) {
+	t.Parallel()
+	cp := newBuildControlPlane(t, Options{})
+	agreed := confirmAgreedTerms(t, cp, "chg")
+	cp.assignmentWait, cp.assignmentPoll = time.Minute, 5*time.Millisecond
+
+	read := func() (*genhighbay.TestWriterAssignmentOutcome, error) {
+		return cp.GetTestWriterAssignment(agreedTestWriter)
+	}
+	waitEstablished := func(what string, edit func()) *genhighbay.TestWriterAssignmentOutcome {
+		t.Helper()
+		done := make(chan *genhighbay.TestWriterAssignmentOutcome, 1)
+		failed := make(chan error, 1)
+		go func() {
+			got, err := read()
+			if err != nil {
+				failed <- err
+				return
+			}
+			done <- got
+		}()
+		// Let the read reach its poll before the state change lands.
+		time.Sleep(50 * time.Millisecond)
+		edit()
+		select {
+		case got := <-done:
+			return got
+		case err := <-failed:
+			require.NoError(t, err, what)
+			return nil
+		case <-time.After(10 * time.Second):
+			t.Fatalf("the work read did not return %s", what)
+			return nil
+		}
+	}
+
+	// No build needs the test writer yet: the read waits for work to start.
+	work := waitEstablished("the assignment when the build starts", func() {
+		saveAssignedBuildFixture(t, cp, agreed)
+	})
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, work.Work.Kind())
+
+	// A needs_changes verdict arrives at once as findings material.
+	at := "2026-11-13T09:30:00Z"
+	editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{
+		"state": "needs_changes", "read": false,
+		"findings": []string{"RefundOverLimit is not implemented"}, "checked_at": at,
+	}))
+	material := testWriterMaterial(t, cp, agreedTestWriter)
+	assert.Equal(t, []string{"RefundOverLimit is not implemented"}, material.Findings)
+	needs, ok := material.Progress.Tests.AsNeedsChanges()
+	require.True(t, ok, "the material progress is needs_changes")
+	assert.Equal(t, 1, needs.FindingCount)
+
+	// A read report awaiting its verdict waits until the verdict lands. The
+	// reported state carries no verdict fields, so clear the findings
+	// verdict's time and fields rather than merging over them.
+	editBuildFile(t, cp, "chg", func(f map[string]any) map[string]any {
+		tw := f["test_writer"].(map[string]any)
+		tw["state"], tw["read"], tw["findings"] = "reported", true, []string{}
+		delete(tw, "checked_at")
+		delete(tw, "commit")
+		delete(tw, "reason")
+		delete(tw, "step")
+		return reportedOnce(f)
+	})
+	commit := "cccccccccccccccccccccccccccccccccccccccc"
+	accepted := waitEstablished("the accepted outcome when the verdict lands", func() {
+		editBuildFile(t, cp, "chg", savedTestWriter(map[string]any{
+			"state": "accepted", "read": false, "findings": []string{},
+			"commit": commit, "checked_at": at,
+		}))
+	})
+	assert.Equal(t, genhighbay.TestWriterWorkKindAccepted, accepted.Work.Kind())
+	acceptedWork, ok := accepted.Work.AsAccepted()
+	require.True(t, ok)
+	assert.Equal(t, commit, acceptedWork.Commit)
+
+	// A caller that goes away ends its wait with its context's error. The
+	// accepted outcome is consumed by the read above, so the read waits.
+	gone, cancel := context.WithCancel(agreedTestWriter)
+	cancel()
+	_, err := cp.GetTestWriterAssignment(gone)
+	require.ErrorIs(t, err, context.Canceled)
 }
 
 // TestAssignmentWaitEndsWhenTheServerStops keeps highbay stop from waiting on a
@@ -151,37 +212,46 @@ func TestAssignmentWaitEndsWhenTheServerStops(t *testing.T) {
 			// call below its ordinary wait so ignoring the stop fails the test.
 			ctx, cancel := context.WithTimeout(agreedBuilder, 10*time.Second)
 			defer cancel()
-			list, version, changed, err := waitForAssignments(
-				ctx, cp, &first.Version, cp.ListBuilderAssignments,
-				func(list *genhighbay.BuilderAssignmentList) ([]byte, error) {
-					raw, err := genhighbay.EncodeBuilderAssignmentList(list)
-					if signal == "the host begins to stop" {
-						stop()
-					} else {
-						cp.cancelServer()
+			signalled := false
+			list, changed, err := waitForOutcome(
+				ctx, cp,
+				func(ctx context.Context) (*genhighbay.BuilderAssignmentList, error) {
+					list, err := cp.ListBuilderAssignments(ctx)
+					if err == nil && !signalled {
+						signalled = true
+						if signal == "the host begins to stop" {
+							stop()
+						} else {
+							cp.cancelServer()
+						}
 					}
-					return raw, err
+					return list, err
+				},
+				func(list *genhighbay.BuilderAssignmentList) bool {
+					raw, err := genhighbay.EncodeBuilderAssignmentList(list)
+					assert.NoError(t, err)
+					sum := sha256.Sum256(raw)
+					return hex.EncodeToString(sum[:]) != first.Version
 				},
 			)
 			require.NoError(t, err)
-			assert.Equal(t, first.Version, version)
 			assert.False(t, changed)
 			assert.Len(t, list.Assignments, 1)
 		})
 	}
 }
 
-// TestAssignmentWaitBoundsASlowRead verifies the deadline shared by both
-// assignment waits. When a read is still running at the deadline, the waiter
-// cancels it and returns the previous list if available, or a retryable error
-// if the first read never finished.
+// TestAssignmentWaitBoundsASlowRead verifies the deadline shared by the
+// waiting reads. When a read is still running at the deadline, the waiter
+// cancels it and returns the previous outcome if available, or a retryable
+// error if the first read never finished.
 func TestAssignmentWaitBoundsASlowRead(t *testing.T) {
 	const wait = 40 * time.Millisecond
 	const assignment = "the current assignment list"
 	sum := sha256.Sum256([]byte(assignment))
 	since := hex.EncodeToString(sum[:])
 	for _, scenario := range []struct {
-		// name describes whether there is a list to return at the deadline.
+		// name describes whether there is an outcome to return at the deadline.
 		name string
 		// firstRead lets the first read finish before holding the next one open.
 		firstRead bool
@@ -203,7 +273,7 @@ func TestAssignmentWaitBoundsASlowRead(t *testing.T) {
 				reads := 0
 				var readErr error
 				begun := time.Now()
-				list, version, changed, err := waitForAssignments(ctx, cp, &since,
+				list, changed, err := waitForOutcome(ctx, cp,
 					func(ctx context.Context) (string, error) {
 						reads++
 						if scenario.firstRead && reads == 1 {
@@ -213,7 +283,10 @@ func TestAssignmentWaitBoundsASlowRead(t *testing.T) {
 						readErr = ctx.Err()
 						return "", readErr
 					},
-					func(list string) ([]byte, error) { return []byte(list), nil },
+					func(list string) bool {
+						sum := sha256.Sum256([]byte(list))
+						return hex.EncodeToString(sum[:]) != since
+					},
 				)
 				assert.Equal(t, wait, time.Since(begun))
 				assert.False(t, changed)
@@ -223,67 +296,11 @@ func TestAssignmentWaitBoundsASlowRead(t *testing.T) {
 				if scenario.firstRead {
 					require.NoError(t, err)
 					assert.Equal(t, assignment, list)
-					assert.Equal(t, since, version)
 					return
 				}
 				require.ErrorContains(t, err, "the read did not finish in time")
 				assert.Empty(t, list)
-				assert.Empty(t, version)
 			})
 		})
 	}
-}
-
-// TestTestWriterWaitEndsOnEachVerdict follows a test writer's wait through
-// Highbay's verdicts on its reports: findings keep the assignment in the list
-// with its new state, and acceptance removes it, so the wait returns an empty
-// list and the full assignment read says the tests were accepted.
-func TestTestWriterWaitEndsOnEachVerdict(t *testing.T) {
-	t.Parallel()
-	cp := newBuildControlPlane(t, Options{})
-	agreed := confirmAgreedTerms(t, cp, "chg")
-	saveAssignedBuildFixture(t, cp, agreed)
-	cp.assignmentWait, cp.assignmentPoll = time.Minute, 5*time.Millisecond
-	wait := func(since string, verdict map[string]any) *genhighbay.TestWriterAssignmentWait {
-		t.Helper()
-		done := make(chan *genhighbay.TestWriterAssignmentWait, 1)
-		failed := make(chan error, 1)
-		go func() {
-			got, err := cp.WaitForTestWriterAssignment(agreedTestWriter, &genhighbay.WaitForTestWriterAssignmentPayload{SinceVersion: &since})
-			if err != nil {
-				failed <- err
-				return
-			}
-			done <- got
-		}()
-		editBuildFile(t, cp, "chg", savedTestWriter(verdict))
-		select {
-		case got := <-done:
-			return got
-		case err := <-failed:
-			require.NoError(t, err)
-			return nil
-		case <-time.After(10 * time.Second):
-			t.Fatal("the wait did not end on the verdict")
-			return nil
-		}
-	}
-	first, err := cp.WaitForTestWriterAssignment(agreedTestWriter, &genhighbay.WaitForTestWriterAssignmentPayload{})
-	require.NoError(t, err)
-	require.Len(t, first.Assignments, 1)
-
-	at := "2026-11-13T09:30:00Z"
-	found := wait(first.Version, map[string]any{"state": "needs_changes", "findings": []string{"RefundOverLimit is not implemented"}, "checked_at": at})
-	require.Len(t, found.Assignments, 1)
-	needs, ok := found.Assignments[0].Progress.Tests.AsNeedsChanges()
-	require.True(t, ok)
-	assert.Equal(t, 1, needs.FindingCount)
-
-	accepted := wait(found.Version, map[string]any{"state": "accepted", "findings": []string{}, "commit": "cccccccccccccccccccccccccccccccccccccccc", "checked_at": at})
-	assert.Empty(t, accepted.Assignments, "accepted tests leave the list")
-	assert.NotEqual(t, found.Version, accepted.Version)
-	full, err := cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
-	require.NoError(t, err)
-	_, ok = full.Progress.Tests.AsAccepted()
-	assert.True(t, ok, "the full read gives the verdict the empty list does not")
 }

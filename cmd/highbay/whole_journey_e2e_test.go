@@ -498,11 +498,10 @@ func (j *wholeJourney) startBuild(t *testing.T) {
 	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotYetAccepted, built.WrittenTests.Kind(),
 		"the builder sees that no tests are accepted yet")
 
-	tests, err := genhighbay.DecodeTestWriterAssignmentList(
-		trustedSuiteCall(t, ctx, j.testWriter, "list_test_writer_assignments", []byte(`{}`)))
-	require.NoError(t, err)
-	require.Len(t, tests.Assignments, 1)
-	assert.Equal(t, j.changeID, tests.Assignments[0].ChangeID)
+	outcome := j.testWriterOutcome(t, ctx)
+	assignedNow, ok := outcome.Work.AsAssigned()
+	require.True(t, ok, "the test writer's work read gives it the open build's assignment, got %q", outcome.Work.Kind())
+	assert.Equal(t, j.changeID, assignedNow.Assignment.ChangeID)
 	// The Story table declares the required tests, and the suite generated
 	// from it the hook each one calls.
 	table := filepath.Join(copyDir, "eval", "design", "story_tests.go")
@@ -647,9 +646,11 @@ func (j *wholeJourney) acceptTests(t *testing.T) {
 	require.Regexp(t, "^[0-9a-f]{40}$", accepted.Commit)
 	assert.NotEqual(t, j.projectCommit, accepted.Commit, "the accepted tests are a new commit")
 	assert.Equal(t, accepted.Commit, j.testsBranch(t, 1), "the accepted commit is the tests branch's tip")
-	assignment := j.readTestWriterAssignment(t, ctx, j.changeID)
-	assert.Equal(t, build.TestWriter.Tests, assignment.Progress.Tests)
-	assert.Empty(t, assignment.Findings)
+	acceptedOutcome := j.testWriterOutcome(t, ctx)
+	acceptedWork, ok := acceptedOutcome.Work.AsAccepted()
+	require.True(t, ok, "the test writer reads its tests accepted, got %q", acceptedOutcome.Work.Kind())
+	assert.EqualValues(t, accepted.Commit, acceptedWork.Commit)
+	assert.Equal(t, 3, acceptedWork.Report)
 
 	assert.Empty(t, j.builderWork(t, ctx), "the checked candidate needs no Builder assignment to start verification")
 	j.testsCommit = accepted.Commit

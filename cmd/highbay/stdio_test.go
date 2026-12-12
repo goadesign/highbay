@@ -659,8 +659,8 @@ func TestStdioWorkersDiscoverAndUseTheRunningServerAcrossBuilds(t *testing.T) {
 	for _, worker := range []struct {
 		name, folder, assignment, denied string
 	}{
-		{"builder", builder, "list_builder_assignments", "list_test_writer_assignments"},
-		{"tester", tester, "list_test_writer_assignments", "list_builder_assignments"},
+		{"builder", builder, "list_builder_assignments", "get_test_writer_assignment"},
+		{"tester", tester, "get_test_writer_assignment", "list_builder_assignments"},
 	} {
 		for _, protocol := range []struct {
 			version, handshake string

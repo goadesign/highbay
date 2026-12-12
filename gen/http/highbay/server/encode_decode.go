@@ -8228,148 +8228,15 @@ func EncodeGetBuilderAssignmentError(encoder func(context.Context, http.Response
 	}
 }
 
-// EncodeListTestWriterAssignmentsResponse returns an encoder for responses
-// returned by the highbay list_test_writer_assignments endpoint.
-func EncodeListTestWriterAssignmentsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
-	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.TestWriterAssignmentList)
-		enc := encoder(ctx, w)
-		body := NewListTestWriterAssignmentsResponseBody(res)
-		w.WriteHeader(http.StatusOK)
-		return enc.Encode(body)
-	}
-}
-
-// EncodeListTestWriterAssignmentsError returns an encoder for errors returned
-// by the list_test_writer_assignments highbay endpoint.
-func EncodeListTestWriterAssignmentsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
-	encodeError := goahttp.ErrorEncoder(encoder, formatter)
-	return func(ctx context.Context, w http.ResponseWriter, v error) error {
-		var en goa.GoaErrorNamer
-		if !errors.As(v, &en) {
-			return encodeError(ctx, w, v)
-		}
-		switch en.GoaErrorName() {
-		case "forbidden":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewListTestWriterAssignmentsForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
-		}
-	}
-}
-
-// EncodeWaitForTestWriterAssignmentResponse returns an encoder for responses
-// returned by the highbay wait_for_test_writer_assignment endpoint.
-func EncodeWaitForTestWriterAssignmentResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
-	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.TestWriterAssignmentWait)
-		enc := encoder(ctx, w)
-		body := NewWaitForTestWriterAssignmentResponseBody(res)
-		w.WriteHeader(http.StatusOK)
-		return enc.Encode(body)
-	}
-}
-
-// DecodeWaitForTestWriterAssignmentRequest returns a decoder for requests sent
-// to the highbay wait_for_test_writer_assignment endpoint.
-func DecodeWaitForTestWriterAssignmentRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.WaitForTestWriterAssignmentPayload, error) {
-	return func(r *http.Request) (*highbay.WaitForTestWriterAssignmentPayload, error) {
-		var payload *highbay.WaitForTestWriterAssignmentPayload
-		var (
-			sinceVersion *string
-			err          error
-		)
-		sinceVersionRaw := r.URL.Query().Get("since_version")
-		if sinceVersionRaw != "" {
-			sinceVersion = &sinceVersionRaw
-		}
-		if sinceVersion != nil {
-			if utf8.RuneCountInString(*sinceVersion) > 128 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("since_version", *sinceVersion, utf8.RuneCountInString(*sinceVersion), 128, false))
-			}
-		}
-		if err != nil {
-			return payload, err
-		}
-		payload = NewWaitForTestWriterAssignmentPayload(sinceVersion)
-
-		return payload, nil
-	}
-}
-
-// EncodeWaitForTestWriterAssignmentError returns an encoder for errors
-// returned by the wait_for_test_writer_assignment highbay endpoint.
-func EncodeWaitForTestWriterAssignmentError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
-	encodeError := goahttp.ErrorEncoder(encoder, formatter)
-	return func(ctx context.Context, w http.ResponseWriter, v error) error {
-		var en goa.GoaErrorNamer
-		if !errors.As(v, &en) {
-			return encodeError(ctx, w, v)
-		}
-		switch en.GoaErrorName() {
-		case "forbidden":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewWaitForTestWriterAssignmentForbiddenResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusForbidden)
-			return enc.Encode(body)
-		default:
-			return encodeError(ctx, w, v)
-		}
-	}
-}
-
 // EncodeGetTestWriterAssignmentResponse returns an encoder for responses
 // returned by the highbay get_test_writer_assignment endpoint.
 func EncodeGetTestWriterAssignmentResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.TestWriterAssignment)
+		res, _ := v.(*highbay.TestWriterAssignmentOutcome)
 		enc := encoder(ctx, w)
 		body := NewGetTestWriterAssignmentResponseBody(res)
 		w.WriteHeader(http.StatusOK)
 		return enc.Encode(body)
-	}
-}
-
-// DecodeGetTestWriterAssignmentRequest returns a decoder for requests sent to
-// the highbay get_test_writer_assignment endpoint.
-func DecodeGetTestWriterAssignmentRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetTestWriterAssignmentPayload, error) {
-	return func(r *http.Request) (*highbay.GetTestWriterAssignmentPayload, error) {
-		var payload *highbay.GetTestWriterAssignmentPayload
-		var (
-			changeID string
-			err      error
-
-			params = mux.Vars(r)
-		)
-		changeID = params["change_id"]
-		if utf8.RuneCountInString(changeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("change_id", changeID, utf8.RuneCountInString(changeID), 1, true))
-		}
-		if err != nil {
-			return payload, err
-		}
-		payload = NewGetTestWriterAssignmentPayload(changeID)
-
-		return payload, nil
 	}
 }
 
@@ -8383,19 +8250,6 @@ func EncodeGetTestWriterAssignmentError(encoder func(context.Context, http.Respo
 			return encodeError(ctx, w, v)
 		}
 		switch en.GoaErrorName() {
-		case "no_build":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewGetTestWriterAssignmentNoBuildResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusConflict)
-			return enc.Encode(body)
 		case "working_copy_busy":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -8435,19 +8289,6 @@ func EncodeGetTestWriterAssignmentError(encoder func(context.Context, http.Respo
 			w.Header().Set("goa-error", res.GoaErrorName())
 			w.WriteHeader(http.StatusConflict)
 			return enc.Encode(body)
-		case "not_found":
-			var res *goa.ServiceError
-			errors.As(v, &res)
-			enc := encoder(ctx, w)
-			var body any
-			if formatter != nil {
-				body = formatter(ctx, res)
-			} else {
-				body = NewGetTestWriterAssignmentNotFoundResponseBody(res)
-			}
-			w.Header().Set("goa-error", res.GoaErrorName())
-			w.WriteHeader(http.StatusNotFound)
-			return enc.Encode(body)
 		case "forbidden":
 			var res *goa.ServiceError
 			errors.As(v, &res)
@@ -8471,7 +8312,7 @@ func EncodeGetTestWriterAssignmentError(encoder func(context.Context, http.Respo
 // by the highbay report_tests_finished endpoint.
 func EncodeReportTestsFinishedResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
 	return func(ctx context.Context, w http.ResponseWriter, v any) error {
-		res, _ := v.(*highbay.TestWriterAssignmentSummary)
+		res, _ := v.(*highbay.TestWriterAssignmentOutcome)
 		enc := encoder(ctx, w)
 		body := NewReportTestsFinishedResponseBody(res)
 		w.WriteHeader(http.StatusOK)
@@ -17079,6 +16920,12 @@ func marshalHighbayRequiredTestToRequiredTestResponseBody(v *highbay.RequiredTes
 			res.ExampleIds[i] = val
 		}
 	}
+	if v.QuestionIds != nil {
+		res.QuestionIds = make([]string, len(v.QuestionIds))
+		for i, val := range v.QuestionIds {
+			res.QuestionIds[i] = val
+		}
+	}
 	if v.TouchingAgreements != nil {
 		res.TouchingAgreements = make([]*BuildAgreementResponseBody, len(v.TouchingAgreements))
 		for i, val := range v.TouchingAgreements {
@@ -17283,17 +17130,204 @@ func marshalHighbayTestsNotYetAcceptedToTestsNotYetAcceptedResponseBody(v *highb
 	return res
 }
 
-// marshalHighbayTestWriterAssignmentSummaryToTestWriterAssignmentSummaryResponseBody
-// builds a value of type *TestWriterAssignmentSummaryResponseBody from a value
-// of type *highbay.TestWriterAssignmentSummary.
-func marshalHighbayTestWriterAssignmentSummaryToTestWriterAssignmentSummaryResponseBody(v *highbay.TestWriterAssignmentSummary) *TestWriterAssignmentSummaryResponseBody {
-	res := &TestWriterAssignmentSummaryResponseBody{
+// marshalHighbayTestWriterAssignedToTestWriterAssignedResponseBody builds a
+// value of type *TestWriterAssignedResponseBody from a value of type
+// *highbay.TestWriterAssigned.
+func marshalHighbayTestWriterAssignedToTestWriterAssignedResponseBody(v *highbay.TestWriterAssigned) *TestWriterAssignedResponseBody {
+	res := &TestWriterAssignedResponseBody{}
+	if v.Assignment != nil {
+		res.Assignment = marshalHighbayTestWriterAssignmentToTestWriterAssignmentResponseBody(v.Assignment)
+	}
+
+	return res
+}
+
+// marshalHighbayTestWriterAssignmentToTestWriterAssignmentResponseBody builds
+// a value of type *TestWriterAssignmentResponseBody from a value of type
+// *highbay.TestWriterAssignment.
+func marshalHighbayTestWriterAssignmentToTestWriterAssignmentResponseBody(v *highbay.TestWriterAssignment) *TestWriterAssignmentResponseBody {
+	res := &TestWriterAssignmentResponseBody{
 		ChangeID:        v.ChangeID,
 		RequestRevision: v.RequestRevision,
 		InForce:         v.InForce,
+		WorkingFolder:   v.WorkingFolder,
+		DesignSource:    v.DesignSource,
 	}
 	if v.Progress != nil {
 		res.Progress = marshalHighbayTestWriterProgressToTestWriterProgressResponseBody(v.Progress)
+	}
+	if v.Findings != nil {
+		res.Findings = make([]string, len(v.Findings))
+		for i, val := range v.Findings {
+			res.Findings[i] = val
+		}
+	} else {
+		res.Findings = []string{}
+	}
+	if v.Stories != nil {
+		res.Stories = make([]*StorySummaryResponseBody, len(v.Stories))
+		for i, val := range v.Stories {
+			if val == nil {
+				res.Stories[i] = nil
+				continue
+			}
+			res.Stories[i] = marshalHighbayStorySummaryToStorySummaryResponseBody(val)
+		}
+	} else {
+		res.Stories = []*StorySummaryResponseBody{}
+	}
+	if v.RequiredTests != nil {
+		res.RequiredTests = make([]*RequiredTestResponseBody, len(v.RequiredTests))
+		for i, val := range v.RequiredTests {
+			if val == nil {
+				res.RequiredTests[i] = nil
+				continue
+			}
+			res.RequiredTests[i] = marshalHighbayRequiredTestToRequiredTestResponseBody(val)
+		}
+	} else {
+		res.RequiredTests = []*RequiredTestResponseBody{}
+	}
+	if v.Answers != nil {
+		res.Answers = make([]*ConfirmedAnswerResponseBody, len(v.Answers))
+		for i, val := range v.Answers {
+			if val == nil {
+				res.Answers[i] = nil
+				continue
+			}
+			res.Answers[i] = marshalHighbayConfirmedAnswerToConfirmedAnswerResponseBody(val)
+		}
+	} else {
+		res.Answers = []*ConfirmedAnswerResponseBody{}
+	}
+	if v.Examples != nil {
+		res.Examples = make([]*AcceptanceExampleResponseBody, len(v.Examples))
+		for i, val := range v.Examples {
+			if val == nil {
+				res.Examples[i] = nil
+				continue
+			}
+			res.Examples[i] = marshalHighbayAcceptanceExampleToAcceptanceExampleResponseBody(val)
+		}
+	} else {
+		res.Examples = []*AcceptanceExampleResponseBody{}
+	}
+	if v.PreservedBehaviors != nil {
+		res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+		for i, val := range v.PreservedBehaviors {
+			res.PreservedBehaviors[i] = val
+		}
+	} else {
+		res.PreservedBehaviors = []string{}
+	}
+	if v.CoverageStatements != nil {
+		res.CoverageStatements = make([]*TestCoverageStatementResponseBody, len(v.CoverageStatements))
+		for i, val := range v.CoverageStatements {
+			if val == nil {
+				res.CoverageStatements[i] = nil
+				continue
+			}
+			res.CoverageStatements[i] = marshalHighbayTestCoverageStatementToTestCoverageStatementResponseBody(val)
+		}
+	} else {
+		res.CoverageStatements = []*TestCoverageStatementResponseBody{}
+	}
+
+	return res
+}
+
+// marshalHighbayTestWriterReportedToTestWriterReportedResponseBody builds a
+// value of type *TestWriterReportedResponseBody from a value of type
+// *highbay.TestWriterReported.
+func marshalHighbayTestWriterReportedToTestWriterReportedResponseBody(v *highbay.TestWriterReported) *TestWriterReportedResponseBody {
+	res := &TestWriterReportedResponseBody{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+		Report:          v.Report,
+		WhileWaiting:    string(v.WhileWaiting),
+	}
+
+	return res
+}
+
+// marshalHighbayTestWriterFindingsToTestWriterFindingsResponseBody builds a
+// value of type *TestWriterFindingsResponseBody from a value of type
+// *highbay.TestWriterFindings.
+func marshalHighbayTestWriterFindingsToTestWriterFindingsResponseBody(v *highbay.TestWriterFindings) *TestWriterFindingsResponseBody {
+	res := &TestWriterFindingsResponseBody{}
+	if v.Assignment != nil {
+		res.Assignment = marshalHighbayTestWriterAssignmentToTestWriterAssignmentResponseBody(v.Assignment)
+	}
+
+	return res
+}
+
+// marshalHighbayTestWriterAcceptedToTestWriterAcceptedResponseBody builds a
+// value of type *TestWriterAcceptedResponseBody from a value of type
+// *highbay.TestWriterAccepted.
+func marshalHighbayTestWriterAcceptedToTestWriterAcceptedResponseBody(v *highbay.TestWriterAccepted) *TestWriterAcceptedResponseBody {
+	res := &TestWriterAcceptedResponseBody{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+		Report:          v.Report,
+		Commit:          v.Commit,
+		CheckedAt:       v.CheckedAt,
+	}
+
+	return res
+}
+
+// marshalHighbayTestWriterCouldNotRunToTestWriterCouldNotRunResponseBody
+// builds a value of type *TestWriterCouldNotRunResponseBody from a value of
+// type *highbay.TestWriterCouldNotRun.
+func marshalHighbayTestWriterCouldNotRunToTestWriterCouldNotRunResponseBody(v *highbay.TestWriterCouldNotRun) *TestWriterCouldNotRunResponseBody {
+	res := &TestWriterCouldNotRunResponseBody{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+		Report:          v.Report,
+		Reason:          v.Reason,
+		Step:            v.Step,
+		CheckedAt:       v.CheckedAt,
+	}
+
+	return res
+}
+
+// marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody builds a
+// value of type *TestWriterDroppedResponseBody from a value of type
+// *highbay.TestWriterDropped.
+func marshalHighbayTestWriterDroppedToTestWriterDroppedResponseBody(v *highbay.TestWriterDropped) *TestWriterDroppedResponseBody {
+	res := &TestWriterDroppedResponseBody{
+		ChangeID:        v.ChangeID,
+		RequestRevision: v.RequestRevision,
+		Report:          v.Report,
+	}
+
+	return res
+}
+
+// marshalHighbayTestWriterReplacedToTestWriterReplacedResponseBody builds a
+// value of type *TestWriterReplacedResponseBody from a value of type
+// *highbay.TestWriterReplaced.
+func marshalHighbayTestWriterReplacedToTestWriterReplacedResponseBody(v *highbay.TestWriterReplaced) *TestWriterReplacedResponseBody {
+	res := &TestWriterReplacedResponseBody{
+		ChangeID:                   v.ChangeID,
+		RequestRevision:            v.RequestRevision,
+		Report:                     v.Report,
+		ReplacementChangeID:        v.ReplacementChangeID,
+		ReplacementRequestRevision: v.ReplacementRequestRevision,
+	}
+
+	return res
+}
+
+// marshalHighbayTestWriterNoWorkToTestWriterNoWorkResponseBody builds a value
+// of type *TestWriterNoWorkResponseBody from a value of type
+// *highbay.TestWriterNoWork.
+func marshalHighbayTestWriterNoWorkToTestWriterNoWorkResponseBody(v *highbay.TestWriterNoWork) *TestWriterNoWorkResponseBody {
+	res := &TestWriterNoWorkResponseBody{
+		Reason:       v.Reason,
+		WhileWaiting: string(v.WhileWaiting),
 	}
 
 	return res

@@ -569,7 +569,7 @@ func TestWaitingReadBoundaryExportsWithoutRecording(t *testing.T) {
 	}{
 		{CallerUser, []string{"highbay.request.wait_for_changes", waitForChangesSpan}},
 		{CallerBuilder, []string{"highbay.request.wait_for_builder_assignment", waitForBuilderAssignmentSpan}},
-		{CallerTestWriter, []string{"highbay.request.wait_for_test_writer_assignment", waitForTestWriterAssignmentSpan}},
+		{CallerTestWriter, []string{"highbay.request.get_test_writer_assignment", "highbay.controlplane.get_test_writer_assignment_work", getTestWriterAssignmentSpan}},
 	}
 	count := 0
 	for _, wait := range waits {

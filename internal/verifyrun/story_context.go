@@ -125,8 +125,9 @@ func (s *StoryContext) UnmarshalJSON(raw []byte) error {
 	return s.check()
 }
 
-// check enforces build binding, validates recorded coverage references against
-// both card examples and Story flow examples, and forbids evidence on a
+// check enforces build binding, validates recorded coverage references
+// against each scenario's candidate IDs from the recorded basis (a Studio
+// context is one carrying a base generation), and forbids evidence on a
 // not-recorded context.
 func (s StoryContext) check() error {
 	switch s.State {
@@ -157,8 +158,11 @@ func (s StoryContext) check() error {
 			return fmt.Errorf("recorded Story context: %w", err)
 		}
 		if s.TestCoverage != nil {
+			candidates := testwriter.CandidatesFor(
+				scenarios, s.TestCoverage.Answers, s.TestCoverage.Examples, s.BaseGeneration != nil,
+			)
 			if err := testwriter.ValidateCoverageReferences(
-				s.TestCoverage.CoverageStatements, s.TestCoverage.Answers, s.TestCoverage.Examples, scenarios,
+				s.TestCoverage.CoverageStatements, candidates,
 			); err != nil {
 				return fmt.Errorf("test coverage: %w", err)
 			}

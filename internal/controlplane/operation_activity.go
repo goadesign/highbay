@@ -118,7 +118,7 @@ func agentWorkStep(name string, req any) (changeID, step string) {
 	case "verify_change":
 		return req.(*genhighbay.VerifyChangePayload).ChangeID, "Verifying the change"
 	case "get_test_writer_assignment":
-		return req.(*genhighbay.GetTestWriterAssignmentPayload).ChangeID, "Writing tests"
+		return "", "Writing tests"
 	case "report_tests_finished":
 		return req.(*genhighbay.ReportTestsFinishedPayload).ChangeID, "Submitting tests"
 	case "submit_design_review":

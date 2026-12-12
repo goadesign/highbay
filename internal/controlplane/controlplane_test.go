@@ -14,6 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -666,8 +667,8 @@ var _ = Service("orders", func() {
 		"get_legacy_cleanup_assignment", "check_legacy_cleanup",
 		"list_traces", "refresh_story", "get_story_refresh", "update_draft", "list_changes", "decline_revision",
 		"get_build", "list_builder_assignments", "get_builder_assignment",
-		"list_test_writer_assignments", "get_test_writer_assignment", "report_tests_finished",
-		"wait_for_builder_assignment", "wait_for_test_writer_assignment",
+		"get_test_writer_assignment", "report_tests_finished",
+		"wait_for_builder_assignment",
 		"get_studio_snapshot", "submit_design_review", "record_dissent_response",
 		"take_design_update", "report_design_update_attention", "report_progress",
 		"ask_person", "withdraw_question",
@@ -945,6 +946,10 @@ func newControlPlane(t *testing.T, opts Options) *ControlPlane {
 	}
 	cp, err := newControlPlaneFixture(opts)
 	require.NoError(t, err)
+	// A work outcome with nothing to do is a waiting outcome, so its read
+	// waits out the bound; keep that bound short in tests. Tests of the
+	// waiting read itself set their own bounds.
+	cp.assignmentWait, cp.assignmentPoll = 50*time.Millisecond, 5*time.Millisecond
 	t.Cleanup(func() { assert.NoError(t, cp.Close()) })
 	return cp
 }

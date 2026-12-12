@@ -207,13 +207,19 @@ func TestReviewVerificationKeepsHistoricalStory(t *testing.T) {
 	t.Parallel()
 	f := newReviewFixture(t)
 	f.req.StoryContext.Stories = sampleAdoptedStories()
+	adoptedScenarios, _, err := designeval.StoryScenarios(f.req.StoryContext.Stories)
+	require.NoError(t, err)
+	require.NotEmpty(t, adoptedScenarios)
 	// This historical written-test record remains readable when the server
 	// now uses a configured evaluator; current settings cannot supply its basis.
+	// The record predates base generations, so its coverage candidates are
+	// the full recorded example list, not one generation's flow examples.
+	f.req.StoryContext.BaseGeneration = nil
 	f.req.Plan.Tests = verify.TestsWritten
 	f.req.StoryContext.TestCoverage = &verifyrun.TestCoverageSnapshot{
 		Report: 1, Answers: []*genhighbay.ConfirmedAnswer{}, Examples: f.card.Examples,
 		CoverageStatements: []*genhighbay.TestCoverageStatement{{
-			Scenario:    genhighbay.TestCoverageReference(f.report.Scenarios[0].ID),
+			Scenario:    genhighbay.TestCoverageReference(adoptedScenarios[0].Scenario),
 			QuestionIds: []genhighbay.TestCoverageReference{},
 			ExampleIds:  []genhighbay.TestCoverageReference{genhighbay.TestCoverageReference(f.card.Examples[0].ID)},
 			Explanation: "Checks the original refund outcome.",

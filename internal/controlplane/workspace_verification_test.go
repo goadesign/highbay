@@ -719,8 +719,7 @@ func TestVerifyChangeTestModuleGuardAcrossRegenerationMergeAndNextChange(t *test
 		copy, err := testwriter.MakeCopy(t.Context(), repo.workspace, testwriter.TestsRole,
 			testwriter.TestsRole.Branch(build.Number), build.Base)
 		require.NoError(t, err)
-		assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter),
-			&genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+		assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 		require.NoError(t, err)
 		require.Equal(t, copy.Project(), assignment.WorkingFolder)
 		return assignment.WorkingFolder

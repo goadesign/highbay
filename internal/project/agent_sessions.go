@@ -17,6 +17,12 @@ type (
 	managedAgentSession struct {
 		Terminal string `json:"terminal,omitempty"`
 		Retired  bool   `json:"retired,omitempty"`
+		// Client is the coding client Highbay launched this managed session
+		// with (for example codex or claude); empty for attached sessions
+		// Highbay did not launch. Authentication copies it onto the caller's
+		// principal so the control plane can tell a client it can wake in
+		// Project channel from one it cannot.
+		Client string `json:"client,omitempty"`
 		// LastReport survives terminal replacement and project server restart.
 		LastReport *savedAgentReport `json:"last_report,omitempty"`
 	}
@@ -112,9 +118,11 @@ func (s *State) loadManagedSessions() error {
 	return err
 }
 
-// bindAgentSession records the current managed terminal. An empty address
-// means the guide attached from an editor or a terminal Highbay does not own.
-func (s *State) bindAgentSession(handle, terminal string) error {
+// bindAgentSession records the current managed terminal and the client that
+// launched it. An empty address means the guide attached from an editor or a
+// terminal Highbay does not own; an empty client means Highbay did not launch
+// the session, so its wake capability is unknown.
+func (s *State) bindAgentSession(handle, terminal, client string) error {
 	if terminal != "" && !validTerminalAddress(terminal) {
 		return errors.New("invalid managed terminal address")
 	}
@@ -125,7 +133,7 @@ func (s *State) bindAgentSession(handle, terminal string) error {
 		return errors.New("cannot bind an unregistered agent")
 	}
 	session := s.sessions[handle]
-	session.Terminal, session.Retired = terminal, false
+	session.Terminal, session.Retired, session.Client = terminal, false, client
 	if agent.Role != "guide" {
 		return s.saveManagedSessionLocked(handle, session)
 	}

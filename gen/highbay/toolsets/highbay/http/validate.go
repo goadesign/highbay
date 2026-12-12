@@ -179,62 +179,6 @@ func ValidateApproveMergeResultTransport(body *ApproveMergeResultTransport) (err
 	return
 }
 
-// ValidateAskPersonPayloadTransport runs the validations defined on AskPersonPayloadTransport.
-func ValidateAskPersonPayloadTransport(body *AskPersonPayloadTransport) (err error) {
-	if body.Question == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
-	}
-	if body.Question != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *body.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*body.Question) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Question) > 3500 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *body.Question, utf8.RuneCountInString(*body.Question), 3500, false))
-		}
-	}
-	if body.Subject != nil {
-		if err2 := ValidatePersonQuestionSubjectTransport(body.Subject); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// ValidateAskPersonResultTransport runs the validations defined on AskPersonResultTransport.
-func ValidateAskPersonResultTransport(body *AskPersonResultTransport) (err error) {
-	if body.QuestionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
-	}
-	if body.Subject == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
-	}
-	if body.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if body.Answers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
-	}
-	if body.Subject != nil {
-		if err2 := ValidatePersonQuestionSubjectTransport(body.Subject); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if body.Message != nil {
-		if err2 := ValidateTeamMessageRefTransport(body.Message); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	for _, e := range body.Answers {
-		if e != nil {
-			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
 // ValidateBeginChangePayloadTransport runs the validations defined on BeginChangePayloadTransport.
 func ValidateBeginChangePayloadTransport(body *BeginChangePayloadTransport) (err error) {
 	if body.Brief == nil {
@@ -1542,100 +1486,87 @@ func ValidateGetTestRepairAssignmentResultTransport(body *GetTestRepairAssignmen
 	return
 }
 
-// ValidateGetTestWriterAssignmentPayloadTransport runs the validations defined on GetTestWriterAssignmentPayloadTransport.
-func ValidateGetTestWriterAssignmentPayloadTransport(body *GetTestWriterAssignmentPayloadTransport) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if body.ChangeID != nil {
-		if utf8.RuneCountInString(*body.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *body.ChangeID, utf8.RuneCountInString(*body.ChangeID), 1, true))
-		}
-	}
-	return
-}
-
 // ValidateGetTestWriterAssignmentResultTransport runs the validations defined on GetTestWriterAssignmentResultTransport.
 func ValidateGetTestWriterAssignmentResultTransport(body *GetTestWriterAssignmentResultTransport) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if body.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
 	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
-	if body.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if body.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
-	}
-	if body.Findings == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
-	}
-	if body.WorkingFolder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if body.DesignSource == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("design_source", "body"))
-	}
-	if body.Stories == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
-	}
-	if body.RequiredTests == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("required_tests", "body"))
-	}
-	if body.Answers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
-	}
-	if body.Examples == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
-	}
-	if body.PreservedBehaviors == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
-	}
-	if body.CoverageStatements == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", "body"))
-	}
-	if body.Progress != nil {
-		if err2 := ValidateTestWriterProgressTransport(body.Progress); err2 != nil {
+	if body.Work != nil {
+
+		if err2 := body.Work.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	for _, e := range body.Stories {
-		if e != nil {
-			if err2 := ValidateStorySummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Work.Kind()) {
+			case "assigned":
+				actual, _ := body.Work.AsAssigned()
+				if actual != nil {
+					if err2 := ValidateTestWriterAssignedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "reported":
+				actual, _ := body.Work.AsReported()
+				if actual != nil {
+					if err2 := ValidateTestWriterReportedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "findings":
+				actual, _ := body.Work.AsFindings()
+				if actual != nil {
+					if err2 := ValidateTestWriterFindingsTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "accepted":
+				actual, _ := body.Work.AsAccepted()
+				if actual != nil {
+					if err2 := ValidateTestWriterAcceptedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "could_not_run":
+				actual, _ := body.Work.AsCouldNotRun()
+				if actual != nil {
+					if err2 := ValidateTestWriterCouldNotRunTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dropped":
+				actual, _ := body.Work.AsDropped()
+				if actual != nil {
+					if err2 := ValidateTestWriterDroppedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "replaced":
+				actual, _ := body.Work.AsReplaced()
+				if actual != nil {
+					if err2 := ValidateTestWriterReplacedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_work":
+				actual, _ := body.Work.AsNoWork()
+				if actual != nil {
+					if err2 := ValidateTestWriterNoWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
+
 	}
-	for _, e := range body.RequiredTests {
-		if e != nil {
-			if err2 := ValidateRequiredTestTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Answers {
-		if e != nil {
-			if err2 := ValidateConfirmedAnswerTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.Examples {
-		if e != nil {
-			if err2 := ValidateAcceptanceExampleTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range body.CoverageStatements {
+	for _, e := range body.NextActions {
 		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("body.coverage_statements", "[*]"))
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if err2 := ValidateTestCoverageStatementTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
+			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
 			}
 		}
 	}
@@ -1838,21 +1769,6 @@ func ValidateListChangesResultTransport(body *ListChangesResultTransport) (err e
 	if body.OpenBuild != nil {
 		if err2 := ValidateOpenBuildSummaryTransport(body.OpenBuild); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return
-}
-
-// ValidateListTestWriterAssignmentsResultTransport runs the validations defined on ListTestWriterAssignmentsResultTransport.
-func ValidateListTestWriterAssignmentsResultTransport(body *ListTestWriterAssignmentsResultTransport) (err error) {
-	if body.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
-	}
-	for _, e := range body.Assignments {
-		if e != nil {
-			if err2 := ValidateTestWriterAssignmentSummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
 		}
 	}
 	return
@@ -2558,13 +2474,6 @@ func ValidateReportProgressResultTransport(body *ReportProgressResultTransport) 
 			}
 		}
 	}
-	for _, e := range body.Milestones {
-		if e != nil {
-			if err2 := ValidateProgressMilestoneTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
 	if body.UpdatedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *body.UpdatedAt, goa.FormatDateTime))
 	}
@@ -2607,21 +2516,86 @@ func ValidateReportTestsFinishedPayloadTransport(body *ReportTestsFinishedPayloa
 
 // ValidateReportTestsFinishedResultTransport runs the validations defined on ReportTestsFinishedResultTransport.
 func ValidateReportTestsFinishedResultTransport(body *ReportTestsFinishedResultTransport) (err error) {
-	if body.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if body.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
 	}
-	if body.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	if body.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
-	if body.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if body.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
-	}
-	if body.Progress != nil {
-		if err2 := ValidateTestWriterProgressTransport(body.Progress); err2 != nil {
+	if body.Work != nil {
+
+		if err2 := body.Work.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Work.Kind()) {
+			case "assigned":
+				actual, _ := body.Work.AsAssigned()
+				if actual != nil {
+					if err2 := ValidateTestWriterAssignedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "reported":
+				actual, _ := body.Work.AsReported()
+				if actual != nil {
+					if err2 := ValidateTestWriterReportedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "findings":
+				actual, _ := body.Work.AsFindings()
+				if actual != nil {
+					if err2 := ValidateTestWriterFindingsTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "accepted":
+				actual, _ := body.Work.AsAccepted()
+				if actual != nil {
+					if err2 := ValidateTestWriterAcceptedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "could_not_run":
+				actual, _ := body.Work.AsCouldNotRun()
+				if actual != nil {
+					if err2 := ValidateTestWriterCouldNotRunTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dropped":
+				actual, _ := body.Work.AsDropped()
+				if actual != nil {
+					if err2 := ValidateTestWriterDroppedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "replaced":
+				actual, _ := body.Work.AsReplaced()
+				if actual != nil {
+					if err2 := ValidateTestWriterReplacedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_work":
+				actual, _ := body.Work.AsNoWork()
+				if actual != nil {
+					if err2 := ValidateTestWriterNoWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	for _, e := range body.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
 		}
 	}
 	return
@@ -3266,77 +3240,6 @@ func ValidateWaitForBuilderAssignmentResultTransport(body *WaitForBuilderAssignm
 	for _, e := range body.Assignments {
 		if e != nil {
 			if err2 := ValidateBuilderAssignmentTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
-// ValidateWaitForTestWriterAssignmentPayloadTransport runs the validations defined on WaitForTestWriterAssignmentPayloadTransport.
-func ValidateWaitForTestWriterAssignmentPayloadTransport(body *WaitForTestWriterAssignmentPayloadTransport) (err error) {
-	if body.SinceVersion != nil {
-		if utf8.RuneCountInString(*body.SinceVersion) > 128 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.since_version", *body.SinceVersion, utf8.RuneCountInString(*body.SinceVersion), 128, false))
-		}
-	}
-	return
-}
-
-// ValidateWaitForTestWriterAssignmentResultTransport runs the validations defined on WaitForTestWriterAssignmentResultTransport.
-func ValidateWaitForTestWriterAssignmentResultTransport(body *WaitForTestWriterAssignmentResultTransport) (err error) {
-	if body.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
-	}
-	if body.Version == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
-	}
-	for _, e := range body.Assignments {
-		if e != nil {
-			if err2 := ValidateTestWriterAssignmentSummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return
-}
-
-// ValidateWithdrawQuestionPayloadTransport runs the validations defined on WithdrawQuestionPayloadTransport.
-func ValidateWithdrawQuestionPayloadTransport(body *WithdrawQuestionPayloadTransport) (err error) {
-	if body.QuestionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
-	}
-	if body.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
-	}
-	if body.QuestionID != nil {
-		if utf8.RuneCountInString(*body.QuestionID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
-		}
-	}
-	if body.Reason != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *body.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*body.Reason) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Reason) > 160 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 160, false))
-		}
-	}
-	return
-}
-
-// ValidateWithdrawQuestionResultTransport runs the validations defined on WithdrawQuestionResultTransport.
-func ValidateWithdrawQuestionResultTransport(body *WithdrawQuestionResultTransport) (err error) {
-	if body.QuestionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
-	}
-	if body.Answers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
-	}
-	for _, e := range body.Answers {
-		if e != nil {
-			if err2 := ValidatePersonQuestionAnswerTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -5668,96 +5571,6 @@ func ValidateOpenBuildSummaryTransport(body *OpenBuildSummaryTransport) (err err
 	return
 }
 
-// ValidatePersonQuestionAnswerTransport runs the validations defined on PersonQuestionAnswerTransport.
-func ValidatePersonQuestionAnswerTransport(body *PersonQuestionAnswerTransport) (err error) {
-	if body.QuestionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
-	}
-	if body.Question == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
-	}
-	if body.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
-	}
-	if body.AnsweredAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
-	}
-	if body.QuestionID != nil {
-		if utf8.RuneCountInString(*body.QuestionID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *body.QuestionID, utf8.RuneCountInString(*body.QuestionID), 1, true))
-		}
-	}
-	if body.AnsweredAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *body.AnsweredAt, goa.FormatDateTime))
-	}
-	return
-}
-
-// ValidatePersonQuestionSubjectTransport runs the validations defined on PersonQuestionSubjectTransport.
-func ValidatePersonQuestionSubjectTransport(body *PersonQuestionSubjectTransport) (err error) {
-	if body.Subject == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
-	}
-	if body.Subject != nil {
-
-		if err2 := body.Subject.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(body.Subject.Kind()) {
-			case "change_id":
-				actual, _ := body.Subject.AsChangeID()
-				if utf8.RuneCountInString(string(actual)) < 1 {
-					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
-				}
-			}
-		}
-
-	}
-	return
-}
-
-// ValidateProgressMilestoneTransport runs the validations defined on ProgressMilestoneTransport.
-func ValidateProgressMilestoneTransport(body *ProgressMilestoneTransport) (err error) {
-	if body.Kind == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
-	}
-	if body.Title == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
-	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
-	}
-	if body.Kind != nil {
-		if !(*body.Kind == "tests_accepted" || *body.Kind == "slice_check_passed" || *body.Kind == "verification" || *body.Kind == "review_submitted" || *body.Kind == "design_update_taken") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *body.Kind, []any{"tests_accepted", "slice_check_passed", "verification", "review_submitted", "design_update_taken"}))
-		}
-	}
-	if body.Title != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *body.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*body.Title) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Title) > 120 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *body.Title, utf8.RuneCountInString(*body.Title), 120, false))
-		}
-	}
-	if body.Status != nil {
-		if !(*body.Status == "in_progress" || *body.Status == "done" || *body.Status == "failed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"in_progress", "done", "failed"}))
-		}
-	}
-	if body.Detail != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *body.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*body.Detail) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 1, true))
-		}
-		if utf8.RuneCountInString(*body.Detail) > 160 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *body.Detail, utf8.RuneCountInString(*body.Detail), 160, false))
-		}
-	}
-	return
-}
-
 // ValidateProgressStepTransport runs the validations defined on ProgressStepTransport.
 func ValidateProgressStepTransport(body *ProgressStepTransport) (err error) {
 	if body.Title == nil {
@@ -6089,14 +5902,6 @@ func ValidateQuestionEditReviseTransport(body *QuestionEditReviseTransport) (err
 	}
 	if body.DraftOption != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.draft_option", *body.DraftOption, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-	}
-	return
-}
-
-// ValidateQuestionSubjectChangeIDTransport runs the validations defined on QuestionSubjectChangeIDTransport.
-func ValidateQuestionSubjectChangeIDTransport(body QuestionSubjectChangeIDTransport) (err error) {
-	if utf8.RuneCountInString(string(body)) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(body), utf8.RuneCountInString(string(body)), 1, true))
 	}
 	return
 }
@@ -6584,6 +6389,16 @@ func ValidateRequiredTestTransport(body *RequiredTestTransport) (err error) {
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range body.QuestionIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.question_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
 			}
 		}
 	}
@@ -8464,33 +8279,6 @@ func ValidateStudioWireResponseTransport(body *StudioWireResponseTransport) (err
 	return
 }
 
-// ValidateTeamMessageRefTransport runs the validations defined on TeamMessageRefTransport.
-func ValidateTeamMessageRefTransport(body *TeamMessageRefTransport) (err error) {
-	if body.Channel == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
-	}
-	if body.Seq == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("seq", "body"))
-	}
-	if body.SentAtMs == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
-	}
-	if body.Channel != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", *body.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-	}
-	if body.Seq != nil {
-		if *body.Seq < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *body.Seq, 1, true))
-		}
-	}
-	if body.SentAtMs != nil {
-		if *body.SentAtMs < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", *body.SentAtMs, 0, true))
-		}
-	}
-	return
-}
-
 // ValidateTestCoverageReferenceTransport runs the validations defined on TestCoverageReferenceTransport.
 func ValidateTestCoverageReferenceTransport(body TestCoverageReferenceTransport) (err error) {
 	if utf8.RuneCountInString(string(body)) < 1 {
@@ -8596,8 +8384,52 @@ func ValidateTestRepairStateTransport(body TestRepairStateTransport) (err error)
 	return
 }
 
-// ValidateTestWriterAssignmentSummaryTransport runs the validations defined on TestWriterAssignmentSummaryTransport.
-func ValidateTestWriterAssignmentSummaryTransport(body *TestWriterAssignmentSummaryTransport) (err error) {
+// ValidateTestWriterAcceptedTransport runs the validations defined on TestWriterAcceptedTransport.
+func ValidateTestWriterAcceptedTransport(body *TestWriterAcceptedTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.CheckedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
+	}
+	if body.Report != nil {
+		if *body.Report < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.CheckedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *body.CheckedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateTestWriterAssignedTransport runs the validations defined on TestWriterAssignedTransport.
+func ValidateTestWriterAssignedTransport(body *TestWriterAssignedTransport) (err error) {
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.Assignment != nil {
+		if err2 := ValidateTestWriterAssignmentTransport(body.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateTestWriterAssignmentTransport runs the validations defined on TestWriterAssignmentTransport.
+func ValidateTestWriterAssignmentTransport(body *TestWriterAssignmentTransport) (err error) {
 	if body.ChangeID == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
 	}
@@ -8610,9 +8442,182 @@ func ValidateTestWriterAssignmentSummaryTransport(body *TestWriterAssignmentSumm
 	if body.Progress == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
 	}
+	if body.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if body.WorkingFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
+	}
+	if body.DesignSource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("design_source", "body"))
+	}
+	if body.Stories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if body.RequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required_tests", "body"))
+	}
+	if body.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if body.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	if body.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if body.CoverageStatements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", "body"))
+	}
 	if body.Progress != nil {
 		if err2 := ValidateTestWriterProgressTransport(body.Progress); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range body.Stories {
+		if e != nil {
+			if err2 := ValidateStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.RequiredTests {
+		if e != nil {
+			if err2 := ValidateRequiredTestTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Answers {
+		if e != nil {
+			if err2 := ValidateConfirmedAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Examples {
+		if e != nil {
+			if err2 := ValidateAcceptanceExampleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.CoverageStatements {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.coverage_statements", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateTestCoverageStatementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateTestWriterCouldNotRunTransport runs the validations defined on TestWriterCouldNotRunTransport.
+func ValidateTestWriterCouldNotRunTransport(body *TestWriterCouldNotRunTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if body.CheckedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
+	}
+	if body.Report != nil {
+		if *body.Report < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 1, true))
+		}
+	}
+	if body.Reason != nil {
+		if utf8.RuneCountInString(*body.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *body.Reason, utf8.RuneCountInString(*body.Reason), 1024, false))
+		}
+	}
+	if body.Step != nil {
+		if utf8.RuneCountInString(*body.Step) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *body.Step, utf8.RuneCountInString(*body.Step), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Step) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *body.Step, utf8.RuneCountInString(*body.Step), 512, false))
+		}
+	}
+	if body.CheckedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *body.CheckedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateTestWriterDroppedTransport runs the validations defined on TestWriterDroppedTransport.
+func ValidateTestWriterDroppedTransport(body *TestWriterDroppedTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if body.Report != nil {
+		if *body.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateTestWriterFindingsTransport runs the validations defined on TestWriterFindingsTransport.
+func ValidateTestWriterFindingsTransport(body *TestWriterFindingsTransport) (err error) {
+	if body.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if body.Assignment != nil {
+		if err2 := ValidateTestWriterAssignmentTransport(body.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateTestWriterNextActionTransport runs the validations defined on TestWriterNextActionTransport.
+func ValidateTestWriterNextActionTransport(body TestWriterNextActionTransport) (err error) {
+	if !(string(body) == "get_test_writer_assignment" || string(body) == "report_tests_finished" || string(body) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+	}
+	return
+}
+
+// ValidateTestWriterNoWorkTransport runs the validations defined on TestWriterNoWorkTransport.
+func ValidateTestWriterNoWorkTransport(body *TestWriterNoWorkTransport) (err error) {
+	if body.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if body.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "none_yet") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"none_yet"}))
+		}
+	}
+	if body.WhileWaiting != nil {
+		if !(string(*body.WhileWaiting) == "finish_turn" || string(*body.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*body.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -8663,6 +8668,58 @@ func ValidateTestWriterProgressTransport(body *TestWriterProgressTransport) (err
 	if body.Report != nil {
 		if *body.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateTestWriterReplacedTransport runs the validations defined on TestWriterReplacedTransport.
+func ValidateTestWriterReplacedTransport(body *TestWriterReplacedTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if body.ReplacementChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_change_id", "body"))
+	}
+	if body.ReplacementRequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_request_revision", "body"))
+	}
+	if body.Report != nil {
+		if *body.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateTestWriterReportedTransport runs the validations defined on TestWriterReportedTransport.
+func ValidateTestWriterReportedTransport(body *TestWriterReportedTransport) (err error) {
+	if body.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if body.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if body.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if body.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if body.Report != nil {
+		if *body.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *body.Report, 0, true))
+		}
+	}
+	if body.WhileWaiting != nil {
+		if !(string(*body.WhileWaiting) == "finish_turn" || string(*body.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*body.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return
@@ -9397,6 +9454,14 @@ func ValidateVerificationScenariosTransport(body *VerificationScenariosTransport
 func ValidateVerificationStageTransport(body VerificationStageTransport) (err error) {
 	if !(string(body) == "checkout" || string(body) == "build" || string(body) == "compile" || string(body) == "describe" || string(body) == "suite" || string(body) == "report" || string(body) == "supervise") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	}
+	return
+}
+
+// ValidateWaitingInstructionTransport runs the validations defined on WaitingInstructionTransport.
+func ValidateWaitingInstructionTransport(body WaitingInstructionTransport) (err error) {
+	if !(string(body) == "finish_turn" || string(body) == "read_again") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"finish_turn", "read_again"}))
 	}
 	return
 }

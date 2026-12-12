@@ -640,7 +640,7 @@ func (s *Server) runRole(
 		trace.SpanFromContext(ctx).SetAttributes(attribute.String("team.role", role.Role))
 		return userTeamError(teamUnavailable(ctx, "run_terminal", "hc"))
 	}
-	if bindErr := s.state.bindAgentSession(role.Handle, created.Address); bindErr != nil {
+	if bindErr := s.state.bindAgentSession(role.Handle, created.Address, choice.Client); bindErr != nil {
 		return userTeamError(stateUnavailable(ctx, "bind_agent",
 			errors.Join(s.recordWriteFailure(bindErr), s.removeTerminal(ctx, client, created))))
 	}

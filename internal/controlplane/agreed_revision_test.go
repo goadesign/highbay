@@ -640,7 +640,7 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 	require.NoError(t, err, "a waiting proposal leaves the agreed revision buildable")
 	assert.Equal(t, agreed.RequestRevision, started.Build.RequestRevision)
 	assert.True(t, started.Build.InForce)
-	tests, err := cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	tests, err := getTestWriterMaterial(cp, agreedTestWriter)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"ping_flow"}, flowKeys(tests.Stories), "the build holds the agreed Story")
 
@@ -649,7 +649,7 @@ func TestBuildsFollowTheAgreedRevision(t *testing.T) {
 		build := mustStartedBuild(t, cp, agreedUser, "chg")
 		builder, err := cp.GetBuilderAssignment(agreedBuilder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
 		require.NoError(t, err)
-		tests, err := cp.GetTestWriterAssignment(agreedTestWriter, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+		tests, err := getTestWriterMaterial(cp, agreedTestWriter)
 		require.NoError(t, err)
 		return map[string]bool{"build": build.InForce, "builder": builder.InForce, "test writer": tests.InForce}
 	}

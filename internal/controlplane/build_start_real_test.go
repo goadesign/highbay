@@ -68,7 +68,7 @@ func TestStartBuildUsesTheProductionCopy(t *testing.T) {
 				assert.Equal(t, g0, productionBuildGit(t, folder, "rev-parse", "HEAD"))
 				assert.Equal(t, branch, productionBuildGit(t, folder, "symbolic-ref", "--short", "HEAD"))
 			}
-			assignment, err := cp.GetTestWriterAssignment(asCaller(studioOwner, CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+			assignment, err := getTestWriterMaterial(cp, asCaller(studioOwner, CallerTestWriter))
 			require.NoError(t, err)
 			finding, ok := assignment.Progress.Tests.AsNeedsChanges()
 			require.True(t, ok)

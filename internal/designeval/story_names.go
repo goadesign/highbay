@@ -87,11 +87,12 @@ func mapStoryFlows(stories []StorySummary) ([]StoryScenario, []StoryDraft, []sto
 				seenExampleIDs[id] = true
 			}
 			item := StoryScenario{
-				Story:      st.Name,
-				Key:        flow.Key,
-				Scenario:   scenario,
-				Hook:       hook,
-				ExampleIDs: slices.Clone(flow.ExampleIDs),
+				Story:       st.Name,
+				Key:         flow.Key,
+				Scenario:    scenario,
+				Hook:        hook,
+				ExampleIDs:  slices.Clone(flow.ExampleIDs),
+				QuestionIDs: slices.Clone(flow.DecisionKeys),
 			}
 			byScenario[scenario] = item
 			byHook[hook] = item

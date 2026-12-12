@@ -222,7 +222,7 @@ func TestReportV1RetainsADeletedDroppedBranch(t *testing.T) {
 	require.NoError(t, err)
 	card = mustConfirmNoop(t, cp, user, card)
 	saveStudioWorkerBuildFixture(t, cp, card)
-	_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+	_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 	productionBuildGit(t, workspace, "branch", "-D", "highbay/tests-1")
 	productionBuildGit(t, folder, "merge", "--no-edit", foreign)

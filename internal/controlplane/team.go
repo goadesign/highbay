@@ -686,10 +686,13 @@ func (c *ControlPlane) superviseTeam() {
 // not read its current assignment, the generation owed: its build (change,
 // revision and start) and what the role's assignment shows of the verdicts.
 // The builder's adds the accepted commit; the test writer's adds the report
-// number and the verdict's time. Every non-accepting verdict gives the test
-// writer a new generation, while an acceptance ends the test writer's work on
-// that build and gives the builder a new unread generation while no run of the
-// open build has passed.
+// number and the verdict's time. Every verdict gives the test writer a new
+// generation, an acceptance included: it ends the test writer's work on that
+// build (and gives the builder a new unread generation while no run of the
+// open build has passed), but the accepted outcome is still news the test
+// writer must read. A dropped build whose test writer cycle has not
+// concluded, and a newer build that replaced an in-flight unread cycle, owe
+// the test writer a generation the same way.
 func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignments, error) {
 	if err := ctx.Err(); err != nil {
 		return TeamAssignments{}, err
@@ -748,15 +751,31 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 	}
 	var saved buildFile
 	var found bool
+	var finishedTester testerCycleSnapshot
+	var hasFinishedTester bool
 	if loadErr == nil {
 		var state projectBuilds
 		state, loadErr = c.cards.loadProjectBuilds()
+		finishedTester, hasFinishedTester = lastTesterFinishedCycle(state.Finished)
 		if state.Current != nil {
 			saved, found = *state.Current, true
 		} else if count := len(state.Finished); count > 0 {
 			finished := state.Finished[count-1]
 			result.BuildIdentity = &BuildIdentity{ChangeID: finished.ChangeID, StartedAt: finished.StartedAt}
 			result.Merged, result.Dropped = finished.Merge != nil, finished.Merge == nil
+			if hasFinishedTester && finishedTester.state == testsAccepted && !finishedTester.read {
+				generation, genErr := assignmentGeneration(struct {
+					Change  string
+					Started time.Time
+					Report  int
+					Checked time.Time
+				}{finishedTester.changeID, finishedTester.startedAt, finishedTester.report, finishedTester.checkedAt})
+				if genErr != nil {
+					loadErr = genErr
+				} else {
+					result.Unread = append(result.Unread, AssignmentGeneration{Role: "test_writer", Generation: generation})
+				}
+			}
 		}
 	}
 	if loadErr == nil && found {
@@ -782,6 +801,20 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 			setupReady := target == nil || result.TargetReady
 			if !result.Dropped && !result.Paused && setupReady && c.usableBuild(saved) {
 				builds = append(builds, heldBuild{file: saved, record: record, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()})
+			}
+			if result.Dropped && testerBuildUsesWriter(saved, c.storedEvaluator()) && !cycleFromBuild(saved).concluded() {
+				generation, genErr := assignmentGeneration(struct {
+					Change, Revision string
+					Started          time.Time
+					Report           int
+					Checked          time.Time
+					State            string
+				}{saved.ChangeID, saved.RequestRevision, saved.StartedAt, saved.ReportNumber, saved.TestWriter.CheckedAt, saved.TestWriter.State})
+				if genErr != nil {
+					loadErr = genErr
+				} else {
+					result.Unread = append(result.Unread, AssignmentGeneration{Role: "test_writer", Generation: generation})
+				}
 			}
 		}
 	}
@@ -907,18 +940,32 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 		}
 		if testWriterHasWork(build) {
 			result.TestWriterHasWork = true
-			if !saved.TestWriter.Read {
-				generation, err := assignmentGeneration(struct {
-					Change, Revision string
-					Started          time.Time
-					Report           int
-					Checked          time.Time
-				}{saved.ChangeID, saved.RequestRevision, saved.StartedAt, saved.ReportNumber, saved.TestWriter.CheckedAt})
-				if err != nil {
-					return TeamAssignments{}, err
-				}
-				result.Unread = append(result.Unread, AssignmentGeneration{Role: "test_writer", Generation: generation})
+		}
+		// An accepted verdict ends the test writer's work but is still news
+		// it must read, and a superseded in-flight cycle is replaced news:
+		// each unread one owes a generation like an unread verdict does.
+		replacedOwed := hasFinishedTester && finishedTester.inFlightUnread() &&
+			saved.TestWriter.State == testsAssigned && !saved.TestWriter.Read
+		if (testWriterHasWork(build) && !saved.TestWriter.Read) ||
+			(saved.TestWriter.State == testsAccepted && !saved.TestWriter.Read) || replacedOwed {
+			var finishedChange string
+			var finishedStarted time.Time
+			if replacedOwed {
+				finishedChange, finishedStarted = finishedTester.changeID, finishedTester.startedAt
 			}
+			generation, err := assignmentGeneration(struct {
+				Change, Revision string
+				Started          time.Time
+				Report           int
+				Checked          time.Time
+				FinishedChange   string
+				FinishedStarted  time.Time
+			}{saved.ChangeID, saved.RequestRevision, saved.StartedAt, saved.ReportNumber, saved.TestWriter.CheckedAt,
+				finishedChange, finishedStarted})
+			if err != nil {
+				return TeamAssignments{}, err
+			}
+			result.Unread = append(result.Unread, AssignmentGeneration{Role: "test_writer", Generation: generation})
 		}
 		if result.WorkerTasks == nil {
 			result.WorkerTasks = make(map[string]BuildWork, 2)

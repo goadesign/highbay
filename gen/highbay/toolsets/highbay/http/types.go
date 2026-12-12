@@ -138,32 +138,6 @@ type (
 		// reads this change with get_change.
 		DesignUpdates *DesignUpdatesTransport `json:"design_updates,omitempty"`
 	}
-	// AskPersonPayloadTransport is the internal JSON transport type for AskPersonPayload.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	AskPersonPayloadTransport struct {
-		// The exact question to ask the person, in Markdown.
-		Question *string `json:"question"`
-		// What the question is about. Required from the Architect; refused from every
-		// other role, whose subject Highbay derives.
-		Subject *PersonQuestionSubjectTransport `json:"subject,omitempty"`
-	}
-	// AskPersonResultTransport is the internal JSON transport type for AskPersonResult.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	AskPersonResultTransport struct {
-		// Saved person question identifier; withdraw_question takes it.
-		QuestionID *string `json:"question_id"`
-		// Saved change or whole project the question is about, as Highbay recorded it.
-		Subject *PersonQuestionSubjectTransport `json:"subject"`
-		// Exact Project channel service post carrying the question.
-		Message *TeamMessageRefTransport `json:"message"`
-		// Answers to this agent's earlier questions, each delivered once; empty when
-		// none await delivery.
-		Answers []*PersonQuestionAnswerTransport `json:"answers"`
-	}
 	// BeginChangePayloadTransport is the internal JSON transport type for BeginChangePayload.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -1076,63 +1050,20 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GetTestWriterAssignmentPayloadTransport struct {
-		// Change Card identifier from list_test_writer_assignments.
-		ChangeID *string `json:"change_id"`
 	}
 	// GetTestWriterAssignmentResultTransport is the internal JSON transport type for GetTestWriterAssignmentResult.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	GetTestWriterAssignmentResultTransport struct {
-		// Change Card the tests are for.
-		ChangeID *string `json:"change_id"`
-		// Change Card revision the tests are for; report_tests_finished takes it.
-		RequestRevision *string `json:"request_revision"`
-		// True when request_revision is the change's agreed revision, the one in
-		// force, as get_build reports it. It stays true while a proposed revision
-		// waits and when a refreshed draft is adopted without changing
-		// request_revision. If adoption or confirmation changes the agreed
-		// request_revision, it becomes false; the assignment stays on the earlier
-		// revision until the user builds again.
-		InForce *bool `json:"in_force"`
-		// Where this assignment stands.
-		Progress *TestWriterProgressTransport `json:"progress"`
-		// Highbay's findings, one problem per item, with no absolute path: as many as
-		// progress gives in finding_count when its state is needs_changes, and none in
-		// any other state. Fix them in working_folder, then report again.
-		Findings []string `json:"findings"`
-		// Folder to write the tests in: your own working copy of the project,
-		// .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit
-		// there: Highbay commits what it accepts.
-		WorkingFolder *string `json:"working_folder"`
-		// The canonical design source as agreed at request_revision, copied when this
-		// build started; later revisions do not change it.
-		DesignSource *string `json:"design_source"`
-		// The Story as agreed at request_revision, in declaration order. It does not
-		// change when the change is revised later.
-		Stories []*StorySummaryTransport `json:"stories"`
-		// One test per finished flow of stories, in declaration order; unfinished
-		// flows require none.
-		RequiredTests []*RequiredTestTransport `json:"required_tests"`
-		// Each question of the change as agreed at request_revision with the answer
-		// the user confirmed, in question order, copied when this build started; empty
-		// when the agreed revision asked none. The tests must hold the service to
-		// every answer.
-		Answers []*ConfirmedAnswerTransport `json:"answers"`
-		// The confirmation examples as agreed at request_revision, exactly as the user
-		// confirmed them, copied when this build started; may be empty on Studio
-		// builds whose concrete examples live on Story flows (see
-		// required_tests[].example_ids). The tests must hold the service to each
-		// expected outcome.
-		Examples []*AcceptanceExampleTransport `json:"examples"`
-		// The existing behaviors the change as agreed at request_revision keeps,
-		// copied when this build started; empty when it names none. The tests must
-		// hold the service to each.
-		PreservedBehaviors []string `json:"preserved_behaviors"`
-		// Statements submitted with the latest report, retained for correction after
-		// findings or a check that could not run; empty before any report or when none
-		// were stated.
-		CoverageStatements []*TestCoverageStatementTransport `json:"coverage_statements"`
+		// Where the test writer's work stands: assigned with its assignment in full,
+		// reported while Highbay's check runs, findings with its assignment in full,
+		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+		// while waiting for a build.
+		Work *TestWriterWork `json:"work"`
+		// The calls valid from this outcome, computed by the same transition code that
+		// validates calls.
+		NextActions []*TestWriterNextActionTransport `json:"next_actions"`
 	}
 	// GetVerificationPayloadTransport is the internal JSON transport type for GetVerificationPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1283,20 +1214,6 @@ type (
 		// The project's open build and the last agreement in its newest accepted
 		// target. Absent after the build closes. version changes with it.
 		OpenBuild *OpenBuildSummaryTransport `json:"open_build,omitempty"`
-	}
-	// ListTestWriterAssignmentsPayloadTransport is the internal JSON transport type for ListTestWriterAssignmentsPayload.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	ListTestWriterAssignmentsPayloadTransport struct {
-	}
-	// ListTestWriterAssignmentsResultTransport is the internal JSON transport type for ListTestWriterAssignmentsResult.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	ListTestWriterAssignmentsResultTransport struct {
-		// The open build's assignment while it needs this role; empty otherwise.
-		Assignments []*TestWriterAssignmentSummaryTransport `json:"assignments"`
 	}
 	// ListTracesPayloadTransport is the internal JSON transport type for ListTracesPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -1726,10 +1643,6 @@ type (
 		NextStep *string `json:"next_step,omitempty"`
 		// Ordered checklist of up to eight steps for the reported work.
 		Steps []*ProgressStepTransport `json:"steps,omitempty"`
-		// Server-owned milestone rows Highbay derived from saved state for this exact
-		// assignment when the checklist was read. Empty when no milestone binds to
-		// this assignment; never accepted from report_progress input.
-		Milestones []*ProgressMilestoneTransport `json:"milestones,omitempty"`
 		// UTC timestamp recorded by Highbay when this progress update was accepted.
 		UpdatedAt *string `json:"updated_at"`
 	}
@@ -1752,19 +1665,14 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	ReportTestsFinishedResultTransport struct {
-		// Change Card the tests are for; get_test_writer_assignment takes it.
-		ChangeID *string `json:"change_id"`
-		// Change Card revision the tests are for.
-		RequestRevision *string `json:"request_revision"`
-		// True when request_revision is the change's agreed revision, the one in
-		// force, as get_build reports it. It stays true while a proposed revision
-		// waits and when a refreshed draft is adopted without changing
-		// request_revision. If adoption or confirmation changes the agreed
-		// request_revision, it becomes false; the assignment stays on the earlier
-		// revision until the user builds again.
-		InForce *bool `json:"in_force"`
-		// Where this assignment stands.
-		Progress *TestWriterProgressTransport `json:"progress"`
+		// Where the test writer's work stands: assigned with its assignment in full,
+		// reported while Highbay's check runs, findings with its assignment in full,
+		// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+		// while waiting for a build.
+		Work *TestWriterWork `json:"work"`
+		// The calls valid from this outcome, computed by the same transition code that
+		// validates calls.
+		NextActions []*TestWriterNextActionTransport `json:"next_actions"`
 	}
 	// ReviewVerificationPayloadTransport is the internal JSON transport type for ReviewVerificationPayload.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -2165,48 +2073,6 @@ type (
 		// Opaque value naming this list. Pass it as since_version to wait until the
 		// list differs; compare it only for equality.
 		Version *string `json:"version"`
-	}
-	// WaitForTestWriterAssignmentPayloadTransport is the internal JSON transport type for WaitForTestWriterAssignmentPayload.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	WaitForTestWriterAssignmentPayloadTransport struct {
-		// version returned by your last wait_for_test_writer_assignment call. Omit it
-		// on the first call.
-		SinceVersion *string `json:"since_version,omitempty"`
-	}
-	// WaitForTestWriterAssignmentResultTransport is the internal JSON transport type for WaitForTestWriterAssignmentResult.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	WaitForTestWriterAssignmentResultTransport struct {
-		// The open build's assignment while it needs this role, exactly as
-		// list_test_writer_assignments returns it; empty otherwise.
-		Assignments []*TestWriterAssignmentSummaryTransport `json:"assignments"`
-		// Opaque value naming this list. Pass it as since_version to wait until the
-		// list differs; compare it only for equality.
-		Version *string `json:"version"`
-	}
-	// WithdrawQuestionPayloadTransport is the internal JSON transport type for WithdrawQuestionPayload.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	WithdrawQuestionPayloadTransport struct {
-		// Saved person question to withdraw.
-		QuestionID *string `json:"question_id"`
-		// Short reason the question no longer needs the person's answer.
-		Reason *string `json:"reason"`
-	}
-	// WithdrawQuestionResultTransport is the internal JSON transport type for WithdrawQuestionResult.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	WithdrawQuestionResultTransport struct {
-		// Saved person question identifier that was withdrawn.
-		QuestionID *string `json:"question_id"`
-		// Answers to this agent's questions, each delivered once; empty when none
-		// await delivery.
-		Answers []*PersonQuestionAnswerTransport `json:"answers"`
 	}
 	// AcceptanceExampleTransport is the internal JSON transport type for AcceptanceExampleTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3528,43 +3394,6 @@ type (
 	// the public tool type.
 	OperatorEvaluatorTestsTransport struct {
 	}
-	// PersonQuestionAnswerTransport is the internal JSON transport type for PersonQuestionAnswerTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	PersonQuestionAnswerTransport struct {
-		// Saved person question this answer settles.
-		QuestionID *string `json:"question_id"`
-		// The exact question the agent asked.
-		Question *string `json:"question"`
-		// The person's exact answer text.
-		Answer *string `json:"answer"`
-		// When the person sent the answer.
-		AnsweredAt *string `json:"answered_at"`
-	}
-	// PersonQuestionSubjectTransport is the internal JSON transport type for PersonQuestionSubjectTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	PersonQuestionSubjectTransport struct {
-		// Exactly one subject: a saved change, or the whole project.
-		Subject *QuestionSubject `json:"subject"`
-	}
-	// ProgressMilestoneTransport is the internal JSON transport type for ProgressMilestoneTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	ProgressMilestoneTransport struct {
-		// Which server-owned transition this row records.
-		Kind *string `json:"kind"`
-		// Short plain-English name of the milestone, recorded by Highbay.
-		Title *string `json:"title"`
-		// Derived state of this milestone for the exact assignment the checklist
-		// belongs to.
-		Status *string `json:"status"`
-		// Optional short Highbay-recorded note, such as the verification outcome.
-		Detail *string `json:"detail,omitempty"`
-	}
 	// ProgressStepTransport is the internal JSON transport type for ProgressStepTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3597,12 +3426,6 @@ type (
 		// Guidance explaining that the check is still running on the server and that
 		// calling check_project again waits on the same operation.
 		Message *string `json:"message"`
-	}
-	// ProjectSubjectTransport is the internal JSON transport type for ProjectSubjectTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	ProjectSubjectTransport struct {
 	}
 	// PromotionApprovalTransport is the internal JSON transport type for PromotionApprovalTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -3773,11 +3596,6 @@ type (
 		// this option. Omit it when every option works with the draft as it stands.
 		DraftOption *string `json:"draft_option,omitempty"`
 	}
-	// QuestionSubjectChangeIDTransport is the internal JSON transport type for QuestionSubjectChangeIDTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	QuestionSubjectChangeIDTransport string
 	// RecordedCommitmentTransport is the internal JSON transport type for RecordedCommitmentTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -3995,9 +3813,16 @@ type (
 		Scenario *string `json:"scenario"`
 		// Hook method the test writer implements for the scenario.
 		Hook *string `json:"hook"`
-		// Concrete Example IDs declared on this finished flow in the agreed Story;
-		// omitted when the flow declares no flow-level examples.
+		// Candidate coverage Example IDs for this scenario: the concrete Example IDs
+		// declared on this finished flow in the agreed Story; omitted when the flow
+		// declares no flow-level examples. On a build without a system design, every
+		// examples[].id in the assignment is a candidate.
 		ExampleIds []*string `json:"example_ids,omitempty"`
+		// Candidate coverage question IDs for this scenario: confirmed answers whose
+		// Decision is anchored to this flow. On a build without a system design, every
+		// answers[].id in the assignment. A coverage statement may claim only these
+		// IDs for this scenario; omitted when the scenario has no anchored answers.
+		QuestionIds []*string `json:"question_ids,omitempty"`
 		// Agreements that added or changed this flow, in build order.
 		TouchingAgreements []*BuildAgreementTransport `json:"touching_agreements"`
 	}
@@ -5028,19 +4853,6 @@ type (
 		// Response body or message shape.
 		Body *StudioContractValueTransport `json:"body,omitempty"`
 	}
-	// TeamMessageRefTransport is the internal JSON transport type for TeamMessageRefTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	TeamMessageRefTransport struct {
-		// Chorus target (#channel or @handle) carrying the message.
-		Channel *string `json:"channel"`
-		// Monotonic sequence number of the message within channel.
-		Seq *int `json:"seq"`
-		// Unix timestamp in milliseconds recorded by Chorus when the message was
-		// posted.
-		SentAtMs *int64 `json:"sent_at_ms"`
-	}
 	// TestCoverageNotRecordedTransport is the internal JSON transport type for TestCoverageNotRecordedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5059,12 +4871,13 @@ type (
 	TestCoverageStatementTransport struct {
 		// Exact declared scenario identifier.
 		Scenario *TestCoverageReferenceTransport `json:"scenario"`
-		// Question IDs from the assignment's answers[].id; empty when this statement
-		// names only examples.
+		// Candidate question IDs for this scenario from the assignment's
+		// required_tests[].question_ids (on a build without a system design,
+		// answers[].id); empty when this statement names only examples.
 		QuestionIds []*TestCoverageReferenceTransport `json:"question_ids"`
-		// Example IDs from the assignment's examples[].id or from the matching
-		// scenario's required_tests[].example_ids; empty when this statement names
-		// only answers.
+		// Candidate Example IDs for this scenario from the matching required test's
+		// example_ids (on a build without a system design, examples[].id); empty when
+		// this statement names only answers.
 		ExampleIds []*TestCoverageReferenceTransport `json:"example_ids"`
 		// Plain-language interaction or outcome the writer says exercises these
 		// requirements. The person reads it in Validate and the merged design.
@@ -5099,14 +4912,39 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	TestRepairStateTransport string
-	// TestWriterAssignmentSummaryTransport is the internal JSON transport type for TestWriterAssignmentSummaryTransport.
+	// TestWriterAcceptedTransport is the internal JSON transport type for TestWriterAcceptedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
-	TestWriterAssignmentSummaryTransport struct {
-		// Change Card the tests are for; get_test_writer_assignment takes it.
+	TestWriterAcceptedTransport struct {
+		// Change Card the tests are for.
 		ChangeID *string `json:"change_id"`
 		// Change Card revision the tests are for.
+		RequestRevision *string `json:"request_revision"`
+		// Number of the report Highbay accepted.
+		Report *int `json:"report"`
+		// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
+		// hex characters).
+		Commit *string `json:"commit"`
+		// When Highbay's check reached this verdict.
+		CheckedAt *string `json:"checked_at"`
+	}
+	// TestWriterAssignedTransport is the internal JSON transport type for TestWriterAssignedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterAssignedTransport struct {
+		// The test writer's assignment for this build in full.
+		Assignment *TestWriterAssignmentTransport `json:"assignment"`
+	}
+	// TestWriterAssignmentTransport is the internal JSON transport type for TestWriterAssignmentTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterAssignmentTransport struct {
+		// Change Card the tests are for.
+		ChangeID *string `json:"change_id"`
+		// Change Card revision the tests are for; report_tests_finished takes it.
 		RequestRevision *string `json:"request_revision"`
 		// True when request_revision is the change's agreed revision, the one in
 		// force, as get_build reports it. It stays true while a proposed revision
@@ -5117,6 +4955,97 @@ type (
 		InForce *bool `json:"in_force"`
 		// Where this assignment stands.
 		Progress *TestWriterProgressTransport `json:"progress"`
+		// Highbay's findings, one problem per item, with no absolute path: as many as
+		// progress gives in finding_count when its state is needs_changes, and none in
+		// any other state. Fix them in working_folder, then report again.
+		Findings []string `json:"findings"`
+		// Folder to write the tests in: your own working copy of the project,
+		// .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit
+		// there: Highbay commits what it accepts.
+		WorkingFolder *string `json:"working_folder"`
+		// The canonical design source as agreed at request_revision, copied when this
+		// build started; later revisions do not change it.
+		DesignSource *string `json:"design_source"`
+		// The Story as agreed at request_revision, in declaration order. It does not
+		// change when the change is revised later.
+		Stories []*StorySummaryTransport `json:"stories"`
+		// One test per finished flow of stories, in declaration order; unfinished
+		// flows require none.
+		RequiredTests []*RequiredTestTransport `json:"required_tests"`
+		// Each question of the change as agreed at request_revision with the answer
+		// the user confirmed, in question order, copied when this build started; empty
+		// when the agreed revision asked none. The tests must hold the service to
+		// every answer.
+		Answers []*ConfirmedAnswerTransport `json:"answers"`
+		// The confirmation examples as agreed at request_revision, exactly as the user
+		// confirmed them, copied when this build started; may be empty on Studio
+		// builds whose concrete examples live on Story flows (see
+		// required_tests[].example_ids). The tests must hold the service to each
+		// expected outcome.
+		Examples []*AcceptanceExampleTransport `json:"examples"`
+		// The existing behaviors the change as agreed at request_revision keeps,
+		// copied when this build started; empty when it names none. The tests must
+		// hold the service to each.
+		PreservedBehaviors []string `json:"preserved_behaviors"`
+		// Statements submitted with the latest report, retained for correction after
+		// findings or a check that could not run; empty before any report or when none
+		// were stated.
+		CoverageStatements []*TestCoverageStatementTransport `json:"coverage_statements"`
+	}
+	// TestWriterCouldNotRunTransport is the internal JSON transport type for TestWriterCouldNotRunTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterCouldNotRunTransport struct {
+		// Change Card the tests are for.
+		ChangeID *string `json:"change_id"`
+		// Change Card revision the tests are for.
+		RequestRevision *string `json:"request_revision"`
+		// Number of the report whose check could not run.
+		Report *int `json:"report"`
+		// Why the check could not run.
+		Reason *string `json:"reason"`
+		// What the user does so the check can run.
+		Step *string `json:"step"`
+		// When Highbay's check stopped.
+		CheckedAt *string `json:"checked_at"`
+	}
+	// TestWriterDroppedTransport is the internal JSON transport type for TestWriterDroppedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterDroppedTransport struct {
+		// Change Card the dropped build was for.
+		ChangeID *string `json:"change_id"`
+		// Change Card revision the dropped build was for.
+		RequestRevision *string `json:"request_revision"`
+		// Number of the test writer's latest report of the dropped build: 0 when it
+		// never reported.
+		Report *int `json:"report"`
+	}
+	// TestWriterFindingsTransport is the internal JSON transport type for TestWriterFindingsTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterFindingsTransport struct {
+		// The test writer's assignment for this build in full, including its findings.
+		Assignment *TestWriterAssignmentTransport `json:"assignment"`
+	}
+	// TestWriterNextActionTransport is the internal JSON transport type for TestWriterNextActionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterNextActionTransport string
+	// TestWriterNoWorkTransport is the internal JSON transport type for TestWriterNoWorkTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterNoWorkTransport struct {
+		// Why there is no work.
+		Reason *string `json:"reason"`
+		// Finish the turn or read again while waiting, as the launch record of this
+		// client decides.
+		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestWriterProgressTransport is the internal JSON transport type for TestWriterProgressTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5135,6 +5064,38 @@ type (
 		// Number of the test writer's latest report of this build: 0 until its first
 		// report, and one more with each report_tests_finished.
 		Report *int `json:"report"`
+	}
+	// TestWriterReplacedTransport is the internal JSON transport type for TestWriterReplacedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterReplacedTransport struct {
+		// Change Card the replaced attempt was for.
+		ChangeID *string `json:"change_id"`
+		// Change Card revision the replaced attempt was for.
+		RequestRevision *string `json:"request_revision"`
+		// Number of the test writer's latest report of the replaced attempt: 0 when it
+		// never reported.
+		Report *int `json:"report"`
+		// Change Card of the build that replaced this attempt.
+		ReplacementChangeID *string `json:"replacement_change_id"`
+		// Change Card revision of the build that replaced this attempt.
+		ReplacementRequestRevision *string `json:"replacement_request_revision"`
+	}
+	// TestWriterReportedTransport is the internal JSON transport type for TestWriterReportedTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	TestWriterReportedTransport struct {
+		// Change Card the tests are for.
+		ChangeID *string `json:"change_id"`
+		// Change Card revision the tests are for.
+		RequestRevision *string `json:"request_revision"`
+		// Number of the test writer's latest report of this build.
+		Report *int `json:"report"`
+		// Finish the turn or read again while waiting, as the launch record of this
+		// client decides.
+		WhileWaiting *WaitingInstructionTransport `json:"while_waiting"`
 	}
 	// TestsAcceptedTransport is the internal JSON transport type for TestsAcceptedTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5558,6 +5519,11 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	VerificationStageTransport string
+	// WaitingInstructionTransport is the internal JSON transport type for WaitingInstructionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WaitingInstructionTransport string
 	// WorkingCopyBranchTransport is the internal JSON transport type for WorkingCopyBranchTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

@@ -129,7 +129,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	cp.mu.RUnlock()
 	require.NoError(t, cardErr)
 	require.True(t, cardFound)
-	required, err := requiredStoryTests(reloadedCard.stories)
+	required, err := requiredStoryTests(reloadedCard.stories, []*genhighbay.ConfirmedAnswer{}, confirmed.Examples, true)
 	require.NoError(t, err)
 	require.Len(t, required, 2)
 	assert.Equal(t, "auto_triage", required[0].Scenario)
@@ -178,7 +178,7 @@ func TestStudioCardAllowsEmptyExamplesAndScopesFlowCoverage(t *testing.T) {
 	assert.Equal(t, []string{"happy_path", "rollback_aborted"}, startedBuild.RequiredTests[1].ExampleIds)
 
 	twCtx := WithPrincipal(context.Background(), Principal{ID: "alice@example.com", CallerID: "tests", Kind: CallerTestWriter})
-	twAssign, err := cp.GetTestWriterAssignment(twCtx, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: confirmed.ChangeID})
+	twAssign, err := getTestWriterMaterial(cp, twCtx)
 	require.NoError(t, err)
 	assert.Empty(t, twAssign.Examples)
 	require.Len(t, twAssign.RequiredTests, 2)

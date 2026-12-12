@@ -160,8 +160,9 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 	readBothAssignments(t, cp)
 
 	first := reportTests(t, cp, revision)
-	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, first.Progress.Tests.Kind())
-	assert.Equal(t, 1, first.Progress.Report)
+	assert.Equal(t, genhighbay.TestWriterWorkKindReported, first.Work.Kind(), "a report returns at once with its reported outcome")
+	firstReported, _ := first.Work.AsReported()
+	assert.Equal(t, 1, firstReported.Report)
 	assert.Equal(t, 1, receive(t, checking), "the report woke the check, which is still running")
 	close(release)
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
@@ -169,12 +170,13 @@ func TestAReportIsJudgedWithoutAnotherCall(t *testing.T) {
 	assert.Equal(t, 1, needs.FindingCount)
 	assert.False(t, build.TestWriter.Read, "a verdict marks the test writer's assignment unread")
 	assert.True(t, build.Builder.Read, "findings leave the builder's assignment read")
-	assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 	assert.Equal(t, []string{"RefundOverLimit is not implemented"}, assignment.Findings)
 
 	second := reportTests(t, cp, revision)
-	assert.Equal(t, 2, second.Progress.Report)
+	secondReported, _ := second.Work.AsReported()
+	assert.Equal(t, 2, secondReported.Report)
 	assert.Equal(t, 2, receive(t, checking))
 	build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	accepted, _ := build.TestWriter.Tests.AsAccepted()
@@ -252,7 +254,7 @@ func TestASecondReportDuringACheckIsJudgedAfterIt(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, 2, findings.Report)
 			assert.Equal(t, []string{"finding of check 2"}, findings.Findings)
-			assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+			assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 			require.NoError(t, err)
 			require.Len(t, assignment.CoverageStatements, 1)
 			assert.Equal(t, "Statement from report two", assignment.CoverageStatements[0].Explanation)
@@ -278,7 +280,7 @@ func TestAReportDuringRecordWaitsAndKeepsItsNumber(t *testing.T) {
 
 	reportTests(t, cp, revision)
 	require.Equal(t, 1, receive(t, recording))
-	reported := make(chan *genhighbay.TestWriterAssignmentSummary, 1)
+	reported := make(chan *genhighbay.TestWriterAssignmentOutcome, 1)
 	go func() {
 		item, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 			ChangeID: "chg", RequestRevision: revision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
@@ -292,8 +294,9 @@ func TestAReportDuringRecordWaitsAndKeepsItsNumber(t *testing.T) {
 	}
 	close(release)
 	second := receive(t, reported)
-	assert.Equal(t, 2, second.Progress.Report, "the waiting report keeps its number")
-	assert.Equal(t, genhighbay.WrittenTestProgressKindReported, second.Progress.Tests.Kind())
+	secondReported, ok := second.Work.AsReported()
+	require.True(t, ok, "the waiting report returns its reported outcome, got %q", second.Work.Kind())
+	assert.Equal(t, 2, secondReported.Report, "the waiting report keeps its number")
 	require.Equal(t, 2, receive(t, recording), "report 2 is judged next")
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
 	assert.Equal(t, 2, build.TestWriter.Report)
@@ -378,8 +381,9 @@ func TestRetriesAfterAFailedSaveAreBounded(t *testing.T) {
 
 	require.NoError(t, os.Remove(staging))
 	second := reportTests(t, cp, revision)
+	secondReported, _ := second.Work.AsReported()
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindAccepted)
-	assert.Equal(t, second.Progress.Report, build.TestWriter.Report)
+	assert.Equal(t, secondReported.Report, build.TestWriter.Report)
 }
 
 // TestAReportedBuildThatCouldNotBeReadIsJudgedOnceItCanBe makes the checker
@@ -500,8 +504,7 @@ func TestRepeatingAddDuringATestCheckKeepsTheTarget(t *testing.T) {
 	opened, err := addSingleAgreement(cp, user, start)
 	require.NoError(t, err)
 	cp.buildCopyFactory = func(context.Context, string, scaffold.Layout) (buildCopy, error) { return tests, nil }
-	_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter),
-		&genhighbay.GetTestWriterAssignmentPayload{ChangeID: card.ChangeID})
+	_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 	reportTests(t, cp, card.RequestRevision)
 	receive(t, checking)
@@ -570,16 +573,17 @@ func TestAReportIsJudgedThroughTheProductionCopy(t *testing.T) {
 	})
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.WrittenTestProgressKindAssigned, started.Build.TestWriter.Tests.Kind())
-	initial, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	initial, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 	require.Equal(t, genhighbay.WrittenTestProgressKindNeedsChanges, initial.Progress.Tests.Kind(), "the marking read found the module's problem")
 	assert.Equal(t, 0, initial.Progress.Report)
 
 	reported := reportTests(t, cp, card.RequestRevision)
-	assert.Equal(t, 1, reported.Progress.Report)
+	reportedWork, _ := reported.Work.AsReported()
+	assert.Equal(t, 1, reportedWork.Report)
 	build := waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Equal(t, 1, build.TestWriter.Report, "the verdict answers the report")
-	assignment, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	assignment, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 	require.Len(t, assignment.Findings, 1)
 	assert.Contains(t, assignment.Findings[0], "go.sum")
@@ -592,14 +596,15 @@ func TestAReportIsJudgedThroughTheProductionCopy(t *testing.T) {
 	testsDir := filepath.Join(project, testwriter.TestsRole.Folder)
 	cp.workingCopyTurn <- struct{}{}
 	reported2 := reportTests(t, cp, card.RequestRevision)
-	assert.Equal(t, 2, reported2.Progress.Report)
+	reported2Work, _ := reported2.Work.AsReported()
+	assert.Equal(t, 2, reported2Work.Report)
 	runGitForTest(t, testsDir, "switch", "--quiet", "-c", "mine")
 	runGitForTest(t, testsDir, "commit", "--quiet", "--allow-empty", "-m", "side commit")
 	<-cp.workingCopyTurn
 	build = waitForTests(t, cp, genhighbay.WrittenTestProgressKindNeedsChanges)
 	assert.Equal(t, 2, build.TestWriter.Report)
 	runGitForTest(t, testsDir, "switch", "--quiet", testwriter.TestsRole.Branch(1))
-	assignment, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	assignment, err = getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 	require.Len(t, assignment.Findings, 1)
 	assert.Contains(t, assignment.Findings[0], "Your working copy (.highbay-tests) is on branch 'mine'.")
@@ -1072,7 +1077,7 @@ func newReportFixture(t *testing.T, opts Options, copy *standInCopy) (*ControlPl
 
 // reportTests reports alice's change "chg" finished at revision as its test
 // writer.
-func reportTests(t *testing.T, cp *ControlPlane, revision string) *genhighbay.TestWriterAssignmentSummary {
+func reportTests(t *testing.T, cp *ControlPlane, revision string) *genhighbay.TestWriterAssignmentOutcome {
 	t.Helper()
 	item, err := cp.ReportTestsFinished(asCaller("alice@example.com", CallerTestWriter), &genhighbay.ReportTestsFinishedPayload{
 		ChangeID: "chg", RequestRevision: revision, CoverageStatements: []*genhighbay.TestCoverageStatement{}})
@@ -1087,7 +1092,7 @@ func readBothAssignments(t *testing.T, cp *ControlPlane) {
 	makeBuildFixtureBuilderCopy(t, cp)
 	_, err := cp.GetBuilderAssignment(asCaller("alice@example.com", CallerBuilder), &genhighbay.GetBuilderAssignmentPayload{ChangeID: "chg"})
 	require.NoError(t, err)
-	_, err = cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	_, err = getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 	require.NoError(t, err)
 }
 

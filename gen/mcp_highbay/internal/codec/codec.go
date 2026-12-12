@@ -2369,283 +2369,6 @@ func ValidateApproveMergeResultUnverifiedApprovalTransport(value *ApproveMergeRe
 	return err
 }
 
-// AskPersonPayloadPersonQuestionSubjectTransport stores JSON fields until they have been validated.
-type AskPersonPayloadPersonQuestionSubjectTransport struct {
-	// Exactly one subject: a saved change, or the whole project.
-	Subject *AskPersonPayloadQuestionSubjectTransport `json:"subject"`
-}
-
-// ValidateAskPersonPayloadPersonQuestionSubjectTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonPayloadPersonQuestionSubjectTransport(value *AskPersonPayloadPersonQuestionSubjectTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Subject == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
-	}
-	if value.Subject != nil {
-
-		if err2 := value.Subject.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(value.Subject.Kind()) {
-			case "change_id":
-				actual, _ := value.Subject.AsChangeID()
-				if utf8.RuneCountInString(string(actual)) < 1 {
-					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
-				}
-			}
-		}
-
-	}
-	return err
-}
-
-// AskPersonPayloadProjectSubjectTransport stores JSON fields until they have been validated.
-type AskPersonPayloadProjectSubjectTransport struct {
-}
-
-// ValidateAskPersonPayloadProjectSubjectTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonPayloadProjectSubjectTransport(value *AskPersonPayloadProjectSubjectTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// AskPersonPayloadQuestionSubjectChangeIDTransport stores JSON fields until they have been validated.
-type AskPersonPayloadQuestionSubjectChangeIDTransport string
-
-// ValidateAskPersonPayloadQuestionSubjectChangeIDTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonPayloadQuestionSubjectChangeIDTransport(value AskPersonPayloadQuestionSubjectChangeIDTransport) (err error) {
-	if utf8.RuneCountInString(string(value)) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
-	}
-	return err
-}
-
-// AskPersonPayloadTransport stores JSON fields until they have been validated.
-type AskPersonPayloadTransport struct {
-	// The exact question to ask the person, in Markdown.
-	Question *string `json:"question"`
-	// What the question is about. Required from the Architect; refused from every
-	// other role, whose subject Highbay derives.
-	Subject *AskPersonPayloadPersonQuestionSubjectTransport `json:"subject,omitempty"`
-}
-
-// ValidateAskPersonPayloadTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonPayloadTransport(value *AskPersonPayloadTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Question == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
-	}
-	if value.Question != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.question", *value.Question, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*value.Question) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Question) > 3500 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question", *value.Question, utf8.RuneCountInString(*value.Question), 3500, false))
-		}
-	}
-	if value.Subject != nil {
-		if err2 := ValidateAskPersonPayloadPersonQuestionSubjectTransport(value.Subject); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return err
-}
-
-// AskPersonResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
-type AskPersonResultPersonQuestionAnswerTransport struct {
-	// Saved person question this answer settles.
-	QuestionID *string `json:"question_id"`
-	// The exact question the agent asked.
-	Question *string `json:"question"`
-	// The person's exact answer text.
-	Answer *string `json:"answer"`
-	// When the person sent the answer.
-	AnsweredAt *string `json:"answered_at"`
-}
-
-// ValidateAskPersonResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonResultPersonQuestionAnswerTransport(value *AskPersonResultPersonQuestionAnswerTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.QuestionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
-	}
-	if value.Question == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
-	}
-	if value.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
-	}
-	if value.AnsweredAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
-	}
-	if value.QuestionID != nil {
-		if utf8.RuneCountInString(*value.QuestionID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
-		}
-	}
-	if value.AnsweredAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
-	}
-	return err
-}
-
-// AskPersonResultPersonQuestionSubjectTransport stores JSON fields until they have been validated.
-type AskPersonResultPersonQuestionSubjectTransport struct {
-	// Exactly one subject: a saved change, or the whole project.
-	Subject *AskPersonResultQuestionSubjectTransport `json:"subject"`
-}
-
-// ValidateAskPersonResultPersonQuestionSubjectTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonResultPersonQuestionSubjectTransport(value *AskPersonResultPersonQuestionSubjectTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Subject == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
-	}
-	if value.Subject != nil {
-
-		if err2 := value.Subject.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(value.Subject.Kind()) {
-			case "change_id":
-				actual, _ := value.Subject.AsChangeID()
-				if utf8.RuneCountInString(string(actual)) < 1 {
-					err = goa.MergeErrors(err, goa.InvalidLengthError("body.subject.value", string(actual), utf8.RuneCountInString(string(actual)), 1, true))
-				}
-			}
-		}
-
-	}
-	return err
-}
-
-// AskPersonResultProjectSubjectTransport stores JSON fields until they have been validated.
-type AskPersonResultProjectSubjectTransport struct {
-}
-
-// ValidateAskPersonResultProjectSubjectTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonResultProjectSubjectTransport(value *AskPersonResultProjectSubjectTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// AskPersonResultQuestionSubjectChangeIDTransport stores JSON fields until they have been validated.
-type AskPersonResultQuestionSubjectChangeIDTransport string
-
-// ValidateAskPersonResultQuestionSubjectChangeIDTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonResultQuestionSubjectChangeIDTransport(value AskPersonResultQuestionSubjectChangeIDTransport) (err error) {
-	if utf8.RuneCountInString(string(value)) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
-	}
-	return err
-}
-
-// AskPersonResultTeamMessageRefTransport stores JSON fields until they have been validated.
-type AskPersonResultTeamMessageRefTransport struct {
-	// Chorus target (#channel or @handle) carrying the message.
-	Channel *string `json:"channel"`
-	// Monotonic sequence number of the message within channel.
-	Seq *int `json:"seq"`
-	// Unix timestamp in milliseconds recorded by Chorus when the message was
-	// posted.
-	SentAtMs *int64 `json:"sent_at_ms"`
-}
-
-// ValidateAskPersonResultTeamMessageRefTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonResultTeamMessageRefTransport(value *AskPersonResultTeamMessageRefTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Channel == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("channel", "body"))
-	}
-	if value.Seq == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("seq", "body"))
-	}
-	if value.SentAtMs == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("sent_at_ms", "body"))
-	}
-	if value.Channel != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.channel", *value.Channel, "^(#|@)[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
-	}
-	if value.Seq != nil {
-		if *value.Seq < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.seq", *value.Seq, 1, true))
-		}
-	}
-	if value.SentAtMs != nil {
-		if *value.SentAtMs < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.sent_at_ms", *value.SentAtMs, 0, true))
-		}
-	}
-	return err
-}
-
-// AskPersonResultTransport stores JSON fields until they have been validated.
-type AskPersonResultTransport struct {
-	// Saved person question identifier; withdraw_question takes it.
-	QuestionID *string `json:"question_id"`
-	// Saved change or whole project the question is about, as Highbay recorded it.
-	Subject *AskPersonResultPersonQuestionSubjectTransport `json:"subject"`
-	// Exact Project channel service post carrying the question.
-	Message *AskPersonResultTeamMessageRefTransport `json:"message"`
-	// Answers to this agent's earlier questions, each delivered once; empty when
-	// none await delivery.
-	Answers []*AskPersonResultPersonQuestionAnswerTransport `json:"answers"`
-}
-
-// ValidateAskPersonResultTransport checks decoded JSON before it becomes a service value.
-func ValidateAskPersonResultTransport(value *AskPersonResultTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.QuestionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
-	}
-	if value.Subject == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("subject", "body"))
-	}
-	if value.Message == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
-	}
-	if value.Answers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
-	}
-	if value.Subject != nil {
-		if err2 := ValidateAskPersonResultPersonQuestionSubjectTransport(value.Subject); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	if value.Message != nil {
-		if err2 := ValidateAskPersonResultTeamMessageRefTransport(value.Message); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	for _, e := range value.Answers {
-		if e != nil {
-			if err2 := ValidateAskPersonResultPersonQuestionAnswerTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
 // BeginChangePayloadTransport stores JSON fields until they have been validated.
 type BeginChangePayloadTransport struct {
 	// The person's exact words asking for a new change in this session.
@@ -10619,9 +10342,16 @@ type GetBuildResultRequiredTestTransport struct {
 	Scenario *string `json:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook *string `json:"hook"`
-	// Concrete Example IDs declared on this finished flow in the agreed Story;
-	// omitted when the flow declares no flow-level examples.
+	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
+	// declared on this finished flow in the agreed Story; omitted when the flow
+	// declares no flow-level examples. On a build without a system design, every
+	// examples[].id in the assignment is a candidate.
 	ExampleIds []*string `json:"example_ids,omitempty"`
+	// Candidate coverage question IDs for this scenario: confirmed answers whose
+	// Decision is anchored to this flow. On a build without a system design, every
+	// answers[].id in the assignment. A coverage statement may claim only these
+	// IDs for this scenario; omitted when the scenario has no anchored answers.
+	QuestionIds []*string `json:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
 	TouchingAgreements []*GetBuildResultBuildAgreementTransport `json:"touching_agreements"`
 }
@@ -10653,6 +10383,16 @@ func ValidateGetBuildResultRequiredTestTransport(value *GetBuildResultRequiredTe
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range value.QuestionIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.question_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
 			}
 		}
 	}
@@ -11084,12 +10824,13 @@ func ValidateGetBuildResultTestCoverageReferenceTransport(value GetBuildResultTe
 type GetBuildResultTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *GetBuildResultTestCoverageReferenceTransport `json:"scenario"`
-	// Question IDs from the assignment's answers[].id; empty when this statement
-	// names only examples.
+	// Candidate question IDs for this scenario from the assignment's
+	// required_tests[].question_ids (on a build without a system design,
+	// answers[].id); empty when this statement names only examples.
 	QuestionIds []*GetBuildResultTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id or from the matching
-	// scenario's required_tests[].example_ids; empty when this statement names
-	// only answers.
+	// Candidate Example IDs for this scenario from the matching required test's
+	// example_ids (on a build without a system design, examples[].id); empty when
+	// this statement names only answers.
 	ExampleIds []*GetBuildResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -19014,28 +18755,6 @@ func ValidateGetTestRepairAssignmentResultTransport(value *GetTestRepairAssignme
 	return err
 }
 
-// GetTestWriterAssignmentPayloadTransport stores JSON fields until they have been validated.
-type GetTestWriterAssignmentPayloadTransport struct {
-	// Change Card identifier from list_test_writer_assignments.
-	ChangeID *string `json:"change_id"`
-}
-
-// ValidateGetTestWriterAssignmentPayloadTransport checks decoded JSON before it becomes a service value.
-func ValidateGetTestWriterAssignmentPayloadTransport(value *GetTestWriterAssignmentPayloadTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.ChangeID != nil {
-		if utf8.RuneCountInString(*value.ChangeID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
-		}
-	}
-	return err
-}
-
 // GetTestWriterAssignmentResultAcceptanceExampleTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultAcceptanceExampleTransport struct {
 	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
@@ -19150,9 +18869,16 @@ type GetTestWriterAssignmentResultRequiredTestTransport struct {
 	Scenario *string `json:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook *string `json:"hook"`
-	// Concrete Example IDs declared on this finished flow in the agreed Story;
-	// omitted when the flow declares no flow-level examples.
+	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
+	// declared on this finished flow in the agreed Story; omitted when the flow
+	// declares no flow-level examples. On a build without a system design, every
+	// examples[].id in the assignment is a candidate.
 	ExampleIds []*string `json:"example_ids,omitempty"`
+	// Candidate coverage question IDs for this scenario: confirmed answers whose
+	// Decision is anchored to this flow. On a build without a system design, every
+	// answers[].id in the assignment. A coverage statement may claim only these
+	// IDs for this scenario; omitted when the scenario has no anchored answers.
+	QuestionIds []*string `json:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
 	TouchingAgreements []*GetTestWriterAssignmentResultBuildAgreementTransport `json:"touching_agreements"`
 }
@@ -19184,6 +18910,16 @@ func ValidateGetTestWriterAssignmentResultRequiredTestTransport(value *GetTestWr
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range value.QuestionIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.question_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
 			}
 		}
 	}
@@ -19413,12 +19149,13 @@ func ValidateGetTestWriterAssignmentResultTestCoverageReferenceTransport(value G
 type GetTestWriterAssignmentResultTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *GetTestWriterAssignmentResultTestCoverageReferenceTransport `json:"scenario"`
-	// Question IDs from the assignment's answers[].id; empty when this statement
-	// names only examples.
+	// Candidate question IDs for this scenario from the assignment's
+	// required_tests[].question_ids (on a build without a system design,
+	// answers[].id); empty when this statement names only examples.
 	QuestionIds []*GetTestWriterAssignmentResultTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id or from the matching
-	// scenario's required_tests[].example_ids; empty when this statement names
-	// only answers.
+	// Candidate Example IDs for this scenario from the matching required test's
+	// example_ids (on a build without a system design, examples[].id); empty when
+	// this statement names only answers.
 	ExampleIds []*GetTestWriterAssignmentResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -19470,6 +19207,385 @@ func ValidateGetTestWriterAssignmentResultTestCoverageStatementTransport(value *
 	if value.Explanation != nil {
 		if utf8.RuneCountInString(*value.Explanation) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.explanation", *value.Explanation, utf8.RuneCountInString(*value.Explanation), 1, true))
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterAcceptedTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterAcceptedTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the report Highbay accepted.
+	Report *int `json:"report"`
+	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
+	// hex characters).
+	Commit *string `json:"commit"`
+	// When Highbay's check reached this verdict.
+	CheckedAt *string `json:"checked_at"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterAcceptedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterAcceptedTransport(value *GetTestWriterAssignmentResultTestWriterAcceptedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.CheckedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 1, true))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.CheckedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterAssignedTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterAssignedTransport struct {
+	// The test writer's assignment for this build in full.
+	Assignment *GetTestWriterAssignmentResultTestWriterAssignmentTransport `json:"assignment"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterAssignedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterAssignedTransport(value *GetTestWriterAssignmentResultTestWriterAssignedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Assignment != nil {
+		if err2 := ValidateGetTestWriterAssignmentResultTestWriterAssignmentTransport(value.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterAssignmentTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterAssignmentTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for; report_tests_finished takes it.
+	RequestRevision *string `json:"request_revision"`
+	// True when request_revision is the change's agreed revision, the one in
+	// force, as get_build reports it. It stays true while a proposed revision
+	// waits and when a refreshed draft is adopted without changing
+	// request_revision. If adoption or confirmation changes the agreed
+	// request_revision, it becomes false; the assignment stays on the earlier
+	// revision until the user builds again.
+	InForce *bool `json:"in_force"`
+	// Where this assignment stands.
+	Progress *GetTestWriterAssignmentResultTestWriterProgressTransport `json:"progress"`
+	// Highbay's findings, one problem per item, with no absolute path: as many as
+	// progress gives in finding_count when its state is needs_changes, and none in
+	// any other state. Fix them in working_folder, then report again.
+	Findings []string `json:"findings"`
+	// Folder to write the tests in: your own working copy of the project,
+	// .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit
+	// there: Highbay commits what it accepts.
+	WorkingFolder *string `json:"working_folder"`
+	// The canonical design source as agreed at request_revision, copied when this
+	// build started; later revisions do not change it.
+	DesignSource *string `json:"design_source"`
+	// The Story as agreed at request_revision, in declaration order. It does not
+	// change when the change is revised later.
+	Stories []*GetTestWriterAssignmentResultStorySummaryTransport `json:"stories"`
+	// One test per finished flow of stories, in declaration order; unfinished
+	// flows require none.
+	RequiredTests []*GetTestWriterAssignmentResultRequiredTestTransport `json:"required_tests"`
+	// Each question of the change as agreed at request_revision with the answer
+	// the user confirmed, in question order, copied when this build started; empty
+	// when the agreed revision asked none. The tests must hold the service to
+	// every answer.
+	Answers []*GetTestWriterAssignmentResultConfirmedAnswerTransport `json:"answers"`
+	// The confirmation examples as agreed at request_revision, exactly as the user
+	// confirmed them, copied when this build started; may be empty on Studio
+	// builds whose concrete examples live on Story flows (see
+	// required_tests[].example_ids). The tests must hold the service to each
+	// expected outcome.
+	Examples []*GetTestWriterAssignmentResultAcceptanceExampleTransport `json:"examples"`
+	// The existing behaviors the change as agreed at request_revision keeps,
+	// copied when this build started; empty when it names none. The tests must
+	// hold the service to each.
+	PreservedBehaviors []string `json:"preserved_behaviors"`
+	// Statements submitted with the latest report, retained for correction after
+	// findings or a check that could not run; empty before any report or when none
+	// were stated.
+	CoverageStatements []*GetTestWriterAssignmentResultTestCoverageStatementTransport `json:"coverage_statements"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterAssignmentTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterAssignmentTransport(value *GetTestWriterAssignmentResultTestWriterAssignmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.InForce == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if value.WorkingFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
+	}
+	if value.DesignSource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("design_source", "body"))
+	}
+	if value.Stories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if value.RequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required_tests", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if value.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	if value.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.CoverageStatements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", "body"))
+	}
+	if value.Progress != nil {
+		if err2 := ValidateGetTestWriterAssignmentResultTestWriterProgressTransport(value.Progress); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Stories {
+		if e != nil {
+			if err2 := ValidateGetTestWriterAssignmentResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.RequiredTests {
+		if e != nil {
+			if err2 := ValidateGetTestWriterAssignmentResultRequiredTestTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := ValidateGetTestWriterAssignmentResultConfirmedAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Examples {
+		if e != nil {
+			if err2 := ValidateGetTestWriterAssignmentResultAcceptanceExampleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.CoverageStatements {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.coverage_statements", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateGetTestWriterAssignmentResultTestCoverageStatementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterCouldNotRunTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterCouldNotRunTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the report whose check could not run.
+	Report *int `json:"report"`
+	// Why the check could not run.
+	Reason *string `json:"reason"`
+	// What the user does so the check can run.
+	Step *string `json:"step"`
+	// When Highbay's check stopped.
+	CheckedAt *string `json:"checked_at"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterCouldNotRunTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterCouldNotRunTransport(value *GetTestWriterAssignmentResultTestWriterCouldNotRunTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.CheckedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1024, false))
+		}
+	}
+	if value.Step != nil {
+		if utf8.RuneCountInString(*value.Step) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Step) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 512, false))
+		}
+	}
+	if value.CheckedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterDroppedTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterDroppedTransport struct {
+	// Change Card the dropped build was for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the dropped build was for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the test writer's latest report of the dropped build: 0 when it
+	// never reported.
+	Report *int `json:"report"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterDroppedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterDroppedTransport(value *GetTestWriterAssignmentResultTestWriterDroppedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterFindingsTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterFindingsTransport struct {
+	// The test writer's assignment for this build in full, including its findings.
+	Assignment *GetTestWriterAssignmentResultTestWriterAssignmentTransport `json:"assignment"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterFindingsTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterFindingsTransport(value *GetTestWriterAssignmentResultTestWriterFindingsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Assignment != nil {
+		if err2 := ValidateGetTestWriterAssignmentResultTestWriterAssignmentTransport(value.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterNextActionTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterNextActionTransport string
+
+// ValidateGetTestWriterAssignmentResultTestWriterNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterNextActionTransport(value GetTestWriterAssignmentResultTestWriterNextActionTransport) (err error) {
+	if !(string(value) == "get_test_writer_assignment" || string(value) == "report_tests_finished" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterNoWorkTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterNoWorkTransport struct {
+	// Why there is no work.
+	Reason *string `json:"reason"`
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting *GetTestWriterAssignmentResultWaitingInstructionTransport `json:"while_waiting"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterNoWorkTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterNoWorkTransport(value *GetTestWriterAssignmentResultTestWriterNoWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "none_yet") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"none_yet"}))
+		}
+	}
+	if value.WhileWaiting != nil {
+		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return err
@@ -19539,6 +19655,92 @@ func ValidateGetTestWriterAssignmentResultTestWriterProgressTransport(value *Get
 	if value.Report != nil {
 		if *value.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterReplacedTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterReplacedTransport struct {
+	// Change Card the replaced attempt was for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the replaced attempt was for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the test writer's latest report of the replaced attempt: 0 when it
+	// never reported.
+	Report *int `json:"report"`
+	// Change Card of the build that replaced this attempt.
+	ReplacementChangeID *string `json:"replacement_change_id"`
+	// Change Card revision of the build that replaced this attempt.
+	ReplacementRequestRevision *string `json:"replacement_request_revision"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterReplacedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterReplacedTransport(value *GetTestWriterAssignmentResultTestWriterReplacedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.ReplacementChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_change_id", "body"))
+	}
+	if value.ReplacementRequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_request_revision", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
+		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultTestWriterReportedTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultTestWriterReportedTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the test writer's latest report of this build.
+	Report *int `json:"report"`
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting *GetTestWriterAssignmentResultWaitingInstructionTransport `json:"while_waiting"`
+}
+
+// ValidateGetTestWriterAssignmentResultTestWriterReportedTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultTestWriterReportedTransport(value *GetTestWriterAssignmentResultTestWriterReportedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
+		}
+	}
+	if value.WhileWaiting != nil {
+		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return err
@@ -19700,55 +19902,14 @@ func ValidateGetTestWriterAssignmentResultTestsReportedTransport(value *GetTestW
 
 // GetTestWriterAssignmentResultTransport stores JSON fields until they have been validated.
 type GetTestWriterAssignmentResultTransport struct {
-	// Change Card the tests are for.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision the tests are for; report_tests_finished takes it.
-	RequestRevision *string `json:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; the assignment stays on the earlier
-	// revision until the user builds again.
-	InForce *bool `json:"in_force"`
-	// Where this assignment stands.
-	Progress *GetTestWriterAssignmentResultTestWriterProgressTransport `json:"progress"`
-	// Highbay's findings, one problem per item, with no absolute path: as many as
-	// progress gives in finding_count when its state is needs_changes, and none in
-	// any other state. Fix them in working_folder, then report again.
-	Findings []string `json:"findings"`
-	// Folder to write the tests in: your own working copy of the project,
-	// .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit
-	// there: Highbay commits what it accepts.
-	WorkingFolder *string `json:"working_folder"`
-	// The canonical design source as agreed at request_revision, copied when this
-	// build started; later revisions do not change it.
-	DesignSource *string `json:"design_source"`
-	// The Story as agreed at request_revision, in declaration order. It does not
-	// change when the change is revised later.
-	Stories []*GetTestWriterAssignmentResultStorySummaryTransport `json:"stories"`
-	// One test per finished flow of stories, in declaration order; unfinished
-	// flows require none.
-	RequiredTests []*GetTestWriterAssignmentResultRequiredTestTransport `json:"required_tests"`
-	// Each question of the change as agreed at request_revision with the answer
-	// the user confirmed, in question order, copied when this build started; empty
-	// when the agreed revision asked none. The tests must hold the service to
-	// every answer.
-	Answers []*GetTestWriterAssignmentResultConfirmedAnswerTransport `json:"answers"`
-	// The confirmation examples as agreed at request_revision, exactly as the user
-	// confirmed them, copied when this build started; may be empty on Studio
-	// builds whose concrete examples live on Story flows (see
-	// required_tests[].example_ids). The tests must hold the service to each
-	// expected outcome.
-	Examples []*GetTestWriterAssignmentResultAcceptanceExampleTransport `json:"examples"`
-	// The existing behaviors the change as agreed at request_revision keeps,
-	// copied when this build started; empty when it names none. The tests must
-	// hold the service to each.
-	PreservedBehaviors []string `json:"preserved_behaviors"`
-	// Statements submitted with the latest report, retained for correction after
-	// findings or a check that could not run; empty before any report or when none
-	// were stated.
-	CoverageStatements []*GetTestWriterAssignmentResultTestCoverageStatementTransport `json:"coverage_statements"`
+	// Where the test writer's work stands: assigned with its assignment in full,
+	// reported while Highbay's check runs, findings with its assignment in full,
+	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+	// while waiting for a build.
+	Work *GetTestWriterAssignmentResultTestWriterWorkTransport `json:"work"`
+	// The calls valid from this outcome, computed by the same transition code that
+	// validates calls.
+	NextActions []*GetTestWriterAssignmentResultTestWriterNextActionTransport `json:"next_actions"`
 }
 
 // ValidateGetTestWriterAssignmentResultTransport checks decoded JSON before it becomes a service value.
@@ -19756,87 +19917,98 @@ func ValidateGetTestWriterAssignmentResultTransport(value *GetTestWriterAssignme
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
 	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
-	if value.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if value.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
-	}
-	if value.Findings == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
-	}
-	if value.WorkingFolder == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
-	}
-	if value.DesignSource == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("design_source", "body"))
-	}
-	if value.Stories == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
-	}
-	if value.RequiredTests == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("required_tests", "body"))
-	}
-	if value.Answers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
-	}
-	if value.Examples == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
-	}
-	if value.PreservedBehaviors == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
-	}
-	if value.CoverageStatements == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", "body"))
-	}
-	if value.Progress != nil {
-		if err2 := ValidateGetTestWriterAssignmentResultTestWriterProgressTransport(value.Progress); err2 != nil {
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
-		}
-	}
-	for _, e := range value.Stories {
-		if e != nil {
-			if err2 := ValidateGetTestWriterAssignmentResultStorySummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "assigned":
+				actual, _ := value.Work.AsAssigned()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestWriterAssignedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "reported":
+				actual, _ := value.Work.AsReported()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestWriterReportedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "findings":
+				actual, _ := value.Work.AsFindings()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestWriterFindingsTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "accepted":
+				actual, _ := value.Work.AsAccepted()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestWriterAcceptedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "could_not_run":
+				actual, _ := value.Work.AsCouldNotRun()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestWriterCouldNotRunTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dropped":
+				actual, _ := value.Work.AsDropped()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestWriterDroppedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "replaced":
+				actual, _ := value.Work.AsReplaced()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestWriterReplacedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_work":
+				actual, _ := value.Work.AsNoWork()
+				if actual != nil {
+					if err2 := ValidateGetTestWriterAssignmentResultTestWriterNoWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
+
 	}
-	for _, e := range value.RequiredTests {
-		if e != nil {
-			if err2 := ValidateGetTestWriterAssignmentResultRequiredTestTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.Answers {
-		if e != nil {
-			if err2 := ValidateGetTestWriterAssignmentResultConfirmedAnswerTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.Examples {
-		if e != nil {
-			if err2 := ValidateGetTestWriterAssignmentResultAcceptanceExampleTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	for _, e := range value.CoverageStatements {
+	for _, e := range value.NextActions {
 		if e == nil {
-			err = goa.MergeErrors(err, goa.MissingFieldError("body.coverage_statements", "[*]"))
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
 		}
 		if e != nil {
-			if err2 := ValidateGetTestWriterAssignmentResultTestCoverageStatementTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
+			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
 			}
 		}
+	}
+	return err
+}
+
+// GetTestWriterAssignmentResultWaitingInstructionTransport stores JSON fields until they have been validated.
+type GetTestWriterAssignmentResultWaitingInstructionTransport string
+
+// ValidateGetTestWriterAssignmentResultWaitingInstructionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetTestWriterAssignmentResultWaitingInstructionTransport(value GetTestWriterAssignmentResultWaitingInstructionTransport) (err error) {
+	if !(string(value) == "finish_turn" || string(value) == "read_again") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"finish_turn", "read_again"}))
 	}
 	return err
 }
@@ -21275,295 +21447,6 @@ type ListChangesResultVerificationStageTransport string
 func ValidateListChangesResultVerificationStageTransport(value ListChangesResultVerificationStageTransport) (err error) {
 	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
-	}
-	return err
-}
-
-// ListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport stores JSON fields until they have been validated.
-type ListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport struct {
-	// Change Card the tests are for; get_test_writer_assignment takes it.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision the tests are for.
-	RequestRevision *string `json:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; the assignment stays on the earlier
-	// revision until the user builds again.
-	InForce *bool `json:"in_force"`
-	// Where this assignment stands.
-	Progress *ListTestWriterAssignmentsResultTestWriterProgressTransport `json:"progress"`
-}
-
-// ValidateListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport checks decoded JSON before it becomes a service value.
-func ValidateListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport(value *ListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if value.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
-	}
-	if value.Progress != nil {
-		if err2 := ValidateListTestWriterAssignmentsResultTestWriterProgressTransport(value.Progress); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return err
-}
-
-// ListTestWriterAssignmentsResultTestWriterProgressTransport stores JSON fields until they have been validated.
-type ListTestWriterAssignmentsResultTestWriterProgressTransport struct {
-	// The tests' state: not_used when the project has stored verification
-	// settings; otherwise assigned, reported, needs_changes with the number of
-	// Highbay's findings, accepted with the commit Highbay recorded, or
-	// could_not_run with the reason and the user's step. Each verdict carries the
-	// time Highbay reached it.
-	Tests *ListTestWriterAssignmentsResultWrittenTestProgressTransport `json:"tests"`
-	// True once the test writer read this assignment in full with
-	// get_test_writer_assignment.
-	Read *bool `json:"read"`
-	// Number of the test writer's latest report of this build: 0 until its first
-	// report, and one more with each report_tests_finished.
-	Report *int `json:"report"`
-}
-
-// ValidateListTestWriterAssignmentsResultTestWriterProgressTransport checks decoded JSON before it becomes a service value.
-func ValidateListTestWriterAssignmentsResultTestWriterProgressTransport(value *ListTestWriterAssignmentsResultTestWriterProgressTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Tests == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("tests", "body"))
-	}
-	if value.Read == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("read", "body"))
-	}
-	if value.Report == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
-	}
-	if value.Tests != nil {
-
-		if err2 := value.Tests.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(value.Tests.Kind()) {
-			case "needs_changes":
-				actual, _ := value.Tests.AsNeedsChanges()
-				if actual != nil {
-					if err2 := ValidateListTestWriterAssignmentsResultTestsNeedChangesTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "accepted":
-				actual, _ := value.Tests.AsAccepted()
-				if actual != nil {
-					if err2 := ValidateListTestWriterAssignmentsResultTestsAcceptedTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "could_not_run":
-				actual, _ := value.Tests.AsCouldNotRun()
-				if actual != nil {
-					if err2 := ValidateListTestWriterAssignmentsResultTestsCouldNotRunTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	if value.Report != nil {
-		if *value.Report < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
-		}
-	}
-	return err
-}
-
-// ListTestWriterAssignmentsResultTestsAcceptedTransport stores JSON fields until they have been validated.
-type ListTestWriterAssignmentsResultTestsAcceptedTransport struct {
-	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
-	// hex characters).
-	Commit *string `json:"commit"`
-	// When Highbay's check reached this verdict.
-	CheckedAt *string `json:"checked_at"`
-	// What Highbay's check did not judge, always the same sentence.
-	NotJudged *string `json:"not_judged"`
-}
-
-// ValidateListTestWriterAssignmentsResultTestsAcceptedTransport checks decoded JSON before it becomes a service value.
-func ValidateListTestWriterAssignmentsResultTestsAcceptedTransport(value *ListTestWriterAssignmentsResultTestsAcceptedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
-	if value.CheckedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
-	}
-	if value.NotJudged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("not_judged", "body"))
-	}
-	if value.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if value.CheckedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
-	}
-	if value.NotJudged != nil {
-		if !(*value.NotJudged == "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.not_judged", *value.NotJudged, []any{"Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."}))
-		}
-	}
-	return err
-}
-
-// ListTestWriterAssignmentsResultTestsAssignedTransport stores JSON fields until they have been validated.
-type ListTestWriterAssignmentsResultTestsAssignedTransport struct {
-}
-
-// ValidateListTestWriterAssignmentsResultTestsAssignedTransport checks decoded JSON before it becomes a service value.
-func ValidateListTestWriterAssignmentsResultTestsAssignedTransport(value *ListTestWriterAssignmentsResultTestsAssignedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// ListTestWriterAssignmentsResultTestsCouldNotRunTransport stores JSON fields until they have been validated.
-type ListTestWriterAssignmentsResultTestsCouldNotRunTransport struct {
-	// Why the check could not run.
-	Reason *string `json:"reason"`
-	// What the user does so the check can run.
-	Step *string `json:"step"`
-	// When Highbay's check stopped.
-	CheckedAt *string `json:"checked_at"`
-}
-
-// ValidateListTestWriterAssignmentsResultTestsCouldNotRunTransport checks decoded JSON before it becomes a service value.
-func ValidateListTestWriterAssignmentsResultTestsCouldNotRunTransport(value *ListTestWriterAssignmentsResultTestsCouldNotRunTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
-	}
-	if value.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
-	}
-	if value.CheckedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
-	}
-	if value.Reason != nil {
-		if utf8.RuneCountInString(*value.Reason) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Reason) > 1024 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1024, false))
-		}
-	}
-	if value.Step != nil {
-		if utf8.RuneCountInString(*value.Step) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Step) > 512 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 512, false))
-		}
-	}
-	if value.CheckedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
-	}
-	return err
-}
-
-// ListTestWriterAssignmentsResultTestsNeedChangesTransport stores JSON fields until they have been validated.
-type ListTestWriterAssignmentsResultTestsNeedChangesTransport struct {
-	// Number of problems Highbay found.
-	FindingCount *int `json:"finding_count"`
-	// When Highbay's check reached this verdict.
-	CheckedAt *string `json:"checked_at"`
-}
-
-// ValidateListTestWriterAssignmentsResultTestsNeedChangesTransport checks decoded JSON before it becomes a service value.
-func ValidateListTestWriterAssignmentsResultTestsNeedChangesTransport(value *ListTestWriterAssignmentsResultTestsNeedChangesTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.FindingCount == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("finding_count", "body"))
-	}
-	if value.CheckedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
-	}
-	if value.FindingCount != nil {
-		if *value.FindingCount < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finding_count", *value.FindingCount, 1, true))
-		}
-	}
-	if value.CheckedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
-	}
-	return err
-}
-
-// ListTestWriterAssignmentsResultTestsNotUsedTransport stores JSON fields until they have been validated.
-type ListTestWriterAssignmentsResultTestsNotUsedTransport struct {
-}
-
-// ValidateListTestWriterAssignmentsResultTestsNotUsedTransport checks decoded JSON before it becomes a service value.
-func ValidateListTestWriterAssignmentsResultTestsNotUsedTransport(value *ListTestWriterAssignmentsResultTestsNotUsedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// ListTestWriterAssignmentsResultTestsReportedTransport stores JSON fields until they have been validated.
-type ListTestWriterAssignmentsResultTestsReportedTransport struct {
-}
-
-// ValidateListTestWriterAssignmentsResultTestsReportedTransport checks decoded JSON before it becomes a service value.
-func ValidateListTestWriterAssignmentsResultTestsReportedTransport(value *ListTestWriterAssignmentsResultTestsReportedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// ListTestWriterAssignmentsResultTransport stores JSON fields until they have been validated.
-type ListTestWriterAssignmentsResultTransport struct {
-	// The open build's assignment while it needs this role; empty otherwise.
-	Assignments []*ListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport `json:"assignments"`
-}
-
-// ValidateListTestWriterAssignmentsResultTransport checks decoded JSON before it becomes a service value.
-func ValidateListTestWriterAssignmentsResultTransport(value *ListTestWriterAssignmentsResultTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
-	}
-	for _, e := range value.Assignments {
-		if e != nil {
-			if err2 := ValidateListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
 	}
 	return err
 }
@@ -26690,64 +26573,6 @@ func ValidateReportProgressPayloadTransport(value *ReportProgressPayloadTranspor
 	return err
 }
 
-// ReportProgressResultProgressMilestoneTransport stores JSON fields until they have been validated.
-type ReportProgressResultProgressMilestoneTransport struct {
-	// Which server-owned transition this row records.
-	Kind *string `json:"kind"`
-	// Short plain-English name of the milestone, recorded by Highbay.
-	Title *string `json:"title"`
-	// Derived state of this milestone for the exact assignment the checklist
-	// belongs to.
-	Status *string `json:"status"`
-	// Optional short Highbay-recorded note, such as the verification outcome.
-	Detail *string `json:"detail,omitempty"`
-}
-
-// ValidateReportProgressResultProgressMilestoneTransport checks decoded JSON before it becomes a service value.
-func ValidateReportProgressResultProgressMilestoneTransport(value *ReportProgressResultProgressMilestoneTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Kind == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
-	}
-	if value.Title == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
-	}
-	if value.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
-	}
-	if value.Kind != nil {
-		if !(*value.Kind == "tests_accepted" || *value.Kind == "slice_check_passed" || *value.Kind == "verification" || *value.Kind == "review_submitted" || *value.Kind == "design_update_taken") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"tests_accepted", "slice_check_passed", "verification", "review_submitted", "design_update_taken"}))
-		}
-	}
-	if value.Title != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *value.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*value.Title) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Title) > 120 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 120, false))
-		}
-	}
-	if value.Status != nil {
-		if !(*value.Status == "in_progress" || *value.Status == "done" || *value.Status == "failed") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"in_progress", "done", "failed"}))
-		}
-	}
-	if value.Detail != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *value.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*value.Detail) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Detail) > 160 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
-		}
-	}
-	return err
-}
-
 // ReportProgressResultProgressStepTransport stores JSON fields until they have been validated.
 type ReportProgressResultProgressStepTransport struct {
 	// Short plain-English description of this step.
@@ -26809,10 +26634,6 @@ type ReportProgressResultTransport struct {
 	NextStep *string `json:"next_step,omitempty"`
 	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ReportProgressResultProgressStepTransport `json:"steps,omitempty"`
-	// Server-owned milestone rows Highbay derived from saved state for this exact
-	// assignment when the checklist was read. Empty when no milestone binds to
-	// this assignment; never accepted from report_progress input.
-	Milestones []*ReportProgressResultProgressMilestoneTransport `json:"milestones,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt *string `json:"updated_at"`
 }
@@ -26869,13 +26690,6 @@ func ValidateReportProgressResultTransport(value *ReportProgressResultTransport)
 			}
 		}
 	}
-	for _, e := range value.Milestones {
-		if e != nil {
-			if err2 := ValidateReportProgressResultProgressMilestoneTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
 	if value.UpdatedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.updated_at", *value.UpdatedAt, goa.FormatDateTime))
 	}
@@ -26897,12 +26711,13 @@ func ValidateReportTestsFinishedPayloadTestCoverageReferenceTransport(value Repo
 type ReportTestsFinishedPayloadTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *ReportTestsFinishedPayloadTestCoverageReferenceTransport `json:"scenario"`
-	// Question IDs from the assignment's answers[].id; empty when this statement
-	// names only examples.
+	// Candidate question IDs for this scenario from the assignment's
+	// required_tests[].question_ids (on a build without a system design,
+	// answers[].id); empty when this statement names only examples.
 	QuestionIds []*ReportTestsFinishedPayloadTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id or from the matching
-	// scenario's required_tests[].example_ids; empty when this statement names
-	// only answers.
+	// Candidate Example IDs for this scenario from the matching required test's
+	// example_ids (on a build without a system design, examples[].id); empty when
+	// this statement names only answers.
 	ExampleIds []*ReportTestsFinishedPayloadTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -27008,6 +26823,842 @@ func ValidateReportTestsFinishedPayloadTransport(value *ReportTestsFinishedPaylo
 	return err
 }
 
+// ReportTestsFinishedResultAcceptanceExampleTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultAcceptanceExampleTransport struct {
+	// Stable example identifier. Default code-assigned IDs use check_01, check_02,
+	// ... (valid goa-ai/eval Scenario names). confirm_intent preserves
+	// caller-chosen IDs.
+	ID *string `json:"id"`
+	// Plain-English scenario description.
+	Scenario *string `json:"scenario"`
+	// Representative user request and domain fixture state.
+	InputSummary *string `json:"input_summary"`
+	// Expected side effect and response behavior.
+	ExpectedOutcome *string `json:"expected_outcome"`
+	// Evaluator check classification (deterministic or model_judged).
+	VerificationKind *string `json:"verification_kind"`
+}
+
+// ValidateReportTestsFinishedResultAcceptanceExampleTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultAcceptanceExampleTransport(value *ReportTestsFinishedResultAcceptanceExampleTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.Scenario == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario", "body"))
+	}
+	if value.InputSummary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("input_summary", "body"))
+	}
+	if value.ExpectedOutcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_outcome", "body"))
+	}
+	if value.VerificationKind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("verification_kind", "body"))
+	}
+	if value.VerificationKind != nil {
+		if !(*value.VerificationKind == "deterministic" || *value.VerificationKind == "model_judged") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.verification_kind", *value.VerificationKind, []any{"deterministic", "model_judged"}))
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultBuildAgreementTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultBuildAgreementTransport struct {
+	// Identifier of the Change Card.
+	ChangeID *string `json:"change_id"`
+	// Identifier of the exact saved revision.
+	RequestRevision *string `json:"request_revision"`
+}
+
+// ValidateReportTestsFinishedResultBuildAgreementTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultBuildAgreementTransport(value *ReportTestsFinishedResultBuildAgreementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.ChangeID != nil {
+		if utf8.RuneCountInString(*value.ChangeID) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 1, true))
+		}
+		if utf8.RuneCountInString(*value.ChangeID) > 128 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.change_id", *value.ChangeID, utf8.RuneCountInString(*value.ChangeID), 128, false))
+		}
+	}
+	if value.RequestRevision != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.request_revision", *value.RequestRevision, "^[0-9a-f]{64}$"))
+	}
+	return err
+}
+
+// ReportTestsFinishedResultConfirmedAnswerTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultConfirmedAnswerTransport struct {
+	// Question identifier on the Change Card.
+	ID *string `json:"id"`
+	// The question as the user answered it.
+	Question *string `json:"question"`
+	// The option the user confirmed, exactly as confirmed.
+	Answer *string `json:"answer"`
+}
+
+// ValidateReportTestsFinishedResultConfirmedAnswerTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultConfirmedAnswerTransport(value *ReportTestsFinishedResultConfirmedAnswerTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if value.Answer == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
+	}
+	return err
+}
+
+// ReportTestsFinishedResultRequiredTestTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultRequiredTestTransport struct {
+	// Name of the Story the flow belongs to.
+	Story *string `json:"story"`
+	// Key of the finished flow.
+	FlowKey *string `json:"flow_key"`
+	// Scenario name the evaluation suite declares for the flow.
+	Scenario *string `json:"scenario"`
+	// Hook method the test writer implements for the scenario.
+	Hook *string `json:"hook"`
+	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
+	// declared on this finished flow in the agreed Story; omitted when the flow
+	// declares no flow-level examples. On a build without a system design, every
+	// examples[].id in the assignment is a candidate.
+	ExampleIds []*string `json:"example_ids,omitempty"`
+	// Candidate coverage question IDs for this scenario: confirmed answers whose
+	// Decision is anchored to this flow. On a build without a system design, every
+	// answers[].id in the assignment. A coverage statement may claim only these
+	// IDs for this scenario; omitted when the scenario has no anchored answers.
+	QuestionIds []*string `json:"question_ids,omitempty"`
+	// Agreements that added or changed this flow, in build order.
+	TouchingAgreements []*ReportTestsFinishedResultBuildAgreementTransport `json:"touching_agreements"`
+}
+
+// ValidateReportTestsFinishedResultRequiredTestTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultRequiredTestTransport(value *ReportTestsFinishedResultRequiredTestTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Story == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("story", "body"))
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.Scenario == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario", "body"))
+	}
+	if value.Hook == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("hook", "body"))
+	}
+	if value.TouchingAgreements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("touching_agreements", "body"))
+	}
+	for _, e := range value.ExampleIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range value.QuestionIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.question_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range value.TouchingAgreements {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultBuildAgreementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultStoryActorTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultStoryActorTransport struct {
+	// Story-scoped actor key.
+	Key *string `json:"key"`
+	// Human-facing actor label.
+	Title *string `json:"title"`
+	// Optional longer explanation of the actor role.
+	Description *string `json:"description,omitempty"`
+}
+
+// ValidateReportTestsFinishedResultStoryActorTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultStoryActorTransport(value *ReportTestsFinishedResultStoryActorTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	return err
+}
+
+// ReportTestsFinishedResultStoryFlowTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultStoryFlowTransport struct {
+	// Story-scoped flow key.
+	Key *string `json:"key"`
+	// Human-facing flow title.
+	Title *string `json:"title"`
+	// Optional longer explanation of the flow.
+	Description *string `json:"description,omitempty"`
+	// True when the flow has a start, at least one outcome, and no open questions
+	// on the flow or any of its steps.
+	Complete *bool `json:"complete"`
+	// Starting, intermediate, and outcome steps in declaration order.
+	Steps []*ReportTestsFinishedResultStoryStepTransport `json:"steps"`
+	// Unresolved flow-level decisions in declaration order.
+	Questions []*ReportTestsFinishedResultStoryQuestionTransport `json:"questions"`
+}
+
+// ValidateReportTestsFinishedResultStoryFlowTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultStoryFlowTransport(value *ReportTestsFinishedResultStoryFlowTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Complete == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("complete", "body"))
+	}
+	if value.Steps == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("steps", "body"))
+	}
+	if value.Questions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
+	}
+	for _, e := range value.Steps {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultStoryStepTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Questions {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultStoryQuestionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultStoryQuestionTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultStoryQuestionTransport struct {
+	// Flow-scoped question key.
+	Key *string `json:"key"`
+	// Human-facing question text.
+	Prompt *string `json:"prompt"`
+	// Optional longer context for the question.
+	Description *string `json:"description,omitempty"`
+	// Suggested choices in declaration order.
+	Options []string `json:"options"`
+}
+
+// ValidateReportTestsFinishedResultStoryQuestionTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultStoryQuestionTransport(value *ReportTestsFinishedResultStoryQuestionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	return err
+}
+
+// ReportTestsFinishedResultStoryStepTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultStoryStepTransport struct {
+	// Flow-scoped step key.
+	Key *string `json:"key"`
+	// Story-scoped key of the actor performing or observing the step.
+	ActorKey *string `json:"actor_key"`
+	// Timeline sticky-note sentence for the step.
+	Summary *string `json:"summary"`
+	// Optional longer explanation of the step.
+	Description *string `json:"description,omitempty"`
+	// Step position in the flow: start, step, or outcome.
+	Kind *string `json:"kind"`
+	// Unresolved step-level decisions in declaration order.
+	Questions []*ReportTestsFinishedResultStoryQuestionTransport `json:"questions"`
+}
+
+// ValidateReportTestsFinishedResultStoryStepTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultStoryStepTransport(value *ReportTestsFinishedResultStoryStepTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.ActorKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actor_key", "body"))
+	}
+	if value.Summary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("summary", "body"))
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Questions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "start" || *value.Kind == "step" || *value.Kind == "outcome") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"start", "step", "outcome"}))
+		}
+	}
+	for _, e := range value.Questions {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultStoryQuestionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultStorySummaryTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultStorySummaryTransport struct {
+	// Human-facing Story title.
+	Name *string `json:"name"`
+	// Optional longer explanation of the Story.
+	Description *string `json:"description,omitempty"`
+	// Domain roles declared in the Story in declaration order.
+	Actors []*ReportTestsFinishedResultStoryActorTransport `json:"actors"`
+	// Timeline paths declared in the Story in declaration order.
+	Flows []*ReportTestsFinishedResultStoryFlowTransport `json:"flows"`
+}
+
+// ValidateReportTestsFinishedResultStorySummaryTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultStorySummaryTransport(value *ReportTestsFinishedResultStorySummaryTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if value.Actors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actors", "body"))
+	}
+	if value.Flows == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flows", "body"))
+	}
+	for _, e := range value.Actors {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultStoryActorTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Flows {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultStoryFlowTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestCoverageReferenceTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestCoverageReferenceTransport string
+
+// ValidateReportTestsFinishedResultTestCoverageReferenceTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestCoverageReferenceTransport(value ReportTestsFinishedResultTestCoverageReferenceTransport) (err error) {
+	if utf8.RuneCountInString(string(value)) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body", string(value), utf8.RuneCountInString(string(value)), 1, true))
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestCoverageStatementTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestCoverageStatementTransport struct {
+	// Exact declared scenario identifier.
+	Scenario *ReportTestsFinishedResultTestCoverageReferenceTransport `json:"scenario"`
+	// Candidate question IDs for this scenario from the assignment's
+	// required_tests[].question_ids (on a build without a system design,
+	// answers[].id); empty when this statement names only examples.
+	QuestionIds []*ReportTestsFinishedResultTestCoverageReferenceTransport `json:"question_ids"`
+	// Candidate Example IDs for this scenario from the matching required test's
+	// example_ids (on a build without a system design, examples[].id); empty when
+	// this statement names only answers.
+	ExampleIds []*ReportTestsFinishedResultTestCoverageReferenceTransport `json:"example_ids"`
+	// Plain-language interaction or outcome the writer says exercises these
+	// requirements. The person reads it in Validate and the merged design.
+	Explanation *string `json:"explanation"`
+}
+
+// ValidateReportTestsFinishedResultTestCoverageStatementTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestCoverageStatementTransport(value *ReportTestsFinishedResultTestCoverageStatementTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Scenario == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario", "body"))
+	}
+	if value.QuestionIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question_ids", "body"))
+	}
+	if value.ExampleIds == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("example_ids", "body"))
+	}
+	if value.Explanation == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("explanation", "body"))
+	}
+	if value.Scenario != nil {
+		if utf8.RuneCountInString(string(*value.Scenario)) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.scenario", string(*value.Scenario), utf8.RuneCountInString(string(*value.Scenario)), 1, true))
+		}
+	}
+	for _, e := range value.QuestionIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.question_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(string(*e)) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_ids[*]", string(*e), utf8.RuneCountInString(string(*e)), 1, true))
+			}
+		}
+	}
+	for _, e := range value.ExampleIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.example_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(string(*e)) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", string(*e), utf8.RuneCountInString(string(*e)), 1, true))
+			}
+		}
+	}
+	if value.Explanation != nil {
+		if utf8.RuneCountInString(*value.Explanation) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.explanation", *value.Explanation, utf8.RuneCountInString(*value.Explanation), 1, true))
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterAcceptedTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterAcceptedTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the report Highbay accepted.
+	Report *int `json:"report"`
+	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
+	// hex characters).
+	Commit *string `json:"commit"`
+	// When Highbay's check reached this verdict.
+	CheckedAt *string `json:"checked_at"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterAcceptedTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterAcceptedTransport(value *ReportTestsFinishedResultTestWriterAcceptedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.CheckedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 1, true))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.CheckedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterAssignedTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterAssignedTransport struct {
+	// The test writer's assignment for this build in full.
+	Assignment *ReportTestsFinishedResultTestWriterAssignmentTransport `json:"assignment"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterAssignedTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterAssignedTransport(value *ReportTestsFinishedResultTestWriterAssignedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Assignment != nil {
+		if err2 := ValidateReportTestsFinishedResultTestWriterAssignmentTransport(value.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterAssignmentTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterAssignmentTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for; report_tests_finished takes it.
+	RequestRevision *string `json:"request_revision"`
+	// True when request_revision is the change's agreed revision, the one in
+	// force, as get_build reports it. It stays true while a proposed revision
+	// waits and when a refreshed draft is adopted without changing
+	// request_revision. If adoption or confirmation changes the agreed
+	// request_revision, it becomes false; the assignment stays on the earlier
+	// revision until the user builds again.
+	InForce *bool `json:"in_force"`
+	// Where this assignment stands.
+	Progress *ReportTestsFinishedResultTestWriterProgressTransport `json:"progress"`
+	// Highbay's findings, one problem per item, with no absolute path: as many as
+	// progress gives in finding_count when its state is needs_changes, and none in
+	// any other state. Fix them in working_folder, then report again.
+	Findings []string `json:"findings"`
+	// Folder to write the tests in: your own working copy of the project,
+	// .highbay-tests, on the build's branch highbay/tests-<n>. Do not commit
+	// there: Highbay commits what it accepts.
+	WorkingFolder *string `json:"working_folder"`
+	// The canonical design source as agreed at request_revision, copied when this
+	// build started; later revisions do not change it.
+	DesignSource *string `json:"design_source"`
+	// The Story as agreed at request_revision, in declaration order. It does not
+	// change when the change is revised later.
+	Stories []*ReportTestsFinishedResultStorySummaryTransport `json:"stories"`
+	// One test per finished flow of stories, in declaration order; unfinished
+	// flows require none.
+	RequiredTests []*ReportTestsFinishedResultRequiredTestTransport `json:"required_tests"`
+	// Each question of the change as agreed at request_revision with the answer
+	// the user confirmed, in question order, copied when this build started; empty
+	// when the agreed revision asked none. The tests must hold the service to
+	// every answer.
+	Answers []*ReportTestsFinishedResultConfirmedAnswerTransport `json:"answers"`
+	// The confirmation examples as agreed at request_revision, exactly as the user
+	// confirmed them, copied when this build started; may be empty on Studio
+	// builds whose concrete examples live on Story flows (see
+	// required_tests[].example_ids). The tests must hold the service to each
+	// expected outcome.
+	Examples []*ReportTestsFinishedResultAcceptanceExampleTransport `json:"examples"`
+	// The existing behaviors the change as agreed at request_revision keeps,
+	// copied when this build started; empty when it names none. The tests must
+	// hold the service to each.
+	PreservedBehaviors []string `json:"preserved_behaviors"`
+	// Statements submitted with the latest report, retained for correction after
+	// findings or a check that could not run; empty before any report or when none
+	// were stated.
+	CoverageStatements []*ReportTestsFinishedResultTestCoverageStatementTransport `json:"coverage_statements"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterAssignmentTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterAssignmentTransport(value *ReportTestsFinishedResultTestWriterAssignmentTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.InForce == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
+	}
+	if value.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
+	if value.Findings == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("findings", "body"))
+	}
+	if value.WorkingFolder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("working_folder", "body"))
+	}
+	if value.DesignSource == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("design_source", "body"))
+	}
+	if value.Stories == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stories", "body"))
+	}
+	if value.RequiredTests == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("required_tests", "body"))
+	}
+	if value.Answers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
+	}
+	if value.Examples == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("examples", "body"))
+	}
+	if value.PreservedBehaviors == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preserved_behaviors", "body"))
+	}
+	if value.CoverageStatements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("coverage_statements", "body"))
+	}
+	if value.Progress != nil {
+		if err2 := ValidateReportTestsFinishedResultTestWriterProgressTransport(value.Progress); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	for _, e := range value.Stories {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultStorySummaryTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.RequiredTests {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultRequiredTestTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Answers {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultConfirmedAnswerTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Examples {
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultAcceptanceExampleTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.CoverageStatements {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.coverage_statements", "[*]"))
+		}
+		if e != nil {
+			if err2 := ValidateReportTestsFinishedResultTestCoverageStatementTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterCouldNotRunTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterCouldNotRunTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the report whose check could not run.
+	Report *int `json:"report"`
+	// Why the check could not run.
+	Reason *string `json:"reason"`
+	// What the user does so the check can run.
+	Step *string `json:"step"`
+	// When Highbay's check stopped.
+	CheckedAt *string `json:"checked_at"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterCouldNotRunTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterCouldNotRunTransport(value *ReportTestsFinishedResultTestWriterCouldNotRunTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.Step == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
+	}
+	if value.CheckedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 1, true))
+		}
+	}
+	if value.Reason != nil {
+		if utf8.RuneCountInString(*value.Reason) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Reason) > 1024 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1024, false))
+		}
+	}
+	if value.Step != nil {
+		if utf8.RuneCountInString(*value.Step) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Step) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 512, false))
+		}
+	}
+	if value.CheckedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterDroppedTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterDroppedTransport struct {
+	// Change Card the dropped build was for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the dropped build was for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the test writer's latest report of the dropped build: 0 when it
+	// never reported.
+	Report *int `json:"report"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterDroppedTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterDroppedTransport(value *ReportTestsFinishedResultTestWriterDroppedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterFindingsTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterFindingsTransport struct {
+	// The test writer's assignment for this build in full, including its findings.
+	Assignment *ReportTestsFinishedResultTestWriterAssignmentTransport `json:"assignment"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterFindingsTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterFindingsTransport(value *ReportTestsFinishedResultTestWriterFindingsTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Assignment == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assignment", "body"))
+	}
+	if value.Assignment != nil {
+		if err2 := ValidateReportTestsFinishedResultTestWriterAssignmentTransport(value.Assignment); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterNextActionTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterNextActionTransport string
+
+// ValidateReportTestsFinishedResultTestWriterNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterNextActionTransport(value ReportTestsFinishedResultTestWriterNextActionTransport) (err error) {
+	if !(string(value) == "get_test_writer_assignment" || string(value) == "report_tests_finished" || string(value) == "report_progress") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterNoWorkTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterNoWorkTransport struct {
+	// Why there is no work.
+	Reason *string `json:"reason"`
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting *ReportTestsFinishedResultWaitingInstructionTransport `json:"while_waiting"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterNoWorkTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterNoWorkTransport(value *ReportTestsFinishedResultTestWriterNoWorkTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Reason == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
+	}
+	if value.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if value.Reason != nil {
+		if !(*value.Reason == "none_yet") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *value.Reason, []any{"none_yet"}))
+		}
+	}
+	if value.WhileWaiting != nil {
+		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
+		}
+	}
+	return err
+}
+
 // ReportTestsFinishedResultTestWriterProgressTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultTestWriterProgressTransport struct {
 	// The tests' state: not_used when the project has stored verification
@@ -27072,6 +27723,92 @@ func ValidateReportTestsFinishedResultTestWriterProgressTransport(value *ReportT
 	if value.Report != nil {
 		if *value.Report < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterReplacedTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterReplacedTransport struct {
+	// Change Card the replaced attempt was for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the replaced attempt was for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the test writer's latest report of the replaced attempt: 0 when it
+	// never reported.
+	Report *int `json:"report"`
+	// Change Card of the build that replaced this attempt.
+	ReplacementChangeID *string `json:"replacement_change_id"`
+	// Change Card revision of the build that replaced this attempt.
+	ReplacementRequestRevision *string `json:"replacement_request_revision"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterReplacedTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterReplacedTransport(value *ReportTestsFinishedResultTestWriterReplacedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.ReplacementChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_change_id", "body"))
+	}
+	if value.ReplacementRequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("replacement_request_revision", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultTestWriterReportedTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultTestWriterReportedTransport struct {
+	// Change Card the tests are for.
+	ChangeID *string `json:"change_id"`
+	// Change Card revision the tests are for.
+	RequestRevision *string `json:"request_revision"`
+	// Number of the test writer's latest report of this build.
+	Report *int `json:"report"`
+	// Finish the turn or read again while waiting, as the launch record of this
+	// client decides.
+	WhileWaiting *ReportTestsFinishedResultWaitingInstructionTransport `json:"while_waiting"`
+}
+
+// ValidateReportTestsFinishedResultTestWriterReportedTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultTestWriterReportedTransport(value *ReportTestsFinishedResultTestWriterReportedTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ChangeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	}
+	if value.RequestRevision == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	}
+	if value.Report == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
+	}
+	if value.WhileWaiting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("while_waiting", "body"))
+	}
+	if value.Report != nil {
+		if *value.Report < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
+		}
+	}
+	if value.WhileWaiting != nil {
+		if !(string(*value.WhileWaiting) == "finish_turn" || string(*value.WhileWaiting) == "read_again") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.while_waiting", string(*value.WhileWaiting), []any{"finish_turn", "read_again"}))
 		}
 	}
 	return err
@@ -27233,19 +27970,14 @@ func ValidateReportTestsFinishedResultTestsReportedTransport(value *ReportTestsF
 
 // ReportTestsFinishedResultTransport stores JSON fields until they have been validated.
 type ReportTestsFinishedResultTransport struct {
-	// Change Card the tests are for; get_test_writer_assignment takes it.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision the tests are for.
-	RequestRevision *string `json:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; the assignment stays on the earlier
-	// revision until the user builds again.
-	InForce *bool `json:"in_force"`
-	// Where this assignment stands.
-	Progress *ReportTestsFinishedResultTestWriterProgressTransport `json:"progress"`
+	// Where the test writer's work stands: assigned with its assignment in full,
+	// reported while Highbay's check runs, findings with its assignment in full,
+	// accepted, could_not_run, dropped, replaced by a newer build, or no_work
+	// while waiting for a build.
+	Work *ReportTestsFinishedResultTestWriterWorkTransport `json:"work"`
+	// The calls valid from this outcome, computed by the same transition code that
+	// validates calls.
+	NextActions []*ReportTestsFinishedResultTestWriterNextActionTransport `json:"next_actions"`
 }
 
 // ValidateReportTestsFinishedResultTransport checks decoded JSON before it becomes a service value.
@@ -27253,22 +27985,98 @@ func ValidateReportTestsFinishedResultTransport(value *ReportTestsFinishedResult
 	if value == nil {
 		return goa.MissingFieldError("body", "JSON value")
 	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
+	if value.Work == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("work", "body"))
 	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
+	if value.NextActions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_actions", "body"))
 	}
-	if value.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if value.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
-	}
-	if value.Progress != nil {
-		if err2 := ValidateReportTestsFinishedResultTestWriterProgressTransport(value.Progress); err2 != nil {
+	if value.Work != nil {
+
+		if err2 := value.Work.Validate(); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Work.Kind()) {
+			case "assigned":
+				actual, _ := value.Work.AsAssigned()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestWriterAssignedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "reported":
+				actual, _ := value.Work.AsReported()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestWriterReportedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "findings":
+				actual, _ := value.Work.AsFindings()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestWriterFindingsTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "accepted":
+				actual, _ := value.Work.AsAccepted()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestWriterAcceptedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "could_not_run":
+				actual, _ := value.Work.AsCouldNotRun()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestWriterCouldNotRunTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "dropped":
+				actual, _ := value.Work.AsDropped()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestWriterDroppedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "replaced":
+				actual, _ := value.Work.AsReplaced()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestWriterReplacedTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "no_work":
+				actual, _ := value.Work.AsNoWork()
+				if actual != nil {
+					if err2 := ValidateReportTestsFinishedResultTestWriterNoWorkTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
 		}
+
+	}
+	for _, e := range value.NextActions {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.next_actions", "[*]"))
+		}
+		if e != nil {
+			if !(string(*e) == "get_test_writer_assignment" || string(*e) == "report_tests_finished" || string(*e) == "report_progress") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_actions[*]", string(*e), []any{"get_test_writer_assignment", "report_tests_finished", "report_progress"}))
+			}
+		}
+	}
+	return err
+}
+
+// ReportTestsFinishedResultWaitingInstructionTransport stores JSON fields until they have been validated.
+type ReportTestsFinishedResultWaitingInstructionTransport string
+
+// ValidateReportTestsFinishedResultWaitingInstructionTransport checks decoded JSON before it becomes a service value.
+func ValidateReportTestsFinishedResultWaitingInstructionTransport(value ReportTestsFinishedResultWaitingInstructionTransport) (err error) {
+	if !(string(value) == "finish_turn" || string(value) == "read_again") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"finish_turn", "read_again"}))
 	}
 	return err
 }
@@ -27821,9 +28629,16 @@ type ReviewVerificationResultRequiredTestTransport struct {
 	Scenario *string `json:"scenario"`
 	// Hook method the test writer implements for the scenario.
 	Hook *string `json:"hook"`
-	// Concrete Example IDs declared on this finished flow in the agreed Story;
-	// omitted when the flow declares no flow-level examples.
+	// Candidate coverage Example IDs for this scenario: the concrete Example IDs
+	// declared on this finished flow in the agreed Story; omitted when the flow
+	// declares no flow-level examples. On a build without a system design, every
+	// examples[].id in the assignment is a candidate.
 	ExampleIds []*string `json:"example_ids,omitempty"`
+	// Candidate coverage question IDs for this scenario: confirmed answers whose
+	// Decision is anchored to this flow. On a build without a system design, every
+	// answers[].id in the assignment. A coverage statement may claim only these
+	// IDs for this scenario; omitted when the scenario has no anchored answers.
+	QuestionIds []*string `json:"question_ids,omitempty"`
 	// Agreements that added or changed this flow, in build order.
 	TouchingAgreements []*ReviewVerificationResultBuildAgreementTransport `json:"touching_agreements"`
 }
@@ -27855,6 +28670,16 @@ func ValidateReviewVerificationResultRequiredTestTransport(value *ReviewVerifica
 		if e != nil {
 			if utf8.RuneCountInString(*e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.example_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
+			}
+		}
+	}
+	for _, e := range value.QuestionIds {
+		if e == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("body.question_ids", "[*]"))
+		}
+		if e != nil {
+			if utf8.RuneCountInString(*e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_ids[*]", *e, utf8.RuneCountInString(*e), 1, true))
 			}
 		}
 	}
@@ -28182,12 +29007,13 @@ func ValidateReviewVerificationResultTestCoverageReferenceTransport(value Review
 type ReviewVerificationResultTestCoverageStatementTransport struct {
 	// Exact declared scenario identifier.
 	Scenario *ReviewVerificationResultTestCoverageReferenceTransport `json:"scenario"`
-	// Question IDs from the assignment's answers[].id; empty when this statement
-	// names only examples.
+	// Candidate question IDs for this scenario from the assignment's
+	// required_tests[].question_ids (on a build without a system design,
+	// answers[].id); empty when this statement names only examples.
 	QuestionIds []*ReviewVerificationResultTestCoverageReferenceTransport `json:"question_ids"`
-	// Example IDs from the assignment's examples[].id or from the matching
-	// scenario's required_tests[].example_ids; empty when this statement names
-	// only answers.
+	// Candidate Example IDs for this scenario from the matching required test's
+	// example_ids (on a build without a system design, examples[].id); empty when
+	// this statement names only answers.
 	ExampleIds []*ReviewVerificationResultTestCoverageReferenceTransport `json:"example_ids"`
 	// Plain-language interaction or outcome the writer says exercises these
 	// requirements. The person reads it in Validate and the merged design.
@@ -33131,428 +33957,6 @@ func ValidateWaitForBuilderAssignmentResultTransport(value *WaitForBuilderAssign
 	return err
 }
 
-// WaitForTestWriterAssignmentPayloadTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentPayloadTransport struct {
-	// version returned by your last wait_for_test_writer_assignment call. Omit it
-	// on the first call.
-	SinceVersion *string `json:"since_version,omitempty"`
-}
-
-// ValidateWaitForTestWriterAssignmentPayloadTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentPayloadTransport(value *WaitForTestWriterAssignmentPayloadTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.SinceVersion != nil {
-		if utf8.RuneCountInString(*value.SinceVersion) > 128 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.since_version", *value.SinceVersion, utf8.RuneCountInString(*value.SinceVersion), 128, false))
-		}
-	}
-	return err
-}
-
-// WaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport struct {
-	// Change Card the tests are for; get_test_writer_assignment takes it.
-	ChangeID *string `json:"change_id"`
-	// Change Card revision the tests are for.
-	RequestRevision *string `json:"request_revision"`
-	// True when request_revision is the change's agreed revision, the one in
-	// force, as get_build reports it. It stays true while a proposed revision
-	// waits and when a refreshed draft is adopted without changing
-	// request_revision. If adoption or confirmation changes the agreed
-	// request_revision, it becomes false; the assignment stays on the earlier
-	// revision until the user builds again.
-	InForce *bool `json:"in_force"`
-	// Where this assignment stands.
-	Progress *WaitForTestWriterAssignmentResultTestWriterProgressTransport `json:"progress"`
-}
-
-// ValidateWaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport(value *WaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.ChangeID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("change_id", "body"))
-	}
-	if value.RequestRevision == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("request_revision", "body"))
-	}
-	if value.InForce == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_force", "body"))
-	}
-	if value.Progress == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
-	}
-	if value.Progress != nil {
-		if err2 := ValidateWaitForTestWriterAssignmentResultTestWriterProgressTransport(value.Progress); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		}
-	}
-	return err
-}
-
-// WaitForTestWriterAssignmentResultTestWriterProgressTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentResultTestWriterProgressTransport struct {
-	// The tests' state: not_used when the project has stored verification
-	// settings; otherwise assigned, reported, needs_changes with the number of
-	// Highbay's findings, accepted with the commit Highbay recorded, or
-	// could_not_run with the reason and the user's step. Each verdict carries the
-	// time Highbay reached it.
-	Tests *WaitForTestWriterAssignmentResultWrittenTestProgressTransport `json:"tests"`
-	// True once the test writer read this assignment in full with
-	// get_test_writer_assignment.
-	Read *bool `json:"read"`
-	// Number of the test writer's latest report of this build: 0 until its first
-	// report, and one more with each report_tests_finished.
-	Report *int `json:"report"`
-}
-
-// ValidateWaitForTestWriterAssignmentResultTestWriterProgressTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentResultTestWriterProgressTransport(value *WaitForTestWriterAssignmentResultTestWriterProgressTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Tests == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("tests", "body"))
-	}
-	if value.Read == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("read", "body"))
-	}
-	if value.Report == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("report", "body"))
-	}
-	if value.Tests != nil {
-
-		if err2 := value.Tests.Validate(); err2 != nil {
-			err = goa.MergeErrors(err, err2)
-		} else {
-			switch string(value.Tests.Kind()) {
-			case "needs_changes":
-				actual, _ := value.Tests.AsNeedsChanges()
-				if actual != nil {
-					if err2 := ValidateWaitForTestWriterAssignmentResultTestsNeedChangesTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "accepted":
-				actual, _ := value.Tests.AsAccepted()
-				if actual != nil {
-					if err2 := ValidateWaitForTestWriterAssignmentResultTestsAcceptedTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			case "could_not_run":
-				actual, _ := value.Tests.AsCouldNotRun()
-				if actual != nil {
-					if err2 := ValidateWaitForTestWriterAssignmentResultTestsCouldNotRunTransport(actual); err2 != nil {
-						err = goa.MergeErrors(err, err2)
-					}
-				}
-			}
-		}
-
-	}
-	if value.Report != nil {
-		if *value.Report < 0 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.report", *value.Report, 0, true))
-		}
-	}
-	return err
-}
-
-// WaitForTestWriterAssignmentResultTestsAcceptedTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentResultTestsAcceptedTransport struct {
-	// Full commit ID Highbay recorded the accepted tests at (40 or 64 lowercase
-	// hex characters).
-	Commit *string `json:"commit"`
-	// When Highbay's check reached this verdict.
-	CheckedAt *string `json:"checked_at"`
-	// What Highbay's check did not judge, always the same sentence.
-	NotJudged *string `json:"not_judged"`
-}
-
-// ValidateWaitForTestWriterAssignmentResultTestsAcceptedTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentResultTestsAcceptedTransport(value *WaitForTestWriterAssignmentResultTestsAcceptedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Commit == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
-	}
-	if value.CheckedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
-	}
-	if value.NotJudged == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("not_judged", "body"))
-	}
-	if value.Commit != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *value.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
-	}
-	if value.CheckedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
-	}
-	if value.NotJudged != nil {
-		if !(*value.NotJudged == "Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert.") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.not_judged", *value.NotJudged, []any{"Highbay checked that these tests build into the generated test program and declare every required scenario; it did not judge what they assert."}))
-		}
-	}
-	return err
-}
-
-// WaitForTestWriterAssignmentResultTestsAssignedTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentResultTestsAssignedTransport struct {
-}
-
-// ValidateWaitForTestWriterAssignmentResultTestsAssignedTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentResultTestsAssignedTransport(value *WaitForTestWriterAssignmentResultTestsAssignedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// WaitForTestWriterAssignmentResultTestsCouldNotRunTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentResultTestsCouldNotRunTransport struct {
-	// Why the check could not run.
-	Reason *string `json:"reason"`
-	// What the user does so the check can run.
-	Step *string `json:"step"`
-	// When Highbay's check stopped.
-	CheckedAt *string `json:"checked_at"`
-}
-
-// ValidateWaitForTestWriterAssignmentResultTestsCouldNotRunTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentResultTestsCouldNotRunTransport(value *WaitForTestWriterAssignmentResultTestsCouldNotRunTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
-	}
-	if value.Step == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("step", "body"))
-	}
-	if value.CheckedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
-	}
-	if value.Reason != nil {
-		if utf8.RuneCountInString(*value.Reason) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Reason) > 1024 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1024, false))
-		}
-	}
-	if value.Step != nil {
-		if utf8.RuneCountInString(*value.Step) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Step) > 512 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.step", *value.Step, utf8.RuneCountInString(*value.Step), 512, false))
-		}
-	}
-	if value.CheckedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
-	}
-	return err
-}
-
-// WaitForTestWriterAssignmentResultTestsNeedChangesTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentResultTestsNeedChangesTransport struct {
-	// Number of problems Highbay found.
-	FindingCount *int `json:"finding_count"`
-	// When Highbay's check reached this verdict.
-	CheckedAt *string `json:"checked_at"`
-}
-
-// ValidateWaitForTestWriterAssignmentResultTestsNeedChangesTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentResultTestsNeedChangesTransport(value *WaitForTestWriterAssignmentResultTestsNeedChangesTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.FindingCount == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("finding_count", "body"))
-	}
-	if value.CheckedAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("checked_at", "body"))
-	}
-	if value.FindingCount != nil {
-		if *value.FindingCount < 1 {
-			err = goa.MergeErrors(err, goa.InvalidRangeError("body.finding_count", *value.FindingCount, 1, true))
-		}
-	}
-	if value.CheckedAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.checked_at", *value.CheckedAt, goa.FormatDateTime))
-	}
-	return err
-}
-
-// WaitForTestWriterAssignmentResultTestsNotUsedTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentResultTestsNotUsedTransport struct {
-}
-
-// ValidateWaitForTestWriterAssignmentResultTestsNotUsedTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentResultTestsNotUsedTransport(value *WaitForTestWriterAssignmentResultTestsNotUsedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// WaitForTestWriterAssignmentResultTestsReportedTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentResultTestsReportedTransport struct {
-}
-
-// ValidateWaitForTestWriterAssignmentResultTestsReportedTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentResultTestsReportedTransport(value *WaitForTestWriterAssignmentResultTestsReportedTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-
-	return err
-}
-
-// WaitForTestWriterAssignmentResultTransport stores JSON fields until they have been validated.
-type WaitForTestWriterAssignmentResultTransport struct {
-	// The open build's assignment while it needs this role, exactly as
-	// list_test_writer_assignments returns it; empty otherwise.
-	Assignments []*WaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport `json:"assignments"`
-	// Opaque value naming this list. Pass it as since_version to wait until the
-	// list differs; compare it only for equality.
-	Version *string `json:"version"`
-}
-
-// ValidateWaitForTestWriterAssignmentResultTransport checks decoded JSON before it becomes a service value.
-func ValidateWaitForTestWriterAssignmentResultTransport(value *WaitForTestWriterAssignmentResultTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Assignments == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("assignments", "body"))
-	}
-	if value.Version == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("version", "body"))
-	}
-	for _, e := range value.Assignments {
-		if e != nil {
-			if err2 := ValidateWaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// WithdrawQuestionPayloadTransport stores JSON fields until they have been validated.
-type WithdrawQuestionPayloadTransport struct {
-	// Saved person question to withdraw.
-	QuestionID *string `json:"question_id"`
-	// Short reason the question no longer needs the person's answer.
-	Reason *string `json:"reason"`
-}
-
-// ValidateWithdrawQuestionPayloadTransport checks decoded JSON before it becomes a service value.
-func ValidateWithdrawQuestionPayloadTransport(value *WithdrawQuestionPayloadTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.QuestionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
-	}
-	if value.Reason == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("reason", "body"))
-	}
-	if value.QuestionID != nil {
-		if utf8.RuneCountInString(*value.QuestionID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
-		}
-	}
-	if value.Reason != nil {
-		err = goa.MergeErrors(err, goa.ValidatePattern("body.reason", *value.Reason, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
-		if utf8.RuneCountInString(*value.Reason) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 1, true))
-		}
-		if utf8.RuneCountInString(*value.Reason) > 160 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.reason", *value.Reason, utf8.RuneCountInString(*value.Reason), 160, false))
-		}
-	}
-	return err
-}
-
-// WithdrawQuestionResultPersonQuestionAnswerTransport stores JSON fields until they have been validated.
-type WithdrawQuestionResultPersonQuestionAnswerTransport struct {
-	// Saved person question this answer settles.
-	QuestionID *string `json:"question_id"`
-	// The exact question the agent asked.
-	Question *string `json:"question"`
-	// The person's exact answer text.
-	Answer *string `json:"answer"`
-	// When the person sent the answer.
-	AnsweredAt *string `json:"answered_at"`
-}
-
-// ValidateWithdrawQuestionResultPersonQuestionAnswerTransport checks decoded JSON before it becomes a service value.
-func ValidateWithdrawQuestionResultPersonQuestionAnswerTransport(value *WithdrawQuestionResultPersonQuestionAnswerTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.QuestionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
-	}
-	if value.Question == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
-	}
-	if value.Answer == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answer", "body"))
-	}
-	if value.AnsweredAt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answered_at", "body"))
-	}
-	if value.QuestionID != nil {
-		if utf8.RuneCountInString(*value.QuestionID) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.question_id", *value.QuestionID, utf8.RuneCountInString(*value.QuestionID), 1, true))
-		}
-	}
-	if value.AnsweredAt != nil {
-		err = goa.MergeErrors(err, goa.ValidateFormat("body.answered_at", *value.AnsweredAt, goa.FormatDateTime))
-	}
-	return err
-}
-
-// WithdrawQuestionResultTransport stores JSON fields until they have been validated.
-type WithdrawQuestionResultTransport struct {
-	// Saved person question identifier that was withdrawn.
-	QuestionID *string `json:"question_id"`
-	// Answers to this agent's questions, each delivered once; empty when none
-	// await delivery.
-	Answers []*WithdrawQuestionResultPersonQuestionAnswerTransport `json:"answers"`
-}
-
-// ValidateWithdrawQuestionResultTransport checks decoded JSON before it becomes a service value.
-func ValidateWithdrawQuestionResultTransport(value *WithdrawQuestionResultTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.QuestionID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("question_id", "body"))
-	}
-	if value.Answers == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("answers", "body"))
-	}
-	for _, e := range value.Answers {
-		if e != nil {
-			if err2 := ValidateWithdrawQuestionResultPersonQuestionAnswerTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
 // ApproveMergeResultDesignTextSourceTransport stores exactly one selected Goa OneOf branch.
 type ApproveMergeResultDesignTextSourceTransport struct {
 	kind     ApproveMergeResultDesignTextSourceTransportKind
@@ -34515,227 +34919,6 @@ func (u ApproveMergeResultVerificationTestSourceTransport) MarshalJSON() ([]byte
 	}
 	fields["source"] = tag
 	return json.Marshal(fields)
-}
-
-// AskPersonPayloadQuestionSubjectTransport stores exactly one selected Goa OneOf branch.
-type AskPersonPayloadQuestionSubjectTransport struct {
-	kind     AskPersonPayloadQuestionSubjectTransportKind
-	ChangeID AskPersonPayloadQuestionSubjectChangeIDTransport
-	Project  *AskPersonPayloadProjectSubjectTransport
-}
-
-// AskPersonPayloadQuestionSubjectTransportKind identifies the selected branch of AskPersonPayloadQuestionSubjectTransport.
-type AskPersonPayloadQuestionSubjectTransportKind string
-
-const (
-	AskPersonPayloadQuestionSubjectTransportKindChangeID AskPersonPayloadQuestionSubjectTransportKind = "change_id"
-	AskPersonPayloadQuestionSubjectTransportKindProject  AskPersonPayloadQuestionSubjectTransportKind = "project"
-)
-
-// Kind returns the selected branch.
-func (u AskPersonPayloadQuestionSubjectTransport) Kind() AskPersonPayloadQuestionSubjectTransportKind {
-	return u.kind
-}
-
-// NewAskPersonPayloadQuestionSubjectTransportChangeID creates AskPersonPayloadQuestionSubjectTransport with its change_id branch selected.
-func NewAskPersonPayloadQuestionSubjectTransportChangeID(value AskPersonPayloadQuestionSubjectChangeIDTransport) AskPersonPayloadQuestionSubjectTransport {
-	return AskPersonPayloadQuestionSubjectTransport{kind: AskPersonPayloadQuestionSubjectTransportKindChangeID, ChangeID: value}
-}
-
-// AsChangeID returns the change_id branch when it is selected.
-func (u AskPersonPayloadQuestionSubjectTransport) AsChangeID() (_ AskPersonPayloadQuestionSubjectChangeIDTransport, ok bool) {
-	if u.kind != AskPersonPayloadQuestionSubjectTransportKindChangeID {
-		return
-	}
-	return u.ChangeID, true
-}
-
-// SetChangeID selects the change_id branch.
-func (u *AskPersonPayloadQuestionSubjectTransport) SetChangeID(value AskPersonPayloadQuestionSubjectChangeIDTransport) {
-	u.kind = AskPersonPayloadQuestionSubjectTransportKindChangeID
-	u.ChangeID = value
-}
-
-// NewAskPersonPayloadQuestionSubjectTransportProject creates AskPersonPayloadQuestionSubjectTransport with its project branch selected.
-func NewAskPersonPayloadQuestionSubjectTransportProject(value *AskPersonPayloadProjectSubjectTransport) AskPersonPayloadQuestionSubjectTransport {
-	return AskPersonPayloadQuestionSubjectTransport{kind: AskPersonPayloadQuestionSubjectTransportKindProject, Project: value}
-}
-
-// AsProject returns the project branch when it is selected.
-func (u AskPersonPayloadQuestionSubjectTransport) AsProject() (_ *AskPersonPayloadProjectSubjectTransport, ok bool) {
-	if u.kind != AskPersonPayloadQuestionSubjectTransportKindProject {
-		return
-	}
-	return u.Project, true
-}
-
-// SetProject selects the project branch.
-func (u *AskPersonPayloadQuestionSubjectTransport) SetProject(value *AskPersonPayloadProjectSubjectTransport) {
-	u.kind = AskPersonPayloadQuestionSubjectTransportKindProject
-	u.Project = value
-}
-
-// Validate checks that one complete branch is selected.
-func (u AskPersonPayloadQuestionSubjectTransport) Validate() error {
-	switch u.kind {
-	case AskPersonPayloadQuestionSubjectTransportKindChangeID:
-		return nil
-	case AskPersonPayloadQuestionSubjectTransportKindProject:
-		if u.Project == nil {
-			return goa.MissingFieldError("value", "AskPersonPayloadQuestionSubjectTransport")
-		}
-		return nil
-	case "":
-		return goa.MissingFieldError("type", "AskPersonPayloadQuestionSubjectTransport")
-	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(AskPersonPayloadQuestionSubjectTransportKindChangeID), string(AskPersonPayloadQuestionSubjectTransportKindProject)})
-	}
-}
-
-// UnmarshalJSON reads one complete branch name and value.
-func (u *AskPersonPayloadQuestionSubjectTransport) UnmarshalJSON(data []byte) error {
-	var raw struct {
-		Type  string          `json:"type"`
-		Value json.RawMessage `json:"value"`
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&raw); err != nil {
-		return err
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return fmt.Errorf("decode AskPersonPayloadQuestionSubjectTransport JSON: multiple JSON values")
-		}
-		return err
-	}
-	if raw.Type == "" {
-		return goa.MissingFieldError("type", "AskPersonPayloadQuestionSubjectTransport")
-	}
-	if len(raw.Value) == 0 {
-		return goa.MissingFieldError("value", "AskPersonPayloadQuestionSubjectTransport")
-	}
-	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
-		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
-	}
-	switch raw.Type {
-	case string(AskPersonPayloadQuestionSubjectTransportKindChangeID):
-		var value AskPersonPayloadQuestionSubjectChangeIDTransport
-		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&value); err != nil {
-			return err
-		}
-		u.kind = AskPersonPayloadQuestionSubjectTransportKindChangeID
-		u.ChangeID = value
-	case string(AskPersonPayloadQuestionSubjectTransportKindProject):
-		var value *AskPersonPayloadProjectSubjectTransport
-		decoder := json.NewDecoder(bytes.NewReader(raw.Value))
-		decoder.DisallowUnknownFields()
-		if err := decoder.Decode(&value); err != nil {
-			return err
-		}
-		u.kind = AskPersonPayloadQuestionSubjectTransportKindProject
-		u.Project = value
-	default:
-		return goa.InvalidEnumValueError("type", raw.Type, []any{string(AskPersonPayloadQuestionSubjectTransportKindChangeID), string(AskPersonPayloadQuestionSubjectTransportKindProject)})
-	}
-	return u.Validate()
-}
-
-// AskPersonResultQuestionSubjectTransport stores exactly one selected Goa OneOf branch.
-type AskPersonResultQuestionSubjectTransport struct {
-	kind     AskPersonResultQuestionSubjectTransportKind
-	ChangeID AskPersonResultQuestionSubjectChangeIDTransport
-	Project  *AskPersonResultProjectSubjectTransport
-}
-
-// AskPersonResultQuestionSubjectTransportKind identifies the selected branch of AskPersonResultQuestionSubjectTransport.
-type AskPersonResultQuestionSubjectTransportKind string
-
-const (
-	AskPersonResultQuestionSubjectTransportKindChangeID AskPersonResultQuestionSubjectTransportKind = "change_id"
-	AskPersonResultQuestionSubjectTransportKindProject  AskPersonResultQuestionSubjectTransportKind = "project"
-)
-
-// Kind returns the selected branch.
-func (u AskPersonResultQuestionSubjectTransport) Kind() AskPersonResultQuestionSubjectTransportKind {
-	return u.kind
-}
-
-// NewAskPersonResultQuestionSubjectTransportChangeID creates AskPersonResultQuestionSubjectTransport with its change_id branch selected.
-func NewAskPersonResultQuestionSubjectTransportChangeID(value AskPersonResultQuestionSubjectChangeIDTransport) AskPersonResultQuestionSubjectTransport {
-	return AskPersonResultQuestionSubjectTransport{kind: AskPersonResultQuestionSubjectTransportKindChangeID, ChangeID: value}
-}
-
-// AsChangeID returns the change_id branch when it is selected.
-func (u AskPersonResultQuestionSubjectTransport) AsChangeID() (_ AskPersonResultQuestionSubjectChangeIDTransport, ok bool) {
-	if u.kind != AskPersonResultQuestionSubjectTransportKindChangeID {
-		return
-	}
-	return u.ChangeID, true
-}
-
-// SetChangeID selects the change_id branch.
-func (u *AskPersonResultQuestionSubjectTransport) SetChangeID(value AskPersonResultQuestionSubjectChangeIDTransport) {
-	u.kind = AskPersonResultQuestionSubjectTransportKindChangeID
-	u.ChangeID = value
-}
-
-// NewAskPersonResultQuestionSubjectTransportProject creates AskPersonResultQuestionSubjectTransport with its project branch selected.
-func NewAskPersonResultQuestionSubjectTransportProject(value *AskPersonResultProjectSubjectTransport) AskPersonResultQuestionSubjectTransport {
-	return AskPersonResultQuestionSubjectTransport{kind: AskPersonResultQuestionSubjectTransportKindProject, Project: value}
-}
-
-// AsProject returns the project branch when it is selected.
-func (u AskPersonResultQuestionSubjectTransport) AsProject() (_ *AskPersonResultProjectSubjectTransport, ok bool) {
-	if u.kind != AskPersonResultQuestionSubjectTransportKindProject {
-		return
-	}
-	return u.Project, true
-}
-
-// SetProject selects the project branch.
-func (u *AskPersonResultQuestionSubjectTransport) SetProject(value *AskPersonResultProjectSubjectTransport) {
-	u.kind = AskPersonResultQuestionSubjectTransportKindProject
-	u.Project = value
-}
-
-// Validate checks that one complete branch is selected.
-func (u AskPersonResultQuestionSubjectTransport) Validate() error {
-	switch u.kind {
-	case AskPersonResultQuestionSubjectTransportKindChangeID:
-		return nil
-	case AskPersonResultQuestionSubjectTransportKindProject:
-		if u.Project == nil {
-			return goa.MissingFieldError("value", "AskPersonResultQuestionSubjectTransport")
-		}
-		return nil
-	case "":
-		return goa.MissingFieldError("type", "AskPersonResultQuestionSubjectTransport")
-	default:
-		return goa.InvalidEnumValueError("type", u.kind, []any{string(AskPersonResultQuestionSubjectTransportKindChangeID), string(AskPersonResultQuestionSubjectTransportKindProject)})
-	}
-}
-
-// MarshalJSON writes the selected branch name and value.
-func (u AskPersonResultQuestionSubjectTransport) MarshalJSON() ([]byte, error) {
-	if err := u.Validate(); err != nil {
-		return nil, err
-	}
-	var value any
-	switch u.kind {
-	case AskPersonResultQuestionSubjectTransportKindChangeID:
-		value = u.ChangeID
-	case AskPersonResultQuestionSubjectTransportKindProject:
-		value = u.Project
-	default:
-		return nil, fmt.Errorf("unexpected AskPersonResultQuestionSubjectTransport branch %q", u.kind)
-	}
-	return json.Marshal(struct {
-		Type  string `json:"type"`
-		Value any    `json:"value"`
-	}{Type: string(u.kind), Value: value})
 }
 
 // BeginChangeResultBriefNextActionTransport stores exactly one selected Goa OneOf branch.
@@ -40498,6 +40681,288 @@ func (u GetStudioSnapshotResultDecisionStandingTransport) MarshalJSON() ([]byte,
 	return json.Marshal(fields)
 }
 
+// GetTestWriterAssignmentResultTestWriterWorkTransport stores exactly one selected Goa OneOf branch.
+type GetTestWriterAssignmentResultTestWriterWorkTransport struct {
+	kind        GetTestWriterAssignmentResultTestWriterWorkTransportKind
+	Assigned    *GetTestWriterAssignmentResultTestWriterAssignedTransport
+	Reported    *GetTestWriterAssignmentResultTestWriterReportedTransport
+	Findings    *GetTestWriterAssignmentResultTestWriterFindingsTransport
+	Accepted    *GetTestWriterAssignmentResultTestWriterAcceptedTransport
+	CouldNotRun *GetTestWriterAssignmentResultTestWriterCouldNotRunTransport
+	Dropped     *GetTestWriterAssignmentResultTestWriterDroppedTransport
+	Replaced    *GetTestWriterAssignmentResultTestWriterReplacedTransport
+	NoWork      *GetTestWriterAssignmentResultTestWriterNoWorkTransport
+}
+
+// GetTestWriterAssignmentResultTestWriterWorkTransportKind identifies the selected branch of GetTestWriterAssignmentResultTestWriterWorkTransport.
+type GetTestWriterAssignmentResultTestWriterWorkTransportKind string
+
+const (
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "assigned"
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindReported    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "reported"
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "findings"
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "accepted"
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun GetTestWriterAssignmentResultTestWriterWorkTransportKind = "could_not_run"
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped     GetTestWriterAssignmentResultTestWriterWorkTransportKind = "dropped"
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced    GetTestWriterAssignmentResultTestWriterWorkTransportKind = "replaced"
+	GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork      GetTestWriterAssignmentResultTestWriterWorkTransportKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) Kind() GetTestWriterAssignmentResultTestWriterWorkTransportKind {
+	return u.kind
+}
+
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportAssigned creates GetTestWriterAssignmentResultTestWriterWorkTransport with its assigned branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportAssigned(value *GetTestWriterAssignmentResultTestWriterAssignedTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned, Assigned: value}
+}
+
+// AsAssigned returns the assigned branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsAssigned() (_ *GetTestWriterAssignmentResultTestWriterAssignedTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned {
+		return
+	}
+	return u.Assigned, true
+}
+
+// SetAssigned selects the assigned branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetAssigned(value *GetTestWriterAssignmentResultTestWriterAssignedTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned
+	u.Assigned = value
+}
+
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportReported creates GetTestWriterAssignmentResultTestWriterWorkTransport with its reported branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportReported(value *GetTestWriterAssignmentResultTestWriterReportedTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindReported, Reported: value}
+}
+
+// AsReported returns the reported branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsReported() (_ *GetTestWriterAssignmentResultTestWriterReportedTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindReported {
+		return
+	}
+	return u.Reported, true
+}
+
+// SetReported selects the reported branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetReported(value *GetTestWriterAssignmentResultTestWriterReportedTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindReported
+	u.Reported = value
+}
+
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportFindings creates GetTestWriterAssignmentResultTestWriterWorkTransport with its findings branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportFindings(value *GetTestWriterAssignmentResultTestWriterFindingsTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings, Findings: value}
+}
+
+// AsFindings returns the findings branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsFindings() (_ *GetTestWriterAssignmentResultTestWriterFindingsTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings {
+		return
+	}
+	return u.Findings, true
+}
+
+// SetFindings selects the findings branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetFindings(value *GetTestWriterAssignmentResultTestWriterFindingsTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings
+	u.Findings = value
+}
+
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportAccepted creates GetTestWriterAssignmentResultTestWriterWorkTransport with its accepted branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportAccepted(value *GetTestWriterAssignmentResultTestWriterAcceptedTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted, Accepted: value}
+}
+
+// AsAccepted returns the accepted branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsAccepted() (_ *GetTestWriterAssignmentResultTestWriterAcceptedTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted {
+		return
+	}
+	return u.Accepted, true
+}
+
+// SetAccepted selects the accepted branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetAccepted(value *GetTestWriterAssignmentResultTestWriterAcceptedTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted
+	u.Accepted = value
+}
+
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportCouldNotRun creates GetTestWriterAssignmentResultTestWriterWorkTransport with its could_not_run branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportCouldNotRun(value *GetTestWriterAssignmentResultTestWriterCouldNotRunTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun, CouldNotRun: value}
+}
+
+// AsCouldNotRun returns the could_not_run branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsCouldNotRun() (_ *GetTestWriterAssignmentResultTestWriterCouldNotRunTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun {
+		return
+	}
+	return u.CouldNotRun, true
+}
+
+// SetCouldNotRun selects the could_not_run branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetCouldNotRun(value *GetTestWriterAssignmentResultTestWriterCouldNotRunTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun
+	u.CouldNotRun = value
+}
+
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportDropped creates GetTestWriterAssignmentResultTestWriterWorkTransport with its dropped branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportDropped(value *GetTestWriterAssignmentResultTestWriterDroppedTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped, Dropped: value}
+}
+
+// AsDropped returns the dropped branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsDropped() (_ *GetTestWriterAssignmentResultTestWriterDroppedTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped {
+		return
+	}
+	return u.Dropped, true
+}
+
+// SetDropped selects the dropped branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetDropped(value *GetTestWriterAssignmentResultTestWriterDroppedTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped
+	u.Dropped = value
+}
+
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportReplaced creates GetTestWriterAssignmentResultTestWriterWorkTransport with its replaced branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportReplaced(value *GetTestWriterAssignmentResultTestWriterReplacedTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced, Replaced: value}
+}
+
+// AsReplaced returns the replaced branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsReplaced() (_ *GetTestWriterAssignmentResultTestWriterReplacedTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced {
+		return
+	}
+	return u.Replaced, true
+}
+
+// SetReplaced selects the replaced branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetReplaced(value *GetTestWriterAssignmentResultTestWriterReplacedTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced
+	u.Replaced = value
+}
+
+// NewGetTestWriterAssignmentResultTestWriterWorkTransportNoWork creates GetTestWriterAssignmentResultTestWriterWorkTransport with its no_work branch selected.
+func NewGetTestWriterAssignmentResultTestWriterWorkTransportNoWork(value *GetTestWriterAssignmentResultTestWriterNoWorkTransport) GetTestWriterAssignmentResultTestWriterWorkTransport {
+	return GetTestWriterAssignmentResultTestWriterWorkTransport{kind: GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork, NoWork: value}
+}
+
+// AsNoWork returns the no_work branch when it is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) AsNoWork() (_ *GetTestWriterAssignmentResultTestWriterNoWorkTransport, ok bool) {
+	if u.kind != GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork {
+		return
+	}
+	return u.NoWork, true
+}
+
+// SetNoWork selects the no_work branch.
+func (u *GetTestWriterAssignmentResultTestWriterWorkTransport) SetNoWork(value *GetTestWriterAssignmentResultTestWriterNoWorkTransport) {
+	u.kind = GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork
+	u.NoWork = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) Validate() error {
+	switch u.kind {
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned:
+		if u.Assigned == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindReported:
+		if u.Reported == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings:
+		if u.Findings == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted:
+		if u.Accepted == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun:
+		if u.CouldNotRun == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped:
+		if u.Dropped == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced:
+		if u.Replaced == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork:
+		if u.NoWork == nil {
+			return goa.MissingFieldError("value", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "GetTestWriterAssignmentResultTestWriterWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReported), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced), string(GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetTestWriterAssignmentResultTestWriterWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindAssigned:
+		value = u.Assigned
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindReported:
+		value = u.Reported
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindFindings:
+		value = u.Findings
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindAccepted:
+		value = u.Accepted
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindCouldNotRun:
+		value = u.CouldNotRun
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindDropped:
+		value = u.Dropped
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindReplaced:
+		value = u.Replaced
+	case GetTestWriterAssignmentResultTestWriterWorkTransportKindNoWork:
+		value = u.NoWork
+	default:
+		return nil, fmt.Errorf("unexpected GetTestWriterAssignmentResultTestWriterWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("GetTestWriterAssignmentResultTestWriterWorkTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
+}
+
 // GetTestWriterAssignmentResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
 type GetTestWriterAssignmentResultWrittenTestProgressTransport struct {
 	kind         GetTestWriterAssignmentResultWrittenTestProgressTransportKind
@@ -41398,232 +41863,6 @@ func (u ListChangesResultVerificationProgressTransport) MarshalJSON() ([]byte, e
 		Type  string `json:"type"`
 		Value any    `json:"value"`
 	}{Type: string(u.kind), Value: value})
-}
-
-// ListTestWriterAssignmentsResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
-type ListTestWriterAssignmentsResultWrittenTestProgressTransport struct {
-	kind         ListTestWriterAssignmentsResultWrittenTestProgressTransportKind
-	NotUsed      *ListTestWriterAssignmentsResultTestsNotUsedTransport
-	Assigned     *ListTestWriterAssignmentsResultTestsAssignedTransport
-	Reported     *ListTestWriterAssignmentsResultTestsReportedTransport
-	NeedsChanges *ListTestWriterAssignmentsResultTestsNeedChangesTransport
-	Accepted     *ListTestWriterAssignmentsResultTestsAcceptedTransport
-	CouldNotRun  *ListTestWriterAssignmentsResultTestsCouldNotRunTransport
-}
-
-// ListTestWriterAssignmentsResultWrittenTestProgressTransportKind identifies the selected branch of ListTestWriterAssignmentsResultWrittenTestProgressTransport.
-type ListTestWriterAssignmentsResultWrittenTestProgressTransportKind string
-
-const (
-	ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNotUsed      ListTestWriterAssignmentsResultWrittenTestProgressTransportKind = "not_used"
-	ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAssigned     ListTestWriterAssignmentsResultWrittenTestProgressTransportKind = "assigned"
-	ListTestWriterAssignmentsResultWrittenTestProgressTransportKindReported     ListTestWriterAssignmentsResultWrittenTestProgressTransportKind = "reported"
-	ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNeedsChanges ListTestWriterAssignmentsResultWrittenTestProgressTransportKind = "needs_changes"
-	ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAccepted     ListTestWriterAssignmentsResultWrittenTestProgressTransportKind = "accepted"
-	ListTestWriterAssignmentsResultWrittenTestProgressTransportKindCouldNotRun  ListTestWriterAssignmentsResultWrittenTestProgressTransportKind = "could_not_run"
-)
-
-// Kind returns the selected branch.
-func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) Kind() ListTestWriterAssignmentsResultWrittenTestProgressTransportKind {
-	return u.kind
-}
-
-// NewListTestWriterAssignmentsResultWrittenTestProgressTransportNotUsed creates ListTestWriterAssignmentsResultWrittenTestProgressTransport with its not_used branch selected.
-func NewListTestWriterAssignmentsResultWrittenTestProgressTransportNotUsed(value *ListTestWriterAssignmentsResultTestsNotUsedTransport) ListTestWriterAssignmentsResultWrittenTestProgressTransport {
-	return ListTestWriterAssignmentsResultWrittenTestProgressTransport{kind: ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNotUsed, NotUsed: value}
-}
-
-// AsNotUsed returns the not_used branch when it is selected.
-func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) AsNotUsed() (_ *ListTestWriterAssignmentsResultTestsNotUsedTransport, ok bool) {
-	if u.kind != ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNotUsed {
-		return
-	}
-	return u.NotUsed, true
-}
-
-// SetNotUsed selects the not_used branch.
-func (u *ListTestWriterAssignmentsResultWrittenTestProgressTransport) SetNotUsed(value *ListTestWriterAssignmentsResultTestsNotUsedTransport) {
-	u.kind = ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNotUsed
-	u.NotUsed = value
-}
-
-// NewListTestWriterAssignmentsResultWrittenTestProgressTransportAssigned creates ListTestWriterAssignmentsResultWrittenTestProgressTransport with its assigned branch selected.
-func NewListTestWriterAssignmentsResultWrittenTestProgressTransportAssigned(value *ListTestWriterAssignmentsResultTestsAssignedTransport) ListTestWriterAssignmentsResultWrittenTestProgressTransport {
-	return ListTestWriterAssignmentsResultWrittenTestProgressTransport{kind: ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAssigned, Assigned: value}
-}
-
-// AsAssigned returns the assigned branch when it is selected.
-func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) AsAssigned() (_ *ListTestWriterAssignmentsResultTestsAssignedTransport, ok bool) {
-	if u.kind != ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAssigned {
-		return
-	}
-	return u.Assigned, true
-}
-
-// SetAssigned selects the assigned branch.
-func (u *ListTestWriterAssignmentsResultWrittenTestProgressTransport) SetAssigned(value *ListTestWriterAssignmentsResultTestsAssignedTransport) {
-	u.kind = ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAssigned
-	u.Assigned = value
-}
-
-// NewListTestWriterAssignmentsResultWrittenTestProgressTransportReported creates ListTestWriterAssignmentsResultWrittenTestProgressTransport with its reported branch selected.
-func NewListTestWriterAssignmentsResultWrittenTestProgressTransportReported(value *ListTestWriterAssignmentsResultTestsReportedTransport) ListTestWriterAssignmentsResultWrittenTestProgressTransport {
-	return ListTestWriterAssignmentsResultWrittenTestProgressTransport{kind: ListTestWriterAssignmentsResultWrittenTestProgressTransportKindReported, Reported: value}
-}
-
-// AsReported returns the reported branch when it is selected.
-func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) AsReported() (_ *ListTestWriterAssignmentsResultTestsReportedTransport, ok bool) {
-	if u.kind != ListTestWriterAssignmentsResultWrittenTestProgressTransportKindReported {
-		return
-	}
-	return u.Reported, true
-}
-
-// SetReported selects the reported branch.
-func (u *ListTestWriterAssignmentsResultWrittenTestProgressTransport) SetReported(value *ListTestWriterAssignmentsResultTestsReportedTransport) {
-	u.kind = ListTestWriterAssignmentsResultWrittenTestProgressTransportKindReported
-	u.Reported = value
-}
-
-// NewListTestWriterAssignmentsResultWrittenTestProgressTransportNeedsChanges creates ListTestWriterAssignmentsResultWrittenTestProgressTransport with its needs_changes branch selected.
-func NewListTestWriterAssignmentsResultWrittenTestProgressTransportNeedsChanges(value *ListTestWriterAssignmentsResultTestsNeedChangesTransport) ListTestWriterAssignmentsResultWrittenTestProgressTransport {
-	return ListTestWriterAssignmentsResultWrittenTestProgressTransport{kind: ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNeedsChanges, NeedsChanges: value}
-}
-
-// AsNeedsChanges returns the needs_changes branch when it is selected.
-func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) AsNeedsChanges() (_ *ListTestWriterAssignmentsResultTestsNeedChangesTransport, ok bool) {
-	if u.kind != ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNeedsChanges {
-		return
-	}
-	return u.NeedsChanges, true
-}
-
-// SetNeedsChanges selects the needs_changes branch.
-func (u *ListTestWriterAssignmentsResultWrittenTestProgressTransport) SetNeedsChanges(value *ListTestWriterAssignmentsResultTestsNeedChangesTransport) {
-	u.kind = ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNeedsChanges
-	u.NeedsChanges = value
-}
-
-// NewListTestWriterAssignmentsResultWrittenTestProgressTransportAccepted creates ListTestWriterAssignmentsResultWrittenTestProgressTransport with its accepted branch selected.
-func NewListTestWriterAssignmentsResultWrittenTestProgressTransportAccepted(value *ListTestWriterAssignmentsResultTestsAcceptedTransport) ListTestWriterAssignmentsResultWrittenTestProgressTransport {
-	return ListTestWriterAssignmentsResultWrittenTestProgressTransport{kind: ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAccepted, Accepted: value}
-}
-
-// AsAccepted returns the accepted branch when it is selected.
-func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) AsAccepted() (_ *ListTestWriterAssignmentsResultTestsAcceptedTransport, ok bool) {
-	if u.kind != ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAccepted {
-		return
-	}
-	return u.Accepted, true
-}
-
-// SetAccepted selects the accepted branch.
-func (u *ListTestWriterAssignmentsResultWrittenTestProgressTransport) SetAccepted(value *ListTestWriterAssignmentsResultTestsAcceptedTransport) {
-	u.kind = ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAccepted
-	u.Accepted = value
-}
-
-// NewListTestWriterAssignmentsResultWrittenTestProgressTransportCouldNotRun creates ListTestWriterAssignmentsResultWrittenTestProgressTransport with its could_not_run branch selected.
-func NewListTestWriterAssignmentsResultWrittenTestProgressTransportCouldNotRun(value *ListTestWriterAssignmentsResultTestsCouldNotRunTransport) ListTestWriterAssignmentsResultWrittenTestProgressTransport {
-	return ListTestWriterAssignmentsResultWrittenTestProgressTransport{kind: ListTestWriterAssignmentsResultWrittenTestProgressTransportKindCouldNotRun, CouldNotRun: value}
-}
-
-// AsCouldNotRun returns the could_not_run branch when it is selected.
-func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) AsCouldNotRun() (_ *ListTestWriterAssignmentsResultTestsCouldNotRunTransport, ok bool) {
-	if u.kind != ListTestWriterAssignmentsResultWrittenTestProgressTransportKindCouldNotRun {
-		return
-	}
-	return u.CouldNotRun, true
-}
-
-// SetCouldNotRun selects the could_not_run branch.
-func (u *ListTestWriterAssignmentsResultWrittenTestProgressTransport) SetCouldNotRun(value *ListTestWriterAssignmentsResultTestsCouldNotRunTransport) {
-	u.kind = ListTestWriterAssignmentsResultWrittenTestProgressTransportKindCouldNotRun
-	u.CouldNotRun = value
-}
-
-// Validate checks that one complete branch is selected.
-func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) Validate() error {
-	switch u.kind {
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNotUsed:
-		if u.NotUsed == nil {
-			return goa.MissingFieldError("value", "ListTestWriterAssignmentsResultWrittenTestProgressTransport")
-		}
-		return nil
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAssigned:
-		if u.Assigned == nil {
-			return goa.MissingFieldError("value", "ListTestWriterAssignmentsResultWrittenTestProgressTransport")
-		}
-		return nil
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindReported:
-		if u.Reported == nil {
-			return goa.MissingFieldError("value", "ListTestWriterAssignmentsResultWrittenTestProgressTransport")
-		}
-		return nil
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNeedsChanges:
-		if u.NeedsChanges == nil {
-			return goa.MissingFieldError("value", "ListTestWriterAssignmentsResultWrittenTestProgressTransport")
-		}
-		return nil
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAccepted:
-		if u.Accepted == nil {
-			return goa.MissingFieldError("value", "ListTestWriterAssignmentsResultWrittenTestProgressTransport")
-		}
-		return nil
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindCouldNotRun:
-		if u.CouldNotRun == nil {
-			return goa.MissingFieldError("value", "ListTestWriterAssignmentsResultWrittenTestProgressTransport")
-		}
-		return nil
-	case "":
-		return goa.MissingFieldError("state", "ListTestWriterAssignmentsResultWrittenTestProgressTransport")
-	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNotUsed), string(ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAssigned), string(ListTestWriterAssignmentsResultWrittenTestProgressTransportKindReported), string(ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNeedsChanges), string(ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAccepted), string(ListTestWriterAssignmentsResultWrittenTestProgressTransportKindCouldNotRun)})
-	}
-}
-
-// MarshalJSON writes the selected branch name and value.
-func (u ListTestWriterAssignmentsResultWrittenTestProgressTransport) MarshalJSON() ([]byte, error) {
-	if err := u.Validate(); err != nil {
-		return nil, err
-	}
-	var value any
-	switch u.kind {
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNotUsed:
-		value = u.NotUsed
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAssigned:
-		value = u.Assigned
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindReported:
-		value = u.Reported
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindNeedsChanges:
-		value = u.NeedsChanges
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindAccepted:
-		value = u.Accepted
-	case ListTestWriterAssignmentsResultWrittenTestProgressTransportKindCouldNotRun:
-		value = u.CouldNotRun
-	default:
-		return nil, fmt.Errorf("unexpected ListTestWriterAssignmentsResultWrittenTestProgressTransport branch %q", u.kind)
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("ListTestWriterAssignmentsResultWrittenTestProgressTransport branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
 }
 
 // ListVerificationsResultVerificationProgressTransport stores exactly one selected Goa OneOf branch.
@@ -43281,6 +43520,288 @@ func (u *ReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleTransport
 		return goa.InvalidEnumValueError("kind", raw.Type, []any{string(ReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleTransportKindOpenedQuestion), string(ReportDesignUpdateAttentionPayloadReportedDesignUpdateObstacleTransportKindCannotApply)})
 	}
 	return u.Validate()
+}
+
+// ReportTestsFinishedResultTestWriterWorkTransport stores exactly one selected Goa OneOf branch.
+type ReportTestsFinishedResultTestWriterWorkTransport struct {
+	kind        ReportTestsFinishedResultTestWriterWorkTransportKind
+	Assigned    *ReportTestsFinishedResultTestWriterAssignedTransport
+	Reported    *ReportTestsFinishedResultTestWriterReportedTransport
+	Findings    *ReportTestsFinishedResultTestWriterFindingsTransport
+	Accepted    *ReportTestsFinishedResultTestWriterAcceptedTransport
+	CouldNotRun *ReportTestsFinishedResultTestWriterCouldNotRunTransport
+	Dropped     *ReportTestsFinishedResultTestWriterDroppedTransport
+	Replaced    *ReportTestsFinishedResultTestWriterReplacedTransport
+	NoWork      *ReportTestsFinishedResultTestWriterNoWorkTransport
+}
+
+// ReportTestsFinishedResultTestWriterWorkTransportKind identifies the selected branch of ReportTestsFinishedResultTestWriterWorkTransport.
+type ReportTestsFinishedResultTestWriterWorkTransportKind string
+
+const (
+	ReportTestsFinishedResultTestWriterWorkTransportKindAssigned    ReportTestsFinishedResultTestWriterWorkTransportKind = "assigned"
+	ReportTestsFinishedResultTestWriterWorkTransportKindReported    ReportTestsFinishedResultTestWriterWorkTransportKind = "reported"
+	ReportTestsFinishedResultTestWriterWorkTransportKindFindings    ReportTestsFinishedResultTestWriterWorkTransportKind = "findings"
+	ReportTestsFinishedResultTestWriterWorkTransportKindAccepted    ReportTestsFinishedResultTestWriterWorkTransportKind = "accepted"
+	ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun ReportTestsFinishedResultTestWriterWorkTransportKind = "could_not_run"
+	ReportTestsFinishedResultTestWriterWorkTransportKindDropped     ReportTestsFinishedResultTestWriterWorkTransportKind = "dropped"
+	ReportTestsFinishedResultTestWriterWorkTransportKindReplaced    ReportTestsFinishedResultTestWriterWorkTransportKind = "replaced"
+	ReportTestsFinishedResultTestWriterWorkTransportKindNoWork      ReportTestsFinishedResultTestWriterWorkTransportKind = "no_work"
+)
+
+// Kind returns the selected branch.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) Kind() ReportTestsFinishedResultTestWriterWorkTransportKind {
+	return u.kind
+}
+
+// NewReportTestsFinishedResultTestWriterWorkTransportAssigned creates ReportTestsFinishedResultTestWriterWorkTransport with its assigned branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportAssigned(value *ReportTestsFinishedResultTestWriterAssignedTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindAssigned, Assigned: value}
+}
+
+// AsAssigned returns the assigned branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsAssigned() (_ *ReportTestsFinishedResultTestWriterAssignedTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindAssigned {
+		return
+	}
+	return u.Assigned, true
+}
+
+// SetAssigned selects the assigned branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetAssigned(value *ReportTestsFinishedResultTestWriterAssignedTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindAssigned
+	u.Assigned = value
+}
+
+// NewReportTestsFinishedResultTestWriterWorkTransportReported creates ReportTestsFinishedResultTestWriterWorkTransport with its reported branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportReported(value *ReportTestsFinishedResultTestWriterReportedTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindReported, Reported: value}
+}
+
+// AsReported returns the reported branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsReported() (_ *ReportTestsFinishedResultTestWriterReportedTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindReported {
+		return
+	}
+	return u.Reported, true
+}
+
+// SetReported selects the reported branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetReported(value *ReportTestsFinishedResultTestWriterReportedTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindReported
+	u.Reported = value
+}
+
+// NewReportTestsFinishedResultTestWriterWorkTransportFindings creates ReportTestsFinishedResultTestWriterWorkTransport with its findings branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportFindings(value *ReportTestsFinishedResultTestWriterFindingsTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindFindings, Findings: value}
+}
+
+// AsFindings returns the findings branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsFindings() (_ *ReportTestsFinishedResultTestWriterFindingsTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindFindings {
+		return
+	}
+	return u.Findings, true
+}
+
+// SetFindings selects the findings branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetFindings(value *ReportTestsFinishedResultTestWriterFindingsTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindFindings
+	u.Findings = value
+}
+
+// NewReportTestsFinishedResultTestWriterWorkTransportAccepted creates ReportTestsFinishedResultTestWriterWorkTransport with its accepted branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportAccepted(value *ReportTestsFinishedResultTestWriterAcceptedTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindAccepted, Accepted: value}
+}
+
+// AsAccepted returns the accepted branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsAccepted() (_ *ReportTestsFinishedResultTestWriterAcceptedTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindAccepted {
+		return
+	}
+	return u.Accepted, true
+}
+
+// SetAccepted selects the accepted branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetAccepted(value *ReportTestsFinishedResultTestWriterAcceptedTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindAccepted
+	u.Accepted = value
+}
+
+// NewReportTestsFinishedResultTestWriterWorkTransportCouldNotRun creates ReportTestsFinishedResultTestWriterWorkTransport with its could_not_run branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportCouldNotRun(value *ReportTestsFinishedResultTestWriterCouldNotRunTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun, CouldNotRun: value}
+}
+
+// AsCouldNotRun returns the could_not_run branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsCouldNotRun() (_ *ReportTestsFinishedResultTestWriterCouldNotRunTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun {
+		return
+	}
+	return u.CouldNotRun, true
+}
+
+// SetCouldNotRun selects the could_not_run branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetCouldNotRun(value *ReportTestsFinishedResultTestWriterCouldNotRunTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun
+	u.CouldNotRun = value
+}
+
+// NewReportTestsFinishedResultTestWriterWorkTransportDropped creates ReportTestsFinishedResultTestWriterWorkTransport with its dropped branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportDropped(value *ReportTestsFinishedResultTestWriterDroppedTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindDropped, Dropped: value}
+}
+
+// AsDropped returns the dropped branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsDropped() (_ *ReportTestsFinishedResultTestWriterDroppedTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindDropped {
+		return
+	}
+	return u.Dropped, true
+}
+
+// SetDropped selects the dropped branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetDropped(value *ReportTestsFinishedResultTestWriterDroppedTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindDropped
+	u.Dropped = value
+}
+
+// NewReportTestsFinishedResultTestWriterWorkTransportReplaced creates ReportTestsFinishedResultTestWriterWorkTransport with its replaced branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportReplaced(value *ReportTestsFinishedResultTestWriterReplacedTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindReplaced, Replaced: value}
+}
+
+// AsReplaced returns the replaced branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsReplaced() (_ *ReportTestsFinishedResultTestWriterReplacedTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindReplaced {
+		return
+	}
+	return u.Replaced, true
+}
+
+// SetReplaced selects the replaced branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetReplaced(value *ReportTestsFinishedResultTestWriterReplacedTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindReplaced
+	u.Replaced = value
+}
+
+// NewReportTestsFinishedResultTestWriterWorkTransportNoWork creates ReportTestsFinishedResultTestWriterWorkTransport with its no_work branch selected.
+func NewReportTestsFinishedResultTestWriterWorkTransportNoWork(value *ReportTestsFinishedResultTestWriterNoWorkTransport) ReportTestsFinishedResultTestWriterWorkTransport {
+	return ReportTestsFinishedResultTestWriterWorkTransport{kind: ReportTestsFinishedResultTestWriterWorkTransportKindNoWork, NoWork: value}
+}
+
+// AsNoWork returns the no_work branch when it is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) AsNoWork() (_ *ReportTestsFinishedResultTestWriterNoWorkTransport, ok bool) {
+	if u.kind != ReportTestsFinishedResultTestWriterWorkTransportKindNoWork {
+		return
+	}
+	return u.NoWork, true
+}
+
+// SetNoWork selects the no_work branch.
+func (u *ReportTestsFinishedResultTestWriterWorkTransport) SetNoWork(value *ReportTestsFinishedResultTestWriterNoWorkTransport) {
+	u.kind = ReportTestsFinishedResultTestWriterWorkTransportKindNoWork
+	u.NoWork = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) Validate() error {
+	switch u.kind {
+	case ReportTestsFinishedResultTestWriterWorkTransportKindAssigned:
+		if u.Assigned == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestWriterWorkTransportKindReported:
+		if u.Reported == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestWriterWorkTransportKindFindings:
+		if u.Findings == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestWriterWorkTransportKindAccepted:
+		if u.Accepted == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun:
+		if u.CouldNotRun == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestWriterWorkTransportKindDropped:
+		if u.Dropped == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestWriterWorkTransportKindReplaced:
+		if u.Replaced == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
+	case ReportTestsFinishedResultTestWriterWorkTransportKindNoWork:
+		if u.NoWork == nil {
+			return goa.MissingFieldError("value", "ReportTestsFinishedResultTestWriterWorkTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("state", "ReportTestsFinishedResultTestWriterWorkTransport")
+	default:
+		return goa.InvalidEnumValueError("state", u.kind, []any{string(ReportTestsFinishedResultTestWriterWorkTransportKindAssigned), string(ReportTestsFinishedResultTestWriterWorkTransportKindReported), string(ReportTestsFinishedResultTestWriterWorkTransportKindFindings), string(ReportTestsFinishedResultTestWriterWorkTransportKindAccepted), string(ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun), string(ReportTestsFinishedResultTestWriterWorkTransportKindDropped), string(ReportTestsFinishedResultTestWriterWorkTransportKindReplaced), string(ReportTestsFinishedResultTestWriterWorkTransportKindNoWork)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u ReportTestsFinishedResultTestWriterWorkTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case ReportTestsFinishedResultTestWriterWorkTransportKindAssigned:
+		value = u.Assigned
+	case ReportTestsFinishedResultTestWriterWorkTransportKindReported:
+		value = u.Reported
+	case ReportTestsFinishedResultTestWriterWorkTransportKindFindings:
+		value = u.Findings
+	case ReportTestsFinishedResultTestWriterWorkTransportKindAccepted:
+		value = u.Accepted
+	case ReportTestsFinishedResultTestWriterWorkTransportKindCouldNotRun:
+		value = u.CouldNotRun
+	case ReportTestsFinishedResultTestWriterWorkTransportKindDropped:
+		value = u.Dropped
+	case ReportTestsFinishedResultTestWriterWorkTransportKindReplaced:
+		value = u.Replaced
+	case ReportTestsFinishedResultTestWriterWorkTransportKindNoWork:
+		value = u.NoWork
+	default:
+		return nil, fmt.Errorf("unexpected ReportTestsFinishedResultTestWriterWorkTransport branch %q", u.kind)
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
+	}
+	if _, exists := fields["state"]; exists {
+		return nil, fmt.Errorf("ReportTestsFinishedResultTestWriterWorkTransport branch already contains discriminator %q", "state")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["state"] = tag
+	return json.Marshal(fields)
 }
 
 // ReportTestsFinishedResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
@@ -46144,232 +46665,6 @@ func (u WaitForBuilderAssignmentResultAcceptedTestSnapshotTransport) MarshalJSON
 	return json.Marshal(fields)
 }
 
-// WaitForTestWriterAssignmentResultWrittenTestProgressTransport stores exactly one selected Goa OneOf branch.
-type WaitForTestWriterAssignmentResultWrittenTestProgressTransport struct {
-	kind         WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind
-	NotUsed      *WaitForTestWriterAssignmentResultTestsNotUsedTransport
-	Assigned     *WaitForTestWriterAssignmentResultTestsAssignedTransport
-	Reported     *WaitForTestWriterAssignmentResultTestsReportedTransport
-	NeedsChanges *WaitForTestWriterAssignmentResultTestsNeedChangesTransport
-	Accepted     *WaitForTestWriterAssignmentResultTestsAcceptedTransport
-	CouldNotRun  *WaitForTestWriterAssignmentResultTestsCouldNotRunTransport
-}
-
-// WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind identifies the selected branch of WaitForTestWriterAssignmentResultWrittenTestProgressTransport.
-type WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind string
-
-const (
-	WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNotUsed      WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind = "not_used"
-	WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAssigned     WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind = "assigned"
-	WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindReported     WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind = "reported"
-	WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNeedsChanges WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind = "needs_changes"
-	WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAccepted     WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind = "accepted"
-	WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindCouldNotRun  WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind = "could_not_run"
-)
-
-// Kind returns the selected branch.
-func (u WaitForTestWriterAssignmentResultWrittenTestProgressTransport) Kind() WaitForTestWriterAssignmentResultWrittenTestProgressTransportKind {
-	return u.kind
-}
-
-// NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportNotUsed creates WaitForTestWriterAssignmentResultWrittenTestProgressTransport with its not_used branch selected.
-func NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportNotUsed(value *WaitForTestWriterAssignmentResultTestsNotUsedTransport) WaitForTestWriterAssignmentResultWrittenTestProgressTransport {
-	return WaitForTestWriterAssignmentResultWrittenTestProgressTransport{kind: WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNotUsed, NotUsed: value}
-}
-
-// AsNotUsed returns the not_used branch when it is selected.
-func (u WaitForTestWriterAssignmentResultWrittenTestProgressTransport) AsNotUsed() (_ *WaitForTestWriterAssignmentResultTestsNotUsedTransport, ok bool) {
-	if u.kind != WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNotUsed {
-		return
-	}
-	return u.NotUsed, true
-}
-
-// SetNotUsed selects the not_used branch.
-func (u *WaitForTestWriterAssignmentResultWrittenTestProgressTransport) SetNotUsed(value *WaitForTestWriterAssignmentResultTestsNotUsedTransport) {
-	u.kind = WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNotUsed
-	u.NotUsed = value
-}
-
-// NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportAssigned creates WaitForTestWriterAssignmentResultWrittenTestProgressTransport with its assigned branch selected.
-func NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportAssigned(value *WaitForTestWriterAssignmentResultTestsAssignedTransport) WaitForTestWriterAssignmentResultWrittenTestProgressTransport {
-	return WaitForTestWriterAssignmentResultWrittenTestProgressTransport{kind: WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAssigned, Assigned: value}
-}
-
-// AsAssigned returns the assigned branch when it is selected.
-func (u WaitForTestWriterAssignmentResultWrittenTestProgressTransport) AsAssigned() (_ *WaitForTestWriterAssignmentResultTestsAssignedTransport, ok bool) {
-	if u.kind != WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAssigned {
-		return
-	}
-	return u.Assigned, true
-}
-
-// SetAssigned selects the assigned branch.
-func (u *WaitForTestWriterAssignmentResultWrittenTestProgressTransport) SetAssigned(value *WaitForTestWriterAssignmentResultTestsAssignedTransport) {
-	u.kind = WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAssigned
-	u.Assigned = value
-}
-
-// NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportReported creates WaitForTestWriterAssignmentResultWrittenTestProgressTransport with its reported branch selected.
-func NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportReported(value *WaitForTestWriterAssignmentResultTestsReportedTransport) WaitForTestWriterAssignmentResultWrittenTestProgressTransport {
-	return WaitForTestWriterAssignmentResultWrittenTestProgressTransport{kind: WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindReported, Reported: value}
-}
-
-// AsReported returns the reported branch when it is selected.
-func (u WaitForTestWriterAssignmentResultWrittenTestProgressTransport) AsReported() (_ *WaitForTestWriterAssignmentResultTestsReportedTransport, ok bool) {
-	if u.kind != WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindReported {
-		return
-	}
-	return u.Reported, true
-}
-
-// SetReported selects the reported branch.
-func (u *WaitForTestWriterAssignmentResultWrittenTestProgressTransport) SetReported(value *WaitForTestWriterAssignmentResultTestsReportedTransport) {
-	u.kind = WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindReported
-	u.Reported = value
-}
-
-// NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportNeedsChanges creates WaitForTestWriterAssignmentResultWrittenTestProgressTransport with its needs_changes branch selected.
-func NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportNeedsChanges(value *WaitForTestWriterAssignmentResultTestsNeedChangesTransport) WaitForTestWriterAssignmentResultWrittenTestProgressTransport {
-	return WaitForTestWriterAssignmentResultWrittenTestProgressTransport{kind: WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNeedsChanges, NeedsChanges: value}
-}
-
-// AsNeedsChanges returns the needs_changes branch when it is selected.
-func (u WaitForTestWriterAssignmentResultWrittenTestProgressTransport) AsNeedsChanges() (_ *WaitForTestWriterAssignmentResultTestsNeedChangesTransport, ok bool) {
-	if u.kind != WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNeedsChanges {
-		return
-	}
-	return u.NeedsChanges, true
-}
-
-// SetNeedsChanges selects the needs_changes branch.
-func (u *WaitForTestWriterAssignmentResultWrittenTestProgressTransport) SetNeedsChanges(value *WaitForTestWriterAssignmentResultTestsNeedChangesTransport) {
-	u.kind = WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNeedsChanges
-	u.NeedsChanges = value
-}
-
-// NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportAccepted creates WaitForTestWriterAssignmentResultWrittenTestProgressTransport with its accepted branch selected.
-func NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportAccepted(value *WaitForTestWriterAssignmentResultTestsAcceptedTransport) WaitForTestWriterAssignmentResultWrittenTestProgressTransport {
-	return WaitForTestWriterAssignmentResultWrittenTestProgressTransport{kind: WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAccepted, Accepted: value}
-}
-
-// AsAccepted returns the accepted branch when it is selected.
-func (u WaitForTestWriterAssignmentResultWrittenTestProgressTransport) AsAccepted() (_ *WaitForTestWriterAssignmentResultTestsAcceptedTransport, ok bool) {
-	if u.kind != WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAccepted {
-		return
-	}
-	return u.Accepted, true
-}
-
-// SetAccepted selects the accepted branch.
-func (u *WaitForTestWriterAssignmentResultWrittenTestProgressTransport) SetAccepted(value *WaitForTestWriterAssignmentResultTestsAcceptedTransport) {
-	u.kind = WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAccepted
-	u.Accepted = value
-}
-
-// NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportCouldNotRun creates WaitForTestWriterAssignmentResultWrittenTestProgressTransport with its could_not_run branch selected.
-func NewWaitForTestWriterAssignmentResultWrittenTestProgressTransportCouldNotRun(value *WaitForTestWriterAssignmentResultTestsCouldNotRunTransport) WaitForTestWriterAssignmentResultWrittenTestProgressTransport {
-	return WaitForTestWriterAssignmentResultWrittenTestProgressTransport{kind: WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindCouldNotRun, CouldNotRun: value}
-}
-
-// AsCouldNotRun returns the could_not_run branch when it is selected.
-func (u WaitForTestWriterAssignmentResultWrittenTestProgressTransport) AsCouldNotRun() (_ *WaitForTestWriterAssignmentResultTestsCouldNotRunTransport, ok bool) {
-	if u.kind != WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindCouldNotRun {
-		return
-	}
-	return u.CouldNotRun, true
-}
-
-// SetCouldNotRun selects the could_not_run branch.
-func (u *WaitForTestWriterAssignmentResultWrittenTestProgressTransport) SetCouldNotRun(value *WaitForTestWriterAssignmentResultTestsCouldNotRunTransport) {
-	u.kind = WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindCouldNotRun
-	u.CouldNotRun = value
-}
-
-// Validate checks that one complete branch is selected.
-func (u WaitForTestWriterAssignmentResultWrittenTestProgressTransport) Validate() error {
-	switch u.kind {
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNotUsed:
-		if u.NotUsed == nil {
-			return goa.MissingFieldError("value", "WaitForTestWriterAssignmentResultWrittenTestProgressTransport")
-		}
-		return nil
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAssigned:
-		if u.Assigned == nil {
-			return goa.MissingFieldError("value", "WaitForTestWriterAssignmentResultWrittenTestProgressTransport")
-		}
-		return nil
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindReported:
-		if u.Reported == nil {
-			return goa.MissingFieldError("value", "WaitForTestWriterAssignmentResultWrittenTestProgressTransport")
-		}
-		return nil
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNeedsChanges:
-		if u.NeedsChanges == nil {
-			return goa.MissingFieldError("value", "WaitForTestWriterAssignmentResultWrittenTestProgressTransport")
-		}
-		return nil
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAccepted:
-		if u.Accepted == nil {
-			return goa.MissingFieldError("value", "WaitForTestWriterAssignmentResultWrittenTestProgressTransport")
-		}
-		return nil
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindCouldNotRun:
-		if u.CouldNotRun == nil {
-			return goa.MissingFieldError("value", "WaitForTestWriterAssignmentResultWrittenTestProgressTransport")
-		}
-		return nil
-	case "":
-		return goa.MissingFieldError("state", "WaitForTestWriterAssignmentResultWrittenTestProgressTransport")
-	default:
-		return goa.InvalidEnumValueError("state", u.kind, []any{string(WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNotUsed), string(WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAssigned), string(WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindReported), string(WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNeedsChanges), string(WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAccepted), string(WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindCouldNotRun)})
-	}
-}
-
-// MarshalJSON writes the selected branch name and value.
-func (u WaitForTestWriterAssignmentResultWrittenTestProgressTransport) MarshalJSON() ([]byte, error) {
-	if err := u.Validate(); err != nil {
-		return nil, err
-	}
-	var value any
-	switch u.kind {
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNotUsed:
-		value = u.NotUsed
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAssigned:
-		value = u.Assigned
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindReported:
-		value = u.Reported
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindNeedsChanges:
-		value = u.NeedsChanges
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindAccepted:
-		value = u.Accepted
-	case WaitForTestWriterAssignmentResultWrittenTestProgressTransportKindCouldNotRun:
-		value = u.CouldNotRun
-	default:
-		return nil, fmt.Errorf("unexpected WaitForTestWriterAssignmentResultWrittenTestProgressTransport branch %q", u.kind)
-	}
-	data, err := json.Marshal(value)
-	if err != nil {
-		return nil, err
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(data, &fields); err != nil {
-		return nil, err
-	}
-	if fields == nil {
-		return nil, goa.InvalidFieldTypeError("state", nil, "non-null JSON object")
-	}
-	if _, exists := fields["state"]; exists {
-		return nil, fmt.Errorf("WaitForTestWriterAssignmentResultWrittenTestProgressTransport branch already contains discriminator %q", "state")
-	}
-	tag, err := json.Marshal(string(u.kind))
-	if err != nil {
-		return nil, err
-	}
-	fields["state"] = tag
-	return json.Marshal(fields)
-}
-
 // DecodeApproveMergePayload checks JSON field names from the Goa design and returns a service value.
 func DecodeApproveMergePayload(data []byte) (out *highbay.ApproveMergePayload, err error) {
 	var body *ApproveMergePayloadTransport
@@ -46532,62 +46827,6 @@ func EncodeApproveMergeResult(in *highbay.ChangeCard) ([]byte, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode ApproveMergeResult JSON: %w", err)
-	}
-	return data, nil
-}
-
-// DecodeAskPersonPayload checks JSON field names from the Goa design and returns a service value.
-func DecodeAskPersonPayload(data []byte) (out *highbay.AskPersonPayload, err error) {
-	var body *AskPersonPayloadTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode AskPersonPayload JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode AskPersonPayload JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode AskPersonPayload JSON after first value: %w", err)
-	}
-	if err := ValidateAskPersonPayloadTransport(body); err != nil {
-		return out, fmt.Errorf("validate AskPersonPayload JSON: %w", err)
-	}
-	{
-		out = &highbay.AskPersonPayload{
-			Question: *body.Question,
-		}
-		if body.Subject != nil {
-			out.Subject = decodeAskPersonPayloadPersonQuestionSubjectTransportToPersonQuestionSubject(body.Subject)
-		}
-	}
-	return out, nil
-}
-
-// EncodeAskPersonResult turns a service value into JSON using the field names in the Goa design.
-func EncodeAskPersonResult(in *highbay.AskPersonResult) ([]byte, error) {
-	var body *AskPersonResultTransport
-	{
-		body = &AskPersonResultTransport{
-			QuestionID: &in.QuestionID,
-		}
-		body.Subject = encodePersonQuestionSubjectToAskPersonResultPersonQuestionSubjectTransport(in.Subject)
-		body.Message = encodeTeamMessageRefToAskPersonResultTeamMessageRefTransport(in.Message)
-		body.Answers = make([]*AskPersonResultPersonQuestionAnswerTransport, len(in.Answers))
-		for i, val := range in.Answers {
-			if val == nil {
-				body.Answers[i] = nil
-				continue
-			}
-			body.Answers[i] = encodePersonQuestionAnswerToAskPersonResultPersonQuestionAnswerTransport(val)
-		}
-	}
-	if err := ValidateAskPersonResultTransport(body); err != nil {
-		return nil, fmt.Errorf("validate AskPersonResult JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode AskPersonResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -48085,90 +48324,92 @@ func EncodeGetTestRepairAssignmentResult(in *highbay.TestRepairAssignment) ([]by
 	return data, nil
 }
 
-// DecodeGetTestWriterAssignmentPayload checks JSON field names from the Goa design and returns a service value.
-func DecodeGetTestWriterAssignmentPayload(data []byte) (out *highbay.GetTestWriterAssignmentPayload, err error) {
-	var body *GetTestWriterAssignmentPayloadTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode GetTestWriterAssignmentPayload JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode GetTestWriterAssignmentPayload JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode GetTestWriterAssignmentPayload JSON after first value: %w", err)
-	}
-	if err := ValidateGetTestWriterAssignmentPayloadTransport(body); err != nil {
-		return out, fmt.Errorf("validate GetTestWriterAssignmentPayload JSON: %w", err)
-	}
-	{
-		out = &highbay.GetTestWriterAssignmentPayload{
-			ChangeID: *body.ChangeID,
-		}
-	}
-	return out, nil
-}
-
 // EncodeGetTestWriterAssignmentResult turns a service value into JSON using the field names in the Goa design.
-func EncodeGetTestWriterAssignmentResult(in *highbay.TestWriterAssignment) ([]byte, error) {
+func EncodeGetTestWriterAssignmentResult(in *highbay.TestWriterAssignmentOutcome) ([]byte, error) {
 	var body *GetTestWriterAssignmentResultTransport
 	{
-		body = &GetTestWriterAssignmentResultTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-			InForce:         &in.InForce,
-			WorkingFolder:   &in.WorkingFolder,
-			DesignSource:    &in.DesignSource,
-		}
-		body.Progress = encodeTestWriterProgressToGetTestWriterAssignmentResultTestWriterProgressTransport(in.Progress)
-		body.Findings = make([]string, len(in.Findings))
-		for i, val := range in.Findings {
-			body.Findings[i] = val
-		}
-		body.Stories = make([]*GetTestWriterAssignmentResultStorySummaryTransport, len(in.Stories))
-		for i, val := range in.Stories {
-			if val == nil {
-				body.Stories[i] = nil
-				continue
+		body = &GetTestWriterAssignmentResultTransport{}
+		var workValue GetTestWriterAssignmentResultTestWriterWorkTransport
+		switch string(in.Work.Kind()) {
+		case "assigned":
+			actual, _ := in.Work.AsAssigned()
+			var obj *GetTestWriterAssignmentResultTestWriterAssignedTransport
+			if actual != nil {
+				obj = encodeTestWriterAssignedToGetTestWriterAssignmentResultTestWriterAssignedTransport(actual)
 			}
-			body.Stories[i] = encodeStorySummaryToGetTestWriterAssignmentResultStorySummaryTransport(val)
-		}
-		body.RequiredTests = make([]*GetTestWriterAssignmentResultRequiredTestTransport, len(in.RequiredTests))
-		for i, val := range in.RequiredTests {
-			if val == nil {
-				body.RequiredTests[i] = nil
-				continue
+			u := workValue
+			u.SetAssigned((*GetTestWriterAssignmentResultTestWriterAssignedTransport)(obj))
+			workValue = u
+		case "reported":
+			actual, _ := in.Work.AsReported()
+			var obj *GetTestWriterAssignmentResultTestWriterReportedTransport
+			if actual != nil {
+				obj = encodeTestWriterReportedToGetTestWriterAssignmentResultTestWriterReportedTransport(actual)
 			}
-			body.RequiredTests[i] = encodeRequiredTestToGetTestWriterAssignmentResultRequiredTestTransport(val)
-		}
-		body.Answers = make([]*GetTestWriterAssignmentResultConfirmedAnswerTransport, len(in.Answers))
-		for i, val := range in.Answers {
-			if val == nil {
-				body.Answers[i] = nil
-				continue
+			u := workValue
+			u.SetReported((*GetTestWriterAssignmentResultTestWriterReportedTransport)(obj))
+			workValue = u
+		case "findings":
+			actual, _ := in.Work.AsFindings()
+			var obj *GetTestWriterAssignmentResultTestWriterFindingsTransport
+			if actual != nil {
+				obj = encodeTestWriterFindingsToGetTestWriterAssignmentResultTestWriterFindingsTransport(actual)
 			}
-			body.Answers[i] = encodeConfirmedAnswerToGetTestWriterAssignmentResultConfirmedAnswerTransport(val)
-		}
-		body.Examples = make([]*GetTestWriterAssignmentResultAcceptanceExampleTransport, len(in.Examples))
-		for i, val := range in.Examples {
-			if val == nil {
-				body.Examples[i] = nil
-				continue
+			u := workValue
+			u.SetFindings((*GetTestWriterAssignmentResultTestWriterFindingsTransport)(obj))
+			workValue = u
+		case "accepted":
+			actual, _ := in.Work.AsAccepted()
+			var obj *GetTestWriterAssignmentResultTestWriterAcceptedTransport
+			if actual != nil {
+				obj = encodeTestWriterAcceptedToGetTestWriterAssignmentResultTestWriterAcceptedTransport(actual)
 			}
-			body.Examples[i] = encodeAcceptanceExampleToGetTestWriterAssignmentResultAcceptanceExampleTransport(val)
-		}
-		body.PreservedBehaviors = make([]string, len(in.PreservedBehaviors))
-		for i, val := range in.PreservedBehaviors {
-			body.PreservedBehaviors[i] = val
-		}
-		body.CoverageStatements = make([]*GetTestWriterAssignmentResultTestCoverageStatementTransport, len(in.CoverageStatements))
-		for i, val := range in.CoverageStatements {
-			if val == nil {
-				body.CoverageStatements[i] = nil
-				continue
+			u := workValue
+			u.SetAccepted((*GetTestWriterAssignmentResultTestWriterAcceptedTransport)(obj))
+			workValue = u
+		case "could_not_run":
+			actual, _ := in.Work.AsCouldNotRun()
+			var obj *GetTestWriterAssignmentResultTestWriterCouldNotRunTransport
+			if actual != nil {
+				obj = encodeTestWriterCouldNotRunToGetTestWriterAssignmentResultTestWriterCouldNotRunTransport(actual)
 			}
-			body.CoverageStatements[i] = encodeTestCoverageStatementToGetTestWriterAssignmentResultTestCoverageStatementTransport(val)
+			u := workValue
+			u.SetCouldNotRun((*GetTestWriterAssignmentResultTestWriterCouldNotRunTransport)(obj))
+			workValue = u
+		case "dropped":
+			actual, _ := in.Work.AsDropped()
+			var obj *GetTestWriterAssignmentResultTestWriterDroppedTransport
+			if actual != nil {
+				obj = encodeTestWriterDroppedToGetTestWriterAssignmentResultTestWriterDroppedTransport(actual)
+			}
+			u := workValue
+			u.SetDropped((*GetTestWriterAssignmentResultTestWriterDroppedTransport)(obj))
+			workValue = u
+		case "replaced":
+			actual, _ := in.Work.AsReplaced()
+			var obj *GetTestWriterAssignmentResultTestWriterReplacedTransport
+			if actual != nil {
+				obj = encodeTestWriterReplacedToGetTestWriterAssignmentResultTestWriterReplacedTransport(actual)
+			}
+			u := workValue
+			u.SetReplaced((*GetTestWriterAssignmentResultTestWriterReplacedTransport)(obj))
+			workValue = u
+		case "no_work":
+			actual, _ := in.Work.AsNoWork()
+			var obj *GetTestWriterAssignmentResultTestWriterNoWorkTransport
+			if actual != nil {
+				obj = encodeTestWriterNoWorkToGetTestWriterAssignmentResultTestWriterNoWorkTransport(actual)
+			}
+			u := workValue
+			u.SetNoWork((*GetTestWriterAssignmentResultTestWriterNoWorkTransport)(obj))
+			workValue = u
+		}
+		body.Work = &workValue
+		body.NextActions = make([]*GetTestWriterAssignmentResultTestWriterNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed GetTestWriterAssignmentResultTestWriterNextActionTransport
+			transformed = GetTestWriterAssignmentResultTestWriterNextActionTransport(val)
+			body.NextActions[i] = &transformed
 		}
 	}
 	if err := ValidateGetTestWriterAssignmentResultTransport(body); err != nil {
@@ -48408,30 +48649,6 @@ func EncodeListChangesResult(in *highbay.ChangeList) ([]byte, error) {
 	data, err := json.Marshal(body)
 	if err != nil {
 		return nil, fmt.Errorf("encode ListChangesResult JSON: %w", err)
-	}
-	return data, nil
-}
-
-// EncodeListTestWriterAssignmentsResult turns a service value into JSON using the field names in the Goa design.
-func EncodeListTestWriterAssignmentsResult(in *highbay.TestWriterAssignmentList) ([]byte, error) {
-	var body *ListTestWriterAssignmentsResultTransport
-	{
-		body = &ListTestWriterAssignmentsResultTransport{}
-		body.Assignments = make([]*ListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport, len(in.Assignments))
-		for i, val := range in.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = encodeTestWriterAssignmentSummaryToListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport(val)
-		}
-	}
-	if err := ValidateListTestWriterAssignmentsResultTransport(body); err != nil {
-		return nil, fmt.Errorf("validate ListTestWriterAssignmentsResult JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode ListTestWriterAssignmentsResult JSON: %w", err)
 	}
 	return data, nil
 }
@@ -49154,16 +49371,6 @@ func EncodeReportProgressResult(in *highbay.TeamRoleProgress) ([]byte, error) {
 				body.Steps[i] = encodeProgressStepToReportProgressResultProgressStepTransport(val)
 			}
 		}
-		if in.Milestones != nil {
-			body.Milestones = make([]*ReportProgressResultProgressMilestoneTransport, len(in.Milestones))
-			for i, val := range in.Milestones {
-				if val == nil {
-					body.Milestones[i] = nil
-					continue
-				}
-				body.Milestones[i] = encodeProgressMilestoneToReportProgressResultProgressMilestoneTransport(val)
-			}
-		}
 	}
 	if err := ValidateReportProgressResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ReportProgressResult JSON: %w", err)
@@ -49210,15 +49417,92 @@ func DecodeReportTestsFinishedPayload(data []byte) (out *highbay.ReportTestsFini
 }
 
 // EncodeReportTestsFinishedResult turns a service value into JSON using the field names in the Goa design.
-func EncodeReportTestsFinishedResult(in *highbay.TestWriterAssignmentSummary) ([]byte, error) {
+func EncodeReportTestsFinishedResult(in *highbay.TestWriterAssignmentOutcome) ([]byte, error) {
 	var body *ReportTestsFinishedResultTransport
 	{
-		body = &ReportTestsFinishedResultTransport{
-			ChangeID:        &in.ChangeID,
-			RequestRevision: &in.RequestRevision,
-			InForce:         &in.InForce,
+		body = &ReportTestsFinishedResultTransport{}
+		var workValue ReportTestsFinishedResultTestWriterWorkTransport
+		switch string(in.Work.Kind()) {
+		case "assigned":
+			actual, _ := in.Work.AsAssigned()
+			var obj *ReportTestsFinishedResultTestWriterAssignedTransport
+			if actual != nil {
+				obj = encodeTestWriterAssignedToReportTestsFinishedResultTestWriterAssignedTransport(actual)
+			}
+			u := workValue
+			u.SetAssigned((*ReportTestsFinishedResultTestWriterAssignedTransport)(obj))
+			workValue = u
+		case "reported":
+			actual, _ := in.Work.AsReported()
+			var obj *ReportTestsFinishedResultTestWriterReportedTransport
+			if actual != nil {
+				obj = encodeTestWriterReportedToReportTestsFinishedResultTestWriterReportedTransport(actual)
+			}
+			u := workValue
+			u.SetReported((*ReportTestsFinishedResultTestWriterReportedTransport)(obj))
+			workValue = u
+		case "findings":
+			actual, _ := in.Work.AsFindings()
+			var obj *ReportTestsFinishedResultTestWriterFindingsTransport
+			if actual != nil {
+				obj = encodeTestWriterFindingsToReportTestsFinishedResultTestWriterFindingsTransport(actual)
+			}
+			u := workValue
+			u.SetFindings((*ReportTestsFinishedResultTestWriterFindingsTransport)(obj))
+			workValue = u
+		case "accepted":
+			actual, _ := in.Work.AsAccepted()
+			var obj *ReportTestsFinishedResultTestWriterAcceptedTransport
+			if actual != nil {
+				obj = encodeTestWriterAcceptedToReportTestsFinishedResultTestWriterAcceptedTransport(actual)
+			}
+			u := workValue
+			u.SetAccepted((*ReportTestsFinishedResultTestWriterAcceptedTransport)(obj))
+			workValue = u
+		case "could_not_run":
+			actual, _ := in.Work.AsCouldNotRun()
+			var obj *ReportTestsFinishedResultTestWriterCouldNotRunTransport
+			if actual != nil {
+				obj = encodeTestWriterCouldNotRunToReportTestsFinishedResultTestWriterCouldNotRunTransport(actual)
+			}
+			u := workValue
+			u.SetCouldNotRun((*ReportTestsFinishedResultTestWriterCouldNotRunTransport)(obj))
+			workValue = u
+		case "dropped":
+			actual, _ := in.Work.AsDropped()
+			var obj *ReportTestsFinishedResultTestWriterDroppedTransport
+			if actual != nil {
+				obj = encodeTestWriterDroppedToReportTestsFinishedResultTestWriterDroppedTransport(actual)
+			}
+			u := workValue
+			u.SetDropped((*ReportTestsFinishedResultTestWriterDroppedTransport)(obj))
+			workValue = u
+		case "replaced":
+			actual, _ := in.Work.AsReplaced()
+			var obj *ReportTestsFinishedResultTestWriterReplacedTransport
+			if actual != nil {
+				obj = encodeTestWriterReplacedToReportTestsFinishedResultTestWriterReplacedTransport(actual)
+			}
+			u := workValue
+			u.SetReplaced((*ReportTestsFinishedResultTestWriterReplacedTransport)(obj))
+			workValue = u
+		case "no_work":
+			actual, _ := in.Work.AsNoWork()
+			var obj *ReportTestsFinishedResultTestWriterNoWorkTransport
+			if actual != nil {
+				obj = encodeTestWriterNoWorkToReportTestsFinishedResultTestWriterNoWorkTransport(actual)
+			}
+			u := workValue
+			u.SetNoWork((*ReportTestsFinishedResultTestWriterNoWorkTransport)(obj))
+			workValue = u
 		}
-		body.Progress = encodeTestWriterProgressToReportTestsFinishedResultTestWriterProgressTransport(in.Progress)
+		body.Work = &workValue
+		body.NextActions = make([]*ReportTestsFinishedResultTestWriterNextActionTransport, len(in.NextActions))
+		for i, val := range in.NextActions {
+			var transformed ReportTestsFinishedResultTestWriterNextActionTransport
+			transformed = ReportTestsFinishedResultTestWriterNextActionTransport(val)
+			body.NextActions[i] = &transformed
+		}
 	}
 	if err := ValidateReportTestsFinishedResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ReportTestsFinishedResult JSON: %w", err)
@@ -49966,139 +50250,6 @@ func EncodeWaitForBuilderAssignmentResult(in *highbay.BuilderAssignmentWait) ([]
 	return data, nil
 }
 
-// DecodeWaitForTestWriterAssignmentPayload checks JSON field names from the Goa design and returns a service value.
-func DecodeWaitForTestWriterAssignmentPayload(data []byte) (out *highbay.WaitForTestWriterAssignmentPayload, err error) {
-	var body *WaitForTestWriterAssignmentPayloadTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode WaitForTestWriterAssignmentPayload JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode WaitForTestWriterAssignmentPayload JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode WaitForTestWriterAssignmentPayload JSON after first value: %w", err)
-	}
-	if err := ValidateWaitForTestWriterAssignmentPayloadTransport(body); err != nil {
-		return out, fmt.Errorf("validate WaitForTestWriterAssignmentPayload JSON: %w", err)
-	}
-	{
-		out = &highbay.WaitForTestWriterAssignmentPayload{
-			SinceVersion: body.SinceVersion,
-		}
-	}
-	return out, nil
-}
-
-// EncodeWaitForTestWriterAssignmentResult turns a service value into JSON using the field names in the Goa design.
-func EncodeWaitForTestWriterAssignmentResult(in *highbay.TestWriterAssignmentWait) ([]byte, error) {
-	var body *WaitForTestWriterAssignmentResultTransport
-	{
-		body = &WaitForTestWriterAssignmentResultTransport{
-			Version: &in.Version,
-		}
-		body.Assignments = make([]*WaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport, len(in.Assignments))
-		for i, val := range in.Assignments {
-			if val == nil {
-				body.Assignments[i] = nil
-				continue
-			}
-			body.Assignments[i] = encodeTestWriterAssignmentSummaryToWaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport(val)
-		}
-	}
-	if err := ValidateWaitForTestWriterAssignmentResultTransport(body); err != nil {
-		return nil, fmt.Errorf("validate WaitForTestWriterAssignmentResult JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode WaitForTestWriterAssignmentResult JSON: %w", err)
-	}
-	return data, nil
-}
-
-// DecodeWithdrawQuestionPayload checks JSON field names from the Goa design and returns a service value.
-func DecodeWithdrawQuestionPayload(data []byte) (out *highbay.WithdrawQuestionPayload, err error) {
-	var body *WithdrawQuestionPayloadTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode WithdrawQuestionPayload JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode WithdrawQuestionPayload JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode WithdrawQuestionPayload JSON after first value: %w", err)
-	}
-	if err := ValidateWithdrawQuestionPayloadTransport(body); err != nil {
-		return out, fmt.Errorf("validate WithdrawQuestionPayload JSON: %w", err)
-	}
-	{
-		out = &highbay.WithdrawQuestionPayload{
-			QuestionID: *body.QuestionID,
-			Reason:     *body.Reason,
-		}
-	}
-	return out, nil
-}
-
-// EncodeWithdrawQuestionResult turns a service value into JSON using the field names in the Goa design.
-func EncodeWithdrawQuestionResult(in *highbay.WithdrawQuestionResult) ([]byte, error) {
-	var body *WithdrawQuestionResultTransport
-	{
-		body = &WithdrawQuestionResultTransport{
-			QuestionID: &in.QuestionID,
-		}
-		body.Answers = make([]*WithdrawQuestionResultPersonQuestionAnswerTransport, len(in.Answers))
-		for i, val := range in.Answers {
-			if val == nil {
-				body.Answers[i] = nil
-				continue
-			}
-			body.Answers[i] = encodePersonQuestionAnswerToWithdrawQuestionResultPersonQuestionAnswerTransport(val)
-		}
-	}
-	if err := ValidateWithdrawQuestionResultTransport(body); err != nil {
-		return nil, fmt.Errorf("validate WithdrawQuestionResult JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode WithdrawQuestionResult JSON: %w", err)
-	}
-	return data, nil
-}
-
-func decodeAskPersonPayloadPersonQuestionSubjectTransportToPersonQuestionSubject(v *AskPersonPayloadPersonQuestionSubjectTransport) *highbay.PersonQuestionSubject {
-	res := &highbay.PersonQuestionSubject{}
-	switch string(v.Subject.Kind()) {
-	case "change_id":
-		actual, _ := v.Subject.AsChangeID()
-		obj := highbay.QuestionSubjectBranchChangeID(actual)
-
-		u := res.Subject
-		u.SetChangeID((highbay.QuestionSubjectBranchChangeID)(obj))
-		res.Subject = u
-	case "project":
-		actual, _ := v.Subject.AsProject()
-		var obj *highbay.ProjectSubject
-		if actual != nil {
-			obj = decodeAskPersonPayloadProjectSubjectTransportToProjectSubject(actual)
-		}
-		u := res.Subject
-		u.SetProject((*highbay.ProjectSubject)(obj))
-		res.Subject = u
-	}
-
-	return res
-}
-
-func decodeAskPersonPayloadProjectSubjectTransportToProjectSubject(v *AskPersonPayloadProjectSubjectTransport) *highbay.ProjectSubject {
-	res := &highbay.ProjectSubject{}
-
-	return res
-}
-
 func decodeConfirmIntentPayloadAcceptanceExampleTransportToAcceptanceExample(v *ConfirmIntentPayloadAcceptanceExampleTransport) *highbay.AcceptanceExample {
 	res := &highbay.AcceptanceExample{
 		ID:               *v.ID,
@@ -50540,6 +50691,18 @@ func encodeAcceptanceExampleToGetTestWriterAssignmentResultAcceptanceExampleTran
 	return res
 }
 
+func encodeAcceptanceExampleToGetTestWriterAssignmentResultAcceptanceExampleTransport2(v *highbay.AcceptanceExample) *GetTestWriterAssignmentResultAcceptanceExampleTransport {
+	res := &GetTestWriterAssignmentResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
 func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport(v *highbay.AcceptanceExample) *ProposeChangeResultAcceptanceExampleTransport {
 	res := &ProposeChangeResultAcceptanceExampleTransport{
 		ID:               &v.ID,
@@ -50554,6 +50717,30 @@ func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport(v *h
 
 func encodeAcceptanceExampleToProposeChangeResultAcceptanceExampleTransport2(v *highbay.AcceptanceExample) *ProposeChangeResultAcceptanceExampleTransport {
 	res := &ProposeChangeResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToReportTestsFinishedResultAcceptanceExampleTransport(v *highbay.AcceptanceExample) *ReportTestsFinishedResultAcceptanceExampleTransport {
+	res := &ReportTestsFinishedResultAcceptanceExampleTransport{
+		ID:               &v.ID,
+		Scenario:         &v.Scenario,
+		InputSummary:     &v.InputSummary,
+		ExpectedOutcome:  &v.ExpectedOutcome,
+		VerificationKind: &v.VerificationKind,
+	}
+
+	return res
+}
+
+func encodeAcceptanceExampleToReportTestsFinishedResultAcceptanceExampleTransport2(v *highbay.AcceptanceExample) *ReportTestsFinishedResultAcceptanceExampleTransport {
+	res := &ReportTestsFinishedResultAcceptanceExampleTransport{
 		ID:               &v.ID,
 		Scenario:         &v.Scenario,
 		InputSummary:     &v.InputSummary,
@@ -51754,6 +51941,33 @@ func encodeBuildAgreementToGetStudioSnapshotResultBuildAgreementTransport(v *hig
 
 func encodeBuildAgreementToGetTestWriterAssignmentResultBuildAgreementTransport(v *highbay.BuildAgreement) *GetTestWriterAssignmentResultBuildAgreementTransport {
 	res := &GetTestWriterAssignmentResultBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuildAgreementToGetTestWriterAssignmentResultBuildAgreementTransport2(v *highbay.BuildAgreement) *GetTestWriterAssignmentResultBuildAgreementTransport {
+	res := &GetTestWriterAssignmentResultBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuildAgreementToReportTestsFinishedResultBuildAgreementTransport(v *highbay.BuildAgreement) *ReportTestsFinishedResultBuildAgreementTransport {
+	res := &ReportTestsFinishedResultBuildAgreementTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+	}
+
+	return res
+}
+
+func encodeBuildAgreementToReportTestsFinishedResultBuildAgreementTransport2(v *highbay.BuildAgreement) *ReportTestsFinishedResultBuildAgreementTransport {
+	res := &ReportTestsFinishedResultBuildAgreementTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 	}
@@ -53043,6 +53257,36 @@ func encodeConfirmedAnswerToGetBuildResultConfirmedAnswerTransport(v *highbay.Co
 
 func encodeConfirmedAnswerToGetTestWriterAssignmentResultConfirmedAnswerTransport(v *highbay.ConfirmedAnswer) *GetTestWriterAssignmentResultConfirmedAnswerTransport {
 	res := &GetTestWriterAssignmentResultConfirmedAnswerTransport{
+		ID:       &v.ID,
+		Question: &v.Question,
+		Answer:   &v.Answer,
+	}
+
+	return res
+}
+
+func encodeConfirmedAnswerToGetTestWriterAssignmentResultConfirmedAnswerTransport2(v *highbay.ConfirmedAnswer) *GetTestWriterAssignmentResultConfirmedAnswerTransport {
+	res := &GetTestWriterAssignmentResultConfirmedAnswerTransport{
+		ID:       &v.ID,
+		Question: &v.Question,
+		Answer:   &v.Answer,
+	}
+
+	return res
+}
+
+func encodeConfirmedAnswerToReportTestsFinishedResultConfirmedAnswerTransport(v *highbay.ConfirmedAnswer) *ReportTestsFinishedResultConfirmedAnswerTransport {
+	res := &ReportTestsFinishedResultConfirmedAnswerTransport{
+		ID:       &v.ID,
+		Question: &v.Question,
+		Answer:   &v.Answer,
+	}
+
+	return res
+}
+
+func encodeConfirmedAnswerToReportTestsFinishedResultConfirmedAnswerTransport2(v *highbay.ConfirmedAnswer) *ReportTestsFinishedResultConfirmedAnswerTransport {
+	res := &ReportTestsFinishedResultConfirmedAnswerTransport{
 		ID:       &v.ID,
 		Question: &v.Question,
 		Answer:   &v.Answer,
@@ -56875,65 +57119,6 @@ func encodeOperatorEvaluatorTestsToVerifyChangeResultOperatorEvaluatorTestsTrans
 	return res
 }
 
-func encodePersonQuestionAnswerToAskPersonResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *AskPersonResultPersonQuestionAnswerTransport {
-	res := &AskPersonResultPersonQuestionAnswerTransport{
-		QuestionID: &v.QuestionID,
-		Question:   &v.Question,
-		Answer:     &v.Answer,
-		AnsweredAt: &v.AnsweredAt,
-	}
-
-	return res
-}
-
-func encodePersonQuestionAnswerToWithdrawQuestionResultPersonQuestionAnswerTransport(v *highbay.PersonQuestionAnswer) *WithdrawQuestionResultPersonQuestionAnswerTransport {
-	res := &WithdrawQuestionResultPersonQuestionAnswerTransport{
-		QuestionID: &v.QuestionID,
-		Question:   &v.Question,
-		Answer:     &v.Answer,
-		AnsweredAt: &v.AnsweredAt,
-	}
-
-	return res
-}
-
-func encodePersonQuestionSubjectToAskPersonResultPersonQuestionSubjectTransport(v *highbay.PersonQuestionSubject) *AskPersonResultPersonQuestionSubjectTransport {
-	res := &AskPersonResultPersonQuestionSubjectTransport{}
-	var subjectValue AskPersonResultQuestionSubjectTransport
-	switch string(v.Subject.Kind()) {
-	case "change_id":
-		actual, _ := v.Subject.AsChangeID()
-		obj := AskPersonResultQuestionSubjectChangeIDTransport(actual)
-
-		u := subjectValue
-		u.SetChangeID((AskPersonResultQuestionSubjectChangeIDTransport)(obj))
-		subjectValue = u
-	case "project":
-		actual, _ := v.Subject.AsProject()
-		var obj *AskPersonResultProjectSubjectTransport
-		if actual != nil {
-			obj = encodeProjectSubjectToAskPersonResultProjectSubjectTransport(actual)
-		}
-		u := subjectValue
-		u.SetProject((*AskPersonResultProjectSubjectTransport)(obj))
-		subjectValue = u
-	}
-	res.Subject = &subjectValue
-
-	return res
-}
-
-func encodeProgressMilestoneToReportProgressResultProgressMilestoneTransport(v *highbay.ProgressMilestone) *ReportProgressResultProgressMilestoneTransport {
-	res := &ReportProgressResultProgressMilestoneTransport{
-		Kind:   &v.Kind,
-		Title:  &v.Title,
-		Status: &v.Status,
-		Detail: v.Detail,
-	}
-
-	return res
-}
-
 func encodeProgressStepToReportProgressResultProgressStepTransport(v *highbay.ProgressStep) *ReportProgressResultProgressStepTransport {
 	res := &ReportProgressResultProgressStepTransport{
 		Title:  &v.Title,
@@ -56957,12 +57142,6 @@ func encodeProjectCheckRunningToCheckProjectResultProjectCheckRunningTransport(v
 	res := &CheckProjectResultProjectCheckRunningTransport{
 		Message: &v.Message,
 	}
-
-	return res
-}
-
-func encodeProjectSubjectToAskPersonResultProjectSubjectTransport(v *highbay.ProjectSubject) *AskPersonResultProjectSubjectTransport {
-	res := &AskPersonResultProjectSubjectTransport{}
 
 	return res
 }
@@ -59826,6 +60005,14 @@ func encodeRequiredTestToGetBuildResultRequiredTestTransport(v *highbay.Required
 			res.ExampleIds[i] = &transformed
 		}
 	}
+	if v.QuestionIds != nil {
+		res.QuestionIds = make([]*string, len(v.QuestionIds))
+		for i, val := range v.QuestionIds {
+			var transformed string
+			transformed = val
+			res.QuestionIds[i] = &transformed
+		}
+	}
 	res.TouchingAgreements = make([]*GetBuildResultBuildAgreementTransport, len(v.TouchingAgreements))
 	for i, val := range v.TouchingAgreements {
 		if val == nil {
@@ -59853,6 +60040,14 @@ func encodeRequiredTestToGetTestWriterAssignmentResultRequiredTestTransport(v *h
 			res.ExampleIds[i] = &transformed
 		}
 	}
+	if v.QuestionIds != nil {
+		res.QuestionIds = make([]*string, len(v.QuestionIds))
+		for i, val := range v.QuestionIds {
+			var transformed string
+			transformed = val
+			res.QuestionIds[i] = &transformed
+		}
+	}
 	res.TouchingAgreements = make([]*GetTestWriterAssignmentResultBuildAgreementTransport, len(v.TouchingAgreements))
 	for i, val := range v.TouchingAgreements {
 		if val == nil {
@@ -59860,6 +60055,111 @@ func encodeRequiredTestToGetTestWriterAssignmentResultRequiredTestTransport(v *h
 			continue
 		}
 		res.TouchingAgreements[i] = encodeBuildAgreementToGetTestWriterAssignmentResultBuildAgreementTransport(val)
+	}
+
+	return res
+}
+
+func encodeRequiredTestToGetTestWriterAssignmentResultRequiredTestTransport2(v *highbay.RequiredTest) *GetTestWriterAssignmentResultRequiredTestTransport {
+	res := &GetTestWriterAssignmentResultRequiredTestTransport{
+		Story:    &v.Story,
+		FlowKey:  &v.FlowKey,
+		Scenario: &v.Scenario,
+		Hook:     &v.Hook,
+	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]*string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			var transformed string
+			transformed = val
+			res.ExampleIds[i] = &transformed
+		}
+	}
+	if v.QuestionIds != nil {
+		res.QuestionIds = make([]*string, len(v.QuestionIds))
+		for i, val := range v.QuestionIds {
+			var transformed string
+			transformed = val
+			res.QuestionIds[i] = &transformed
+		}
+	}
+	res.TouchingAgreements = make([]*GetTestWriterAssignmentResultBuildAgreementTransport, len(v.TouchingAgreements))
+	for i, val := range v.TouchingAgreements {
+		if val == nil {
+			res.TouchingAgreements[i] = nil
+			continue
+		}
+		res.TouchingAgreements[i] = encodeBuildAgreementToGetTestWriterAssignmentResultBuildAgreementTransport2(val)
+	}
+
+	return res
+}
+
+func encodeRequiredTestToReportTestsFinishedResultRequiredTestTransport(v *highbay.RequiredTest) *ReportTestsFinishedResultRequiredTestTransport {
+	res := &ReportTestsFinishedResultRequiredTestTransport{
+		Story:    &v.Story,
+		FlowKey:  &v.FlowKey,
+		Scenario: &v.Scenario,
+		Hook:     &v.Hook,
+	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]*string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			var transformed string
+			transformed = val
+			res.ExampleIds[i] = &transformed
+		}
+	}
+	if v.QuestionIds != nil {
+		res.QuestionIds = make([]*string, len(v.QuestionIds))
+		for i, val := range v.QuestionIds {
+			var transformed string
+			transformed = val
+			res.QuestionIds[i] = &transformed
+		}
+	}
+	res.TouchingAgreements = make([]*ReportTestsFinishedResultBuildAgreementTransport, len(v.TouchingAgreements))
+	for i, val := range v.TouchingAgreements {
+		if val == nil {
+			res.TouchingAgreements[i] = nil
+			continue
+		}
+		res.TouchingAgreements[i] = encodeBuildAgreementToReportTestsFinishedResultBuildAgreementTransport(val)
+	}
+
+	return res
+}
+
+func encodeRequiredTestToReportTestsFinishedResultRequiredTestTransport2(v *highbay.RequiredTest) *ReportTestsFinishedResultRequiredTestTransport {
+	res := &ReportTestsFinishedResultRequiredTestTransport{
+		Story:    &v.Story,
+		FlowKey:  &v.FlowKey,
+		Scenario: &v.Scenario,
+		Hook:     &v.Hook,
+	}
+	if v.ExampleIds != nil {
+		res.ExampleIds = make([]*string, len(v.ExampleIds))
+		for i, val := range v.ExampleIds {
+			var transformed string
+			transformed = val
+			res.ExampleIds[i] = &transformed
+		}
+	}
+	if v.QuestionIds != nil {
+		res.QuestionIds = make([]*string, len(v.QuestionIds))
+		for i, val := range v.QuestionIds {
+			var transformed string
+			transformed = val
+			res.QuestionIds[i] = &transformed
+		}
+	}
+	res.TouchingAgreements = make([]*ReportTestsFinishedResultBuildAgreementTransport, len(v.TouchingAgreements))
+	for i, val := range v.TouchingAgreements {
+		if val == nil {
+			res.TouchingAgreements[i] = nil
+			continue
+		}
+		res.TouchingAgreements[i] = encodeBuildAgreementToReportTestsFinishedResultBuildAgreementTransport2(val)
 	}
 
 	return res
@@ -59878,6 +60178,14 @@ func encodeRequiredTestToReviewVerificationResultRequiredTestTransport(v *highba
 			var transformed string
 			transformed = val
 			res.ExampleIds[i] = &transformed
+		}
+	}
+	if v.QuestionIds != nil {
+		res.QuestionIds = make([]*string, len(v.QuestionIds))
+		for i, val := range v.QuestionIds {
+			var transformed string
+			transformed = val
+			res.QuestionIds[i] = &transformed
 		}
 	}
 	res.TouchingAgreements = make([]*ReviewVerificationResultBuildAgreementTransport, len(v.TouchingAgreements))
@@ -61284,6 +61592,16 @@ func encodeStoryActorToGetTestWriterAssignmentResultStoryActorTransport(v *highb
 	return res
 }
 
+func encodeStoryActorToGetTestWriterAssignmentResultStoryActorTransport2(v *highbay.StoryActor) *GetTestWriterAssignmentResultStoryActorTransport {
+	res := &GetTestWriterAssignmentResultStoryActorTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+	}
+
+	return res
+}
+
 func encodeStoryActorToProposeChangeResultStoryActorTransport(v *highbay.StoryActor) *ProposeChangeResultStoryActorTransport {
 	res := &ProposeChangeResultStoryActorTransport{
 		Key:         &v.Key,
@@ -61306,6 +61624,26 @@ func encodeStoryActorToProposeChangeResultStoryActorTransport2(v *highbay.StoryA
 
 func encodeStoryActorToRefreshStoryResultStoryActorTransport(v *highbay.StoryActor) *RefreshStoryResultStoryActorTransport {
 	res := &RefreshStoryResultStoryActorTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+	}
+
+	return res
+}
+
+func encodeStoryActorToReportTestsFinishedResultStoryActorTransport(v *highbay.StoryActor) *ReportTestsFinishedResultStoryActorTransport {
+	res := &ReportTestsFinishedResultStoryActorTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+	}
+
+	return res
+}
+
+func encodeStoryActorToReportTestsFinishedResultStoryActorTransport2(v *highbay.StoryActor) *ReportTestsFinishedResultStoryActorTransport {
+	res := &ReportTestsFinishedResultStoryActorTransport{
 		Key:         &v.Key,
 		Title:       &v.Title,
 		Description: v.Description,
@@ -61614,6 +61952,33 @@ func encodeStoryFlowToGetTestWriterAssignmentResultStoryFlowTransport(v *highbay
 	return res
 }
 
+func encodeStoryFlowToGetTestWriterAssignmentResultStoryFlowTransport2(v *highbay.StoryFlow) *GetTestWriterAssignmentResultStoryFlowTransport {
+	res := &GetTestWriterAssignmentResultStoryFlowTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*GetTestWriterAssignmentResultStoryStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStoryStepToGetTestWriterAssignmentResultStoryStepTransport2(val)
+	}
+	res.Questions = make([]*GetTestWriterAssignmentResultStoryQuestionTransport, len(v.Questions))
+	for i, val := range v.Questions {
+		if val == nil {
+			res.Questions[i] = nil
+			continue
+		}
+		res.Questions[i] = encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport4(val)
+	}
+
+	return res
+}
+
 func encodeStoryFlowToProposeChangeResultStoryFlowTransport(v *highbay.StoryFlow) *ProposeChangeResultStoryFlowTransport {
 	res := &ProposeChangeResultStoryFlowTransport{
 		Key:         &v.Key,
@@ -61690,6 +62055,60 @@ func encodeStoryFlowToRefreshStoryResultStoryFlowTransport(v *highbay.StoryFlow)
 			continue
 		}
 		res.Questions[i] = encodeStoryQuestionToRefreshStoryResultStoryQuestionTransport2(val)
+	}
+
+	return res
+}
+
+func encodeStoryFlowToReportTestsFinishedResultStoryFlowTransport(v *highbay.StoryFlow) *ReportTestsFinishedResultStoryFlowTransport {
+	res := &ReportTestsFinishedResultStoryFlowTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*ReportTestsFinishedResultStoryStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStoryStepToReportTestsFinishedResultStoryStepTransport(val)
+	}
+	res.Questions = make([]*ReportTestsFinishedResultStoryQuestionTransport, len(v.Questions))
+	for i, val := range v.Questions {
+		if val == nil {
+			res.Questions[i] = nil
+			continue
+		}
+		res.Questions[i] = encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport2(val)
+	}
+
+	return res
+}
+
+func encodeStoryFlowToReportTestsFinishedResultStoryFlowTransport2(v *highbay.StoryFlow) *ReportTestsFinishedResultStoryFlowTransport {
+	res := &ReportTestsFinishedResultStoryFlowTransport{
+		Key:         &v.Key,
+		Title:       &v.Title,
+		Description: v.Description,
+		Complete:    &v.Complete,
+	}
+	res.Steps = make([]*ReportTestsFinishedResultStoryStepTransport, len(v.Steps))
+	for i, val := range v.Steps {
+		if val == nil {
+			res.Steps[i] = nil
+			continue
+		}
+		res.Steps[i] = encodeStoryStepToReportTestsFinishedResultStoryStepTransport2(val)
+	}
+	res.Questions = make([]*ReportTestsFinishedResultStoryQuestionTransport, len(v.Questions))
+	for i, val := range v.Questions {
+		if val == nil {
+			res.Questions[i] = nil
+			continue
+		}
+		res.Questions[i] = encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport4(val)
 	}
 
 	return res
@@ -62056,6 +62475,34 @@ func encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport2(v
 	return res
 }
 
+func encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport3(v *highbay.StoryQuestion) *GetTestWriterAssignmentResultStoryQuestionTransport {
+	res := &GetTestWriterAssignmentResultStoryQuestionTransport{
+		Key:         &v.Key,
+		Prompt:      &v.Prompt,
+		Description: v.Description,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
+func encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport4(v *highbay.StoryQuestion) *GetTestWriterAssignmentResultStoryQuestionTransport {
+	res := &GetTestWriterAssignmentResultStoryQuestionTransport{
+		Key:         &v.Key,
+		Prompt:      &v.Prompt,
+		Description: v.Description,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
 func encodeStoryQuestionToProposeChangeResultStoryQuestionTransport(v *highbay.StoryQuestion) *ProposeChangeResultStoryQuestionTransport {
 	res := &ProposeChangeResultStoryQuestionTransport{
 		Key:         &v.Key,
@@ -62128,6 +62575,62 @@ func encodeStoryQuestionToRefreshStoryResultStoryQuestionTransport(v *highbay.St
 
 func encodeStoryQuestionToRefreshStoryResultStoryQuestionTransport2(v *highbay.StoryQuestion) *RefreshStoryResultStoryQuestionTransport {
 	res := &RefreshStoryResultStoryQuestionTransport{
+		Key:         &v.Key,
+		Prompt:      &v.Prompt,
+		Description: v.Description,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
+func encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport(v *highbay.StoryQuestion) *ReportTestsFinishedResultStoryQuestionTransport {
+	res := &ReportTestsFinishedResultStoryQuestionTransport{
+		Key:         &v.Key,
+		Prompt:      &v.Prompt,
+		Description: v.Description,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
+func encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport2(v *highbay.StoryQuestion) *ReportTestsFinishedResultStoryQuestionTransport {
+	res := &ReportTestsFinishedResultStoryQuestionTransport{
+		Key:         &v.Key,
+		Prompt:      &v.Prompt,
+		Description: v.Description,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
+func encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport3(v *highbay.StoryQuestion) *ReportTestsFinishedResultStoryQuestionTransport {
+	res := &ReportTestsFinishedResultStoryQuestionTransport{
+		Key:         &v.Key,
+		Prompt:      &v.Prompt,
+		Description: v.Description,
+	}
+	res.Options = make([]string, len(v.Options))
+	for i, val := range v.Options {
+		res.Options[i] = val
+	}
+
+	return res
+}
+
+func encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport4(v *highbay.StoryQuestion) *ReportTestsFinishedResultStoryQuestionTransport {
+	res := &ReportTestsFinishedResultStoryQuestionTransport{
 		Key:         &v.Key,
 		Prompt:      &v.Prompt,
 		Description: v.Description,
@@ -62424,6 +62927,26 @@ func encodeStoryStepToGetTestWriterAssignmentResultStoryStepTransport(v *highbay
 	return res
 }
 
+func encodeStoryStepToGetTestWriterAssignmentResultStoryStepTransport2(v *highbay.StoryStep) *GetTestWriterAssignmentResultStoryStepTransport {
+	res := &GetTestWriterAssignmentResultStoryStepTransport{
+		Key:         &v.Key,
+		ActorKey:    &v.ActorKey,
+		Summary:     &v.Summary,
+		Description: v.Description,
+		Kind:        &v.Kind,
+	}
+	res.Questions = make([]*GetTestWriterAssignmentResultStoryQuestionTransport, len(v.Questions))
+	for i, val := range v.Questions {
+		if val == nil {
+			res.Questions[i] = nil
+			continue
+		}
+		res.Questions[i] = encodeStoryQuestionToGetTestWriterAssignmentResultStoryQuestionTransport3(val)
+	}
+
+	return res
+}
+
 func encodeStoryStepToProposeChangeResultStoryStepTransport(v *highbay.StoryStep) *ProposeChangeResultStoryStepTransport {
 	res := &ProposeChangeResultStoryStepTransport{
 		Key:         &v.Key,
@@ -62479,6 +63002,46 @@ func encodeStoryStepToRefreshStoryResultStoryStepTransport(v *highbay.StoryStep)
 			continue
 		}
 		res.Questions[i] = encodeStoryQuestionToRefreshStoryResultStoryQuestionTransport(val)
+	}
+
+	return res
+}
+
+func encodeStoryStepToReportTestsFinishedResultStoryStepTransport(v *highbay.StoryStep) *ReportTestsFinishedResultStoryStepTransport {
+	res := &ReportTestsFinishedResultStoryStepTransport{
+		Key:         &v.Key,
+		ActorKey:    &v.ActorKey,
+		Summary:     &v.Summary,
+		Description: v.Description,
+		Kind:        &v.Kind,
+	}
+	res.Questions = make([]*ReportTestsFinishedResultStoryQuestionTransport, len(v.Questions))
+	for i, val := range v.Questions {
+		if val == nil {
+			res.Questions[i] = nil
+			continue
+		}
+		res.Questions[i] = encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport(val)
+	}
+
+	return res
+}
+
+func encodeStoryStepToReportTestsFinishedResultStoryStepTransport2(v *highbay.StoryStep) *ReportTestsFinishedResultStoryStepTransport {
+	res := &ReportTestsFinishedResultStoryStepTransport{
+		Key:         &v.Key,
+		ActorKey:    &v.ActorKey,
+		Summary:     &v.Summary,
+		Description: v.Description,
+		Kind:        &v.Kind,
+	}
+	res.Questions = make([]*ReportTestsFinishedResultStoryQuestionTransport, len(v.Questions))
+	for i, val := range v.Questions {
+		if val == nil {
+			res.Questions[i] = nil
+			continue
+		}
+		res.Questions[i] = encodeStoryQuestionToReportTestsFinishedResultStoryQuestionTransport3(val)
 	}
 
 	return res
@@ -62794,6 +63357,31 @@ func encodeStorySummaryToGetTestWriterAssignmentResultStorySummaryTransport(v *h
 	return res
 }
 
+func encodeStorySummaryToGetTestWriterAssignmentResultStorySummaryTransport2(v *highbay.StorySummary) *GetTestWriterAssignmentResultStorySummaryTransport {
+	res := &GetTestWriterAssignmentResultStorySummaryTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Actors = make([]*GetTestWriterAssignmentResultStoryActorTransport, len(v.Actors))
+	for i, val := range v.Actors {
+		if val == nil {
+			res.Actors[i] = nil
+			continue
+		}
+		res.Actors[i] = encodeStoryActorToGetTestWriterAssignmentResultStoryActorTransport2(val)
+	}
+	res.Flows = make([]*GetTestWriterAssignmentResultStoryFlowTransport, len(v.Flows))
+	for i, val := range v.Flows {
+		if val == nil {
+			res.Flows[i] = nil
+			continue
+		}
+		res.Flows[i] = encodeStoryFlowToGetTestWriterAssignmentResultStoryFlowTransport2(val)
+	}
+
+	return res
+}
+
 func encodeStorySummaryToProposeChangeResultStorySummaryTransport(v *highbay.StorySummary) *ProposeChangeResultStorySummaryTransport {
 	res := &ProposeChangeResultStorySummaryTransport{
 		Name:        &v.Name,
@@ -62864,6 +63452,56 @@ func encodeStorySummaryToRefreshStoryResultStorySummaryTransport(v *highbay.Stor
 			continue
 		}
 		res.Flows[i] = encodeStoryFlowToRefreshStoryResultStoryFlowTransport(val)
+	}
+
+	return res
+}
+
+func encodeStorySummaryToReportTestsFinishedResultStorySummaryTransport(v *highbay.StorySummary) *ReportTestsFinishedResultStorySummaryTransport {
+	res := &ReportTestsFinishedResultStorySummaryTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Actors = make([]*ReportTestsFinishedResultStoryActorTransport, len(v.Actors))
+	for i, val := range v.Actors {
+		if val == nil {
+			res.Actors[i] = nil
+			continue
+		}
+		res.Actors[i] = encodeStoryActorToReportTestsFinishedResultStoryActorTransport(val)
+	}
+	res.Flows = make([]*ReportTestsFinishedResultStoryFlowTransport, len(v.Flows))
+	for i, val := range v.Flows {
+		if val == nil {
+			res.Flows[i] = nil
+			continue
+		}
+		res.Flows[i] = encodeStoryFlowToReportTestsFinishedResultStoryFlowTransport(val)
+	}
+
+	return res
+}
+
+func encodeStorySummaryToReportTestsFinishedResultStorySummaryTransport2(v *highbay.StorySummary) *ReportTestsFinishedResultStorySummaryTransport {
+	res := &ReportTestsFinishedResultStorySummaryTransport{
+		Name:        &v.Name,
+		Description: v.Description,
+	}
+	res.Actors = make([]*ReportTestsFinishedResultStoryActorTransport, len(v.Actors))
+	for i, val := range v.Actors {
+		if val == nil {
+			res.Actors[i] = nil
+			continue
+		}
+		res.Actors[i] = encodeStoryActorToReportTestsFinishedResultStoryActorTransport2(val)
+	}
+	res.Flows = make([]*ReportTestsFinishedResultStoryFlowTransport, len(v.Flows))
+	for i, val := range v.Flows {
+		if val == nil {
+			res.Flows[i] = nil
+			continue
+		}
+		res.Flows[i] = encodeStoryFlowToReportTestsFinishedResultStoryFlowTransport2(val)
 	}
 
 	return res
@@ -65275,16 +65913,6 @@ func encodeStudioWireResponseToGetStudioSnapshotResultStudioWireResponseTranspor
 	return res
 }
 
-func encodeTeamMessageRefToAskPersonResultTeamMessageRefTransport(v *highbay.TeamMessageRef) *AskPersonResultTeamMessageRefTransport {
-	res := &AskPersonResultTeamMessageRefTransport{
-		Channel:  &v.Channel,
-		Seq:      &v.Seq,
-		SentAtMs: &v.SentAtMs,
-	}
-
-	return res
-}
-
 func encodeTestCoverageNotRecordedToReviewVerificationResultTestCoverageNotRecordedTransport(v *highbay.TestCoverageNotRecorded) *ReviewVerificationResultTestCoverageNotRecordedTransport {
 	res := &ReviewVerificationResultTestCoverageNotRecordedTransport{}
 
@@ -65329,6 +65957,72 @@ func encodeTestCoverageStatementToGetTestWriterAssignmentResultTestCoverageState
 	for i, val := range v.ExampleIds {
 		var transformed GetTestWriterAssignmentResultTestCoverageReferenceTransport
 		transformed = GetTestWriterAssignmentResultTestCoverageReferenceTransport(val)
+		res.ExampleIds[i] = &transformed
+	}
+
+	return res
+}
+
+func encodeTestCoverageStatementToGetTestWriterAssignmentResultTestCoverageStatementTransport2(v *highbay.TestCoverageStatement) *GetTestWriterAssignmentResultTestCoverageStatementTransport {
+	res := &GetTestWriterAssignmentResultTestCoverageStatementTransport{
+		Explanation: &v.Explanation,
+	}
+	scenario := GetTestWriterAssignmentResultTestCoverageReferenceTransport(v.Scenario)
+	res.Scenario = &scenario
+	res.QuestionIds = make([]*GetTestWriterAssignmentResultTestCoverageReferenceTransport, len(v.QuestionIds))
+	for i, val := range v.QuestionIds {
+		var transformed GetTestWriterAssignmentResultTestCoverageReferenceTransport
+		transformed = GetTestWriterAssignmentResultTestCoverageReferenceTransport(val)
+		res.QuestionIds[i] = &transformed
+	}
+	res.ExampleIds = make([]*GetTestWriterAssignmentResultTestCoverageReferenceTransport, len(v.ExampleIds))
+	for i, val := range v.ExampleIds {
+		var transformed GetTestWriterAssignmentResultTestCoverageReferenceTransport
+		transformed = GetTestWriterAssignmentResultTestCoverageReferenceTransport(val)
+		res.ExampleIds[i] = &transformed
+	}
+
+	return res
+}
+
+func encodeTestCoverageStatementToReportTestsFinishedResultTestCoverageStatementTransport(v *highbay.TestCoverageStatement) *ReportTestsFinishedResultTestCoverageStatementTransport {
+	res := &ReportTestsFinishedResultTestCoverageStatementTransport{
+		Explanation: &v.Explanation,
+	}
+	scenario := ReportTestsFinishedResultTestCoverageReferenceTransport(v.Scenario)
+	res.Scenario = &scenario
+	res.QuestionIds = make([]*ReportTestsFinishedResultTestCoverageReferenceTransport, len(v.QuestionIds))
+	for i, val := range v.QuestionIds {
+		var transformed ReportTestsFinishedResultTestCoverageReferenceTransport
+		transformed = ReportTestsFinishedResultTestCoverageReferenceTransport(val)
+		res.QuestionIds[i] = &transformed
+	}
+	res.ExampleIds = make([]*ReportTestsFinishedResultTestCoverageReferenceTransport, len(v.ExampleIds))
+	for i, val := range v.ExampleIds {
+		var transformed ReportTestsFinishedResultTestCoverageReferenceTransport
+		transformed = ReportTestsFinishedResultTestCoverageReferenceTransport(val)
+		res.ExampleIds[i] = &transformed
+	}
+
+	return res
+}
+
+func encodeTestCoverageStatementToReportTestsFinishedResultTestCoverageStatementTransport2(v *highbay.TestCoverageStatement) *ReportTestsFinishedResultTestCoverageStatementTransport {
+	res := &ReportTestsFinishedResultTestCoverageStatementTransport{
+		Explanation: &v.Explanation,
+	}
+	scenario := ReportTestsFinishedResultTestCoverageReferenceTransport(v.Scenario)
+	res.Scenario = &scenario
+	res.QuestionIds = make([]*ReportTestsFinishedResultTestCoverageReferenceTransport, len(v.QuestionIds))
+	for i, val := range v.QuestionIds {
+		var transformed ReportTestsFinishedResultTestCoverageReferenceTransport
+		transformed = ReportTestsFinishedResultTestCoverageReferenceTransport(val)
+		res.QuestionIds[i] = &transformed
+	}
+	res.ExampleIds = make([]*ReportTestsFinishedResultTestCoverageReferenceTransport, len(v.ExampleIds))
+	for i, val := range v.ExampleIds {
+		var transformed ReportTestsFinishedResultTestCoverageReferenceTransport
+		transformed = ReportTestsFinishedResultTestCoverageReferenceTransport(val)
 		res.ExampleIds[i] = &transformed
 	}
 
@@ -65399,24 +66093,364 @@ func encodeTestRepairProgressToGetTestRepairAssignmentResultTestRepairProgressTr
 	return res
 }
 
-func encodeTestWriterAssignmentSummaryToListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport(v *highbay.TestWriterAssignmentSummary) *ListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport {
-	res := &ListTestWriterAssignmentsResultTestWriterAssignmentSummaryTransport{
+func encodeTestWriterAcceptedToGetTestWriterAssignmentResultTestWriterAcceptedTransport(v *highbay.TestWriterAccepted) *GetTestWriterAssignmentResultTestWriterAcceptedTransport {
+	res := &GetTestWriterAssignmentResultTestWriterAcceptedTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
-		InForce:         &v.InForce,
+		Report:          &v.Report,
+		Commit:          &v.Commit,
+		CheckedAt:       &v.CheckedAt,
 	}
-	res.Progress = encodeTestWriterProgressToListTestWriterAssignmentsResultTestWriterProgressTransport(v.Progress)
 
 	return res
 }
 
-func encodeTestWriterAssignmentSummaryToWaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport(v *highbay.TestWriterAssignmentSummary) *WaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport {
-	res := &WaitForTestWriterAssignmentResultTestWriterAssignmentSummaryTransport{
+func encodeTestWriterAcceptedToReportTestsFinishedResultTestWriterAcceptedTransport(v *highbay.TestWriterAccepted) *ReportTestsFinishedResultTestWriterAcceptedTransport {
+	res := &ReportTestsFinishedResultTestWriterAcceptedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Report:          &v.Report,
+		Commit:          &v.Commit,
+		CheckedAt:       &v.CheckedAt,
+	}
+
+	return res
+}
+
+func encodeTestWriterAssignedToGetTestWriterAssignmentResultTestWriterAssignedTransport(v *highbay.TestWriterAssigned) *GetTestWriterAssignmentResultTestWriterAssignedTransport {
+	res := &GetTestWriterAssignmentResultTestWriterAssignedTransport{}
+	res.Assignment = encodeTestWriterAssignmentToGetTestWriterAssignmentResultTestWriterAssignmentTransport(v.Assignment)
+
+	return res
+}
+
+func encodeTestWriterAssignedToReportTestsFinishedResultTestWriterAssignedTransport(v *highbay.TestWriterAssigned) *ReportTestsFinishedResultTestWriterAssignedTransport {
+	res := &ReportTestsFinishedResultTestWriterAssignedTransport{}
+	res.Assignment = encodeTestWriterAssignmentToReportTestsFinishedResultTestWriterAssignmentTransport(v.Assignment)
+
+	return res
+}
+
+func encodeTestWriterAssignmentToGetTestWriterAssignmentResultTestWriterAssignmentTransport(v *highbay.TestWriterAssignment) *GetTestWriterAssignmentResultTestWriterAssignmentTransport {
+	res := &GetTestWriterAssignmentResultTestWriterAssignmentTransport{
 		ChangeID:        &v.ChangeID,
 		RequestRevision: &v.RequestRevision,
 		InForce:         &v.InForce,
+		WorkingFolder:   &v.WorkingFolder,
+		DesignSource:    &v.DesignSource,
 	}
-	res.Progress = encodeTestWriterProgressToWaitForTestWriterAssignmentResultTestWriterProgressTransport(v.Progress)
+	res.Progress = encodeTestWriterProgressToGetTestWriterAssignmentResultTestWriterProgressTransport(v.Progress)
+	res.Findings = make([]string, len(v.Findings))
+	for i, val := range v.Findings {
+		res.Findings[i] = val
+	}
+	res.Stories = make([]*GetTestWriterAssignmentResultStorySummaryTransport, len(v.Stories))
+	for i, val := range v.Stories {
+		if val == nil {
+			res.Stories[i] = nil
+			continue
+		}
+		res.Stories[i] = encodeStorySummaryToGetTestWriterAssignmentResultStorySummaryTransport(val)
+	}
+	res.RequiredTests = make([]*GetTestWriterAssignmentResultRequiredTestTransport, len(v.RequiredTests))
+	for i, val := range v.RequiredTests {
+		if val == nil {
+			res.RequiredTests[i] = nil
+			continue
+		}
+		res.RequiredTests[i] = encodeRequiredTestToGetTestWriterAssignmentResultRequiredTestTransport(val)
+	}
+	res.Answers = make([]*GetTestWriterAssignmentResultConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToGetTestWriterAssignmentResultConfirmedAnswerTransport(val)
+	}
+	res.Examples = make([]*GetTestWriterAssignmentResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToGetTestWriterAssignmentResultAcceptanceExampleTransport(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	res.CoverageStatements = make([]*GetTestWriterAssignmentResultTestCoverageStatementTransport, len(v.CoverageStatements))
+	for i, val := range v.CoverageStatements {
+		if val == nil {
+			res.CoverageStatements[i] = nil
+			continue
+		}
+		res.CoverageStatements[i] = encodeTestCoverageStatementToGetTestWriterAssignmentResultTestCoverageStatementTransport(val)
+	}
+
+	return res
+}
+
+func encodeTestWriterAssignmentToGetTestWriterAssignmentResultTestWriterAssignmentTransport2(v *highbay.TestWriterAssignment) *GetTestWriterAssignmentResultTestWriterAssignmentTransport {
+	res := &GetTestWriterAssignmentResultTestWriterAssignmentTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		InForce:         &v.InForce,
+		WorkingFolder:   &v.WorkingFolder,
+		DesignSource:    &v.DesignSource,
+	}
+	res.Progress = encodeTestWriterProgressToGetTestWriterAssignmentResultTestWriterProgressTransport2(v.Progress)
+	res.Findings = make([]string, len(v.Findings))
+	for i, val := range v.Findings {
+		res.Findings[i] = val
+	}
+	res.Stories = make([]*GetTestWriterAssignmentResultStorySummaryTransport, len(v.Stories))
+	for i, val := range v.Stories {
+		if val == nil {
+			res.Stories[i] = nil
+			continue
+		}
+		res.Stories[i] = encodeStorySummaryToGetTestWriterAssignmentResultStorySummaryTransport2(val)
+	}
+	res.RequiredTests = make([]*GetTestWriterAssignmentResultRequiredTestTransport, len(v.RequiredTests))
+	for i, val := range v.RequiredTests {
+		if val == nil {
+			res.RequiredTests[i] = nil
+			continue
+		}
+		res.RequiredTests[i] = encodeRequiredTestToGetTestWriterAssignmentResultRequiredTestTransport2(val)
+	}
+	res.Answers = make([]*GetTestWriterAssignmentResultConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToGetTestWriterAssignmentResultConfirmedAnswerTransport2(val)
+	}
+	res.Examples = make([]*GetTestWriterAssignmentResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToGetTestWriterAssignmentResultAcceptanceExampleTransport2(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	res.CoverageStatements = make([]*GetTestWriterAssignmentResultTestCoverageStatementTransport, len(v.CoverageStatements))
+	for i, val := range v.CoverageStatements {
+		if val == nil {
+			res.CoverageStatements[i] = nil
+			continue
+		}
+		res.CoverageStatements[i] = encodeTestCoverageStatementToGetTestWriterAssignmentResultTestCoverageStatementTransport2(val)
+	}
+
+	return res
+}
+
+func encodeTestWriterAssignmentToReportTestsFinishedResultTestWriterAssignmentTransport(v *highbay.TestWriterAssignment) *ReportTestsFinishedResultTestWriterAssignmentTransport {
+	res := &ReportTestsFinishedResultTestWriterAssignmentTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		InForce:         &v.InForce,
+		WorkingFolder:   &v.WorkingFolder,
+		DesignSource:    &v.DesignSource,
+	}
+	res.Progress = encodeTestWriterProgressToReportTestsFinishedResultTestWriterProgressTransport(v.Progress)
+	res.Findings = make([]string, len(v.Findings))
+	for i, val := range v.Findings {
+		res.Findings[i] = val
+	}
+	res.Stories = make([]*ReportTestsFinishedResultStorySummaryTransport, len(v.Stories))
+	for i, val := range v.Stories {
+		if val == nil {
+			res.Stories[i] = nil
+			continue
+		}
+		res.Stories[i] = encodeStorySummaryToReportTestsFinishedResultStorySummaryTransport(val)
+	}
+	res.RequiredTests = make([]*ReportTestsFinishedResultRequiredTestTransport, len(v.RequiredTests))
+	for i, val := range v.RequiredTests {
+		if val == nil {
+			res.RequiredTests[i] = nil
+			continue
+		}
+		res.RequiredTests[i] = encodeRequiredTestToReportTestsFinishedResultRequiredTestTransport(val)
+	}
+	res.Answers = make([]*ReportTestsFinishedResultConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToReportTestsFinishedResultConfirmedAnswerTransport(val)
+	}
+	res.Examples = make([]*ReportTestsFinishedResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToReportTestsFinishedResultAcceptanceExampleTransport(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	res.CoverageStatements = make([]*ReportTestsFinishedResultTestCoverageStatementTransport, len(v.CoverageStatements))
+	for i, val := range v.CoverageStatements {
+		if val == nil {
+			res.CoverageStatements[i] = nil
+			continue
+		}
+		res.CoverageStatements[i] = encodeTestCoverageStatementToReportTestsFinishedResultTestCoverageStatementTransport(val)
+	}
+
+	return res
+}
+
+func encodeTestWriterAssignmentToReportTestsFinishedResultTestWriterAssignmentTransport2(v *highbay.TestWriterAssignment) *ReportTestsFinishedResultTestWriterAssignmentTransport {
+	res := &ReportTestsFinishedResultTestWriterAssignmentTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		InForce:         &v.InForce,
+		WorkingFolder:   &v.WorkingFolder,
+		DesignSource:    &v.DesignSource,
+	}
+	res.Progress = encodeTestWriterProgressToReportTestsFinishedResultTestWriterProgressTransport2(v.Progress)
+	res.Findings = make([]string, len(v.Findings))
+	for i, val := range v.Findings {
+		res.Findings[i] = val
+	}
+	res.Stories = make([]*ReportTestsFinishedResultStorySummaryTransport, len(v.Stories))
+	for i, val := range v.Stories {
+		if val == nil {
+			res.Stories[i] = nil
+			continue
+		}
+		res.Stories[i] = encodeStorySummaryToReportTestsFinishedResultStorySummaryTransport2(val)
+	}
+	res.RequiredTests = make([]*ReportTestsFinishedResultRequiredTestTransport, len(v.RequiredTests))
+	for i, val := range v.RequiredTests {
+		if val == nil {
+			res.RequiredTests[i] = nil
+			continue
+		}
+		res.RequiredTests[i] = encodeRequiredTestToReportTestsFinishedResultRequiredTestTransport2(val)
+	}
+	res.Answers = make([]*ReportTestsFinishedResultConfirmedAnswerTransport, len(v.Answers))
+	for i, val := range v.Answers {
+		if val == nil {
+			res.Answers[i] = nil
+			continue
+		}
+		res.Answers[i] = encodeConfirmedAnswerToReportTestsFinishedResultConfirmedAnswerTransport2(val)
+	}
+	res.Examples = make([]*ReportTestsFinishedResultAcceptanceExampleTransport, len(v.Examples))
+	for i, val := range v.Examples {
+		if val == nil {
+			res.Examples[i] = nil
+			continue
+		}
+		res.Examples[i] = encodeAcceptanceExampleToReportTestsFinishedResultAcceptanceExampleTransport2(val)
+	}
+	res.PreservedBehaviors = make([]string, len(v.PreservedBehaviors))
+	for i, val := range v.PreservedBehaviors {
+		res.PreservedBehaviors[i] = val
+	}
+	res.CoverageStatements = make([]*ReportTestsFinishedResultTestCoverageStatementTransport, len(v.CoverageStatements))
+	for i, val := range v.CoverageStatements {
+		if val == nil {
+			res.CoverageStatements[i] = nil
+			continue
+		}
+		res.CoverageStatements[i] = encodeTestCoverageStatementToReportTestsFinishedResultTestCoverageStatementTransport2(val)
+	}
+
+	return res
+}
+
+func encodeTestWriterCouldNotRunToGetTestWriterAssignmentResultTestWriterCouldNotRunTransport(v *highbay.TestWriterCouldNotRun) *GetTestWriterAssignmentResultTestWriterCouldNotRunTransport {
+	res := &GetTestWriterAssignmentResultTestWriterCouldNotRunTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Report:          &v.Report,
+		Reason:          &v.Reason,
+		Step:            &v.Step,
+		CheckedAt:       &v.CheckedAt,
+	}
+
+	return res
+}
+
+func encodeTestWriterCouldNotRunToReportTestsFinishedResultTestWriterCouldNotRunTransport(v *highbay.TestWriterCouldNotRun) *ReportTestsFinishedResultTestWriterCouldNotRunTransport {
+	res := &ReportTestsFinishedResultTestWriterCouldNotRunTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Report:          &v.Report,
+		Reason:          &v.Reason,
+		Step:            &v.Step,
+		CheckedAt:       &v.CheckedAt,
+	}
+
+	return res
+}
+
+func encodeTestWriterDroppedToGetTestWriterAssignmentResultTestWriterDroppedTransport(v *highbay.TestWriterDropped) *GetTestWriterAssignmentResultTestWriterDroppedTransport {
+	res := &GetTestWriterAssignmentResultTestWriterDroppedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Report:          &v.Report,
+	}
+
+	return res
+}
+
+func encodeTestWriterDroppedToReportTestsFinishedResultTestWriterDroppedTransport(v *highbay.TestWriterDropped) *ReportTestsFinishedResultTestWriterDroppedTransport {
+	res := &ReportTestsFinishedResultTestWriterDroppedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Report:          &v.Report,
+	}
+
+	return res
+}
+
+func encodeTestWriterFindingsToGetTestWriterAssignmentResultTestWriterFindingsTransport(v *highbay.TestWriterFindings) *GetTestWriterAssignmentResultTestWriterFindingsTransport {
+	res := &GetTestWriterAssignmentResultTestWriterFindingsTransport{}
+	res.Assignment = encodeTestWriterAssignmentToGetTestWriterAssignmentResultTestWriterAssignmentTransport2(v.Assignment)
+
+	return res
+}
+
+func encodeTestWriterFindingsToReportTestsFinishedResultTestWriterFindingsTransport(v *highbay.TestWriterFindings) *ReportTestsFinishedResultTestWriterFindingsTransport {
+	res := &ReportTestsFinishedResultTestWriterFindingsTransport{}
+	res.Assignment = encodeTestWriterAssignmentToReportTestsFinishedResultTestWriterAssignmentTransport2(v.Assignment)
+
+	return res
+}
+
+func encodeTestWriterNoWorkToGetTestWriterAssignmentResultTestWriterNoWorkTransport(v *highbay.TestWriterNoWork) *GetTestWriterAssignmentResultTestWriterNoWorkTransport {
+	res := &GetTestWriterAssignmentResultTestWriterNoWorkTransport{
+		Reason: &v.Reason,
+	}
+	whileWaiting := GetTestWriterAssignmentResultWaitingInstructionTransport(v.WhileWaiting)
+	res.WhileWaiting = &whileWaiting
+
+	return res
+}
+
+func encodeTestWriterNoWorkToReportTestsFinishedResultTestWriterNoWorkTransport(v *highbay.TestWriterNoWork) *ReportTestsFinishedResultTestWriterNoWorkTransport {
+	res := &ReportTestsFinishedResultTestWriterNoWorkTransport{
+		Reason: &v.Reason,
+	}
+	whileWaiting := ReportTestsFinishedResultWaitingInstructionTransport(v.WhileWaiting)
+	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -65555,66 +66589,66 @@ func encodeTestWriterProgressToGetTestWriterAssignmentResultTestWriterProgressTr
 	return res
 }
 
-func encodeTestWriterProgressToListTestWriterAssignmentsResultTestWriterProgressTransport(v *highbay.TestWriterProgress) *ListTestWriterAssignmentsResultTestWriterProgressTransport {
-	res := &ListTestWriterAssignmentsResultTestWriterProgressTransport{
+func encodeTestWriterProgressToGetTestWriterAssignmentResultTestWriterProgressTransport2(v *highbay.TestWriterProgress) *GetTestWriterAssignmentResultTestWriterProgressTransport {
+	res := &GetTestWriterAssignmentResultTestWriterProgressTransport{
 		Read:   &v.Read,
 		Report: &v.Report,
 	}
-	var testsValue ListTestWriterAssignmentsResultWrittenTestProgressTransport
+	var testsValue GetTestWriterAssignmentResultWrittenTestProgressTransport
 	switch string(v.Tests.Kind()) {
 	case "not_used":
 		actual, _ := v.Tests.AsNotUsed()
-		var obj *ListTestWriterAssignmentsResultTestsNotUsedTransport
+		var obj *GetTestWriterAssignmentResultTestsNotUsedTransport
 		if actual != nil {
-			obj = encodeTestsNotUsedToListTestWriterAssignmentsResultTestsNotUsedTransport(actual)
+			obj = encodeTestsNotUsedToGetTestWriterAssignmentResultTestsNotUsedTransport2(actual)
 		}
 		u := testsValue
-		u.SetNotUsed((*ListTestWriterAssignmentsResultTestsNotUsedTransport)(obj))
+		u.SetNotUsed((*GetTestWriterAssignmentResultTestsNotUsedTransport)(obj))
 		testsValue = u
 	case "assigned":
 		actual, _ := v.Tests.AsAssigned()
-		var obj *ListTestWriterAssignmentsResultTestsAssignedTransport
+		var obj *GetTestWriterAssignmentResultTestsAssignedTransport
 		if actual != nil {
-			obj = encodeTestsAssignedToListTestWriterAssignmentsResultTestsAssignedTransport(actual)
+			obj = encodeTestsAssignedToGetTestWriterAssignmentResultTestsAssignedTransport2(actual)
 		}
 		u := testsValue
-		u.SetAssigned((*ListTestWriterAssignmentsResultTestsAssignedTransport)(obj))
+		u.SetAssigned((*GetTestWriterAssignmentResultTestsAssignedTransport)(obj))
 		testsValue = u
 	case "reported":
 		actual, _ := v.Tests.AsReported()
-		var obj *ListTestWriterAssignmentsResultTestsReportedTransport
+		var obj *GetTestWriterAssignmentResultTestsReportedTransport
 		if actual != nil {
-			obj = encodeTestsReportedToListTestWriterAssignmentsResultTestsReportedTransport(actual)
+			obj = encodeTestsReportedToGetTestWriterAssignmentResultTestsReportedTransport2(actual)
 		}
 		u := testsValue
-		u.SetReported((*ListTestWriterAssignmentsResultTestsReportedTransport)(obj))
+		u.SetReported((*GetTestWriterAssignmentResultTestsReportedTransport)(obj))
 		testsValue = u
 	case "needs_changes":
 		actual, _ := v.Tests.AsNeedsChanges()
-		var obj *ListTestWriterAssignmentsResultTestsNeedChangesTransport
+		var obj *GetTestWriterAssignmentResultTestsNeedChangesTransport
 		if actual != nil {
-			obj = encodeTestsNeedChangesToListTestWriterAssignmentsResultTestsNeedChangesTransport(actual)
+			obj = encodeTestsNeedChangesToGetTestWriterAssignmentResultTestsNeedChangesTransport2(actual)
 		}
 		u := testsValue
-		u.SetNeedsChanges((*ListTestWriterAssignmentsResultTestsNeedChangesTransport)(obj))
+		u.SetNeedsChanges((*GetTestWriterAssignmentResultTestsNeedChangesTransport)(obj))
 		testsValue = u
 	case "accepted":
 		actual, _ := v.Tests.AsAccepted()
-		var obj *ListTestWriterAssignmentsResultTestsAcceptedTransport
+		var obj *GetTestWriterAssignmentResultTestsAcceptedTransport
 		if actual != nil {
-			obj = encodeTestsAcceptedToListTestWriterAssignmentsResultTestsAcceptedTransport(actual)
+			obj = encodeTestsAcceptedToGetTestWriterAssignmentResultTestsAcceptedTransport2(actual)
 		}
 		u := testsValue
-		u.SetAccepted((*ListTestWriterAssignmentsResultTestsAcceptedTransport)(obj))
+		u.SetAccepted((*GetTestWriterAssignmentResultTestsAcceptedTransport)(obj))
 		testsValue = u
 	case "could_not_run":
 		actual, _ := v.Tests.AsCouldNotRun()
-		var obj *ListTestWriterAssignmentsResultTestsCouldNotRunTransport
+		var obj *GetTestWriterAssignmentResultTestsCouldNotRunTransport
 		if actual != nil {
-			obj = encodeTestsCouldNotRunToListTestWriterAssignmentsResultTestsCouldNotRunTransport(actual)
+			obj = encodeTestsCouldNotRunToGetTestWriterAssignmentResultTestsCouldNotRunTransport2(actual)
 		}
 		u := testsValue
-		u.SetCouldNotRun((*ListTestWriterAssignmentsResultTestsCouldNotRunTransport)(obj))
+		u.SetCouldNotRun((*GetTestWriterAssignmentResultTestsCouldNotRunTransport)(obj))
 		testsValue = u
 	}
 	res.Tests = &testsValue
@@ -65689,69 +66723,117 @@ func encodeTestWriterProgressToReportTestsFinishedResultTestWriterProgressTransp
 	return res
 }
 
-func encodeTestWriterProgressToWaitForTestWriterAssignmentResultTestWriterProgressTransport(v *highbay.TestWriterProgress) *WaitForTestWriterAssignmentResultTestWriterProgressTransport {
-	res := &WaitForTestWriterAssignmentResultTestWriterProgressTransport{
+func encodeTestWriterProgressToReportTestsFinishedResultTestWriterProgressTransport2(v *highbay.TestWriterProgress) *ReportTestsFinishedResultTestWriterProgressTransport {
+	res := &ReportTestsFinishedResultTestWriterProgressTransport{
 		Read:   &v.Read,
 		Report: &v.Report,
 	}
-	var testsValue WaitForTestWriterAssignmentResultWrittenTestProgressTransport
+	var testsValue ReportTestsFinishedResultWrittenTestProgressTransport
 	switch string(v.Tests.Kind()) {
 	case "not_used":
 		actual, _ := v.Tests.AsNotUsed()
-		var obj *WaitForTestWriterAssignmentResultTestsNotUsedTransport
+		var obj *ReportTestsFinishedResultTestsNotUsedTransport
 		if actual != nil {
-			obj = encodeTestsNotUsedToWaitForTestWriterAssignmentResultTestsNotUsedTransport(actual)
+			obj = encodeTestsNotUsedToReportTestsFinishedResultTestsNotUsedTransport2(actual)
 		}
 		u := testsValue
-		u.SetNotUsed((*WaitForTestWriterAssignmentResultTestsNotUsedTransport)(obj))
+		u.SetNotUsed((*ReportTestsFinishedResultTestsNotUsedTransport)(obj))
 		testsValue = u
 	case "assigned":
 		actual, _ := v.Tests.AsAssigned()
-		var obj *WaitForTestWriterAssignmentResultTestsAssignedTransport
+		var obj *ReportTestsFinishedResultTestsAssignedTransport
 		if actual != nil {
-			obj = encodeTestsAssignedToWaitForTestWriterAssignmentResultTestsAssignedTransport(actual)
+			obj = encodeTestsAssignedToReportTestsFinishedResultTestsAssignedTransport2(actual)
 		}
 		u := testsValue
-		u.SetAssigned((*WaitForTestWriterAssignmentResultTestsAssignedTransport)(obj))
+		u.SetAssigned((*ReportTestsFinishedResultTestsAssignedTransport)(obj))
 		testsValue = u
 	case "reported":
 		actual, _ := v.Tests.AsReported()
-		var obj *WaitForTestWriterAssignmentResultTestsReportedTransport
+		var obj *ReportTestsFinishedResultTestsReportedTransport
 		if actual != nil {
-			obj = encodeTestsReportedToWaitForTestWriterAssignmentResultTestsReportedTransport(actual)
+			obj = encodeTestsReportedToReportTestsFinishedResultTestsReportedTransport2(actual)
 		}
 		u := testsValue
-		u.SetReported((*WaitForTestWriterAssignmentResultTestsReportedTransport)(obj))
+		u.SetReported((*ReportTestsFinishedResultTestsReportedTransport)(obj))
 		testsValue = u
 	case "needs_changes":
 		actual, _ := v.Tests.AsNeedsChanges()
-		var obj *WaitForTestWriterAssignmentResultTestsNeedChangesTransport
+		var obj *ReportTestsFinishedResultTestsNeedChangesTransport
 		if actual != nil {
-			obj = encodeTestsNeedChangesToWaitForTestWriterAssignmentResultTestsNeedChangesTransport(actual)
+			obj = encodeTestsNeedChangesToReportTestsFinishedResultTestsNeedChangesTransport2(actual)
 		}
 		u := testsValue
-		u.SetNeedsChanges((*WaitForTestWriterAssignmentResultTestsNeedChangesTransport)(obj))
+		u.SetNeedsChanges((*ReportTestsFinishedResultTestsNeedChangesTransport)(obj))
 		testsValue = u
 	case "accepted":
 		actual, _ := v.Tests.AsAccepted()
-		var obj *WaitForTestWriterAssignmentResultTestsAcceptedTransport
+		var obj *ReportTestsFinishedResultTestsAcceptedTransport
 		if actual != nil {
-			obj = encodeTestsAcceptedToWaitForTestWriterAssignmentResultTestsAcceptedTransport(actual)
+			obj = encodeTestsAcceptedToReportTestsFinishedResultTestsAcceptedTransport2(actual)
 		}
 		u := testsValue
-		u.SetAccepted((*WaitForTestWriterAssignmentResultTestsAcceptedTransport)(obj))
+		u.SetAccepted((*ReportTestsFinishedResultTestsAcceptedTransport)(obj))
 		testsValue = u
 	case "could_not_run":
 		actual, _ := v.Tests.AsCouldNotRun()
-		var obj *WaitForTestWriterAssignmentResultTestsCouldNotRunTransport
+		var obj *ReportTestsFinishedResultTestsCouldNotRunTransport
 		if actual != nil {
-			obj = encodeTestsCouldNotRunToWaitForTestWriterAssignmentResultTestsCouldNotRunTransport(actual)
+			obj = encodeTestsCouldNotRunToReportTestsFinishedResultTestsCouldNotRunTransport2(actual)
 		}
 		u := testsValue
-		u.SetCouldNotRun((*WaitForTestWriterAssignmentResultTestsCouldNotRunTransport)(obj))
+		u.SetCouldNotRun((*ReportTestsFinishedResultTestsCouldNotRunTransport)(obj))
 		testsValue = u
 	}
 	res.Tests = &testsValue
+
+	return res
+}
+
+func encodeTestWriterReplacedToGetTestWriterAssignmentResultTestWriterReplacedTransport(v *highbay.TestWriterReplaced) *GetTestWriterAssignmentResultTestWriterReplacedTransport {
+	res := &GetTestWriterAssignmentResultTestWriterReplacedTransport{
+		ChangeID:                   &v.ChangeID,
+		RequestRevision:            &v.RequestRevision,
+		Report:                     &v.Report,
+		ReplacementChangeID:        &v.ReplacementChangeID,
+		ReplacementRequestRevision: &v.ReplacementRequestRevision,
+	}
+
+	return res
+}
+
+func encodeTestWriterReplacedToReportTestsFinishedResultTestWriterReplacedTransport(v *highbay.TestWriterReplaced) *ReportTestsFinishedResultTestWriterReplacedTransport {
+	res := &ReportTestsFinishedResultTestWriterReplacedTransport{
+		ChangeID:                   &v.ChangeID,
+		RequestRevision:            &v.RequestRevision,
+		Report:                     &v.Report,
+		ReplacementChangeID:        &v.ReplacementChangeID,
+		ReplacementRequestRevision: &v.ReplacementRequestRevision,
+	}
+
+	return res
+}
+
+func encodeTestWriterReportedToGetTestWriterAssignmentResultTestWriterReportedTransport(v *highbay.TestWriterReported) *GetTestWriterAssignmentResultTestWriterReportedTransport {
+	res := &GetTestWriterAssignmentResultTestWriterReportedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Report:          &v.Report,
+	}
+	whileWaiting := GetTestWriterAssignmentResultWaitingInstructionTransport(v.WhileWaiting)
+	res.WhileWaiting = &whileWaiting
+
+	return res
+}
+
+func encodeTestWriterReportedToReportTestsFinishedResultTestWriterReportedTransport(v *highbay.TestWriterReported) *ReportTestsFinishedResultTestWriterReportedTransport {
+	res := &ReportTestsFinishedResultTestWriterReportedTransport{
+		ChangeID:        &v.ChangeID,
+		RequestRevision: &v.RequestRevision,
+		Report:          &v.Report,
+	}
+	whileWaiting := ReportTestsFinishedResultWaitingInstructionTransport(v.WhileWaiting)
+	res.WhileWaiting = &whileWaiting
 
 	return res
 }
@@ -65786,8 +66868,8 @@ func encodeTestsAcceptedToGetTestWriterAssignmentResultTestsAcceptedTransport(v 
 	return res
 }
 
-func encodeTestsAcceptedToListBuilderAssignmentsResultTestsAcceptedTransport(v *highbay.TestsAccepted) *ListBuilderAssignmentsResultTestsAcceptedTransport {
-	res := &ListBuilderAssignmentsResultTestsAcceptedTransport{
+func encodeTestsAcceptedToGetTestWriterAssignmentResultTestsAcceptedTransport2(v *highbay.TestsAccepted) *GetTestWriterAssignmentResultTestsAcceptedTransport {
+	res := &GetTestWriterAssignmentResultTestsAcceptedTransport{
 		Commit:    &v.Commit,
 		CheckedAt: &v.CheckedAt,
 		NotJudged: &v.NotJudged,
@@ -65796,8 +66878,8 @@ func encodeTestsAcceptedToListBuilderAssignmentsResultTestsAcceptedTransport(v *
 	return res
 }
 
-func encodeTestsAcceptedToListTestWriterAssignmentsResultTestsAcceptedTransport(v *highbay.TestsAccepted) *ListTestWriterAssignmentsResultTestsAcceptedTransport {
-	res := &ListTestWriterAssignmentsResultTestsAcceptedTransport{
+func encodeTestsAcceptedToListBuilderAssignmentsResultTestsAcceptedTransport(v *highbay.TestsAccepted) *ListBuilderAssignmentsResultTestsAcceptedTransport {
+	res := &ListBuilderAssignmentsResultTestsAcceptedTransport{
 		Commit:    &v.Commit,
 		CheckedAt: &v.CheckedAt,
 		NotJudged: &v.NotJudged,
@@ -65816,8 +66898,8 @@ func encodeTestsAcceptedToReportTestsFinishedResultTestsAcceptedTransport(v *hig
 	return res
 }
 
-func encodeTestsAcceptedToWaitForBuilderAssignmentResultTestsAcceptedTransport(v *highbay.TestsAccepted) *WaitForBuilderAssignmentResultTestsAcceptedTransport {
-	res := &WaitForBuilderAssignmentResultTestsAcceptedTransport{
+func encodeTestsAcceptedToReportTestsFinishedResultTestsAcceptedTransport2(v *highbay.TestsAccepted) *ReportTestsFinishedResultTestsAcceptedTransport {
+	res := &ReportTestsFinishedResultTestsAcceptedTransport{
 		Commit:    &v.Commit,
 		CheckedAt: &v.CheckedAt,
 		NotJudged: &v.NotJudged,
@@ -65826,8 +66908,8 @@ func encodeTestsAcceptedToWaitForBuilderAssignmentResultTestsAcceptedTransport(v
 	return res
 }
 
-func encodeTestsAcceptedToWaitForTestWriterAssignmentResultTestsAcceptedTransport(v *highbay.TestsAccepted) *WaitForTestWriterAssignmentResultTestsAcceptedTransport {
-	res := &WaitForTestWriterAssignmentResultTestsAcceptedTransport{
+func encodeTestsAcceptedToWaitForBuilderAssignmentResultTestsAcceptedTransport(v *highbay.TestsAccepted) *WaitForBuilderAssignmentResultTestsAcceptedTransport {
+	res := &WaitForBuilderAssignmentResultTestsAcceptedTransport{
 		Commit:    &v.Commit,
 		CheckedAt: &v.CheckedAt,
 		NotJudged: &v.NotJudged,
@@ -65848,8 +66930,8 @@ func encodeTestsAssignedToGetTestWriterAssignmentResultTestsAssignedTransport(v 
 	return res
 }
 
-func encodeTestsAssignedToListTestWriterAssignmentsResultTestsAssignedTransport(v *highbay.TestsAssigned) *ListTestWriterAssignmentsResultTestsAssignedTransport {
-	res := &ListTestWriterAssignmentsResultTestsAssignedTransport{}
+func encodeTestsAssignedToGetTestWriterAssignmentResultTestsAssignedTransport2(v *highbay.TestsAssigned) *GetTestWriterAssignmentResultTestsAssignedTransport {
+	res := &GetTestWriterAssignmentResultTestsAssignedTransport{}
 
 	return res
 }
@@ -65860,8 +66942,8 @@ func encodeTestsAssignedToReportTestsFinishedResultTestsAssignedTransport(v *hig
 	return res
 }
 
-func encodeTestsAssignedToWaitForTestWriterAssignmentResultTestsAssignedTransport(v *highbay.TestsAssigned) *WaitForTestWriterAssignmentResultTestsAssignedTransport {
-	res := &WaitForTestWriterAssignmentResultTestsAssignedTransport{}
+func encodeTestsAssignedToReportTestsFinishedResultTestsAssignedTransport2(v *highbay.TestsAssigned) *ReportTestsFinishedResultTestsAssignedTransport {
+	res := &ReportTestsFinishedResultTestsAssignedTransport{}
 
 	return res
 }
@@ -65886,8 +66968,8 @@ func encodeTestsCouldNotRunToGetTestWriterAssignmentResultTestsCouldNotRunTransp
 	return res
 }
 
-func encodeTestsCouldNotRunToListTestWriterAssignmentsResultTestsCouldNotRunTransport(v *highbay.TestsCouldNotRun) *ListTestWriterAssignmentsResultTestsCouldNotRunTransport {
-	res := &ListTestWriterAssignmentsResultTestsCouldNotRunTransport{
+func encodeTestsCouldNotRunToGetTestWriterAssignmentResultTestsCouldNotRunTransport2(v *highbay.TestsCouldNotRun) *GetTestWriterAssignmentResultTestsCouldNotRunTransport {
+	res := &GetTestWriterAssignmentResultTestsCouldNotRunTransport{
 		Reason:    &v.Reason,
 		Step:      &v.Step,
 		CheckedAt: &v.CheckedAt,
@@ -65906,8 +66988,8 @@ func encodeTestsCouldNotRunToReportTestsFinishedResultTestsCouldNotRunTransport(
 	return res
 }
 
-func encodeTestsCouldNotRunToWaitForTestWriterAssignmentResultTestsCouldNotRunTransport(v *highbay.TestsCouldNotRun) *WaitForTestWriterAssignmentResultTestsCouldNotRunTransport {
-	res := &WaitForTestWriterAssignmentResultTestsCouldNotRunTransport{
+func encodeTestsCouldNotRunToReportTestsFinishedResultTestsCouldNotRunTransport2(v *highbay.TestsCouldNotRun) *ReportTestsFinishedResultTestsCouldNotRunTransport {
+	res := &ReportTestsFinishedResultTestsCouldNotRunTransport{
 		Reason:    &v.Reason,
 		Step:      &v.Step,
 		CheckedAt: &v.CheckedAt,
@@ -65934,8 +67016,8 @@ func encodeTestsNeedChangesToGetTestWriterAssignmentResultTestsNeedChangesTransp
 	return res
 }
 
-func encodeTestsNeedChangesToListTestWriterAssignmentsResultTestsNeedChangesTransport(v *highbay.TestsNeedChanges) *ListTestWriterAssignmentsResultTestsNeedChangesTransport {
-	res := &ListTestWriterAssignmentsResultTestsNeedChangesTransport{
+func encodeTestsNeedChangesToGetTestWriterAssignmentResultTestsNeedChangesTransport2(v *highbay.TestsNeedChanges) *GetTestWriterAssignmentResultTestsNeedChangesTransport {
+	res := &GetTestWriterAssignmentResultTestsNeedChangesTransport{
 		FindingCount: &v.FindingCount,
 		CheckedAt:    &v.CheckedAt,
 	}
@@ -65952,8 +67034,8 @@ func encodeTestsNeedChangesToReportTestsFinishedResultTestsNeedChangesTransport(
 	return res
 }
 
-func encodeTestsNeedChangesToWaitForTestWriterAssignmentResultTestsNeedChangesTransport(v *highbay.TestsNeedChanges) *WaitForTestWriterAssignmentResultTestsNeedChangesTransport {
-	res := &WaitForTestWriterAssignmentResultTestsNeedChangesTransport{
+func encodeTestsNeedChangesToReportTestsFinishedResultTestsNeedChangesTransport2(v *highbay.TestsNeedChanges) *ReportTestsFinishedResultTestsNeedChangesTransport {
+	res := &ReportTestsFinishedResultTestsNeedChangesTransport{
 		FindingCount: &v.FindingCount,
 		CheckedAt:    &v.CheckedAt,
 	}
@@ -65979,14 +67061,14 @@ func encodeTestsNotUsedToGetTestWriterAssignmentResultTestsNotUsedTransport(v *h
 	return res
 }
 
-func encodeTestsNotUsedToListBuilderAssignmentsResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *ListBuilderAssignmentsResultTestsNotUsedTransport {
-	res := &ListBuilderAssignmentsResultTestsNotUsedTransport{}
+func encodeTestsNotUsedToGetTestWriterAssignmentResultTestsNotUsedTransport2(v *highbay.TestsNotUsed) *GetTestWriterAssignmentResultTestsNotUsedTransport {
+	res := &GetTestWriterAssignmentResultTestsNotUsedTransport{}
 
 	return res
 }
 
-func encodeTestsNotUsedToListTestWriterAssignmentsResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *ListTestWriterAssignmentsResultTestsNotUsedTransport {
-	res := &ListTestWriterAssignmentsResultTestsNotUsedTransport{}
+func encodeTestsNotUsedToListBuilderAssignmentsResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *ListBuilderAssignmentsResultTestsNotUsedTransport {
+	res := &ListBuilderAssignmentsResultTestsNotUsedTransport{}
 
 	return res
 }
@@ -65997,14 +67079,14 @@ func encodeTestsNotUsedToReportTestsFinishedResultTestsNotUsedTransport(v *highb
 	return res
 }
 
-func encodeTestsNotUsedToWaitForBuilderAssignmentResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *WaitForBuilderAssignmentResultTestsNotUsedTransport {
-	res := &WaitForBuilderAssignmentResultTestsNotUsedTransport{}
+func encodeTestsNotUsedToReportTestsFinishedResultTestsNotUsedTransport2(v *highbay.TestsNotUsed) *ReportTestsFinishedResultTestsNotUsedTransport {
+	res := &ReportTestsFinishedResultTestsNotUsedTransport{}
 
 	return res
 }
 
-func encodeTestsNotUsedToWaitForTestWriterAssignmentResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *WaitForTestWriterAssignmentResultTestsNotUsedTransport {
-	res := &WaitForTestWriterAssignmentResultTestsNotUsedTransport{}
+func encodeTestsNotUsedToWaitForBuilderAssignmentResultTestsNotUsedTransport(v *highbay.TestsNotUsed) *WaitForBuilderAssignmentResultTestsNotUsedTransport {
+	res := &WaitForBuilderAssignmentResultTestsNotUsedTransport{}
 
 	return res
 }
@@ -66039,8 +67121,8 @@ func encodeTestsReportedToGetTestWriterAssignmentResultTestsReportedTransport(v 
 	return res
 }
 
-func encodeTestsReportedToListTestWriterAssignmentsResultTestsReportedTransport(v *highbay.TestsReported) *ListTestWriterAssignmentsResultTestsReportedTransport {
-	res := &ListTestWriterAssignmentsResultTestsReportedTransport{}
+func encodeTestsReportedToGetTestWriterAssignmentResultTestsReportedTransport2(v *highbay.TestsReported) *GetTestWriterAssignmentResultTestsReportedTransport {
+	res := &GetTestWriterAssignmentResultTestsReportedTransport{}
 
 	return res
 }
@@ -66051,8 +67133,8 @@ func encodeTestsReportedToReportTestsFinishedResultTestsReportedTransport(v *hig
 	return res
 }
 
-func encodeTestsReportedToWaitForTestWriterAssignmentResultTestsReportedTransport(v *highbay.TestsReported) *WaitForTestWriterAssignmentResultTestsReportedTransport {
-	res := &WaitForTestWriterAssignmentResultTestsReportedTransport{}
+func encodeTestsReportedToReportTestsFinishedResultTestsReportedTransport2(v *highbay.TestsReported) *ReportTestsFinishedResultTestsReportedTransport {
+	res := &ReportTestsFinishedResultTestsReportedTransport{}
 
 	return res
 }

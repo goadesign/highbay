@@ -1227,12 +1227,12 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	bList, err := cp.ListBuilderAssignments(builder)
 	require.NoError(t, err)
 	assert.Empty(t, bList.Assignments)
-	wList, err := cp.ListTestWriterAssignments(writer)
+	wList, err := getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
-	assert.Empty(t, wList.Assignments)
+	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, wList.Work.Kind())
 
-	// 2. Starting a build gives both roles work; dropping it clears both and
-	// refuses single reads with not_found.
+	// 2. Starting a build gives both roles work; dropping it clears both, and
+	// the test writer's work read reports the drop once.
 	dropCard := buildableChange(t, cp, "dropped-chg")
 	droppedStart := saveAssignedBuildFixture(t, cp, dropCard)
 	active, err := cp.assignmentGenerations(t.Context())
@@ -1254,17 +1254,21 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	assert.False(t, afterDrop.TestWriterHasWork)
 	assert.Equal(t, active.BuildIdentity, afterDrop.BuildIdentity)
 	assert.True(t, afterDrop.Dropped)
-	assert.Empty(t, afterDrop.Unread)
+	// The drop itself is unread news for the test writer: it owes the
+	// dropped outcome once, even though the build gives it no work.
+	require.Len(t, afterDrop.Unread, 1)
+	assert.Equal(t, "test_writer", afterDrop.Unread[0].Role)
 	bList, err = cp.ListBuilderAssignments(builder)
 	require.NoError(t, err)
 	assert.Empty(t, bList.Assignments)
-	wList, err = cp.ListTestWriterAssignments(writer)
+	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
-	assert.Empty(t, wList.Assignments)
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, wList.Work.Kind(), "the work read reports the drop the test writer has not read")
 	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: dropCard.ChangeID})
 	assertRefused(t, err, "no_build")
-	_, err = cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: dropCard.ChangeID})
-	assertRefused(t, err, "no_build")
+	consumed, err := getTestWriterOutcome(cp, writer)
+	require.NoError(t, err)
+	assert.Equal(t, genhighbay.TestWriterWorkKindDropped, consumed.Work.Kind(), "the drop stays this cycle's outcome until a newer build supersedes it")
 
 	// 3. Start a new build after the drop and check every test-writer state:
 	// assigned, reported, needs_changes, and could_not_run all count as work;
@@ -1275,17 +1279,17 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	startedAt := started.StartedAt
 
 	// Reading the test writer's assignment clears Unread for test_writer while
-	// keeping TestWriterHasWork and ListTestWriterAssignments non-empty.
-	_, err = cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
+	// keeping TestWriterHasWork true and its work outcome assigned.
+	_, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
 	afterWriterRead, err := cp.assignmentGenerations(t.Context())
 	require.NoError(t, err)
 	assert.True(t, afterWriterRead.TestWriterHasWork)
 	require.Len(t, afterWriterRead.Unread, 1)
 	assert.Equal(t, "builder", afterWriterRead.Unread[0].Role)
-	wList, err = cp.ListTestWriterAssignments(writer)
+	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
-	require.Len(t, wList.Assignments, 1)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, wList.Work.Kind())
 
 	checkedAt := startedAt.Add(time.Second).UTC()
 	for _, tc := range []struct {
@@ -1330,22 +1334,28 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 			for _, item := range got.Unread {
 				unreadRoles = append(unreadRoles, item.Role)
 			}
-			if tc.work && !tc.tw.Read {
+			// An accepted verdict is not test work, but it is still unread
+			// news the test writer must read, so it owes a generation too.
+			if !tc.tw.Read && (tc.work || tc.name == "accepted") {
 				assert.Contains(t, unreadRoles, "test_writer")
 			} else {
 				assert.NotContains(t, unreadRoles, "test_writer")
 			}
-			listed, err := cp.ListTestWriterAssignments(writer)
+			listed, err := getTestWriterOutcome(cp, writer)
 			require.NoError(t, err)
-			if tc.work {
-				require.Len(t, listed.Assignments, 1)
-				assert.Equal(t, "chg", listed.Assignments[0].ChangeID)
-			} else {
-				assert.Empty(t, listed.Assignments)
+			wantKind := map[string]genhighbay.TestWriterWorkKind{
+				"assigned":      genhighbay.TestWriterWorkKindAssigned,
+				"reported":      genhighbay.TestWriterWorkKindReported,
+				"needs_changes": genhighbay.TestWriterWorkKindFindings,
+				"could_not_run": genhighbay.TestWriterWorkKindCouldNotRun,
+				"accepted":      genhighbay.TestWriterWorkKindAccepted,
+			}[tc.name]
+			assert.Equal(t, wantKind, listed.Work.Kind(), "the work read in state %s", tc.name)
+			if tc.name == "assigned" || tc.name == "needs_changes" {
+				full, err := getTestWriterMaterial(cp, writer)
+				require.NoError(t, err, "the %s outcome carries the assignment material", tc.name)
+				assert.Equal(t, "chg", full.ChangeID)
 			}
-			full, err := cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "chg"})
-			require.NoError(t, err, "single read by change_id stays readable in %s", tc.name)
-			assert.Equal(t, "chg", full.ChangeID)
 		})
 	}
 
@@ -1523,13 +1533,13 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	bList, err = cp.ListBuilderAssignments(builder)
 	require.NoError(t, err)
 	require.Len(t, bList.Assignments, 1)
-	wList, err = cp.ListTestWriterAssignments(writer)
+	wList, err = getTestWriterOutcome(cp, writer)
 	require.NoError(t, err)
-	require.Len(t, wList.Assignments, 1)
+	assert.Equal(t, genhighbay.TestWriterWorkKindAssigned, wList.Work.Kind())
 
 	// Reading that written-tests build while stored verification settings are
 	// configured never gives the test writer work in either the team read or
-	// list_test_writer_assignments.
+	// its work outcome.
 	cardsDir := cp.cards.dir
 	workspaceDir := cp.activeWorkspaceDir
 	require.NoError(t, cp.Close())
@@ -1552,9 +1562,9 @@ func TestWhoHasWorkAndAssignmentLists(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, bList.Assignments, 1)
 	assert.Equal(t, genhighbay.AcceptedTestSnapshotKindNotUsed, bList.Assignments[0].WrittenTests.Kind())
-	wList, err = configured.ListTestWriterAssignments(writer)
+	wList, err = getTestWriterOutcome(configured, writer)
 	require.NoError(t, err)
-	assert.Empty(t, wList.Assignments)
+	assert.Equal(t, genhighbay.TestWriterWorkKindNoWork, wList.Work.Kind())
 
 	// An unreadable run record makes both ListBuilderAssignments and
 	// assignmentGenerations fail rather than reporting no work.

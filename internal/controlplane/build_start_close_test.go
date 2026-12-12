@@ -43,9 +43,7 @@ func TestStartBuildCloseDrainsAfterCancellation(t *testing.T) {
 		}
 		started := make(chan outcome, 1)
 		go func() {
-			result, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{
-				ChangeID: "chg",
-			})
+			result, err := getTestWriterMaterial(cp, asCaller("alice@example.com", CallerTestWriter))
 			started <- outcome{result: result, err: err}
 		}()
 		<-entered

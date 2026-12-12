@@ -53,7 +53,7 @@ func TestOneBuildLateConsumersPreserveTheNewOpenRecord(t *testing.T) {
 			assertRefused(t, err, "not_found")
 		}},
 		{name: "test writer read", run: func(t *testing.T) {
-			_, err := cp.GetTestWriterAssignment(asCaller("alice@example.com", CallerTestWriter), &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "x"})
+			_, err := getTestWriterOutcome(cp, asCaller("alice@example.com", CallerTestWriter))
 			assertRefused(t, err, "not_found")
 		}},
 		{name: "test report", run: func(t *testing.T) {
