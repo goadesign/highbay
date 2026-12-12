@@ -4021,7 +4021,8 @@ type (
 		// When the server accepted the verification run.
 		AcceptedAt string
 		// The recorded stage of a running verification. The scenario total becomes
-		// known after the suite declares it.
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
 		Progress VerificationProgress
 	}
 	// VerificationCheck is a nested type used by the generated JSON contract.
@@ -4145,7 +4146,8 @@ type (
 		// When the server accepted the verification run.
 		AcceptedAt string
 		// The recorded stage of a running verification. The scenario total becomes
-		// known after the suite declares it.
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
 		Progress VerificationProgress
 	}
 	// VerificationRunning is a nested type used by the generated JSON contract.
@@ -4153,7 +4155,8 @@ type (
 		// When the run was accepted.
 		StartedAt string
 		// The recorded stage of a running verification. The scenario total becomes
-		// known after the suite declares it.
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
 		Progress VerificationProgress
 	}
 	// VerificationScenario is a nested type used by the generated JSON contract.

@@ -9478,7 +9478,8 @@ type GetBuildResultVerificationAttemptTransport struct {
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *GetBuildResultVerificationProgressTransport `json:"progress,omitempty"`
 }
 
@@ -17179,7 +17180,8 @@ type GetVerificationResultVerificationRunningTransport struct {
 	// When the run was accepted.
 	StartedAt *string `json:"started_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *GetVerificationResultVerificationProgressTransport `json:"progress"`
 }
 
@@ -18053,7 +18055,8 @@ type ListChangesResultVerificationRunSummaryTransport struct {
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *ListChangesResultVerificationProgressTransport `json:"progress,omitempty"`
 }
 
@@ -19104,7 +19107,8 @@ type ListVerificationsResultVerificationRunningTransport struct {
 	// When the run was accepted.
 	StartedAt *string `json:"started_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *ListVerificationsResultVerificationProgressTransport `json:"progress"`
 }
 
@@ -24814,7 +24818,8 @@ type ReviewVerificationResultVerificationRunningTransport struct {
 	// When the run was accepted.
 	StartedAt *string `json:"started_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *ReviewVerificationResultVerificationProgressTransport `json:"progress"`
 }
 
@@ -28378,7 +28383,8 @@ type VerifyChangeResultVerificationRunningTransport struct {
 	// When the run was accepted.
 	StartedAt *string `json:"started_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *VerifyChangeResultVerificationProgressTransport `json:"progress"`
 }
 

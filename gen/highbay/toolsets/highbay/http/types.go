@@ -4882,7 +4882,8 @@ type (
 		// When the server accepted the verification run.
 		AcceptedAt *string `json:"accepted_at"`
 		// The recorded stage of a running verification. The scenario total becomes
-		// known after the suite declares it.
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
 		Progress *VerificationProgress `json:"progress,omitempty"`
 	}
 	// VerificationCheckTransport is the internal JSON transport type for VerificationCheckTransport.
@@ -4993,7 +4994,8 @@ type (
 		// When the server accepted the verification run.
 		AcceptedAt *string `json:"accepted_at"`
 		// The recorded stage of a running verification. The scenario total becomes
-		// known after the suite declares it.
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
 		Progress *VerificationProgress `json:"progress,omitempty"`
 	}
 	// VerificationRunTransport is the internal JSON transport type for VerificationRunTransport.
@@ -5044,7 +5046,8 @@ type (
 		// When the run was accepted.
 		StartedAt *string `json:"started_at"`
 		// The recorded stage of a running verification. The scenario total becomes
-		// known after the suite declares it.
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
 		Progress *VerificationProgress `json:"progress"`
 	}
 	// VerificationScenarioTransport is the internal JSON transport type for VerificationScenarioTransport.

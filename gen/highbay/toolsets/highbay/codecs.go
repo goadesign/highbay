@@ -10533,7 +10533,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -10765,7 +10765,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
@@ -20924,7 +20924,7 @@ var getVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -21647,7 +21647,7 @@ var listChangesResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 	},
 	{
 		Path:     []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("type")},
@@ -22378,7 +22378,7 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
@@ -28244,7 +28244,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -31585,7 +31585,7 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress")},
 		JSONType:    "object",
-		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -50325,7 +50325,7 @@ func validateVerifyChangeResultVerificationRunningTransportJSONValue(path string
 		case "progress":
 			if err := validateVerifyChangeResultVerificationRunningTransportProgressJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
 				return err
 			}
@@ -52941,7 +52941,7 @@ func validateListChangesResultVerificationRunSummaryTransportJSONValue(path stri
 		case "progress":
 			if err := validateVerifyChangeResultVerificationRunningTransportProgressJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
 				return err
 			}
@@ -56080,7 +56080,7 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 		case "progress":
 			if err := validateVerifyChangeResultVerificationRunningTransportProgressJSONValue(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
 				return err
 			}

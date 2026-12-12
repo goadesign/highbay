@@ -12276,7 +12276,8 @@ type VerificationRunningResponseBody struct {
 	// When the run was accepted.
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress VerificationProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
 }
 
@@ -13179,7 +13180,8 @@ type VerificationAttemptResponseBody struct {
 	// When the server accepted the verification run.
 	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
@@ -13433,7 +13435,8 @@ type VerificationRunSummaryResponseBody struct {
 	// When the server accepted the verification run.
 	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 

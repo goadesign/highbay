@@ -92963,7 +92963,7 @@ components:
                     minimum: 1
                 progress:
                     type: object
-                    description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it.
+                    description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.
                     example:
                         type: preparing
                         value:
@@ -98746,7 +98746,7 @@ components:
                     example: true
                 progress:
                     type: object
-                    description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it.
+                    description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.
                     example:
                         type: preparing
                         value:
@@ -98807,7 +98807,7 @@ components:
             properties:
                 progress:
                     type: object
-                    description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it.
+                    description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.
                     example:
                         type: running_scenarios
                         value:

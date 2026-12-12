@@ -697,7 +697,7 @@ var VerificationScenarios = Type("VerificationScenarios", func() {
 // verificationProgressFields declares the same progress in run details and summaries.
 var verificationProgressFields = Type("VerificationProgressFields", func() {
 	Description("Live verification progress shared by the run details and summaries.")
-	OneOf("progress", "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.", func() {
+	OneOf("progress", "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.", func() {
 		TypeName("VerificationProgress")
 		Attribute("preparing", VerificationPreparation)
 		Attribute("running_scenarios", VerificationScenarios)

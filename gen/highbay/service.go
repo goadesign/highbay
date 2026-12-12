@@ -6021,7 +6021,8 @@ type VerificationAttempt struct {
 	// When the server accepted the verification run.
 	AcceptedAt string
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress VerificationProgress
 }
 
@@ -6211,7 +6212,8 @@ type VerificationRunSummary struct {
 	// When the server accepted the verification run.
 	AcceptedAt string
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress VerificationProgress
 }
 
@@ -6220,7 +6222,8 @@ type VerificationRunning struct {
 	// When the run was accepted.
 	StartedAt string
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress VerificationProgress
 }
 
@@ -20853,7 +20856,8 @@ type jsonVerificationAttemptTransport struct {
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *jsonVerificationProgressTransport `json:"progress,omitempty"`
 }
 
@@ -21400,7 +21404,8 @@ type jsonVerificationRunSummaryTransport struct {
 	// When the server accepted the verification run.
 	AcceptedAt *string `json:"accepted_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *jsonVerificationProgressTransport `json:"progress,omitempty"`
 }
 
@@ -21609,7 +21614,8 @@ type jsonVerificationRunningTransport struct {
 	// When the run was accepted.
 	StartedAt *string `json:"started_at"`
 	// The recorded stage of a running verification. The scenario total becomes
-	// known after the suite declares it.
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
 	Progress *jsonVerificationProgressTransport `json:"progress"`
 }
 
@@ -89344,7 +89350,7 @@ func validateBuildTargetProgressJSONValue17(path string, value any, description 
 		case "progress":
 			if err := validateBuildTargetProgressJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
 				return err
 			}
@@ -90238,7 +90244,7 @@ func validateBuildVerificationListJSONValue17(path string, value any, descriptio
 		case "progress":
 			if err := validateBuildTargetProgressJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
 				return err
 			}
@@ -96176,7 +96182,7 @@ func validateChangeListJSONValue4(path string, value any, description string) er
 		case "progress":
 			if err := validateBuildTargetProgressJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.",
 			); err != nil {
 				return err
 			}
