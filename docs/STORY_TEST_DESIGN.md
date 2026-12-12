@@ -730,7 +730,7 @@ Without stored verification settings, the choice and the plan refuse too:
 
 | Refusal | Cause | Next step |
 | --- | --- | --- |
-| `tests_not_accepted` | The build's tests are `assigned`, `reported`, `needs_changes` or `could_not_run`. | The message names the state and who acts: the Tester reports or fixes its findings, Highbay is still checking a report, or the user takes the check's step. It ends with the Builder's step: keep its Chorus watcher running, and read its assignment and verify again once Highbay messages it that the tests are accepted. |
+| `tests_not_accepted` | The build's tests are `assigned`, `reported`, `needs_changes` or `could_not_run`. | The Tester reports or fixes its findings, Highbay continues checking a report, or the user takes the step named by the check. The Builder calls `wait_for_builder_assignment` until the tests are accepted, then reads its assignment and verifies again. |
 | `no_test_layout` | A commit lacks the test layout or a service's command, the tests commit is not in the repository, or the project folder is in no Git repository. | The message names who acts: the Builder commits the layout, the Tester reports again so Highbay records its tests anew, or the user builds again or makes the folder a repository. |
 | `conflict` | The candidate changes hand-written files of the test module or shares no history with the tests commit, or the project folder was replaced. | The Builder restores the test module's files and commits; for no shared history, the user builds the change again; for a replaced folder, the user stops and starts Highbay in the project folder. |
 

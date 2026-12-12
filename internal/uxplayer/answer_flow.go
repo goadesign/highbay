@@ -58,13 +58,14 @@ func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 	})
 }
 
-// prepareAnswerFlow publishes a design with two open choices for the saved request.
+// prepareAnswerFlow publishes and reviews a design with two open choices. The
+// Skeptic completes its turn before the next milestone follows the Architect.
 func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	draft, err := ws.prepareReservationQuestions(ctx)
 	if err != nil {
 		return err
 	}
-	_, err = ws.guide.ProposeChange()(ctx, &genhighbay.ProposeChangePayload{
+	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(), &genhighbay.ProposeChangePayload{
 		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Explain how reservation holds expire",
@@ -74,6 +75,9 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 		},
 	})
 	if err != nil {
+		return err
+	}
+	if err := ws.reviewProposal(ctx, proposal.ChangeID, proposal.RequestRevision); err != nil {
 		return err
 	}
 	ws.run.summary = "Two open choices on the saved proposal."

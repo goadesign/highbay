@@ -362,16 +362,17 @@ func (o *teamObservation) observeRole(
 		}
 		terminal := live[0]
 		state.State, state.Attention, since = terminalState(now, terminal, shell)
+		fallbackWatch := watching && (state.Launched == nil || !nativeChorusWake(state.Launched.Client))
 		reportedWorking := state.State == "working"
 		if terminal.Reason == "" && (state.State == "starting" || state.Attention == "silent") {
-			applyUnreportedWork(now, state, step, progress, watching)
+			applyUnreportedWork(now, state, step, progress, fallbackWatch)
 		}
-		// A foreground watch parks the Architect even while the client still
-		// reports an open turn. A background watch leaves its work visible.
+		// A fallback watcher can leave the client's turn open while it waits.
+		// A native-wake client reports the end of its turn directly.
 		parkedGuide := role.Role == "guide" && foregroundChorusWatch(terminal.Foreground) &&
 			(step == nil || !step.pending)
 		parkedWorker := reportedWorking && (role.Role == "skeptic" || workerRole(role.Role)) && state.Assignment == "no_work"
-		if state.State == "working" && watching && (parkedGuide || parkedWorker) {
+		if state.State == "working" && fallbackWatch && (parkedGuide || parkedWorker) {
 			state.State = "waiting"
 			since = time.Time{}
 		}

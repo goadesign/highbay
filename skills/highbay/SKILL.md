@@ -201,7 +201,7 @@ Read `highbay://golden-path` for the review rules and
      and `needs_decision` for a choice only the person can make.
    - Give each note a short title that names the consequence.
    - Say what you checked, what could fail, and its consequence for the person.
-   - Wait on `chorus watch` when no reviews remain.
+   - When no reviews remain, follow this session's Chorus waiting instructions.
 
 ## Follow the build
 
@@ -245,15 +245,9 @@ is your name there.
 
 When Chorus tools are available and `handle` is not empty, join swarm `<team>`
 on channel `<channel>` as agent `<handle>` right after your first `open_views`
-call. Keep `chorus watch <handle> -wait 24h </dev/null` armed so unread Chorus
-mentions wake you across turns: in Claude Code, start it in the background
-(`run_in_background: true`), read unread messages without a positive `wait_sec`,
-reply in Chorus, restart the background watcher whenever it exits, and finish
-your turn when waiting; in Codex (where ending a turn stops background
-sessions), run `chorus watch <handle> -wait 24h </dev/null` after finishing your
-current work when waiting for the next Chorus message and poll it inside your
-turn with `write_stdin` (`chars: ""`, `yield_time_ms: 300000`), restarting it
-whenever it exits. Use exactly the returned names.
+call. Use exactly the returned names. If you attached this session to Highbay,
+follow the installed Chorus skill for how it wakes. If Highbay started your
+terminal, follow the waiting instructions in its first message.
 Highbay recognizes the returned handle as this project's
 guide. The user, Highbay and the other roles reach you there. A message the
 user writes on the page arrives marked `(human)`; answer it with a Chorus
