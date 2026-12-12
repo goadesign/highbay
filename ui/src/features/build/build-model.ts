@@ -90,8 +90,8 @@ export interface BuildStageListItem {
 export function buildWorkerStep(activity: WorkspaceAgentActivity | undefined): BuildStageListItem["currentStep"] {
   const state = activity?.state;
   if (state?.type !== "current" || !agentActivityIsWorking(state)) return undefined;
-  const step = agentReportStep(state.value);
-  return { title: step.title ?? "Working", count: step.count };
+  const step = agentReportStep({ steps: state.value.steps });
+  return step.title === undefined ? { title: "Working" } : { title: step.title, count: step.count };
 }
 
 const preparingHeadings: Record<BuildSetupStepRow["key"], string> = {

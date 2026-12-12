@@ -8729,6 +8729,9 @@ test("Pulsating background-activity beacons animate live managed work and stay q
   const attachedWork = workFor([attachedRole, "working"]);
   const assignedWork = workFor([assignedBuilder, "working"]);
   const waitingWork = workFor([progressRole, "waiting_to_open"], [assignedBuilder, "between_steps"]);
+  const beforeReport = agentActivityFixture(assignedBuilder.handle, "working", [], "Running git");
+  assert.equal(buildModelMod.buildWorkerStep(beforeReport.actor.value)?.title, "Working",
+    "an observed terminal command never stands in for the Builder's report");
 
   assert.equal(rolesMod.hasLiveManagedWork([startingRole], workFor([startingRole, "starting"])), true,
     "selected managed startup pulses the Agents beacon");
