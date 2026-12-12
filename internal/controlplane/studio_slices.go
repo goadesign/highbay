@@ -44,7 +44,7 @@ func isWorkingSliceState(state string) bool {
 
 // claimQueuedSliceForSlot assigns the first "queued" slice in target.Slices to
 // (slot, handle), setting State to "needs_changes" when findings are already
-// recorded on the slice and "active" (clearing FindingCount/Findings) otherwise.
+// recorded on the slice and "active" otherwise.
 // It returns the claimed service_key (empty when no slice is queued) and the
 // base commit OID for that slice's branch.
 func claimQueuedSliceForSlot(target *buildFile, slot int, handle, repairNotice string) (string, string) {
@@ -53,12 +53,10 @@ func claimQueuedSliceForSlot(target *buildFile, slot int, handle, repairNotice s
 		if target.Slices[i].State != "queued" {
 			continue
 		}
-		if target.Slices[i].FindingCount > 0 && len(target.Slices[i].Findings) > 0 {
+		if target.Slices[i].FindingCount > 0 {
 			target.Slices[i].State = "needs_changes"
 		} else {
 			target.Slices[i].State = "active"
-			target.Slices[i].FindingCount = 0
-			target.Slices[i].Findings = nil
 		}
 		target.Slices[i].WorkerSlot = slot
 		target.Slices[i].WorkerHandle = handle
@@ -252,6 +250,14 @@ func allActiveSlicesRead(saved buildFile) bool {
 	return true
 }
 
+// openFindingCount counts carry findings alongside the latest local failure.
+func (sl sliceAssignment) openFindingCount() int {
+	if failure := sl.LatestCheckFailure; failure != nil {
+		return sl.FindingCount + failure.Count
+	}
+	return sl.FindingCount
+}
+
 // studioSliceProgressItems renders saved.Slices for StartedBuild.Slices.
 func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgress {
 	if !saved.StudioBuild || len(saved.Slices) == 0 {
@@ -273,7 +279,7 @@ func studioSliceProgressItems(saved buildFile) []*genhighbay.BuilderSliceProgres
 			State:           sl.State,
 			Branch:          &branch,
 			BaseGeneration:  sl.BaseGeneration,
-			FindingCount:    sl.FindingCount,
+			FindingCount:    sl.openFindingCount(),
 			LastCheckPassed: sl.LastCheckPassed,
 			ConflictPaths:   append([]string{}, sl.ConflictPaths...),
 		}
@@ -320,7 +326,7 @@ func studioSlotHasWork(saved buildFile, slot int, builderWork bool) bool {
 // studioBuilderAssignmentForSlot renders the Studio assignment. Studio only
 // builds the root Go module and does not allow Go workspace files.
 func studioBuilderAssignmentForSlot(
-	held heldBuild, slot int, folder string,
+	held heldBuild, slot int, folder string, repair builderRepairMaterial,
 ) *genhighbay.BuilderAssignment {
 	res := builderAssignmentResult(held, folder)
 	baseGen := held.file.BaseGeneration
@@ -340,8 +346,12 @@ func studioBuilderAssignmentForSlot(
 		branch := testwriter.SliceBranch(held.file.Number, svc)
 		res.ServiceKey = &svc
 		res.SliceBranch = &branch
-		if len(sl.Findings) > 0 {
-			res.Findings = slices.Clone(sl.Findings)
+		res.Findings = slices.Clone(sl.Findings)
+		for _, finding := range repair.findings {
+			res.Findings = append(res.Findings, finding.Reason)
+		}
+		if failure := sl.LatestCheckFailure; failure != nil {
+			res.Findings = append(res.Findings, failure.Message)
 		}
 		if activeIdx >= 0 {
 			res.Read = sl.Read && sl.PendingBaseGen == nil
@@ -526,6 +536,10 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	if refusal := owned.file.builderCopyReviewRefusal(slot); refusal != nil {
 		return nil, recordBuildError(span, refusal, "await working copy review")
 	}
+	repair, err := c.readBuilderRepairMaterial(owned, slot)
+	if err != nil {
+		return nil, recordBuildError(span, err, "read Builder repair")
+	}
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -606,10 +620,10 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		c.mu.Unlock()
 		return nil, recordBuildError(span, err, "load build")
 	}
-	if held.file.AttemptID != owned.file.AttemptID {
+	if held.file.AttemptID != owned.file.AttemptID || held.file.LastRepairedRunID != repair.runID {
 		c.mu.Unlock()
 		return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(errors.New(
-			"Highbay started a new build in your working folder; call get_builder_assignment again.",
+			"Highbay changed your Builder assignment; call get_builder_assignment again.",
 		)), "load build")
 	}
 	curIdx := activeSliceIndexForSlot(held.file, slot)
@@ -641,7 +655,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}
 	c.mu.Unlock()
 
-	return studioBuilderAssignmentForSlot(held, slot, folder), nil
+	return studioBuilderAssignmentForSlot(held, slot, folder, repair), nil
 }
 
 // builderCopyReadyForSlot validates that the caller's Studio slice copy (or

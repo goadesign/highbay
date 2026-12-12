@@ -442,6 +442,10 @@ func transitionBuild(
 		slice := &updated.Slices[i]
 		if slice.State != "checked" {
 			slice.LastCheckAt, slice.LastCheckPassed = nil, nil
+			slice.LatestCheckFailure = nil
+			if slice.State == "needs_changes" && slice.FindingCount == 0 {
+				slice.State = "active"
+			}
 		}
 	}
 	last := next.Agreements[len(next.Agreements)-1]

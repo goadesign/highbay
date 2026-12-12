@@ -172,10 +172,12 @@ type (
 		TreeDigest string `json:"tree_digest,omitempty"`
 		// ProofDigest binds (AttemptID, BaseGeneration, ServiceKey, SliceCommit, TreeDigest, OpID).
 		ProofDigest string `json:"proof_digest,omitempty"`
-		// FindingCount records findings from the latest failed slice check or transplant re-check.
+		// FindingCount counts findings from carrying this slice onto a new base.
 		FindingCount int `json:"finding_count"`
-		// Findings retains actionable failure notes for the Builder when a transplant re-check demotes the slice.
+		// Findings retains the carry findings until a clean check seals the slice.
 		Findings []string `json:"findings,omitempty"`
+		// LatestCheckFailure holds the latest failed check_project on this assignment.
+		LatestCheckFailure *sliceCheckFailure `json:"latest_check_failure,omitempty"`
 		// ConflictPaths keeps the paths Git refused to carry to the current target.
 		ConflictPaths []string `json:"conflict_paths,omitempty"`
 		// RepairNoticeKind retains NoticeVerificationRepair or NoticeVerificationHoldout
@@ -185,6 +187,15 @@ type (
 		// LastCheckPassed and LastCheckAt record the latest check_project on this slice.
 		LastCheckPassed *bool      `json:"last_check_passed,omitempty"`
 		LastCheckAt     *time.Time `json:"last_check_at,omitempty"`
+	}
+
+	// sliceCheckFailure records the bounded message and total findings of a
+	// failed local check. A retry replaces it and a passing check clears it.
+	sliceCheckFailure struct {
+		// Count includes all issues found by the check, even when the message is clipped.
+		Count int `json:"count"`
+		// Message is the bounded summary returned to the Builder on its next read.
+		Message string `json:"message"`
 	}
 
 	// testWriterAssignment derives its folder from the numbered build,
@@ -360,22 +371,30 @@ func validateStudioOpenBuild(saved buildFile) error {
 			return errors.New("studio slice build requires unique non-empty service_key entries")
 		}
 		seenServices[sl.ServiceKey] = true
+		if sl.FindingCount < 0 || (sl.FindingCount > 0) != (len(sl.Findings) > 0) {
+			return errors.New("studio slice carry findings require a positive count and a message")
+		}
+		if failure := sl.LatestCheckFailure; failure != nil &&
+			(sl.State != "needs_changes" || failure.Count < 1 || failure.Message == "" ||
+				len(failure.Message) > maxSliceFailureMessageBytes) {
+			return errors.New("a failed slice check requires a needs_changes slice, a positive count, and a bounded message")
+		}
 		switch sl.State {
 		case "queued":
 			if sl.SliceCommit != "" || sl.TreeDigest != "" || sl.ProofDigest != "" {
 				return errors.New("queued slice must not carry checked commit digests")
 			}
 		case "active":
-			if sl.WorkerSlot < 0 || sl.SliceCommit != "" || sl.FindingCount != 0 || len(sl.Findings) > 0 {
+			if sl.WorkerSlot < 0 || sl.SliceCommit != "" || sl.openFindingCount() != 0 {
 				return errors.New("active slice requires assigned worker_slot, empty checked commit, and zero findings")
 			}
 		case "needs_changes":
-			if sl.WorkerSlot < 0 || sl.SliceCommit != "" || sl.FindingCount < 1 || len(sl.Findings) == 0 {
+			if sl.WorkerSlot < 0 || sl.SliceCommit != "" || sl.openFindingCount() < 1 {
 				return errors.New("needs_changes slice requires assigned worker_slot, empty checked commit, and nonempty findings")
 			}
 		case "checked":
 			if !commitIDPattern.MatchString(sl.SliceCommit) || !commitIDPattern.MatchString(sl.TreeDigest) ||
-				sl.ProofDigest == "" || sl.FindingCount != 0 || len(sl.Findings) > 0 {
+				sl.ProofDigest == "" || sl.openFindingCount() != 0 {
 				return errors.New("checked slice requires valid slice_commit, tree_digest, proof_digest, and zero findings")
 			}
 		default:
