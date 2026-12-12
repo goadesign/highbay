@@ -4247,22 +4247,23 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
       await capturePNG(tab, checkingCapture);
       await tab.dt.send("Fetch.continueRequest", { requestId: params.requestId }, tab.sessionId);
     }
+    const expected = remaining === 0 ? 'document.querySelector("[data-copy-review]") === null' : `(() => {
+      const review = document.querySelector("[data-copy-review]");
+      const files = review?.querySelector('[aria-label="Unexpected files"]');
+      const action = review?.querySelector("[data-copy-review-check]");
+      return review !== null && review.dataset.copyReview === ${JSON.stringify(reviewID)} &&
+        review.textContent.includes("${remaining} unexpected files") &&
+        files?.querySelectorAll("li code").length === 5 &&
+        files.lastElementChild.textContent.trim() === "and ${remaining - 5} more" &&
+        !action.disabled && (files.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+    })()`;
+    const checked = await until(tab, expected);
+    if (checked.timed_out) throw new Error("The working copy recheck did not show the expected saved state");
+    await waitForRenderedVersion(tab, origin, "copy recheck settled");
   } finally {
+    // Disabling interception before the continued request settles can cancel it.
     if (checkingCapture !== undefined) await tab.dt.send("Fetch.disable", {}, tab.sessionId);
   }
-  const expected = remaining === 0 ? 'document.querySelector("[data-copy-review]") === null' : `(() => {
-    const review = document.querySelector("[data-copy-review]");
-    const files = review?.querySelector('[aria-label="Unexpected files"]');
-    const action = review?.querySelector("[data-copy-review-check]");
-    return review !== null && review.dataset.copyReview === ${JSON.stringify(reviewID)} &&
-      review.textContent.includes("${remaining} unexpected files") &&
-      files?.querySelectorAll("li code").length === 5 &&
-      files.lastElementChild.textContent.trim() === "and ${remaining - 5} more" &&
-      !action.disabled && (files.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
-  })()`;
-  const checked = await until(tab, expected);
-  if (checked.timed_out) throw new Error("The working copy recheck did not show the expected saved state");
-  await waitForRenderedVersion(tab, origin, "copy recheck settled");
 }
 
 // checkHeldActivityRecovery pauses a real entrance while a later subject moves
