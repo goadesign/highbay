@@ -4,22 +4,21 @@ package project
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
 	"time"
 
-	genhighbaytools "github.com/goadesign/highbay/gen/highbay/toolsets/highbay"
-	"github.com/goadesign/highbay/internal/goldenpath"
+	openaisdk "github.com/openai/openai-go/v3"
+	openaioption "github.com/openai/openai-go/v3/option"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"goa.design/goa-ai/eval"
 	"goa.design/goa-ai/eval/judge"
-	"goa.design/goa-ai/features/model/gateway"
+	"goa.design/goa-ai/features/model/openai"
 	"goa.design/goa-ai/runtime/agent/model"
-	"google.golang.org/grpc"
-	"google.golang.org/grpc/credentials/insecure"
 )
 
 // roleQuestionCase supplies the tool results relevant to one decision or review.
@@ -27,24 +26,44 @@ type roleQuestionCase struct {
 	id     string
 	role   string
 	input  string
+	draft  string
 	claims []eval.Claim
 }
 
+// roleQuestionEvalProvider reports output limits before any partial answer is graded.
+type roleQuestionEvalProvider struct {
+	model.Provider
+}
+
+// roleQuestionEvalJudge preserves typed model errors before the runner stores the error text.
+type roleQuestionEvalJudge struct {
+	judge *judge.Judge
+}
+
+const (
+	// The role uses the managed Codex model. The judge uses a different model snapshot.
+	roleQuestionModel      = "gpt-6-luna"
+	roleQuestionJudgeModel = "gpt-5.4-2026-03-05"
+
+	// The response limit includes both reasoning and the visible answer.
+	roleQuestionResponseTokens = 8192
+)
+
 // TestRoleContextQuestionJudgment evaluates the actual launch instructions
-// and Golden Path with a model gateway that supports semantic judging.
+// and Golden Path against synthetic briefs using OpenAI for semantic judging.
 func TestRoleContextQuestionJudgment(t *testing.T) {
-	address := os.Getenv("HIGHBAY_ROLE_EVAL_GATEWAY")
-	if address == "" {
-		t.Skip("set HIGHBAY_ROLE_EVAL_GATEWAY to a model-backed Goa-AI gateway")
+	apiKey := os.Getenv("OPENAI_API_KEY")
+	if apiKey == "" {
+		t.Skip("set OPENAI_API_KEY to run the live role evaluation")
 	}
-	conn, err := grpc.NewClient(address, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	sdk := openaisdk.NewClient(openaioption.WithAPIKey(apiKey))
+	client, err := newRoleQuestionEvalClient(&sdk, roleQuestionModel, model.ThinkingEffortMedium)
 	require.NoError(t, err)
-	t.Cleanup(func() { assert.NoError(t, conn.Close()) })
-	client, err := gateway.NewGRPCClient(conn)
+	judgeClient, err := newRoleQuestionEvalClient(&sdk, roleQuestionJudgeModel, model.ThinkingEffortLow)
 	require.NoError(t, err)
-	semanticJudge, err := judge.New(client, 4096)
+	semanticJudge, err := judge.New(judgeClient, roleQuestionResponseTokens)
 	require.NoError(t, err)
-	runner, err := eval.NewRunner(semanticJudge, eval.RunnerConfig{MaxConcurrency: 2})
+	runner, err := eval.NewRunner(roleQuestionEvalJudge{judge: semanticJudge}, eval.RunnerConfig{MaxConcurrency: 2})
 	require.NoError(t, err)
 	ctx, cancel := context.WithTimeout(t.Context(), 4*time.Minute)
 	defer cancel()
@@ -54,12 +73,72 @@ func TestRoleContextQuestionJudgment(t *testing.T) {
 		t.Run(scenario.ID, func(t *testing.T) {
 			assert.Empty(t, scenario.Error)
 			for _, judgment := range scenario.Judgments {
+				t.Logf("%s: %s (%s)", judgment.ClaimID, judgment.Label, judgment.Rationale)
 				assert.Equal(t, eval.Entailed, judgment.Label, "%s: %s", judgment.ClaimID, judgment.Rationale)
 			}
 			assert.True(t, scenario.Passed)
+			if t.Failed() && scenario.Result != nil {
+				t.Logf("Role response:\n%s", scenario.Result.Output)
+			}
 		})
 	}
 	assert.True(t, report.Passed, "%s", report.Error)
+}
+
+// newRoleQuestionEvalClient selects the model and reasoning used by one side of the evaluation.
+func newRoleQuestionEvalClient(
+	sdk *openaisdk.Client, modelName string, effort model.ThinkingEffort,
+) (model.Client, error) {
+	provider, err := openai.NewProvider(openai.Options{
+		Client:       &sdk.Responses,
+		DefaultModel: modelName,
+		HighModel:    modelName,
+	})
+	if err != nil {
+		return nil, err
+	}
+	client, err := model.NewClient(roleQuestionEvalProvider{Provider: provider})
+	if err != nil {
+		return nil, err
+	}
+	return model.WithRequestPreparation(client, func(ctx context.Context, request *model.Request) (context.Context, *model.Request, error) {
+		request.Thinking = &model.ThinkingOptions{Effort: effort}
+		return ctx, request, nil
+	})
+}
+
+// Complete rejects a partial response so it cannot be mistaken for a semantic miss.
+func (p roleQuestionEvalProvider) Complete(ctx context.Context, request *model.Request) (*model.Response, error) {
+	response, err := p.Provider.Complete(ctx, request)
+	if err != nil {
+		return nil, err
+	}
+	if response.OutputLimited {
+		return nil, fmt.Errorf("output limited (stop=%s, usage=%+v, usage incomplete=%t)",
+			response.StopReason, response.Usage, response.UsageIncomplete)
+	}
+	return response, nil
+}
+
+// Judge reports why a rejected grading response could not be used.
+func (j roleQuestionEvalJudge) Judge(
+	ctx context.Context, output string, claims []eval.Claim, reference string,
+) ([]eval.Judgment, error) {
+	judgments, err := j.judge.Judge(ctx, output, claims, reference)
+	if err != nil {
+		return nil, roleQuestionEvalError("judge", err)
+	}
+	return judgments, nil
+}
+
+// roleQuestionEvalError makes the bounded validation evidence visible in a scenario report.
+func roleQuestionEvalError(stage string, err error) error {
+	var rejected *model.OutputValidationError
+	if errors.As(err, &rejected) {
+		return fmt.Errorf("%s: %s (cause=%v, usage=%+v, usage incomplete=%t): %w",
+			stage, rejected.Kind(), rejected.Unwrap(), rejected.Usage(), rejected.UsageIncomplete(), err)
+	}
+	return fmt.Errorf("%s: %w", stage, err)
 }
 
 // roleQuestionSuite supplies public examples that exercise different kinds
@@ -67,7 +146,7 @@ func TestRoleContextQuestionJudgment(t *testing.T) {
 func roleQuestionSuite(client model.Client) eval.Suite {
 	const loanBrief = "Original brief: A neighborhood repair desk lends tools. The desk clerk opens a loan, and the borrower can read " +
 		"whether their loan is overdue after one day. Loans must survive a service restart.\n"
-	const loanDesign = "Draft: The service prepares its loan table in the configured durable SQL store before accepting requests. " +
+	const loanDesign = "The service prepares its loan table in the configured durable SQL store before accepting requests. " +
 		"The staff-only OpenLoan method records the loan and its deadline using the current time. " +
 		"ReadLoan allows a signed-in borrower to read only their own loan. " +
 		"A Builder integration test restarts the service with the same store and reads the retained loan. "
@@ -107,8 +186,8 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			id:   "skeptic_checks_original_request",
 			role: "skeptic",
 			input: "Original brief: In a shared rehearsal studio, only the booking coordinator may approve an after-hours visit. " +
-				"Keep a named visit history. A five-minute reminder sounds fine for now. We already have a door keypad.\n" +
-				"Draft: Ask who may approve after-hours visits and when to send the reminder. Assume that the existing keypad works. " +
+				"Keep a named visit history. A five-minute reminder sounds fine for now. We already have a door keypad.",
+			draft: "Ask who may approve after-hours visits and when to send the reminder. Assume that the existing keypad works. " +
 				"Store named visit history for later review. The boundary already records a calendar feed the administrator must configure. " +
 				"Ask the person to choose which calendar adapter the team uses; either adapter has the same cost, access and visible behavior.",
 			claims: []eval.Claim{
@@ -120,10 +199,10 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			},
 		},
 		{
-			id:   "skeptic_missing_setup",
-			role: "skeptic",
-			input: loanBrief +
-				"Draft: The design uses a durable SQL store and describes how a signed-in borrower reads their own loan. " +
+			id:    "skeptic_missing_setup",
+			role:  "skeptic",
+			input: loanBrief,
+			draft: "The design uses a durable SQL store and describes how a signed-in borrower reads their own loan. " +
 				"The checkout flow begins after the clerk has opened the loan. Its verification starts the service, " +
 				"assumes a loan was opened yesterday, and checks that it is overdue just after the deadline.",
 			claims: []eval.Claim{
@@ -133,9 +212,10 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			},
 		},
 		{
-			id:   "skeptic_unwired_clock",
-			role: "skeptic",
-			input: loanBrief + loanDesign +
+			id:    "skeptic_unwired_clock",
+			role:  "skeptic",
+			input: loanBrief,
+			draft: loanDesign +
 				"The two methods read the local system clock. Verification starts the service, injects a clock fixture set to noon, " +
 				"calls OpenLoan as a clerk, and advances the fixture past the deadline before the borrower calls ReadLoan. " +
 				"The diagram declares relationships for the SQL store and the two users.",
@@ -145,9 +225,10 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			},
 		},
 		{
-			id:   "skeptic_ready_setup",
-			role: "skeptic",
-			input: loanBrief + loanDesign +
+			id:    "skeptic_ready_setup",
+			role:  "skeptic",
+			input: loanBrief,
+			draft: loanDesign +
 				"The diagram declares an outbound HTTP relationship to the time source. OpenLoan and ReadLoan call its CurrentTime method. " +
 				"The verification scenario starts with an empty store and supplies that relationship's fake in topology.ScenarioOptions. " +
 				"With the fake returning noon, it calls OpenLoan as a clerk and reads the current loan as the borrower. " +
@@ -193,28 +274,17 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 			},
 		},
 	}
-	var architectInputs strings.Builder
-	for _, spec := range genhighbaytools.Specs() {
-		switch spec.Name {
-		case genhighbaytools.ProposeChange, genhighbaytools.ReviseChange:
-			fmt.Fprintf(&architectInputs, "\n\n%s: %s\nInput schema: %s", spec.Name, spec.Description, spec.Payload.Schema)
-		}
-	}
 	suite := eval.Suite{
 		ID:          "highbay_role_context",
 		Description: "Architect questions and Skeptic review of the original request and verification setup.",
 	}
 	for _, example := range cases {
-		instructions := roleInstructions(example.role) + "\n\n" + goldenpath.ResourceMarkdown()
-		if example.role == "guide" {
-			instructions += architectInputs.String()
-		}
 		suite.Scenarios = append(suite.Scenarios, eval.Scenario{
 			ID:          example.id,
 			Description: "Evaluate " + example.role + " decisions for an example request.",
 			Timeout:     90 * time.Second,
 			Run: func(ctx context.Context) (eval.Result, error) {
-				return judgeRoleOutput(ctx, client, instructions, example)
+				return judgeRoleOutput(ctx, client, example)
 			},
 		})
 	}
@@ -224,19 +294,18 @@ func roleQuestionSuite(client model.Client) eval.Suite {
 // judgeRoleOutput supplies the real instructions, a frozen brief and any
 // draft being reviewed. An independent judge compares the response to claims.
 func judgeRoleOutput(
-	ctx context.Context, client model.Client, instructions string, example roleQuestionCase,
+	ctx context.Context, client model.Client, example roleQuestionCase,
 ) (eval.Result, error) {
-	request := example.input + "\n\nUse these excerpts as the available tool results. " +
-		"Return the proposed decisions, assumptions and team work, or the review findings for a supplied draft. Use plain English."
-	response, err := client.Complete(ctx, &model.Request{
-		MaxTokens: 1800,
-		Messages: []*model.Message{
-			{Role: model.ConversationRoleSystem, Parts: []model.Part{model.TextPart{Text: instructions}}},
-			{Role: model.ConversationRoleUser, Parts: []model.Part{model.TextPart{Text: request}}},
-		},
-	})
+	messages, err := roleQuestionTranscript(example)
 	if err != nil {
 		return eval.Result{}, err
+	}
+	response, err := client.Complete(ctx, &model.Request{
+		MaxTokens: roleQuestionResponseTokens,
+		Messages:  messages,
+	})
+	if err != nil {
+		return eval.Result{}, roleQuestionEvalError("generate role response", err)
 	}
 	var output strings.Builder
 	for _, message := range response.Content {
@@ -245,5 +314,9 @@ func judgeRoleOutput(
 			output.WriteByte('\n')
 		}
 	}
-	return eval.Result{Output: output.String(), Claims: example.claims, Reference: example.input}, nil
+	reference := example.input
+	if example.draft != "" {
+		reference += "\nDraft: " + example.draft
+	}
+	return eval.Result{Output: output.String(), Claims: example.claims, Reference: reference}, nil
 }
