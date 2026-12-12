@@ -4182,6 +4182,51 @@ async function checkActivityRecovery(tab, origin, captureDir) {
   return state;
 }
 
+// openBuilderCopyReview follows the saved request from Needs you to Build
+// and captures the same evidence at the fixture's supported viewports.
+async function openBuilderCopyReview(tab, captureDir, scenario, viewports, themes) {
+  const trigger = await until(tab, 'document.querySelector("#highbay-needs-you-toggle") !== null');
+  if (trigger.timed_out) throw new Error("The Builder's copy review did not appear in Needs you");
+  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+  const needsYou = await until(tab, `(() => {
+    const tray = document.querySelector("#highbay-needs-you-tray");
+    return [...(tray?.querySelectorAll("a") ?? [])].some(link =>
+      link.textContent.includes("Review changes") && link.textContent.includes("1 affected path"));
+  })()`);
+  if (needsYou.timed_out) throw new Error("Needs you did not show the saved path count");
+  const trayView = await measureAndCaptureViewports(tab, captureDir, scenario, "copy-review-needs-you", viewports, themes);
+  await evaluate(tab, `[...document.querySelectorAll("#highbay-needs-you-tray a")]
+    .find(link => link.textContent.includes("Review changes")).click()`);
+  const build = await until(tab, `(() => {
+    const review = document.querySelector("[data-copy-review]");
+    return review?.textContent.includes("1 affected path") && review.textContent.includes("library-notes.txt");
+  })()`);
+  if (build.timed_out) throw new Error("Build did not show the same working copy evidence");
+  await setQuestionActivity(tab, false, true);
+  const buildView = await measureAndCaptureViewports(tab, captureDir, scenario, "copy-review-build", viewports, themes);
+  for (const measured of [trayView, buildView]) {
+    if (Object.values(measured.viewportMetrics).some(view => view.overflow_px > 0)) {
+      throw new Error("The working copy review overflowed the viewport");
+    }
+  }
+}
+
+// recheckBuilderCopy drives the real owner action and observes the request
+// leaving Build after the owner preserved the fixture's local change.
+async function recheckBuilderCopy(tab, origin) {
+  const acted = await evaluate(tab, `(() => {
+    const button = [...document.querySelectorAll("[data-copy-review] button")]
+      .find(item => item.textContent.trim() === "Check the copy again");
+    if (button === undefined || button.disabled) return false;
+    button.click();
+    return true;
+  })()`);
+  if (!acted) throw new Error("Build did not offer the saved review's recheck");
+  const cleared = await until(tab, 'document.querySelector("[data-copy-review]") === null');
+  if (cleared.timed_out) throw new Error("The passed copy check did not remove the review");
+  await waitForRenderedVersion(tab, origin, "copy recheck passed");
+}
+
 // checkHeldActivityRecovery pauses a real entrance while a later subject moves
 // down. The recovery link must interrupt the animation and focus the Builder.
 async function checkHeldActivityRecovery(tab, origin, captureDir) {
@@ -5310,6 +5355,13 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           { cause: error });
       });
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
+    }
+
+    if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
+      await openBuilderCopyReview(tab, captureDir, scenarioName, viewports, themes);
+    }
+    if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-preserved") {
+      await recheckBuilderCopy(tab, origin);
     }
 
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {

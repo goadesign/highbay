@@ -203,6 +203,17 @@ func addWorkspaceBuild(
 		TargetProgress: target,
 	}
 	overview.OpenBuild = build
+	if target != nil {
+		for _, blocker := range target.WorkerBlockers {
+			if review, ok := blocker.Blocker.AsWorkingCopyReview(); ok {
+				overview.Waiting = append(overview.Waiting, &genhighbay.WorkspaceAttention{
+					Request: genhighbay.NewWorkspaceRequestWorkingCopyReview(&genhighbay.WorkspaceWorkingCopyReview{
+						TargetID: target.Target.ID, ReviewID: review.ID,
+					}),
+				})
+			}
+		}
+	}
 	if target != nil && target.PreviousTarget != nil {
 		return
 	}

@@ -107,15 +107,24 @@ var WorkspaceDesignUpdate = Type("WorkspaceDesignUpdate", func() {
 	Required("update_id")
 })
 
+// WorkspaceWorkingCopyReview points to the worker's saved request on Build.
+var WorkspaceWorkingCopyReview = Type("WorkspaceWorkingCopyReview", func() {
+	Description("A working copy review the owner can open on the current build.")
+	Attribute("target_id", BuildTargetID, "The build target displaying the review.")
+	Attribute("review_id", WorkingCopyReviewID, "Identity of that review within the displayed target.")
+	Required("target_id", "review_id")
+})
+
 // WorkspaceAttention carries one actual request for the user's attention.
 var WorkspaceAttention = Type("WorkspaceAttention", func() {
 	Description("One request for the project owner's attention.")
-	OneOf("request", "The proposal, design question, Design update, agent request, or passing verdict.", func() {
+	OneOf("request", "The proposal, design question, Design update, agent request, working copy review, or passing verdict.", func() {
 		TypeName("WorkspaceRequest")
 		Attribute("proposal", WorkspaceProposal)
 		Attribute("question", WorkspaceQuestion)
 		Attribute("design_update", WorkspaceDesignUpdate)
 		Attribute("agent", WorkspaceAgentRequest)
+		Attribute("working_copy_review", WorkspaceWorkingCopyReview)
 		Attribute("verdict", WorkspaceVerdict)
 	})
 	Required("request")

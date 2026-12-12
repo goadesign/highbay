@@ -4218,6 +4218,29 @@ type (
 	}
 	// VerificationStage is a nested type used by the generated JSON contract.
 	VerificationStage = string
+	// WorkingCopyReview is a nested type used by the generated JSON contract.
+	WorkingCopyReview = struct {
+		// Identity of this request to review a working copy.
+		ID WorkingCopyReviewID
+		// Path of the Builder's working copy relative to the project.
+		Folder string
+		// The checked-out branch. Omitted for a detached checkout.
+		Branch *string
+		// Commit checked out when Highbay observed the block.
+		Commit RepositoryCommit
+		// The branch the Builder is assigned to.
+		ExpectedBranch string
+		// The assigned branch's expected base commit.
+		ExpectedBase RepositoryCommit
+		// Up to five affected paths from the working copy check.
+		Paths []string
+		// Total affected paths in that check.
+		PathCount int
+		// Time the check captured this evidence.
+		ObservedAt string
+	}
+	// WorkingCopyReviewID is a nested type used by the generated JSON contract.
+	WorkingCopyReviewID = string
 	// WorkspaceAdoption is a nested type used by the generated JSON contract.
 	WorkspaceAdoption = struct {
 		// Facts about the currently bound workspace.

@@ -59,6 +59,7 @@ const PAGE_OPERATIONS = [
   "highbay#resume_build",
   "highbay#finish_build_setup",
   "highbay#start_build_workers",
+  "highbay#check_build_working_copy",
   "highbay#set_aside_change",
   "highbay#restore_set_aside_change",
   "highbay#rebuild_from_scratch",

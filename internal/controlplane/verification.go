@@ -115,6 +115,9 @@ func (c *ControlPlane) VerifyChange(ctx context.Context, p *genhighbay.VerifyCha
 			// copy. Verify exposes that readiness goal through its declared conflict.
 			err = genhighbay.MakeConflict(fmt.Errorf("%s. Restore the builder's module folder inside its assigned working copy, then call verify_change again.", readiness.Message))
 		}
+		if errors.As(err, &readiness) && readiness.Name == "working_copy_busy" {
+			err = genhighbay.MakeConflict(errors.New(readiness.Message))
+		}
 		if _, written := c.verifier.(writtenTestVerification); written &&
 			(errors.Is(err, errNoRepository) || errors.Is(err, testwriter.ErrNotRepository)) {
 			// Readiness now observes the missing project repository before the

@@ -37,6 +37,64 @@ type buildProposalPageFixture struct {
 	refuseStart bool
 }
 
+// TestViewsPageRechecksTheBuilderCopy proves that Needs you and Build show
+// the same saved review and that the action addresses the exact review.
+func TestViewsPageRechecksTheBuilderCopy(t *testing.T) {
+	t.Parallel()
+	cp := pageControlPlane(t, Options{})
+	guide, user := asCaller(pageOwner, CallerGuide), asCaller(pageOwner, CallerUser)
+	const title = "Cap shipment refunds"
+	card := mustPropose(t, cp, guide, "shipments", title, refundAnalysis(title))
+	agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+		ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+		Answers: map[string]string{}, Examples: card.Examples,
+	})
+	require.NoError(t, err)
+	progress, summaries := viewsBuildTargetFixture(agreed.ChangeID, agreed.RequestRevision, title, "main")
+	review := &genhighbay.WorkingCopyReview{
+		ID: genhighbay.WorkingCopyReviewID(strings.Repeat("c", 32)), Folder: ".highbay-build",
+		Branch: new("topic"), Commit: genhighbay.RepositoryCommit(strings.Repeat("a", 40)),
+		ExpectedBranch: "highbay/build-1-shipments", ExpectedBase: genhighbay.RepositoryCommit(strings.Repeat("b", 40)),
+		Paths: []string{"draft.txt", "notes.txt"}, PathCount: 2, ObservedAt: time.Now().UTC().Format(time.RFC3339),
+	}
+	progress.WorkerBlockers = []*genhighbay.BuildWorkerBlocker{{
+		Worker:  &genhighbay.BuildWorker{Role: "builder", Handle: "shipment-builder", ServiceKey: new("shipments")},
+		Blocker: genhighbay.NewBuildWorkerBlockWorkingCopyReview(review),
+	}}
+	fixture := &buildOperationsPageFixture{
+		ControlPlane: cp, progress: progress, merged: progress.Target, summaries: summaries,
+	}
+	ps := startPageServer(t, fixture)
+	runPageScript(t, ps, map[string]any{"target": progress.Target.ID, "review": review.ID}, `
+const selector = '[data-copy-review="' + input.review + '"]';
+const openBuild = link => openPage(origin, {link, search: "?view=build"});
+const openReview = async page => {
+  await until(() => page.$(selector)?.textContent.includes("2 affected paths"), "Build lost the working copy review");
+  page.$("#highbay-needs-you-toggle").click();
+  await until(() => page.text("#highbay-needs-you-tray").includes("2 affected paths"), "Needs you lost the same review");
+  expect(!page.$$("main button").some(item => item.textContent.trim() === "Start the agents"),
+    "The copy review offered a worker restart");
+  const link = page.$$("#highbay-needs-you-tray a").find(item => item.textContent.includes("Review changes"));
+  expect(link !== undefined, "The review did not link to Build");
+  link.click();
+  await until(() => page.$(selector), "Needs you did not open the saved review");
+};
+let page = await openBuild(input.link);
+await openReview(page);
+page.close();
+page = await openBuild(input.link + "-1");
+await openReview(page);
+const route = "/build/target/" + input.target + "/working-copy-reviews/" + input.review + "/check";
+expect(page.sent("POST", route).length === 0, "opening the review modified it");
+const button = page.$$(selector + " button").find(item => item.textContent.trim() === "Check the copy again");
+expect(button !== undefined && !button.disabled, "the saved review had no recheck action");
+button.click();
+await until(() => page.sent("POST", route).length === 1, "the check did not address the shown review");
+await until(() => !page.$(selector) && !page.$("#highbay-needs-you-toggle"), "the cleared review remained visible");
+page.close();
+`)
+}
+
 // TestViewsPageActsOnTheBuildItShows follows preparation, pause, rebuild,
 // set aside, restore, and another check of an earlier merge through the page.
 func TestViewsPageActsOnTheBuildItShows(t *testing.T) {
@@ -413,6 +471,15 @@ func (fixture *buildOperationsPageFixture) GetWorkspace(ctx context.Context) (*g
 			ChangeID: last.ChangeID, RequestRevision: last.RequestRevision,
 			StartedAt: time.Unix(1, 0).UTC().Format(time.RFC3339), TargetProgress: fixture.progress,
 		}
+		for _, blocker := range fixture.progress.WorkerBlockers {
+			if review, ok := blocker.Blocker.AsWorkingCopyReview(); ok {
+				workspace.Waiting = append(workspace.Waiting, &genhighbay.WorkspaceAttention{
+					Request: genhighbay.NewWorkspaceRequestWorkingCopyReview(&genhighbay.WorkspaceWorkingCopyReview{
+						TargetID: fixture.progress.Target.ID, ReviewID: review.ID,
+					}),
+				})
+			}
+		}
 	} else {
 		workspace.CheckableMerges = []*genhighbay.BuildTarget{fixture.merged}
 	}
@@ -423,6 +490,25 @@ func (fixture *buildOperationsPageFixture) GetWorkspace(ctx context.Context) (*g
 		workspace.WaitingAgreements = []*genhighbay.BuildAgreement{agreement}
 	}
 	return workspace, nil
+}
+
+// CheckBuildWorkingCopy returns the cleared fixture only for the shown review.
+func (fixture *buildOperationsPageFixture) CheckBuildWorkingCopy(
+	_ context.Context, p *genhighbay.CheckBuildWorkingCopyPayload,
+) (*genhighbay.BuildTargetProgress, error) {
+	fixture.mu.Lock()
+	defer fixture.mu.Unlock()
+	if fixture.progress.Target.ID != p.TargetID || len(fixture.progress.WorkerBlockers) == 0 {
+		return nil, genhighbay.MakeConflict(errors.New("the fixture review changed"))
+	}
+	review, ok := fixture.progress.WorkerBlockers[0].Blocker.AsWorkingCopyReview()
+	if !ok || review.ID != p.ReviewID {
+		return nil, genhighbay.MakeConflict(errors.New("the fixture review changed"))
+	}
+	cleared := *fixture.progress
+	cleared.WorkerBlockers = []*genhighbay.BuildWorkerBlocker{}
+	fixture.progress = &cleared
+	return fixture.progress, nil
 }
 
 // PauseBuild makes the existing preparation target read back as paused.

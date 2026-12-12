@@ -12886,6 +12886,161 @@ func DecodeStartBuildWorkersResponse(decoder func(*http.Response) goahttp.Decode
 	}
 }
 
+// BuildCheckBuildWorkingCopyRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service "check_build_working_copy"
+// endpoint
+func (c *Client) BuildCheckBuildWorkingCopyRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		targetID string
+		reviewID string
+	)
+	{
+		p, ok := v.(*highbay.CheckBuildWorkingCopyPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "check_build_working_copy", "*highbay.CheckBuildWorkingCopyPayload", v)
+		}
+		targetID = string(p.TargetID)
+		reviewID = string(p.ReviewID)
+	}
+
+	rawPath := fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/check", url.PathEscape(fmt.Sprint(targetID)), url.PathEscape(fmt.Sprint(reviewID)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CheckBuildWorkingCopyHighbayPath(targetID, reviewID), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "check_build_working_copy", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// DecodeCheckBuildWorkingCopyResponse returns a decoder for responses returned
+// by the highbay check_build_working_copy endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeCheckBuildWorkingCopyResponse may return the following errors:
+//   - "conflict" (type *goa.ServiceError): http.StatusConflict
+//   - "target_changed" (type *highbay.BuildTargetChanged): http.StatusConflict
+//   - "unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeCheckBuildWorkingCopyResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "check_build_working_copy", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "check_build_working_copy", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body CheckBuildWorkingCopyResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "check_build_working_copy", err)
+			}
+			err = ValidateCheckBuildWorkingCopyResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "check_build_working_copy", err)
+			}
+			res := NewCheckBuildWorkingCopyBuildTargetProgressOK(&body)
+			return res, nil
+		case http.StatusConflict:
+			en := resp.Header.Get("goa-error")
+			switch en {
+			case "conflict":
+				var (
+					body CheckBuildWorkingCopyConflictResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "check_build_working_copy", err)
+				}
+				err = ValidateCheckBuildWorkingCopyConflictResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "check_build_working_copy", err)
+				}
+				return nil, NewCheckBuildWorkingCopyConflict(&body)
+			case "target_changed":
+				var (
+					body CheckBuildWorkingCopyTargetChangedResponseBody
+					err  error
+				)
+				err = decoder(resp).Decode(&body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "check_build_working_copy", err)
+				}
+				err = ValidateCheckBuildWorkingCopyTargetChangedResponseBody(&body)
+				if err != nil {
+					return nil, goahttp.ErrValidationError("highbay", "check_build_working_copy", err)
+				}
+				return nil, NewCheckBuildWorkingCopyTargetChanged(&body)
+			default:
+				body, err := io.ReadAll(resp.Body)
+				if err != nil {
+					return nil, goahttp.ErrDecodingError("highbay", "check_build_working_copy", err)
+				}
+				return nil, goahttp.ErrInvalidResponse("highbay", "check_build_working_copy", resp.StatusCode, string(body))
+			}
+		case http.StatusServiceUnavailable:
+			var (
+				body CheckBuildWorkingCopyUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "check_build_working_copy", err)
+			}
+			err = ValidateCheckBuildWorkingCopyUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "check_build_working_copy", err)
+			}
+			return nil, NewCheckBuildWorkingCopyUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body CheckBuildWorkingCopyForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "check_build_working_copy", err)
+			}
+			err = ValidateCheckBuildWorkingCopyForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "check_build_working_copy", err)
+			}
+			return nil, NewCheckBuildWorkingCopyForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "check_build_working_copy", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "check_build_working_copy", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildSetAsideChangeRequest instantiates a HTTP request object with method
 // and path set to call the "highbay" service "set_aside_change" endpoint
 func (c *Client) BuildSetAsideChangeRequest(ctx context.Context, v any) (*http.Request, error) {
@@ -19309,6 +19464,15 @@ func unmarshalWorkspaceAttentionResponseBodyToHighbayWorkspaceAttention(v *Works
 		u := res.Request
 		u.SetAgent((*highbay.WorkspaceAgentRequest)(obj))
 		res.Request = u
+	case "working_copy_review":
+		actual, _ := v.Request.AsWorkingCopyReview()
+		var obj *highbay.WorkspaceWorkingCopyReview
+		if actual != nil {
+			obj = unmarshalWorkspaceWorkingCopyReviewResponseBodyToHighbayWorkspaceWorkingCopyReview(actual)
+		}
+		u := res.Request
+		u.SetWorkingCopyReview((*highbay.WorkspaceWorkingCopyReview)(obj))
+		res.Request = u
 	case "verdict":
 		actual, _ := v.Request.AsVerdict()
 		var obj *highbay.WorkspaceVerdict
@@ -19378,6 +19542,18 @@ func unmarshalTeamMessageRefResponseBodyToHighbayTeamMessageRef(v *TeamMessageRe
 		Channel:  *v.Channel,
 		Seq:      *v.Seq,
 		SentAtMs: *v.SentAtMs,
+	}
+
+	return res
+}
+
+// unmarshalWorkspaceWorkingCopyReviewResponseBodyToHighbayWorkspaceWorkingCopyReview
+// builds a value of type *highbay.WorkspaceWorkingCopyReview from a value of
+// type *WorkspaceWorkingCopyReviewResponseBody.
+func unmarshalWorkspaceWorkingCopyReviewResponseBodyToHighbayWorkspaceWorkingCopyReview(v *WorkspaceWorkingCopyReviewResponseBody) *highbay.WorkspaceWorkingCopyReview {
+	res := &highbay.WorkspaceWorkingCopyReview{
+		TargetID: highbay.BuildTargetID(*v.TargetID),
+		ReviewID: highbay.WorkingCopyReviewID(*v.ReviewID),
 	}
 
 	return res
@@ -19594,6 +19770,15 @@ func unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(v *Build
 		u := res.Blocker
 		u.SetUnavailable((*highbay.UnavailableBuildWorker)(obj))
 		res.Blocker = u
+	case "working_copy_review":
+		actual, _ := v.Blocker.AsWorkingCopyReview()
+		var obj *highbay.WorkingCopyReview
+		if actual != nil {
+			obj = unmarshalWorkingCopyReviewResponseBodyToHighbayWorkingCopyReview(actual)
+		}
+		u := res.Blocker
+		u.SetWorkingCopyReview((*highbay.WorkingCopyReview)(obj))
+		res.Blocker = u
 	}
 
 	return res
@@ -19624,6 +19809,28 @@ func unmarshalBuildWorkerBlockNeedsAttentionResponseBodyToHighbayBuildWorkerBloc
 // *UnavailableBuildWorkerResponseBody.
 func unmarshalUnavailableBuildWorkerResponseBodyToHighbayUnavailableBuildWorker(v *UnavailableBuildWorkerResponseBody) *highbay.UnavailableBuildWorker {
 	res := &highbay.UnavailableBuildWorker{}
+
+	return res
+}
+
+// unmarshalWorkingCopyReviewResponseBodyToHighbayWorkingCopyReview builds a
+// value of type *highbay.WorkingCopyReview from a value of type
+// *WorkingCopyReviewResponseBody.
+func unmarshalWorkingCopyReviewResponseBodyToHighbayWorkingCopyReview(v *WorkingCopyReviewResponseBody) *highbay.WorkingCopyReview {
+	res := &highbay.WorkingCopyReview{
+		ID:             highbay.WorkingCopyReviewID(*v.ID),
+		Folder:         *v.Folder,
+		Branch:         v.Branch,
+		Commit:         highbay.RepositoryCommit(*v.Commit),
+		ExpectedBranch: *v.ExpectedBranch,
+		ExpectedBase:   highbay.RepositoryCommit(*v.ExpectedBase),
+		PathCount:      *v.PathCount,
+		ObservedAt:     *v.ObservedAt,
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
 
 	return res
 }

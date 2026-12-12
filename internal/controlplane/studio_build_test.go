@@ -606,7 +606,7 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	_, err = cp.CheckProject(bCtx(2))
 	var offBranch *genhighbay.CopyOffBranch
 	require.ErrorAs(t, err, &offBranch)
-	assert.Contains(t, offBranch.Message, "Highbay left your working copy untouched")
+	assert.Contains(t, offBranch.Message, "Highbay kept the copy")
 	stillDirty, err := os.ReadFile(dirtyFile)
 	require.NoError(t, err)
 	assert.Equal(t, "package s2\n// uncommitted work\n", string(stillDirty))

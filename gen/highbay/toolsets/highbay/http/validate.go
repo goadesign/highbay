@@ -3709,6 +3709,13 @@ func ValidateBuildWorkerBlockerTransport(body *BuildWorkerBlockerTransport) (err
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "working_copy_review":
+				actual, _ := body.Blocker.AsWorkingCopyReview()
+				if actual != nil {
+					if err2 := ValidateWorkingCopyReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -8395,6 +8402,71 @@ func ValidateVerificationScenariosTransport(body *VerificationScenariosTransport
 func ValidateVerificationStageTransport(body VerificationStageTransport) (err error) {
 	if !(string(body) == "checkout" || string(body) == "build" || string(body) == "compile" || string(body) == "describe" || string(body) == "suite" || string(body) == "report" || string(body) == "supervise") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	}
+	return
+}
+
+// ValidateWorkingCopyReviewIDTransport runs the validations defined on WorkingCopyReviewIDTransport.
+func ValidateWorkingCopyReviewIDTransport(body WorkingCopyReviewIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(body), "^[0-9a-f]{32}$"))
+	return
+}
+
+// ValidateWorkingCopyReviewTransport runs the validations defined on WorkingCopyReviewTransport.
+func ValidateWorkingCopyReviewTransport(body *WorkingCopyReviewTransport) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ExpectedBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_branch", "body"))
+	}
+	if body.ExpectedBase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_base", "body"))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if body.PathCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path_count", "body"))
+	}
+	if body.ObservedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed_at", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", string(*body.ID), "^[0-9a-f]{32}$"))
+	}
+	if body.Folder != nil {
+		if utf8.RuneCountInString(*body.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*body.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ExpectedBranch != nil {
+		if utf8.RuneCountInString(*body.ExpectedBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.expected_branch", *body.ExpectedBranch, utf8.RuneCountInString(*body.ExpectedBranch), 1, true))
+		}
+	}
+	if body.ExpectedBase != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_base", string(*body.ExpectedBase), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if len(body.Paths) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.paths", body.Paths, len(body.Paths), 5, false))
+	}
+	if body.PathCount != nil {
+		if *body.PathCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.path_count", *body.PathCount, 0, true))
+		}
+	}
+	if body.ObservedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.observed_at", *body.ObservedAt, goa.FormatDateTime))
 	}
 	return
 }

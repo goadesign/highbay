@@ -10281,6 +10281,7 @@ var getBuildResultFields = []tools.FieldMetadata{
 			"ended_managed",
 			"needs_attention",
 			"unavailable",
+			"working_copy_review",
 		},
 	},
 	{
@@ -10340,6 +10341,171 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
 				Value:         "unavailable",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker")},
+		JSONType:    "object",
+		Description: "A Builder stopped at a Git check because the copy holds changes that need the owner's review. The evidence records what the check observed. Check the copy again after preserving the work.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("id")},
+		JSONType:    "string",
+		Description: "Identity of this request to review a working copy.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("folder")},
+		JSONType:    "string",
+		Description: "Path of the Builder's working copy relative to the project.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("branch")},
+		JSONType:    "string",
+		Description: "The checked-out branch. Omitted for a detached checkout.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("commit")},
+		JSONType:    "string",
+		Description: "Commit checked out when Highbay observed the block.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("expected_branch")},
+		JSONType:    "string",
+		Description: "The branch the Builder is assigned to.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("expected_base")},
+		JSONType:    "string",
+		Description: "The assigned branch's expected base commit.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("paths")},
+		JSONType:    "array",
+		Description: "Up to five affected paths from the working copy check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("paths"), tools.DynamicField{}},
+		JSONType:    "string",
+		Description: "Up to five affected paths from the working copy check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("path_count")},
+		JSONType:    "integer",
+		Description: "Total affected paths in that check.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("observed_at")},
+		JSONType:    "string",
+		Description: "Time the check captured this evidence.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("worker_blockers"), tools.DynamicField{}, tools.FixedField("blocker"), tools.FixedField("kind")},
+				Value:         "working_copy_review",
 			},
 		},
 	},
@@ -56286,7 +56452,7 @@ func validateGetBuildResultBuildWorkerBlockerTransportBlockerJSONValue(path stri
 	rawDiscriminator, discriminatorPresent := typed["kind"]
 	discriminator, ok := rawDiscriminator.(string)
 	if !ok {
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"ended_managed", "needs_attention", "unavailable"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), rawDiscriminator, discriminatorPresent, []string{"ended_managed", "needs_attention", "unavailable", "working_copy_review"})
 	}
 	branch := make(map[string]any, len(typed)-1)
 	for key, item := range typed {
@@ -56301,8 +56467,10 @@ func validateGetBuildResultBuildWorkerBlockerTransportBlockerJSONValue(path stri
 		return validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path, branch, "A managed or attached session needs the owner. The worker's handle identifies the terminal to open.")
 	case "unavailable":
 		return validateProposeChangeResultOperatorEvaluatorTestsTransportJSONValue(path, branch, "")
+	case "working_copy_review":
+		return validateGetBuildResultWorkingCopyReviewTransportJSONValue(path, branch, "")
 	default:
-		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"ended_managed", "needs_attention", "unavailable"})
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "kind", false), discriminator, true, []string{"ended_managed", "needs_attention", "unavailable", "working_copy_review"})
 	}
 }
 
@@ -56336,6 +56504,106 @@ func validateGetBuildResultBuildWorkerBlockNeedsAttentionTransportJSONValue(path
 		default:
 			return unknownJSONFieldError(path, key, []string{
 				"reason",
+			})
+		}
+	}
+	return nil
+}
+
+// validateGetBuildResultWorkingCopyReviewTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetBuildResultWorkingCopyReviewTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The checked-out branch. Omitted for a detached checkout.",
+			); err != nil {
+				return err
+			}
+		case "commit":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Commit checked out when Highbay observed the block.",
+			); err != nil {
+				return err
+			}
+		case "expected_base":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The assigned branch's expected base commit.",
+			); err != nil {
+				return err
+			}
+		case "expected_branch":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The branch the Builder is assigned to.",
+			); err != nil {
+				return err
+			}
+		case "folder":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Path of the Builder's working copy relative to the project.",
+			); err != nil {
+				return err
+			}
+		case "id":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Identity of this request to review a working copy.",
+			); err != nil {
+				return err
+			}
+		case "observed_at":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Time the check captured this evidence.",
+			); err != nil {
+				return err
+			}
+		case "path_count":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Total affected paths in that check.",
+			); err != nil {
+				return err
+			}
+		case "paths":
+			if err := validateProposeChangePayloadCP1AnalysisAmbiguityTransportOptionsJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Up to five affected paths from the working copy check.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"branch",
+				"commit",
+				"expected_base",
+				"expected_branch",
+				"folder",
+				"id",
+				"observed_at",
+				"path_count",
+				"paths",
 			})
 		}
 	}
@@ -65159,6 +65427,15 @@ func decodeBuildWorkerBlockerTransportToBuildWorkerBlocker(v *toolhttp.BuildWork
 		u := res.Blocker
 		u.SetUnavailable((*UnavailableBuildWorker)(obj))
 		res.Blocker = u
+	case "working_copy_review":
+		actual, _ := v.Blocker.AsWorkingCopyReview()
+		var obj *WorkingCopyReview
+		if actual != nil {
+			obj = decodeWorkingCopyReviewTransportToWorkingCopyReview(actual)
+		}
+		u := res.Blocker
+		u.SetWorkingCopyReview((*WorkingCopyReview)(obj))
+		res.Blocker = u
 	}
 
 	return res
@@ -65177,6 +65454,24 @@ func decodeBuildWorkerBlockNeedsAttentionTransportToBuildWorkerBlockNeedsAttenti
 }
 func decodeUnavailableBuildWorkerTransportToUnavailableBuildWorker(v *toolhttp.UnavailableBuildWorkerTransport) *UnavailableBuildWorker {
 	res := &UnavailableBuildWorker{}
+
+	return res
+}
+func decodeWorkingCopyReviewTransportToWorkingCopyReview(v *toolhttp.WorkingCopyReviewTransport) *WorkingCopyReview {
+	res := &WorkingCopyReview{
+		ID:             WorkingCopyReviewID(*v.ID),
+		Folder:         *v.Folder,
+		Branch:         v.Branch,
+		Commit:         RepositoryCommit(*v.Commit),
+		ExpectedBranch: *v.ExpectedBranch,
+		ExpectedBase:   RepositoryCommit(*v.ExpectedBase),
+		PathCount:      *v.PathCount,
+		ObservedAt:     *v.ObservedAt,
+	}
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
 
 	return res
 }
@@ -65777,6 +66072,15 @@ func encodeBuildWorkerBlockerToBuildWorkerBlockerTransport(v *BuildWorkerBlocker
 		u := blockerValue
 		u.SetUnavailable((*toolhttp.UnavailableBuildWorkerTransport)(obj))
 		blockerValue = u
+	case "working_copy_review":
+		actual, _ := v.Blocker.AsWorkingCopyReview()
+		var obj *toolhttp.WorkingCopyReviewTransport
+		if actual != nil {
+			obj = encodeWorkingCopyReviewToWorkingCopyReviewTransport(actual)
+		}
+		u := blockerValue
+		u.SetWorkingCopyReview((*toolhttp.WorkingCopyReviewTransport)(obj))
+		blockerValue = u
 	}
 	res.Blocker = &blockerValue
 
@@ -65796,6 +66100,27 @@ func encodeBuildWorkerBlockNeedsAttentionToBuildWorkerBlockNeedsAttentionTranspo
 }
 func encodeUnavailableBuildWorkerToUnavailableBuildWorkerTransport(v *UnavailableBuildWorker) *toolhttp.UnavailableBuildWorkerTransport {
 	res := &toolhttp.UnavailableBuildWorkerTransport{}
+
+	return res
+}
+func encodeWorkingCopyReviewToWorkingCopyReviewTransport(v *WorkingCopyReview) *toolhttp.WorkingCopyReviewTransport {
+	res := &toolhttp.WorkingCopyReviewTransport{
+		Folder:         &v.Folder,
+		Branch:         v.Branch,
+		ExpectedBranch: &v.ExpectedBranch,
+		PathCount:      &v.PathCount,
+		ObservedAt:     &v.ObservedAt,
+	}
+	id := toolhttp.WorkingCopyReviewIDTransport(v.ID)
+	res.ID = &id
+	commit := toolhttp.RepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	expectedBase := toolhttp.RepositoryCommitTransport(v.ExpectedBase)
+	res.ExpectedBase = &expectedBase
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
 
 	return res
 }

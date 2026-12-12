@@ -394,7 +394,7 @@ func (w WorkingCopy) JoinSlice(
 	if err != nil {
 		return 0, CopyFacts{}, err
 	}
-	if exists && !facts.Detached && rawBranch == ownBranch && facts.Operation == "none" {
+	if exists && !facts.Detached && rawBranch == ownBranch && facts.Operation == "none" && facts.IndexLock == "" {
 		return AlreadyJoined, facts, nil
 	}
 	if facts.Operation != "none" || facts.IndexLock != "" {

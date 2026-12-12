@@ -34,6 +34,7 @@ export interface NeedsYouTrayProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   waiting: WorkspaceOverview["waiting"];
+  build?: WorkspaceOverview["open_build"];
   unreadable: WorkspaceOverview["unreadable"];
   roles: readonly TeamRoleState[];
   messages: readonly TeamMessage[];
@@ -62,6 +63,7 @@ export function NeedsYouTray({
   open,
   onOpenChange,
   waiting,
+  build,
   unreadable,
   roles,
   messages,
@@ -190,6 +192,31 @@ export function NeedsYouTray({
                 {orderedWaiting.map(item => {
                   const { request } = item;
                   const itemKey = waitingRequestKey(item);
+                  if (request.type === "working_copy_review") {
+                    const active = build?.target_progress;
+                    const item = active?.target.id === request.value.target_id
+                      ? active.worker_blockers.find(({ blocker }) =>
+                        blocker.kind === "working_copy_review" && blocker.id === request.value.review_id)
+                      : undefined;
+                    const count = item?.blocker.kind === "working_copy_review" ? item.blocker.path_count : undefined;
+                    const name = item === undefined ? "Builder" : formatSenderName(item.worker.role, item.worker.service_key, serviceTitles, singleServiceKey);
+                    return (
+                      <li key={itemKey} className="needs-you-tray-row">
+                        <WorkspaceLink address={{ kind: "build" }} onNavigate={(next) => {
+                          closeForAction();
+                          onNavigate(next);
+                        }}>
+                          <div className="needs-you-tray-copy">
+                            <div className="needs-you-tray-meta">
+                              <Badge variant="warning">Build</Badge>
+                              <strong>Review changes in {name}’s copy</strong>
+                            </div>
+                            {count === undefined ? null : <span>{count} affected {count === 1 ? "path" : "paths"}</span>}
+                          </div>
+                        </WorkspaceLink>
+                      </li>
+                    );
+                  }
                   if (request.type === "agent") {
                     const req = request.value;
                     const role = roles.find((item) => item.handle === req.handle);
@@ -548,6 +575,7 @@ export function ArrivalToast({
 
 // waitingRequestKey identifies the action so updates use the same row in Needs you.
 function waitingRequestKey({ request }: WorkspaceAttention): string {
+  if (request.type === "working_copy_review") return `${request.value.target_id}/${request.value.review_id}`;
   if (request.type === "agent") {
     const { message, kind, handle } = request.value;
     return message !== undefined ? `agent:message:${teamMessageRefKey(message)}` : `agent:${kind}:${handle}`;

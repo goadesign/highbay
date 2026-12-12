@@ -428,7 +428,7 @@ func candidateBuildRefusal(candidate string, build buildFile, check testwriter.C
 	if reasons == "" {
 		return nil
 	}
-	return genhighbay.MakeBuildBranchMismatch(fmt.Errorf("%s. Make %s and your working copy hold neither the other builds' commits nor their changes to the named files. Make your own work again as a new commit on %s from base %s, then call verify_change again; if you cannot, ask the user to build the change again and make your own work again from that build's base.", reasons, branch, branch, base))
+	return genhighbay.MakeBuildBranchMismatch(fmt.Errorf("%s. Highbay kept the existing work. Verification expects a commit on %s from base %s containing only this build's work. Review uncertain changes with the person before preparing another candidate.", reasons, branch, base))
 }
 
 // approvalBuildRefusal tells the user to have the builder repair and verify
@@ -439,7 +439,7 @@ func approvalBuildRefusal(candidate string, build buildFile, check testwriter.Co
 	if reasons == "" {
 		return nil
 	}
-	return genhighbay.MakeBuildBranchMismatch(fmt.Errorf("%s. Ask the builder to make %s and its working copy hold neither the other builds' commits nor their changes to the named files, make its own work again as a new commit on %s from base %s, and call verify_change again; then approve that run.", reasons, branch, branch, base))
+	return genhighbay.MakeBuildBranchMismatch(fmt.Errorf("%s. Highbay kept the existing work. Review the conflicting contributions with the Builder, then verify a candidate containing only this build's work on %s from base %s before approving.", reasons, branch, base))
 }
 
 // buildCommitReasons describes failed invariants without inventing file names

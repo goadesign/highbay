@@ -105,6 +105,7 @@ type Endpoints struct {
 	ResumeBuild                 goa.Endpoint
 	FinishBuildSetup            goa.Endpoint
 	StartBuildWorkers           goa.Endpoint
+	CheckBuildWorkingCopy       goa.Endpoint
 	SetAsideChange              goa.Endpoint
 	RestoreSetAsideChange       goa.Endpoint
 	RebuildFromScratch          goa.Endpoint
@@ -234,6 +235,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ResumeBuild:                 NewResumeBuildEndpoint(s),
 		FinishBuildSetup:            NewFinishBuildSetupEndpoint(s),
 		StartBuildWorkers:           NewStartBuildWorkersEndpoint(s),
+		CheckBuildWorkingCopy:       NewCheckBuildWorkingCopyEndpoint(s),
 		SetAsideChange:              NewSetAsideChangeEndpoint(s),
 		RestoreSetAsideChange:       NewRestoreSetAsideChangeEndpoint(s),
 		RebuildFromScratch:          NewRebuildFromScratchEndpoint(s),
@@ -353,6 +355,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ResumeBuild = m(e.ResumeBuild)
 	e.FinishBuildSetup = m(e.FinishBuildSetup)
 	e.StartBuildWorkers = m(e.StartBuildWorkers)
+	e.CheckBuildWorkingCopy = m(e.CheckBuildWorkingCopy)
 	e.SetAsideChange = m(e.SetAsideChange)
 	e.RestoreSetAsideChange = m(e.RestoreSetAsideChange)
 	e.RebuildFromScratch = m(e.RebuildFromScratch)
@@ -1165,6 +1168,15 @@ func NewStartBuildWorkersEndpoint(s Service) goa.Endpoint {
 	return func(ctx context.Context, req any) (any, error) {
 		p := req.(*StartBuildWorkersPayload)
 		return s.StartBuildWorkers(ctx, p)
+	}
+}
+
+// NewCheckBuildWorkingCopyEndpoint returns an endpoint function that calls the
+// method "check_build_working_copy" of service "highbay".
+func NewCheckBuildWorkingCopyEndpoint(s Service) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CheckBuildWorkingCopyPayload)
+		return s.CheckBuildWorkingCopy(ctx, p)
 	}
 }
 

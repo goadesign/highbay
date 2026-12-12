@@ -885,10 +885,11 @@ func (u *BuildSetupState) UnmarshalJSON(data []byte) error {
 
 // BuildWorkerBlock holds exactly one of its branch values.
 type BuildWorkerBlock struct {
-	kind           BuildWorkerBlockKind
-	endedManaged   *EndedManagedWorkerTransport
-	needsAttention *BuildWorkerBlockNeedsAttentionTransport
-	unavailable    *UnavailableBuildWorkerTransport
+	kind              BuildWorkerBlockKind
+	endedManaged      *EndedManagedWorkerTransport
+	needsAttention    *BuildWorkerBlockNeedsAttentionTransport
+	unavailable       *UnavailableBuildWorkerTransport
+	workingCopyReview *WorkingCopyReviewTransport
 }
 
 // BuildWorkerBlockKind records which BuildWorkerBlock branch is selected.
@@ -901,6 +902,8 @@ const (
 	BuildWorkerBlockKindNeedsAttention BuildWorkerBlockKind = "needs_attention"
 	// BuildWorkerBlockKindUnavailable identifies the unavailable branch.
 	BuildWorkerBlockKindUnavailable BuildWorkerBlockKind = "unavailable"
+	// BuildWorkerBlockKindWorkingCopyReview identifies the working_copy_review branch.
+	BuildWorkerBlockKindWorkingCopyReview BuildWorkerBlockKind = "working_copy_review"
 )
 
 // Kind returns the selected branch.
@@ -980,6 +983,30 @@ func (u *BuildWorkerBlock) SetUnavailable(v *UnavailableBuildWorkerTransport) {
 	}
 }
 
+// NewBuildWorkerBlockWorkingCopyReview constructs BuildWorkerBlock with the working_copy_review branch set.
+func NewBuildWorkerBlockWorkingCopyReview(v *WorkingCopyReviewTransport) BuildWorkerBlock {
+	return BuildWorkerBlock{
+		kind:              BuildWorkerBlockKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
+// AsWorkingCopyReview returns the value when the working_copy_review branch is selected.
+func (u BuildWorkerBlock) AsWorkingCopyReview() (_ *WorkingCopyReviewTransport, ok bool) {
+	if u.kind != BuildWorkerBlockKindWorkingCopyReview {
+		return
+	}
+	return u.workingCopyReview, true
+}
+
+// SetWorkingCopyReview selects the working_copy_review branch and stores v.
+func (u *BuildWorkerBlock) SetWorkingCopyReview(v *WorkingCopyReviewTransport) {
+	*u = BuildWorkerBlock{
+		kind:              BuildWorkerBlockKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u BuildWorkerBlock) Validate() error {
 	_, err := u.Value()
@@ -995,6 +1022,7 @@ func (u BuildWorkerBlock) Value() (any, error) {
 			string(BuildWorkerBlockKindEndedManaged),
 			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
+			string(BuildWorkerBlockKindWorkingCopyReview),
 		})
 	case BuildWorkerBlockKindEndedManaged:
 		if u.endedManaged == nil {
@@ -1011,11 +1039,17 @@ func (u BuildWorkerBlock) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
 		}
 		return u.unavailable, nil
+	case BuildWorkerBlockKindWorkingCopyReview:
+		if u.workingCopyReview == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
+		}
+		return u.workingCopyReview, nil
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(BuildWorkerBlockKindEndedManaged),
 			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
+			string(BuildWorkerBlockKindWorkingCopyReview),
 		})
 	}
 }
@@ -1093,6 +1127,12 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetUnavailable(v)
+	case string(BuildWorkerBlockKindWorkingCopyReview):
+		var v *WorkingCopyReviewTransport
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkingCopyReview(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("kind", "BuildWorkerBlock")
@@ -1101,6 +1141,7 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 			string(BuildWorkerBlockKindEndedManaged),
 			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
+			string(BuildWorkerBlockKindWorkingCopyReview),
 		})
 	}
 	return nil

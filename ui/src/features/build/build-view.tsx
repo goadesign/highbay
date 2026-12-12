@@ -5,6 +5,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { WorkspaceAddress } from "../../domain/journey";
+import { formatRelativeTime } from "../../domain/roles";
 import type { Transport } from "../../transport";
 import type {
   AutoVerifyFailure, BuildTargetProgress, BuildVerificationProgress, BuildWorkerBlocker,
@@ -71,6 +72,8 @@ export interface PausableBuild {
   pause: () => void;
 }
 
+type WorkingCopyReview = Extract<BuildWorkerBlocker["blocker"], { kind: "working_copy_review" }>;
+
 interface BuildViewProps {
   targetID?: string;
   heading: string;
@@ -101,6 +104,10 @@ interface BuildViewProps {
   singleServiceKey?: string;
   onFocusAgent?: (role: TeamRoleState) => void;
   onVerifyNow?: () => void;
+  copyReviews?: {
+    requests: readonly { review: WorkingCopyReview; workerName: string; role?: TeamRoleState }[];
+    recheck: (reviewID: WorkingCopyReview["id"]) => void;
+  };
   verdict?: WorkspaceAddress;
   onAddWaiting?: () => void;
   agreedDesign?: React.ReactNode;
@@ -340,7 +347,7 @@ export function BuildView({
   included, waiting, proposals, discarded, onNavigate,
   offline = false, request, workerActions, activityFocusHandle, onActivityFocused,
   serviceTitles, flowLabels, flowServices, singleServiceKey, onFocusAgent,
-  onVerifyNow, verdict, onAddWaiting, agreedDesign, testFeedback,
+  onVerifyNow, copyReviews, verdict, onAddWaiting, agreedDesign, testFeedback,
   notice, onRetryRead, recovery, controls, busy,
 }: BuildViewProps) {
   const [changeToSetAside, setChangeToSetAside] = useState<SetAsideSelection>();
@@ -650,6 +657,35 @@ export function BuildView({
             }
           }}
         >
+          {copyReviews?.requests.map(({ review, workerName, role }) => (
+            <Alert key={review.id} variant="warning" data-copy-review={review.id}>
+              <strong>Review changes in {workerName}’s copy</strong>
+              <p>
+                Highbay kept {review.path_count} affected {review.path_count === 1 ? "path" : "paths"} in <code>{review.folder}</code>.
+                {" "}Checked <time dateTime={review.observed_at}>{formatRelativeTime(Date.parse(review.observed_at), nowMs)}</time>.
+              </p>
+              <p>
+                {review.branch === undefined ? "The copy was detached." : <>The copy was on <code>{review.branch}</code>.</>}
+                {" "}The assignment uses <code>{review.expected_branch}</code>. Preserve the changes before checking again.
+              </p>
+              {review.paths.length === 0 ? null : (
+                <ul className="build-conflicts" aria-label="Affected paths">
+                  {review.paths.map((path, index) => <li key={index}><code>{path}</code></li>)}
+                </ul>
+              )}
+              <div className="workspace-actions">
+                <Button variant="primary" disabled={busy || offline} onClick={() => copyReviews.recheck(review.id)}>Check the copy again</Button>
+                {role === undefined || workerActions === undefined ? null : (
+                  <Button variant="secondary" disabled={busy || offline} onClick={() => workerActions.message(role)}>Message Builder</Button>
+                )}
+                {role === undefined || !role.has_terminal || workerActions === undefined ? null : (
+                  <Button variant="secondary" disabled={busy || offline} onClick={(event) => workerActions.terminal(role, event.currentTarget)}>
+                    {workerActions.visibleTerminal === role.handle ? "Close terminal" : "Open terminal"}
+                  </Button>
+                )}
+              </div>
+            </Alert>
+          ))}
           <BuildDetailPane
             key={selectedRow?.key}
             targetID={targetID}

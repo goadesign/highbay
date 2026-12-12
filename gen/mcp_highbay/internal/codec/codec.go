@@ -8280,6 +8280,13 @@ func ValidateGetBuildResultBuildWorkerBlockerTransport(value *GetBuildResultBuil
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "working_copy_review":
+				actual, _ := value.Blocker.AsWorkingCopyReview()
+				if actual != nil {
+					if err2 := ValidateGetBuildResultWorkingCopyReviewTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -8615,6 +8622,15 @@ func ValidateGetBuildResultOperatorEvaluatorTestsTransport(value *GetBuildResult
 		return goa.MissingFieldError("body", "JSON value")
 	}
 
+	return err
+}
+
+// GetBuildResultRepositoryCommitTransport stores JSON fields until they have been validated.
+type GetBuildResultRepositoryCommitTransport string
+
+// ValidateGetBuildResultRepositoryCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultRepositoryCommitTransport(value GetBuildResultRepositoryCommitTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
 	return err
 }
 
@@ -9654,6 +9670,99 @@ type GetBuildResultVerificationStageTransport string
 func ValidateGetBuildResultVerificationStageTransport(value GetBuildResultVerificationStageTransport) (err error) {
 	if !(string(value) == "checkout" || string(value) == "build" || string(value) == "compile" || string(value) == "describe" || string(value) == "suite" || string(value) == "report" || string(value) == "supervise") {
 		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+	}
+	return err
+}
+
+// GetBuildResultWorkingCopyReviewIDTransport stores JSON fields until they have been validated.
+type GetBuildResultWorkingCopyReviewIDTransport string
+
+// ValidateGetBuildResultWorkingCopyReviewIDTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultWorkingCopyReviewIDTransport(value GetBuildResultWorkingCopyReviewIDTransport) (err error) {
+	err = goa.MergeErrors(err, goa.ValidatePattern("body", string(value), "^[0-9a-f]{32}$"))
+	return err
+}
+
+// GetBuildResultWorkingCopyReviewTransport stores JSON fields until they have been validated.
+type GetBuildResultWorkingCopyReviewTransport struct {
+	// Identity of this request to review a working copy.
+	ID *GetBuildResultWorkingCopyReviewIDTransport `json:"id"`
+	// Path of the Builder's working copy relative to the project.
+	Folder *string `json:"folder"`
+	// The checked-out branch. Omitted for a detached checkout.
+	Branch *string `json:"branch,omitempty"`
+	// Commit checked out when Highbay observed the block.
+	Commit *GetBuildResultRepositoryCommitTransport `json:"commit"`
+	// The branch the Builder is assigned to.
+	ExpectedBranch *string `json:"expected_branch"`
+	// The assigned branch's expected base commit.
+	ExpectedBase *GetBuildResultRepositoryCommitTransport `json:"expected_base"`
+	// Up to five affected paths from the working copy check.
+	Paths []string `json:"paths"`
+	// Total affected paths in that check.
+	PathCount *int `json:"path_count"`
+	// Time the check captured this evidence.
+	ObservedAt *string `json:"observed_at"`
+}
+
+// ValidateGetBuildResultWorkingCopyReviewTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBuildResultWorkingCopyReviewTransport(value *GetBuildResultWorkingCopyReviewTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if value.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.ExpectedBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_branch", "body"))
+	}
+	if value.ExpectedBase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_base", "body"))
+	}
+	if value.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if value.PathCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path_count", "body"))
+	}
+	if value.ObservedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed_at", "body"))
+	}
+	if value.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", string(*value.ID), "^[0-9a-f]{32}$"))
+	}
+	if value.Folder != nil {
+		if utf8.RuneCountInString(*value.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *value.Folder, utf8.RuneCountInString(*value.Folder), 1, true))
+		}
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.ExpectedBranch != nil {
+		if utf8.RuneCountInString(*value.ExpectedBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.expected_branch", *value.ExpectedBranch, utf8.RuneCountInString(*value.ExpectedBranch), 1, true))
+		}
+	}
+	if value.ExpectedBase != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_base", string(*value.ExpectedBase), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if len(value.Paths) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.paths", value.Paths, len(value.Paths), 5, false))
+	}
+	if value.PathCount != nil {
+		if *value.PathCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.path_count", *value.PathCount, 0, true))
+		}
+	}
+	if value.ObservedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.observed_at", *value.ObservedAt, goa.FormatDateTime))
 	}
 	return err
 }
@@ -31982,19 +32091,21 @@ func (u GetBuildResultBuildSetupStateTransport) MarshalJSON() ([]byte, error) {
 
 // GetBuildResultBuildWorkerBlockTransport stores exactly one selected Goa OneOf branch.
 type GetBuildResultBuildWorkerBlockTransport struct {
-	kind           GetBuildResultBuildWorkerBlockTransportKind
-	EndedManaged   *GetBuildResultEndedManagedWorkerTransport
-	NeedsAttention *GetBuildResultBuildWorkerBlockNeedsAttentionTransport
-	Unavailable    *GetBuildResultUnavailableBuildWorkerTransport
+	kind              GetBuildResultBuildWorkerBlockTransportKind
+	EndedManaged      *GetBuildResultEndedManagedWorkerTransport
+	NeedsAttention    *GetBuildResultBuildWorkerBlockNeedsAttentionTransport
+	Unavailable       *GetBuildResultUnavailableBuildWorkerTransport
+	WorkingCopyReview *GetBuildResultWorkingCopyReviewTransport
 }
 
 // GetBuildResultBuildWorkerBlockTransportKind identifies the selected branch of GetBuildResultBuildWorkerBlockTransport.
 type GetBuildResultBuildWorkerBlockTransportKind string
 
 const (
-	GetBuildResultBuildWorkerBlockTransportKindEndedManaged   GetBuildResultBuildWorkerBlockTransportKind = "ended_managed"
-	GetBuildResultBuildWorkerBlockTransportKindNeedsAttention GetBuildResultBuildWorkerBlockTransportKind = "needs_attention"
-	GetBuildResultBuildWorkerBlockTransportKindUnavailable    GetBuildResultBuildWorkerBlockTransportKind = "unavailable"
+	GetBuildResultBuildWorkerBlockTransportKindEndedManaged      GetBuildResultBuildWorkerBlockTransportKind = "ended_managed"
+	GetBuildResultBuildWorkerBlockTransportKindNeedsAttention    GetBuildResultBuildWorkerBlockTransportKind = "needs_attention"
+	GetBuildResultBuildWorkerBlockTransportKindUnavailable       GetBuildResultBuildWorkerBlockTransportKind = "unavailable"
+	GetBuildResultBuildWorkerBlockTransportKindWorkingCopyReview GetBuildResultBuildWorkerBlockTransportKind = "working_copy_review"
 )
 
 // Kind returns the selected branch.
@@ -32059,6 +32170,25 @@ func (u *GetBuildResultBuildWorkerBlockTransport) SetUnavailable(value *GetBuild
 	u.Unavailable = value
 }
 
+// NewGetBuildResultBuildWorkerBlockTransportWorkingCopyReview creates GetBuildResultBuildWorkerBlockTransport with its working_copy_review branch selected.
+func NewGetBuildResultBuildWorkerBlockTransportWorkingCopyReview(value *GetBuildResultWorkingCopyReviewTransport) GetBuildResultBuildWorkerBlockTransport {
+	return GetBuildResultBuildWorkerBlockTransport{kind: GetBuildResultBuildWorkerBlockTransportKindWorkingCopyReview, WorkingCopyReview: value}
+}
+
+// AsWorkingCopyReview returns the working_copy_review branch when it is selected.
+func (u GetBuildResultBuildWorkerBlockTransport) AsWorkingCopyReview() (_ *GetBuildResultWorkingCopyReviewTransport, ok bool) {
+	if u.kind != GetBuildResultBuildWorkerBlockTransportKindWorkingCopyReview {
+		return
+	}
+	return u.WorkingCopyReview, true
+}
+
+// SetWorkingCopyReview selects the working_copy_review branch.
+func (u *GetBuildResultBuildWorkerBlockTransport) SetWorkingCopyReview(value *GetBuildResultWorkingCopyReviewTransport) {
+	u.kind = GetBuildResultBuildWorkerBlockTransportKindWorkingCopyReview
+	u.WorkingCopyReview = value
+}
+
 // Validate checks that one complete branch is selected.
 func (u GetBuildResultBuildWorkerBlockTransport) Validate() error {
 	switch u.kind {
@@ -32077,10 +32207,15 @@ func (u GetBuildResultBuildWorkerBlockTransport) Validate() error {
 			return goa.MissingFieldError("value", "GetBuildResultBuildWorkerBlockTransport")
 		}
 		return nil
+	case GetBuildResultBuildWorkerBlockTransportKindWorkingCopyReview:
+		if u.WorkingCopyReview == nil {
+			return goa.MissingFieldError("value", "GetBuildResultBuildWorkerBlockTransport")
+		}
+		return nil
 	case "":
 		return goa.MissingFieldError("kind", "GetBuildResultBuildWorkerBlockTransport")
 	default:
-		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetBuildResultBuildWorkerBlockTransportKindEndedManaged), string(GetBuildResultBuildWorkerBlockTransportKindNeedsAttention), string(GetBuildResultBuildWorkerBlockTransportKindUnavailable)})
+		return goa.InvalidEnumValueError("kind", u.kind, []any{string(GetBuildResultBuildWorkerBlockTransportKindEndedManaged), string(GetBuildResultBuildWorkerBlockTransportKindNeedsAttention), string(GetBuildResultBuildWorkerBlockTransportKindUnavailable), string(GetBuildResultBuildWorkerBlockTransportKindWorkingCopyReview)})
 	}
 }
 
@@ -32097,6 +32232,8 @@ func (u GetBuildResultBuildWorkerBlockTransport) MarshalJSON() ([]byte, error) {
 		value = u.NeedsAttention
 	case GetBuildResultBuildWorkerBlockTransportKindUnavailable:
 		value = u.Unavailable
+	case GetBuildResultBuildWorkerBlockTransportKindWorkingCopyReview:
+		value = u.WorkingCopyReview
 	default:
 		return nil, fmt.Errorf("unexpected GetBuildResultBuildWorkerBlockTransport branch %q", u.kind)
 	}
@@ -44094,6 +44231,15 @@ func encodeBuildWorkerBlockerToGetBuildResultBuildWorkerBlockerTransport(v *high
 		}
 		u := blockerValue
 		u.SetUnavailable((*GetBuildResultUnavailableBuildWorkerTransport)(obj))
+		blockerValue = u
+	case "working_copy_review":
+		actual, _ := v.Blocker.AsWorkingCopyReview()
+		var obj *GetBuildResultWorkingCopyReviewTransport
+		if actual != nil {
+			obj = encodeWorkingCopyReviewToGetBuildResultWorkingCopyReviewTransport(actual)
+		}
+		u := blockerValue
+		u.SetWorkingCopyReview((*GetBuildResultWorkingCopyReviewTransport)(obj))
 		blockerValue = u
 	}
 	res.Blocker = &blockerValue
@@ -56310,6 +56456,28 @@ func encodeVerificationScenariosToVerifyChangeResultVerificationScenariosTranspo
 	}
 	stage := VerifyChangeResultVerificationStageTransport(v.Stage)
 	res.Stage = &stage
+
+	return res
+}
+
+func encodeWorkingCopyReviewToGetBuildResultWorkingCopyReviewTransport(v *highbay.WorkingCopyReview) *GetBuildResultWorkingCopyReviewTransport {
+	res := &GetBuildResultWorkingCopyReviewTransport{
+		Folder:         &v.Folder,
+		Branch:         v.Branch,
+		ExpectedBranch: &v.ExpectedBranch,
+		PathCount:      &v.PathCount,
+		ObservedAt:     &v.ObservedAt,
+	}
+	id := GetBuildResultWorkingCopyReviewIDTransport(v.ID)
+	res.ID = &id
+	commit := GetBuildResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+	expectedBase := GetBuildResultRepositoryCommitTransport(v.ExpectedBase)
+	res.ExpectedBase = &expectedBase
+	res.Paths = make([]string, len(v.Paths))
+	for i, val := range v.Paths {
+		res.Paths[i] = val
+	}
 
 	return res
 }

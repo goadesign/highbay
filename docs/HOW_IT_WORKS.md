@@ -332,6 +332,12 @@ the build, Highbay carries committed work forward and checks it against the new
 design. A Builder's unfinished files stay in its working copy until it can take
 the new assignment.
 
+If a Builder's copy holds changes that need your review, **Build** and **Needs
+you** show the affected paths. Highbay keeps the copy as it found it. Open the
+Builder's terminal or send the Builder a message to review which changes to
+preserve. After preserving them, select **Check the copy again**. Highbay
+notifies the Builder when its assignment can resume.
+
 ### What a build adds
 
 A build links the agreed revision, generated code, service changes, and

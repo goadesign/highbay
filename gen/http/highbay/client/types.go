@@ -2805,6 +2805,36 @@ type StartBuildWorkersResponseBody struct {
 	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
 }
 
+// CheckBuildWorkingCopyResponseBody is the type of the "highbay" service
+// "check_build_working_copy" endpoint HTTP response body.
+type CheckBuildWorkingCopyResponseBody struct {
+	// Newest accepted target, including one whose setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+	// Earlier published target when workers are still on it while the newest
+	// target is prepared.
+	PreviousTarget *BuildTargetResponseBody `form:"previous_target,omitempty" json:"previous_target,omitempty" xml:"previous_target,omitempty"`
+	// The saved setup outcome for the newest target.
+	Setup *BuildTargetSetupResponseBody `form:"setup,omitempty" json:"setup,omitempty" xml:"setup,omitempty"`
+	// Work the build is doing or the next outcome the owner can act on. Pause is
+	// recorded independently.
+	Phase *string `form:"phase,omitempty" json:"phase,omitempty" xml:"phase,omitempty"`
+	// Whether Highbay has paused build assignment and checks for the target.
+	Paused *bool `form:"paused,omitempty" json:"paused,omitempty" xml:"paused,omitempty"`
+	// User-owned worker sessions still observed running after a pause.
+	RunningAttachedWorkers []*BuildWorkerResponseBody `form:"running_attached_workers,omitempty" json:"running_attached_workers,omitempty" xml:"running_attached_workers,omitempty"`
+	// Assigned workers observed unable to continue after setup.
+	WorkerBlockers []*BuildWorkerBlockerResponseBody `form:"worker_blockers,omitempty" json:"worker_blockers,omitempty" xml:"worker_blockers,omitempty"`
+	// Exact candidate available for verification or trial when the target has
+	// assembled.
+	AssembledCommit *string `form:"assembled_commit,omitempty" json:"assembled_commit,omitempty" xml:"assembled_commit,omitempty"`
+	// Saved failure when automatic verification could not start on the current
+	// assembled candidate; omitted once verification starts or before automatic
+	// verification runs.
+	AutoVerifyFailure *AutoVerifyFailureResponseBody `form:"auto_verify_failure,omitempty" json:"auto_verify_failure,omitempty" xml:"auto_verify_failure,omitempty"`
+	// Saved verification attempts when this target has been checked.
+	Verification *BuildVerificationProgressResponseBody `form:"verification,omitempty" json:"verification,omitempty" xml:"verification,omitempty"`
+}
+
 // SetAsideChangeResponseBody is the type of the "highbay" service
 // "set_aside_change" endpoint HTTP response body.
 type SetAsideChangeResponseBody struct {
@@ -4379,9 +4409,9 @@ type VerifyChangeNoTestLayoutResponseBody struct {
 type VerifyChangeCopyOffBranchResponseBody struct {
 	// Error name.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// The facts and the goal in words, ending with the call to make again. A name
-	// the agent chose is shown shell-quoted when it is printable, and as "a name
-	// that is not shown" otherwise.
+	// The observed Git facts and the next action. A name the agent chose is shown
+	// shell-quoted when it is printable, and as "a name that is not shown"
+	// otherwise.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
@@ -4989,9 +5019,9 @@ type GenerateCodeConflictResponseBody struct {
 type GenerateCodeCopyOffBranchResponseBody struct {
 	// Error name.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// The facts and the goal in words, ending with the call to make again. A name
-	// the agent chose is shown shell-quoted when it is printable, and as "a name
-	// that is not shown" otherwise.
+	// The observed Git facts and the next action. A name the agent chose is shown
+	// shell-quoted when it is printable, and as "a name that is not shown"
+	// otherwise.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
@@ -5143,9 +5173,9 @@ type CheckProjectConflictResponseBody struct {
 type CheckProjectCopyOffBranchResponseBody struct {
 	// Error name.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// The facts and the goal in words, ending with the call to make again. A name
-	// the agent chose is shown shell-quoted when it is printable, and as "a name
-	// that is not shown" otherwise.
+	// The observed Git facts and the next action. A name the agent chose is shown
+	// shell-quoted when it is printable, and as "a name that is not shown"
+	// otherwise.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
@@ -5334,9 +5364,9 @@ type UpdateDependenciesConflictResponseBody struct {
 type UpdateDependenciesCopyOffBranchResponseBody struct {
 	// Error name.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// The facts and the goal in words, ending with the call to make again. A name
-	// the agent chose is shown shell-quoted when it is printable, and as "a name
-	// that is not shown" otherwise.
+	// The observed Git facts and the next action. A name the agent chose is shown
+	// shell-quoted when it is printable, and as "a name that is not shown"
+	// otherwise.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
@@ -8835,9 +8865,9 @@ type GetBuilderAssignmentWorkingFolderMissingResponseBody struct {
 type GetBuilderAssignmentCopyOffBranchResponseBody struct {
 	// Error name.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// The facts and the goal in words, ending with the call to make again. A name
-	// the agent chose is shown shell-quoted when it is printable, and as "a name
-	// that is not shown" otherwise.
+	// The observed Git facts and the next action. A name the agent chose is shown
+	// shell-quoted when it is printable, and as "a name that is not shown"
+	// otherwise.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
@@ -8994,9 +9024,9 @@ type GetTestWriterAssignmentWorkingFolderMissingResponseBody struct {
 type GetTestWriterAssignmentCopyOffBranchResponseBody struct {
 	// Error name.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// The facts and the goal in words, ending with the call to make again. A name
-	// the agent chose is shown shell-quoted when it is printable, and as "a name
-	// that is not shown" otherwise.
+	// The observed Git facts and the next action. A name the agent chose is shown
+	// shell-quoted when it is printable, and as "a name that is not shown"
+	// otherwise.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
@@ -9151,9 +9181,9 @@ type ReportTestsFinishedConflictResponseBody struct {
 type ReportTestsFinishedCopyOffBranchResponseBody struct {
 	// Error name.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
-	// The facts and the goal in words, ending with the call to make again. A name
-	// the agent chose is shown shell-quoted when it is printable, and as "a name
-	// that is not shown" otherwise.
+	// The observed Git facts and the next action. A name the agent chose is shown
+	// shell-quoted when it is printable, and as "a name that is not shown"
+	// otherwise.
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 	// The branch checked out in the copy, as message shows it; absent when the
 	// copy is detached.
@@ -9803,6 +9833,76 @@ type StartBuildWorkersUnavailableResponseBody struct {
 // StartBuildWorkersForbiddenResponseBody is the type of the "highbay" service
 // "start_build_workers" endpoint HTTP response body for the "forbidden" error.
 type StartBuildWorkersForbiddenResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckBuildWorkingCopyConflictResponseBody is the type of the "highbay"
+// service "check_build_working_copy" endpoint HTTP response body for the
+// "conflict" error.
+type CheckBuildWorkingCopyConflictResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckBuildWorkingCopyTargetChangedResponseBody is the type of the "highbay"
+// service "check_build_working_copy" endpoint HTTP response body for the
+// "target_changed" error.
+type CheckBuildWorkingCopyTargetChangedResponseBody struct {
+	// Error name.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// What the owner can review before trying the action again.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Newest target already accepted into the open build, including a target whose
+	// setup is still underway.
+	Target *BuildTargetResponseBody `form:"target,omitempty" json:"target,omitempty" xml:"target,omitempty"`
+}
+
+// CheckBuildWorkingCopyUnavailableResponseBody is the type of the "highbay"
+// service "check_build_working_copy" endpoint HTTP response body for the
+// "unavailable" error.
+type CheckBuildWorkingCopyUnavailableResponseBody struct {
+	// Name is the name of this class of errors.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// ID is a unique identifier for this particular occurrence of the problem.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Message is a human-readable explanation specific to this occurrence of the
+	// problem.
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Is the error temporary?
+	Temporary *bool `form:"temporary,omitempty" json:"temporary,omitempty" xml:"temporary,omitempty"`
+	// Is the error a timeout?
+	Timeout *bool `form:"timeout,omitempty" json:"timeout,omitempty" xml:"timeout,omitempty"`
+	// Is the error a server-side fault?
+	Fault *bool `form:"fault,omitempty" json:"fault,omitempty" xml:"fault,omitempty"`
+}
+
+// CheckBuildWorkingCopyForbiddenResponseBody is the type of the "highbay"
+// service "check_build_working_copy" endpoint HTTP response body for the
+// "forbidden" error.
+type CheckBuildWorkingCopyForbiddenResponseBody struct {
 	// Name is the name of this class of errors.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// ID is a unique identifier for this particular occurrence of the problem.
@@ -12971,8 +13071,8 @@ type BuildTargetResponseBody struct {
 // WorkspaceAttentionResponseBody is used to define fields on response body
 // types.
 type WorkspaceAttentionResponseBody struct {
-	// The proposal, design question, Design update, agent request, or passing
-	// verdict.
+	// The proposal, design question, Design update, agent request, working copy
+	// review, or passing verdict.
 	Request *WorkspaceRequestResponseBody `form:"request,omitempty" json:"request,omitempty" xml:"request,omitempty"`
 }
 
@@ -13031,6 +13131,15 @@ type TeamMessageRefResponseBody struct {
 	// Unix timestamp in milliseconds recorded by Chorus when the message was
 	// posted.
 	SentAtMs *int64 `form:"sent_at_ms,omitempty" json:"sent_at_ms,omitempty" xml:"sent_at_ms,omitempty"`
+}
+
+// WorkspaceWorkingCopyReviewResponseBody is used to define fields on response
+// body types.
+type WorkspaceWorkingCopyReviewResponseBody struct {
+	// The build target displaying the review.
+	TargetID *string `form:"target_id,omitempty" json:"target_id,omitempty" xml:"target_id,omitempty"`
+	// Identity of that review within the displayed target.
+	ReviewID *string `form:"review_id,omitempty" json:"review_id,omitempty" xml:"review_id,omitempty"`
 }
 
 // WorkspaceVerdictResponseBody is used to define fields on response body types.
@@ -13175,6 +13284,29 @@ type BuildWorkerBlockNeedsAttentionResponseBody struct {
 // UnavailableBuildWorkerResponseBody is used to define fields on response body
 // types.
 type UnavailableBuildWorkerResponseBody struct {
+}
+
+// WorkingCopyReviewResponseBody is used to define fields on response body
+// types.
+type WorkingCopyReviewResponseBody struct {
+	// Identity of this request to review a working copy.
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// Path of the Builder's working copy relative to the project.
+	Folder *string `form:"folder,omitempty" json:"folder,omitempty" xml:"folder,omitempty"`
+	// The checked-out branch. Omitted for a detached checkout.
+	Branch *string `form:"branch,omitempty" json:"branch,omitempty" xml:"branch,omitempty"`
+	// Commit checked out when Highbay observed the block.
+	Commit *string `form:"commit,omitempty" json:"commit,omitempty" xml:"commit,omitempty"`
+	// The branch the Builder is assigned to.
+	ExpectedBranch *string `form:"expected_branch,omitempty" json:"expected_branch,omitempty" xml:"expected_branch,omitempty"`
+	// The assigned branch's expected base commit.
+	ExpectedBase *string `form:"expected_base,omitempty" json:"expected_base,omitempty" xml:"expected_base,omitempty"`
+	// Up to five affected paths from the working copy check.
+	Paths []string `form:"paths,omitempty" json:"paths,omitempty" xml:"paths,omitempty"`
+	// Total affected paths in that check.
+	PathCount *int `form:"path_count,omitempty" json:"path_count,omitempty" xml:"path_count,omitempty"`
+	// Time the check captured this evidence.
+	ObservedAt *string `form:"observed_at,omitempty" json:"observed_at,omitempty" xml:"observed_at,omitempty"`
 }
 
 // AutoVerifyFailureResponseBody is used to define fields on response body
@@ -17577,10 +17709,11 @@ func (u *BuildSetupStateResponseBody) UnmarshalJSON(data []byte) error {
 
 // BuildWorkerBlockResponseBody holds exactly one of its branch values.
 type BuildWorkerBlockResponseBody struct {
-	kind           BuildWorkerBlockResponseBodyKind
-	endedManaged   *EndedManagedWorkerResponseBody
-	needsAttention *BuildWorkerBlockNeedsAttentionResponseBody
-	unavailable    *UnavailableBuildWorkerResponseBody
+	kind              BuildWorkerBlockResponseBodyKind
+	endedManaged      *EndedManagedWorkerResponseBody
+	needsAttention    *BuildWorkerBlockNeedsAttentionResponseBody
+	unavailable       *UnavailableBuildWorkerResponseBody
+	workingCopyReview *WorkingCopyReviewResponseBody
 }
 
 // BuildWorkerBlockResponseBodyKind records which BuildWorkerBlockResponseBody branch is selected.
@@ -17593,6 +17726,8 @@ const (
 	BuildWorkerBlockResponseBodyKindNeedsAttention BuildWorkerBlockResponseBodyKind = "needs_attention"
 	// BuildWorkerBlockResponseBodyKindUnavailable identifies the unavailable branch.
 	BuildWorkerBlockResponseBodyKindUnavailable BuildWorkerBlockResponseBodyKind = "unavailable"
+	// BuildWorkerBlockResponseBodyKindWorkingCopyReview identifies the working_copy_review branch.
+	BuildWorkerBlockResponseBodyKindWorkingCopyReview BuildWorkerBlockResponseBodyKind = "working_copy_review"
 )
 
 // Kind returns the selected branch.
@@ -17672,6 +17807,30 @@ func (u *BuildWorkerBlockResponseBody) SetUnavailable(v *UnavailableBuildWorkerR
 	}
 }
 
+// NewBuildWorkerBlockResponseBodyWorkingCopyReview constructs BuildWorkerBlockResponseBody with the working_copy_review branch set.
+func NewBuildWorkerBlockResponseBodyWorkingCopyReview(v *WorkingCopyReviewResponseBody) BuildWorkerBlockResponseBody {
+	return BuildWorkerBlockResponseBody{
+		kind:              BuildWorkerBlockResponseBodyKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
+// AsWorkingCopyReview returns the value when the working_copy_review branch is selected.
+func (u BuildWorkerBlockResponseBody) AsWorkingCopyReview() (_ *WorkingCopyReviewResponseBody, ok bool) {
+	if u.kind != BuildWorkerBlockResponseBodyKindWorkingCopyReview {
+		return
+	}
+	return u.workingCopyReview, true
+}
+
+// SetWorkingCopyReview selects the working_copy_review branch and stores v.
+func (u *BuildWorkerBlockResponseBody) SetWorkingCopyReview(v *WorkingCopyReviewResponseBody) {
+	*u = BuildWorkerBlockResponseBody{
+		kind:              BuildWorkerBlockResponseBodyKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u BuildWorkerBlockResponseBody) Validate() error {
 	_, err := u.Value()
@@ -17687,6 +17846,7 @@ func (u BuildWorkerBlockResponseBody) Value() (any, error) {
 			string(BuildWorkerBlockResponseBodyKindEndedManaged),
 			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
 			string(BuildWorkerBlockResponseBodyKindUnavailable),
+			string(BuildWorkerBlockResponseBodyKindWorkingCopyReview),
 		})
 	case BuildWorkerBlockResponseBodyKindEndedManaged:
 		if u.endedManaged == nil {
@@ -17703,11 +17863,17 @@ func (u BuildWorkerBlockResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
 		}
 		return u.unavailable, nil
+	case BuildWorkerBlockResponseBodyKindWorkingCopyReview:
+		if u.workingCopyReview == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlockResponseBody")
+		}
+		return u.workingCopyReview, nil
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(BuildWorkerBlockResponseBodyKindEndedManaged),
 			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
 			string(BuildWorkerBlockResponseBodyKindUnavailable),
+			string(BuildWorkerBlockResponseBodyKindWorkingCopyReview),
 		})
 	}
 }
@@ -17785,6 +17951,12 @@ func (u *BuildWorkerBlockResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetUnavailable(v)
+	case string(BuildWorkerBlockResponseBodyKindWorkingCopyReview):
+		var v *WorkingCopyReviewResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkingCopyReview(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("kind", "BuildWorkerBlockResponseBody")
@@ -17793,6 +17965,7 @@ func (u *BuildWorkerBlockResponseBody) UnmarshalJSON(data []byte) error {
 			string(BuildWorkerBlockResponseBodyKindEndedManaged),
 			string(BuildWorkerBlockResponseBodyKindNeedsAttention),
 			string(BuildWorkerBlockResponseBodyKindUnavailable),
+			string(BuildWorkerBlockResponseBodyKindWorkingCopyReview),
 		})
 	}
 	return nil
@@ -24182,12 +24355,13 @@ func (u *WorkspaceActivitySubjectResponseBody) UnmarshalJSON(data []byte) error 
 
 // WorkspaceRequestResponseBody holds exactly one of its branch values.
 type WorkspaceRequestResponseBody struct {
-	kind         WorkspaceRequestResponseBodyKind
-	proposal     *WorkspaceProposalResponseBody
-	question     *WorkspaceQuestionResponseBody
-	designUpdate *WorkspaceDesignUpdateResponseBody
-	agent        *WorkspaceAgentRequestResponseBody
-	verdict      *WorkspaceVerdictResponseBody
+	kind              WorkspaceRequestResponseBodyKind
+	proposal          *WorkspaceProposalResponseBody
+	question          *WorkspaceQuestionResponseBody
+	designUpdate      *WorkspaceDesignUpdateResponseBody
+	agent             *WorkspaceAgentRequestResponseBody
+	workingCopyReview *WorkspaceWorkingCopyReviewResponseBody
+	verdict           *WorkspaceVerdictResponseBody
 }
 
 // WorkspaceRequestResponseBodyKind records which WorkspaceRequestResponseBody branch is selected.
@@ -24202,6 +24376,8 @@ const (
 	WorkspaceRequestResponseBodyKindDesignUpdate WorkspaceRequestResponseBodyKind = "design_update"
 	// WorkspaceRequestResponseBodyKindAgent identifies the agent branch.
 	WorkspaceRequestResponseBodyKindAgent WorkspaceRequestResponseBodyKind = "agent"
+	// WorkspaceRequestResponseBodyKindWorkingCopyReview identifies the working_copy_review branch.
+	WorkspaceRequestResponseBodyKindWorkingCopyReview WorkspaceRequestResponseBodyKind = "working_copy_review"
 	// WorkspaceRequestResponseBodyKindVerdict identifies the verdict branch.
 	WorkspaceRequestResponseBodyKindVerdict WorkspaceRequestResponseBodyKind = "verdict"
 )
@@ -24307,6 +24483,30 @@ func (u *WorkspaceRequestResponseBody) SetAgent(v *WorkspaceAgentRequestResponse
 	}
 }
 
+// NewWorkspaceRequestResponseBodyWorkingCopyReview constructs WorkspaceRequestResponseBody with the working_copy_review branch set.
+func NewWorkspaceRequestResponseBodyWorkingCopyReview(v *WorkspaceWorkingCopyReviewResponseBody) WorkspaceRequestResponseBody {
+	return WorkspaceRequestResponseBody{
+		kind:              WorkspaceRequestResponseBodyKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
+// AsWorkingCopyReview returns the value when the working_copy_review branch is selected.
+func (u WorkspaceRequestResponseBody) AsWorkingCopyReview() (_ *WorkspaceWorkingCopyReviewResponseBody, ok bool) {
+	if u.kind != WorkspaceRequestResponseBodyKindWorkingCopyReview {
+		return
+	}
+	return u.workingCopyReview, true
+}
+
+// SetWorkingCopyReview selects the working_copy_review branch and stores v.
+func (u *WorkspaceRequestResponseBody) SetWorkingCopyReview(v *WorkspaceWorkingCopyReviewResponseBody) {
+	*u = WorkspaceRequestResponseBody{
+		kind:              WorkspaceRequestResponseBodyKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
 // NewWorkspaceRequestResponseBodyVerdict constructs WorkspaceRequestResponseBody with the verdict branch set.
 func NewWorkspaceRequestResponseBodyVerdict(v *WorkspaceVerdictResponseBody) WorkspaceRequestResponseBody {
 	return WorkspaceRequestResponseBody{
@@ -24347,6 +24547,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindQuestion),
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
+			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
 	case WorkspaceRequestResponseBodyKindProposal:
@@ -24369,6 +24570,11 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
 		}
 		return u.agent, nil
+	case WorkspaceRequestResponseBodyKindWorkingCopyReview:
+		if u.workingCopyReview == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
+		}
+		return u.workingCopyReview, nil
 	case WorkspaceRequestResponseBodyKindVerdict:
 		if u.verdict == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequestResponseBody")
@@ -24380,6 +24586,7 @@ func (u WorkspaceRequestResponseBody) Value() (any, error) {
 			string(WorkspaceRequestResponseBodyKindQuestion),
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
+			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
 	}
@@ -24440,6 +24647,12 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetAgent(v)
+	case string(WorkspaceRequestResponseBodyKindWorkingCopyReview):
+		var v *WorkspaceWorkingCopyReviewResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkingCopyReview(v)
 	case string(WorkspaceRequestResponseBodyKindVerdict):
 		var v *WorkspaceVerdictResponseBody
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -24455,6 +24668,7 @@ func (u *WorkspaceRequestResponseBody) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestResponseBodyKindQuestion),
 			string(WorkspaceRequestResponseBodyKindDesignUpdate),
 			string(WorkspaceRequestResponseBodyKindAgent),
+			string(WorkspaceRequestResponseBodyKindWorkingCopyReview),
 			string(WorkspaceRequestResponseBodyKindVerdict),
 		})
 	}
@@ -33981,6 +34195,104 @@ func NewStartBuildWorkersForbidden(body *StartBuildWorkersForbiddenResponseBody)
 	return v
 }
 
+// NewCheckBuildWorkingCopyBuildTargetProgressOK builds a "highbay" service
+// "check_build_working_copy" endpoint result from a HTTP "OK" response.
+func NewCheckBuildWorkingCopyBuildTargetProgressOK(body *CheckBuildWorkingCopyResponseBody) *highbay.BuildTargetProgress {
+	v := &highbay.BuildTargetProgress{
+		Phase:           *body.Phase,
+		Paused:          *body.Paused,
+		AssembledCommit: body.AssembledCommit,
+	}
+	v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
+	if body.PreviousTarget != nil {
+		v.PreviousTarget = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.PreviousTarget)
+	}
+	v.Setup = unmarshalBuildTargetSetupResponseBodyToHighbayBuildTargetSetup(body.Setup)
+	v.RunningAttachedWorkers = make([]*highbay.BuildWorker, len(body.RunningAttachedWorkers))
+	for i, val := range body.RunningAttachedWorkers {
+		if val == nil {
+			v.RunningAttachedWorkers[i] = nil
+			continue
+		}
+		v.RunningAttachedWorkers[i] = unmarshalBuildWorkerResponseBodyToHighbayBuildWorker(val)
+	}
+	v.WorkerBlockers = make([]*highbay.BuildWorkerBlocker, len(body.WorkerBlockers))
+	for i, val := range body.WorkerBlockers {
+		if val == nil {
+			v.WorkerBlockers[i] = nil
+			continue
+		}
+		v.WorkerBlockers[i] = unmarshalBuildWorkerBlockerResponseBodyToHighbayBuildWorkerBlocker(val)
+	}
+	if body.AutoVerifyFailure != nil {
+		v.AutoVerifyFailure = unmarshalAutoVerifyFailureResponseBodyToHighbayAutoVerifyFailure(body.AutoVerifyFailure)
+	}
+	if body.Verification != nil {
+		v.Verification = unmarshalBuildVerificationProgressResponseBodyToHighbayBuildVerificationProgress(body.Verification)
+	}
+
+	return v
+}
+
+// NewCheckBuildWorkingCopyConflict builds a highbay service
+// check_build_working_copy endpoint conflict error.
+func NewCheckBuildWorkingCopyConflict(body *CheckBuildWorkingCopyConflictResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckBuildWorkingCopyTargetChanged builds a highbay service
+// check_build_working_copy endpoint target_changed error.
+func NewCheckBuildWorkingCopyTargetChanged(body *CheckBuildWorkingCopyTargetChangedResponseBody) *highbay.BuildTargetChanged {
+	v := &highbay.BuildTargetChanged{
+		Name:    *body.Name,
+		Message: *body.Message,
+	}
+	if body.Target != nil {
+		v.Target = unmarshalBuildTargetResponseBodyToHighbayBuildTarget(body.Target)
+	}
+
+	return v
+}
+
+// NewCheckBuildWorkingCopyUnavailable builds a highbay service
+// check_build_working_copy endpoint unavailable error.
+func NewCheckBuildWorkingCopyUnavailable(body *CheckBuildWorkingCopyUnavailableResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
+// NewCheckBuildWorkingCopyForbidden builds a highbay service
+// check_build_working_copy endpoint forbidden error.
+func NewCheckBuildWorkingCopyForbidden(body *CheckBuildWorkingCopyForbiddenResponseBody) *goa.ServiceError {
+	v := &goa.ServiceError{
+		Name:      *body.Name,
+		ID:        *body.ID,
+		Message:   *body.Message,
+		Temporary: *body.Temporary,
+		Timeout:   *body.Timeout,
+		Fault:     *body.Fault,
+	}
+
+	return v
+}
+
 // NewSetAsideChangeWorkspaceOverviewOK builds a "highbay" service
 // "set_aside_change" endpoint result from a HTTP "OK" response.
 func NewSetAsideChangeWorkspaceOverviewOK(body *SetAsideChangeResponseBody) *highbay.WorkspaceOverview {
@@ -40748,6 +41060,77 @@ func ValidateFinishBuildSetupResponseBody(body *FinishBuildSetupResponseBody) (e
 // ValidateStartBuildWorkersResponseBody runs the validations defined on
 // StartBuildWorkersResponseBody
 func ValidateStartBuildWorkersResponseBody(body *StartBuildWorkersResponseBody) (err error) {
+	if body.Target == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
+	}
+	if body.Setup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("setup", "body"))
+	}
+	if body.Phase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("phase", "body"))
+	}
+	if body.Paused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paused", "body"))
+	}
+	if body.RunningAttachedWorkers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("running_attached_workers", "body"))
+	}
+	if body.WorkerBlockers == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("worker_blockers", "body"))
+	}
+	if body.Target != nil {
+		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.PreviousTarget != nil {
+		if err2 := validateBuildTargetResponseBody(body.PreviousTarget, "body.previous_target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Setup != nil {
+		if err2 := validateBuildTargetSetupResponseBody(body.Setup, "body.setup"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Phase != nil {
+		if !(*body.Phase == "preparing" || *body.Phase == "setup_blocked" || *body.Phase == "implementing" || *body.Phase == "verifying" || *body.Phase == "verification_blocked" || *body.Phase == "verification_failed" || *body.Phase == "repairing" || *body.Phase == "review_ready") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.phase", *body.Phase, []any{"preparing", "setup_blocked", "implementing", "verifying", "verification_blocked", "verification_failed", "repairing", "review_ready"}))
+		}
+	}
+	for _, e := range body.RunningAttachedWorkers {
+		if e != nil {
+			if err2 := validateBuildWorkerResponseBody(e, "body.running_attached_workers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.WorkerBlockers {
+		if e != nil {
+			if err2 := validateBuildWorkerBlockerResponseBody(e, "body.worker_blockers[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.AssembledCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.assembled_commit", *body.AssembledCommit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.AutoVerifyFailure != nil {
+		if err2 := validateAutoVerifyFailureResponseBody(body.AutoVerifyFailure, "body.auto_verify_failure"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if body.Verification != nil {
+		if err2 := validateBuildVerificationProgressResponseBody(body.Verification, "body.verification"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateCheckBuildWorkingCopyResponseBody runs the validations defined on
+// CheckBuildWorkingCopyResponseBody
+func ValidateCheckBuildWorkingCopyResponseBody(body *CheckBuildWorkingCopyResponseBody) (err error) {
 	if body.Target == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("target", "body"))
 	}
@@ -51006,6 +51389,95 @@ func ValidateStartBuildWorkersForbiddenResponseBody(body *StartBuildWorkersForbi
 	return
 }
 
+// ValidateCheckBuildWorkingCopyConflictResponseBody runs the validations
+// defined on CheckBuildWorkingCopyConflictResponseBody
+func ValidateCheckBuildWorkingCopyConflictResponseBody(body *CheckBuildWorkingCopyConflictResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckBuildWorkingCopyTargetChangedResponseBody runs the validations
+// defined on CheckBuildWorkingCopyTargetChangedResponseBody
+func ValidateCheckBuildWorkingCopyTargetChangedResponseBody(body *CheckBuildWorkingCopyTargetChangedResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Target != nil {
+		if err2 := validateBuildTargetResponseBody(body.Target, "body.target"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateCheckBuildWorkingCopyUnavailableResponseBody runs the validations
+// defined on CheckBuildWorkingCopyUnavailableResponseBody
+func ValidateCheckBuildWorkingCopyUnavailableResponseBody(body *CheckBuildWorkingCopyUnavailableResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
+// ValidateCheckBuildWorkingCopyForbiddenResponseBody runs the validations
+// defined on CheckBuildWorkingCopyForbiddenResponseBody
+func ValidateCheckBuildWorkingCopyForbiddenResponseBody(body *CheckBuildWorkingCopyForbiddenResponseBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Temporary == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("temporary", "body"))
+	}
+	if body.Timeout == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("timeout", "body"))
+	}
+	if body.Fault == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("fault", "body"))
+	}
+	return
+}
+
 // ValidateSetAsideChangeNotFoundResponseBody runs the validations defined on
 // SetAsideChangeNotFoundResponseBody
 func ValidateSetAsideChangeNotFoundResponseBody(body *SetAsideChangeNotFoundResponseBody) (err error) {
@@ -59165,6 +59637,13 @@ func ValidateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "working_copy_review":
+				actual, _ := body.Request.AsWorkingCopyReview()
+				if actual != nil {
+					if err2 := validateWorkspaceWorkingCopyReviewResponseBody(actual, "body.request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			case "verdict":
 				actual, _ := body.Request.AsVerdict()
 				if actual != nil {
@@ -59216,6 +59695,13 @@ func validateWorkspaceAttentionResponseBody(body *WorkspaceAttentionResponseBody
 				actual, _ := body.Request.AsAgent()
 				if actual != nil {
 					if err2 := validateWorkspaceAgentRequestResponseBody(actual, path+".request.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "working_copy_review":
+				actual, _ := body.Request.AsWorkingCopyReview()
+				if actual != nil {
+					if err2 := validateWorkspaceWorkingCopyReviewResponseBody(actual, path+".request.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -59429,6 +59915,43 @@ func validateTeamMessageRefResponseBody(body *TeamMessageRefResponseBody, path s
 		if *body.SentAtMs < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".sent_at_ms", *body.SentAtMs, 0, true))
 		}
+	}
+	return
+}
+
+// ValidateWorkspaceWorkingCopyReviewResponseBody runs the validations defined
+// on WorkspaceWorkingCopyReview
+func ValidateWorkspaceWorkingCopyReviewResponseBody(body *WorkspaceWorkingCopyReviewResponseBody) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", "body"))
+	}
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", "body"))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.review_id", *body.ReviewID, "^[0-9a-f]{32}$"))
+	}
+	return
+}
+
+// validateWorkspaceWorkingCopyReviewResponseBody checks
+// WorkspaceWorkingCopyReview and reports errors using the path supplied by its
+// caller
+func validateWorkspaceWorkingCopyReviewResponseBody(body *WorkspaceWorkingCopyReviewResponseBody, path string) (err error) {
+	if body.TargetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("target_id", path))
+	}
+	if body.ReviewID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("review_id", path))
+	}
+	if body.TargetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".target_id", *body.TargetID, "^[0-9a-f]{32}$"))
+	}
+	if body.ReviewID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".review_id", *body.ReviewID, "^[0-9a-f]{32}$"))
 	}
 	return
 }
@@ -59967,6 +60490,13 @@ func ValidateBuildWorkerBlockerResponseBody(body *BuildWorkerBlockerResponseBody
 						err = goa.MergeErrors(err, err2)
 					}
 				}
+			case "working_copy_review":
+				actual, _ := body.Blocker.AsWorkingCopyReview()
+				if actual != nil {
+					if err2 := validateWorkingCopyReviewResponseBody(actual, "body.blocker.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
 			}
 		}
 
@@ -59998,6 +60528,13 @@ func validateBuildWorkerBlockerResponseBody(body *BuildWorkerBlockerResponseBody
 				actual, _ := body.Blocker.AsNeedsAttention()
 				if actual != nil {
 					if err2 := validateBuildWorkerBlockNeedsAttentionResponseBody(actual, path+".blocker.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "working_copy_review":
+				actual, _ := body.Blocker.AsWorkingCopyReview()
+				if actual != nil {
+					if err2 := validateWorkingCopyReviewResponseBody(actual, path+".blocker.value"); err2 != nil {
 						err = goa.MergeErrors(err, err2)
 					}
 				}
@@ -60033,6 +60570,126 @@ func validateBuildWorkerBlockNeedsAttentionResponseBody(body *BuildWorkerBlockNe
 		if !(*body.Reason == "auth" || *body.Reason == "permission" || *body.Reason == "question" || *body.Reason == "silent" || *body.Reason == "unknown" || *body.Reason == "error") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".reason", *body.Reason, []any{"auth", "permission", "question", "silent", "unknown", "error"}))
 		}
+	}
+	return
+}
+
+// ValidateWorkingCopyReviewResponseBody runs the validations defined on
+// WorkingCopyReview
+func ValidateWorkingCopyReviewResponseBody(body *WorkingCopyReviewResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", "body"))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if body.ExpectedBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_branch", "body"))
+	}
+	if body.ExpectedBase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_base", "body"))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", "body"))
+	}
+	if body.PathCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path_count", "body"))
+	}
+	if body.ObservedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed_at", "body"))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.id", *body.ID, "^[0-9a-f]{32}$"))
+	}
+	if body.Folder != nil {
+		if utf8.RuneCountInString(*body.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ExpectedBranch != nil {
+		if utf8.RuneCountInString(*body.ExpectedBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.expected_branch", *body.ExpectedBranch, utf8.RuneCountInString(*body.ExpectedBranch), 1, true))
+		}
+	}
+	if body.ExpectedBase != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.expected_base", *body.ExpectedBase, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if len(body.Paths) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.paths", body.Paths, len(body.Paths), 5, false))
+	}
+	if body.PathCount != nil {
+		if *body.PathCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.path_count", *body.PathCount, 0, true))
+		}
+	}
+	if body.ObservedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.observed_at", *body.ObservedAt, goa.FormatDateTime))
+	}
+	return
+}
+
+// validateWorkingCopyReviewResponseBody checks WorkingCopyReview and reports
+// errors using the path supplied by its caller
+func validateWorkingCopyReviewResponseBody(body *WorkingCopyReviewResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Folder == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("folder", path))
+	}
+	if body.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", path))
+	}
+	if body.ExpectedBranch == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_branch", path))
+	}
+	if body.ExpectedBase == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("expected_base", path))
+	}
+	if body.Paths == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("paths", path))
+	}
+	if body.PathCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("path_count", path))
+	}
+	if body.ObservedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("observed_at", path))
+	}
+	if body.ID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".id", *body.ID, "^[0-9a-f]{32}$"))
+	}
+	if body.Folder != nil {
+		if utf8.RuneCountInString(*body.Folder) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".folder", *body.Folder, utf8.RuneCountInString(*body.Folder), 1, true))
+		}
+	}
+	if body.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".commit", *body.Commit, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if body.ExpectedBranch != nil {
+		if utf8.RuneCountInString(*body.ExpectedBranch) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".expected_branch", *body.ExpectedBranch, utf8.RuneCountInString(*body.ExpectedBranch), 1, true))
+		}
+	}
+	if body.ExpectedBase != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".expected_base", *body.ExpectedBase, "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if len(body.Paths) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".paths", body.Paths, len(body.Paths), 5, false))
+	}
+	if body.PathCount != nil {
+		if *body.PathCount < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".path_count", *body.PathCount, 0, true))
+		}
+	}
+	if body.ObservedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".observed_at", *body.ObservedAt, goa.FormatDateTime))
 	}
 	return
 }

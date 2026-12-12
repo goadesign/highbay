@@ -139,7 +139,7 @@ func builderSlotCopyFolder(
 
 // rebaseActiveSliceCopy rebases an active slice branch from oldBase onto
 // targetBase only when the working copy is clean and conflict-free, leaving
-// dirty or conflicting worktrees untouched with explicit Git recovery steps.
+// dirty or conflicting worktrees untouched for the owner to review.
 func (c *ControlPlane) rebaseActiveSliceCopy(
 	ctx context.Context,
 	wc testwriter.WorkingCopy,
@@ -157,16 +157,21 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 	baseBranch := testwriter.BaseBranch(saved.Number, targetGen)
 	switch outcome {
 	case testwriter.SliceRebaseDirty:
+		msg, err := c.recordBuilderCheckoutReview(ctx, saved, sl.WorkerSlot, wc, facts, reviewBaseConflict)
+		if err != nil {
+			return err
+		}
 		uncommitted := slices.Clone(facts.Uncommitted)
 		if uncommitted == nil {
 			uncommitted = []string{}
 		}
 		branch := sliceBranch
-		msg := fmt.Sprintf(
-			"Studio base generation advanced to %s, and your working copy on %s has %d uncommitted file(s) (%s). Highbay left your working copy untouched. Commit your changes under services/%s/ on %s (or discard unintended edits outside services/%s/), then call %s again so Highbay rebases %s onto %s.",
-			baseBranch, sliceBranch, facts.UncommittedCount, strings.Join(uncommitted, ", "),
-			sl.ServiceKey, sliceBranch, sl.ServiceKey, operation, sliceBranch, baseBranch,
-		)
+		if msg == "" && (facts.Operation != "none" || facts.IndexLock != "") {
+			msg = fmt.Sprintf("Git is using the Builder's copy on %s. Highbay kept the copy. When the Git operation ends, call %s again.", sliceBranch, operation)
+		}
+		if msg == "" {
+			msg = fmt.Sprintf("Changes on %s prevent moving the Builder's copy to %s (%s). Highbay kept the copy. Ask the person which changes to preserve, then call %s again.", sliceBranch, baseBranch, targetBase, operation)
+		}
 		return &genhighbay.CopyOffBranch{
 			Name:             "copy_off_branch",
 			Message:          msg,
@@ -177,14 +182,20 @@ func (c *ControlPlane) rebaseActiveSliceCopy(
 			UncommittedCount: facts.UncommittedCount,
 		}
 	case testwriter.SliceRebaseConflict:
-		if err := c.saveSliceConflicts(saved, sl.ServiceKey, targetGen, facts.ConflictPaths); err != nil {
+		msg, err := c.recordBuilderCheckoutReview(ctx, saved, sl.WorkerSlot, wc, facts, reviewBaseConflict)
+		if err != nil {
 			return err
 		}
 		branch := sliceBranch
-		msg := fmt.Sprintf(
-			"Studio base generation advanced to %s, and rebasing %s onto %s reported a merge conflict. Highbay left your working copy untouched. Run `git rebase %s` in your working folder, resolve conflicts keeping only changes under services/%s/, finish the rebase, and call %s again.",
-			baseBranch, sliceBranch, baseBranch, baseBranch, sl.ServiceKey, operation,
-		)
+		if msg == "" {
+			if err := c.saveSliceConflicts(saved, sl.ServiceKey, targetGen, facts.ConflictPaths); err != nil {
+				return err
+			}
+			msg = fmt.Sprintf(
+				"Changes on %s conflict with base %s (%s). Highbay kept the copy. Ask the person which changes to preserve, then call %s again.",
+				sliceBranch, baseBranch, targetBase, operation,
+			)
+		}
 		return &genhighbay.CopyOffBranch{
 			Name:             "copy_off_branch",
 			Message:          msg,
@@ -512,6 +523,9 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 	}
 	sl := owned.file.Slices[sliceIdx]
 	role := testwriter.BuilderSlotRole(slot)
+	if refusal := owned.file.builderCopyReviewRefusal(slot); refusal != nil {
+		return nil, recordBuildError(span, refusal, "await working copy review")
+	}
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -567,9 +581,8 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 				)), "join slice copy")
 			case testwriter.Refused:
 				joined := sl.Read || (!facts.Detached && facts.Branch == sliceBranch)
-				return nil, recordBuildError(span, copyOffBranchRefusal(
-					role, owned.file.ChangeID, sliceBranch, joined, facts, "get_builder_assignment",
-				), "join slice copy")
+				refusal := c.refuseBuilderCheckout(work, owned.file, slot, wc, joined, facts, "get_builder_assignment")
+				return nil, recordBuildError(span, refusal, "join slice copy")
 			}
 			if sl.PendingBaseGen != nil && sl.BaseGeneration < targetGen {
 				oldBase := owned.file.BaseCommits[sl.BaseGeneration]
@@ -600,7 +613,7 @@ func (c *ControlPlane) getStudioBuilderAssignment(
 		)), "load build")
 	}
 	curIdx := activeSliceIndexForSlot(held.file, slot)
-	changed := false
+	changed := held.file.consumeBuilderCopyResume(owned.file, slot)
 	if curIdx >= 0 && held.file.Slices[curIdx].ServiceKey == sl.ServiceKey {
 		curSlice := &held.file.Slices[curIdx]
 		if !curSlice.Read || curSlice.RepairNoticeKind != "" {
@@ -704,6 +717,9 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 		))
 	}
 	sl := saved.Slices[sliceIdx]
+	if refusal := saved.builderCopyReviewRefusal(slot); refusal != nil {
+		return builderReadyCopy{}, refusal
+	}
 	if !sl.Read && sl.PendingBaseGen == nil {
 		return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
 			"Slice %s on change %s has not been read yet: call get_builder_assignment for %s before %s.",
@@ -747,9 +763,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 			return builderReadyCopy{}, factsErr
 		}
 		if facts.Detached || facts.Branch != sliceBranch || facts.Operation != "none" || facts.IndexLock != "" {
-			return builderReadyCopy{}, copyOffBranchRefusal(
-				role, saved.ChangeID, sliceBranch, true, facts, operation,
-			)
+			return builderReadyCopy{}, c.refuseBuilderCheckout(work, saved, slot, wc, true, facts, operation)
 		}
 		// Advance onto latest base_generation cleanly if PendingBaseGen is set.
 		if sl.PendingBaseGen != nil || sl.BaseGeneration < saved.BaseGeneration {

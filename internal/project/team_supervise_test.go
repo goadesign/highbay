@@ -205,6 +205,22 @@ func TestSuperviseNotifiesUnreadAssignments(t *testing.T) {
 		synctest.Wait()
 		assert.Len(t, fakes.chorus.posted(), 2, "the new generation is told once Chorus is back")
 
+		// An owner's successful recheck gives that same Builder new work
+		// even though the earlier generation was already announced.
+		resumed := owed("copy-review-1")
+		resumed.Unread[0].Handle = builder
+		resumed.Unread[0].ChangeID = "change"
+		resumed.Unread[0].NoticeKind = controlplane.NoticeBuilderCopyReady
+		source.set(resumed, nil)
+		signalChange(changed)
+		synctest.Wait()
+		posts = fakes.chorus.posted()
+		require.Len(t, posts, 3)
+		assert.Equal(t, "@"+builder+" Highbay: your working copy passed the owner's recheck. Call get_builder_assignment for change \"change\" to continue.", posts[2].Text)
+		signalChange(changed)
+		synctest.Wait()
+		assert.Len(t, fakes.chorus.posted(), 3, "the same recheck issues one notice")
+
 		source.set(controlplane.TeamAssignments{}, errors.New("store locked"))
 		time.Sleep(teamAssignmentInterval)
 		synctest.Wait()

@@ -2109,10 +2109,11 @@ func (u *BuildSetupState) UnmarshalJSON(data []byte) error {
 
 // BuildWorkerBlock holds exactly one of its branch values.
 type BuildWorkerBlock struct {
-	kind           BuildWorkerBlockKind
-	endedManaged   *EndedManagedWorker
-	needsAttention *BuildWorkerBlockBranchNeedsAttention
-	unavailable    *UnavailableBuildWorker
+	kind              BuildWorkerBlockKind
+	endedManaged      *EndedManagedWorker
+	needsAttention    *BuildWorkerBlockBranchNeedsAttention
+	unavailable       *UnavailableBuildWorker
+	workingCopyReview *WorkingCopyReview
 }
 
 // BuildWorkerBlockKind records which BuildWorkerBlock branch is selected.
@@ -2125,6 +2126,8 @@ const (
 	BuildWorkerBlockKindNeedsAttention BuildWorkerBlockKind = "needs_attention"
 	// BuildWorkerBlockKindUnavailable identifies the unavailable branch.
 	BuildWorkerBlockKindUnavailable BuildWorkerBlockKind = "unavailable"
+	// BuildWorkerBlockKindWorkingCopyReview identifies the working_copy_review branch.
+	BuildWorkerBlockKindWorkingCopyReview BuildWorkerBlockKind = "working_copy_review"
 )
 
 // Kind returns the selected branch.
@@ -2204,6 +2207,30 @@ func (u *BuildWorkerBlock) SetUnavailable(v *UnavailableBuildWorker) {
 	}
 }
 
+// NewBuildWorkerBlockWorkingCopyReview constructs BuildWorkerBlock with the working_copy_review branch set.
+func NewBuildWorkerBlockWorkingCopyReview(v *WorkingCopyReview) BuildWorkerBlock {
+	return BuildWorkerBlock{
+		kind:              BuildWorkerBlockKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
+// AsWorkingCopyReview returns the value when the working_copy_review branch is selected.
+func (u BuildWorkerBlock) AsWorkingCopyReview() (_ *WorkingCopyReview, ok bool) {
+	if u.kind != BuildWorkerBlockKindWorkingCopyReview {
+		return
+	}
+	return u.workingCopyReview, true
+}
+
+// SetWorkingCopyReview selects the working_copy_review branch and stores v.
+func (u *BuildWorkerBlock) SetWorkingCopyReview(v *WorkingCopyReview) {
+	*u = BuildWorkerBlock{
+		kind:              BuildWorkerBlockKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u BuildWorkerBlock) Validate() error {
 	_, err := u.Value()
@@ -2219,6 +2246,7 @@ func (u BuildWorkerBlock) Value() (any, error) {
 			string(BuildWorkerBlockKindEndedManaged),
 			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
+			string(BuildWorkerBlockKindWorkingCopyReview),
 		})
 	case BuildWorkerBlockKindEndedManaged:
 		if u.endedManaged == nil {
@@ -2235,11 +2263,17 @@ func (u BuildWorkerBlock) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
 		}
 		return u.unavailable, nil
+	case BuildWorkerBlockKindWorkingCopyReview:
+		if u.workingCopyReview == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
+		}
+		return u.workingCopyReview, nil
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(BuildWorkerBlockKindEndedManaged),
 			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
+			string(BuildWorkerBlockKindWorkingCopyReview),
 		})
 	}
 }
@@ -2317,6 +2351,12 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetUnavailable(v)
+	case string(BuildWorkerBlockKindWorkingCopyReview):
+		var v *WorkingCopyReview
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkingCopyReview(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("kind", "BuildWorkerBlock")
@@ -2325,6 +2365,7 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 			string(BuildWorkerBlockKindEndedManaged),
 			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
+			string(BuildWorkerBlockKindWorkingCopyReview),
 		})
 	}
 	return nil
@@ -8377,12 +8418,13 @@ func (u *WorkspaceActivitySubject) UnmarshalJSON(data []byte) error {
 
 // WorkspaceRequest holds exactly one of its branch values.
 type WorkspaceRequest struct {
-	kind         WorkspaceRequestKind
-	proposal     *WorkspaceProposal
-	question     *WorkspaceQuestion
-	designUpdate *WorkspaceDesignUpdate
-	agent        *WorkspaceAgentRequest
-	verdict      *WorkspaceVerdict
+	kind              WorkspaceRequestKind
+	proposal          *WorkspaceProposal
+	question          *WorkspaceQuestion
+	designUpdate      *WorkspaceDesignUpdate
+	agent             *WorkspaceAgentRequest
+	workingCopyReview *WorkspaceWorkingCopyReview
+	verdict           *WorkspaceVerdict
 }
 
 // WorkspaceRequestKind records which WorkspaceRequest branch is selected.
@@ -8397,6 +8439,8 @@ const (
 	WorkspaceRequestKindDesignUpdate WorkspaceRequestKind = "design_update"
 	// WorkspaceRequestKindAgent identifies the agent branch.
 	WorkspaceRequestKindAgent WorkspaceRequestKind = "agent"
+	// WorkspaceRequestKindWorkingCopyReview identifies the working_copy_review branch.
+	WorkspaceRequestKindWorkingCopyReview WorkspaceRequestKind = "working_copy_review"
 	// WorkspaceRequestKindVerdict identifies the verdict branch.
 	WorkspaceRequestKindVerdict WorkspaceRequestKind = "verdict"
 )
@@ -8502,6 +8546,30 @@ func (u *WorkspaceRequest) SetAgent(v *WorkspaceAgentRequest) {
 	}
 }
 
+// NewWorkspaceRequestWorkingCopyReview constructs WorkspaceRequest with the working_copy_review branch set.
+func NewWorkspaceRequestWorkingCopyReview(v *WorkspaceWorkingCopyReview) WorkspaceRequest {
+	return WorkspaceRequest{
+		kind:              WorkspaceRequestKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
+// AsWorkingCopyReview returns the value when the working_copy_review branch is selected.
+func (u WorkspaceRequest) AsWorkingCopyReview() (_ *WorkspaceWorkingCopyReview, ok bool) {
+	if u.kind != WorkspaceRequestKindWorkingCopyReview {
+		return
+	}
+	return u.workingCopyReview, true
+}
+
+// SetWorkingCopyReview selects the working_copy_review branch and stores v.
+func (u *WorkspaceRequest) SetWorkingCopyReview(v *WorkspaceWorkingCopyReview) {
+	*u = WorkspaceRequest{
+		kind:              WorkspaceRequestKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
 // NewWorkspaceRequestVerdict constructs WorkspaceRequest with the verdict branch set.
 func NewWorkspaceRequestVerdict(v *WorkspaceVerdict) WorkspaceRequest {
 	return WorkspaceRequest{
@@ -8542,6 +8610,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindQuestion),
 			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
+			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindVerdict),
 		})
 	case WorkspaceRequestKindProposal:
@@ -8564,6 +8633,11 @@ func (u WorkspaceRequest) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
 		}
 		return u.agent, nil
+	case WorkspaceRequestKindWorkingCopyReview:
+		if u.workingCopyReview == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
+		}
+		return u.workingCopyReview, nil
 	case WorkspaceRequestKindVerdict:
 		if u.verdict == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
@@ -8575,6 +8649,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindQuestion),
 			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
+			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindVerdict),
 		})
 	}
@@ -8635,6 +8710,12 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetAgent(v)
+	case string(WorkspaceRequestKindWorkingCopyReview):
+		var v *WorkspaceWorkingCopyReview
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkingCopyReview(v)
 	case string(WorkspaceRequestKindVerdict):
 		var v *WorkspaceVerdict
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -8650,6 +8731,7 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestKindQuestion),
 			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
+			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindVerdict),
 		})
 	}

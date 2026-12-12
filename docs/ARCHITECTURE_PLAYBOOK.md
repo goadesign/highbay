@@ -645,6 +645,29 @@ under `services/<service_key>/`. It may not change that service's design,
 its generated command, its internal generated clients or any `*_gen.go`
 file. `generate_code` only refreshes the mocks of the service's external
 clients; it never writes `eval/`, which the Tester owns.
+
+When Git state makes a Builder's copy unsafe to use, the control plane can
+save a working copy review on the exact active assignment. The Builder's
+refusal and the review show the same observed checkout, expected branch
+and base, and affected paths. Build and Needs you read that one saved request.
+An owner recheck reserves the Builder's copy turn and reads Git without moving
+the branch or changing files. A pass retires the request and gives the same
+assignment a new notice identity. The Builder's next marking read consumes
+that notice. A replaced target retires its earlier requests.
+
+~~~mermaid
+sequenceDiagram
+    participant B as Builder
+    participant H as Highbay
+    participant O as Project owner
+    B->>H: Read or check the assigned copy
+    H-->>B: Preserve ambiguous work and wait
+    H-->>O: Show the saved review in Build and Needs you
+    O->>H: Check the copy again after preserving work
+    H-->>O: Show current evidence or clear the review
+    H-->>B: Notify the same assignment when the check passes
+~~~
+
 `check_project` tests `./services/<service_key>/...` and the root module's
 other packages (not those under `services/`, `eval/`, `design/`, `diagram/`,
 `docs/`, `skills/` or `ui/`), runs the import

@@ -376,6 +376,10 @@ type Client struct {
 	// start_build_workers endpoint.
 	StartBuildWorkersDoer goahttp.Doer
 
+	// CheckBuildWorkingCopy Doer is the HTTP client used to make requests to the
+	// check_build_working_copy endpoint.
+	CheckBuildWorkingCopyDoer goahttp.Doer
+
 	// SetAsideChange Doer is the HTTP client used to make requests to the
 	// set_aside_change endpoint.
 	SetAsideChangeDoer goahttp.Doer
@@ -596,6 +600,7 @@ func NewClient(
 		ResumeBuildDoer:                 doer,
 		FinishBuildSetupDoer:            doer,
 		StartBuildWorkersDoer:           doer,
+		CheckBuildWorkingCopyDoer:       doer,
 		SetAsideChangeDoer:              doer,
 		RestoreSetAsideChangeDoer:       doer,
 		RebuildFromScratchDoer:          doer,
@@ -2592,6 +2597,25 @@ func (c *Client) StartBuildWorkers() goa.Endpoint {
 		resp, err := c.StartBuildWorkersDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("highbay", "start_build_workers", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CheckBuildWorkingCopy returns an endpoint that makes HTTP requests to the
+// highbay service check_build_working_copy server.
+func (c *Client) CheckBuildWorkingCopy() goa.Endpoint {
+	var (
+		decodeResponse = DecodeCheckBuildWorkingCopyResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCheckBuildWorkingCopyRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CheckBuildWorkingCopyDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("highbay", "check_build_working_copy", err)
 		}
 		return decodeResponse(resp)
 	}
