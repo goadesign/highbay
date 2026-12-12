@@ -192,6 +192,122 @@ reopened.close();
 `)
 }
 
+// TestViewsPageCarriesAnswerWhenReviewingRevision checks that reviewing a
+// revision keeps an unsent answer visible, whether its question remains or leaves.
+func TestViewsPageCarriesAnswerWhenReviewingRevision(t *testing.T) {
+	t.Parallel()
+	for _, scenario := range []struct {
+		name         string
+		keepQuestion bool
+		openFromWork bool
+		hasNewDraft  bool
+	}{
+		{name: "kept", keepQuestion: true},
+		{name: "removed"},
+		{name: "from_work", keepQuestion: true, openFromWork: true},
+		{name: "newer_draft", keepQuestion: true, openFromWork: true, hasNewDraft: true},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
+			t.Parallel()
+			cp := pageControlPlane(t, Options{})
+			guide := asCaller(pageOwner, CallerGuide)
+			const question = "When should customers receive delivery updates?"
+			evaluation := baseStudioSystemEval()
+			evaluation.Decisions = []*genhighbay.StudioDecision{{
+				Key: "notify_delay", FlowKey: evaluation.Flows[0].Key, Prompt: question,
+				Options: []*genhighbay.StudioDecisionOption{{
+					Label: "After 15 minutes", NoStructuralChange: true, Commitment: new("Notify after 15 minutes."),
+				}},
+			}}
+			initial := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("d", 32), "delivery", evaluation)
+			card, err := proposeWithBriefFixture(t, cp, guide, "Show customers when their delivery status changes.",
+				&genhighbay.ProposeChangePayload{ChangeID: "delivery", StoryRefreshOpID: &initial, Analysis: studioCP1Analysis()})
+			require.NoError(t, err)
+			ps := startPageServer(t, cp)
+			ps.act("revise", func() {
+				revised := baseStudioSystemEval()
+				revised.Decisions = nil
+				if scenario.keepQuestion {
+					revised.Decisions = evaluation.Decisions
+				}
+				op := seedStudioRefreshOp(t, cp, pageOwner, strings.Repeat("e", 32), "delivery-revised", revised)
+				analysis := studioCP1RevisionAnalysis(card.Examples)
+				analysis.Summary = "Notify after the package leaves the depot"
+				_, err := cp.ReviseChange(guide, &genhighbay.ReviseChangePayload{
+					ChangeID: card.ChangeID, RequestRevision: card.RequestRevision, Prompt: card.Prompt,
+					StoryRefreshOpID: &op, RevisionNote: "Use the depot departure event.", Analysis: analysis,
+				})
+				assert.NoError(t, err)
+			})
+			runPageScript(t, ps, map[string]any{
+				"change": card.ChangeID, "revision": card.RequestRevision, "question": question,
+				"keep": scenario.keepQuestion, "fromWork": scenario.openFromWork,
+				"hasNewDraft": scenario.hasNewDraft,
+			}, `
+const words = "Send delivery updates after the carrier confirms pickup.";
+const path = "/changes/" + input.change + "/decisions/answers";
+await control(origin, "hold", { key: "GET /change-updates" });
+await control(origin, "hold", { key: "POST " + path });
+const search = "?change=" + input.change + "&revision=" + input.revision + "&decision=notify_delay";
+const page = await openPage(origin, { link: input.link, search });
+const field = await until(() => page.$('.ui-question-card textarea'), "the question did not open");
+page.type(field, words);
+page.$('.ui-question-card button[type=submit]').click();
+await control(origin, "wait-held", { key: "POST " + path });
+await control(origin, "act", { key: "revise" });
+await control(origin, "release", { key: "POST " + path });
+const review = await until(() => page.$$("main button").find((button) => button.textContent === "Review updated proposal"),
+  "the refused answer did not offer the new proposal");
+const refusal = page.sent("POST", path)[0];
+expect(refusal?.status === 409 && JSON.parse(refusal.answer).name === "conflict", "the answer did not reach the version check");
+expect(field.value === words, "the conflict cleared the answer");
+const draftKey = (revision) => "highbay.proposal-answer:" + JSON.stringify([input.change, revision, "notify_delay"]);
+const newerWords = "Send an update when the parcel leaves the depot.";
+if (input.hasNewDraft) {
+  const latest = page.sent("GET", "/changes/" + input.change).filter((read) => read.status === 200).at(-1);
+  const revision = JSON.parse(latest.answer).request_revision;
+  expect(revision !== input.revision, "the page did not read the latest revision");
+  page.win.localStorage.setItem(draftKey(revision), JSON.stringify({choice:"custom", words:newerWords}));
+}
+const current = input.fromWork
+  ? await openPage(origin, { search: "?change=" + input.change, storage: page.win.localStorage })
+  : page;
+if (!input.fromWork) review.click();
+await until(() => current.text("main h1") === "Notify after the package leaves the depot", "the new proposal did not open");
+const hasDraft = (tab) => input.keep ? tab.$('.ui-question-card textarea')?.value === (input.hasNewDraft ? newerWords : words)
+  : tab.$('main section[aria-label="Unsent answer"]')?.textContent.includes(input.question) &&
+    tab.text('main section[aria-label="Unsent answer"] figcaption') === "Your answer" &&
+    tab.text('main section[aria-label="Unsent answer"] .unsent-answer-words') === words;
+expect(hasDraft(current), "the new proposal hid the unsent answer");
+if (input.hasNewDraft) {
+  expect(JSON.parse(current.win.localStorage.getItem(draftKey(input.revision))).words === words,
+    "opening a proposal with a newer draft discarded the earlier draft");
+}
+expect(page.sent("POST", path).length === 1, "reviewing sent the answer again");
+const reopened = await openPage(origin, { search: current.win.location.search, storage: current.win.localStorage });
+await until(() => hasDraft(reopened), "reopening the new proposal lost the answer");
+if (!input.keep) {
+  expect(current.$(".walk-ready-main .proposal-agreement") !== null,
+    "agreement actions fell outside the design overview's content column");
+  const answerButton = (tab, label) => tab.$$('main section[aria-label="Unsent answer"] button')
+    .find((button) => button.textContent === label);
+  answerButton(reopened, "Send as a message").click();
+  await until(() => !hasDraft(reopened), "posting the message did not clear the submitted draft");
+  const [sent] = reopened.sent("POST", "/team/messages");
+  expect(sent?.body.to === "guide" && sent.body.text.includes("> " + input.question) &&
+    sent.body.text.includes(words), "the message lost the original question or words");
+  answerButton(current, "Discard").click();
+  await until(() => !hasDraft(current), "Discard did not remove the draft");
+  expect(current.sent("POST", "/team/messages").length === 0, "Discard sent a message");
+}
+reopened.close();
+if (current !== page) current.close();
+page.close();
+`)
+		})
+	}
+}
+
 // TestViewsPageRestoresArchivedQuestionContext keeps the original question
 // with its unsent answer when a published revision removes the question.
 func TestViewsPageRestoresArchivedQuestionContext(t *testing.T) {

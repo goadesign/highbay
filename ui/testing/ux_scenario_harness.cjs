@@ -3845,6 +3845,19 @@ async function exerciseBuildUpdate(tab, agree, viewports, themes, captureDir, or
     }
   };
   await click(".build-proposal-card a", "Read the update");
+  if (!agree) {
+    const ready = await until(tab, 'Boolean(document.querySelector(".walk-ready-main") && document.querySelector(".proposal-agreement"))');
+    if (ready.timed_out) throw new Error("build update: the proposal preview or its agreement actions did not open");
+    const compact = viewports.filter(({ name }) => name === "laptop" || name === "phone");
+    const preview = await elementAnchors(tab, ".walk-ready-main", compact, themes);
+    const actions = await elementAnchors(tab, ".proposal-agreement", compact, themes);
+    actions.forEach((row, index) => {
+      if (Math.abs(row.left - preview[index].left) > 1) {
+        throw new Error(`build update: agreement actions start at ${row.left} and preview content at ${preview[index].left} on ${row.viewport}/${row.theme}`);
+      }
+    });
+    await setViewportAndTheme(tab, phone, themes[0]);
+  }
   let observed;
   if (agree) {
     await click("main button", "Agree for after this build");

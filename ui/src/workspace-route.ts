@@ -1,6 +1,6 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
 import type { QuestionDraft } from "./ui";
-import { storedValue } from "./browser-storage";
+import { saveStoredValue, storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type { Failure } from "./transport";
@@ -216,19 +216,62 @@ export function readProposalRevisionDrafts(
   changeID: string,
   revision: string | undefined,
   updateID?: string,
-): { choice: string; words: string }[] {
-  if (revision === undefined) return [];
-  const prefix = "highbay.proposal-answer:" + JSON.stringify([changeID, revision]).slice(0, -1) + ",";
-  const found: { choice: string; words: string }[] = [];
+): ProposalAnswerDraft[] {
+  return revision === undefined ? [] : readProposalDrafts(changeID, revision)
+    .filter((draft) => draft.updateID === undefined || draft.updateID === updateID);
+}
+
+// ProposalAnswerDraft keeps the question a person was answering with the draft's storage identity.
+export interface ProposalAnswerDraft extends QuestionDraft {
+  key: string;
+  revision: string;
+  decisionKey: string;
+  updateID?: string;
+  question?: string;
+}
+
+// carryProposalDrafts opens earlier unsent answers on the latest proposal.
+// If the person has distinct drafts for one question, keep each in its own version.
+function carryProposalDrafts(changeID: string, revision: string): Set<string> {
+  const drafts = readProposalDrafts(changeID).filter((draft) => draft.updateID === undefined);
+  const moved = new Set<string>();
+  const counts = new Map<string, number>();
+  for (const { decisionKey } of drafts) counts.set(decisionKey, (counts.get(decisionKey) ?? 0) + 1);
+  for (const draft of drafts) {
+    if (draft.revision === revision || counts.get(draft.decisionKey) !== 1) continue;
+    const nextKey = proposalDecisionStorageKey(changeID, revision, draft.decisionKey);
+    const stored = storedValue(draft.key);
+    if (stored === null || storedValue(nextKey) !== null) continue;
+    saveStoredValue(nextKey, stored);
+    if (storedValue(nextKey) === stored && storedValue(draft.key) === stored) {
+      saveStoredValue(draft.key, null);
+      moved.add(draft.key);
+    }
+  }
+  return moved;
+}
+
+// readProposalDrafts verifies cached question addresses before exposing their words.
+function readProposalDrafts(changeID: string, revision?: string): ProposalAnswerDraft[] {
+  const scope = revision === undefined ? [changeID] : [changeID, revision];
+  const prefix = "highbay.proposal-answer:" + JSON.stringify(scope).slice(0, -1) + ",";
+  const found: ProposalAnswerDraft[] = [];
   try {
     const storage = window.localStorage;
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (key === null || !key.startsWith(prefix)) continue;
       const parts: unknown = JSON.parse(key.slice("highbay.proposal-answer:".length));
-      if (!Array.isArray(parts) || (parts.length === 4 && parts[3] !== updateID)) continue;
+      if (!Array.isArray(parts) || (parts.length !== 3 && parts.length !== 4) ||
+        typeof parts[1] !== "string" || typeof parts[2] !== "string" ||
+        (parts.length === 4 && typeof parts[3] !== "string")) continue;
       const draft = readProposalAnswer(key);
-      if (draft.choice !== "" || draft.words !== "") found.push(draft);
+      if (draft.choice !== "" || draft.words !== "") {
+        found.push({
+          ...draft, key, revision: parts[1], decisionKey: parts[2],
+          updateID: typeof parts[3] === "string" ? parts[3] : undefined,
+        });
+      }
     }
   } catch {
     // Storage access is optional.
@@ -319,7 +362,7 @@ export function confirmationFor(
 }
 
 // readProposalAnswer validates the browser's saved draft before using it in the question.
-export function readProposalAnswer(key: string | null): QuestionDraft {
+export function readProposalAnswer(key: string | null): QuestionDraft & { question?: string } {
   const stored = key === null ? null : storedValue(key);
   if (stored !== null) {
     try {
@@ -332,7 +375,10 @@ export function readProposalAnswer(key: string | null): QuestionDraft {
         typeof draft.choice === "string" &&
         typeof draft.words === "string"
       ) {
-        return { choice: draft.choice, words: draft.words };
+        return {
+          choice: draft.choice, words: draft.words,
+          question: "question" in draft && typeof draft.question === "string" ? draft.question : undefined,
+        };
       }
     } catch {
       // An incomplete browser draft cannot supply an answer.
@@ -705,7 +751,10 @@ export async function readSelectedChange(
   | { kind: "outdated" }
   | { kind: "network"; message: string }
   | { kind: "verdict"; changeID: string; runID: string }
-  | { kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null; followAddress?: WorkspaceAddress }
+  | {
+    kind: "ok"; selected?: SelectedChangeContent; subjectError: string | null;
+    followAddress?: WorkspaceAddress; carriedDrafts?: ReadonlySet<string>;
+  }
 > {
   if (latest.unreadable.some((item) => item.change_id === current.id)) {
     return { kind: "ok", subjectError: "Retry or ask the Architect to check the saved design." };
@@ -801,7 +850,9 @@ export async function readSelectedChange(
     ? { brief: briefRead.result, card, earlierDesign: resolved }
     : { brief: briefRead.result, card, design: { revision, snapshot: resolved, questionsToAnswer, deferred: deferral !== undefined } };
   const followAddress = changed && !opened.saved ? followProposal(current, published, resolved) : undefined;
-  return { kind: "ok", selected: nextSelected, subjectError: null, followAddress };
+  const carriedDrafts = requested === published.request_revision && !opened?.saved &&
+    existing?.design?.revision.request_revision !== requested ? carryProposalDrafts(current.id, requested) : undefined;
+  return { kind: "ok", selected: nextSelected, subjectError: null, followAddress, carriedDrafts };
 }
 
 // agreementRowFor formats a confirmed agreement into a row linked to its saved overview.
