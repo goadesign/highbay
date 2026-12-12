@@ -160,7 +160,8 @@ export function ProposalView({
   const previewOpen = previewOption !== undefined;
   const flow = snapshot.flows.find((item) => item.key === (activeQuestion?.decision?.flow_key ?? flowKey));
   const questionIndex = unanswered.findIndex((item) => item.key === activeQuestionKey);
-  const skipQuestion = questionIndex < 0 ? undefined : () => onDecision(unanswered[questionIndex + 1]?.key);
+  const followingQuestion = questionIndex < 0 ? undefined : unanswered[questionIndex + 1];
+  const skipQuestion = followingQuestion === undefined ? undefined : () => onDecision(followingQuestion.key);
 
   const assumptions = snapshot.flows.flatMap((entry) => entry.steps.flatMap((step) =>
     step.assumptions.map((text) => ({ text, flow: entry.title, step: step.summary, key: entry.key + "/" + step.key + "/" + text })),

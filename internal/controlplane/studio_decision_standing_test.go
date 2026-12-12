@@ -172,6 +172,8 @@ await until(() => earlier.text(".ui-question-card").includes("Keep your earlier 
 const buttons = earlier.$$(".ui-question-card button").map((item) => item.textContent.trim());
 expect(buttons.includes("Keep earlier choice") && buttons.includes("Remove question"),
   "the removal view did not offer both responses");
+expect(buttons.includes("Back to design") && !buttons.includes("Skip for now"),
+  "the last question did not distinguish returning to Design from deferring the proposal");
 earlier.close();
 `)
 }

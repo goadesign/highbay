@@ -148,16 +148,20 @@ export function DecisionStepper({
           <h2 tabIndex={-1}>Keep your earlier choice?</h2>
           <p>{active.text}</p>
           <p className="ui-question-current"><strong>{previous.option}</strong> · {previous.commitment}</p>
-          <p className="ui-question-sub">You chose this in {previous.summary}</p>
+          <p className="ui-question-sub">From {previous.summary}</p>
           <div className="workspace-actions">
             <Button variant="primary" disabled={disabled}
               onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "keep" } })}>Keep earlier choice</Button>
             <Button variant="secondary" disabled={disabled}
               onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "remove" } })}>Remove question</Button>
           </div>
-          {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}
-          {onSkip === undefined ? null : <Button variant="ghost" onClick={onSkip}>Skip for now</Button>}
-          {reviewLater}
+          {onBack === undefined && onSkip === undefined && reviewLater === undefined ? null : (
+            <div className="workspace-actions">
+              {onBack === undefined ? null : <Button variant="ghost" onClick={onBack}>Back to design</Button>}
+              {onSkip === undefined ? null : <Button variant="ghost" onClick={onSkip}>Skip for now</Button>}
+              {reviewLater}
+            </div>
+          )}
         </div>
       </section>
     );
