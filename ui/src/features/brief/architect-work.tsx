@@ -29,7 +29,7 @@ export function ArchitectWork({ work, changeID, details, onMessage, onTerminal }
       </div>
       <p>{architectStep(report)}</p>
       {details === undefined ? null : <>
-        <ProgressChecklist steps={report.steps} label="Architect checklist" animate={working} />
+        <ProgressChecklist steps={report.steps} milestones={work.role.milestones} label="Architect checklist" animate={working} />
         {onTerminal === undefined ? null : (
           <div className="workspace-actions">
             <Button variant="secondary" disabled={onTerminal.disabled} onClick={event => onTerminal.toggle(event.currentTarget)}>

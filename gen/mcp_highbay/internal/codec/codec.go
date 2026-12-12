@@ -26413,6 +26413,64 @@ func ValidateReportProgressPayloadTransport(value *ReportProgressPayloadTranspor
 	return err
 }
 
+// ReportProgressResultProgressMilestoneTransport stores JSON fields until they have been validated.
+type ReportProgressResultProgressMilestoneTransport struct {
+	// Which server-owned transition this row records.
+	Kind *string `json:"kind"`
+	// Short plain-English name of the milestone, recorded by Highbay.
+	Title *string `json:"title"`
+	// Derived state of this milestone for the exact assignment the checklist
+	// belongs to.
+	Status *string `json:"status"`
+	// Optional short Highbay-recorded note, such as the verification outcome.
+	Detail *string `json:"detail,omitempty"`
+}
+
+// ValidateReportProgressResultProgressMilestoneTransport checks decoded JSON before it becomes a service value.
+func ValidateReportProgressResultProgressMilestoneTransport(value *ReportProgressResultProgressMilestoneTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Kind == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("kind", "body"))
+	}
+	if value.Title == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("title", "body"))
+	}
+	if value.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if value.Kind != nil {
+		if !(*value.Kind == "tests_accepted" || *value.Kind == "slice_check_passed" || *value.Kind == "verification" || *value.Kind == "review_submitted" || *value.Kind == "design_update_taken") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.kind", *value.Kind, []any{"tests_accepted", "slice_check_passed", "verification", "review_submitted", "design_update_taken"}))
+		}
+	}
+	if value.Title != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.title", *value.Title, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Title) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Title) > 120 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.title", *value.Title, utf8.RuneCountInString(*value.Title), 120, false))
+		}
+	}
+	if value.Status != nil {
+		if !(*value.Status == "in_progress" || *value.Status == "done" || *value.Status == "failed") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *value.Status, []any{"in_progress", "done", "failed"}))
+		}
+	}
+	if value.Detail != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.detail", *value.Detail, "[^\\t\\n\\v\\f\\r \u0085\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"))
+		if utf8.RuneCountInString(*value.Detail) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 1, true))
+		}
+		if utf8.RuneCountInString(*value.Detail) > 160 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.detail", *value.Detail, utf8.RuneCountInString(*value.Detail), 160, false))
+		}
+	}
+	return err
+}
+
 // ReportProgressResultProgressStepTransport stores JSON fields until they have been validated.
 type ReportProgressResultProgressStepTransport struct {
 	// Short plain-English description of this step.
@@ -26474,6 +26532,10 @@ type ReportProgressResultTransport struct {
 	NextStep *string `json:"next_step,omitempty"`
 	// Ordered checklist of up to eight steps for the reported work.
 	Steps []*ReportProgressResultProgressStepTransport `json:"steps,omitempty"`
+	// Server-owned milestone rows Highbay derived from saved state for this exact
+	// assignment when the checklist was read. Empty when no milestone binds to
+	// this assignment; never accepted from report_progress input.
+	Milestones []*ReportProgressResultProgressMilestoneTransport `json:"milestones,omitempty"`
 	// UTC timestamp recorded by Highbay when this progress update was accepted.
 	UpdatedAt *string `json:"updated_at"`
 }
@@ -26526,6 +26588,13 @@ func ValidateReportProgressResultTransport(value *ReportProgressResultTransport)
 	for _, e := range value.Steps {
 		if e != nil {
 			if err2 := ValidateReportProgressResultProgressStepTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range value.Milestones {
+		if e != nil {
+			if err2 := ValidateReportProgressResultProgressMilestoneTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -48425,6 +48494,16 @@ func EncodeReportProgressResult(in *highbay.TeamRoleProgress) ([]byte, error) {
 				body.Steps[i] = encodeProgressStepToReportProgressResultProgressStepTransport(val)
 			}
 		}
+		if in.Milestones != nil {
+			body.Milestones = make([]*ReportProgressResultProgressMilestoneTransport, len(in.Milestones))
+			for i, val := range in.Milestones {
+				if val == nil {
+					body.Milestones[i] = nil
+					continue
+				}
+				body.Milestones[i] = encodeProgressMilestoneToReportProgressResultProgressMilestoneTransport(val)
+			}
+		}
 	}
 	if err := ValidateReportProgressResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate ReportProgressResult JSON: %w", err)
@@ -56050,6 +56129,17 @@ func encodeOperatorEvaluatorTestsToReviseChangeResultOperatorEvaluatorTestsTrans
 
 func encodeOperatorEvaluatorTestsToVerifyChangeResultOperatorEvaluatorTestsTransport(v *highbay.OperatorEvaluatorTests) *VerifyChangeResultOperatorEvaluatorTestsTransport {
 	res := &VerifyChangeResultOperatorEvaluatorTestsTransport{}
+
+	return res
+}
+
+func encodeProgressMilestoneToReportProgressResultProgressMilestoneTransport(v *highbay.ProgressMilestone) *ReportProgressResultProgressMilestoneTransport {
+	res := &ReportProgressResultProgressMilestoneTransport{
+		Kind:   &v.Kind,
+		Title:  &v.Title,
+		Status: &v.Status,
+		Detail: v.Detail,
+	}
 
 	return res
 }

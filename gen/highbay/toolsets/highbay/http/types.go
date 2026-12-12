@@ -1700,6 +1700,10 @@ type (
 		NextStep *string `json:"next_step,omitempty"`
 		// Ordered checklist of up to eight steps for the reported work.
 		Steps []*ProgressStepTransport `json:"steps,omitempty"`
+		// Server-owned milestone rows Highbay derived from saved state for this exact
+		// assignment when the checklist was read. Empty when no milestone binds to
+		// this assignment; never accepted from report_progress input.
+		Milestones []*ProgressMilestoneTransport `json:"milestones,omitempty"`
 		// UTC timestamp recorded by Highbay when this progress update was accepted.
 		UpdatedAt *string `json:"updated_at"`
 	}
@@ -3476,6 +3480,21 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	OperatorEvaluatorTestsTransport struct {
+	}
+	// ProgressMilestoneTransport is the internal JSON transport type for ProgressMilestoneTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	ProgressMilestoneTransport struct {
+		// Which server-owned transition this row records.
+		Kind *string `json:"kind"`
+		// Short plain-English name of the milestone, recorded by Highbay.
+		Title *string `json:"title"`
+		// Derived state of this milestone for the exact assignment the checklist
+		// belongs to.
+		Status *string `json:"status"`
+		// Optional short Highbay-recorded note, such as the verification outcome.
+		Detail *string `json:"detail,omitempty"`
 	}
 	// ProgressStepTransport is the internal JSON transport type for ProgressStepTransport.
 	// It lives in the toolset-local http package and is used only for JSON

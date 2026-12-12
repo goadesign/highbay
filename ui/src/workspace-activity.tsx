@@ -348,7 +348,7 @@ function describeAgent(
     },
     role: {
       handle: role.handle, title: name, summary: lastReport ?? sent ?? detail,
-      steps: stopped ? undefined : state.value.steps, messages,
+      steps: stopped ? undefined : state.value.steps, milestones: role.milestones, messages,
       working: tone === "working",
       error: agents.state.restartErrorHandle === role.handle ? agents.state.restartErrorMessage : undefined,
       actions: [recovery, terminal, message].filter((item) => item !== undefined),

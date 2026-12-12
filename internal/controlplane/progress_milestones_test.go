@@ -1,0 +1,360 @@
+// These tests own progress milestone derivation: server-recorded rows (tests
+// accepted, a passed slice check, verification state, a submitted review, a
+// taken design update) compose onto role checklists from saved state, bound
+// to the exact assignment they belong to, with no report required.
+package controlplane
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	genhighbay "github.com/goadesign/highbay/gen/highbay"
+	"github.com/goadesign/highbay/internal/verify"
+	"github.com/goadesign/highbay/internal/verifyrun"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+// milestoneView projects a derived row for exact table comparison.
+type milestoneView struct {
+	Kind   string
+	Title  string
+	Status string
+	Detail string
+}
+
+// milestoneViews projects derived rows, preserving order.
+func milestoneViews(rows []*genhighbay.ProgressMilestone) []milestoneView {
+	views := make([]milestoneView, 0, len(rows))
+	for _, row := range rows {
+		view := milestoneView{Kind: row.Kind, Title: row.Title, Status: row.Status}
+		if row.Detail != nil {
+			view.Detail = *row.Detail
+		}
+		views = append(views, view)
+	}
+	return views
+}
+
+// TestDerivedMilestonesBindTesterReportCycle proves the Tests accepted row
+// belongs to the current test report only: a stale report number from an
+// earlier cycle derives nothing.
+func TestDerivedMilestonesBindTesterReportCycle(t *testing.T) {
+	t.Parallel()
+	cp := &ControlPlane{}
+	accepted := milestoneContext{
+		build: buildFile{
+			ReportNumber: 2,
+			TestWriter:   testWriterAssignment{State: testsAccepted},
+		},
+		buildFound: true, records: map[string]storedChangeCard{},
+	}
+	want := []milestoneView{{Kind: "tests_accepted", Title: "Tests accepted", Status: "done"}}
+	assert.Equal(t, want, milestoneViews(cp.derivedProgressMilestones(
+		string(CallerTestWriter), "tester-1", "chg", nil, accepted)))
+	assert.Equal(t, want, milestoneViews(cp.derivedProgressMilestones(
+		string(CallerTestWriter), "tester-1", "chg", &BuildWork{ReportNumber: 2}, accepted)))
+	assert.Empty(t, cp.derivedProgressMilestones(
+		string(CallerTestWriter), "tester-1", "chg", &BuildWork{ReportNumber: 1}, accepted),
+		"an earlier report cycle must not show the accepted row")
+
+	reported := accepted
+	reported.build.TestWriter.State = testsReported
+	assert.Empty(t, cp.derivedProgressMilestones(
+		string(CallerTestWriter), "tester-1", "chg", nil, reported))
+	assert.Empty(t, cp.derivedProgressMilestones(
+		string(CallerTestWriter), "tester-1", "chg", nil, milestoneContext{records: map[string]storedChangeCard{}}),
+		"no open build derives no tester row")
+}
+
+// TestDerivedMilestonesBindBuilderSlices proves the Slice check passed row
+// belongs to the slot's own current slice: a replaced target's pass, a slot
+// with newer active work, and a handle owning no slot derive nothing.
+func TestDerivedMilestonesBindBuilderSlices(t *testing.T) {
+	t.Parallel()
+	cp := &ControlPlane{}
+	yes := true
+	studio := buildFile{
+		StudioBuild: true, ChangeID: "chg", BaseGeneration: 2,
+		WorkerSlots: []savedBuilderWorkerSlot{{Slot: 0, Handle: "builder-1"}},
+		Slices: []sliceAssignment{{
+			ServiceKey: "shop", State: "checked", WorkerSlot: 0,
+			BaseGeneration: 2, LastCheckPassed: &yes,
+		}},
+	}
+	facts := milestoneContext{build: studio, buildFound: true, records: map[string]storedChangeCard{}}
+	assert.Equal(t, []milestoneView{{Kind: "slice_check_passed", Title: "Slice check passed", Status: "done"}},
+		milestoneViews(cp.derivedProgressMilestones(string(CallerBuilder), "builder-1", "chg", nil, facts)))
+	assert.Empty(t, cp.derivedProgressMilestones(string(CallerBuilder), "builder-2", "chg", nil, facts),
+		"a handle owning no current slot has no current assignment")
+
+	replaced := studio
+	replaced.Slices = []sliceAssignment{{
+		ServiceKey: "shop", State: "checked", WorkerSlot: 0,
+		BaseGeneration: 1, LastCheckPassed: &yes,
+	}}
+	assert.Empty(t, cp.derivedProgressMilestones(string(CallerBuilder), "builder-1", "chg", nil,
+		milestoneContext{build: replaced, buildFound: true, records: map[string]storedChangeCard{}}),
+		"a pass at a replaced base generation must not show")
+
+	active := studio
+	active.Slices = append([]sliceAssignment{{}}, studio.Slices...)
+	active.Slices[0] = sliceAssignment{ServiceKey: "shop", State: "active", WorkerSlot: 0}
+	assert.Empty(t, cp.derivedProgressMilestones(string(CallerBuilder), "builder-1", "chg", nil,
+		milestoneContext{build: active, buildFound: true, records: map[string]storedChangeCard{}}),
+		"a working slice supersedes the earlier checked slice")
+
+	legacy := buildFile{ChangeID: "chg"}
+	legacy.Builder.LastCheckPassed = &yes
+	assert.Equal(t, []milestoneView{{Kind: "slice_check_passed", Title: "Slice check passed", Status: "done"}},
+		milestoneViews(cp.derivedProgressMilestones(string(CallerBuilder), "builder-1", "chg", nil,
+			milestoneContext{build: legacy, buildFound: true, records: map[string]storedChangeCard{}})))
+	legacy.Builder.LastCheckPassed = nil
+	assert.Empty(t, cp.derivedProgressMilestones(string(CallerBuilder), "builder-1", "chg", nil,
+		milestoneContext{build: legacy, buildFound: true, records: map[string]storedChangeCard{}}))
+}
+
+// TestDerivedMilestonesSkepticAndGuide proves review and design-update rows
+// bind to the bound change's latest revision: a waiting proposal supersedes
+// an earlier review, and an update applied to an older revision derives
+// nothing.
+func TestDerivedMilestonesSkepticAndGuide(t *testing.T) {
+	t.Parallel()
+	cp := &ControlPlane{}
+	card := func(revision string) *genhighbay.ChangeCard {
+		return &genhighbay.ChangeCard{ChangeID: "chg", RequestRevision: revision}
+	}
+	reviewed := storedChangeCard{card: card("rev-1"), skepticStatus: skepticStatusReviewed}
+	facts := func(record storedChangeCard) milestoneContext {
+		return milestoneContext{records: map[string]storedChangeCard{"chg": record}}
+	}
+	assert.Equal(t, []milestoneView{{Kind: "review_submitted", Title: "Review submitted", Status: "done"}},
+		milestoneViews(cp.derivedProgressMilestones(string(CallerSkeptic), "skeptic-1", "chg", nil, facts(reviewed))))
+
+	superseded := reviewed
+	superseded.proposed = &storedRevision{card: card("rev-2")}
+	assert.Empty(t, cp.derivedProgressMilestones(string(CallerSkeptic), "skeptic-1", "chg", nil, facts(superseded)),
+		"a newer waiting proposal is a different assignment than the reviewed revision")
+
+	early := storedChangeCard{
+		card: card("rev-1"),
+		earlyAgreementReview: savedEarlyAgreementReview{
+			ProposalRevision: "rev-1", ReportDigest: "digest-1",
+		},
+	}
+	assert.Equal(t, []milestoneView{{Kind: "review_submitted", Title: "Review submitted", Status: "done"}},
+		milestoneViews(cp.derivedProgressMilestones(string(CallerSkeptic), "skeptic-1", "chg", nil, facts(early))))
+
+	applied := func(revision string) savedDesignUpdate {
+		return savedDesignUpdate{Item: genhighbay.DesignUpdate{
+			Status: genhighbay.NewDesignUpdateStateApplied(
+				&genhighbay.DesignUpdateStateBranchApplied{RequestRevision: revision}),
+		}}
+	}
+	guide := storedChangeCard{card: card("rev-2"), designUpdates: []savedDesignUpdate{applied("rev-2")}}
+	assert.Equal(t, []milestoneView{{Kind: "design_update_taken", Title: "Design update taken", Status: "done"}},
+		milestoneViews(cp.derivedProgressMilestones(string(CallerGuide), "guide-1", "chg", nil, facts(guide))))
+	guide.designUpdates = []savedDesignUpdate{applied("rev-1")}
+	assert.Empty(t, cp.derivedProgressMilestones(string(CallerGuide), "guide-1", "chg", nil, facts(guide)),
+		"an update applied to an older revision must not show on the latest revision")
+	assert.Empty(t, cp.derivedProgressMilestones(string(CallerGuide), "guide-1", "chg-other", nil, facts(guide)),
+		"rows bind to the bound change only")
+}
+
+// writeMilestoneRun leaves one verification run on disk the way its
+// supervisor does: a request always, and a report result only when finished.
+// A nil report leaves a running run: it holds the run lock exclusively and
+// returns the held lock file, which the caller releases to finish the run.
+func writeMilestoneRun(t *testing.T, runsDir, runID string, req verifyrun.Request, report *verify.Report) *os.File {
+	t.Helper()
+	dir := filepath.Join(runsDir, runID)
+	require.NoError(t, os.MkdirAll(dir, 0o700))
+	raw, err := json.Marshal(req)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), raw, 0o600))
+	lockPath := filepath.Join(dir, "lock")
+	require.NoError(t, os.WriteFile(lockPath, nil, 0o600))
+	if report == nil {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, "progress.json"), []byte(`{"stage":"checkout"}`), 0o600))
+		lock, err := os.OpenFile(lockPath, os.O_RDWR, 0o600)
+		require.NoError(t, err)
+		require.NoError(t, syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB))
+		return lock
+	}
+	reportDir := filepath.Join(runsDir, "reports")
+	require.NoError(t, os.MkdirAll(reportDir, 0o700))
+	raw, err = json.Marshal(report)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(reportDir, report.Digest+".json"), raw, 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "result.json"),
+		[]byte(`{"kind":"report","report_digest":"`+report.Digest+`"}`), 0o600))
+	return nil
+}
+
+// releaseMilestoneRun finishes a held running run so its saved result reads.
+func releaseMilestoneRun(t *testing.T, lock *os.File) {
+	t.Helper()
+	if lock == nil {
+		return
+	}
+	require.NoError(t, syscall.Flock(int(lock.Fd()), syscall.LOCK_UN))
+	require.NoError(t, lock.Close())
+}
+
+// TestProgressMilestonesComposeFromSavedState proves readers compose the
+// same rows a report result carries, from saved state alone: a Tester with
+// no report still shows Tests accepted beside the view the count opens, the
+// Builder shows only the newest current-input verification attempt, and a
+// fresh control plane over the same directories derives the same rows.
+func TestProgressMilestonesComposeFromSavedState(t *testing.T) {
+	t.Parallel()
+	runsDir := t.TempDir()
+	workspaceDir := t.TempDir()
+	cardsDir := t.TempDir()
+	writtenRuns := &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute}
+	cp := newBuildControlPlane(t, Options{
+		WorkspaceDir: workspaceDir, CardsDir: cardsDir,
+		RunsDir: runsDir, WrittenTestRuns: writtenRuns,
+	})
+	card := buildableChange(t, cp, "chg")
+	build := saveAssignedBuildFixture(t, cp, card)
+	commit := strings.Repeat("3", 40)
+	saveListedTestState(t, cp, card.ChangeID, testsAccepted, commit)
+	targetID := build.Targets[len(build.Targets)-1].ID
+
+	spec := reportSpec{
+		SuiteID: "orders_acceptance", SuiteCommit: strings.Repeat("2", 40),
+		Environment: "sim", Artifacts: map[string]string{"orders": strings.Repeat("a", 64)},
+	}
+	failedReport := failingReport(t, card.RequestRevision, build.Base, spec)
+	passedReport := passingReport(t, card.RequestRevision, build.Base, spec)
+	runRequest := func(runID string, accepted time.Time) verifyrun.Request {
+		return verifyrun.Request{
+			RunID: runID, Owner: "alice@example.com", ChangeID: card.ChangeID,
+			AcceptedAt: accepted, Timeout: time.Minute,
+			StoryContext: verifyrun.StoryContext{
+				State:          verifyrun.StoryRecorded,
+				BuildNumber:    build.Number,
+				BuildStartedAt: build.StartedAt,
+				TargetID:       targetID,
+				BaseGeneration: &build.BaseGeneration,
+			},
+			Plan: verify.Plan{
+				CandidateCommit: build.Base, RequestRevision: card.RequestRevision,
+				SuiteCommit: commit, Tests: verify.TestsWritten,
+				ReportDir: filepath.Join(runsDir, "reports"),
+				WorkDir:   filepath.Join(runsDir, runID, "work"),
+			},
+		}
+	}
+	olderID, newerID := strings.Repeat("1", 32), strings.Repeat("2", 32)
+	writeMilestoneRun(t, runsDir, olderID, runRequest(olderID, build.StartedAt.Add(time.Minute)), &failedReport)
+	heldRun := writeMilestoneRun(t, runsDir, newerID, runRequest(newerID, build.StartedAt.Add(2*time.Minute)), nil)
+	t.Cleanup(func() { releaseMilestoneRun(t, heldRun) })
+
+	compose := func(cp *ControlPlane) *genhighbay.TeamSnapshot {
+		cp.mu.RLock()
+		loaded, found, err := cp.cards.loadOpenBuild()
+		require.NoError(t, err)
+		require.True(t, found)
+		facts := cp.progressMilestoneFacts(t.Context(), loaded, found, card.ChangeID)
+		cp.mu.RUnlock()
+		snapshot := &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
+			{Role: string(CallerTestWriter), Handle: "tester-1"},
+			{Role: string(CallerBuilder), Handle: "builder-1", Progress: &genhighbay.TeamRoleProgress{
+				Stage: "building", Headline: "Building the shop service",
+			}},
+		}}
+		cp.composeProgressMilestoneEntries(snapshot, facts)
+		return snapshot
+	}
+	testsAccepted := []milestoneView{{Kind: "tests_accepted", Title: "Tests accepted", Status: "done"}}
+
+	snapshot := compose(cp)
+	tester, builder := snapshot.Roles[0], snapshot.Roles[1]
+	assert.Equal(t, testsAccepted, milestoneViews(tester.Milestones),
+		"a Tester who never reported still shows the accepted row on the role entry")
+	assert.Nil(t, tester.Progress)
+	assert.Equal(t, []milestoneView{{Kind: "verification", Title: "Verification", Status: "in_progress", Detail: "Running"}},
+		milestoneViews(builder.Milestones),
+		"only the newest current-input attempt shows; the earlier failed attempt is superseded")
+	require.NotNil(t, builder.Progress)
+	assert.Equal(t, milestoneViews(builder.Milestones), milestoneViews(builder.Progress.Milestones))
+
+	// A fresh control plane over the same saved directories derives the same
+	// rows: nothing milestone-shaped is stored anywhere.
+	require.NoError(t, cp.Close())
+	cp = newBuildControlPlane(t, Options{
+		WorkspaceDir: workspaceDir, CardsDir: cardsDir,
+		RunsDir: runsDir, WrittenTestRuns: writtenRuns,
+	})
+	snapshot = compose(cp)
+	assert.Equal(t, testsAccepted, milestoneViews(snapshot.Roles[0].Milestones))
+	assert.Equal(t, []milestoneView{{Kind: "verification", Title: "Verification", Status: "in_progress", Detail: "Running"}},
+		milestoneViews(snapshot.Roles[1].Milestones))
+
+	// The running attempt finishes passed.
+	releaseMilestoneRun(t, heldRun)
+	heldRun = nil
+	writeMilestoneRun(t, runsDir, newerID, runRequest(newerID, build.StartedAt.Add(2*time.Minute)), &passedReport)
+	snapshot = compose(cp)
+	assert.Equal(t, []milestoneView{{Kind: "verification", Title: "Verification", Status: "done", Detail: "Passed"}},
+		milestoneViews(snapshot.Roles[1].Milestones))
+
+	// The newest attempt's inputs go stale: it drops out, and the earlier
+	// current-input failed attempt becomes the current one.
+	stale := runRequest(newerID, build.StartedAt.Add(2*time.Minute))
+	stale.Plan.SuiteCommit = strings.Repeat("9", 40)
+	writeMilestoneRun(t, runsDir, newerID, stale, &passedReport)
+	snapshot = compose(cp)
+	assert.Equal(t, []milestoneView{{Kind: "verification", Title: "Verification", Status: "failed", Detail: "Did not pass"}},
+		milestoneViews(snapshot.Roles[1].Milestones))
+
+	// A new test report cycle clears the accepted row, and with no accepted
+	// suite commit the written runs are no longer current inputs either.
+	saveListedTestState(t, cp, card.ChangeID, testsReported, "")
+	snapshot = compose(cp)
+	assert.Empty(t, snapshot.Roles[0].Milestones)
+	assert.Empty(t, snapshot.Roles[1].Milestones)
+}
+
+// TestReportProgressResultCarriesMilestones proves the report_progress
+// result carries the caller's derived rows while the stored report handed
+// to the team observer stays the agent's own steps only.
+func TestReportProgressResultCarriesMilestones(t *testing.T) {
+	t.Parallel()
+	var gotProgress *genhighbay.TeamRoleProgress
+	team := &teamServiceFixture{}
+	team.recordProgress = func(_, _ string, progress *genhighbay.TeamRoleProgress, _ *BuildWork) {
+		gotProgress = progress
+	}
+	cp := newBuildControlPlane(t, Options{
+		Team:            &TeamBinding{Owner: "alice@example.com", Service: team},
+		RunsDir:         t.TempDir(),
+		WrittenTestRuns: &WrittenTestRuns{ReportDir: t.TempDir(), Timeout: time.Minute},
+	})
+	card := buildableChange(t, cp, "chg-progress")
+	_ = saveAssignedBuildFixture(t, cp, card)
+	saveListedTestState(t, cp, card.ChangeID, testsAccepted, strings.Repeat("3", 40))
+
+	ctx := WithPrincipal(t.Context(), Principal{
+		ID: "alice@example.com", CallerID: "tester-1", Kind: CallerTestWriter,
+	})
+	res, err := cp.ReportProgress(ctx, &genhighbay.ReportProgressPayload{
+		Stage:    "testing",
+		Headline: "Writing acceptance tests",
+		Steps:    []*genhighbay.ProgressStep{{Title: "Cover refunds", Status: "in_progress"}},
+	})
+	require.NoError(t, err)
+	assert.Equal(t, []milestoneView{{Kind: "tests_accepted", Title: "Tests accepted", Status: "done"}},
+		milestoneViews(res.Milestones))
+	require.NotNil(t, gotProgress)
+	assert.Empty(t, gotProgress.Milestones,
+		"the stored report carries only the agent's own steps, never derived rows")
+	assert.Len(t, gotProgress.Steps, 1)
+}

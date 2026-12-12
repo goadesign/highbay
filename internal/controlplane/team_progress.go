@@ -30,8 +30,10 @@ func (c *ControlPlane) ReportProgress(
 		return nil, genhighbay.MakeTeamUnavailable(errors.New("team progress is not configured on this server"))
 	}
 	var (
-		work     *BuildWork
-		changeID *string
+		work      *BuildWork
+		changeID  *string
+		openBuild buildFile
+		openFound bool
 	)
 	c.mu.RLock()
 	defer c.mu.RUnlock()
@@ -40,6 +42,7 @@ func (c *ControlPlane) ReportProgress(
 		if err != nil {
 			return nil, err
 		}
+		openBuild, openFound = open, found
 		if found {
 			switch principal.Kind {
 			case CallerBuilder:
@@ -128,7 +131,16 @@ func (c *ControlPlane) ReportProgress(
 		span.SetStatus(codes.Error, "save role progress")
 		return nil, errors.New("Highbay could not save the progress report. Try again later.")
 	}
-	return progress, nil
+	bound := ""
+	if changeID != nil {
+		bound = *changeID
+	}
+	facts := c.progressMilestoneFacts(ctx, openBuild, openFound, bound)
+	// The saved report stays the agent's own steps only: derived milestone
+	// rows ride a copy returned to this caller, never the stored progress.
+	result := *progress
+	result.Milestones = c.derivedProgressMilestones(string(principal.Kind), principal.CallerID, bound, work, facts)
+	return &result, nil
 }
 
 // builderWork names the exact current service slice, including a repair of that

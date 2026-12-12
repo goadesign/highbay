@@ -620,6 +620,13 @@ export interface OpenDesignDocumentRequestBody {
   request_revision: string;
 }
 
+export interface ProgressMilestone {
+  detail?: string;
+  kind: "tests_accepted" | "slice_check_passed" | "verification" | "review_submitted" | "design_update_taken";
+  status: "in_progress" | "done" | "failed";
+  title: string;
+}
+
 export interface ProgressStep {
   detail?: string;
   status: "pending" | "in_progress" | "done";
@@ -1415,6 +1422,7 @@ export interface TeamMessageRef {
 export interface TeamRoleProgress {
   change_id?: string;
   headline: string;
+  milestones?: ProgressMilestone[];
   next_step?: string;
   stage: "discovering" | "designing" | "reviewing" | "building" | "testing" | "verifying" | "fixing";
   steps?: ProgressStep[];
@@ -1434,6 +1442,7 @@ export interface TeamRoleState {
   handle: string;
   has_terminal: boolean;
   launched?: ManagedAgentLaunch;
+  milestones?: ProgressMilestone[];
   observed_activity?: string;
   progress?: TeamRoleProgress;
   role: "guide" | "skeptic" | "builder" | "test_writer" | "test_repair" | "legacy_cleanup";
@@ -7002,6 +7011,41 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "ProgressMilestone": {
+    "type": "object",
+    "required": [
+      "kind",
+      "title",
+      "status"
+    ],
+    "properties": {
+      "detail": {
+        "type": "string"
+      },
+      "kind": {
+        "type": "string",
+        "enum": [
+          "tests_accepted",
+          "slice_check_passed",
+          "verification",
+          "review_submitted",
+          "design_update_taken"
+        ]
+      },
+      "status": {
+        "type": "string",
+        "enum": [
+          "in_progress",
+          "done",
+          "failed"
+        ]
+      },
+      "title": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "ProgressStep": {
     "type": "object",
     "required": [
@@ -10648,6 +10692,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "headline": {
         "type": "string"
       },
+      "milestones": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProgressMilestone"
+        }
+      },
       "next_step": {
         "type": "string"
       },
@@ -10753,6 +10803,12 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "launched": {
         "$ref": "#/$defs/ManagedAgentLaunch"
+      },
+      "milestones": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/ProgressMilestone"
+        }
       },
       "observed_activity": {
         "type": "string"

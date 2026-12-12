@@ -18925,6 +18925,16 @@ func unmarshalTeamRoleStateResponseBodyToHighbayTeamRoleState(v *TeamRoleStateRe
 	if v.Progress != nil {
 		res.Progress = unmarshalTeamRoleProgressResponseBodyToHighbayTeamRoleProgress(v.Progress)
 	}
+	if v.Milestones != nil {
+		res.Milestones = make([]*highbay.ProgressMilestone, len(v.Milestones))
+		for i, val := range v.Milestones {
+			if val == nil {
+				res.Milestones[i] = nil
+				continue
+			}
+			res.Milestones[i] = unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(val)
+		}
+	}
 
 	return res
 }
@@ -18979,6 +18989,16 @@ func unmarshalTeamRoleProgressResponseBodyToHighbayTeamRoleProgress(v *TeamRoleP
 			res.Steps[i] = unmarshalProgressStepResponseBodyToHighbayProgressStep(val)
 		}
 	}
+	if v.Milestones != nil {
+		res.Milestones = make([]*highbay.ProgressMilestone, len(v.Milestones))
+		for i, val := range v.Milestones {
+			if val == nil {
+				res.Milestones[i] = nil
+				continue
+			}
+			res.Milestones[i] = unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(val)
+		}
+	}
 
 	return res
 }
@@ -18987,6 +19007,20 @@ func unmarshalTeamRoleProgressResponseBodyToHighbayTeamRoleProgress(v *TeamRoleP
 // type *highbay.ProgressStep from a value of type *ProgressStepResponseBody.
 func unmarshalProgressStepResponseBodyToHighbayProgressStep(v *ProgressStepResponseBody) *highbay.ProgressStep {
 	res := &highbay.ProgressStep{
+		Title:  *v.Title,
+		Status: *v.Status,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+
+// unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone builds a
+// value of type *highbay.ProgressMilestone from a value of type
+// *ProgressMilestoneResponseBody.
+func unmarshalProgressMilestoneResponseBodyToHighbayProgressMilestone(v *ProgressMilestoneResponseBody) *highbay.ProgressMilestone {
+	res := &highbay.ProgressMilestone{
+		Kind:   *v.Kind,
 		Title:  *v.Title,
 		Status: *v.Status,
 		Detail: v.Detail,

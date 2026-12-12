@@ -5931,7 +5931,7 @@ paths:
             tags:
                 - highbay
             summary: report_progress highbay
-            description: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent.
+            description: Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent. Highbay derives server-owned milestone rows (such as accepted tests or the verification state) from saved assignment state and adds them to reads and to this result; the payload carries only the agent's own steps.
             operationId: highbay#report_progress
             parameters:
                 - name: report_progress_request_body
@@ -42422,6 +42422,52 @@ definitions:
         required:
             - change_id
             - request_revision
+    ProgressMilestone:
+        title: ProgressMilestone
+        type: object
+        properties:
+            detail:
+                type: string
+                description: Optional short Highbay-recorded note, such as the verification outcome.
+                example: sh
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                minLength: 1
+                maxLength: 160
+            kind:
+                type: string
+                description: Which server-owned transition this row records.
+                example: slice_check_passed
+                enum:
+                    - tests_accepted
+                    - slice_check_passed
+                    - verification
+                    - review_submitted
+                    - design_update_taken
+            status:
+                type: string
+                description: Derived state of this milestone for the exact assignment the checklist belongs to.
+                example: failed
+                enum:
+                    - in_progress
+                    - done
+                    - failed
+            title:
+                type: string
+                description: Short plain-English name of the milestone, recorded by Highbay.
+                example: c
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                minLength: 1
+                maxLength: 120
+        description: One server-owned milestone derived from saved assignment state for the checklist being read. Highbay records the transition itself; report_progress input carries no milestone field.
+        example:
+            detail: sh
+            kind: slice_check_passed
+            status: failed
+            title: c
+        required:
+            - kind
+            - title
+            - status
     ProgressStep:
         title: ProgressStep
         type: object
@@ -43561,10 +43607,40 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: "1"
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:
@@ -43603,10 +43679,40 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: "1"
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:
@@ -43645,10 +43751,40 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: "1"
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:
@@ -43687,10 +43823,40 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: "1"
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:
@@ -43752,10 +43918,40 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                   observed_activity: "1"
                   progress:
                     change_id: f4w
                     headline: "625"
+                    milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                     next_step: ab3
                     stage: designing
                     steps:
@@ -43794,10 +43990,40 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                   observed_activity: "1"
                   progress:
                     change_id: f4w
                     headline: "625"
+                    milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                     next_step: ab3
                     stage: designing
                     steps:
@@ -43836,10 +44062,40 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                   observed_activity: "1"
                   progress:
                     change_id: f4w
                     headline: "625"
+                    milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                     next_step: ab3
                     stage: designing
                     steps:
@@ -43878,10 +44134,40 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                   observed_activity: "1"
                   progress:
                     change_id: f4w
                     headline: "625"
+                    milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                     next_step: ab3
                     stage: designing
                     steps:
@@ -49287,6 +49573,24 @@ definitions:
                 example: false
             launched:
                 $ref: '#/definitions/ManagedAgentLaunch'
+            milestones:
+                type: array
+                items:
+                    $ref: '#/definitions/ProgressMilestone'
+                description: Server-owned milestone rows Highbay derived from saved state for this role's exact current assignment, shown whether or not the role has reported progress. Empty when no milestone binds to the assignment.
+                example:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
             observed_activity:
                 type: string
                 description: Short description from the working role's live terminal status or foreground process name. Omitted when the terminal reports no displayable activity.
@@ -49356,10 +49660,40 @@ definitions:
                 model: "9"
                 skip_permissions: true
                 thinking: 7yt
+            milestones:
+                - detail: sh
+                  kind: slice_check_passed
+                  status: failed
+                  title: c
+                - detail: sh
+                  kind: slice_check_passed
+                  status: failed
+                  title: c
+                - detail: sh
+                  kind: slice_check_passed
+                  status: failed
+                  title: c
             observed_activity: "1"
             progress:
                 change_id: f4w
                 headline: "625"
+                milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                 next_step: ab3
                 stage: designing
                 steps:
@@ -67724,6 +68058,28 @@ definitions:
                 pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
                 minLength: 1
                 maxLength: 120
+            milestones:
+                type: array
+                items:
+                    $ref: '#/definitions/ProgressMilestone'
+                description: Server-owned milestone rows Highbay derived from saved state for this exact assignment when the checklist was read. Empty when no milestone binds to this assignment; never accepted from report_progress input.
+                example:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
             next_step:
                 type: string
                 description: Optional short note describing what the agent plans to do next or what it is waiting on.
@@ -67768,6 +68124,23 @@ definitions:
         example:
             change_id: f4w
             headline: "625"
+            milestones:
+                - detail: sh
+                  kind: slice_check_passed
+                  status: failed
+                  title: c
+                - detail: sh
+                  kind: slice_check_passed
+                  status: failed
+                  title: c
+                - detail: sh
+                  kind: slice_check_passed
+                  status: failed
+                  title: c
+                - detail: sh
+                  kind: slice_check_passed
+                  status: failed
+                  title: c
             next_step: ab3
             stage: designing
             steps:
@@ -67859,6 +68232,20 @@ definitions:
                 example: false
             launched:
                 $ref: '#/definitions/ManagedAgentLaunch'
+            milestones:
+                type: array
+                items:
+                    $ref: '#/definitions/ProgressMilestone'
+                description: Server-owned milestone rows Highbay derived from saved state for this role's exact current assignment, shown whether or not the role has reported progress. Empty when no milestone binds to the assignment.
+                example:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
             observed_activity:
                 type: string
                 description: Short description from the working role's live terminal status or foreground process name. Omitted when the terminal reports no displayable activity.
@@ -67929,10 +68316,36 @@ definitions:
                 model: "9"
                 skip_permissions: true
                 thinking: 7yt
+            milestones:
+                - detail: sh
+                  kind: slice_check_passed
+                  status: failed
+                  title: c
+                - detail: sh
+                  kind: slice_check_passed
+                  status: failed
+                  title: c
             observed_activity: um1
             progress:
                 change_id: f4w
                 headline: "625"
+                milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                 next_step: ab3
                 stage: designing
                 steps:
@@ -68104,10 +68517,36 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:
@@ -68147,10 +68586,36 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:
@@ -68190,10 +68655,36 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:
@@ -68233,10 +68724,36 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:
@@ -68381,10 +68898,36 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                   observed_activity: um1
                   progress:
                     change_id: f4w
                     headline: "625"
+                    milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                     next_step: ab3
                     stage: designing
                     steps:
@@ -68424,10 +68967,36 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                   observed_activity: um1
                   progress:
                     change_id: f4w
                     headline: "625"
+                    milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                     next_step: ab3
                     stage: designing
                     steps:
@@ -68467,10 +69036,36 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                   observed_activity: um1
                   progress:
                     change_id: f4w
                     headline: "625"
+                    milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                     next_step: ab3
                     stage: designing
                     steps:
@@ -68510,10 +69105,36 @@ definitions:
                     model: "9"
                     skip_permissions: true
                     thinking: 7yt
+                  milestones:
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
+                    - detail: sh
+                      kind: slice_check_passed
+                      status: failed
+                      title: c
                   observed_activity: um1
                   progress:
                     change_id: f4w
                     headline: "625"
+                    milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                     next_step: ab3
                     stage: designing
                     steps:
@@ -80165,10 +80786,36 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:
@@ -80208,10 +80855,36 @@ definitions:
                         model: "9"
                         skip_permissions: true
                         thinking: 7yt
+                      milestones:
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
+                        - detail: sh
+                          kind: slice_check_passed
+                          status: failed
+                          title: c
                       observed_activity: um1
                       progress:
                         change_id: f4w
                         headline: "625"
+                        milestones:
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
+                            - detail: sh
+                              kind: slice_check_passed
+                              status: failed
+                              title: c
                         next_step: ab3
                         stage: designing
                         steps:

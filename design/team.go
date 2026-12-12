@@ -45,6 +45,32 @@ var ProgressStep = Type("ProgressStep", func() {
 	Required("title", "status")
 })
 
+// ProgressMilestone is one milestone row Highbay derives from saved
+// assignment state when a checklist is read: a test report the server
+// accepted, a slice check the server recorded as passed, the current
+// verification attempt's state, a Skeptic review the server saved, or a
+// design update the server applied. Agents never write these rows.
+var ProgressMilestone = Type("ProgressMilestone", func() {
+	Description("One server-owned milestone derived from saved assignment state for the checklist being read. Highbay records the transition itself; report_progress input carries no milestone field.")
+	Attribute("kind", String, "Which server-owned transition this row records.", func() {
+		Enum("tests_accepted", "slice_check_passed", "verification", "review_submitted", "design_update_taken")
+	})
+	Attribute("title", String, "Short plain-English name of the milestone, recorded by Highbay.", func() {
+		MinLength(1)
+		MaxLength(120)
+		Pattern(nonBlank)
+	})
+	Attribute("status", String, "Derived state of this milestone for the exact assignment the checklist belongs to.", func() {
+		Enum("in_progress", "done", "failed")
+	})
+	Attribute("detail", String, "Optional short Highbay-recorded note, such as the verification outcome.", func() {
+		MinLength(1)
+		MaxLength(160)
+		Pattern(nonBlank)
+	})
+	Required("kind", "title", "status")
+})
+
 // TeamRoleProgress holds the last checklist an agent reported for its current
 // work. Highbay keeps a Builder or Tester checklist between turns on the same
 // assignment.
@@ -67,6 +93,7 @@ var TeamRoleProgress = Type("TeamRoleProgress", func() {
 	Attribute("steps", ArrayOf(ProgressStep), "Ordered checklist of up to eight steps for the reported work.", func() {
 		MaxLength(8)
 	})
+	Attribute("milestones", ArrayOf(ProgressMilestone), "Server-owned milestone rows Highbay derived from saved state for this exact assignment when the checklist was read. Empty when no milestone binds to this assignment; never accepted from report_progress input.")
 	Attribute("updated_at", String, "UTC timestamp recorded by Highbay when this progress update was accepted.", func() {
 		Format(FormatDateTime)
 	})
@@ -114,6 +141,7 @@ var RoleStatus = Type("RoleStatus", func() {
 		Minimum(0)
 	})
 	Attribute("progress", TeamRoleProgress, "Last checklist for this role's current work. A Builder or Tester can wait between turns with a checklist. The state field still describes the terminal's current activity.")
+	Attribute("milestones", ArrayOf(ProgressMilestone), "Server-owned milestone rows Highbay derived from saved state for this role's exact current assignment, shown whether or not the role has reported progress. Empty when no milestone binds to the assignment.")
 	Required("role", "handle", "has_terminal", "terminal_managed", "state", "attention", "assignment")
 })
 
@@ -655,8 +683,8 @@ func teamMethods() {
 		})
 	})
 	Method("report_progress", func() {
-		Description("Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent.")
-		Tool("report_progress", "Publish a headline and ordered checklist of up to eight steps so the person can follow your work in Highbay. Send the full checklist each time a step starts or finishes. Use detail or next_step when waiting for a check or dependency. A Builder or Tester keeps the last checklist between turns on the same assignment.")
+		Description("Publish the calling agent's work headline and ordered checklist for the browser workspace. Highbay derives the role and handle from authentication, binds a Builder or Tester checklist to the current assignment, and saves the last accepted report for each agent. Highbay derives server-owned milestone rows (such as accepted tests or the verification state) from saved assignment state and adds them to reads and to this result; the payload carries only the agent's own steps.")
+		Tool("report_progress", "Publish a headline and ordered checklist of up to eight of your own steps so the person can follow your work in Highbay. Send the full checklist each time a step starts or finishes. Use detail or next_step when waiting for a check or dependency. A Builder or Tester keeps the last checklist between turns on the same assignment. Highbay adds milestone rows it recorded itself, such as accepted tests, a passed slice check, or verification state; list only your own work.")
 		Payload(func() {
 			Attribute("change_id", String, "Optional saved change identifier this work belongs to. Must identify a saved Change Card or brief owned by this caller (and for build workers, a change included in the active build).", func() { MinLength(1) })
 			Attribute("stage", String, "Current high-level work phase.", func() {

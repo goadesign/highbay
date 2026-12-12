@@ -506,7 +506,8 @@ function BuildWorkerProgress({ role, activity, actions, label, offline, busy, re
       </div>
     )}
     {lastReport === undefined ? null : <p className="build-detail-note">{lastReport}</p>}
-    {state.type === "current" ? <ProgressChecklist label={label} steps={state.value.steps} animate={!offline && working} /> : null}
+    {state.type === "current" ? <ProgressChecklist label={label} steps={state.value.steps} milestones={role?.milestones} animate={!offline && working} /> : null}
+    {state.type === "current" || role?.milestones === undefined || role.milestones.length === 0 ? null : <ProgressChecklist label={label} steps={[]} milestones={role.milestones} animate={!offline && working} />}
     {state.type === "stopped" || !role?.has_terminal || actions === undefined ? null : (
       <div className="workspace-actions">
         <Button variant="secondary" disabled={disabled} data-activity-recovery={needsTerminal ? "" : undefined}

@@ -31586,6 +31586,36 @@ var reportProgressResultFields = []tools.FieldMetadata{
 		Description: "Optional short note describing the current observation or what this step is waiting on.",
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("milestones")},
+		JSONType:    "array",
+		Description: "Server-owned milestone rows Highbay derived from saved state for this exact assignment when the checklist was read. Empty when no milestone binds to this assignment; never accepted from report_progress input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("milestones"), tools.DynamicField{}},
+		JSONType:    "object",
+		Description: "Server-owned milestone rows Highbay derived from saved state for this exact assignment when the checklist was read. Empty when no milestone binds to this assignment; never accepted from report_progress input.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("milestones"), tools.DynamicField{}, tools.FixedField("kind")},
+		JSONType:    "string",
+		Description: "Which server-owned transition this row records.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("milestones"), tools.DynamicField{}, tools.FixedField("title")},
+		JSONType:    "string",
+		Description: "Short plain-English name of the milestone, recorded by Highbay.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("milestones"), tools.DynamicField{}, tools.FixedField("status")},
+		JSONType:    "string",
+		Description: "Derived state of this milestone for the exact assignment the checklist belongs to.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("milestones"), tools.DynamicField{}, tools.FixedField("detail")},
+		JSONType:    "string",
+		Description: "Optional short Highbay-recorded note, such as the verification outcome.",
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("updated_at")},
 		JSONType:    "string",
 		Description: "UTC timestamp recorded by Highbay when this progress update was accepted.",
@@ -48829,6 +48859,16 @@ func MarshalReportProgressResult(v *ReportProgressResult) ([]byte, error) {
 			out.Steps[i] = encodeProgressStepToProgressStepTransport(val)
 		}
 	}
+	if in.Milestones != nil {
+		out.Milestones = make([]*toolhttp.ProgressMilestoneTransport, len(in.Milestones))
+		for i, val := range in.Milestones {
+			if val == nil {
+				out.Milestones[i] = nil
+				continue
+			}
+			out.Milestones[i] = encodeProgressMilestoneToProgressMilestoneTransport(val)
+		}
+	}
 	return json.Marshal(out)
 }
 
@@ -48867,6 +48907,16 @@ func UnmarshalReportProgressResult(data []byte) (*ReportProgressResult, error) {
 				continue
 			}
 			out.Steps[i] = decodeProgressStepTransportToProgressStep(val)
+		}
+	}
+	if in.Milestones != nil {
+		out.Milestones = make([]*ProgressMilestone, len(in.Milestones))
+		for i, val := range in.Milestones {
+			if val == nil {
+				out.Milestones[i] = nil
+				continue
+			}
+			out.Milestones[i] = decodeProgressMilestoneTransportToProgressMilestone(val)
 		}
 	}
 	return out, nil
@@ -60086,6 +60136,13 @@ func validateReportProgressResultJSONValue(path string, value any, description s
 			); err != nil {
 				return err
 			}
+		case "milestones":
+			if err := validateReportProgressResultRootMilestonesJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Server-owned milestone rows Highbay derived from saved state for this exact assignment when the checklist was read. Empty when no milestone binds to this assignment; never accepted from report_progress input.",
+			); err != nil {
+				return err
+			}
 		case "next_step":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -60118,10 +60175,95 @@ func validateReportProgressResultJSONValue(path string, value any, description s
 			return unknownJSONFieldError(path, key, []string{
 				"change_id",
 				"headline",
+				"milestones",
 				"next_step",
 				"stage",
 				"steps",
 				"updated_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateReportProgressResultRootMilestonesJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportProgressResultRootMilestonesJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateReportProgressResultProgressMilestoneTransportJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateReportProgressResultProgressMilestoneTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateReportProgressResultProgressMilestoneTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "detail":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional short Highbay-recorded note, such as the verification outcome.",
+			); err != nil {
+				return err
+			}
+		case "kind":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Which server-owned transition this row records.",
+			); err != nil {
+				return err
+			}
+		case "status":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Derived state of this milestone for the exact assignment the checklist belongs to.",
+			); err != nil {
+				return err
+			}
+		case "title":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short plain-English name of the milestone, recorded by Highbay.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"detail",
+				"kind",
+				"status",
+				"title",
 			})
 		}
 	}
@@ -77945,6 +78087,26 @@ func decodeProgressStepTransportToProgressStep(v *toolhttp.ProgressStepTransport
 }
 func encodeProgressStepToProgressStepTransport(v *ProgressStep) *toolhttp.ProgressStepTransport {
 	res := &toolhttp.ProgressStepTransport{
+		Title:  &v.Title,
+		Status: &v.Status,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+func decodeProgressMilestoneTransportToProgressMilestone(v *toolhttp.ProgressMilestoneTransport) *ProgressMilestone {
+	res := &ProgressMilestone{
+		Kind:   *v.Kind,
+		Title:  *v.Title,
+		Status: *v.Status,
+		Detail: v.Detail,
+	}
+
+	return res
+}
+func encodeProgressMilestoneToProgressMilestoneTransport(v *ProgressMilestone) *toolhttp.ProgressMilestoneTransport {
+	res := &toolhttp.ProgressMilestoneTransport{
+		Kind:   &v.Kind,
 		Title:  &v.Title,
 		Status: &v.Status,
 		Detail: v.Detail,
