@@ -360,6 +360,7 @@ export function BuildView({
   const detailRequested = useRef(false);
   const railRef = useRef<HTMLDivElement | null>(null);
   const railLayout = useRef<{ width: number; positions: Map<HTMLElement, number> } | undefined>(undefined);
+  const copyReviewLayouts = useRef(new Map<HTMLElement, { width: number; positions: Map<HTMLElement, number> }>());
 
   useLayoutEffect(() => {
     const rail = railRef.current;
@@ -373,6 +374,27 @@ export function BuildView({
     if (previous === undefined || previous.width !== width) return;
     // Keep each part of the rail readable when a proposal arrives or leaves.
     animateLiveLayout(previous.positions, positions, rail, "--dur-medium", "--ease-decel");
+  });
+
+  useLayoutEffect(() => {
+    const detail = detailRef.current;
+    if (detail === null) return;
+    const before = copyReviewLayouts.current;
+    const after = new Map<HTMLElement, { width: number; positions: Map<HTMLElement, number> }>();
+    for (const review of detail.querySelectorAll<HTMLElement>("[data-copy-review]")) {
+      const positions = new Map<HTMLElement, number>();
+      for (const item of review.children) {
+        if (item instanceof HTMLElement) positions.set(item, item.offsetTop);
+      }
+      const width = review.offsetWidth;
+      after.set(review, { width, positions });
+      const previous = before.get(review);
+      if (previous?.width === width) {
+        // Keep the instructions and actions readable as the updated file list opens above them.
+        animateLiveLayout(previous.positions, positions, review, "--dur-short", "--ease-standard");
+      }
+    }
+    copyReviewLayouts.current = after;
   });
 
   useEffect(() => {
