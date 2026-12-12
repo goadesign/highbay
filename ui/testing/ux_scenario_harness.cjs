@@ -502,7 +502,7 @@ async function collectMetrics(tab) {
       )
         .filter(visible)
         .map((el) => clean(el.textContent))
-        .filter((t) => /verification fail(?:ed|ure)|attempt #\\d+ failed|did not pass|tests failed|unavailable|not running/i.test(t) && t.length <= 240);
+        .filter((t) => /verification fail(?:ed|ure)|attempt #\\d+ failed|did not pass|tests failed|scenarios? failed|unavailable|not running/i.test(t) && t.length <= 240);
       const uniqueFailures = Array.from(new Set(failureNotices)).slice(0, 12);
 
       // Ticking 1-second stopwatch patterns inside active status chrome.

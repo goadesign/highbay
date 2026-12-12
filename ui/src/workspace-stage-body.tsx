@@ -458,6 +458,7 @@ export function WorkspaceStageBody(props: WorkspaceStageBodyProps): React.ReactE
           kind: "change", id: waitingProposal.change_id, proposal: { revision: waitingProposal.request_revision },
         }}
         liveTrial={liveTrial}
+        offline={disconnected}
         pending={verdictPending || buildBusy || disabled}
         error={verdictActionError ?? buildError}
         onNavigate={onNavigate}
