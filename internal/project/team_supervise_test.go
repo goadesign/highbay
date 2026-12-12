@@ -246,8 +246,10 @@ func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 		synctest.Wait()
 		require.Len(t, fakes.chorus.posted(), 1, "no repeat during the same working turn")
 
+		reportTurn(2, "working")
+		require.Len(t, fakes.chorus.posted(), 1, "a newer turn already working does not receive a repeat")
 		fakes.chorus.fail(errors.New("Chorus is unavailable"))
-		reportTurn(2, "done")
+		reportTurn(3, "done")
 		require.Len(t, fakes.chorus.posted(), 1, "failed transmission does not count as a reminder")
 		fakes.chorus.fail(nil)
 		time.Sleep(teamAssignmentInterval + teamRetryDelay)
@@ -256,9 +258,9 @@ func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 		require.Len(t, posts, 2, "the still-pending head needs another notice after completion")
 		assert.Equal(t, posts[0].Text, posts[1].Text)
 
-		reportTurn(2, "done")
-		reportTurn(2, "working")
 		reportTurn(3, "done")
+		reportTurn(3, "working")
+		reportTurn(4, "done")
 		for range 2 {
 			time.Sleep(teamAssignmentInterval)
 		}
@@ -269,16 +271,22 @@ func TestSuperviseRemindsArchitectOfPendingDesignUpdate(t *testing.T) {
 		signalChange(changed)
 		synctest.Wait()
 		require.Len(t, fakes.chorus.posted(), 2, "taking the current head ends its notices")
+		source.set(controlplane.TeamAssignments{
+			PendingDesignUpdates: map[controlplane.ArchitectTask]struct{}{head: {}},
+		}, nil)
+		signalChange(changed)
+		synctest.Wait()
+		require.Len(t, fakes.chorus.posted(), 3, "the person's reply makes the same held update eligible for a new notice")
 		head.UpdateID = "next"
 		source.set(controlplane.TeamAssignments{
 			PendingDesignUpdates: map[controlplane.ArchitectTask]struct{}{head: {}},
 		}, nil)
 		signalChange(changed)
 		synctest.Wait()
-		require.Len(t, fakes.chorus.posted(), 3, "the next saved update gets its own first notice")
+		require.Len(t, fakes.chorus.posted(), 4, "the next saved update gets its own first notice")
 		time.Sleep(teamAssignmentInterval)
 		synctest.Wait()
-		assert.Len(t, fakes.chorus.posted(), 3, "the next head has not seen a new completed turn yet")
+		assert.Len(t, fakes.chorus.posted(), 4, "the next head has not seen a new completed turn yet")
 	})
 }
 
