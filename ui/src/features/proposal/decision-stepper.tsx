@@ -84,10 +84,10 @@ function RecordedChoiceLink({ choice, onNavigate }: {
   choice: RecordedCommitment;
   onNavigate: (address: WorkspaceAddress) => void;
 }) {
-  return <>“<WorkspaceLink variant="accent" address={{
+  return <WorkspaceLink variant="accent" address={{
     kind: "change", id: choice.source.change_id,
     proposal: { revision: choice.source.request_revision, saved: true, design: { kind: "overview" } },
-  }} onNavigate={onNavigate}>{choice.summary}</WorkspaceLink>”</>;
+  }} onNavigate={onNavigate}>“{choice.summary}”</WorkspaceLink>;
 }
 
 // confirmableDraftOption returns the finalized in-draft option matching a
@@ -191,7 +191,8 @@ export function DecisionStepper({
   }
   const recommended = confirmableDraftOption(active);
   const answerNotice = standing?.kind === "changed_commitment"
-    ? <>Earlier choice · <strong>{standing.option}</strong>. This proposal changes the promise “{standing.commitment}”. Review the choices below.</>
+    ? <>You chose <strong>{standing.option}</strong> in <RecordedChoiceLink choice={standing} onNavigate={onNavigate} />.
+      This proposal changes the promise <q>{standing.commitment}</q></>
     : recommended !== undefined && active.answer !== undefined
     ? <>Your earlier choice (<strong>{active.answer}</strong>) is now modeled in this draft. Choose it to confirm, or choose a different option.</>
     : (active.answerStatus === "options_updated" || active.answerStatus === "superseded") && active.answer !== undefined
