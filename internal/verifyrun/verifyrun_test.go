@@ -78,10 +78,12 @@ func helper(role, dir string) int {
 var evaluatorPlan = verify.Plan{Tests: verify.TestsEvaluator}
 
 // fakeRun stands in for verify.Run according to fakeModeEnv.
-func fakeRun(ctx context.Context, plan verify.Plan, environ []string) (verify.Report, error) {
+func fakeRun(
+	ctx context.Context, plan verify.Plan, environ []string, record verify.ProgressRecorder,
+) (verify.Report, error) {
 	switch os.Getenv(fakeModeEnv) {
 	case "workspace-preparation":
-		return verify.Run(ctx, plan, environ, os.Args[4])
+		return verify.Run(ctx, plan, environ, os.Args[4], record)
 	case "judge":
 		// An operator's suite whose judge needs its provider key: preparation
 		// runs in this process, the suite from environ.
@@ -109,6 +111,10 @@ func fakeRun(ctx context.Context, plan verify.Plan, environ []string) (verify.Re
 		return verify.Report{}, &verify.StageError{Stage: verify.StageBuild, Summary: "The candidate did not build.",
 			Err: errors.New("compile error in /private/secret/path")}
 	case "hang":
+		total := 2
+		if err := record(verify.Progress{Stage: verify.StageSuite, ScenarioTotal: &total}); err != nil {
+			return verify.Report{}, err
+		}
 		store := filepath.Join(plan.WorkDir, "store")
 		if err := os.MkdirAll(store, 0o700); err != nil {
 			return verify.Report{}, err
@@ -280,6 +286,8 @@ func TestKilledExecutorIsInterruptedAndLeavesNoProcesses(t *testing.T) {
 	_, state, err := Read(root, runID)
 	require.NoError(t, err)
 	assert.Equal(t, StateRunning, state.Kind)
+	total := 2
+	assert.Equal(t, verify.Progress{Stage: verify.StageSuite, ScenarioTotal: &total}, state.Progress)
 
 	require.NoError(t, syscall.Kill(executor, syscall.SIGKILL))
 	require.NoError(t, Wait(root, runID))

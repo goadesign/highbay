@@ -12275,6 +12275,27 @@ type LiveTargetEndedResponseBody struct {
 type VerificationRunningResponseBody struct {
 	// When the run was accepted.
 	StartedAt *string `form:"started_at,omitempty" json:"started_at,omitempty" xml:"started_at,omitempty"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
+}
+
+// VerificationPreparationResponseBody is used to define fields on response
+// body types.
+type VerificationPreparationResponseBody struct {
+	// Current work before the scenario total is known.
+	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
+}
+
+// VerificationScenariosResponseBody is used to define fields on response body
+// types.
+type VerificationScenariosResponseBody struct {
+	// Current work after reading the scenario declaration.
+	Stage *string `form:"stage,omitempty" json:"stage,omitempty" xml:"stage,omitempty"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal *int `form:"scenario_total,omitempty" json:"scenario_total,omitempty" xml:"scenario_total,omitempty"`
 }
 
 // VerificationCompletedResponseBody is used to define fields on response body
@@ -13158,6 +13179,10 @@ type VerificationAttemptResponseBody struct {
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
 // VerificationFailureResponseBody is used to define fields on response body
@@ -13409,6 +13434,10 @@ type VerificationRunSummaryResponseBody struct {
 	InputsCurrent *bool `form:"inputs_current,omitempty" json:"inputs_current,omitempty" xml:"inputs_current,omitempty"`
 	// When the server accepted the verification run.
 	AcceptedAt *string `form:"accepted_at,omitempty" json:"accepted_at,omitempty" xml:"accepted_at,omitempty"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it. In a run summary or attempt, this field
+	// is present exactly when state is running.
+	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.
@@ -22582,6 +22611,164 @@ func (u *TerminalServerEventResponseBody) UnmarshalJSON(data []byte) error {
 			string(TerminalServerEventResponseBodyKindOutput),
 			string(TerminalServerEventResponseBodyKindResize),
 			string(TerminalServerEventResponseBodyKindClosed),
+		})
+	}
+	return nil
+}
+
+// VerificationProgressResponseBody holds exactly one of its branch values.
+type VerificationProgressResponseBody struct {
+	kind             VerificationProgressResponseBodyKind
+	preparing        *VerificationPreparationResponseBody
+	runningScenarios *VerificationScenariosResponseBody
+}
+
+// VerificationProgressResponseBodyKind records which VerificationProgressResponseBody branch is selected.
+type VerificationProgressResponseBodyKind string
+
+const (
+	// VerificationProgressResponseBodyKindPreparing identifies the preparing branch.
+	VerificationProgressResponseBodyKindPreparing VerificationProgressResponseBodyKind = "preparing"
+	// VerificationProgressResponseBodyKindRunningScenarios identifies the running_scenarios branch.
+	VerificationProgressResponseBodyKindRunningScenarios VerificationProgressResponseBodyKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u VerificationProgressResponseBody) Kind() VerificationProgressResponseBodyKind {
+	return u.kind
+}
+
+// NewVerificationProgressResponseBodyPreparing constructs VerificationProgressResponseBody with the preparing branch set.
+func NewVerificationProgressResponseBodyPreparing(v *VerificationPreparationResponseBody) VerificationProgressResponseBody {
+	return VerificationProgressResponseBody{
+		kind:      VerificationProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u VerificationProgressResponseBody) AsPreparing() (_ *VerificationPreparationResponseBody, ok bool) {
+	if u.kind != VerificationProgressResponseBodyKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *VerificationProgressResponseBody) SetPreparing(v *VerificationPreparationResponseBody) {
+	*u = VerificationProgressResponseBody{
+		kind:      VerificationProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewVerificationProgressResponseBodyRunningScenarios constructs VerificationProgressResponseBody with the running_scenarios branch set.
+func NewVerificationProgressResponseBodyRunningScenarios(v *VerificationScenariosResponseBody) VerificationProgressResponseBody {
+	return VerificationProgressResponseBody{
+		kind:             VerificationProgressResponseBodyKindRunningScenarios,
+		runningScenarios: v,
+	}
+}
+
+// AsRunningScenarios returns the value when the running_scenarios branch is selected.
+func (u VerificationProgressResponseBody) AsRunningScenarios() (_ *VerificationScenariosResponseBody, ok bool) {
+	if u.kind != VerificationProgressResponseBodyKindRunningScenarios {
+		return
+	}
+	return u.runningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch and stores v.
+func (u *VerificationProgressResponseBody) SetRunningScenarios(v *VerificationScenariosResponseBody) {
+	*u = VerificationProgressResponseBody{
+		kind:             VerificationProgressResponseBodyKindRunningScenarios,
+		runningScenarios: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u VerificationProgressResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u VerificationProgressResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(VerificationProgressResponseBodyKindPreparing),
+			string(VerificationProgressResponseBodyKindRunningScenarios),
+		})
+	case VerificationProgressResponseBodyKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "VerificationProgressResponseBody")
+		}
+		return u.preparing, nil
+	case VerificationProgressResponseBodyKindRunningScenarios:
+		if u.runningScenarios == nil {
+			return nil, goa.MissingFieldError("value", "VerificationProgressResponseBody")
+		}
+		return u.runningScenarios, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(VerificationProgressResponseBodyKindPreparing),
+			string(VerificationProgressResponseBodyKindRunningScenarios),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u VerificationProgressResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *VerificationProgressResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "VerificationProgressResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(VerificationProgressResponseBodyKindPreparing):
+		var v *VerificationPreparationResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(VerificationProgressResponseBodyKindRunningScenarios):
+		var v *VerificationScenariosResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunningScenarios(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "VerificationProgressResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(VerificationProgressResponseBodyKindPreparing),
+			string(VerificationProgressResponseBodyKindRunningScenarios),
 		})
 	}
 	return nil
@@ -55264,8 +55451,35 @@ func ValidateVerificationRunningResponseBody(body *VerificationRunningResponseBo
 	if body.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateVerificationPreparationResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := validateVerificationScenariosResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -55276,8 +55490,107 @@ func validateVerificationRunningResponseBody(body *VerificationRunningResponseBo
 	if body.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", path))
 	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", path))
+	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateVerificationPreparationResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := validateVerificationScenariosResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return
+}
+
+// ValidateVerificationPreparationResponseBody runs the validations defined on
+// VerificationPreparation
+func ValidateVerificationPreparationResponseBody(body *VerificationPreparationResponseBody) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "compile", "describe"}))
+		}
+	}
+	return
+}
+
+// validateVerificationPreparationResponseBody checks VerificationPreparation
+// and reports errors using the path supplied by its caller
+func validateVerificationPreparationResponseBody(body *VerificationPreparationResponseBody, path string) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", path))
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"checkout", "build", "compile", "describe"}))
+		}
+	}
+	return
+}
+
+// ValidateVerificationScenariosResponseBody runs the validations defined on
+// VerificationScenarios
+func ValidateVerificationScenariosResponseBody(body *VerificationScenariosResponseBody) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "suite" || *body.Stage == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"suite", "report"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *body.ScenarioTotal, 0, true))
+		}
+	}
+	return
+}
+
+// validateVerificationScenariosResponseBody checks VerificationScenarios and
+// reports errors using the path supplied by its caller
+func validateVerificationScenariosResponseBody(body *VerificationScenariosResponseBody, path string) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", path))
+	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", path))
+	}
+	if body.Stage != nil {
+		if !(*body.Stage == "suite" || *body.Stage == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"suite", "report"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".scenario_total", *body.ScenarioTotal, 0, true))
+		}
 	}
 	return
 }
@@ -55521,8 +55834,8 @@ func ValidateVerificationNotCompletedResponseBody(body *VerificationNotCompleted
 		}
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "describe" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "describe", "suite", "report", "supervise"}))
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
 		}
 	}
 	return
@@ -55546,8 +55859,8 @@ func validateVerificationNotCompletedResponseBody(body *VerificationNotCompleted
 		}
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "describe" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"checkout", "build", "describe", "suite", "report", "supervise"}))
+		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "compile" || *body.Stage == "describe" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".stage", *body.Stage, []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
 		}
 	}
 	return
@@ -58981,6 +59294,30 @@ func ValidateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateVerificationPreparationResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := validateVerificationScenariosResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	return
 }
 
@@ -59033,6 +59370,30 @@ func validateVerificationAttemptResponseBody(body *VerificationAttemptResponseBo
 	}
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateVerificationPreparationResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := validateVerificationScenariosResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -60057,6 +60418,30 @@ func ValidateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResp
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateVerificationPreparationResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := validateVerificationScenariosResponseBody(actual, "body.progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	return
 }
 
@@ -60082,6 +60467,30 @@ func validateVerificationRunSummaryResponseBody(body *VerificationRunSummaryResp
 	}
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := validateVerificationPreparationResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := validateVerificationScenariosResponseBody(actual, path+".progress.value"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }

@@ -8,7 +8,7 @@
   },
   {
     "name": "clone-suite",
-    "stage": "checkout",
+    "stage": "compile",
     "file": "clone-suite.stderr",
     "exit": 7,
     "summary": "Checking out the evaluator suite failed."
@@ -22,7 +22,7 @@
   },
   {
     "name": "checkout-suite",
-    "stage": "checkout",
+    "stage": "compile",
     "file": "checkout-suite.stderr",
     "exit": 7,
     "summary": "Checking out the evaluator suite failed."
@@ -36,7 +36,7 @@
   },
   {
     "name": "head-suite",
-    "stage": "checkout",
+    "stage": "compile",
     "file": "head-suite.stderr",
     "exit": 7,
     "summary": "Checking out the evaluator suite failed."
@@ -50,7 +50,7 @@
   },
   {
     "name": "head-mismatch-suite",
-    "stage": "checkout",
+    "stage": "compile",
     "file": "head-suite.stdout",
     "exit": 0,
     "summary": "Checking out the evaluator suite failed."
@@ -64,7 +64,7 @@
   },
   {
     "name": "go-mod-download-suite",
-    "stage": "build",
+    "stage": "compile",
     "file": "go-mod-download-suite.stderr",
     "exit": 7,
     "summary": "The evaluator suite did not build."
@@ -78,7 +78,7 @@
   },
   {
     "name": "go-env-suite",
-    "stage": "build",
+    "stage": "compile",
     "file": "go-env-suite.stderr",
     "exit": 7,
     "summary": "The evaluator suite did not build."
@@ -92,7 +92,7 @@
   },
   {
     "name": "go-env-malformed-suite",
-    "stage": "build",
+    "stage": "compile",
     "file": "go-env-suite.stdout",
     "exit": 0,
     "summary": "The evaluator suite did not build."

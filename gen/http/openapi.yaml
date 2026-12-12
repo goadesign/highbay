@@ -9801,6 +9801,10 @@ definitions:
                           service_key: Delectus quod sint unde.
                     inputs_current: false
                     number: 2546302960570297433
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9818,6 +9822,10 @@ definitions:
                           service_key: Delectus quod sint unde.
                     inputs_current: false
                     number: 2546302960570297433
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Accusamus labore nesciunt placeat vero ut iure.
                     state: passed
                     target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9949,7 +9957,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9970,7 +9978,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -9991,7 +9999,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10012,7 +10020,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10065,7 +10073,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10086,7 +10094,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10107,7 +10115,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10128,7 +10136,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10160,6 +10168,10 @@ definitions:
                       service_key: Delectus quod sint unde.
                 inputs_current: false
                 number: 2546302960570297433
+                progress:
+                    type: preparing
+                    value:
+                        stage: checkout
                 run_id: Accusamus labore nesciunt placeat vero ut iure.
                 state: passed
                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -10177,6 +10189,10 @@ definitions:
                       service_key: Delectus quod sint unde.
                 inputs_current: false
                 number: 2546302960570297433
+                progress:
+                    type: preparing
+                    value:
+                        stage: checkout
                 run_id: Accusamus labore nesciunt placeat vero ut iure.
                 state: passed
                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -11668,6 +11684,10 @@ definitions:
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
                                 number: 2546302960570297433
+                                progress:
+                                    type: preparing
+                                    value:
+                                        stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -11685,6 +11705,10 @@ definitions:
                                       service_key: Delectus quod sint unde.
                                 inputs_current: false
                                 number: 2546302960570297433
+                                progress:
+                                    type: preparing
+                                    value:
+                                        stage: checkout
                                 run_id: Accusamus labore nesciunt placeat vero ut iure.
                                 state: passed
                                 target_id: 592dfbd056af2253afdd30b581624d0a
@@ -12403,6 +12427,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -12420,6 +12448,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -17462,6 +17494,10 @@ definitions:
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Odit quia.
                         state: failed
                       proposed_revision: Quos aut.
@@ -17482,6 +17518,10 @@ definitions:
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Odit quia.
                         state: failed
                       proposed_revision: Quos aut.
@@ -17502,6 +17542,10 @@ definitions:
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Odit quia.
                         state: failed
                       proposed_revision: Quos aut.
@@ -17522,6 +17566,10 @@ definitions:
                       latest_verification:
                         accepted_at: "1988-10-07T19:35:02Z"
                         inputs_current: true
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Odit quia.
                         state: failed
                       proposed_revision: Quos aut.
@@ -17600,6 +17648,10 @@ definitions:
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Odit quia.
                     state: failed
                   proposed_revision: Quos aut.
@@ -17620,6 +17672,10 @@ definitions:
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Odit quia.
                     state: failed
                   proposed_revision: Quos aut.
@@ -17640,6 +17696,10 @@ definitions:
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Odit quia.
                     state: failed
                   proposed_revision: Quos aut.
@@ -17660,6 +17720,10 @@ definitions:
                   latest_verification:
                     accepted_at: "1988-10-07T19:35:02Z"
                     inputs_current: true
+                    progress:
+                        type: preparing
+                        value:
+                            stage: checkout
                     run_id: Odit quia.
                     state: failed
                   proposed_revision: Quos aut.
@@ -17825,6 +17889,10 @@ definitions:
             latest_verification:
                 accepted_at: "1988-10-07T19:35:02Z"
                 inputs_current: true
+                progress:
+                    type: preparing
+                    value:
+                        stage: checkout
                 run_id: Odit quia.
                 state: failed
             proposed_revision: Quos aut.
@@ -40903,6 +40971,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -40920,6 +40992,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -48363,6 +48439,10 @@ definitions:
                               service_key: Delectus quod sint unde.
                         inputs_current: false
                         number: 2546302960570297433
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
@@ -48380,6 +48460,10 @@ definitions:
                               service_key: Delectus quod sint unde.
                         inputs_current: false
                         number: 2546302960570297433
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72165,6 +72249,36 @@ definitions:
                 example: 2546302960570297433
                 format: int64
                 minimum: 1
+            progress:
+                type: object
+                description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.
+                example:
+                    type: preparing
+                    value:
+                        stage: checkout
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - preparing
+                        value:
+                            $ref: '#/definitions/VerificationPreparation'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - running_scenarios
+                        value:
+                            $ref: '#/definitions/VerificationScenarios'
+                      required:
+                        - type
+                        - value
             run_id:
                 type: string
                 description: Verification run identifier; get_verification takes it.
@@ -72198,6 +72312,10 @@ definitions:
                   service_key: Delectus quod sint unde.
             inputs_current: false
             number: 2546302960570297433
+            progress:
+                type: preparing
+                value:
+                    stage: checkout
             run_id: Accusamus labore nesciunt placeat vero ut iure.
             state: passed
             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72394,7 +72512,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72415,7 +72533,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72436,7 +72554,7 @@ definitions:
                         type: not_completed
                         value:
                             kind: interrupted
-                            stage: checkout
+                            stage: suite
                             summary: Aspernatur et quis voluptates qui.
                       suite_commit: Cupiditate eveniet voluptatem.
                       target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72461,7 +72579,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72482,7 +72600,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72503,7 +72621,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                   suite_commit: Cupiditate eveniet voluptatem.
                   target_id: 592dfbd056af2253afdd30b581624d0a
@@ -72526,10 +72644,11 @@ definitions:
             stage:
                 type: string
                 description: Where the run stopped.
-                example: checkout
+                example: suite
                 enum:
                     - checkout
                     - build
+                    - compile
                     - describe
                     - suite
                     - report
@@ -72541,12 +72660,30 @@ definitions:
         description: 'The run was accepted but did not complete: a step failed, or its processes ended or were canceled or timed out before it finished. The summary states where it stopped, without command output; full evidence, including any partial report saved while it was being stopped, stays with the evaluator.'
         example:
             kind: interrupted
-            stage: checkout
+            stage: suite
             summary: Aspernatur et quis voluptates qui.
         required:
             - kind
             - stage
             - summary
+    VerificationPreparation:
+        title: VerificationPreparation
+        type: object
+        properties:
+            stage:
+                type: string
+                description: Current work before the scenario total is known.
+                example: checkout
+                enum:
+                    - checkout
+                    - build
+                    - compile
+                    - describe
+        description: The verifier is preparing the candidate or tests, or reading the scenario declaration.
+        example:
+            stage: checkout
+        required:
+            - stage
     VerificationReview:
         title: VerificationReview
         type: object
@@ -75248,7 +75385,7 @@ definitions:
                     type: not_completed
                     value:
                         kind: interrupted
-                        stage: checkout
+                        stage: suite
                         summary: Aspernatur et quis voluptates qui.
                 anyOf:
                     - type: object
@@ -75379,7 +75516,7 @@ definitions:
                 type: not_completed
                 value:
                     kind: interrupted
-                    stage: checkout
+                    stage: suite
                     summary: Aspernatur et quis voluptates qui.
             suite_commit: Et et eos perferendis.
             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -75448,6 +75585,11 @@ definitions:
                 example:
                     type: running
                     value:
+                        progress:
+                            type: running_scenarios
+                            value:
+                                scenario_total: 8504854934353518879
+                                stage: suite
                         started_at: "2003-08-23T19:58:55Z"
                 anyOf:
                     - type: object
@@ -75540,6 +75682,11 @@ definitions:
             state:
                 type: running
                 value:
+                    progress:
+                        type: running_scenarios
+                        value:
+                            scenario_total: 8504854934353518879
+                            stage: suite
                     started_at: "2003-08-23T19:58:55Z"
             suite_commit: Quidem unde soluta quasi dolore quo iste.
             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -75570,6 +75717,36 @@ definitions:
                 type: boolean
                 description: 'Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.'
                 example: true
+            progress:
+                type: object
+                description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.
+                example:
+                    type: preparing
+                    value:
+                        stage: checkout
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - preparing
+                        value:
+                            $ref: '#/definitions/VerificationPreparation'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - running_scenarios
+                        value:
+                            $ref: '#/definitions/VerificationScenarios'
+                      required:
+                        - type
+                        - value
             run_id:
                 type: string
                 description: Verification run identifier; get_verification takes it.
@@ -75587,6 +75764,10 @@ definitions:
         example:
             accepted_at: "1988-10-07T19:35:02Z"
             inputs_current: true
+            progress:
+                type: preparing
+                value:
+                    stage: checkout
             run_id: Odit quia.
             state: failed
         required:
@@ -75598,16 +75779,53 @@ definitions:
         title: VerificationRunning
         type: object
         properties:
+            progress:
+                type: object
+                description: The recorded stage of a running verification. The scenario total becomes known after the suite declares it. In a run summary or attempt, this field is present exactly when state is running.
+                example:
+                    type: running_scenarios
+                    value:
+                        scenario_total: 8504854934353518879
+                        stage: suite
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - preparing
+                        value:
+                            $ref: '#/definitions/VerificationPreparation'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - running_scenarios
+                        value:
+                            $ref: '#/definitions/VerificationScenarios'
+                      required:
+                        - type
+                        - value
             started_at:
                 type: string
                 description: When the run was accepted.
                 example: "2003-08-23T19:58:55Z"
                 format: date-time
-        description: The run is still building or evaluating the candidate.
+        description: The current work of an accepted verification run.
         example:
+            progress:
+                type: running_scenarios
+                value:
+                    scenario_total: 8504854934353518879
+                    stage: suite
             started_at: "2003-08-23T19:58:55Z"
         required:
             - started_at
+            - progress
     VerificationScenario:
         title: VerificationScenario
         type: object
@@ -75668,6 +75886,30 @@ definitions:
         required:
             - id
             - outcome
+    VerificationScenarios:
+        title: VerificationScenarios
+        type: object
+        properties:
+            scenario_total:
+                type: integer
+                description: Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.
+                example: 8504854934353518879
+                format: int64
+                minimum: 0
+            stage:
+                type: string
+                description: Current work after reading the scenario declaration.
+                example: suite
+                enum:
+                    - suite
+                    - report
+        description: The verifier is running the declared scenarios or saving their report.
+        example:
+            scenario_total: 8504854934353518879
+            stage: suite
+        required:
+            - stage
+            - scenario_total
     VerifiedBuildTarget:
         title: VerifiedBuildTarget
         type: object
@@ -76607,6 +76849,10 @@ definitions:
                               service_key: Delectus quod sint unde.
                         inputs_current: false
                         number: 2546302960570297433
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
@@ -76624,6 +76870,10 @@ definitions:
                               service_key: Delectus quod sint unde.
                         inputs_current: false
                         number: 2546302960570297433
+                        progress:
+                            type: preparing
+                            value:
+                                stage: checkout
                         run_id: Accusamus labore nesciunt placeat vero ut iure.
                         state: passed
                         target_id: 592dfbd056af2253afdd30b581624d0a
@@ -77530,6 +77780,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a
@@ -77547,6 +77801,10 @@ definitions:
                                   service_key: Delectus quod sint unde.
                             inputs_current: false
                             number: 2546302960570297433
+                            progress:
+                                type: preparing
+                                value:
+                                    stage: checkout
                             run_id: Accusamus labore nesciunt placeat vero ut iure.
                             state: passed
                             target_id: 592dfbd056af2253afdd30b581624d0a

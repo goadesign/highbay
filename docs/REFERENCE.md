@@ -1483,7 +1483,9 @@ otherwise. While `changes` is empty and `initializing_phase` is omitted,
 Change Card exists. Each item has `change_id`, `summary`, `status`
 (`needs_confirmation` or `confirmed`), the `request_revision` in force,
 `proposed_revision` while a proposed revision waits, `saved_at`, and
-`latest_verification`, absent when no run was started. `last_merge` names the
+`latest_verification`, absent when no run was started. A running summary carries
+the [current verification progress](#get_verification), and a new stage
+changes the version returned by `wait_for_changes`. `last_merge` names the
 revision and exact verification run of the latest landing Highbay recorded.
 Use [`get_build`](#get_build) to see the open build's result, including a
 merge Highbay observed in Git before recording it.
@@ -1582,7 +1584,8 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   `assembled_commit`, optional `auto_verify_failure`, and optional
   `verification` (`latest_attempt` and optional `repair_attempt`, each carrying
   `number`, `target_id`, `run_id`, `state`, `inputs_current`, `accepted_at`,
-  and up to three bounded `failure_reasons`). The workspace also returns
+  up to three bounded `failure_reasons`, and
+  [`progress`](#get_verification) while running). The workspace also returns
   `target_branch` and `target_branch_commit` when available.
 
 Each request in `waiting` identifies a saved proposal, an unanswered question
@@ -2996,9 +2999,22 @@ Reads one run, whatever happened to the card since. It returns
 
 | `state.type` | Fields of `state.value` |
 | --- | --- |
-| `running` | `started_at` |
+| `running` | `started_at` and `progress` |
 | `completed` | `suite_id`, `environment` and the Builder view of the `report`, in which hidden scenarios appear only as `holdout-N` |
-| `not_completed` | `kind` (`execution_failed` or `interrupted`), `stage` (`checkout`, `build`, `describe`, `suite`, `report` or `supervise`) and a `summary`; the full output stays in the run directory's `executor.log` |
+| `not_completed` | `kind` (`execution_failed` or `interrupted`), `stage` (a verification stage below or `supervise` if the run's processes stopped) and a `summary`. The full output stays in the run directory's `executor.log`. |
+
+The running `progress` has a `type` and a `value`. The value carries the
+current `stage`. Once the suite declares its scenarios, the value also includes
+`scenario_total`, which counts every scenario, including hidden ones.
+
+| `progress.type` | `stage` | Work in progress |
+| --- | --- | --- |
+| `preparing` | `checkout` | Check the request and fetch the candidate commit. |
+| `preparing` | `build` | Build the candidate services. |
+| `preparing` | `compile` | Prepare and compile the accepted tests. |
+| `preparing` | `describe` | Read the suite's scenario declaration. |
+| `running_scenarios` | `suite` | Run the declared scenarios against the candidate. |
+| `running_scenarios` | `report` | Assemble and save the report. |
 
 `test_source`, recorded when the run started, is `evaluator`, or
 `written_tests` with the tests' `commit` and the `notice` `These tests were

@@ -30,6 +30,7 @@ func TestPrepareNamesTheBuildLogOnlyInThePrivateError(t *testing.T) {
 		suiteMain   string
 		wantSummary string
 		wantLog     string
+		wantStage   Stage
 	}{
 		{
 			name:        "candidate build fails",
@@ -37,6 +38,7 @@ func TestPrepareNamesTheBuildLogOnlyInThePrivateError(t *testing.T) {
 			suiteMain:   goodMain,
 			wantSummary: summaryCandidateBuild,
 			wantLog:     "build-app.log",
+			wantStage:   StageBuild,
 		},
 		{
 			name:        "suite build fails",
@@ -44,6 +46,7 @@ func TestPrepareNamesTheBuildLogOnlyInThePrivateError(t *testing.T) {
 			suiteMain:   badMain,
 			wantSummary: summarySuiteBuild,
 			wantLog:     "build-suite.log",
+			wantStage:   StageCompile,
 		},
 	}
 	for _, tc := range cases {
@@ -79,7 +82,7 @@ func TestPrepareNamesTheBuildLogOnlyInThePrivateError(t *testing.T) {
 			}, t.TempDir())
 			var stage *StageError
 			require.True(t, errors.As(err, &stage), "error %v is not a *StageError", err)
-			assert.Equal(t, StageBuild, stage.Stage)
+			assert.Equal(t, tc.wantStage, stage.Stage)
 			assert.Equal(t, tc.wantSummary, stage.Summary)
 			logPath := filepath.Join(workDir, "evidence", tc.wantLog)
 			assert.Contains(t, stage.Err.Error(), "build output, full output in "+logPath+":")

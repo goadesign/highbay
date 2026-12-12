@@ -147,9 +147,11 @@ func TestModuleDownloadKeepsSavedFailuresPrivate(t *testing.T) {
 				}
 				module, label, summary := "app", "candidate", "The candidate did not build."
 				tests := verify.TestsEvaluator
+				wantStage := verify.StageBuild
 				if target == "written" {
 					module, label, summary = "eval", "suite", "The evaluator suite did not build."
 					tests = verify.TestsWritten
+					wantStage = verify.StageCompile
 				}
 				script := "#!/bin/sh\nset -eu\ncase \"$1\" in\n" +
 					"env) [ \"$*\" = 'env GOROOT GOMODCACHE' ]; printf '%s\\n%s\\n' " + shquote.Quote(goroot) + " " + shquote.Quote(cache) + ";;\n" +
@@ -175,7 +177,7 @@ func TestModuleDownloadKeepsSavedFailuresPrivate(t *testing.T) {
 				require.NoError(t, err)
 				require.Equal(t, StateNotCompleted, state.Kind)
 				assert.Equal(t, FailureExecution, state.Result.Failure)
-				assert.Equal(t, string(verify.StageBuild), state.Result.Stage)
+				assert.Equal(t, string(wantStage), state.Result.Stage)
 				assert.Equal(t, summary, state.Result.Summary)
 				base := filepath.Join(root, runID, "work", "evidence", "go-mod-download-"+label)
 				log, err := os.ReadFile(filepath.Join(root, runID, "executor.log"))

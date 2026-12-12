@@ -140,7 +140,7 @@ func TestRunGivesEachStepOnlyItsSourcesEnvironment(t *testing.T) {
 			require.NoError(t, os.WriteFile(program, []byte(script), 0o700))
 			prep := Prepared{runner: &runner{evidenceDir: dir}, SuiteBin: program, TmpDir: tmp}
 
-			_, err := runPrepared(t.Context(), Plan{Tests: tc.tests, ReportDir: filepath.Join(dir, "reports")}, prep, server)
+			_, err := runPrepared(t.Context(), Plan{Tests: tc.tests, ReportDir: filepath.Join(dir, "reports")}, prep, server, nil)
 			var stage *StageError
 			if assert.ErrorAs(t, err, &stage) {
 				assert.Equal(t, StageReport, stage.Stage, "both steps ran")

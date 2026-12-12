@@ -17934,6 +17934,49 @@ func unmarshalVerificationRunningResponseBodyToHighbayVerificationRunning(v *Ver
 	res := &highbay.VerificationRunning{
 		StartedAt: *v.StartedAt,
 	}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *highbay.VerificationPreparation
+		if actual != nil {
+			obj = unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*highbay.VerificationPreparation)(obj))
+		res.Progress = u
+	case "running_scenarios":
+		actual, _ := v.Progress.AsRunningScenarios()
+		var obj *highbay.VerificationScenarios
+		if actual != nil {
+			obj = unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios(actual)
+		}
+		u := res.Progress
+		u.SetRunningScenarios((*highbay.VerificationScenarios)(obj))
+		res.Progress = u
+	}
+
+	return res
+}
+
+// unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation
+// builds a value of type *highbay.VerificationPreparation from a value of type
+// *VerificationPreparationResponseBody.
+func unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation(v *VerificationPreparationResponseBody) *highbay.VerificationPreparation {
+	res := &highbay.VerificationPreparation{
+		Stage: highbay.VerificationStage(*v.Stage),
+	}
+
+	return res
+}
+
+// unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios
+// builds a value of type *highbay.VerificationScenarios from a value of type
+// *VerificationScenariosResponseBody.
+func unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios(v *VerificationScenariosResponseBody) *highbay.VerificationScenarios {
+	res := &highbay.VerificationScenarios{
+		Stage:         highbay.VerificationStage(*v.Stage),
+		ScenarioTotal: *v.ScenarioTotal,
+	}
 
 	return res
 }
@@ -18030,7 +18073,7 @@ func unmarshalVerificationCheckResponseBodyToHighbayVerificationCheck(v *Verific
 func unmarshalVerificationNotCompletedResponseBodyToHighbayVerificationNotCompleted(v *VerificationNotCompletedResponseBody) *highbay.VerificationNotCompleted {
 	res := &highbay.VerificationNotCompleted{
 		Kind:    *v.Kind,
-		Stage:   *v.Stage,
+		Stage:   highbay.VerificationStage(*v.Stage),
 		Summary: *v.Summary,
 	}
 
@@ -19501,6 +19544,28 @@ func unmarshalVerificationAttemptResponseBodyToHighbayVerificationAttempt(v *Ver
 		}
 		res.FailureReasons[i] = unmarshalVerificationFailureResponseBodyToHighbayVerificationFailure(val)
 	}
+	if v.Progress != nil {
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *highbay.VerificationPreparation
+			if actual != nil {
+				obj = unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation(actual)
+			}
+			u := res.Progress
+			u.SetPreparing((*highbay.VerificationPreparation)(obj))
+			res.Progress = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *highbay.VerificationScenarios
+			if actual != nil {
+				obj = unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios(actual)
+			}
+			u := res.Progress
+			u.SetRunningScenarios((*highbay.VerificationScenarios)(obj))
+			res.Progress = u
+		}
+	}
 
 	return res
 }
@@ -19835,6 +19900,28 @@ func unmarshalVerificationRunSummaryResponseBodyToHighbayVerificationRunSummary(
 		State:         *v.State,
 		InputsCurrent: *v.InputsCurrent,
 		AcceptedAt:    *v.AcceptedAt,
+	}
+	if v.Progress != nil {
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *highbay.VerificationPreparation
+			if actual != nil {
+				obj = unmarshalVerificationPreparationResponseBodyToHighbayVerificationPreparation(actual)
+			}
+			u := res.Progress
+			u.SetPreparing((*highbay.VerificationPreparation)(obj))
+			res.Progress = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *highbay.VerificationScenarios
+			if actual != nil {
+				obj = unmarshalVerificationScenariosResponseBodyToHighbayVerificationScenarios(actual)
+			}
+			u := res.Progress
+			u.SetRunningScenarios((*highbay.VerificationScenarios)(obj))
+			res.Progress = u
+		}
 	}
 
 	return res

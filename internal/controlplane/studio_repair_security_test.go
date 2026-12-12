@@ -191,15 +191,17 @@ func TestStudioRepairPreservesLatePassAndRunningRunAcrossLockWindow(t *testing.T
 					runReq := makeReq(strings.Repeat("3", 32), startedAt.Add(4*time.Minute))
 					runDir := filepath.Join(runsDir, runReq.RunID)
 					require.NoError(t, os.MkdirAll(runDir, 0o700))
-					raw, mErr := json.Marshal(runReq)
-					require.NoError(t, mErr)
-					require.NoError(t, os.WriteFile(filepath.Join(runDir, "request.json"), raw, 0o600))
 					lockFile, lErr := os.OpenFile(filepath.Join(runDir, "lock"), os.O_CREATE|os.O_RDWR, 0o600)
 					require.NoError(t, lErr)
-					require.NoError(t, syscall.Flock(int(lockFile.Fd()), syscall.LOCK_EX|syscall.LOCK_NB))
 					t.Cleanup(func() {
 						assert.NoError(t, lockFile.Close())
 					})
+					require.NoError(t, syscall.Flock(int(lockFile.Fd()), syscall.LOCK_EX|syscall.LOCK_NB))
+					require.NoError(t, os.WriteFile(filepath.Join(runDir, "progress.json"),
+						[]byte(`{"stage":"checkout"}`), 0o600))
+					raw, mErr := json.Marshal(runReq)
+					require.NoError(t, mErr)
+					require.NoError(t, os.WriteFile(filepath.Join(runDir, "request.json"), raw, 0o600))
 				}
 			}
 

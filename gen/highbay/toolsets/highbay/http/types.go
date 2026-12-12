@@ -4881,6 +4881,10 @@ type (
 		InputsCurrent *bool `json:"inputs_current"`
 		// When the server accepted the verification run.
 		AcceptedAt *string `json:"accepted_at"`
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
+		Progress *VerificationProgress `json:"progress,omitempty"`
 	}
 	// VerificationCheckTransport is the internal JSON transport type for VerificationCheckTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4944,9 +4948,17 @@ type (
 		// ended before it finished.
 		Kind *string `json:"kind"`
 		// Where the run stopped.
-		Stage *string `json:"stage"`
+		Stage *VerificationStageTransport `json:"stage"`
 		// Builder-safe description of what stopped the run; never command output.
 		Summary *string `json:"summary"`
+	}
+	// VerificationPreparationTransport is the internal JSON transport type for VerificationPreparationTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationPreparationTransport struct {
+		// Current work before the scenario total is known.
+		Stage *VerificationStageTransport `json:"stage"`
 	}
 	// VerificationReviewTransport is the internal JSON transport type for VerificationReviewTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -4981,6 +4993,10 @@ type (
 		InputsCurrent *bool `json:"inputs_current"`
 		// When the server accepted the verification run.
 		AcceptedAt *string `json:"accepted_at"`
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
+		Progress *VerificationProgress `json:"progress,omitempty"`
 	}
 	// VerificationRunTransport is the internal JSON transport type for VerificationRunTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5029,6 +5045,10 @@ type (
 	VerificationRunningTransport struct {
 		// When the run was accepted.
 		StartedAt *string `json:"started_at"`
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it. In a run summary or attempt, this field
+		// is present exactly when state is running.
+		Progress *VerificationProgress `json:"progress"`
 	}
 	// VerificationScenarioTransport is the internal JSON transport type for VerificationScenarioTransport.
 	// It lives in the toolset-local http package and is used only for JSON
@@ -5044,6 +5064,22 @@ type (
 		// The repair scenario's environment error; empty for holdouts.
 		Error *string `json:"error,omitempty"`
 	}
+	// VerificationScenariosTransport is the internal JSON transport type for VerificationScenariosTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationScenariosTransport struct {
+		// Current work after reading the scenario declaration.
+		Stage *VerificationStageTransport `json:"stage"`
+		// Number of declared scenarios, including hidden scenarios. This count does
+		// not identify any scenario.
+		ScenarioTotal *int `json:"scenario_total"`
+	}
+	// VerificationStageTransport is the internal JSON transport type for VerificationStageTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	VerificationStageTransport string
 	// WorkspaceAdoptionTransport is the internal JSON transport type for WorkspaceAdoptionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

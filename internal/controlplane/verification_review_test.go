@@ -346,7 +346,7 @@ func TestReviewVerificationDoesNotOfferFailedOrIncompleteRuns(t *testing.T) {
 				stopped, ok := got.State.AsNotCompleted()
 				require.True(t, ok)
 				assert.Equal(t, kind, stopped.Kind)
-				assert.Equal(t, "build", stopped.Stage)
+				assert.Equal(t, genhighbay.VerificationStage("build"), stopped.Stage)
 			}
 		})
 	}

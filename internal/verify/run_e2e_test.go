@@ -29,6 +29,7 @@ func TestRunVerifiesTheIncidentsReference(t *testing.T) {
 	commit := strings.TrimSpace(string(head))
 	work := t.TempDir()
 
+	var progress []Progress
 	report, err := Run(t.Context(), Plan{
 		CandidateRepo:   repo,
 		CandidateCommit: commit,
@@ -46,7 +47,10 @@ func TestRunVerifiesTheIncidentsReference(t *testing.T) {
 		WorkDir:         filepath.Join(work, "work"),
 		ReportDir:       filepath.Join(work, "reports"),
 		Tests:           TestsEvaluator,
-	}, os.Environ(), testmodule.CompilerCache(t))
+	}, os.Environ(), testmodule.CompilerCache(t), func(stage Progress) error {
+		progress = append(progress, stage)
+		return nil
+	})
 	require.NoError(t, err)
 	for _, s := range report.Scenarios {
 		if s.Outcome != OutcomePassed && s.Detail != nil {
@@ -57,6 +61,14 @@ func TestRunVerifiesTheIncidentsReference(t *testing.T) {
 	}
 	assert.True(t, report.Passed, "%+v", report.Counts)
 	assert.Equal(t, Counts{Required: 6, Passed: 6}, report.Counts)
+	total := 6
+	assert.Equal(t, []Progress{
+		{Stage: StageBuild},
+		{Stage: StageCompile},
+		{Stage: StageDescribe},
+		{Stage: StageSuite, ScenarioTotal: &total},
+		{Stage: StageReport, ScenarioTotal: &total},
+	}, progress)
 	assert.Equal(t, "incidents_acceptance", report.Binding.SuiteID)
 	assert.Equal(t, "scripted-model", report.Binding.Environment, "the environment is what the suite declares it ran")
 	assert.Len(t, report.Binding.Artifacts, 3)

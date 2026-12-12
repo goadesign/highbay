@@ -545,9 +545,14 @@ func (fixture *verificationPageFixture) VerifyBuildTarget(
 	defer fixture.mu.Unlock()
 	run := *fixture.current
 	run.RunID = "fresh-check"
-	run.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{StartedAt: run.AcceptedAt})
+	active := genhighbay.NewVerificationProgressPreparing(&genhighbay.VerificationPreparation{Stage: "checkout"})
+	run.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{
+		StartedAt: run.AcceptedAt, Progress: active,
+	})
 	progress := *fixture.target
-	setFixtureVerification(&progress, genhighbay.VerificationAttempt{RunID: run.RunID, State: "running", InputsCurrent: true, AcceptedAt: run.AcceptedAt})
+	setFixtureVerification(&progress, genhighbay.VerificationAttempt{
+		RunID: run.RunID, State: "running", InputsCurrent: true, AcceptedAt: run.AcceptedAt, Progress: active,
+	})
 	fixture.target, fixture.current = &progress, &run
 	return pageRunSummary(&run), nil
 }

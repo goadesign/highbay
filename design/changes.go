@@ -16,6 +16,7 @@ var VerificationRunSummary = Type("VerificationRunSummary", func() {
 	})
 	Attribute("inputs_current", Boolean, "Whether this run names the agreed request_revision and the tests selected now: the accepted test commit of the usable build in force, or the evaluator suite in the stored verification settings. For a Studio build, the run must also name the saved assembled commit and accepted target. It does not say whether the candidate working tree, deployment or approval is current.")
 	Attribute("accepted_at", String, "When the server accepted the verification run.", func() { Format(FormatDateTime) })
+	Extend(verificationProgressFields)
 	Required("run_id", "state", "inputs_current", "accepted_at")
 })
 

@@ -6894,6 +6894,164 @@ func (u *TerminalServerEvent) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// VerificationProgress holds exactly one of its branch values.
+type VerificationProgress struct {
+	kind             VerificationProgressKind
+	preparing        *VerificationPreparation
+	runningScenarios *VerificationScenarios
+}
+
+// VerificationProgressKind records which VerificationProgress branch is selected.
+type VerificationProgressKind string
+
+const (
+	// VerificationProgressKindPreparing identifies the preparing branch.
+	VerificationProgressKindPreparing VerificationProgressKind = "preparing"
+	// VerificationProgressKindRunningScenarios identifies the running_scenarios branch.
+	VerificationProgressKindRunningScenarios VerificationProgressKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u VerificationProgress) Kind() VerificationProgressKind {
+	return u.kind
+}
+
+// NewVerificationProgressPreparing constructs VerificationProgress with the preparing branch set.
+func NewVerificationProgressPreparing(v *VerificationPreparation) VerificationProgress {
+	return VerificationProgress{
+		kind:      VerificationProgressKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u VerificationProgress) AsPreparing() (_ *VerificationPreparation, ok bool) {
+	if u.kind != VerificationProgressKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *VerificationProgress) SetPreparing(v *VerificationPreparation) {
+	*u = VerificationProgress{
+		kind:      VerificationProgressKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewVerificationProgressRunningScenarios constructs VerificationProgress with the running_scenarios branch set.
+func NewVerificationProgressRunningScenarios(v *VerificationScenarios) VerificationProgress {
+	return VerificationProgress{
+		kind:             VerificationProgressKindRunningScenarios,
+		runningScenarios: v,
+	}
+}
+
+// AsRunningScenarios returns the value when the running_scenarios branch is selected.
+func (u VerificationProgress) AsRunningScenarios() (_ *VerificationScenarios, ok bool) {
+	if u.kind != VerificationProgressKindRunningScenarios {
+		return
+	}
+	return u.runningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch and stores v.
+func (u *VerificationProgress) SetRunningScenarios(v *VerificationScenarios) {
+	*u = VerificationProgress{
+		kind:             VerificationProgressKindRunningScenarios,
+		runningScenarios: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u VerificationProgress) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u VerificationProgress) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(VerificationProgressKindPreparing),
+			string(VerificationProgressKindRunningScenarios),
+		})
+	case VerificationProgressKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "VerificationProgress")
+		}
+		return u.preparing, nil
+	case VerificationProgressKindRunningScenarios:
+		if u.runningScenarios == nil {
+			return nil, goa.MissingFieldError("value", "VerificationProgress")
+		}
+		return u.runningScenarios, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(VerificationProgressKindPreparing),
+			string(VerificationProgressKindRunningScenarios),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u VerificationProgress) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *VerificationProgress) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "VerificationProgress")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(VerificationProgressKindPreparing):
+		var v *VerificationPreparation
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(VerificationProgressKindRunningScenarios):
+		var v *VerificationScenarios
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunningScenarios(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "VerificationProgress")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(VerificationProgressKindPreparing),
+			string(VerificationProgressKindRunningScenarios),
+		})
+	}
+	return nil
+}
+
 // VerificationRunState holds exactly one of its branch values.
 type VerificationRunState struct {
 	kind         VerificationRunStateKind

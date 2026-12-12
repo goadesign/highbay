@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -110,8 +111,17 @@ func TestGetVerificationReadsTheRunFromDiskInEveryState(t *testing.T) {
 	commit := strings.Repeat("a", 40)
 	spec := reportSpec{SuiteID: "orders_acceptance", SuiteCommit: cfg.Plan.SuiteCommit, Environment: "sim",
 		Artifacts: map[string]string{"orders": "d1"}}
+	cp.mu.RLock()
+	build, found, err := cp.cards.loadOpenBuild()
+	cp.mu.RUnlock()
+	require.NoError(t, err)
+	require.True(t, found)
+	cp.mu.RLock()
+	story, err := cp.acceptedVerificationStory(build, build.newestAcceptedTarget(), nil)
+	cp.mu.RUnlock()
+	require.NoError(t, err)
 
-	// writeRun saves a finished run as its supervisor would.
+	// writeRun saves the run's accepted request and any terminal result.
 	writeRun := func(t *testing.T, result string) string {
 		t.Helper()
 		runID := verifyrun.NewRunID()
@@ -120,7 +130,7 @@ func TestGetVerificationReadsTheRunFromDiskInEveryState(t *testing.T) {
 		plan := cfg.Plan
 		plan.CandidateCommit, plan.RequestRevision, plan.Tests = commit, card.RequestRevision, verify.TestsEvaluator
 		req, err := json.Marshal(verifyrun.Request{RunID: runID, Owner: "alice@example.com", ChangeID: "chg",
-			AcceptedAt: time.Date(2026, 10, 31, 12, 0, 0, 0, time.UTC), Plan: plan})
+			AcceptedAt: time.Now().UTC(), Plan: plan, StoryContext: story})
 		require.NoError(t, err)
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "request.json"), req, 0o600))
 		require.NoError(t, os.WriteFile(filepath.Join(dir, "lock"), nil, 0o600))
@@ -138,6 +148,60 @@ func TestGetVerificationReadsTheRunFromDiskInEveryState(t *testing.T) {
 		assert.True(t, res.InputsCurrent)
 		return res
 	}
+
+	t.Run("a run held in its suite returns the current stage and declared total", func(t *testing.T) {
+		runID := writeRun(t, "")
+		dir := filepath.Join(cfg.RunsDir, runID)
+		lock, err := os.OpenFile(filepath.Join(dir, "lock"), os.O_RDWR, 0)
+		require.NoError(t, err)
+		t.Cleanup(func() { assert.NoError(t, lock.Close()) })
+		require.NoError(t, syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB))
+		progressPath := filepath.Join(dir, "progress.json")
+		require.NoError(t, os.WriteFile(progressPath, []byte(`{"stage":"describe"}`), 0o600))
+		before, err := cp.ListChanges(alice)
+		require.NoError(t, err)
+		require.Len(t, before.Changes, 1)
+		pending := before.Changes[0].LatestVerification
+		require.NotNil(t, pending)
+		preparing, ok := pending.Progress.AsPreparing()
+		require.True(t, ok)
+		assert.Equal(t, genhighbay.VerificationStage("describe"), preparing.Stage)
+		replacement := filepath.Join(dir, "progress.tmp")
+		require.NoError(t, os.WriteFile(replacement, []byte(`{"stage":"suite","scenario_total":2}`), 0o600))
+		require.NoError(t, os.Rename(replacement, progressPath))
+
+		result, err := genhighbay.NewGetVerificationEndpoint(cp)(
+			alice, &genhighbay.GetVerificationPayload{RunID: runID},
+		)
+		require.NoError(t, err)
+		wire, err := genhighbay.EncodeVerificationRun(result.(*genhighbay.VerificationRun))
+		require.NoError(t, err)
+		const suiteProgress = `"progress":{"type":"running_scenarios","value":{"stage":"suite","scenario_total":2}}`
+		assert.Contains(t, string(wire), suiteProgress)
+
+		ctx, cancel := context.WithTimeout(alice, time.Second)
+		defer cancel()
+		changed, err := cp.WaitForChanges(ctx, &genhighbay.WaitForChangesPayload{Since: before.Version})
+		require.NoError(t, err)
+		assert.NotEqual(t, before.Version, changed.Version)
+		after, err := cp.ListChanges(alice)
+		require.NoError(t, err)
+		assert.Equal(t, changed.Version, after.Version)
+		require.Len(t, after.Changes, 1)
+		wire, err = genhighbay.EncodeVerificationRunSummary(after.Changes[0].LatestVerification)
+		require.NoError(t, err)
+		assert.Contains(t, string(wire), suiteProgress)
+
+		workspace, err := cp.GetWorkspace(alice)
+		require.NoError(t, err)
+		require.NotNil(t, workspace.OpenBuild)
+		target := workspace.OpenBuild.TargetProgress
+		require.NotNil(t, target)
+		require.NotNil(t, target.Verification)
+		wire, err = genhighbay.EncodeVerificationAttempt(target.Verification.LatestAttempt)
+		require.NoError(t, err)
+		assert.Contains(t, string(wire), suiteProgress)
+	})
 
 	t.Run("completed returns only the builder view", func(t *testing.T) {
 		report := failingReport(t, card.RequestRevision, commit, spec)

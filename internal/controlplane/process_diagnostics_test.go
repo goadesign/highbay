@@ -119,7 +119,7 @@ func TestProcessDiagnosticsStayPrivateInSpans(t *testing.T) {
 	for _, tc := range processDiagnosticSmokeCases(t) {
 		t.Run(tc.Name, func(t *testing.T) {
 			plan := processDiagnosticPlan(t, tc.Name)
-			_, err := verify.Run(t.Context(), plan, os.Environ(), t.TempDir())
+			_, err := verify.Run(t.Context(), plan, os.Environ(), t.TempDir(), nil)
 			var stage *verify.StageError
 			require.ErrorAs(t, err, &stage)
 			assert.Equal(t, tc.Stage, string(stage.Stage))

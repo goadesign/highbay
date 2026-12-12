@@ -1492,6 +1492,7 @@ export interface VerificationAttempt {
   failure_reasons: VerificationFailure[];
   inputs_current: boolean;
   number: number;
+  progress?: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
   run_id: string;
   state: "running" | "passed" | "failed" | "not_completed";
   target_id: string;
@@ -1525,8 +1526,12 @@ export interface VerificationFailure {
 
 export interface VerificationNotCompleted {
   kind: "execution_failed" | "interrupted";
-  stage: "checkout" | "build" | "describe" | "suite" | "report" | "supervise";
+  stage: "checkout" | "build" | "compile" | "describe" | "suite" | "report" | "supervise";
   summary: string;
+}
+
+export interface VerificationPreparation {
+  stage: "checkout" | "build" | "compile" | "describe";
 }
 
 export interface VerificationReview {
@@ -1567,6 +1572,7 @@ export interface VerificationRun {
 }
 
 export interface VerificationRunning {
+  progress: ({ "type": "preparing"; "value": VerificationPreparation } | { "type": "running_scenarios"; "value": VerificationScenarios });
   started_at: string;
 }
 
@@ -1575,6 +1581,11 @@ export interface VerificationScenario {
   error?: string;
   id: string;
   outcome: "passed" | "failed" | "not_run" | "harness_error";
+}
+
+export interface VerificationScenarios {
+  scenario_total: number;
+  stage: "suite" | "report";
 }
 
 export interface VerifiedBuildTarget {
@@ -10618,6 +10629,49 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "type": "integer",
         "minimum": 1
       },
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationPreparation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "running_scenarios"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationScenarios"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
       "run_id": {
         "type": "string"
       },
@@ -10741,6 +10795,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "enum": [
           "checkout",
           "build",
+          "compile",
           "describe",
           "suite",
           "report",
@@ -10749,6 +10804,24 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "summary": {
         "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationPreparation": {
+    "type": "object",
+    "required": [
+      "stage"
+    ],
+    "properties": {
+      "stage": {
+        "type": "string",
+        "enum": [
+          "checkout",
+          "build",
+          "compile",
+          "describe"
+        ]
       }
     },
     "additionalProperties": false
@@ -11435,9 +11508,53 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
   "VerificationRunning": {
     "type": "object",
     "required": [
-      "started_at"
+      "started_at",
+      "progress"
     ],
     "properties": {
+      "progress": {
+        "type": "object",
+        "anyOf": [
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "preparing"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationPreparation"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
+                  "running_scenarios"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/VerificationScenarios"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
       "started_at": {
         "type": "string",
         "format": "date-time"
@@ -11471,6 +11588,27 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
           "failed",
           "not_run",
           "harness_error"
+        ]
+      }
+    },
+    "additionalProperties": false
+  },
+  "VerificationScenarios": {
+    "type": "object",
+    "required": [
+      "stage",
+      "scenario_total"
+    ],
+    "properties": {
+      "scenario_total": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "stage": {
+        "type": "string",
+        "enum": [
+          "suite",
+          "report"
         ]
       }
     },

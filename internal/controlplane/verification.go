@@ -245,7 +245,7 @@ func (c *ControlPlane) acceptVerificationRunWithDedupe(
 	}
 	notifyBuildChanged(c.cards.buildChanged)
 	go notifyVerificationExit(c.serverCtx, c.cards.buildChanged, supervisor.Exited)
-	return statusResult(req, verifyrun.State{Kind: verifyrun.StateRunning}, inputsCurrent, nil), false, nil
+	return statusResult(req, supervisor.Accepted, inputsCurrent, nil), false, nil
 }
 
 // notifyVerificationExit prompts the team to reread the run after its
@@ -677,7 +677,10 @@ func statusResult(
 	}
 	switch state.Kind {
 	case verifyrun.StateRunning:
-		res.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{StartedAt: acceptedAt})
+		res.State = genhighbay.NewVerificationRunStateRunning(&genhighbay.VerificationRunning{
+			StartedAt: acceptedAt,
+			Progress:  verificationProgress(state),
+		})
 	case verifyrun.StateCompleted:
 		res.State = genhighbay.NewVerificationRunStateCompleted(&genhighbay.VerificationCompleted{
 			SuiteID:     state.Report.Binding.SuiteID,
@@ -687,11 +690,27 @@ func statusResult(
 	case verifyrun.StateNotCompleted:
 		res.State = genhighbay.NewVerificationRunStateNotCompleted(&genhighbay.VerificationNotCompleted{
 			Kind:    string(state.Result.Failure),
-			Stage:   state.Result.Stage,
+			Stage:   genhighbay.VerificationStage(state.Result.Stage),
 			Summary: state.Result.Summary,
 		})
 	}
 	return res
+}
+
+// verificationProgress exposes the same safe stage in every running read.
+// A settled run has no live progress.
+func verificationProgress(state verifyrun.State) genhighbay.VerificationProgress {
+	if state.Kind != verifyrun.StateRunning {
+		return genhighbay.VerificationProgress{}
+	}
+	progress := state.Progress
+	stage := genhighbay.VerificationStage(progress.Stage)
+	if progress.ScenarioTotal == nil {
+		return genhighbay.NewVerificationProgressPreparing(&genhighbay.VerificationPreparation{Stage: stage})
+	}
+	return genhighbay.NewVerificationProgressRunningScenarios(&genhighbay.VerificationScenarios{
+		Stage: stage, ScenarioTotal: *progress.ScenarioTotal,
+	})
 }
 
 // builderReport converts the builder view of a report to its wire form.
