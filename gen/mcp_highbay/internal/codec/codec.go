@@ -2156,6 +2156,148 @@ func ValidateBeginChangeResultBaselineCheckTransport(value *BeginChangeResultBas
 	return err
 }
 
+// BeginChangeResultBriefNextActionOutcomeTransport stores JSON fields until they have been validated.
+type BeginChangeResultBriefNextActionOutcomeTransport struct {
+	// Who must act next: the person, or the Architect.
+	Actor *string `json:"actor"`
+	// The single setup step that applies to this brief, derived by the server from
+	// the workspace adoption and the brief's saved scope. Exactly one variant is
+	// active.
+	Action *BeginChangeResultBriefNextActionTransport `json:"action"`
+}
+
+// ValidateBeginChangeResultBriefNextActionOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBriefNextActionOutcomeTransport(value *BeginChangeResultBriefNextActionOutcomeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Actor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actor", "body"))
+	}
+	if value.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if value.Actor != nil {
+		if !(*value.Actor == "person" || *value.Actor == "architect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor", *value.Actor, []any{"person", "architect"}))
+		}
+	}
+	if value.Action != nil {
+
+		if err2 := value.Action.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Action.Kind()) {
+			case "restart_for_current_commit":
+				actual, _ := value.Action.AsRestartForCurrentCommit()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultRestartForCurrentCommitTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "choose_service":
+				actual, _ := value.Action.AsChooseService()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultChooseServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "continue_design":
+				actual, _ := value.Action.AsContinueDesign()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultContinueDesignTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "workspace":
+				actual, _ := value.Action.AsWorkspace()
+				if actual != nil {
+					if err2 := ValidateBeginChangeResultBriefWorkspaceActionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// BeginChangeResultBriefWorkspaceActionTransport stores JSON fields until they have been validated.
+type BeginChangeResultBriefWorkspaceActionTransport struct {
+	// The workspace next step from the brief's adoption.
+	Action *BeginChangeResultWorkspaceNextActionTransport `json:"action"`
+}
+
+// ValidateBeginChangeResultBriefWorkspaceActionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultBriefWorkspaceActionTransport(value *BeginChangeResultBriefWorkspaceActionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if value.Action != nil {
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		}
+	}
+	return err
+}
+
+// BeginChangeResultChooseServiceTransport stores JSON fields until they have been validated.
+type BeginChangeResultChooseServiceTransport struct {
+	// Commit currently inspected in the bound workspace.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginChangeResultChooseServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultChooseServiceTransport(value *BeginChangeResultChooseServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginChangeResultContinueDesignTransport stores JSON fields until they have been validated.
+type BeginChangeResultContinueDesignTransport struct {
+	// Commit the saved request and the inspected workspace agree on.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginChangeResultContinueDesignTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultContinueDesignTransport(value *BeginChangeResultContinueDesignTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginChangeResultInitializeProjectTransport stores JSON fields until they have been validated.
+type BeginChangeResultInitializeProjectTransport struct {
+}
+
+// ValidateBeginChangeResultInitializeProjectTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultInitializeProjectTransport(value *BeginChangeResultInitializeProjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
+	return err
+}
+
 // BeginChangeResultRepositoryCommitTransport stores JSON fields until they have been validated.
 type BeginChangeResultRepositoryCommitTransport string
 
@@ -2269,12 +2411,43 @@ func ValidateBeginChangeResultRepositoryInspectionTransport(value *BeginChangeRe
 	return err
 }
 
+// BeginChangeResultRestartForCurrentCommitTransport stores JSON fields until they have been validated.
+type BeginChangeResultRestartForCurrentCommitTransport struct {
+	// Commit stored with the saved request.
+	SavedCommit *BeginChangeResultRepositoryCommitTransport `json:"saved_commit"`
+	// Commit currently inspected in the bound workspace.
+	Commit *BeginChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginChangeResultRestartForCurrentCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultRestartForCurrentCommitTransport(value *BeginChangeResultRestartForCurrentCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SavedCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("saved_commit", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.SavedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.saved_commit", string(*value.SavedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // BeginChangeResultTransport stores JSON fields until they have been validated.
 type BeginChangeResultTransport struct {
 	// Server-issued identity to name in propose_change.
 	ChangeID *string `json:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *BeginChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
+	// Who acts next for this new change's repository setup and the exact step,
+	// derived from the adoption before any scope is saved.
+	NextAction *BeginChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 }
 
 // ValidateBeginChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -2290,6 +2463,11 @@ func ValidateBeginChangeResultTransport(value *BeginChangeResultTransport) (err 
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.NextAction != nil {
+		if err2 := ValidateBeginChangeResultBriefNextActionOutcomeTransport(value.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -2299,8 +2477,9 @@ type BeginChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
-	// What the owner can do from the current workspace and saved evidence.
-	Next *string `json:"next"`
+	// The one next step for this workspace, derived by the server from the
+	// inspection and baseline.
+	NextAction *BeginChangeResultWorkspaceNextActionTransport `json:"next_action"`
 }
 
 // ValidateBeginChangeResultWorkspaceAdoptionTransport checks decoded JSON before it becomes a service value.
@@ -2311,8 +2490,8 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 	if value.Repository == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
 	}
-	if value.Next == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	if value.NextAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "body"))
 	}
 	if value.Repository != nil {
 		if err2 := ValidateBeginChangeResultRepositoryInspectionTransport(value.Repository); err2 != nil {
@@ -2324,10 +2503,21 @@ func ValidateBeginChangeResultWorkspaceAdoptionTransport(value *BeginChangeResul
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.Next != nil {
-		if !(*value.Next == "write_request" || *value.Next == "resolve_findings" || *value.Next == "run_baseline" || *value.Next == "wait_for_baseline" || *value.Next == "fix_tests" || *value.Next == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *value.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+	if value.NextAction != nil {
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 		}
+	}
+	return err
+}
+
+// BeginChangeResultWorkspaceNextActionTransport stores JSON fields until they have been validated.
+type BeginChangeResultWorkspaceNextActionTransport string
+
+// ValidateBeginChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginChangeResultWorkspaceNextActionTransport(value BeginChangeResultWorkspaceNextActionTransport) (err error) {
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 	}
 	return err
 }
@@ -2391,6 +2581,148 @@ func ValidateBeginMigrationChangeResultBaselineCheckTransport(value *BeginMigrat
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.state", *value.State, []any{"running", "passed", "tests_failed", "setup_failed", "interrupted"}))
 		}
 	}
+	return err
+}
+
+// BeginMigrationChangeResultBriefNextActionOutcomeTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBriefNextActionOutcomeTransport struct {
+	// Who must act next: the person, or the Architect.
+	Actor *string `json:"actor"`
+	// The single setup step that applies to this brief, derived by the server from
+	// the workspace adoption and the brief's saved scope. Exactly one variant is
+	// active.
+	Action *BeginMigrationChangeResultBriefNextActionTransport `json:"action"`
+}
+
+// ValidateBeginMigrationChangeResultBriefNextActionOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBriefNextActionOutcomeTransport(value *BeginMigrationChangeResultBriefNextActionOutcomeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Actor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actor", "body"))
+	}
+	if value.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if value.Actor != nil {
+		if !(*value.Actor == "person" || *value.Actor == "architect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor", *value.Actor, []any{"person", "architect"}))
+		}
+	}
+	if value.Action != nil {
+
+		if err2 := value.Action.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Action.Kind()) {
+			case "restart_for_current_commit":
+				actual, _ := value.Action.AsRestartForCurrentCommit()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultRestartForCurrentCommitTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "choose_service":
+				actual, _ := value.Action.AsChooseService()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultChooseServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "continue_design":
+				actual, _ := value.Action.AsContinueDesign()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultContinueDesignTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "workspace":
+				actual, _ := value.Action.AsWorkspace()
+				if actual != nil {
+					if err2 := ValidateBeginMigrationChangeResultBriefWorkspaceActionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
+// BeginMigrationChangeResultBriefWorkspaceActionTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultBriefWorkspaceActionTransport struct {
+	// The workspace next step from the brief's adoption.
+	Action *BeginMigrationChangeResultWorkspaceNextActionTransport `json:"action"`
+}
+
+// ValidateBeginMigrationChangeResultBriefWorkspaceActionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultBriefWorkspaceActionTransport(value *BeginMigrationChangeResultBriefWorkspaceActionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if value.Action != nil {
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultChooseServiceTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultChooseServiceTransport struct {
+	// Commit currently inspected in the bound workspace.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginMigrationChangeResultChooseServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultChooseServiceTransport(value *BeginMigrationChangeResultChooseServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultContinueDesignTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultContinueDesignTransport struct {
+	// Commit the saved request and the inspected workspace agree on.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginMigrationChangeResultContinueDesignTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultContinueDesignTransport(value *BeginMigrationChangeResultContinueDesignTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// BeginMigrationChangeResultInitializeProjectTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultInitializeProjectTransport struct {
+}
+
+// ValidateBeginMigrationChangeResultInitializeProjectTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultInitializeProjectTransport(value *BeginMigrationChangeResultInitializeProjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -2507,12 +2839,43 @@ func ValidateBeginMigrationChangeResultRepositoryInspectionTransport(value *Begi
 	return err
 }
 
+// BeginMigrationChangeResultRestartForCurrentCommitTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultRestartForCurrentCommitTransport struct {
+	// Commit stored with the saved request.
+	SavedCommit *BeginMigrationChangeResultRepositoryCommitTransport `json:"saved_commit"`
+	// Commit currently inspected in the bound workspace.
+	Commit *BeginMigrationChangeResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateBeginMigrationChangeResultRestartForCurrentCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultRestartForCurrentCommitTransport(value *BeginMigrationChangeResultRestartForCurrentCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SavedCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("saved_commit", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.SavedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.saved_commit", string(*value.SavedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // BeginMigrationChangeResultTransport stores JSON fields until they have been validated.
 type BeginMigrationChangeResultTransport struct {
 	// Server-issued identity to name in propose_change.
 	ChangeID *string `json:"change_id"`
 	// Current setup and next action for a first-use repository.
 	Adoption *BeginMigrationChangeResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
+	// Who acts next for this new change's repository setup and the exact step,
+	// derived from the adoption before any scope is saved.
+	NextAction *BeginMigrationChangeResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 }
 
 // ValidateBeginMigrationChangeResultTransport checks decoded JSON before it becomes a service value.
@@ -2528,6 +2891,11 @@ func ValidateBeginMigrationChangeResultTransport(value *BeginMigrationChangeResu
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.NextAction != nil {
+		if err2 := ValidateBeginMigrationChangeResultBriefNextActionOutcomeTransport(value.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	return err
 }
 
@@ -2537,8 +2905,9 @@ type BeginMigrationChangeResultWorkspaceAdoptionTransport struct {
 	Repository *BeginMigrationChangeResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *BeginMigrationChangeResultBaselineCheckTransport `json:"baseline,omitempty"`
-	// What the owner can do from the current workspace and saved evidence.
-	Next *string `json:"next"`
+	// The one next step for this workspace, derived by the server from the
+	// inspection and baseline.
+	NextAction *BeginMigrationChangeResultWorkspaceNextActionTransport `json:"next_action"`
 }
 
 // ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport checks decoded JSON before it becomes a service value.
@@ -2549,8 +2918,8 @@ func ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value *BeginMi
 	if value.Repository == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
 	}
-	if value.Next == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	if value.NextAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "body"))
 	}
 	if value.Repository != nil {
 		if err2 := ValidateBeginMigrationChangeResultRepositoryInspectionTransport(value.Repository); err2 != nil {
@@ -2562,10 +2931,21 @@ func ValidateBeginMigrationChangeResultWorkspaceAdoptionTransport(value *BeginMi
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.Next != nil {
-		if !(*value.Next == "write_request" || *value.Next == "resolve_findings" || *value.Next == "run_baseline" || *value.Next == "wait_for_baseline" || *value.Next == "fix_tests" || *value.Next == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *value.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+	if value.NextAction != nil {
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 		}
+	}
+	return err
+}
+
+// BeginMigrationChangeResultWorkspaceNextActionTransport stores JSON fields until they have been validated.
+type BeginMigrationChangeResultWorkspaceNextActionTransport string
+
+// ValidateBeginMigrationChangeResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateBeginMigrationChangeResultWorkspaceNextActionTransport(value BeginMigrationChangeResultWorkspaceNextActionTransport) (err error) {
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 	}
 	return err
 }
@@ -7493,6 +7873,73 @@ func ValidateGetBriefResultBriefDesignDirectionTransport(value *GetBriefResultBr
 	return err
 }
 
+// GetBriefResultBriefNextActionOutcomeTransport stores JSON fields until they have been validated.
+type GetBriefResultBriefNextActionOutcomeTransport struct {
+	// Who must act next: the person, or the Architect.
+	Actor *string `json:"actor"`
+	// The single setup step that applies to this brief, derived by the server from
+	// the workspace adoption and the brief's saved scope. Exactly one variant is
+	// active.
+	Action *GetBriefResultBriefNextActionTransport `json:"action"`
+}
+
+// ValidateGetBriefResultBriefNextActionOutcomeTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBriefNextActionOutcomeTransport(value *GetBriefResultBriefNextActionOutcomeTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Actor == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("actor", "body"))
+	}
+	if value.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if value.Actor != nil {
+		if !(*value.Actor == "person" || *value.Actor == "architect") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.actor", *value.Actor, []any{"person", "architect"}))
+		}
+	}
+	if value.Action != nil {
+
+		if err2 := value.Action.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(value.Action.Kind()) {
+			case "restart_for_current_commit":
+				actual, _ := value.Action.AsRestartForCurrentCommit()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultRestartForCurrentCommitTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "choose_service":
+				actual, _ := value.Action.AsChooseService()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultChooseServiceTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "continue_design":
+				actual, _ := value.Action.AsContinueDesign()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultContinueDesignTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "workspace":
+				actual, _ := value.Action.AsWorkspace()
+				if actual != nil {
+					if err2 := ValidateGetBriefResultBriefWorkspaceActionTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
+	return err
+}
+
 // GetBriefResultBriefOutcomesTransport stores JSON fields until they have been validated.
 type GetBriefResultBriefOutcomesTransport struct {
 	// Version to use when replacing this direction.
@@ -7575,6 +8022,68 @@ func ValidateGetBriefResultBriefSourceReadTransport(value *GetBriefResultBriefSo
 	return err
 }
 
+// GetBriefResultBriefWorkspaceActionTransport stores JSON fields until they have been validated.
+type GetBriefResultBriefWorkspaceActionTransport struct {
+	// The workspace next step from the brief's adoption.
+	Action *GetBriefResultWorkspaceNextActionTransport `json:"action"`
+}
+
+// ValidateGetBriefResultBriefWorkspaceActionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultBriefWorkspaceActionTransport(value *GetBriefResultBriefWorkspaceActionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if value.Action != nil {
+		if !(string(*value.Action) == "write_request" || string(*value.Action) == "resolve_findings" || string(*value.Action) == "run_baseline" || string(*value.Action) == "wait_for_baseline" || string(*value.Action) == "fix_tests" || string(*value.Action) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", string(*value.Action), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+		}
+	}
+	return err
+}
+
+// GetBriefResultChooseServiceTransport stores JSON fields until they have been validated.
+type GetBriefResultChooseServiceTransport struct {
+	// Commit currently inspected in the bound workspace.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateGetBriefResultChooseServiceTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultChooseServiceTransport(value *GetBriefResultChooseServiceTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
+// GetBriefResultContinueDesignTransport stores JSON fields until they have been validated.
+type GetBriefResultContinueDesignTransport struct {
+	// Commit the saved request and the inspected workspace agree on.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateGetBriefResultContinueDesignTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultContinueDesignTransport(value *GetBriefResultContinueDesignTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // GetBriefResultExistingServiceTransport stores JSON fields until they have been validated.
 type GetBriefResultExistingServiceTransport struct {
 	// Module-relative directory of the main package from the repository inspection.
@@ -7597,6 +8106,19 @@ func ValidateGetBriefResultExistingServiceTransport(value *GetBriefResultExistin
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.package_dir", *value.PackageDir, utf8.RuneCountInString(*value.PackageDir), 4096, false))
 		}
 	}
+	return err
+}
+
+// GetBriefResultInitializeProjectTransport stores JSON fields until they have been validated.
+type GetBriefResultInitializeProjectTransport struct {
+}
+
+// ValidateGetBriefResultInitializeProjectTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultInitializeProjectTransport(value *GetBriefResultInitializeProjectTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+
 	return err
 }
 
@@ -7784,6 +8306,34 @@ func ValidateGetBriefResultRepositoryStrategyTransport(value GetBriefResultRepos
 	return err
 }
 
+// GetBriefResultRestartForCurrentCommitTransport stores JSON fields until they have been validated.
+type GetBriefResultRestartForCurrentCommitTransport struct {
+	// Commit stored with the saved request.
+	SavedCommit *GetBriefResultRepositoryCommitTransport `json:"saved_commit"`
+	// Commit currently inspected in the bound workspace.
+	Commit *GetBriefResultRepositoryCommitTransport `json:"commit"`
+}
+
+// ValidateGetBriefResultRestartForCurrentCommitTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultRestartForCurrentCommitTransport(value *GetBriefResultRestartForCurrentCommitTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.SavedCommit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("saved_commit", "body"))
+	}
+	if value.Commit == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("commit", "body"))
+	}
+	if value.SavedCommit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.saved_commit", string(*value.SavedCommit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	if value.Commit != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.commit", string(*value.Commit), "^([0-9a-f]{40}|[0-9a-f]{64})$"))
+	}
+	return err
+}
+
 // GetBriefResultTransport stores JSON fields until they have been validated.
 type GetBriefResultTransport struct {
 	// Server-issued identity of the change the person described.
@@ -7795,6 +8345,11 @@ type GetBriefResultTransport struct {
 	// Current repository facts and the permitted next step during first-use
 	// repository setup.
 	Adoption *GetBriefResultWorkspaceAdoptionTransport `json:"adoption,omitempty"`
+	// Who acts next for this brief's repository setup and the exact step, derived
+	// from the adoption and the saved repository scope. Present exactly when
+	// adoption is present (the Architect's read); the Skeptic's read carries
+	// neither.
+	NextAction *GetBriefResultBriefNextActionOutcomeTransport `json:"next_action,omitempty"`
 	// The repository commit and any service the owner selected for this request.
 	RepositoryScope *GetBriefResultRepositoryScopeTransport `json:"repository_scope,omitempty"`
 	// The saved design direction, returned to the Architect after they report it.
@@ -7827,6 +8382,11 @@ func ValidateGetBriefResultTransport(value *GetBriefResultTransport) (err error)
 			err = goa.MergeErrors(err, err2)
 		}
 	}
+	if value.NextAction != nil {
+		if err2 := ValidateGetBriefResultBriefNextActionOutcomeTransport(value.NextAction); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
 	if value.RepositoryScope != nil {
 		if err2 := ValidateGetBriefResultRepositoryScopeTransport(value.RepositoryScope); err2 != nil {
 			err = goa.MergeErrors(err, err2)
@@ -7846,8 +8406,9 @@ type GetBriefResultWorkspaceAdoptionTransport struct {
 	Repository *GetBriefResultRepositoryInspectionTransport `json:"repository"`
 	// Latest baseline attempt, which can describe an earlier commit.
 	Baseline *GetBriefResultBaselineCheckTransport `json:"baseline,omitempty"`
-	// What the owner can do from the current workspace and saved evidence.
-	Next *string `json:"next"`
+	// The one next step for this workspace, derived by the server from the
+	// inspection and baseline.
+	NextAction *GetBriefResultWorkspaceNextActionTransport `json:"next_action"`
 }
 
 // ValidateGetBriefResultWorkspaceAdoptionTransport checks decoded JSON before it becomes a service value.
@@ -7858,8 +8419,8 @@ func ValidateGetBriefResultWorkspaceAdoptionTransport(value *GetBriefResultWorks
 	if value.Repository == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("repository", "body"))
 	}
-	if value.Next == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("next", "body"))
+	if value.NextAction == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("next_action", "body"))
 	}
 	if value.Repository != nil {
 		if err2 := ValidateGetBriefResultRepositoryInspectionTransport(value.Repository); err2 != nil {
@@ -7871,10 +8432,21 @@ func ValidateGetBriefResultWorkspaceAdoptionTransport(value *GetBriefResultWorks
 			err = goa.MergeErrors(err, err2)
 		}
 	}
-	if value.Next != nil {
-		if !(*value.Next == "write_request" || *value.Next == "resolve_findings" || *value.Next == "run_baseline" || *value.Next == "wait_for_baseline" || *value.Next == "fix_tests" || *value.Next == "send_request") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next", *value.Next, []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
+	if value.NextAction != nil {
+		if !(string(*value.NextAction) == "write_request" || string(*value.NextAction) == "resolve_findings" || string(*value.NextAction) == "run_baseline" || string(*value.NextAction) == "wait_for_baseline" || string(*value.NextAction) == "fix_tests" || string(*value.NextAction) == "send_request") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.next_action", string(*value.NextAction), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 		}
+	}
+	return err
+}
+
+// GetBriefResultWorkspaceNextActionTransport stores JSON fields until they have been validated.
+type GetBriefResultWorkspaceNextActionTransport string
+
+// ValidateGetBriefResultWorkspaceNextActionTransport checks decoded JSON before it becomes a service value.
+func ValidateGetBriefResultWorkspaceNextActionTransport(value GetBriefResultWorkspaceNextActionTransport) (err error) {
+	if !(string(value) == "write_request" || string(value) == "resolve_findings" || string(value) == "run_baseline" || string(value) == "wait_for_baseline" || string(value) == "fix_tests" || string(value) == "send_request") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(value), []any{"write_request", "resolve_findings", "run_baseline", "wait_for_baseline", "fix_tests", "send_request"}))
 	}
 	return err
 }
@@ -31496,6 +32068,370 @@ func (u ApproveMergeResultVerificationTestSourceTransport) MarshalJSON() ([]byte
 	return json.Marshal(fields)
 }
 
+// BeginChangeResultBriefNextActionTransport stores exactly one selected Goa OneOf branch.
+type BeginChangeResultBriefNextActionTransport struct {
+	kind                    BeginChangeResultBriefNextActionTransportKind
+	RestartForCurrentCommit *BeginChangeResultRestartForCurrentCommitTransport
+	ChooseService           *BeginChangeResultChooseServiceTransport
+	ContinueDesign          *BeginChangeResultContinueDesignTransport
+	InitializeProject       *BeginChangeResultInitializeProjectTransport
+	Workspace               *BeginChangeResultBriefWorkspaceActionTransport
+}
+
+// BeginChangeResultBriefNextActionTransportKind identifies the selected branch of BeginChangeResultBriefNextActionTransport.
+type BeginChangeResultBriefNextActionTransportKind string
+
+const (
+	BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit BeginChangeResultBriefNextActionTransportKind = "restart_for_current_commit"
+	BeginChangeResultBriefNextActionTransportKindChooseService           BeginChangeResultBriefNextActionTransportKind = "choose_service"
+	BeginChangeResultBriefNextActionTransportKindContinueDesign          BeginChangeResultBriefNextActionTransportKind = "continue_design"
+	BeginChangeResultBriefNextActionTransportKindInitializeProject       BeginChangeResultBriefNextActionTransportKind = "initialize_project"
+	BeginChangeResultBriefNextActionTransportKindWorkspace               BeginChangeResultBriefNextActionTransportKind = "workspace"
+)
+
+// Kind returns the selected branch.
+func (u BeginChangeResultBriefNextActionTransport) Kind() BeginChangeResultBriefNextActionTransportKind {
+	return u.kind
+}
+
+// NewBeginChangeResultBriefNextActionTransportRestartForCurrentCommit creates BeginChangeResultBriefNextActionTransport with its restart_for_current_commit branch selected.
+func NewBeginChangeResultBriefNextActionTransportRestartForCurrentCommit(value *BeginChangeResultRestartForCurrentCommitTransport) BeginChangeResultBriefNextActionTransport {
+	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit, RestartForCurrentCommit: value}
+}
+
+// AsRestartForCurrentCommit returns the restart_for_current_commit branch when it is selected.
+func (u BeginChangeResultBriefNextActionTransport) AsRestartForCurrentCommit() (_ *BeginChangeResultRestartForCurrentCommitTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit {
+		return
+	}
+	return u.RestartForCurrentCommit, true
+}
+
+// SetRestartForCurrentCommit selects the restart_for_current_commit branch.
+func (u *BeginChangeResultBriefNextActionTransport) SetRestartForCurrentCommit(value *BeginChangeResultRestartForCurrentCommitTransport) {
+	u.kind = BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit
+	u.RestartForCurrentCommit = value
+}
+
+// NewBeginChangeResultBriefNextActionTransportChooseService creates BeginChangeResultBriefNextActionTransport with its choose_service branch selected.
+func NewBeginChangeResultBriefNextActionTransportChooseService(value *BeginChangeResultChooseServiceTransport) BeginChangeResultBriefNextActionTransport {
+	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindChooseService, ChooseService: value}
+}
+
+// AsChooseService returns the choose_service branch when it is selected.
+func (u BeginChangeResultBriefNextActionTransport) AsChooseService() (_ *BeginChangeResultChooseServiceTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefNextActionTransportKindChooseService {
+		return
+	}
+	return u.ChooseService, true
+}
+
+// SetChooseService selects the choose_service branch.
+func (u *BeginChangeResultBriefNextActionTransport) SetChooseService(value *BeginChangeResultChooseServiceTransport) {
+	u.kind = BeginChangeResultBriefNextActionTransportKindChooseService
+	u.ChooseService = value
+}
+
+// NewBeginChangeResultBriefNextActionTransportContinueDesign creates BeginChangeResultBriefNextActionTransport with its continue_design branch selected.
+func NewBeginChangeResultBriefNextActionTransportContinueDesign(value *BeginChangeResultContinueDesignTransport) BeginChangeResultBriefNextActionTransport {
+	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindContinueDesign, ContinueDesign: value}
+}
+
+// AsContinueDesign returns the continue_design branch when it is selected.
+func (u BeginChangeResultBriefNextActionTransport) AsContinueDesign() (_ *BeginChangeResultContinueDesignTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefNextActionTransportKindContinueDesign {
+		return
+	}
+	return u.ContinueDesign, true
+}
+
+// SetContinueDesign selects the continue_design branch.
+func (u *BeginChangeResultBriefNextActionTransport) SetContinueDesign(value *BeginChangeResultContinueDesignTransport) {
+	u.kind = BeginChangeResultBriefNextActionTransportKindContinueDesign
+	u.ContinueDesign = value
+}
+
+// NewBeginChangeResultBriefNextActionTransportInitializeProject creates BeginChangeResultBriefNextActionTransport with its initialize_project branch selected.
+func NewBeginChangeResultBriefNextActionTransportInitializeProject(value *BeginChangeResultInitializeProjectTransport) BeginChangeResultBriefNextActionTransport {
+	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindInitializeProject, InitializeProject: value}
+}
+
+// AsInitializeProject returns the initialize_project branch when it is selected.
+func (u BeginChangeResultBriefNextActionTransport) AsInitializeProject() (_ *BeginChangeResultInitializeProjectTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefNextActionTransportKindInitializeProject {
+		return
+	}
+	return u.InitializeProject, true
+}
+
+// SetInitializeProject selects the initialize_project branch.
+func (u *BeginChangeResultBriefNextActionTransport) SetInitializeProject(value *BeginChangeResultInitializeProjectTransport) {
+	u.kind = BeginChangeResultBriefNextActionTransportKindInitializeProject
+	u.InitializeProject = value
+}
+
+// NewBeginChangeResultBriefNextActionTransportWorkspace creates BeginChangeResultBriefNextActionTransport with its workspace branch selected.
+func NewBeginChangeResultBriefNextActionTransportWorkspace(value *BeginChangeResultBriefWorkspaceActionTransport) BeginChangeResultBriefNextActionTransport {
+	return BeginChangeResultBriefNextActionTransport{kind: BeginChangeResultBriefNextActionTransportKindWorkspace, Workspace: value}
+}
+
+// AsWorkspace returns the workspace branch when it is selected.
+func (u BeginChangeResultBriefNextActionTransport) AsWorkspace() (_ *BeginChangeResultBriefWorkspaceActionTransport, ok bool) {
+	if u.kind != BeginChangeResultBriefNextActionTransportKindWorkspace {
+		return
+	}
+	return u.Workspace, true
+}
+
+// SetWorkspace selects the workspace branch.
+func (u *BeginChangeResultBriefNextActionTransport) SetWorkspace(value *BeginChangeResultBriefWorkspaceActionTransport) {
+	u.kind = BeginChangeResultBriefNextActionTransportKindWorkspace
+	u.Workspace = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginChangeResultBriefNextActionTransport) Validate() error {
+	switch u.kind {
+	case BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit:
+		if u.RestartForCurrentCommit == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginChangeResultBriefNextActionTransportKindChooseService:
+		if u.ChooseService == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginChangeResultBriefNextActionTransportKindContinueDesign:
+		if u.ContinueDesign == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginChangeResultBriefNextActionTransportKindInitializeProject:
+		if u.InitializeProject == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginChangeResultBriefNextActionTransportKindWorkspace:
+		if u.Workspace == nil {
+			return goa.MissingFieldError("value", "BeginChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginChangeResultBriefNextActionTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginChangeResultBriefNextActionTransportKindChooseService), string(BeginChangeResultBriefNextActionTransportKindContinueDesign), string(BeginChangeResultBriefNextActionTransportKindInitializeProject), string(BeginChangeResultBriefNextActionTransportKindWorkspace)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginChangeResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginChangeResultBriefNextActionTransportKindRestartForCurrentCommit:
+		value = u.RestartForCurrentCommit
+	case BeginChangeResultBriefNextActionTransportKindChooseService:
+		value = u.ChooseService
+	case BeginChangeResultBriefNextActionTransportKindContinueDesign:
+		value = u.ContinueDesign
+	case BeginChangeResultBriefNextActionTransportKindInitializeProject:
+		value = u.InitializeProject
+	case BeginChangeResultBriefNextActionTransportKindWorkspace:
+		value = u.Workspace
+	default:
+		return nil, fmt.Errorf("unexpected BeginChangeResultBriefNextActionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// BeginMigrationChangeResultBriefNextActionTransport stores exactly one selected Goa OneOf branch.
+type BeginMigrationChangeResultBriefNextActionTransport struct {
+	kind                    BeginMigrationChangeResultBriefNextActionTransportKind
+	RestartForCurrentCommit *BeginMigrationChangeResultRestartForCurrentCommitTransport
+	ChooseService           *BeginMigrationChangeResultChooseServiceTransport
+	ContinueDesign          *BeginMigrationChangeResultContinueDesignTransport
+	InitializeProject       *BeginMigrationChangeResultInitializeProjectTransport
+	Workspace               *BeginMigrationChangeResultBriefWorkspaceActionTransport
+}
+
+// BeginMigrationChangeResultBriefNextActionTransportKind identifies the selected branch of BeginMigrationChangeResultBriefNextActionTransport.
+type BeginMigrationChangeResultBriefNextActionTransportKind string
+
+const (
+	BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit BeginMigrationChangeResultBriefNextActionTransportKind = "restart_for_current_commit"
+	BeginMigrationChangeResultBriefNextActionTransportKindChooseService           BeginMigrationChangeResultBriefNextActionTransportKind = "choose_service"
+	BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign          BeginMigrationChangeResultBriefNextActionTransportKind = "continue_design"
+	BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject       BeginMigrationChangeResultBriefNextActionTransportKind = "initialize_project"
+	BeginMigrationChangeResultBriefNextActionTransportKindWorkspace               BeginMigrationChangeResultBriefNextActionTransportKind = "workspace"
+)
+
+// Kind returns the selected branch.
+func (u BeginMigrationChangeResultBriefNextActionTransport) Kind() BeginMigrationChangeResultBriefNextActionTransportKind {
+	return u.kind
+}
+
+// NewBeginMigrationChangeResultBriefNextActionTransportRestartForCurrentCommit creates BeginMigrationChangeResultBriefNextActionTransport with its restart_for_current_commit branch selected.
+func NewBeginMigrationChangeResultBriefNextActionTransportRestartForCurrentCommit(value *BeginMigrationChangeResultRestartForCurrentCommitTransport) BeginMigrationChangeResultBriefNextActionTransport {
+	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit, RestartForCurrentCommit: value}
+}
+
+// AsRestartForCurrentCommit returns the restart_for_current_commit branch when it is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsRestartForCurrentCommit() (_ *BeginMigrationChangeResultRestartForCurrentCommitTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit {
+		return
+	}
+	return u.RestartForCurrentCommit, true
+}
+
+// SetRestartForCurrentCommit selects the restart_for_current_commit branch.
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetRestartForCurrentCommit(value *BeginMigrationChangeResultRestartForCurrentCommitTransport) {
+	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit
+	u.RestartForCurrentCommit = value
+}
+
+// NewBeginMigrationChangeResultBriefNextActionTransportChooseService creates BeginMigrationChangeResultBriefNextActionTransport with its choose_service branch selected.
+func NewBeginMigrationChangeResultBriefNextActionTransportChooseService(value *BeginMigrationChangeResultChooseServiceTransport) BeginMigrationChangeResultBriefNextActionTransport {
+	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindChooseService, ChooseService: value}
+}
+
+// AsChooseService returns the choose_service branch when it is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsChooseService() (_ *BeginMigrationChangeResultChooseServiceTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindChooseService {
+		return
+	}
+	return u.ChooseService, true
+}
+
+// SetChooseService selects the choose_service branch.
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetChooseService(value *BeginMigrationChangeResultChooseServiceTransport) {
+	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindChooseService
+	u.ChooseService = value
+}
+
+// NewBeginMigrationChangeResultBriefNextActionTransportContinueDesign creates BeginMigrationChangeResultBriefNextActionTransport with its continue_design branch selected.
+func NewBeginMigrationChangeResultBriefNextActionTransportContinueDesign(value *BeginMigrationChangeResultContinueDesignTransport) BeginMigrationChangeResultBriefNextActionTransport {
+	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign, ContinueDesign: value}
+}
+
+// AsContinueDesign returns the continue_design branch when it is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsContinueDesign() (_ *BeginMigrationChangeResultContinueDesignTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign {
+		return
+	}
+	return u.ContinueDesign, true
+}
+
+// SetContinueDesign selects the continue_design branch.
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetContinueDesign(value *BeginMigrationChangeResultContinueDesignTransport) {
+	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign
+	u.ContinueDesign = value
+}
+
+// NewBeginMigrationChangeResultBriefNextActionTransportInitializeProject creates BeginMigrationChangeResultBriefNextActionTransport with its initialize_project branch selected.
+func NewBeginMigrationChangeResultBriefNextActionTransportInitializeProject(value *BeginMigrationChangeResultInitializeProjectTransport) BeginMigrationChangeResultBriefNextActionTransport {
+	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject, InitializeProject: value}
+}
+
+// AsInitializeProject returns the initialize_project branch when it is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsInitializeProject() (_ *BeginMigrationChangeResultInitializeProjectTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject {
+		return
+	}
+	return u.InitializeProject, true
+}
+
+// SetInitializeProject selects the initialize_project branch.
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetInitializeProject(value *BeginMigrationChangeResultInitializeProjectTransport) {
+	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject
+	u.InitializeProject = value
+}
+
+// NewBeginMigrationChangeResultBriefNextActionTransportWorkspace creates BeginMigrationChangeResultBriefNextActionTransport with its workspace branch selected.
+func NewBeginMigrationChangeResultBriefNextActionTransportWorkspace(value *BeginMigrationChangeResultBriefWorkspaceActionTransport) BeginMigrationChangeResultBriefNextActionTransport {
+	return BeginMigrationChangeResultBriefNextActionTransport{kind: BeginMigrationChangeResultBriefNextActionTransportKindWorkspace, Workspace: value}
+}
+
+// AsWorkspace returns the workspace branch when it is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) AsWorkspace() (_ *BeginMigrationChangeResultBriefWorkspaceActionTransport, ok bool) {
+	if u.kind != BeginMigrationChangeResultBriefNextActionTransportKindWorkspace {
+		return
+	}
+	return u.Workspace, true
+}
+
+// SetWorkspace selects the workspace branch.
+func (u *BeginMigrationChangeResultBriefNextActionTransport) SetWorkspace(value *BeginMigrationChangeResultBriefWorkspaceActionTransport) {
+	u.kind = BeginMigrationChangeResultBriefNextActionTransportKindWorkspace
+	u.Workspace = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u BeginMigrationChangeResultBriefNextActionTransport) Validate() error {
+	switch u.kind {
+	case BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit:
+		if u.RestartForCurrentCommit == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultBriefNextActionTransportKindChooseService:
+		if u.ChooseService == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign:
+		if u.ContinueDesign == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject:
+		if u.InitializeProject == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case BeginMigrationChangeResultBriefNextActionTransportKindWorkspace:
+		if u.Workspace == nil {
+			return goa.MissingFieldError("value", "BeginMigrationChangeResultBriefNextActionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "BeginMigrationChangeResultBriefNextActionTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit), string(BeginMigrationChangeResultBriefNextActionTransportKindChooseService), string(BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign), string(BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject), string(BeginMigrationChangeResultBriefNextActionTransportKindWorkspace)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u BeginMigrationChangeResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case BeginMigrationChangeResultBriefNextActionTransportKindRestartForCurrentCommit:
+		value = u.RestartForCurrentCommit
+	case BeginMigrationChangeResultBriefNextActionTransportKindChooseService:
+		value = u.ChooseService
+	case BeginMigrationChangeResultBriefNextActionTransportKindContinueDesign:
+		value = u.ContinueDesign
+	case BeginMigrationChangeResultBriefNextActionTransportKindInitializeProject:
+		value = u.InitializeProject
+	case BeginMigrationChangeResultBriefNextActionTransportKindWorkspace:
+		value = u.Workspace
+	default:
+		return nil, fmt.Errorf("unexpected BeginMigrationChangeResultBriefNextActionTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
 // CheckProjectResultProjectCheckOutcomeTransport stores exactly one selected Goa OneOf branch.
 type CheckProjectResultProjectCheckOutcomeTransport struct {
 	kind      CheckProjectResultProjectCheckOutcomeTransportKind
@@ -33289,6 +34225,188 @@ func (u GetBriefResultAdoptionServiceTransport) MarshalJSON() ([]byte, error) {
 		value = u.NewService
 	default:
 		return nil, fmt.Errorf("unexpected GetBriefResultAdoptionServiceTransport branch %q", u.kind)
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{Type: string(u.kind), Value: value})
+}
+
+// GetBriefResultBriefNextActionTransport stores exactly one selected Goa OneOf branch.
+type GetBriefResultBriefNextActionTransport struct {
+	kind                    GetBriefResultBriefNextActionTransportKind
+	RestartForCurrentCommit *GetBriefResultRestartForCurrentCommitTransport
+	ChooseService           *GetBriefResultChooseServiceTransport
+	ContinueDesign          *GetBriefResultContinueDesignTransport
+	InitializeProject       *GetBriefResultInitializeProjectTransport
+	Workspace               *GetBriefResultBriefWorkspaceActionTransport
+}
+
+// GetBriefResultBriefNextActionTransportKind identifies the selected branch of GetBriefResultBriefNextActionTransport.
+type GetBriefResultBriefNextActionTransportKind string
+
+const (
+	GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit GetBriefResultBriefNextActionTransportKind = "restart_for_current_commit"
+	GetBriefResultBriefNextActionTransportKindChooseService           GetBriefResultBriefNextActionTransportKind = "choose_service"
+	GetBriefResultBriefNextActionTransportKindContinueDesign          GetBriefResultBriefNextActionTransportKind = "continue_design"
+	GetBriefResultBriefNextActionTransportKindInitializeProject       GetBriefResultBriefNextActionTransportKind = "initialize_project"
+	GetBriefResultBriefNextActionTransportKindWorkspace               GetBriefResultBriefNextActionTransportKind = "workspace"
+)
+
+// Kind returns the selected branch.
+func (u GetBriefResultBriefNextActionTransport) Kind() GetBriefResultBriefNextActionTransportKind {
+	return u.kind
+}
+
+// NewGetBriefResultBriefNextActionTransportRestartForCurrentCommit creates GetBriefResultBriefNextActionTransport with its restart_for_current_commit branch selected.
+func NewGetBriefResultBriefNextActionTransportRestartForCurrentCommit(value *GetBriefResultRestartForCurrentCommitTransport) GetBriefResultBriefNextActionTransport {
+	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit, RestartForCurrentCommit: value}
+}
+
+// AsRestartForCurrentCommit returns the restart_for_current_commit branch when it is selected.
+func (u GetBriefResultBriefNextActionTransport) AsRestartForCurrentCommit() (_ *GetBriefResultRestartForCurrentCommitTransport, ok bool) {
+	if u.kind != GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit {
+		return
+	}
+	return u.RestartForCurrentCommit, true
+}
+
+// SetRestartForCurrentCommit selects the restart_for_current_commit branch.
+func (u *GetBriefResultBriefNextActionTransport) SetRestartForCurrentCommit(value *GetBriefResultRestartForCurrentCommitTransport) {
+	u.kind = GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit
+	u.RestartForCurrentCommit = value
+}
+
+// NewGetBriefResultBriefNextActionTransportChooseService creates GetBriefResultBriefNextActionTransport with its choose_service branch selected.
+func NewGetBriefResultBriefNextActionTransportChooseService(value *GetBriefResultChooseServiceTransport) GetBriefResultBriefNextActionTransport {
+	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindChooseService, ChooseService: value}
+}
+
+// AsChooseService returns the choose_service branch when it is selected.
+func (u GetBriefResultBriefNextActionTransport) AsChooseService() (_ *GetBriefResultChooseServiceTransport, ok bool) {
+	if u.kind != GetBriefResultBriefNextActionTransportKindChooseService {
+		return
+	}
+	return u.ChooseService, true
+}
+
+// SetChooseService selects the choose_service branch.
+func (u *GetBriefResultBriefNextActionTransport) SetChooseService(value *GetBriefResultChooseServiceTransport) {
+	u.kind = GetBriefResultBriefNextActionTransportKindChooseService
+	u.ChooseService = value
+}
+
+// NewGetBriefResultBriefNextActionTransportContinueDesign creates GetBriefResultBriefNextActionTransport with its continue_design branch selected.
+func NewGetBriefResultBriefNextActionTransportContinueDesign(value *GetBriefResultContinueDesignTransport) GetBriefResultBriefNextActionTransport {
+	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindContinueDesign, ContinueDesign: value}
+}
+
+// AsContinueDesign returns the continue_design branch when it is selected.
+func (u GetBriefResultBriefNextActionTransport) AsContinueDesign() (_ *GetBriefResultContinueDesignTransport, ok bool) {
+	if u.kind != GetBriefResultBriefNextActionTransportKindContinueDesign {
+		return
+	}
+	return u.ContinueDesign, true
+}
+
+// SetContinueDesign selects the continue_design branch.
+func (u *GetBriefResultBriefNextActionTransport) SetContinueDesign(value *GetBriefResultContinueDesignTransport) {
+	u.kind = GetBriefResultBriefNextActionTransportKindContinueDesign
+	u.ContinueDesign = value
+}
+
+// NewGetBriefResultBriefNextActionTransportInitializeProject creates GetBriefResultBriefNextActionTransport with its initialize_project branch selected.
+func NewGetBriefResultBriefNextActionTransportInitializeProject(value *GetBriefResultInitializeProjectTransport) GetBriefResultBriefNextActionTransport {
+	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindInitializeProject, InitializeProject: value}
+}
+
+// AsInitializeProject returns the initialize_project branch when it is selected.
+func (u GetBriefResultBriefNextActionTransport) AsInitializeProject() (_ *GetBriefResultInitializeProjectTransport, ok bool) {
+	if u.kind != GetBriefResultBriefNextActionTransportKindInitializeProject {
+		return
+	}
+	return u.InitializeProject, true
+}
+
+// SetInitializeProject selects the initialize_project branch.
+func (u *GetBriefResultBriefNextActionTransport) SetInitializeProject(value *GetBriefResultInitializeProjectTransport) {
+	u.kind = GetBriefResultBriefNextActionTransportKindInitializeProject
+	u.InitializeProject = value
+}
+
+// NewGetBriefResultBriefNextActionTransportWorkspace creates GetBriefResultBriefNextActionTransport with its workspace branch selected.
+func NewGetBriefResultBriefNextActionTransportWorkspace(value *GetBriefResultBriefWorkspaceActionTransport) GetBriefResultBriefNextActionTransport {
+	return GetBriefResultBriefNextActionTransport{kind: GetBriefResultBriefNextActionTransportKindWorkspace, Workspace: value}
+}
+
+// AsWorkspace returns the workspace branch when it is selected.
+func (u GetBriefResultBriefNextActionTransport) AsWorkspace() (_ *GetBriefResultBriefWorkspaceActionTransport, ok bool) {
+	if u.kind != GetBriefResultBriefNextActionTransportKindWorkspace {
+		return
+	}
+	return u.Workspace, true
+}
+
+// SetWorkspace selects the workspace branch.
+func (u *GetBriefResultBriefNextActionTransport) SetWorkspace(value *GetBriefResultBriefWorkspaceActionTransport) {
+	u.kind = GetBriefResultBriefNextActionTransportKindWorkspace
+	u.Workspace = value
+}
+
+// Validate checks that one complete branch is selected.
+func (u GetBriefResultBriefNextActionTransport) Validate() error {
+	switch u.kind {
+	case GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit:
+		if u.RestartForCurrentCommit == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
+		}
+		return nil
+	case GetBriefResultBriefNextActionTransportKindChooseService:
+		if u.ChooseService == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
+		}
+		return nil
+	case GetBriefResultBriefNextActionTransportKindContinueDesign:
+		if u.ContinueDesign == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
+		}
+		return nil
+	case GetBriefResultBriefNextActionTransportKindInitializeProject:
+		if u.InitializeProject == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
+		}
+		return nil
+	case GetBriefResultBriefNextActionTransportKindWorkspace:
+		if u.Workspace == nil {
+			return goa.MissingFieldError("value", "GetBriefResultBriefNextActionTransport")
+		}
+		return nil
+	case "":
+		return goa.MissingFieldError("type", "GetBriefResultBriefNextActionTransport")
+	default:
+		return goa.InvalidEnumValueError("type", u.kind, []any{string(GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit), string(GetBriefResultBriefNextActionTransportKindChooseService), string(GetBriefResultBriefNextActionTransportKindContinueDesign), string(GetBriefResultBriefNextActionTransportKindInitializeProject), string(GetBriefResultBriefNextActionTransportKindWorkspace)})
+	}
+}
+
+// MarshalJSON writes the selected branch name and value.
+func (u GetBriefResultBriefNextActionTransport) MarshalJSON() ([]byte, error) {
+	if err := u.Validate(); err != nil {
+		return nil, err
+	}
+	var value any
+	switch u.kind {
+	case GetBriefResultBriefNextActionTransportKindRestartForCurrentCommit:
+		value = u.RestartForCurrentCommit
+	case GetBriefResultBriefNextActionTransportKindChooseService:
+		value = u.ChooseService
+	case GetBriefResultBriefNextActionTransportKindContinueDesign:
+		value = u.ContinueDesign
+	case GetBriefResultBriefNextActionTransportKindInitializeProject:
+		value = u.InitializeProject
+	case GetBriefResultBriefNextActionTransportKindWorkspace:
+		value = u.Workspace
+	default:
+		return nil, fmt.Errorf("unexpected GetBriefResultBriefNextActionTransport branch %q", u.kind)
 	}
 	return json.Marshal(struct {
 		Type  string `json:"type"`
@@ -41718,6 +42836,9 @@ func EncodeBeginChangeResult(in *highbay.BegunChange) ([]byte, error) {
 		if in.Adoption != nil {
 			body.Adoption = encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(in.Adoption)
 		}
+		if in.NextAction != nil {
+			body.NextAction = encodeBriefNextActionOutcomeToBeginChangeResultBriefNextActionOutcomeTransport(in.NextAction)
+		}
 	}
 	if err := ValidateBeginChangeResultTransport(body); err != nil {
 		return nil, fmt.Errorf("validate BeginChangeResult JSON: %w", err)
@@ -41763,6 +42884,9 @@ func EncodeBeginMigrationChangeResult(in *highbay.BegunChange) ([]byte, error) {
 		}
 		if in.Adoption != nil {
 			body.Adoption = encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTransport(in.Adoption)
+		}
+		if in.NextAction != nil {
+			body.NextAction = encodeBriefNextActionOutcomeToBeginMigrationChangeResultBriefNextActionOutcomeTransport(in.NextAction)
 		}
 	}
 	if err := ValidateBeginMigrationChangeResultTransport(body); err != nil {
@@ -42426,6 +43550,9 @@ func EncodeGetBriefResult(in *highbay.ArchitectBrief) ([]byte, error) {
 		}
 		if in.Adoption != nil {
 			body.Adoption = encodeWorkspaceAdoptionToGetBriefResultWorkspaceAdoptionTransport(in.Adoption)
+		}
+		if in.NextAction != nil {
+			body.NextAction = encodeBriefNextActionOutcomeToGetBriefResultBriefNextActionOutcomeTransport(in.NextAction)
 		}
 		if in.RepositoryScope != nil {
 			body.RepositoryScope = encodeRepositoryScopeToGetBriefResultRepositoryScopeTransport(in.RepositoryScope)
@@ -46323,6 +47450,177 @@ func encodeBriefDesignDirectionToRecordBriefOutcomesResultBriefDesignDirectionTr
 	return res
 }
 
+func encodeBriefNextActionOutcomeToBeginChangeResultBriefNextActionOutcomeTransport(v *highbay.BriefNextActionOutcome) *BeginChangeResultBriefNextActionOutcomeTransport {
+	res := &BeginChangeResultBriefNextActionOutcomeTransport{
+		Actor: &v.Actor,
+	}
+	var actionValue BeginChangeResultBriefNextActionTransport
+	switch string(v.Action.Kind()) {
+	case "restart_for_current_commit":
+		actual, _ := v.Action.AsRestartForCurrentCommit()
+		var obj *BeginChangeResultRestartForCurrentCommitTransport
+		if actual != nil {
+			obj = encodeRestartForCurrentCommitToBeginChangeResultRestartForCurrentCommitTransport(actual)
+		}
+		u := actionValue
+		u.SetRestartForCurrentCommit((*BeginChangeResultRestartForCurrentCommitTransport)(obj))
+		actionValue = u
+	case "choose_service":
+		actual, _ := v.Action.AsChooseService()
+		var obj *BeginChangeResultChooseServiceTransport
+		if actual != nil {
+			obj = encodeChooseServiceToBeginChangeResultChooseServiceTransport(actual)
+		}
+		u := actionValue
+		u.SetChooseService((*BeginChangeResultChooseServiceTransport)(obj))
+		actionValue = u
+	case "continue_design":
+		actual, _ := v.Action.AsContinueDesign()
+		var obj *BeginChangeResultContinueDesignTransport
+		if actual != nil {
+			obj = encodeContinueDesignToBeginChangeResultContinueDesignTransport(actual)
+		}
+		u := actionValue
+		u.SetContinueDesign((*BeginChangeResultContinueDesignTransport)(obj))
+		actionValue = u
+	case "initialize_project":
+		actual, _ := v.Action.AsInitializeProject()
+		var obj *BeginChangeResultInitializeProjectTransport
+		if actual != nil {
+			obj = encodeInitializeProjectToBeginChangeResultInitializeProjectTransport(actual)
+		}
+		u := actionValue
+		u.SetInitializeProject((*BeginChangeResultInitializeProjectTransport)(obj))
+		actionValue = u
+	case "workspace":
+		actual, _ := v.Action.AsWorkspace()
+		var obj *BeginChangeResultBriefWorkspaceActionTransport
+		if actual != nil {
+			obj = encodeBriefWorkspaceActionToBeginChangeResultBriefWorkspaceActionTransport(actual)
+		}
+		u := actionValue
+		u.SetWorkspace((*BeginChangeResultBriefWorkspaceActionTransport)(obj))
+		actionValue = u
+	}
+	res.Action = &actionValue
+
+	return res
+}
+
+func encodeBriefNextActionOutcomeToBeginMigrationChangeResultBriefNextActionOutcomeTransport(v *highbay.BriefNextActionOutcome) *BeginMigrationChangeResultBriefNextActionOutcomeTransport {
+	res := &BeginMigrationChangeResultBriefNextActionOutcomeTransport{
+		Actor: &v.Actor,
+	}
+	var actionValue BeginMigrationChangeResultBriefNextActionTransport
+	switch string(v.Action.Kind()) {
+	case "restart_for_current_commit":
+		actual, _ := v.Action.AsRestartForCurrentCommit()
+		var obj *BeginMigrationChangeResultRestartForCurrentCommitTransport
+		if actual != nil {
+			obj = encodeRestartForCurrentCommitToBeginMigrationChangeResultRestartForCurrentCommitTransport(actual)
+		}
+		u := actionValue
+		u.SetRestartForCurrentCommit((*BeginMigrationChangeResultRestartForCurrentCommitTransport)(obj))
+		actionValue = u
+	case "choose_service":
+		actual, _ := v.Action.AsChooseService()
+		var obj *BeginMigrationChangeResultChooseServiceTransport
+		if actual != nil {
+			obj = encodeChooseServiceToBeginMigrationChangeResultChooseServiceTransport(actual)
+		}
+		u := actionValue
+		u.SetChooseService((*BeginMigrationChangeResultChooseServiceTransport)(obj))
+		actionValue = u
+	case "continue_design":
+		actual, _ := v.Action.AsContinueDesign()
+		var obj *BeginMigrationChangeResultContinueDesignTransport
+		if actual != nil {
+			obj = encodeContinueDesignToBeginMigrationChangeResultContinueDesignTransport(actual)
+		}
+		u := actionValue
+		u.SetContinueDesign((*BeginMigrationChangeResultContinueDesignTransport)(obj))
+		actionValue = u
+	case "initialize_project":
+		actual, _ := v.Action.AsInitializeProject()
+		var obj *BeginMigrationChangeResultInitializeProjectTransport
+		if actual != nil {
+			obj = encodeInitializeProjectToBeginMigrationChangeResultInitializeProjectTransport(actual)
+		}
+		u := actionValue
+		u.SetInitializeProject((*BeginMigrationChangeResultInitializeProjectTransport)(obj))
+		actionValue = u
+	case "workspace":
+		actual, _ := v.Action.AsWorkspace()
+		var obj *BeginMigrationChangeResultBriefWorkspaceActionTransport
+		if actual != nil {
+			obj = encodeBriefWorkspaceActionToBeginMigrationChangeResultBriefWorkspaceActionTransport(actual)
+		}
+		u := actionValue
+		u.SetWorkspace((*BeginMigrationChangeResultBriefWorkspaceActionTransport)(obj))
+		actionValue = u
+	}
+	res.Action = &actionValue
+
+	return res
+}
+
+func encodeBriefNextActionOutcomeToGetBriefResultBriefNextActionOutcomeTransport(v *highbay.BriefNextActionOutcome) *GetBriefResultBriefNextActionOutcomeTransport {
+	res := &GetBriefResultBriefNextActionOutcomeTransport{
+		Actor: &v.Actor,
+	}
+	var actionValue GetBriefResultBriefNextActionTransport
+	switch string(v.Action.Kind()) {
+	case "restart_for_current_commit":
+		actual, _ := v.Action.AsRestartForCurrentCommit()
+		var obj *GetBriefResultRestartForCurrentCommitTransport
+		if actual != nil {
+			obj = encodeRestartForCurrentCommitToGetBriefResultRestartForCurrentCommitTransport(actual)
+		}
+		u := actionValue
+		u.SetRestartForCurrentCommit((*GetBriefResultRestartForCurrentCommitTransport)(obj))
+		actionValue = u
+	case "choose_service":
+		actual, _ := v.Action.AsChooseService()
+		var obj *GetBriefResultChooseServiceTransport
+		if actual != nil {
+			obj = encodeChooseServiceToGetBriefResultChooseServiceTransport(actual)
+		}
+		u := actionValue
+		u.SetChooseService((*GetBriefResultChooseServiceTransport)(obj))
+		actionValue = u
+	case "continue_design":
+		actual, _ := v.Action.AsContinueDesign()
+		var obj *GetBriefResultContinueDesignTransport
+		if actual != nil {
+			obj = encodeContinueDesignToGetBriefResultContinueDesignTransport(actual)
+		}
+		u := actionValue
+		u.SetContinueDesign((*GetBriefResultContinueDesignTransport)(obj))
+		actionValue = u
+	case "initialize_project":
+		actual, _ := v.Action.AsInitializeProject()
+		var obj *GetBriefResultInitializeProjectTransport
+		if actual != nil {
+			obj = encodeInitializeProjectToGetBriefResultInitializeProjectTransport(actual)
+		}
+		u := actionValue
+		u.SetInitializeProject((*GetBriefResultInitializeProjectTransport)(obj))
+		actionValue = u
+	case "workspace":
+		actual, _ := v.Action.AsWorkspace()
+		var obj *GetBriefResultBriefWorkspaceActionTransport
+		if actual != nil {
+			obj = encodeBriefWorkspaceActionToGetBriefResultBriefWorkspaceActionTransport(actual)
+		}
+		u := actionValue
+		u.SetWorkspace((*GetBriefResultBriefWorkspaceActionTransport)(obj))
+		actionValue = u
+	}
+	res.Action = &actionValue
+
+	return res
+}
+
 func encodeBriefOutcomesToGetBriefResultBriefOutcomesTransport(v *highbay.BriefOutcomes) *GetBriefResultBriefOutcomesTransport {
 	res := &GetBriefResultBriefOutcomesTransport{
 		Revision: &v.Revision,
@@ -46350,6 +47648,30 @@ func encodeBriefSourceReadToRecordBriefOutcomesResultBriefSourceReadTransport(v 
 		ReadAt:   v.ReadAt,
 		Observed: &v.Observed,
 	}
+
+	return res
+}
+
+func encodeBriefWorkspaceActionToBeginChangeResultBriefWorkspaceActionTransport(v *highbay.BriefWorkspaceAction) *BeginChangeResultBriefWorkspaceActionTransport {
+	res := &BeginChangeResultBriefWorkspaceActionTransport{}
+	action := BeginChangeResultWorkspaceNextActionTransport(v.Action)
+	res.Action = &action
+
+	return res
+}
+
+func encodeBriefWorkspaceActionToBeginMigrationChangeResultBriefWorkspaceActionTransport(v *highbay.BriefWorkspaceAction) *BeginMigrationChangeResultBriefWorkspaceActionTransport {
+	res := &BeginMigrationChangeResultBriefWorkspaceActionTransport{}
+	action := BeginMigrationChangeResultWorkspaceNextActionTransport(v.Action)
+	res.Action = &action
+
+	return res
+}
+
+func encodeBriefWorkspaceActionToGetBriefResultBriefWorkspaceActionTransport(v *highbay.BriefWorkspaceAction) *GetBriefResultBriefWorkspaceActionTransport {
+	res := &GetBriefResultBriefWorkspaceActionTransport{}
+	action := GetBriefResultWorkspaceNextActionTransport(v.Action)
+	res.Action = &action
 
 	return res
 }
@@ -47375,6 +48697,30 @@ func encodeChangeSummaryToListChangesResultChangeSummaryTransport(v *highbay.Cha
 	return res
 }
 
+func encodeChooseServiceToBeginChangeResultChooseServiceTransport(v *highbay.ChooseService) *BeginChangeResultChooseServiceTransport {
+	res := &BeginChangeResultChooseServiceTransport{}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeChooseServiceToBeginMigrationChangeResultChooseServiceTransport(v *highbay.ChooseService) *BeginMigrationChangeResultChooseServiceTransport {
+	res := &BeginMigrationChangeResultChooseServiceTransport{}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeChooseServiceToGetBriefResultChooseServiceTransport(v *highbay.ChooseService) *GetBriefResultChooseServiceTransport {
+	res := &GetBriefResultChooseServiceTransport{}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
 func encodeConfirmedAnswerToGetBuildResultConfirmedAnswerTransport(v *highbay.ConfirmedAnswer) *GetBuildResultConfirmedAnswerTransport {
 	res := &GetBuildResultConfirmedAnswerTransport{
 		ID:       &v.ID,
@@ -47401,6 +48747,30 @@ func encodeConfirmedAnswerToReviewVerificationResultConfirmedAnswerTransport(v *
 		Question: &v.Question,
 		Answer:   &v.Answer,
 	}
+
+	return res
+}
+
+func encodeContinueDesignToBeginChangeResultContinueDesignTransport(v *highbay.ContinueDesign) *BeginChangeResultContinueDesignTransport {
+	res := &BeginChangeResultContinueDesignTransport{}
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeContinueDesignToBeginMigrationChangeResultContinueDesignTransport(v *highbay.ContinueDesign) *BeginMigrationChangeResultContinueDesignTransport {
+	res := &BeginMigrationChangeResultContinueDesignTransport{}
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeContinueDesignToGetBriefResultContinueDesignTransport(v *highbay.ContinueDesign) *GetBriefResultContinueDesignTransport {
+	res := &GetBriefResultContinueDesignTransport{}
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }
@@ -50264,6 +51634,24 @@ func encodeExistingServiceToListChangesResultExistingServiceTransport(v *highbay
 	return res
 }
 
+func encodeInitializeProjectToBeginChangeResultInitializeProjectTransport(v *highbay.InitializeProject) *BeginChangeResultInitializeProjectTransport {
+	res := &BeginChangeResultInitializeProjectTransport{}
+
+	return res
+}
+
+func encodeInitializeProjectToBeginMigrationChangeResultInitializeProjectTransport(v *highbay.InitializeProject) *BeginMigrationChangeResultInitializeProjectTransport {
+	res := &BeginMigrationChangeResultInitializeProjectTransport{}
+
+	return res
+}
+
+func encodeInitializeProjectToGetBriefResultInitializeProjectTransport(v *highbay.InitializeProject) *GetBriefResultInitializeProjectTransport {
+	res := &GetBriefResultInitializeProjectTransport{}
+
+	return res
+}
+
 func encodeLegacyCleanupCandidateToCheckLegacyCleanupResultLegacyCleanupCandidateTransport(v *highbay.LegacyCleanupCandidate) *CheckLegacyCleanupResultLegacyCleanupCandidateTransport {
 	res := &CheckLegacyCleanupResultLegacyCleanupCandidateTransport{
 		StoryRunID: v.StoryRunID,
@@ -53075,6 +54463,36 @@ func encodeRequiredTestToReviewVerificationResultRequiredTestTransport(v *highba
 		}
 		res.TouchingAgreements[i] = encodeBuildAgreementToReviewVerificationResultBuildAgreementTransport(val)
 	}
+
+	return res
+}
+
+func encodeRestartForCurrentCommitToBeginChangeResultRestartForCurrentCommitTransport(v *highbay.RestartForCurrentCommit) *BeginChangeResultRestartForCurrentCommitTransport {
+	res := &BeginChangeResultRestartForCurrentCommitTransport{}
+	savedCommit := BeginChangeResultRepositoryCommitTransport(v.SavedCommit)
+	res.SavedCommit = &savedCommit
+	commit := BeginChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeRestartForCurrentCommitToBeginMigrationChangeResultRestartForCurrentCommitTransport(v *highbay.RestartForCurrentCommit) *BeginMigrationChangeResultRestartForCurrentCommitTransport {
+	res := &BeginMigrationChangeResultRestartForCurrentCommitTransport{}
+	savedCommit := BeginMigrationChangeResultRepositoryCommitTransport(v.SavedCommit)
+	res.SavedCommit = &savedCommit
+	commit := BeginMigrationChangeResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
+
+	return res
+}
+
+func encodeRestartForCurrentCommitToGetBriefResultRestartForCurrentCommitTransport(v *highbay.RestartForCurrentCommit) *GetBriefResultRestartForCurrentCommitTransport {
+	res := &GetBriefResultRestartForCurrentCommitTransport{}
+	savedCommit := GetBriefResultRepositoryCommitTransport(v.SavedCommit)
+	res.SavedCommit = &savedCommit
+	commit := GetBriefResultRepositoryCommitTransport(v.Commit)
+	res.Commit = &commit
 
 	return res
 }
@@ -60223,9 +61641,9 @@ func encodeWorkingCopyReviewToGetBuildResultWorkingCopyReviewTransport(v *highba
 }
 
 func encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(v *highbay.WorkspaceAdoption) *BeginChangeResultWorkspaceAdoptionTransport {
-	res := &BeginChangeResultWorkspaceAdoptionTransport{
-		Next: &v.Next,
-	}
+	res := &BeginChangeResultWorkspaceAdoptionTransport{}
+	nextAction := BeginChangeResultWorkspaceNextActionTransport(v.NextAction)
+	res.NextAction = &nextAction
 	res.Repository = encodeRepositoryInspectionToBeginChangeResultRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBeginChangeResultBaselineCheckTransport(v.Baseline)
@@ -60235,9 +61653,9 @@ func encodeWorkspaceAdoptionToBeginChangeResultWorkspaceAdoptionTransport(v *hig
 }
 
 func encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTransport(v *highbay.WorkspaceAdoption) *BeginMigrationChangeResultWorkspaceAdoptionTransport {
-	res := &BeginMigrationChangeResultWorkspaceAdoptionTransport{
-		Next: &v.Next,
-	}
+	res := &BeginMigrationChangeResultWorkspaceAdoptionTransport{}
+	nextAction := BeginMigrationChangeResultWorkspaceNextActionTransport(v.NextAction)
+	res.NextAction = &nextAction
 	res.Repository = encodeRepositoryInspectionToBeginMigrationChangeResultRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToBeginMigrationChangeResultBaselineCheckTransport(v.Baseline)
@@ -60247,9 +61665,9 @@ func encodeWorkspaceAdoptionToBeginMigrationChangeResultWorkspaceAdoptionTranspo
 }
 
 func encodeWorkspaceAdoptionToGetBriefResultWorkspaceAdoptionTransport(v *highbay.WorkspaceAdoption) *GetBriefResultWorkspaceAdoptionTransport {
-	res := &GetBriefResultWorkspaceAdoptionTransport{
-		Next: &v.Next,
-	}
+	res := &GetBriefResultWorkspaceAdoptionTransport{}
+	nextAction := GetBriefResultWorkspaceNextActionTransport(v.NextAction)
+	res.NextAction = &nextAction
 	res.Repository = encodeRepositoryInspectionToGetBriefResultRepositoryInspectionTransport(v.Repository)
 	if v.Baseline != nil {
 		res.Baseline = encodeBaselineCheckToGetBriefResultBaselineCheckTransport(v.Baseline)

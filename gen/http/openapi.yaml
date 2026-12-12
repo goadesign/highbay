@@ -8870,6 +8870,8 @@ definitions:
                 type: string
                 description: Server-issued identity of the change the person described.
                 example: Reiciendis dicta ut nobis quidem.
+            next_action:
+                $ref: '#/definitions/BriefNextActionOutcome'
             outcomes:
                 $ref: '#/definitions/BriefOutcomes'
             repository_scope:
@@ -8883,7 +8885,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next: resolve_findings
+                next_action: run_baseline
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -8917,6 +8919,12 @@ definitions:
                   path: Sit incidunt ipsa.
             brief: Rerum illum est itaque est eaque optio.
             change_id: Reiciendis dicta ut nobis quidem.
+            next_action:
+                action:
+                    type: choose_service
+                    value:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                actor: person
             outcomes:
                 direction:
                     outcomes:
@@ -9379,6 +9387,8 @@ definitions:
                 type: string
                 description: Server-issued identity to name in propose_change.
                 example: Est ducimus qui ipsum distinctio illo corporis.
+            next_action:
+                $ref: '#/definitions/BriefNextActionOutcome'
         description: The saved change and the current repository setup required before design can start.
         example:
             adoption:
@@ -9388,7 +9398,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next: resolve_findings
+                next_action: run_baseline
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -9412,6 +9422,12 @@ definitions:
                     module_path: Aut eos porro magni ullam suscipit.
                     source: committed_tree
             change_id: Est ducimus qui ipsum distinctio illo corporis.
+            next_action:
+                action:
+                    type: choose_service
+                    value:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                actor: person
         required:
             - change_id
     BranchCommit:
@@ -9588,6 +9604,90 @@ definitions:
         required:
             - system_scope
             - outcomes
+    BriefNextActionOutcome:
+        title: BriefNextActionOutcome
+        type: object
+        properties:
+            action:
+                type: object
+                description: The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.
+                example:
+                    type: choose_service
+                    value:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - restart_for_current_commit
+                        value:
+                            $ref: '#/definitions/RestartForCurrentCommit'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - choose_service
+                        value:
+                            $ref: '#/definitions/ChooseService'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - continue_design
+                        value:
+                            $ref: '#/definitions/ContinueDesign'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - initialize_project
+                        value:
+                            $ref: '#/definitions/InitializeProject'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - workspace
+                        value:
+                            $ref: '#/definitions/BriefWorkspaceAction'
+                      required:
+                        - type
+                        - value
+            actor:
+                type: string
+                description: 'Who must act next: the person, or the Architect.'
+                example: person
+                enum:
+                    - person
+                    - architect
+        description: Who must act next for a brief's repository setup and the one step they take. The server derives actor from the action variant in the same derivation; callers never supply either field. Returned by begin_change and get_brief so the Architect acts from the result it just read.
+        example:
+            action:
+                type: choose_service
+                value:
+                    commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            actor: person
+        required:
+            - actor
+            - action
     BriefOutcomes:
         title: BriefOutcomes
         type: object
@@ -9700,6 +9800,26 @@ definitions:
                 value: {}
         required:
             - submission
+    BriefWorkspaceAction:
+        title: BriefWorkspaceAction
+        type: object
+        properties:
+            action:
+                type: string
+                description: The workspace next step from the brief's adoption.
+                example: run_baseline
+                enum:
+                    - write_request
+                    - resolve_findings
+                    - run_baseline
+                    - wait_for_baseline
+                    - fix_tests
+                    - send_request
+        description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
+        example:
+            action: run_baseline
+        required:
+            - action
     BrowserSession:
         title: BrowserSession
         type: object
@@ -18305,6 +18425,20 @@ definitions:
         required:
             - op_id
             - outcome
+    ChooseService:
+        title: ChooseService
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Commit currently inspected in the bound workspace.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        description: The owner must choose which existing main package this request adopts, in Discover, before design can start. Candidate packages are repository.main_packages in the brief's adoption.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - commit
     ConfigureModelPayload:
         title: ConfigureModelPayload
         type: object
@@ -18430,6 +18564,20 @@ definitions:
             - id
             - question
             - answer
+    ContinueDesign:
+        title: ContinueDesign
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Commit the saved request and the inspected workspace agree on.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        description: Repository setup matches the saved request, so the Architect proceeds with ordinary design work on this commit.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - commit
     CopyOffBranch:
         title: CopyOffBranch
         type: object
@@ -40263,6 +40411,11 @@ definitions:
             - module_path
             - service_name
             - commit
+    InitializeProject:
+        title: InitializeProject
+        type: object
+        description: The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.
+        example: {}
     InstalledAgentModel:
         title: InstalledAgentModel
         type: object
@@ -48022,6 +48175,27 @@ definitions:
             - scenario
             - hook
             - touching_agreements
+    RestartForCurrentCommit:
+        title: RestartForCurrentCommit
+        type: object
+        properties:
+            commit:
+                type: string
+                description: Commit currently inspected in the bound workspace.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+            saved_commit:
+                type: string
+                description: Commit stored with the saved request.
+                example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+        description: The saved request was started for saved_commit, but the workspace now inspects commit. The owner restarts the same request in Discover for commit; its words and saved choices stay unchanged.
+        example:
+            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            saved_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+        required:
+            - saved_commit
+            - commit
     ReviseChangePayload:
         title: ReviseChangePayload
         type: object
@@ -78035,10 +78209,10 @@ definitions:
         properties:
             baseline:
                 $ref: '#/definitions/BaselineCheck'
-            next:
+            next_action:
                 type: string
-                description: What the owner can do from the current workspace and saved evidence.
-                example: resolve_findings
+                description: The one next step for this workspace, derived by the server from the inspection and baseline.
+                example: run_baseline
                 enum:
                     - write_request
                     - resolve_findings
@@ -78056,7 +78230,7 @@ definitions:
                 module_path: A suscipit dolores minus.
                 op_id: Perferendis iste suscipit error et magni tenetur.
                 state: interrupted
-            next: resolve_findings
+            next_action: run_baseline
             repository:
                 class: not_go
                 commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -78081,7 +78255,7 @@ definitions:
                 source: committed_tree
         required:
             - repository
-            - next
+            - next_action
     WorkspaceAgentActivity:
         title: WorkspaceAgentActivity
         type: object
@@ -79059,7 +79233,7 @@ definitions:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next: resolve_findings
+                next_action: run_baseline
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9

@@ -361,7 +361,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 		{name: "current sent", state: "sent", next: "send_request", commit: current, action: "none"},
 		{name: "current retry", state: "retry", next: "send_request", commit: current, action: "retry"},
 		{name: "opened after uncertain delivery", state: "retry", next: "send_request", commit: current, read: true, action: "none"},
-		{name: "workspace blocker", state: "retry", next: "resolve_findings", commit: previous, action: "none", refusal: "finish repository setup"},
+		{name: "workspace blocker", state: "retry", next: "resolve_findings", commit: previous, action: "none", refusal: "commit changed"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var brief briefRecord
@@ -370,7 +370,7 @@ func TestSavedRepositoryBriefActions(t *testing.T) {
 				brief.Delivery.State = tc.state
 			}
 			adoption := &genhighbay.WorkspaceAdoption{
-				Next: tc.next,
+				NextAction: genhighbay.WorkspaceNextAction(tc.next),
 				Repository: &genhighbay.RepositoryInspection{
 					Commit: new(current), Findings: []*genhighbay.RepositoryFinding{{Code: "no_serving_entrypoint"}},
 				},

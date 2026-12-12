@@ -1693,7 +1693,7 @@ export interface WorkspaceActivityWork {
 
 export interface WorkspaceAdoption {
   baseline?: BaselineCheck;
-  next: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "send_request";
+  next_action: "write_request" | "resolve_findings" | "run_baseline" | "wait_for_baseline" | "fix_tests" | "send_request";
   repository: RepositoryInspection;
 }
 
@@ -12750,13 +12750,13 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     "type": "object",
     "required": [
       "repository",
-      "next"
+      "next_action"
     ],
     "properties": {
       "baseline": {
         "$ref": "#/$defs/BaselineCheck"
       },
-      "next": {
+      "next_action": {
         "type": "string",
         "enum": [
           "write_request",

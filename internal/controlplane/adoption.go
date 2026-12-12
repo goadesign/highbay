@@ -312,7 +312,7 @@ func workspaceAdoption(
 		})
 	}
 	return &genhighbay.WorkspaceAdoption{
-		Repository: repo, Baseline: baseline, Next: readiness,
+		Repository: repo, Baseline: baseline, NextAction: genhighbay.WorkspaceNextAction(readiness),
 	}
 }
 
@@ -340,7 +340,62 @@ func adoptionNotReady() error {
 // adoptionReady reports whether an attached or managed Architect can take a
 // requested feature through design in this workspace.
 func adoptionReady(state *genhighbay.WorkspaceAdoption) bool {
-	return state == nil || state.Next == "write_request" || state.Next == "send_request"
+	return state == nil || state.NextAction == "write_request" || state.NextAction == "send_request"
+}
+
+// briefSetupAction derives the one repository-setup step for a single brief
+// from the workspace adoption and the brief's saved scope (nil before any
+// scope is saved, as in begin_change). Precedence: a commit mismatch restarts
+// the saved request; an unfinished workspace step passes through (Discover's
+// start owns the service choice together with the baseline, so a missing
+// service is named only once the workspace is send_request); then a ready
+// workspace with no saved service chooses one; otherwise the step is ready
+// for the Architect. The returned actor is set here, from the variant, so no
+// caller re-derives who acts. A nil adoption (no setup facts) yields nil.
+func briefSetupAction(
+	adoption *genhighbay.WorkspaceAdoption, scope *genhighbay.RepositoryScope,
+) *genhighbay.BriefNextActionOutcome {
+	if adoption == nil {
+		return nil
+	}
+	current := adoption.Repository.Commit
+	if scope != nil && current != nil && scope.Commit != "" && scope.Commit != *current {
+		return &genhighbay.BriefNextActionOutcome{
+			Actor: "person",
+			Action: genhighbay.NewBriefNextActionRestartForCurrentCommit(
+				&genhighbay.RestartForCurrentCommit{SavedCommit: scope.Commit, Commit: *current}),
+		}
+	}
+	if adoption.NextAction == "send_request" && current != nil && (scope == nil || scope.Service.Kind() == "") &&
+		slices.ContainsFunc(adoption.Repository.Findings, func(f *genhighbay.RepositoryFinding) bool {
+			return f.Code == string(repoclass.FindingNoServingEntrypoint)
+		}) {
+		return &genhighbay.BriefNextActionOutcome{
+			Actor: "person",
+			Action: genhighbay.NewBriefNextActionChooseService(
+				&genhighbay.ChooseService{Commit: *current}),
+		}
+	}
+	switch adoption.NextAction {
+	case "write_request":
+		return &genhighbay.BriefNextActionOutcome{
+			Actor:  "architect",
+			Action: genhighbay.NewBriefNextActionInitializeProject(&genhighbay.InitializeProject{}),
+		}
+	case "send_request":
+		if current != nil {
+			return &genhighbay.BriefNextActionOutcome{
+				Actor: "architect",
+				Action: genhighbay.NewBriefNextActionContinueDesign(
+					&genhighbay.ContinueDesign{Commit: *current}),
+			}
+		}
+	}
+	return &genhighbay.BriefNextActionOutcome{
+		Actor: "person",
+		Action: genhighbay.NewBriefNextActionWorkspace(
+			&genhighbay.BriefWorkspaceAction{Action: adoption.NextAction}),
+	}
 }
 
 // adoptionPackages gives the module root the same name in selection and

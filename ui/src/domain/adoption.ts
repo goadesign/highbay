@@ -36,7 +36,7 @@ export interface BaselineOutputState {
 export function isUnblockedNewWorkspace(adoption: WorkspaceAdoption | undefined): boolean {
   if (adoption === undefined) return true;
   return adoption.repository.class === "new" &&
-    adoption.next === "write_request" &&
+    adoption.next_action === "write_request" &&
     adoption.repository.findings.length === 0;
 }
 
@@ -49,7 +49,7 @@ export function isUnsupportedRepository(adoption: WorkspaceAdoption | undefined)
 
 // adoptionBlocksStart reports whether repository blockers prevent starting design.
 export function adoptionBlocksStart(adoption: WorkspaceAdoption | undefined): boolean {
-  return adoption !== undefined && adoption.next === "resolve_findings";
+  return adoption !== undefined && adoption.next_action === "resolve_findings";
 }
 
 // isGoRepositoryClass reports whether cls is one of the existing Go module classes.
@@ -101,10 +101,10 @@ export function resolveServiceSelection(
 export function canStartRepositoryBrief(adoption: WorkspaceAdoption | undefined): boolean {
   if (adoption === undefined || adoption.repository.commit === undefined) return false;
   if (!isGoRepositoryClass(adoption.repository.class)) return false;
-  return adoption.next === "run_baseline" ||
-    adoption.next === "wait_for_baseline" ||
-    adoption.next === "fix_tests" ||
-    adoption.next === "send_request";
+  return adoption.next_action === "run_baseline" ||
+    adoption.next_action === "wait_for_baseline" ||
+    adoption.next_action === "fix_tests" ||
+    adoption.next_action === "send_request";
 }
 
 // shortCommit formats a 40- or 64-character Git commit digest for display.
@@ -132,7 +132,7 @@ export function repositoryClassLabel(cls: RepositoryInspection["class"]): string
 
 // adoptionReadinessBadge summarizes the overall setup state for the card header.
 export function adoptionReadinessBadge(adoption: WorkspaceAdoption): { variant: AdoptionBadgeVariant; label: string } {
-  switch (adoption.next) {
+  switch (adoption.next_action) {
     case "resolve_findings":
       return { variant: "destructive", label: "Action needed" };
     case "fix_tests":
@@ -255,7 +255,7 @@ export function deliveryRowLabel(
 ): string | undefined {
   if (change.state === "proposal") return undefined;
   if (migration !== undefined && migration.feature_change_id === change.change_id) {
-    return migrationRowLabel(migration, change.action, testRepair, adoption?.next === "fix_tests");
+    return migrationRowLabel(migration, change.action, testRepair, adoption?.next_action === "fix_tests");
   }
   const currentCommit = adoption?.repository.commit;
   if (change.action === "start") {
@@ -272,8 +272,8 @@ export function deliveryRowLabel(
     case "queued": {
       const repairLabel = repairRowLabel(testRepair);
       if (repairLabel !== undefined) return repairLabel;
-      if (adoption?.next === "fix_tests") return "Fix baseline tests";
-      if (adoption?.next === "resolve_findings") return "Action needed";
+      if (adoption?.next_action === "fix_tests") return "Fix baseline tests";
+      if (adoption?.next_action === "resolve_findings") return "Action needed";
       return "Waiting for baseline";
     }
     case "sending":

@@ -47,7 +47,7 @@ export function canStartTestRepair(
   repair: TestRepair | undefined,
 ): boolean {
   if (adoption === undefined || adoption.repository.commit === undefined) return false;
-  if (adoption.next !== "fix_tests") return false;
+  if (adoption.next_action !== "fix_tests") return false;
   return !isActiveTestRepair(repair);
 }
 

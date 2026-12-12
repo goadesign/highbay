@@ -115,7 +115,7 @@ export function WorkspaceAdoptionCards({
           pending={adoption.state.cleanupPending}
           error={adoption.state.cleanupError}
           confirmedKey={adoption.state.confirmedCleanupKey}
-          baselineFailed={workspaceAdoption?.next === "fix_tests"}
+          baselineFailed={workspaceAdoption?.next_action === "fix_tests"}
           inFeatureBrief={options?.inFeatureBrief}
           placement={options?.placement}
           attentionTerminal={cleanupAttention}

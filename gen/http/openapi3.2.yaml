@@ -3228,7 +3228,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next: resolve_findings
+                                    next_action: run_baseline
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -4088,7 +4088,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next: resolve_findings
+                                    next_action: run_baseline
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -12127,7 +12127,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next: resolve_findings
+                                    next_action: run_baseline
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -18740,7 +18740,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next: resolve_findings
+                                    next_action: run_baseline
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -18764,6 +18764,12 @@ paths:
                                         module_path: Aut eos porro magni ullam suscipit.
                                         source: committed_tree
                                 change_id: Est ducimus qui ipsum distinctio illo corporis.
+                                next_action:
+                                    action:
+                                        type: choose_service
+                                        value:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    actor: person
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -19087,7 +19093,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next: resolve_findings
+                                    next_action: run_baseline
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -19121,6 +19127,12 @@ paths:
                                       path: Sit incidunt ipsa.
                                 brief: Rerum illum est itaque est eaque optio.
                                 change_id: Reiciendis dicta ut nobis quidem.
+                                next_action:
+                                    action:
+                                        type: choose_service
+                                        value:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    actor: person
                                 outcomes:
                                     direction:
                                         outcomes:
@@ -27626,7 +27638,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next: resolve_findings
+                                    next_action: run_baseline
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -27650,6 +27662,12 @@ paths:
                                         module_path: Aut eos porro magni ullam suscipit.
                                         source: committed_tree
                                 change_id: Fugit facilis voluptas.
+                                next_action:
+                                    action:
+                                        type: choose_service
+                                        value:
+                                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                                    actor: person
                 "403":
                     description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
                     content:
@@ -44562,7 +44580,7 @@ paths:
                                         module_path: A suscipit dolores minus.
                                         op_id: Perferendis iste suscipit error et magni tenetur.
                                         state: interrupted
-                                    next: resolve_findings
+                                    next_action: run_baseline
                                     repository:
                                         class: not_go
                                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -48949,6 +48967,8 @@ components:
                     type: string
                     description: Server-issued identity of the change the person described.
                     example: Reiciendis dicta ut nobis quidem.
+                next_action:
+                    $ref: '#/components/schemas/BriefNextActionOutcome'
                 outcomes:
                     $ref: '#/components/schemas/BriefOutcomes'
                 repository_scope:
@@ -48962,7 +48982,7 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    next: resolve_findings
+                    next_action: run_baseline
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -48996,6 +49016,12 @@ components:
                       path: Sit incidunt ipsa.
                 brief: Rerum illum est itaque est eaque optio.
                 change_id: Reiciendis dicta ut nobis quidem.
+                next_action:
+                    action:
+                        type: choose_service
+                        value:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    actor: person
                 outcomes:
                     direction:
                         outcomes:
@@ -49526,6 +49552,8 @@ components:
                     type: string
                     description: Server-issued identity to name in propose_change.
                     example: Est ducimus qui ipsum distinctio illo corporis.
+                next_action:
+                    $ref: '#/components/schemas/BriefNextActionOutcome'
             description: The saved change and the current repository setup required before design can start.
             example:
                 adoption:
@@ -49535,7 +49563,7 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    next: resolve_findings
+                    next_action: run_baseline
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -49559,6 +49587,12 @@ components:
                         module_path: Aut eos porro magni ullam suscipit.
                         source: committed_tree
                 change_id: Est ducimus qui ipsum distinctio illo corporis.
+                next_action:
+                    action:
+                        type: choose_service
+                        value:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    actor: person
             required:
                 - change_id
         BranchCommit:
@@ -49731,6 +49765,89 @@ components:
             required:
                 - system_scope
                 - outcomes
+        BriefNextActionOutcome:
+            type: object
+            properties:
+                action:
+                    type: object
+                    description: The single setup step that applies to this brief, derived by the server from the workspace adoption and the brief's saved scope. Exactly one variant is active.
+                    example:
+                        type: choose_service
+                        value:
+                            commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                    anyOf:
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - restart_for_current_commit
+                            value:
+                                $ref: '#/components/schemas/RestartForCurrentCommit'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - choose_service
+                            value:
+                                $ref: '#/components/schemas/ChooseService'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - continue_design
+                            value:
+                                $ref: '#/components/schemas/ContinueDesign'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - initialize_project
+                            value:
+                                $ref: '#/components/schemas/InitializeProject'
+                          required:
+                            - type
+                            - value
+                        - type: object
+                          properties:
+                            type:
+                                type: string
+                                enum:
+                                    - workspace
+                            value:
+                                $ref: '#/components/schemas/BriefWorkspaceAction'
+                          required:
+                            - type
+                            - value
+                actor:
+                    type: string
+                    description: 'Who must act next: the person, or the Architect.'
+                    example: person
+                    enum:
+                        - person
+                        - architect
+            description: Who must act next for a brief's repository setup and the one step they take. The server derives actor from the action variant in the same derivation; callers never supply either field. Returned by begin_change and get_brief so the Architect acts from the result it just read.
+            example:
+                action:
+                    type: choose_service
+                    value:
+                        commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                actor: person
+            required:
+                - actor
+                - action
         BriefOutcomes:
             type: object
             properties:
@@ -49840,6 +49957,16 @@ components:
                     value: {}
             required:
                 - submission
+        BriefWorkspaceAction:
+            type: object
+            properties:
+                action:
+                    $ref: '#/components/schemas/WorkspaceNextAction'
+            description: The workspace next step, reported on a brief whose own commit and service checks pass but whose workspace step is not finished. The value is a WorkspaceNextAction, never a brief-only step.
+            example:
+                action: run_baseline
+            required:
+                - action
         BrowserLinkResponseBody:
             type: object
             properties:
@@ -58808,6 +58935,16 @@ components:
             required:
                 - op_id
                 - outcome
+        ChooseService:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+            description: The owner must choose which existing main package this request adopts, in Discover, before design can start. Candidate packages are repository.main_packages in the brief's adoption.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - commit
         ConfigureModelPayload:
             type: object
             properties:
@@ -58932,6 +59069,16 @@ components:
                 - id
                 - question
                 - answer
+        ContinueDesign:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+            description: Repository setup matches the saved request, so the Architect proceeds with ordinary design work on this commit.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - commit
         CopyOffBranch:
             type: object
             properties:
@@ -61337,6 +61484,10 @@ components:
                 - module_path
                 - service_name
                 - commit
+        InitializeProject:
+            type: object
+            description: The bound folder is a clean new workspace. The Architect initializes the project in place; the owner has no setup step to finish first.
+            example: {}
         InstalledAgentModel:
             type: object
             properties:
@@ -68244,6 +68395,20 @@ components:
                 resolution: keep_architect_version
             required:
                 - resolution
+        RestartForCurrentCommit:
+            type: object
+            properties:
+                commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+                saved_commit:
+                    $ref: '#/components/schemas/RepositoryCommit'
+            description: The saved request was started for saved_commit, but the workspace now inspects commit. The owner restarts the same request in Discover for commit; its words and saved choices stay unchanged.
+            example:
+                commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                saved_commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
+            required:
+                - saved_commit
+                - commit
         RestoreDesignRevisionRequestBody:
             type: object
             properties:
@@ -100987,17 +101152,8 @@ components:
             properties:
                 baseline:
                     $ref: '#/components/schemas/BaselineCheck'
-                next:
-                    type: string
-                    description: What the owner can do from the current workspace and saved evidence.
-                    example: resolve_findings
-                    enum:
-                        - write_request
-                        - resolve_findings
-                        - run_baseline
-                        - wait_for_baseline
-                        - fix_tests
-                        - send_request
+                next_action:
+                    $ref: '#/components/schemas/WorkspaceNextAction'
                 repository:
                     $ref: '#/components/schemas/RepositoryInspection'
             description: The repository inspection and baseline evidence before the project's first design.
@@ -101008,7 +101164,7 @@ components:
                     module_path: A suscipit dolores minus.
                     op_id: Perferendis iste suscipit error et magni tenetur.
                     state: interrupted
-                next: resolve_findings
+                next_action: run_baseline
                 repository:
                     class: not_go
                     commit: 5774a94cd50f91930cbc7e8babc05b24303346c9
@@ -101033,7 +101189,7 @@ components:
                     source: committed_tree
             required:
                 - repository
-                - next
+                - next_action
         WorkspaceAgentActivity:
             type: object
             properties:
@@ -101384,6 +101540,17 @@ components:
                 - kind
                 - phase
                 - has_answers
+        WorkspaceNextAction:
+            type: string
+            description: The single step the owner can take from the current workspace and saved evidence. The server derives it from the repository inspection and baseline; each value is a workspace step, never a per-request one.
+            example: run_baseline
+            enum:
+                - write_request
+                - resolve_findings
+                - run_baseline
+                - wait_for_baseline
+                - fix_tests
+                - send_request
         WorkspaceOpenBuild:
             type: object
             properties:
@@ -102008,7 +102175,7 @@ components:
                         module_path: A suscipit dolores minus.
                         op_id: Perferendis iste suscipit error et magni tenetur.
                         state: interrupted
-                    next: resolve_findings
+                    next_action: run_baseline
                     repository:
                         class: not_go
                         commit: 5774a94cd50f91930cbc7e8babc05b24303346c9

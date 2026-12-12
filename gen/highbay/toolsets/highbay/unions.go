@@ -396,6 +396,287 @@ func (u *AdoptionService) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// BriefNextAction holds exactly one of its branch values.
+type BriefNextAction struct {
+	kind                    BriefNextActionKind
+	restartForCurrentCommit *RestartForCurrentCommit
+	chooseService           *ChooseService
+	continueDesign          *ContinueDesign
+	initializeProject       *InitializeProject
+	workspace               *BriefWorkspaceAction
+}
+
+// BriefNextActionKind records which BriefNextAction branch is selected.
+type BriefNextActionKind string
+
+const (
+	// BriefNextActionKindRestartForCurrentCommit identifies the restart_for_current_commit branch.
+	BriefNextActionKindRestartForCurrentCommit BriefNextActionKind = "restart_for_current_commit"
+	// BriefNextActionKindChooseService identifies the choose_service branch.
+	BriefNextActionKindChooseService BriefNextActionKind = "choose_service"
+	// BriefNextActionKindContinueDesign identifies the continue_design branch.
+	BriefNextActionKindContinueDesign BriefNextActionKind = "continue_design"
+	// BriefNextActionKindInitializeProject identifies the initialize_project branch.
+	BriefNextActionKindInitializeProject BriefNextActionKind = "initialize_project"
+	// BriefNextActionKindWorkspace identifies the workspace branch.
+	BriefNextActionKindWorkspace BriefNextActionKind = "workspace"
+)
+
+// Kind returns the selected branch.
+func (u BriefNextAction) Kind() BriefNextActionKind {
+	return u.kind
+}
+
+// NewBriefNextActionRestartForCurrentCommit constructs BriefNextAction with the restart_for_current_commit branch set.
+func NewBriefNextActionRestartForCurrentCommit(v *RestartForCurrentCommit) BriefNextAction {
+	return BriefNextAction{
+		kind:                    BriefNextActionKindRestartForCurrentCommit,
+		restartForCurrentCommit: v,
+	}
+}
+
+// AsRestartForCurrentCommit returns the value when the restart_for_current_commit branch is selected.
+func (u BriefNextAction) AsRestartForCurrentCommit() (_ *RestartForCurrentCommit, ok bool) {
+	if u.kind != BriefNextActionKindRestartForCurrentCommit {
+		return
+	}
+	return u.restartForCurrentCommit, true
+}
+
+// SetRestartForCurrentCommit selects the restart_for_current_commit branch and stores v.
+func (u *BriefNextAction) SetRestartForCurrentCommit(v *RestartForCurrentCommit) {
+	*u = BriefNextAction{
+		kind:                    BriefNextActionKindRestartForCurrentCommit,
+		restartForCurrentCommit: v,
+	}
+}
+
+// NewBriefNextActionChooseService constructs BriefNextAction with the choose_service branch set.
+func NewBriefNextActionChooseService(v *ChooseService) BriefNextAction {
+	return BriefNextAction{
+		kind:          BriefNextActionKindChooseService,
+		chooseService: v,
+	}
+}
+
+// AsChooseService returns the value when the choose_service branch is selected.
+func (u BriefNextAction) AsChooseService() (_ *ChooseService, ok bool) {
+	if u.kind != BriefNextActionKindChooseService {
+		return
+	}
+	return u.chooseService, true
+}
+
+// SetChooseService selects the choose_service branch and stores v.
+func (u *BriefNextAction) SetChooseService(v *ChooseService) {
+	*u = BriefNextAction{
+		kind:          BriefNextActionKindChooseService,
+		chooseService: v,
+	}
+}
+
+// NewBriefNextActionContinueDesign constructs BriefNextAction with the continue_design branch set.
+func NewBriefNextActionContinueDesign(v *ContinueDesign) BriefNextAction {
+	return BriefNextAction{
+		kind:           BriefNextActionKindContinueDesign,
+		continueDesign: v,
+	}
+}
+
+// AsContinueDesign returns the value when the continue_design branch is selected.
+func (u BriefNextAction) AsContinueDesign() (_ *ContinueDesign, ok bool) {
+	if u.kind != BriefNextActionKindContinueDesign {
+		return
+	}
+	return u.continueDesign, true
+}
+
+// SetContinueDesign selects the continue_design branch and stores v.
+func (u *BriefNextAction) SetContinueDesign(v *ContinueDesign) {
+	*u = BriefNextAction{
+		kind:           BriefNextActionKindContinueDesign,
+		continueDesign: v,
+	}
+}
+
+// NewBriefNextActionInitializeProject constructs BriefNextAction with the initialize_project branch set.
+func NewBriefNextActionInitializeProject(v *InitializeProject) BriefNextAction {
+	return BriefNextAction{
+		kind:              BriefNextActionKindInitializeProject,
+		initializeProject: v,
+	}
+}
+
+// AsInitializeProject returns the value when the initialize_project branch is selected.
+func (u BriefNextAction) AsInitializeProject() (_ *InitializeProject, ok bool) {
+	if u.kind != BriefNextActionKindInitializeProject {
+		return
+	}
+	return u.initializeProject, true
+}
+
+// SetInitializeProject selects the initialize_project branch and stores v.
+func (u *BriefNextAction) SetInitializeProject(v *InitializeProject) {
+	*u = BriefNextAction{
+		kind:              BriefNextActionKindInitializeProject,
+		initializeProject: v,
+	}
+}
+
+// NewBriefNextActionWorkspace constructs BriefNextAction with the workspace branch set.
+func NewBriefNextActionWorkspace(v *BriefWorkspaceAction) BriefNextAction {
+	return BriefNextAction{
+		kind:      BriefNextActionKindWorkspace,
+		workspace: v,
+	}
+}
+
+// AsWorkspace returns the value when the workspace branch is selected.
+func (u BriefNextAction) AsWorkspace() (_ *BriefWorkspaceAction, ok bool) {
+	if u.kind != BriefNextActionKindWorkspace {
+		return
+	}
+	return u.workspace, true
+}
+
+// SetWorkspace selects the workspace branch and stores v.
+func (u *BriefNextAction) SetWorkspace(v *BriefWorkspaceAction) {
+	*u = BriefNextAction{
+		kind:      BriefNextActionKindWorkspace,
+		workspace: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u BriefNextAction) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u BriefNextAction) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(BriefNextActionKindRestartForCurrentCommit),
+			string(BriefNextActionKindChooseService),
+			string(BriefNextActionKindContinueDesign),
+			string(BriefNextActionKindInitializeProject),
+			string(BriefNextActionKindWorkspace),
+		})
+	case BriefNextActionKindRestartForCurrentCommit:
+		if u.restartForCurrentCommit == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.restartForCurrentCommit, nil
+	case BriefNextActionKindChooseService:
+		if u.chooseService == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.chooseService, nil
+	case BriefNextActionKindContinueDesign:
+		if u.continueDesign == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.continueDesign, nil
+	case BriefNextActionKindInitializeProject:
+		if u.initializeProject == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.initializeProject, nil
+	case BriefNextActionKindWorkspace:
+		if u.workspace == nil {
+			return nil, goa.MissingFieldError("value", "BriefNextAction")
+		}
+		return u.workspace, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(BriefNextActionKindRestartForCurrentCommit),
+			string(BriefNextActionKindChooseService),
+			string(BriefNextActionKindContinueDesign),
+			string(BriefNextActionKindInitializeProject),
+			string(BriefNextActionKindWorkspace),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u BriefNextAction) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *BriefNextAction) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "BriefNextAction")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(BriefNextActionKindRestartForCurrentCommit):
+		var v *RestartForCurrentCommit
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRestartForCurrentCommit(v)
+	case string(BriefNextActionKindChooseService):
+		var v *ChooseService
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetChooseService(v)
+	case string(BriefNextActionKindContinueDesign):
+		var v *ContinueDesign
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetContinueDesign(v)
+	case string(BriefNextActionKindInitializeProject):
+		var v *InitializeProject
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetInitializeProject(v)
+	case string(BriefNextActionKindWorkspace):
+		var v *BriefWorkspaceAction
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkspace(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "BriefNextAction")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(BriefNextActionKindRestartForCurrentCommit),
+			string(BriefNextActionKindChooseService),
+			string(BriefNextActionKindContinueDesign),
+			string(BriefNextActionKindInitializeProject),
+			string(BriefNextActionKindWorkspace),
+		})
+	}
+	return nil
+}
+
 // BuildDisposition holds exactly one of its branch values.
 type BuildDisposition struct {
 	kind     BuildDispositionKind
