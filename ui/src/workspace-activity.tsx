@@ -12,8 +12,9 @@ import type {
 import {
   ActivityPanel, type ActivityPanelAction, type ActivityPanelGroup, type ActivityPanelRole, type ActivityPanelRow,
 } from "./ui";
+import { saveStoredValue, storedValue } from "./browser-storage";
 import type { AgentsController } from "./workspace-agents-controller";
-import { saveStoredValue, showsOpenBuild, storedValue } from "./workspace-route";
+import { showsOpenBuild } from "./workspace-route";
 
 const expandedKey = "highbay.activity-panel";
 const openedResultKey = "highbay.activity-panel.opened-result";

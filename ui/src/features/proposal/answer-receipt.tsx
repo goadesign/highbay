@@ -5,7 +5,8 @@ import type { AnswerReceiptAddress, WorkspaceAddress } from "../../domain/journe
 import type { Outcome } from "../../transport";
 import type { AnswerDecisionsResponseBody, DecisionSubmission, DesignUpdate, StudioChange, StudioSnapshot } from "../../types";
 import { Button, Icon, ModalDialog, Textarea, WorkspaceLink, renderMessageMarkdown, useNarrowViewport } from "../../ui";
-import { proposalDecisionStorageKey, readProposalAnswer, saveStoredValue, savedUpdateAnswers } from "../../workspace-route";
+import { saveStoredValue } from "../../browser-storage";
+import { proposalDecisionStorageKey, readProposalAnswer, savedUpdateAnswers } from "../../workspace-route";
 
 export interface ReceiptChoice {
   key: string;

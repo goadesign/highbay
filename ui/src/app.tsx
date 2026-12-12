@@ -3,6 +3,7 @@
 import "./zod-jitless";
 import React from "react";
 import { createRoot } from "react-dom/client";
+import { saveStoredValue, storedValue } from "./browser-storage";
 import { buildBarStatus, buildHeading, buildStageStatus, settledBuildWorkerHandles } from "./features/build/build-model";
 import type { PausableBuild, SetAsideSelection } from "./features/build/build-view";
 import { SignedOutView } from "./features/project/session-view";
@@ -33,8 +34,8 @@ import {
   clearProposalRevisionDrafts, collectPendingConfirmations, completedProposalArrival,
   hasMissingAgreementTitle, hasUnsentProposalDraft,
   proposalAnswerKey, readBookmarkedVerdict, readOpenBuild, readProposalAnswer, readSelectedChange,
-  resetWorkspaceScroll, saveStoredValue, selectedDesignRevisionFor,
-  showsOpenBuild, stageScrollKey, storedValue,
+  resetWorkspaceScroll, selectedDesignRevisionFor,
+  showsOpenBuild, stageScrollKey,
   unsentProposalDraftText, verdictAgreementFor, verdictRunKey,
   workspaceStageAddressesFor, workspaceStageFor,
   type AddAgreements, type BuildOperation, type BuildStartFailure,

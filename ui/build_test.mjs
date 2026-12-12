@@ -91,6 +91,42 @@ function generatedConsumer(openApi) {
   return module.exports;
 }
 
+test("browser storage keeps the tab usable when storage is blocked", () => {
+  const bundle = buildSync({
+    entryPoints: [path.join(dirname, "src/browser-storage.ts")],
+    bundle: true, platform: "node", format: "cjs", write: false,
+  });
+  const stored = new Map();
+  const unavailable = () => { throw new Error("Browser storage is blocked"); };
+  let localStorage = {
+    getItem: (key) => stored.get(key) ?? null,
+    setItem: (key, value) => { stored.set(key, value); },
+    removeItem: (key) => { stored.delete(key); },
+  };
+  const window = {
+    get localStorage() {
+      if (localStorage === null) return unavailable();
+      return localStorage;
+    },
+  };
+  const module = { exports: {} };
+  vm.runInNewContext(bundle.outputFiles[0].text, { module, exports: module.exports, window });
+  const { storedValue, saveStoredValue } = module.exports;
+  const key = "highbay.agents.dock-height";
+  assert.equal(storedValue(key), null);
+  saveStoredValue(key, "520");
+  assert.equal(storedValue(key), "520");
+  saveStoredValue(key, null);
+  assert.equal(storedValue(key), null);
+
+  for (const blocked of [null, { getItem: unavailable, setItem: unavailable, removeItem: unavailable }]) {
+    localStorage = blocked;
+    assert.equal(storedValue(key), null);
+    assert.doesNotThrow(() => saveStoredValue(key, "520"));
+    assert.doesNotThrow(() => saveStoredValue(key, null));
+  }
+});
+
 test("document autosaves retry the same input and chain later words to the saved edit", async () => {
   const bundle = buildSync({
     entryPoints: [path.join(dirname, "src/features/inspect/document-drafts.ts")],

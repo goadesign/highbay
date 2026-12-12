@@ -1,5 +1,6 @@
 // Shared route, build-target, stage, draft-storage, and scroll-boundary rules for /views.
 import type { QuestionDraft } from "./ui";
+import { storedValue } from "./browser-storage";
 import { openBuildIncludesChange } from "./features/build/build-model";
 import { changeRevisionKey, workspaceURL, type VerdictAddress, type WorkspaceAddress } from "./domain/journey";
 import type {
@@ -158,23 +159,6 @@ export type WorkspaceRequest = <K extends OperationName>(
 
 export function browserLink(): string | null {
   return new URLSearchParams(window.location.hash.slice(1)).get("link") || null;
-}
-
-export function storedValue(key: string): string | null {
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-export function saveStoredValue(key: string, value: string | null) {
-  try {
-    if (value === null) window.localStorage.removeItem(key);
-    else window.localStorage.setItem(key, value);
-  } catch {
-    // A session remains usable in this tab when browser storage is unavailable.
-  }
 }
 
 // lastDocumentEdit finds the last accepted update for a file that matches the requested state.

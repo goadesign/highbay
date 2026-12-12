@@ -18,10 +18,11 @@ import type {
   WorkspaceAgentRequest, WorkspaceAttention,
 } from "./types";
 import {
-  channelDraftKey, channelRecipientKey, channelReplyKey, saveStoredValue, storedValue,
+  channelDraftKey, channelRecipientKey, channelReplyKey,
   type AgentsTab, type WorkspaceRequest,
 } from "./workspace-route";
 import { isNarrowEditableFocused } from "./ui";
+import { saveStoredValue, storedValue } from "./browser-storage";
 
 // ChannelDraft keeps the text and routing of one unsent channel message together.
 interface ChannelDraft {
