@@ -13,6 +13,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -403,6 +404,19 @@ var uxScenarioGroups = map[string][]string{
 	},
 }
 
+// TestMain lets the browser test executable serve the same fixture check and
+// verification child processes as uxpreview.
+func TestMain(m *testing.M) {
+	if handled, err := uxplayer.RunFixtureCommand(os.Args[1:], os.Stdin, os.Stdout, os.Stderr); handled {
+		if err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	m.Run()
+}
+
 // TestUXScenariosInBrowser drives the scripted zero-LLM UX scenarios
 // against a real Highbay project server in Chromium and verifies live rendering,
 // CSP cleanliness, zero horizontal overflow across viewports, and focus/draft
@@ -421,11 +435,8 @@ func TestUXScenariosInBrowser(t *testing.T) {
 	harness, err := filepath.Abs("../../ui/testing/ux_scenario_harness.cjs")
 	require.NoError(t, err)
 
-	previewBin := filepath.Join(t.TempDir(), "uxpreview")
-	buildCmd := exec.CommandContext(t.Context(), "go", "build", "-o", previewBin, "./internal/uxplayer/cmd/uxpreview")
-	buildCmd.Dir = repoRoot
-	buildOut, err := buildCmd.CombinedOutput()
-	require.NoError(t, err, "build uxpreview helper:\n%s", buildOut)
+	self, err := os.Executable()
+	require.NoError(t, err)
 
 	buildCache := os.Getenv("HIGHBAY_UX_BUILD_CACHE")
 	if buildCache == "" {
@@ -443,7 +454,7 @@ func TestUXScenariosInBrowser(t *testing.T) {
 		Root:       t.TempDir(),
 		Source:     repoRoot,
 		BuildCache: buildCache,
-		Executable: previewBin,
+		Executable: self,
 	}, scenarios[0])
 	require.NoError(t, err)
 	initialWorkspaceSetup := time.Since(initialWorkspaceStarted)
@@ -686,7 +697,7 @@ func uxScenariosForRun(t *testing.T) []string {
 	for _, name := range slices.Sorted(maps.Keys(uxScenarioGroups)) {
 		all = append(all, uxScenarioGroups[name]...)
 	}
-	require.ElementsMatch(t, uxplayer.ScenarioNames(), all, "assign every browser fixture to exactly one scenario group")
+	require.ElementsMatch(t, uxplayer.Names(), all, "assign every browser fixture to exactly one scenario group")
 	if group := os.Getenv("HIGHBAY_UX_SCENARIO_GROUP"); group != "" {
 		scenarios := uxScenarioGroups[group]
 		require.NotEmpty(t, scenarios, "unknown or empty browser scenario group %q", group)
