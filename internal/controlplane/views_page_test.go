@@ -550,6 +550,24 @@ page.close();
 `)
 }
 
+// TestViewsPageExplainsMissingRequest opens a missing request through the
+// browser and checks that recovery uses its own wording for the named error.
+func TestViewsPageExplainsMissingRequest(t *testing.T) {
+	t.Parallel()
+	ps := startPageServer(t, pageControlPlane(t, Options{}))
+	runPageScript(t, ps, nil, `
+const page = await openPage(origin, { link: input.link, search: "?change=missing-request" });
+await until(() => page.text("main h1") === "Could not read the design for this request.",
+  "the missing request did not open its recovery view");
+const failure = page.requests.find((request) => request.path.endsWith("/changes/briefs/missing-request"));
+expect(failure?.status === 404 && JSON.parse(failure.answer).name === "not_found",
+  "the server did not return the declared missing-request error");
+expect(page.text("main [role=alert]") === "Highbay could not find a saved request at this link.",
+  "the recovery view did not explain the missing request");
+page.close();
+`)
+}
+
 // TestViewsPagePolicyAllowsOnlyTheServedScript verifies that the CSP matches the one served script.
 func TestViewsPagePolicyAllowsOnlyTheServedScript(t *testing.T) {
 	ps := startPageServer(t, pageControlPlane(t, Options{}))
