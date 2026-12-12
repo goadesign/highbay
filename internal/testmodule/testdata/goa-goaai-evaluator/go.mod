@@ -4,7 +4,7 @@ go 1.27.3
 
 require (
 	example.com/design v0.0.0-00010101000000-000000000000
-	goa.design/goa-ai v0.91.0
+	goa.design/goa-ai v0.91.1
 	goa.design/goa/v3 v3.37.0
 )
 
