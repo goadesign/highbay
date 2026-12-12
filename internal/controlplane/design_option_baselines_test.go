@@ -154,9 +154,24 @@ func TestAppliedDecisionOptionMovesDraftBaseline(t *testing.T) {
 		draftOptions{markSelected: true, describeFormer: true}, nil)
 	snapshot = readDecisionSnapshot(t, cp, user, corrected.ChangeID, corrected.RequestRevision)
 	assert.Empty(t, snapshot.Diagnostics)
-	options := findDecision(snapshot.Decisions, key).Options
-	assert.True(t, findDecisionOption(options, newLabel).NoStructuralChange)
-	former := findDecisionOption(options, existing)
+	require.NotEmpty(t, snapshot.Decisions)
+	var applied, former *genhighbay.RevisionOption
+	for _, decision := range snapshot.Decisions {
+		if decision.Key != key {
+			continue
+		}
+		for _, option := range decision.Options {
+			switch option.Label {
+			case newLabel:
+				applied = option
+			case existing:
+				former = option
+			}
+		}
+	}
+	require.NotNil(t, applied)
+	require.NotNil(t, former)
+	assert.True(t, applied.NoStructuralChange)
 	assert.False(t, former.NoStructuralChange)
 	assert.NotEmpty(t, former.Deltas)
 }
