@@ -366,13 +366,15 @@ evidence.
 
 ## 5. Verification
 
-Run the narrowest checks that prove the changed contract first, then the
-applicable CI partitions from [`.github/workflows/ci.yml`](.github/workflows/ci.yml)
-within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
+Locally, run the narrowest checks that prove the changed contract first, then
+the owning package's partition from [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+Hosted CI runs every partition on the reviewed head within the 5-minute PR
+budget. The table names each area's check. Close stdin (`</dev/null`) on all
+commands:
 
 | Changed area | Check |
 | --- | --- |
-| Root Go module | `bash .github/scripts/go-test.sh -count=1 -- ./... </dev/null`, `go run ./.github/scripts/racecheck </dev/null`, and `go run ./.github/scripts/archcheck </dev/null` |
+| Root Go module | Locally, the owning package's partition, `bash .github/scripts/test-root.sh <partition> </dev/null`, plus `go run ./.github/scripts/racecheck </dev/null` and `go run ./.github/scripts/archcheck </dev/null`. Hosted CI runs every partition. |
 | Portable Story language | `(cd story && bash ../.github/scripts/go-test.sh -vet=all -- ./...) </dev/null` |
 | Verification flow | `go test -count=1 -tags e2e ./internal/verify </dev/null` |
 | `highbay gen` / `highbay init` generation | `go test -race -count=1 -tags e2e ./cmd/highbay </dev/null` |
@@ -383,6 +385,14 @@ within the 5-minute PR budget. Close stdin (`</dev/null`) on all commands:
 | Views page policy, session, or layout (PR CI `Full / browser`) | `go test -race -count=1 -tags browser ./internal/project </dev/null` |
 | Views page TypeScript & architecture | `npm --prefix ui run typecheck </dev/null`, `node ui/build.mjs --check </dev/null`, and `node --test ui/build_test.mjs </dev/null` |
 
+- **Hosted CI is the full gate:** A non-author reviewer approves the code at
+  its exact head. The author then pushes and opens the pull request, and the
+  change merges only when every hosted check passes on that same head. A
+  failing hosted check means a new head and a review of what changed. When
+  several agents share one machine, run full partitions one at a time through
+  one shared lock, for example
+  `lockf -k /tmp/highbay-full-gate.lock bash .github/scripts/test-root.sh controlplane-build </dev/null`
+  on macOS. A timeout on an overloaded machine is not a test result.
 - **One owning test per contract:** Test each invariant once at the cheapest
   layer that observes it; forwarding layers (`verifyrun`, `controlplane`,
   `cmd/highbay`) test one passing and one refused case rather than duplicating
