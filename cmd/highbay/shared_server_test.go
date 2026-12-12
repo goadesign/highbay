@@ -186,7 +186,7 @@ func TestSharedServerOwnershipRefinementResourcesAndLockReleaseAcrossRestarts(t 
 		"set_aside_change", "restore_set_aside_change", "rebuild_from_scratch", "run_checks_again",
 		"get_team_conversation", "send_team_message", "dismiss_team_message", "restart_team_role",
 		"start_team_role", "set_parallel_builder_limit", "set_team_agent_choice",
-		"create_terminal_ticket", "attach_role_terminal",
+		"get_agent_terminal_output", "create_terminal_ticket", "attach_role_terminal",
 		"get_studio_source_index",
 		"answer_decisions", "change_design_answer", "save_diagram_layout", "write_baseline_layout", "export_agreed_design_view",
 		"submit_design_update", "open_design_document", "cancel_design_update",
