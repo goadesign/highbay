@@ -1,6 +1,6 @@
 // Design updates shows the saved edits and offers the actions their current state permits
 // using DDD's clean request-card layout (doc--updates.html).
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Operations, DesignUpdate, DesignUpdates as SavedDesignUpdates } from "../../types";
 import { designChangePosition } from "../../domain/design-path";
 import type { WorkspaceAddress } from "../../domain/journey";
@@ -38,10 +38,20 @@ export function DesignUpdates(props: DesignUpdatesProps) {
     row?.scrollIntoView({ block: "center" });
   }, [props.open, props.selected]);
 
-  const current = props.updates.items.filter(({ status }) => status.state === "pending" ||
-    status.state === "applying" || status.state === "needs_attention");
-  const history = props.updates.items.filter(({ status }) => status.state === "applied" ||
-    status.state === "not_applied" || status.state === "cancelled").reverse();
+  const current = props.updates.items.filter(isCurrentUpdate);
+  const history = props.updates.items.filter((item) => !isCurrentUpdate(item)).reverse();
+  // Both groups share one keyed list so a status change can move a row
+  // without remounting its controls or closing its saved text.
+  const rows = [
+    ...(current.length === 0 ? [] : [
+      <h3 key="pending-heading">Pending ({current.length})</h3>,
+      ...current.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />),
+    ]),
+    ...(history.length === 0 ? [] : [
+      <h3 key="earlier-heading">Earlier</h3>,
+      ...history.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />),
+    ]),
+  ];
   return (
     <ModalDialog id="highbay-workspace-design-updates" variant="sheet" open={props.open} title="Design updates"
       onClose={props.onClose}>
@@ -49,24 +59,14 @@ export function DesignUpdates(props: DesignUpdatesProps) {
       {props.selected !== undefined && !props.updates.items.some(({ update_id }) => update_id === props.selected) ?
         <p>This update is unavailable.</p> : current.length === 0 && history.length === 0 ? <p>No design updates yet.</p> : null}
       {current.length === 0 ? null : <p>Pending updates must finish before you can agree.</p>}
-      {current.length === 0 ? null : (
-        <section className="document-update-history">
-          <h3>Pending ({current.length})</h3>
-          <div className="request-list" role="region" aria-label="Current updates">
-            {current.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}
-          </div>
-        </section>
-      )}
-      {history.length === 0 ? null : (
-        <section className="document-update-history">
-          <h3>Earlier</h3>
-          <div className="request-list" role="region" aria-label="Update history">
-            {history.map((item) => <UpdateRow key={item.update_id} item={item} controls={props} />)}
-          </div>
-        </section>
-      )}
+      {rows.length === 0 ? null : <div className="document-update-history">{rows}</div>}
     </ModalDialog>
   );
+}
+
+/** isCurrentUpdate identifies edits that can still change the design. */
+function isCurrentUpdate({ status }: DesignUpdate): boolean {
+  return status.state === "pending" || status.state === "applying" || status.state === "needs_attention";
 }
 
 function formatUpdatePath(filePath: string): string {
@@ -79,7 +79,19 @@ function formatUpdatePath(filePath: string): string {
 /** UpdateRow keeps the original input with the disposition the server recorded. */
 function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpdatesProps }) {
   const [readText, setReadText] = useState(false);
+  const heading = useRef<HTMLDivElement>(null);
+  const focusedControl = useRef<HTMLElement | null>(null);
   const { input, source, status, update_id: id } = item;
+  const current = isCurrentUpdate(item);
+
+  // Moving a focused row or removing a completed action can drop DOM focus.
+  // Restore it within this update while leaving focus elsewhere untouched.
+  useLayoutEffect(() => {
+    const focused = focusedControl.current;
+    if (focused === null || document.activeElement !== document.body) return;
+    (focused.isConnected ? focused : heading.current)?.focus({ preventScroll: true });
+  }, [current]);
+
   const canCancel = status.state === "pending" || (status.state === "needs_attention" && status.attention.kind !== "conflict");
   const path = input.kind === "document_edit" ? input.path : undefined;
   const title = path !== undefined ? formatUpdatePath(path) : (input.kind === "answer" ? "Changed answer" : input.kind === "restore" ? "Restore a design" : "Undo an update");
@@ -87,9 +99,11 @@ function UpdateRow({ item, controls }: { item: DesignUpdate; controls: DesignUpd
     kind: "change", id: controls.changeID, proposal: { revision, saved: true, design: { kind: "document", file: path } },
   });
   return (
-    <div className="request-card">
+    <div className="request-card"
+      onFocusCapture={(event) => { focusedControl.current = event.target; }}
+      onBlurCapture={() => { focusedControl.current = null; }}>
       {status.state === "needs_attention" ? <span className="conflict-label">Needs you</span> : null}
-      <div className="request-card-head" id={"design-update-" + id} tabIndex={id === controls.selected ? -1 : undefined}
+      <div className="request-card-head" id={"design-update-" + id} ref={heading} tabIndex={-1}
         data-jump-highlight={id === controls.selected || undefined}>
         <strong title={path}>{title}</strong>
         {status.state === "needs_attention" ? null : <Badge variant="outline">{STATUS[status.state]}</Badge>}

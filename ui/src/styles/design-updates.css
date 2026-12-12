@@ -1,18 +1,17 @@
 /* Design updates side sheet (ported from DDD doc--updates.html). */
 .document-update-history {
   display: grid;
-  gap: 6px;
   margin-block-start: 16px;
 }
 
 .document-update-history > h3 {
-  margin: 0;
+  margin: 0 0 6px;
   font: 650 14px/1.3 var(--font);
   color: var(--text);
 }
 
-.request-list {
-  display: grid;
+.document-update-history > .request-card + h3 {
+  margin-block-start: 16px;
 }
 
 .request-card {
@@ -22,7 +21,8 @@
   border-block-end: 1px solid var(--border);
 }
 
-.request-card:last-child {
+.request-card:last-child,
+.request-card:has(+ h3) {
   border-block-end: 0;
 }
 
@@ -31,10 +31,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-}
-
-.request-card-head:focus {
-  outline: none;
 }
 
 .request-card-head strong {

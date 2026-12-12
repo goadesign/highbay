@@ -95,7 +95,7 @@ export function ProjectChannel({
   );
   const [fileError, setFileError] = useState<string | null>(null);
   const [caret, setCaret] = useState(words.length);
-  const [activeMention, setActiveMention] = useState(0);
+  const [activeMentionKey, setActiveMentionKey] = useState<string | null>(null);
   const [dismissedMentionAt, setDismissedMentionAt] = useState<number>();
   const [highlightedID, setHighlightedID] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -326,8 +326,18 @@ export function ProjectChannel({
         candidate.label.toLowerCase().includes(mentionQuery) ||
         candidate.insert.toLowerCase().includes(mentionQuery) ||
         candidate.detail.toLowerCase().includes(mentionQuery));
-  const selectedMentionIndex = matchingMentions.length === 0 ? -1 : Math.min(activeMention, matchingMentions.length - 1);
   const mentionsOpen = active && matchingMentions.length > 0;
+  const firstMentionKey = matchingMentions[0]?.key;
+  const selectedMentionIndex = matchingMentions.findIndex((candidate) => candidate.key === activeMentionKey);
+  const selectedMention = matchingMentions[selectedMentionIndex];
+
+  // Keep the first highlight by recipient too. An open menu may receive a new
+  // roster without any change to the words or the caret.
+  useLayoutEffect(() => {
+    if (active && activeMentionKey === null && firstMentionKey !== undefined) {
+      setActiveMentionKey(firstMentionKey);
+    }
+  }, [active, activeMentionKey, firstMentionKey]);
 
   function insertMention(candidate: MentionCandidate) {
     if (mentionAt === undefined) return;
@@ -338,7 +348,7 @@ export function ProjectChannel({
     const nextCaret = before.length + candidate.insert.length + spacer.length;
     onWords(nextWords, mentionAt === 0 && replyTo === undefined ? candidate.recipient : undefined);
     setCaret(nextCaret);
-    setActiveMention(0);
+    setActiveMentionKey(null);
     setDismissedMentionAt(mentionAt);
     window.requestAnimationFrame(() => {
       composer.current?.focus();
@@ -594,15 +604,15 @@ export function ProjectChannel({
               role="listbox"
               aria-label="Mention an agent"
             >
-              {matchingMentions.map((candidate, index) => (
+              {matchingMentions.map((candidate) => (
                 <li
                   key={candidate.key}
-                  id={`${mentionListID}-${index}`}
+                  id={`${mentionListID}-${candidate.key}`}
                   role="option"
-                  aria-selected={index === selectedMentionIndex}
+                  aria-selected={candidate.key === activeMentionKey}
                   className="channel-mention-option"
                   onMouseDown={(event) => event.preventDefault()}
-                  onMouseEnter={() => setActiveMention(index)}
+                  onMouseEnter={() => setActiveMentionKey(candidate.key)}
                   onClick={() => insertMention(candidate)}
                 >
                   <RoleAvatar role={candidate.role} initial={candidate.key === "all" ? "@" : undefined} />
@@ -618,18 +628,24 @@ export function ProjectChannel({
               value={words}
               aria-label="Message the agents"
               aria-controls={mentionsOpen ? mentionListID : undefined}
-              aria-activedescendant={selectedMentionIndex < 0 ? undefined : `${mentionListID}-${selectedMentionIndex}`}
+              aria-activedescendant={!mentionsOpen || selectedMention === undefined
+                ? undefined : `${mentionListID}-${selectedMention.key}`}
               placeholder="Write a message"
               maxLength={3500}
               rows={1}
               readOnly={busy}
               onChange={(event) => {
                 setCaret(event.currentTarget.selectionStart);
-                setActiveMention(0);
+                setActiveMentionKey(null);
                 setDismissedMentionAt(undefined);
                 onWords(event.currentTarget.value);
               }}
-              onSelect={(event) => setCaret(event.currentTarget.selectionStart)}
+              onSelect={(event) => {
+                const nextCaret = event.currentTarget.selectionStart;
+                if (nextCaret === caret) return;
+                setCaret(nextCaret);
+                setActiveMentionKey(null);
+              }}
               onKeyDown={(event) => {
                 if (event.nativeEvent.isComposing) return;
                 if ((event.metaKey || event.ctrlKey) && event.key === "Enter") {
@@ -637,16 +653,17 @@ export function ProjectChannel({
                   submitMessage();
                   return;
                 }
-                if (selectedMentionIndex < 0) return;
+                if (!mentionsOpen) return;
                 if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                   event.preventDefault();
-                  setActiveMention(
-                    (selectedMentionIndex + (event.key === "ArrowDown" ? 1 : matchingMentions.length - 1)) %
-                    matchingMentions.length,
-                  );
-                } else if (event.key === "Enter" || event.key === "Tab") {
+                  const down = event.key === "ArrowDown";
+                  const nextIndex = selectedMentionIndex === -1
+                    ? (down ? 0 : matchingMentions.length - 1)
+                    : (selectedMentionIndex + (down ? 1 : matchingMentions.length - 1)) % matchingMentions.length;
+                  setActiveMentionKey(matchingMentions[nextIndex].key);
+                } else if (selectedMention !== undefined && (event.key === "Enter" || event.key === "Tab")) {
                   event.preventDefault();
-                  insertMention(matchingMentions[selectedMentionIndex]);
+                  insertMention(selectedMention);
                 } else if (event.key === "Escape") {
                   event.preventDefault();
                   event.stopPropagation();
