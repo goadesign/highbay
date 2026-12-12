@@ -10,6 +10,43 @@ that works before Highbay knows the system's name. Let the next action
 identify whose turn it is. Report a quiet result only where the person
 opened a view expecting that result.
 
+## Product names
+
+Use the same name for a thing wherever it appears, including headings, buttons,
+status, errors, counts, accessible names, guides, and mockups. A request is a
+request from Discover through Merged, even when it shares a build with others.
+Name its state or what the person can do when that information matters.
+Call the Architect, Skeptic, Builders, and Tester the agents when referring to
+them together. Use team for the people working on the project.
+When renaming a label, search the repository for its previous wording and read
+the affected screen tests for partial matches. Update the assertions that rely
+on that wording.
+
+| What the person sees | Name |
+| --- | --- |
+| The work they ask for, with their words and files | Request, attached files |
+| The Architect’s design for that request | Proposal, version, agreed design |
+| A saved edit or answer applied to that design | Design update |
+| A choice they need to make and the choice they made | Question, answer, design decision |
+| A default they can correct | Assumption |
+| The Skeptic’s review and its details | Independent review, review record, finding |
+| Automated checks of the design | Design checks |
+| Choosing the proposal for a build | Agree, agreement |
+| Keeping a proposal for later | Not now, Kept for later |
+| Leaving one request out of a build and putting it back | Set aside, Resume |
+| Project and request navigation | Work, Current design, Discover, Design, Build, Validate, Merged |
+| Parts of a design | Outcome, flow, branch, step, example, backward check, system boundary |
+| Reading the design | Overview, All flows, Walk the design, Architecture, Contracts, Goa source, Design doc, Before and after, History |
+| Editing or restoring a design | Markdown, Design updates, Restore this version |
+| Implementation and its requests | Build, In this build, Requests in this build, Requests for the next build |
+| Work within a build | Prepare, named services, Acceptance tests, Verify |
+| Executing checks and reviewing the result | Verification, scenario, test, verification run, verification result, Evidence & runs, Try it live, Check again |
+| Accepting a passing result into the project branch | Approve and merge, approval, Merged |
+| Running work and actions waiting for the person | Activity panel, checklist, Details, Between steps, Needs you |
+| The agents and their controls | Architect, Skeptic, Builder, Tester, Agents, Project channel, Terminals, Models |
+| Existing-repository setup | Repository readiness, baseline tests, migration, test repair |
+| Help and diagnostics | Reference, Support info |
+
 ## Experience rules
 
 **Overall test:** Within five seconds on any screen, the person can tell what is
@@ -96,7 +133,7 @@ happening, whether they need to do anything, and what they can do if they want t
     link, and navigation. A draft tied to an older version says so and never
     overwrites or discards user input before an operation succeeds.
 14. **Steering is always one step away.** From anywhere, the person can message
-    the team, open an agent terminal when needed, or pause active work.
+    the agents, open an agent terminal when needed, or pause active work.
     Engineering depth is available on demand and never in the way.
 15. **Silence at rest, proportional diagrams, and scale discipline.** Omit zero
     counts and `"nothing found"` lines unless the user opened that record

@@ -454,7 +454,7 @@ export function ProjectChannel({
             if (atLatest) setSeenID(latest);
             else if (firstVisibleID === null) setFirstVisibleID(allMessages[start]?.id ?? null);
           }}>
-          {showAudience ? <p className="channel-audience">Messages are visible to the project team.</p> : null}
+          {showAudience ? <p className="channel-audience">You and the agents can read these messages.</p> : null}
           {start > 0 ? <div className="channel-earlier"><Button variant="ghost" onClick={showEarlier}>Load earlier messages</Button></div> : null}
           <ol className="workspace-messages">
             {allMessages.slice(start).map((entry) => {

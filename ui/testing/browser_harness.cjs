@@ -2041,11 +2041,11 @@ async function runMigrationScenario(dt, input, facts) {
     const card = document.querySelector('.repair-card');
     if (!card) return false;
     const text = card.textContent || "";
-    const link = Array.from(card.querySelectorAll('a')).find((a) => a.textContent.trim() === 'Open migration change');
+    const link = Array.from(card.querySelectorAll('a')).find((a) => a.textContent.trim() === 'Open migration');
     return text.includes('Migrating first') && Boolean(link && link.getAttribute('href')?.includes(${JSON.stringify(migrationChangeID)}));
   })()`);
   if (designingLinkShown.timed_out) {
-    throw new Error("Discover did not show Migrating first and Open migration change link: " +
+    throw new Error("Discover did not show Migrating first and Open migration link: " +
       await evaluate(tab, "document.querySelector('main')?.innerText"));
   }
 

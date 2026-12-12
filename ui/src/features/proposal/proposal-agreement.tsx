@@ -37,7 +37,7 @@ export function ProposalAgreement({
       <span>Includes</span>
       {includes.map(({ id, title, address }) => <WorkspaceLink key={id} address={address} onNavigate={onNavigate}>{title}</WorkspaceLink>)}
     </div>}
-    {waitingForProposals ? <p className="proposal-agreement-note">Agreement opens when the earlier changes are ready.</p> : null}
+    {waitingForProposals ? <p className="proposal-agreement-note">You can agree after the earlier requests are ready.</p> : null}
   </>;
   const ready = state === "ready" && blocker === undefined;
   const reviewing = state === "skeptic_running" && blocker === undefined;

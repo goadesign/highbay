@@ -134,7 +134,7 @@ export function migrationStatusSummary(
       return {
         badgeVariant: "accent",
         badgeLabel: "Starting migration",
-        detail: `Baseline tests passed on commit ${startShort}. The Architect is opening a separate migration change to preserve existing behavior while your feature stays queued.`,
+        detail: `Baseline tests passed on commit ${startShort}. The Architect is opening a separate migration to preserve existing behavior while your feature stays queued.`,
       };
     case "retry_architect":
       return {
@@ -152,7 +152,7 @@ export function migrationStatusSummary(
       return {
         badgeVariant: "accent",
         badgeLabel: "Migrating first",
-        detail: "Highbay is migrating the existing behavior to the Golden Path in a separate change. Your feature request stays queued until the migration lands and cleanup settles.",
+        detail: "Highbay is moving existing behavior onto the Golden Path. Your feature request stays queued until the migration lands and cleanup settles.",
       };
     case "cleanup":
       return {

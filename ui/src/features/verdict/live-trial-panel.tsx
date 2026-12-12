@@ -138,7 +138,7 @@ export function LiveTrialPanel({
               {missingAssignedBuilder ? (
                 <p role="status">
                   No Builder is assigned to <code>{requestedSubject}</code> in this build.{" "}
-                  {onOpenChannel === undefined ? "Use Project channel to coordinate with the team." : (
+                  {onOpenChannel === undefined ? "Use Project channel to coordinate with the agents." : (
                     <LinkButton variant="text" onClick={onOpenChannel}>Ask in Project channel</LinkButton>
                   )}
                 </p>

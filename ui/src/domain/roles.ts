@@ -390,7 +390,7 @@ export function verificationScenarioBadgeVariant(
 export function humanizeSlug(raw: string): string {
   const cleaned = raw.replace(/[-_]+/g, " ").trim();
   if (cleaned === "") {
-    return "Untitled change";
+    return "Untitled request";
   }
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }

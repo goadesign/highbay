@@ -187,7 +187,7 @@ export function createCompanionController(host: CompanionControllerHost) {
     const quote = "> " + note.subject.replaceAll("\n", "\n> ");
     const text = context.kind === "walk" ? note.words + "\n\nDesign in view: " + context.location :
       context.kind === "inspection" ? note.words + "\n\n" + quote + "\n\n" + context.label + ": " + context.location :
-        "Correction for change " + note.changeID + "\n\n" + quote + "\n\n" + note.words;
+        "Correction for request " + note.changeID + "\n\n" + quote + "\n\n" + note.words;
     const result = await host.request("send_team_message", {
       to: "guide",
       text,

@@ -258,7 +258,7 @@ export function StrategyChoiceSection({
         <p>
           {selected === "migrate_first"
             ? "Highbay keeps this request queued, migrates the existing behavior to the Golden Path first, and lets you review optional legacy cleanup before starting."
-            : "Highbay adapts this module onto the Golden Path while designing your requested change."}
+            : "Highbay adapts this module onto the Golden Path while designing your request."}
         </p>
       </div>
       <PillSwitch

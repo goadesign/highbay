@@ -193,7 +193,7 @@ export function RepositoryMigrationPanel({
               address={{ kind: "change", id: migration.migration_change_id }}
               onNavigate={onNavigate}
             >
-              Open migration change
+              Open migration
             </WorkspaceLink>
           ) : null}
           {showFeatureLink ? (

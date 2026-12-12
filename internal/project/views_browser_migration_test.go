@@ -129,7 +129,7 @@ rl.once("line", (line) => {
 	assert.True(t, facts.Migration.StrategyShown, "Discover did not show the Migrate first strategy picker for an off-path Go repo")
 	assert.True(t, facts.Migration.StartMigrationLabel, "selecting Migrate first did not update the primary composer button to Start migration")
 	assert.True(t, facts.Migration.HoldingShown, "submitting a migrate_first request did not show the migration hold after baseline passed")
-	assert.True(t, facts.Migration.DesigningLinkShown, "opening the migration via begin_migration_change did not surface the Open migration change link")
+	assert.True(t, facts.Migration.DesigningLinkShown, "opening the migration via begin_migration_change did not surface the Open migration link")
 	assert.NotEmpty(t, facts.Migration.MigrationChangeID)
 	assert.Empty(t, facts.Migration.Violations, "migrate-first flow triggered CSP violations")
 	for _, r := range facts.Migration.Responsive {

@@ -521,7 +521,7 @@ export function VerdictView({
           <>
             <p>
               Merges the verified result into the checked-out branch (<code>{confirmPrevious.branch}</code>).
-              Newer changes are refreshed against the merged project before building.
+              Highbay refreshes the newer requests against the merged project before building them.
             </p>
             <ul>
               {confirmPrevious.agreements.map((agreement) => (

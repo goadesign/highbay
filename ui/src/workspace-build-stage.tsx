@@ -92,8 +92,8 @@ export function WorkspaceBuildStage({
   const startWorkers = () => onUpdateBuild({ operation: "start_build_workers", payload: { target_id: activeTarget.id } });
   const verifyNow = () => onUpdateBuild({ operation: "verify_build_target", payload: { target_id: activeTarget.id } });
   const recovery = missingAgreementTitle ? {
-    reason: "Highbay could not read all saved agreement titles.",
-    action: "Retry reading agreements",
+    reason: "Highbay could not read all request titles.",
+    action: "Retry reading request titles",
     recover: onRefresh,
   } : setup.progress.state === "stopped" ? {
     reason: setup.progress.reason,

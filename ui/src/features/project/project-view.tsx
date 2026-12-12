@@ -5,7 +5,7 @@ import { deliveryRowLabel } from "../../domain/adoption";
 import { changeRevisionKey, type WorkspaceAddress } from "../../domain/journey";
 import type { StudioSnapshot, WorkspaceChange, WorkspaceOverview } from "../../types";
 
-// WorkspaceReference explains the design stages and when the team needs the user.
+// WorkspaceReference explains the design stages and when the agents need the user.
 export function WorkspaceReference({ snapshot }: { snapshot?: StudioSnapshot }) {
   const outcome = snapshot?.flows.flatMap((flow) => flow.steps).find((step) => step.is_outcome);
   const step = snapshot?.flows.find((flow) => flow.steps.length > 0)?.steps[0];
@@ -249,13 +249,13 @@ function UnreadableChanges({ changes, onNavigate, onRetry }: {
 }) {
   if (changes.length === 0) return null;
   return (
-    <section className="project-band" aria-label="Unreadable changes">
+    <section className="project-band" aria-label="Unreadable requests">
       <ul className="workspace-rows">
         {changes.map((change, index) => change.change_id === undefined || change.summary === undefined
-          ? <li className="workspace-unreadable" key={index}>Could not read this change right now.</li>
+          ? <li className="workspace-unreadable" key={index}>Could not read this request.</li>
           : <ProjectChangeRow key={change.change_id}
               change={{ change_id: change.change_id, summary: change.summary }}
-              state="Could not read this change right now." onNavigate={onNavigate} />)}
+              state="Could not read this request." onNavigate={onNavigate} />)}
       </ul>
       <Button variant="ghost" onClick={onRetry}>Retry now</Button>
     </section>
