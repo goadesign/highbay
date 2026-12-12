@@ -4258,7 +4258,7 @@ async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
       review.textContent.includes("${remaining} unexpected files") &&
       files?.querySelectorAll("li code").length === 5 &&
       files.lastElementChild.textContent.trim() === "and ${remaining - 5} more" &&
-      !action.disabled && (files.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      !action.disabled && (files.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
   })()`;
   const checked = await until(tab, expected);
   if (checked.timed_out) throw new Error("The working copy recheck did not show the expected saved state");
@@ -5422,9 +5422,6 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-more-work") {
       const checking = captureDir ? path.join(captureDir, scenarioName, "copy-review-checking-desktop-light.png") : undefined;
       await recheckBuilderCopy(tab, origin, 15, checking);
-      // The action follows its updated evidence. Keep measuring the stable
-      // Build anchors and layout shift across the explicit owner check.
-      if (beforeSnapshot.anchors.primary_action?.text === "Check the copy again") delete beforeSnapshot.anchors.primary_action;
       if (captureDir) {
         await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-still-blocked-desktop-light.png"));
       }
