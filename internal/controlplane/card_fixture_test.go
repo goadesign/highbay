@@ -59,6 +59,7 @@ func saveProposedCardFixture(
 	}
 	card.RequestRevision, err = computeCanonicalRevision(card, owner, "")
 	require.NoError(t, err)
+	saveBriefFixture(t, cp, owner, changeID, prompt)
 	cp.mu.Lock()
 	defer cp.mu.Unlock()
 	_, exists, err := cp.cards.load(changeID)

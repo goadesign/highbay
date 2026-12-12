@@ -18,9 +18,9 @@ import (
 	goahttp "goa.design/goa/v3/http"
 )
 
-// TestWorkspaceDeliversAgentRequests reads the production wire response for
-// a permissions prompt, a failed session, and an exact channel message.
-func TestWorkspaceDeliversAgentRequests(t *testing.T) {
+// TestWorkspaceDeliversDistinctRequests reads the workspace over HTTP and
+// checks the separate identities of questions, terminal prompts and messages.
+func TestWorkspaceDeliversDistinctRequests(t *testing.T) {
 	t.Parallel()
 	const handle = "repair-0123456789abcdef01234567"
 	team := &TeamBinding{Owner: "alice", Service: &teamServiceFixture{
@@ -32,15 +32,25 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 			{Role: "test_writer", Handle: "tester-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
 			{Role: "skeptic", Handle: "skeptic-settled", Availability: "stopped", State: "error", Attention: "none", Assignment: "no_work"},
 		}},
-		channelRequests: []*genhighbay.WorkspaceAgentRequest{{
-			Role: "builder", Handle: "builder-1", Kind: "message",
-			Summary: "Which amount is allowed?",
-			Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 7, SentAtMs: 1700000000000},
-		}},
+		channelRequests: []*genhighbay.WorkspaceAgentRequest{
+			{
+				Role: "test_repair", Handle: handle, Kind: "message", Summary: "Which amount is allowed?",
+				Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 7, SentAtMs: 1700000000000},
+			},
+			{
+				Role: "test_repair", Handle: handle, Kind: "message", Summary: "Which account owns the refund?",
+				Message: &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 8, SentAtMs: 1700000000000},
+			},
+		},
 		channelHistoryIncomplete: true,
 	}}
 	cp := newControlPlane(t, Options{Team: team})
 	saveBriefFixture(t, cp, team.Owner, "refunds", "Cap daily refunds.")
+	guide := WithPrincipal(t.Context(), Principal{ID: team.Owner, CallerID: "architect", Kind: CallerGuide})
+	proposal := mustPropose(t, cp, guide, "credits", "Record store credits.", refundAnalysis("Record store credits",
+		&genhighbay.CP1AnalysisAmbiguity{Question: "Which credit limit applies?", Options: []string{"$50", "$100"}},
+		&genhighbay.CP1AnalysisAmbiguity{Question: "Who approves extra credit?", Options: []string{"Manager", "Owner"}},
+	))
 	server := httptest.NewServer(NewHTTPHandler(cp, func(*http.Request) (Principal, error) {
 		return Principal{ID: team.Owner, CallerID: "browser", Kind: CallerUser}, nil
 	}))
@@ -50,20 +60,31 @@ func TestWorkspaceDeliversAgentRequests(t *testing.T) {
 	client := &genhighbay.Client{GetWorkspaceEndpoint: transport.GetWorkspace()}
 	workspace, err := client.GetWorkspace(t.Context())
 	require.NoError(t, err)
-	require.Len(t, workspace.Waiting, 3, "quiet alone cannot contribute a request")
-	request, ok := workspace.Waiting[0].Request.AsAgent()
+	require.Len(t, workspace.Waiting, 6, "each active request contributes one item")
+	require.Len(t, proposal.Ambiguities, 2)
+	assert.NotEqual(t, proposal.Ambiguities[0].ID, proposal.Ambiguities[1].ID)
+	for i, ambiguity := range proposal.Ambiguities {
+		question, ok := workspace.Waiting[i].Request.AsQuestion()
+		require.True(t, ok)
+		assert.Equal(t, proposal.ChangeID, question.ChangeID)
+		assert.Equal(t, ambiguity.ID, question.DecisionKey)
+	}
+	request, ok := workspace.Waiting[2].Request.AsAgent()
 	require.True(t, ok)
 	assert.Equal(t, "test_repair", request.Role)
 	assert.Equal(t, handle, request.Handle)
 	assert.Equal(t, "permission", request.Kind)
-	failed, ok := workspace.Waiting[1].Request.AsAgent()
+	failed, ok := workspace.Waiting[3].Request.AsAgent()
 	require.True(t, ok)
 	assert.Equal(t, "error", failed.Kind)
 	assert.Equal(t, "architect", failed.Handle)
-	message, ok := workspace.Waiting[2].Request.AsAgent()
-	require.True(t, ok)
-	assert.Equal(t, "message", message.Kind)
-	assert.Equal(t, &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: 7, SentAtMs: 1700000000000}, message.Message)
+	for i, seq := range []int{7, 8} {
+		message, ok := workspace.Waiting[4+i].Request.AsAgent()
+		require.True(t, ok)
+		assert.Equal(t, "message", message.Kind)
+		assert.Equal(t, handle, message.Handle)
+		assert.Equal(t, &genhighbay.TeamMessageRef{Channel: fixtureTeamChannel, Seq: seq, SentAtMs: 1700000000000}, message.Message)
+	}
 	assert.Equal(t, new(true), workspace.ChannelHistoryIncomplete)
 }
 
@@ -365,6 +386,75 @@ func TestWorkspaceKeepsTheMergedAgreementAndItsWaitingReplacement(t *testing.T) 
 	}}, result.Designing)
 }
 
+// TestWorkspaceOrdersMergedByLanding shows a later landing first even when
+// the change in that build was proposed before an earlier landing's change.
+func TestWorkspaceOrdersMergedByLanding(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	guide := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide", Kind: CallerGuide})
+	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "browser", Kind: CallerUser})
+	older := mustPropose(t, cp, guide, "older", "Cap refunds.", refundAnalysis("Cap refunds."))
+	newer := mustPropose(t, cp, guide, "newer", "Issue credits.", refundAnalysis("Issue credits."))
+	for _, card := range []*genhighbay.ChangeCard{older, newer} {
+		agreed, err := cp.ConfirmIntent(user, &genhighbay.ConfirmIntentPayload{
+			ChangeID: card.ChangeID, RequestRevision: card.RequestRevision,
+			Answers: map[string]string{}, Examples: card.Examples,
+		})
+		require.NoError(t, err)
+		*card = *agreed
+	}
+	landing := func(number int, card *genhighbay.ChangeCard, digit string) finishedBuild {
+		target := strings.Repeat(digit, 32)
+		return finishedBuild{
+			Number: number, ChangeID: card.ChangeID, StartedAt: time.Date(2026, 12, 11, number, 0, 0, 0, time.UTC),
+			Merge: &buildMerge{TargetID: target, RunID: strings.Repeat(digit, 32)},
+			Targets: []buildTarget{{
+				ID: target, ProjectCommit: strings.Repeat("a", 40), DesignCommit: strings.Repeat("b", 40),
+				Cause:      buildTargetAgreement,
+				Agreements: []buildAgreement{{ChangeID: card.ChangeID, RequestRevision: card.RequestRevision}},
+			}},
+		}
+	}
+	save := func(finished ...finishedBuild) {
+		cp.mu.Lock()
+		defer cp.mu.Unlock()
+		require.NoError(t, cp.cards.saveProjectBuilds(projectBuilds{Finished: finished}))
+	}
+	first := landing(1, newer, "1")
+	save(first)
+	before, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, before.Merged, 1)
+	assert.Equal(t, newer.ChangeID, before.Merged[0].ChangeID)
+
+	last := landing(2, older, "2")
+	save(first, last)
+	after, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	require.Len(t, after.Merged, 2)
+	assert.Equal(t, older.ChangeID, after.Merged[0].ChangeID)
+	assert.Equal(t, genhighbay.BuildTargetID(last.Merge.TargetID), after.Merged[0].TargetID)
+	assert.Equal(t, newer.ChangeID, after.Merged[1].ChangeID)
+	assert.Equal(t, genhighbay.BuildTargetID(first.Merge.TargetID), after.Merged[1].TargetID)
+}
+
+// TestWorkspaceReportsCardWithMissingOriginalBrief makes the damage visible
+// through the workspace and refuses a list that would silently omit the card.
+func TestWorkspaceReportsCardWithMissingOriginalBrief(t *testing.T) {
+	t.Parallel()
+	cp := newControlPlane(t, Options{})
+	guide := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "guide", Kind: CallerGuide})
+	user := WithPrincipal(t.Context(), Principal{ID: cp.team.Owner, CallerID: "browser", Kind: CallerUser})
+	card := mustPropose(t, cp, guide, "refunds", "Cap refunds.", refundAnalysis("Cap refunds."))
+	require.NoError(t, os.Remove(filepath.Join(cp.cards.dir, briefsDirectory, briefDirectoryName(card.ChangeID), briefManifest)))
+	view, err := cp.GetWorkspace(user)
+	require.NoError(t, err)
+	assert.Empty(t, view.Designing)
+	assert.Len(t, view.Unreadable, 1)
+	_, err = cp.ListChanges(guide)
+	assert.ErrorContains(t, err, "saved change cards could not be read")
+}
+
 // TestWorkspaceKeepsOpenBuildReplacementProposalsInDesigning verifies that a
 // newer proposed revision waiting beside an agreed change in the open build
 // (primary or secondary) still appears in Designing with its exact
@@ -405,6 +495,11 @@ func TestWorkspaceKeepsOpenBuildReplacementProposalsInDesigning(t *testing.T) {
 			{card: primaryAgreed, proposed: &storedRevision{card: primaryProposed}},
 			{card: secondaryAgreed, proposed: &storedRevision{card: secondaryProposed}},
 			{card: steadyAgreed},
+		},
+		briefSubmissions: briefSubmissionTimes{
+			primaryAgreed.ChangeID:   time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC),
+			secondaryAgreed.ChangeID: time.Date(2026, 11, 3, 0, 0, 0, 0, time.UTC),
+			steadyAgreed.ChangeID:    time.Date(2026, 11, 2, 0, 0, 0, 0, time.UTC),
 		},
 		held:   &genhighbay.StartedBuild{RequestRevision: primaryAgreed.RequestRevision},
 		heldID: primaryAgreed.ChangeID,

@@ -1463,8 +1463,18 @@ async function exerciseExplicitToastHide(tab) {
 // exerciseQueueScaleTray opens NeedsYouTray with 15+ pending waiting items across
 // desktop, laptop, phone, and compact phone (390x667), proving viewport fit,
 // independent body scrolling, pinned header/footer, and zero overflow/leaks.
-async function exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, themes) {
+async function exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, viewports, themes) {
   await setViewportAndTheme(tab, viewports[0], themes[0]);
+  // Read an existing brief while another change arrives. The tray is global
+  // and the open brief stays the same through the mixed-request steps.
+  const savedBriefLink = `Array.from(document.querySelectorAll('section[aria-label="Designing"] a'))
+    .find(link => link.textContent.includes("Make weekend book returns easier."))`;
+  const saved = await until(tab, `Boolean(${savedBriefLink})`);
+  if (saved.timed_out) throw new Error("Needs you: the existing brief did not appear in Designing");
+  await evaluate(tab, `(${savedBriefLink}).click()`);
+  const brief = await until(tab, `document.querySelector('main[data-view="brief"]') !== null`);
+  if (brief.timed_out) throw new Error("Needs you: the saved brief did not open");
+
   const toggleReady = await until(
     tab,
     `(() => {
@@ -1553,12 +1563,79 @@ async function exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, 
   }
 
   await setViewportAndTheme(tab, viewports[0], themes[0]);
+  await waitForPaint(tab);
+  const beforeSnapshot = await collectMetrics(tab);
+  const beforeCapture = captureDir ? path.join(scenarioName, "needs-you-before-mixed-arrivals.png") : "";
+  if (captureDir) await capturePNG(tab, path.join(captureDir, beforeCapture));
+  const nextState = await checkTrayReplyPosition(tab, origin, scenarioName, captureDir);
   await evaluate(
     tab,
     `document.querySelector("#highbay-needs-you-tray button[aria-label='Close Needs you']")?.click(), true`
   );
   await waitForPaint(tab);
-  return { viewports: checksByViewport, captures };
+  return { nextState, beforeSnapshot, beforeCapture, check: { viewports: checksByViewport, captures } };
+}
+
+// checkTrayReplyPosition keeps Reply focused through three arrivals and then
+// reopens the tray to check the server's initial order.
+async function checkTrayReplyPosition(tab, origin, scenarioName, captureDir) {
+  await evaluate(tab, `(() => {
+    const row = document.querySelector('#highbay-needs-you-tray [data-kind="message"]');
+    const reply = Array.from(row.querySelectorAll("button")).find(button => button.textContent.trim() === "Reply");
+    window.__queueFocusedReply = reply;
+    reply.focus({ preventScroll: true });
+  })()`);
+  const position = `(() => {
+    const body = document.querySelector("#highbay-needs-you-tray .needs-you-tray-body");
+    const rows = Array.from(body.querySelector(".needs-you-tray-list").children);
+    const reply = window.__queueFocusedReply;
+    return {
+      focused: document.activeElement === reply,
+      row: rows.indexOf(reply.closest("li")),
+      top: reply.getBoundingClientRect().top,
+      scroll: body.scrollTop,
+      requests: rows.map(row => row.querySelector(".needs-you-tray-summary, .needs-you-tray-detail").textContent.trim()),
+    };
+  })()`;
+  const before = await evaluate(tab, position);
+  if (!before.focused || before.row !== 0) throw new Error(`Needs you could not focus its first Reply: ${JSON.stringify(before)}`);
+  const arrivals = [
+    ["queue-follow-up-posted", "Should library cards renew automatically after a move?"],
+    ["queue-terminal-request", "Waiting for input in terminal"],
+    ["queue-proposal-question", "Should members be able to reserve more than one seat?"],
+  ];
+  const expected = [...before.requests];
+  const failures = [];
+  let next;
+  for (const [step, request] of arrivals) {
+    const name = `${scenarioName}/${step}`;
+    await advanceStep(origin, name);
+    next = await waitForRenderedVersion(tab, origin, name);
+    expected.push(request);
+    const after = await evaluate(tab, position);
+    if (!after.focused || after.row !== before.row || Math.abs(after.top - before.top) > 1 ||
+        after.scroll !== before.scroll || JSON.stringify(after.requests) !== JSON.stringify(expected)) {
+      failures.push(`${step} moved Reply or inserted above it: ${JSON.stringify(after)}`);
+    }
+  }
+  if (captureDir) await capturePNG(tab, path.join(captureDir, scenarioName, "needs-you-reply-stays-focused.png"));
+  await evaluate(tab, `document.querySelector("#highbay-needs-you-tray button[aria-label='Close Needs you']").click()`);
+  const closed = await until(tab, 'document.querySelector("#highbay-needs-you-tray") === null');
+  if (closed.timed_out) throw new Error("Needs you did not close before checking its starting order");
+  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+  const opened = await until(tab, 'document.querySelector("#highbay-needs-you-tray")?.getAnimations().length === 0');
+  if (opened.timed_out) throw new Error("Needs you did not reopen after the new requests arrived");
+  const reopened = await evaluate(tab, position);
+  const initialOrder = [arrivals[2][1], arrivals[1][1], ...before.requests, arrivals[0][1]];
+  if (JSON.stringify(reopened.requests) !== JSON.stringify(initialOrder)) {
+    failures.push(`Needs you did not reopen in server order: ${JSON.stringify(reopened.requests)}`);
+  }
+  if (captureDir) await capturePNG(tab, path.join(captureDir, scenarioName, "needs-you-server-order-on-reopen.png"));
+  await evaluate(tab, "delete window.__queueFocusedReply");
+  if (failures.length > 0) {
+    throw new Error(`Needs you changed the open queue:\n${failures.join("\n")}\nBefore: ${JSON.stringify(before)}`);
+  }
+  return next;
 }
 
 // checkLaunchModelsHandoff opens the Models dock from the launch settings
@@ -4636,7 +4713,11 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       )?.querySelector(".channel-from")?.textContent.trim() ?? ""`);
     }
     if (scenarioName === "identity-wake-spoof" && state.step_name === "queue-scale-posted" && queueScaleCheck === null) {
-      queueScaleCheck = await exerciseQueueScaleTray(tab, captureDir, scenarioName, viewports, themes);
+      const result = await exerciseQueueScaleTray(tab, origin, captureDir, scenarioName, viewports, themes);
+      state = result.nextState;
+      beforeSnapshot = result.beforeSnapshot;
+      beforeCapture = result.beforeCapture;
+      queueScaleCheck = result.check;
     }
 
     // 5. Capture the immediate post-update frame at the primary viewport/theme.

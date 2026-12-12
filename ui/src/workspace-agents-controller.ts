@@ -137,32 +137,34 @@ export function createAgentsController(host: AgentsControllerHost) {
       }
     }
 
-    const activeMessageKeys: string[] = [];
+    const activeMessages = new Map<string, number>();
     for (const { request } of waiting) {
       if (request.type === "agent" && request.value.kind === "message" && request.value.message !== undefined) {
-        activeMessageKeys.push(teamMessageRefKey(request.value.message));
+        const message = request.value.message;
+        activeMessages.set(teamMessageRefKey(message), message.sent_at_ms);
       }
     }
-    const activeSet = new Set(activeMessageKeys);
     if (!hasInitializedWaiting) {
-      for (const key of activeMessageKeys) knownMessageKeys.add(key);
+      for (const key of activeMessages.keys()) knownMessageKeys.add(key);
       hasInitializedWaiting = true;
       return;
     }
 
-    let newestNewKey: string | null = null;
-    for (const key of activeMessageKeys) {
-      if (!knownMessageKeys.has(key)) {
-        if (newestNewKey === null) newestNewKey = key;
-        knownMessageKeys.add(key);
+    let latestArrival: { key: string; sentAtMs: number } | null = null;
+    for (const [key, sentAtMs] of activeMessages) {
+      if (knownMessageKeys.has(key)) continue;
+      knownMessageKeys.add(key);
+      if (latestArrival === null || sentAtMs > latestArrival.sentAtMs ||
+          (sentAtMs === latestArrival.sentAtMs && key > latestArrival.key)) {
+        latestArrival = { key, sentAtMs };
       }
     }
-    if (state.arrivalToastKey !== null && !activeSet.has(state.arrivalToastKey)) {
+    if (state.arrivalToastKey !== null && !activeMessages.has(state.arrivalToastKey)) {
       state.arrivalToastKey = null;
     }
     const channelVisible = state.open && state.tab === "channel";
-    if (newestNewKey !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused()) {
-      state.arrivalToastKey = newestNewKey;
+    if (latestArrival !== null && !channelVisible && !state.needsYouOpen && !isNarrowEditableFocused()) {
+      state.arrivalToastKey = latestArrival.key;
       state.dismissMessageError = null;
     }
   }

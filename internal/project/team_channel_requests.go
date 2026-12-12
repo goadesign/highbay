@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"unicode"
 
@@ -141,7 +142,8 @@ func messageDismissed(record Record, target string, message *genchorus.Message) 
 	return false
 }
 
-// channelRequests walks the history Chorus already retained, newest first.
+// channelRequests walks retained history newest first to match replies, then
+// returns outstanding requests in the order they arrived.
 // A missing sequence makes prior requests unknown rather than declaring them
 // resolved. This read keeps no separate copy of the channel across calls.
 func channelRequests(
@@ -208,6 +210,7 @@ func channelRequests(
 			},
 		})
 	}
+	slices.Reverse(requests)
 	return requests, incomplete || next != 0
 }
 

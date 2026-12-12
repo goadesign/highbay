@@ -6753,7 +6753,7 @@ paths:
             tags:
                 - highbay
             summary: list_changes highbay
-            description: List the owner's saved Change Cards for this project, most recently saved first. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card fails the list. Agents use it to find a change_id.
+            description: List the owner's saved Change Cards for this project, newest original brief submission first, with ties by change_id. Each card describes the revision in force, any waiting proposal, the latest verification run, the latest landing Highbay recorded, and when the card was last saved. An open build's result is available from get_build. The list also includes submitted briefs without a first proposal, whether the Architect has opened them, and whether this server can record approvals. An unreadable card or its original brief fails the list. Agents use it to find a change_id.
             operationId: highbay#list_changes
             responses:
                 "200":
@@ -57785,7 +57785,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/ChangeSummary'
-                    description: Saved Change Cards, most recently saved first.
+                    description: Saved Change Cards ordered by original brief submission, newest first.
                     example:
                         - change_id: Molestiae quam repudiandae error rerum.
                           last_merge:
@@ -57921,7 +57921,7 @@ components:
                     type: string
                     description: Opaque value for change detection. It changes when briefs, Change Cards, build targets, verification, agreement placement, the project branch, or the team's latest observed state change. Compare it only for equality.
                     example: Labore optio totam quia velit ea molestiae.
-            description: The project's saved Change Cards, most recently saved first (tie-broken by change_id).
+            description: The project's saved Change Cards, newest original brief submission first, with ties by change_id.
             example:
                 approval_available: false
                 changes:
@@ -99678,7 +99678,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkspaceChange'
-                    description: Accepted briefs and changes whose first agreement is still being designed or reviewed.
+                    description: Accepted briefs and changes being designed or reviewed, newest original brief submission first, with ties by change ID.
                     example:
                         - action: none
                           change_id: Amet vitae.
@@ -99730,7 +99730,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/MergedChange'
-                    description: Agreed changes whose passing result is present in the project branch.
+                    description: Agreed changes whose passing result is present in the project branch, newest landing first, with ties by change ID.
                     example:
                         - change_id: "71"
                           landing:
@@ -99788,7 +99788,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkspaceProposal'
-                    description: Proposals available for agreement, including proposals the owner chose to review later.
+                    description: Proposals available for agreement, including deferred proposals, newest original brief submission first, with ties by change ID.
                     example:
                         - change_id: Impedit iure ipsum non.
                           request_revision: Aut iure adipisci.
@@ -99841,7 +99841,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkspaceAttention'
-                    description: Actual requests requiring the project owner's attention, drawn from readable project state.
+                    description: Actual requests requiring the project owner's attention, drawn from readable project state. Unanswered Project channel requests appear in channel sequence, oldest first.
                     example:
                         - request:
                             type: verdict

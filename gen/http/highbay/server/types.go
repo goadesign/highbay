@@ -1885,11 +1885,11 @@ type GetWorkspaceResponseBody struct {
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -1907,13 +1907,15 @@ type GetWorkspaceResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.
@@ -1943,7 +1945,7 @@ type GetWorkspaceResponseBody struct {
 // ListChangesResponseBody is the type of the "highbay" service "list_changes"
 // endpoint HTTP response body.
 type ListChangesResponseBody struct {
-	// Saved Change Cards, most recently saved first.
+	// Saved Change Cards ordered by original brief submission, newest first.
 	Changes []*ChangeSummaryResponseBody `form:"changes" json:"changes" xml:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*DesigningChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
@@ -2596,11 +2598,11 @@ type DeferProposalResponseBody struct {
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -2618,13 +2620,15 @@ type DeferProposalResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.
@@ -2812,11 +2816,11 @@ type SetAsideChangeResponseBody struct {
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -2834,13 +2838,15 @@ type SetAsideChangeResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.
@@ -2878,11 +2884,11 @@ type RestoreSetAsideChangeResponseBody struct {
 	// target, and verification order. Subjects of the same kind are ordered by ID.
 	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity" json:"activity" xml:"activity"`
-	// Accepted briefs and changes whose first agreement is still being designed or
-	// reviewed.
+	// Accepted briefs and changes being designed or reviewed, newest original
+	// brief submission first, with ties by change ID.
 	Designing []*WorkspaceChangeResponseBody `form:"designing" json:"designing" xml:"designing"`
-	// Proposals available for agreement, including proposals the owner chose to
-	// review later.
+	// Proposals available for agreement, including deferred proposals, newest
+	// original brief submission first, with ties by change ID.
 	ReadyProposals []*WorkspaceProposalResponseBody `form:"ready_proposals" json:"ready_proposals" xml:"ready_proposals"`
 	// Exact ordered agreements currently eligible to add. A caller can submit a
 	// prefix of this list.
@@ -2900,13 +2906,15 @@ type RestoreSetAsideChangeResponseBody struct {
 	CheckableMerges []*BuildTargetResponseBody `form:"checkable_merges" json:"checkable_merges" xml:"checkable_merges"`
 	// Saved titles for the exact agreements shown by this read.
 	AgreementSummaries []*AgreedChangeSummaryResponseBody `form:"agreement_summaries" json:"agreement_summaries" xml:"agreement_summaries"`
-	// Agreed changes whose passing result is present in the project branch.
+	// Agreed changes whose passing result is present in the project branch, newest
+	// landing first, with ties by change ID.
 	Merged []*MergedChangeResponseBody `form:"merged" json:"merged" xml:"merged"`
 	// True when the project has a merged change or a committed Goa Golden Path
 	// repository design readable under Current design.
 	HasCurrentDesign bool `form:"has_current_design" json:"has_current_design" xml:"has_current_design"`
 	// Actual requests requiring the project owner's attention, drawn from readable
-	// project state.
+	// project state. Unanswered Project channel requests appear in channel
+	// sequence, oldest first.
 	Waiting []*WorkspaceAttentionResponseBody `form:"waiting" json:"waiting" xml:"waiting"`
 	// True when Chorus no longer supplies all older Project channel posts, so
 	// unanswered messages may be missing.

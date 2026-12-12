@@ -1467,8 +1467,8 @@ to edit.
 `designing`, `version`, `approval_available`, `initializing_phase?`, `draft_state?`,
 `target_branch?`, `open_build?`).
 
-Lists the project's Change Cards, most recently saved first (ties by
-`change_id`). `designing` holds saved briefs whose Change Cards have not
+Lists the project's Change Cards, newest original brief submission first
+(ties by `change_id`). `designing` holds saved briefs whose Change Cards have not
 been proposed yet. Each entry gives the change ID, an excerpt of its
 brief, the submission time, and the Architect's first read time when
 Highbay has observed that read. While [`init_project`](#init_project) is actively creating a
@@ -1506,8 +1506,8 @@ the project: the branch [`approve_and_merge`](#approve_and_merge) and
 or HEAD is detached, and also when reading it fails; the error is then
 recorded on the read's span and the merge reads the branch again itself.
 `version` changes whenever a listed value, `initializing_phase`, `draft_state`, `target_branch`, agreement placement or `open_build` changes, and also when a build, the
-team, the Story evaluation or the live target changes. A card, build or run
-that cannot be read fails the call instead of being left out.
+team, the Story evaluation or the live target changes. An unreadable card,
+original brief, build, or run fails the call.
 
 `latest_verification` describes the change's most recently accepted run:
 
@@ -1542,6 +1542,9 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 - `has_current_design` is `true` when the project has at least one merged
   change or a committed Goa Golden Path repository design readable under
   **Current design**.
+- `designing` and `ready_proposals` list the newest original brief submissions
+  first. `merged` lists the latest landings first. Both orders use change ID
+  for ties. `waiting` lists unanswered Project channel requests oldest first.
 - Each entry in `designing` (`WorkspaceChange`) carries `change_id`, `summary`,
   and `state` (`brief_saved`, `reading`, or `proposal`). When `state` is
   `proposal` — including a replacement proposal waiting beside an open build or

@@ -17741,7 +17741,7 @@ func ValidateListChangesResultRepositoryStrategyTransport(value ListChangesResul
 
 // ListChangesResultTransport stores JSON fields until they have been validated.
 type ListChangesResultTransport struct {
-	// Saved Change Cards, most recently saved first.
+	// Saved Change Cards ordered by original brief submission, newest first.
 	Changes []*ListChangesResultChangeSummaryTransport `json:"changes"`
 	// Saved briefs without a Change Card, most recently submitted first.
 	Designing []*ListChangesResultDesigningChangeTransport `json:"designing"`
