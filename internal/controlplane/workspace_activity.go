@@ -5,21 +5,27 @@ import (
 	"cmp"
 	"slices"
 	"strings"
-	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 )
 
-// activityWork records work and its source time while selecting each subject's current entry.
+// activityWork associates each entry with its exact, stable subject.
 type activityWork struct {
 	subject genhighbay.WorkspaceActivitySubject
 	key     string
 	work    *genhighbay.WorkspaceActivityWork
-	at      time.Time
+}
+
+// activitySubjectOrder puts subject kinds in the order of the project journey.
+var activitySubjectOrder = map[genhighbay.WorkspaceActivitySubjectKind]int{
+	genhighbay.WorkspaceActivitySubjectKindProject:      0,
+	genhighbay.WorkspaceActivitySubjectKindChange:       1,
+	genhighbay.WorkspaceActivitySubjectKindBuild:        2,
+	genhighbay.WorkspaceActivitySubjectKindVerification: 3,
 }
 
 // selectWorkspaceActivity relates live role work to its exact saved subject.
-// A report bound to an old build target cannot describe its successor.
+// New reports do not move their subject or change team order within it.
 func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecking bool) []*genhighbay.WorkspaceActivity {
 	project := genhighbay.NewWorkspaceActivitySubjectProject(&genhighbay.ProjectActivitySubject{})
 	briefs := make(map[string]briefRecord, len(state.pendingBriefs))
@@ -65,7 +71,7 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 			key = "change:" + changeID
 		}
 		entries = append(entries, activityWork{
-			subject: subject, key: key, at: roleActivityTime(role),
+			subject: subject, key: key,
 			work: &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorAgent(work)},
 		})
 	}
@@ -73,10 +79,10 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 	// Server-owned operations join the same ordered work without a second read.
 	operation := func(
 		subject genhighbay.WorkspaceActivitySubject, key string,
-		kind genhighbay.WorkspaceOperationActivity, at time.Time,
+		kind genhighbay.WorkspaceOperationActivity,
 	) {
 		entries = append(entries, activityWork{
-			subject: subject, key: key, at: at,
+			subject: subject, key: key,
 			work: &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorHighbay(kind)},
 		})
 	}
@@ -98,26 +104,25 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 			entries = append(entries, activityWork{
 				subject: genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID)),
 				key:     "change:" + changeID,
-				at:      activityTimestamp(update.Item.AcceptedAt),
 				work:    &genhighbay.WorkspaceActivityWork{Actor: genhighbay.NewWorkspaceActivityActorDesignUpdate(queued)},
 			})
 		}
 	}
 	if state.list.InitializingPhase != nil {
-		operation(project, "project", "initializing", time.Time{})
+		operation(project, "project", "initializing")
 	} else if baselineChecking {
-		operation(project, "project", "baseline", time.Time{})
+		operation(project, "project", "baseline")
 	}
 	if state.storyRefreshState == storyRefreshStateRunning {
 		if changeID, _ := activeWorkspaceProposal(state.records, owner); changeID != "" {
 			subject := genhighbay.NewWorkspaceActivitySubjectChange(genhighbay.WorkspaceActivitySubjectBranchChange(changeID))
-			operation(subject, "change:"+changeID, "evaluating_design", time.Time{})
+			operation(subject, "change:"+changeID, "evaluating_design")
 		}
 	}
 	if open, target := state.list.OpenBuild, state.target; open != nil && target != nil && !target.Paused {
 		if _, preparing := target.Setup.Progress.AsPreparing(); preparing {
 			subject := genhighbay.NewWorkspaceActivitySubjectBuild(target.Target.ID)
-			operation(subject, "build:"+string(target.Target.ID), "build_setup", activityTimestamp(open.StartedAt))
+			operation(subject, "build:"+string(target.Target.ID), "build_setup")
 		}
 		if check := target.Verification; check != nil {
 			attempt := check.LatestAttempt
@@ -131,19 +136,25 @@ func selectWorkspaceActivity(state *projectChanges, owner string, baselineChecki
 				if attempt.State == "passed" {
 					kind = "verification_passed"
 				}
-				operation(subject, "run:"+attempt.RunID, kind, activityTimestamp(attempt.AcceptedAt))
+				operation(subject, "run:"+attempt.RunID, kind)
 			}
 		}
 	}
 
-	slices.SortStableFunc(entries, func(a, b activityWork) int { return b.at.Compare(a.at) })
-	groups := make(map[string]*genhighbay.WorkspaceActivity)
+	// Preserve team and saved queue order among entries for the same subject.
+	slices.SortStableFunc(entries, func(a, b activityWork) int {
+		return cmp.Or(
+			cmp.Compare(activitySubjectOrder[a.subject.Kind()], activitySubjectOrder[b.subject.Kind()]),
+			strings.Compare(a.key, b.key),
+		)
+	})
 	result := make([]*genhighbay.WorkspaceActivity, 0)
+	var group *genhighbay.WorkspaceActivity
+	var key string
 	for _, entry := range entries {
-		group := groups[entry.key]
-		if group == nil {
+		if group == nil || key != entry.key {
 			group = &genhighbay.WorkspaceActivity{Subject: entry.subject}
-			groups[entry.key] = group
+			key = entry.key
 			result = append(result, group)
 		}
 		group.Work = append(group.Work, entry.work)
@@ -237,18 +248,4 @@ func workspaceActiveDesignUpdate(update *savedDesignUpdate) bool {
 // assigned target is current and the build is open for work.
 func workerHasActiveTarget(facts ObservedWorkspaceWork, current genhighbay.BuildTargetID, paused bool) bool {
 	return !paused && current != "" && facts.AssignedTarget == current
-}
-
-// roleActivityTime orders roles using only timestamps already observed in the snapshot.
-func roleActivityTime(role *genhighbay.TeamRoleState) time.Time {
-	if role.Progress != nil {
-		return activityTimestamp(role.Progress.UpdatedAt)
-	}
-	return activityTimestamp(cmp.Or(derefString(role.ActivitySince), derefString(role.StateSince)))
-}
-
-// activityTimestamp orders a missing or unknown time after observed times.
-func activityTimestamp(raw string) time.Time {
-	at, _ := time.Parse(time.RFC3339Nano, raw)
-	return at
 }

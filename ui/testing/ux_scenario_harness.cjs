@@ -3639,7 +3639,7 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       if (settled.timed_out) throw new Error("Activity overflow did not finish opening the panel");
       before.push(await evaluate(target, measure));
     }
-    const next = await advanceStep(origin, scenario + "/tester-joins");
+    await advanceStep(origin, scenario + "/tester-joins");
     for (const [index, [target, viewport]] of readers.entries()) {
       await activate(target);
       await waitForRenderedVersion(target, origin, scenario + "/tester-joins");
@@ -3716,7 +3716,42 @@ async function checkActivityOverflow(tab, dt, origin, scenario, state, viewports
       if (reopened.timed_out) throw new Error(`Activity overflow (${size}) did not remeasure on reopening`);
       await capture(target, size + "-reopened");
     }
-    return next;
+    // A later Tester report must not move the checklist the reader focused.
+    await activate(tab);
+    await evaluate(tab, `(() => {
+      const list = document.querySelector(".activity-panel-details");
+      list.scrollTop = 0;
+      list.querySelector("[data-activity-role]").focus({preventScroll: true});
+    })()`);
+    const readingPosition = `(() => {
+      const panel = document.querySelector(".workspace-activity-panel");
+      const list = panel.querySelector(".activity-panel-details");
+      const rows = Array.from(list.querySelectorAll("[data-activity-role]"));
+      const title = row => row.querySelector(".activity-panel-role-title strong").textContent;
+      const focused = document.activeElement?.closest("[data-activity-role]");
+      const tester = rows.find(row => title(row) === "Tester");
+      return {
+        headline: panel.querySelector(".activity-panel-line strong").textContent,
+        roles: rows.map(title),
+        builderTop: rows.find(row => title(row).startsWith("Builder")).offsetTop,
+        focused: focused === null ? null : title(focused),
+        scroll: list.scrollTop,
+        testerStep: tester.querySelector('[data-state="in_progress"]').textContent,
+      };
+    })()`;
+    const reading = await evaluate(tab, readingPosition);
+    await advanceStep(origin, scenario + "/tester-reports-next-step");
+    const published = await waitForRenderedVersion(tab, origin, scenario + "/tester-reports-next-step");
+    const updated = await evaluate(tab, readingPosition);
+    if (!reading.focused?.startsWith("Builder") || updated.headline !== reading.headline ||
+        updated.headline !== updated.roles[0] || JSON.stringify(updated.roles) !== JSON.stringify(reading.roles) ||
+        updated.builderTop !== reading.builderTop || updated.focused !== reading.focused ||
+        updated.scroll !== reading.scroll || updated.testerStep === reading.testerStep) {
+      throw new Error(`A Tester update moved the focused Builder or the panel headline:
+        before ${JSON.stringify(reading)}; after ${JSON.stringify(updated)}`);
+    }
+    await capture(tab, "desktop-tester-reported-next-step");
+    return published;
   } finally {
     await closeTab(reader);
     await dt.send("Target.disposeBrowserContext", { browserContextId });

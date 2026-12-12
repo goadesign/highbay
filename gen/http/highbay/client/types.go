@@ -1881,8 +1881,9 @@ type GetWorkspaceResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -2591,8 +2592,9 @@ type DeferProposalResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -2806,8 +2808,9 @@ type SetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -2871,8 +2874,9 @@ type RestoreSetAsideChangeResponseBody struct {
 	Version *string `form:"version,omitempty" json:"version,omitempty" xml:"version,omitempty"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshotResponseBody `form:"team,omitempty" json:"team,omitempty" xml:"team,omitempty"`
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*WorkspaceActivityResponseBody `form:"activity,omitempty" json:"activity,omitempty" xml:"activity,omitempty"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -12754,8 +12758,8 @@ type TeamSnapshotResponseBody struct {
 type WorkspaceActivityResponseBody struct {
 	// The work's project, change, build target, or verification run.
 	Subject *WorkspaceActivitySubjectResponseBody `form:"subject,omitempty" json:"subject,omitempty" xml:"subject,omitempty"`
-	// The selected work first, followed by the other active roles or operations
-	// for this subject.
+	// Current agents in team order, followed by saved Design updates in queue
+	// order and Highbay operations.
 	Work []*WorkspaceActivityWorkResponseBody `form:"work,omitempty" json:"work,omitempty" xml:"work,omitempty"`
 }
 

@@ -54,9 +54,9 @@ var WorkspaceDesignUpdateActivity = Type("WorkspaceDesignUpdateActivity", func()
 	Required("update_id", "request_revision", "kind", "phase", "has_answers")
 })
 
-// WorkspaceActivity records the selected activity and other current work for one subject.
+// WorkspaceActivity records the current work for one subject in stable order.
 var WorkspaceActivity = Type("WorkspaceActivity", func() {
-	Description("Current observed activity for one subject, with the selected work first and any other work on that subject following.")
+	Description("Current observed activity for one subject, in an order that is independent of progress updates.")
 	OneOf("subject", "The work's project, change, build target, or verification run.", func() {
 		TypeName("WorkspaceActivitySubject")
 		Attribute("project", ProjectActivitySubject)
@@ -64,7 +64,7 @@ var WorkspaceActivity = Type("WorkspaceActivity", func() {
 		Attribute("build", BuildTargetID)
 		Attribute("verification", VerificationActivitySubject)
 	})
-	Attribute("work", ArrayOf(WorkspaceActivityWork), "The selected work first, followed by the other active roles or operations for this subject.", func() {
+	Attribute("work", ArrayOf(WorkspaceActivityWork), "Current agents in team order, followed by saved Design updates in queue order and Highbay operations.", func() {
 		MinLength(1)
 	})
 	Required("subject", "work")

@@ -6276,13 +6276,13 @@ type WaitForTestWriterAssignmentPayload struct {
 	SinceVersion *string
 }
 
-// Current observed activity for one subject, with the selected work first and
-// any other work on that subject following.
+// Current observed activity for one subject, in an order that is independent
+// of progress updates.
 type WorkspaceActivity struct {
 	// The work's project, change, build target, or verification run.
 	Subject WorkspaceActivitySubject
-	// The selected work first, followed by the other active roles or operations
-	// for this subject.
+	// Current agents in team order, followed by saved Design updates in queue
+	// order and Highbay operations.
 	Work []*WorkspaceActivityWork
 }
 
@@ -6423,8 +6423,9 @@ type WorkspaceOverview struct {
 	Version string
 	// The project team's last observed role states and Chorus connectivity.
 	Team *TeamSnapshot
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*WorkspaceActivity
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -21643,8 +21644,8 @@ func validatejsonWorkspaceActivitySubjectBranchChangeTransport(value jsonWorkspa
 type jsonWorkspaceActivityTransport struct {
 	// The work's project, change, build target, or verification run.
 	Subject *jsonWorkspaceActivitySubjectTransport `json:"subject"`
-	// The selected work first, followed by the other active roles or operations
-	// for this subject.
+	// Current agents in team order, followed by saved Design updates in queue
+	// order and Highbay operations.
 	Work []*jsonWorkspaceActivityWorkTransport `json:"work"`
 }
 
@@ -22162,8 +22163,9 @@ type jsonWorkspaceOverviewTransport struct {
 	Version *string `json:"version"`
 	// The project team's last observed role states and Chorus connectivity.
 	Team *jsonTeamSnapshotTransport `json:"team"`
-	// Current observed work and queued Design updates grouped by subject, newest
-	// subject first. Empty when there is no current work.
+	// Current observed work and queued Design updates in project, change, build
+	// target, and verification order. Subjects of the same kind are ordered by ID.
+	// Empty when there is no current work.
 	Activity []*jsonWorkspaceActivityTransport `json:"activity"`
 	// Accepted briefs and changes whose first agreement is still being designed or
 	// reviewed.
@@ -110651,7 +110653,7 @@ func validateWorkspaceActivityJSONValue(path string, value any, description stri
 		case "work":
 			if err := validateWorkspaceActivityJSONValue3(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "The selected work first, followed by the other active roles or operations for this subject.",
+				typed[key], "Current agents in team order, followed by saved Design updates in queue order and Highbay operations.",
 			); err != nil {
 				return err
 			}
@@ -111578,7 +111580,7 @@ func validateWorkspaceOverviewJSONValue(path string, value any, description stri
 		case "activity":
 			if err := validateWorkspaceOverviewJSONValue2(
 				generatedJSONChildPath(path, key, false),
-				typed[key], "Current observed work and queued Design updates grouped by subject, newest subject first. Empty when there is no current work.",
+				typed[key], "Current observed work and queued Design updates in project, change, build target, and verification order. Subjects of the same kind are ordered by ID. Empty when there is no current work.",
 			); err != nil {
 				return err
 			}

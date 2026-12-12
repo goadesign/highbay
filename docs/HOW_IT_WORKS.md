@@ -156,7 +156,9 @@ That card records one request and the design revisions associated with it.
 
 Open the activity panel at the bottom of the workspace to follow reported
 steps as the Architect designs a change or the Builder and Tester work on the
-build. When an agent waits between turns, the panel says **Between steps**
+build. The viewed subject appears first. Work that needs your attention leads
+each subject, and agents in the same state group keep their places as they
+report progress. When an agent waits between turns, the panel says **Between steps**
 and keeps the checklist for its current assignment. The panel links to each
 agent's terminal and recent posts in **Project channel**. If the Architect
 stops before opening a saved request, use

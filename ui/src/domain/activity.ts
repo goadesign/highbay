@@ -13,7 +13,7 @@ interface ActivitySubjectRows {
 
 // selectActivityRows attaches registered roles to the server's assignment-scoped
 // work. Within each subject, attention comes first and live work second.
-// Rows of equal priority keep the server's newest-first order, including its steps.
+// Rows of equal priority keep the server's fixed order and reported steps.
 export function selectActivityRows(
   activity: readonly WorkspaceActivity[],
   roles: readonly TeamRoleState[],

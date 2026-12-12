@@ -4014,27 +4014,27 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   for (const { states, first, order } of [
     {
       states: ["working", "working", "working"],
-      first: "Tester",
-      order: ["tester", "builder-loans", "builder-catalog"],
+      first: "Builder · Catalog",
+      order: ["builder-catalog", "builder-loans", "tester"],
     },
     {
       states: ["working", "working", "permission"],
-      first: "Builder · Catalog",
-      order: ["builder-catalog", "tester", "builder-loans"],
+      first: "Tester",
+      order: ["tester", "builder-catalog", "builder-loans"],
     },
     {
       states: ["between_steps", "working", "stopped"],
       first: "Builder · Loans",
-      order: ["builder-loans", "tester", "builder-catalog"],
+      order: ["builder-loans", "builder-catalog", "tester"],
     },
   ]) {
-    const activity = renderProjectActivity([roster[2], roster[1], roster[0]].map((role, index) => ({
+    const activity = renderProjectActivity(roster.map((role, index) => ({
       actor: { type: "agent", value: { handle: role.handle, state: states[index], steps: [] } },
     })));
     assert.ok(activity.includes(`class="activity-panel-line"><strong>${first}</strong>`),
       "the headline names the first agent in the ordered activity");
     assert.deepEqual(Array.from(activity.matchAll(/data-activity-role="([^"]+)"/g), (match) => match[1]), order,
-      "both the headline and the expanded rows prioritize attention, then recent live work");
+      "the headline and rows prioritize attention, then live work, while keeping team order within each group");
   }
   const mixedRoster = [
     { ...roster[2], availability: "connected", terminal_managed: false },

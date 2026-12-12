@@ -98836,7 +98836,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkspaceActivityWork'
-                    description: The selected work first, followed by the other active roles or operations for this subject.
+                    description: Current agents in team order, followed by saved Design updates in queue order and Highbay operations.
                     example:
                         - actor:
                             type: agent
@@ -98877,7 +98877,7 @@ components:
                                       status: pending
                                       title: m8
                     minItems: 1
-            description: Current observed activity for one subject, with the selected work first and any other work on that subject following.
+            description: Current observed activity for one subject, in an order that is independent of progress updates.
             example:
                 subject:
                     type: verification
@@ -99695,7 +99695,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/WorkspaceActivity'
-                    description: Current observed work and queued Design updates grouped by subject, newest subject first. Empty when there is no current work.
+                    description: Current observed work and queued Design updates in project, change, build target, and verification order. Subjects of the same kind are ordered by ID. Empty when there is no current work.
                     example:
                         - subject:
                             type: verification

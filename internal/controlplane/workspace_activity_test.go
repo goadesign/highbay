@@ -12,23 +12,64 @@ import (
 )
 
 // TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild verifies that two
-// reporters working on different changes both appear under the same target.
+// reporters on different changes keep their team order under the same target.
 func TestWorkspaceActivityKeepsBothAgreementsOnTheirBuild(t *testing.T) {
 	t.Parallel()
 	state, targetID := activityBuildFixture()
 
-	activity := selectWorkspaceActivity(state, "alice", false)
-	require.Len(t, activity, 1)
-	target, ok := activity[0].Subject.AsBuild()
-	require.True(t, ok)
-	assert.Equal(t, targetID, target)
-	require.Len(t, activity[0].Work, 2)
-	for i, handle := range []string{"builder-credits", "builder-refunds"} {
-		agent, ok := activity[0].Work[i].Actor.AsAgent()
+	for _, report := range []struct{ updatedAt, step string }{
+		{"2026-12-10T08:01:00Z", "Check the saved agreement"},
+		{"2026-12-10T08:03:00Z", "Check the service contract"},
+	} {
+		second := state.workspaceTeam.Snapshot.Roles[1].Progress
+		second.UpdatedAt, second.Steps[0].Title = report.updatedAt, report.step
+		activity := selectWorkspaceActivity(state, "alice", false)
+		require.Len(t, activity, 1)
+		target, ok := activity[0].Subject.AsBuild()
 		require.True(t, ok)
-		assert.Equal(t, handle, agent.Handle)
-		require.Len(t, agent.Steps, 1)
-		assert.Equal(t, "Check the saved agreement", agent.Steps[0].Title)
+		assert.Equal(t, targetID, target)
+		require.Len(t, activity[0].Work, 2)
+		for index, want := range []struct{ handle, step string }{
+			{"builder-refunds", "Check the saved agreement"},
+			{"builder-credits", report.step},
+		} {
+			agent, ok := activity[0].Work[index].Actor.AsAgent()
+			require.True(t, ok)
+			assert.Equal(t, want.handle, agent.Handle)
+			require.Len(t, agent.Steps, 1)
+			assert.Equal(t, want.step, agent.Steps[0].Title)
+		}
+	}
+}
+
+// TestWorkspaceActivityKeepsSubjectOrder checks two open subjects before and
+// after the second subject receives the newest report.
+func TestWorkspaceActivityKeepsSubjectOrder(t *testing.T) {
+	t.Parallel()
+	first, second := "add-credits", "limit-refunds"
+	architect := &genhighbay.TeamRoleState{
+		Handle: "architect", Role: "guide", Availability: "running", State: "working",
+		Progress: &genhighbay.TeamRoleProgress{ChangeID: &second},
+	}
+	skeptic := &genhighbay.TeamRoleState{
+		Handle: "skeptic", Role: "skeptic", Availability: "running", State: "working",
+		Progress: &genhighbay.TeamRoleProgress{ChangeID: &first, UpdatedAt: "2026-12-10T08:02:00Z"},
+	}
+	state := &projectChanges{
+		list: &genhighbay.ChangeList{},
+		workspaceTeam: WorkspaceTeam{Snapshot: &genhighbay.TeamSnapshot{
+			Roles: []*genhighbay.TeamRoleState{architect, skeptic},
+		}},
+	}
+	for _, updatedAt := range []string{"2026-12-10T08:01:00Z", "2026-12-10T08:03:00Z"} {
+		architect.Progress.UpdatedAt = updatedAt
+		activity := selectWorkspaceActivity(state, "alice", false)
+		require.Len(t, activity, 2)
+		for index, id := range []string{first, second} {
+			subject, ok := activity[index].Subject.AsChange()
+			require.True(t, ok)
+			assert.Equal(t, genhighbay.WorkspaceActivitySubjectBranchChange(id), subject)
+		}
 	}
 }
 
@@ -61,7 +102,7 @@ func TestWorkspaceActivityKeepsChecklistsBetweenSteps(t *testing.T) {
 	activity = selectWorkspaceActivity(state, "alice", false)
 	require.Len(t, activity, 1)
 	require.Len(t, activity[0].Work, 2)
-	agent, ok := activity[0].Work[1].Actor.AsAgent()
+	agent, ok := activity[0].Work[0].Actor.AsAgent()
 	require.True(t, ok)
 	assert.Equal(t, builder.Handle, agent.Handle)
 	assert.Equal(t, "working", agent.State)
@@ -299,7 +340,7 @@ func activityBuildFixture() (*projectChanges, genhighbay.BuildTargetID) {
 		}},
 		workspaceTeam: WorkspaceTeam{
 			Snapshot: &genhighbay.TeamSnapshot{Roles: []*genhighbay.TeamRoleState{
-				worker("refunds", "2026-12-10T08:01:00Z"), worker("credits", "2026-12-10T08:02:00Z"),
+				worker("refunds", "2026-12-10T08:02:00Z"), worker("credits", "2026-12-10T08:01:00Z"),
 			}},
 			ObservedWork: map[string]ObservedWorkspaceWork{
 				"builder-refunds": {AssignedTarget: id},

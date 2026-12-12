@@ -26,6 +26,7 @@ var scenarios = map[string][]step{
 		{name: "agreement-ready", run: prepareBuild},
 		{name: "builder-reports-first", run: reportBuilderBeforeTester},
 		{name: "tester-joins", run: reportTesterJoiningActivity},
+		{name: "tester-reports-next-step", run: reportTesterNextActivityStep},
 		{name: "workers-between-turns", run: pauseWorkerTurns},
 	},
 	"build-activity-recovery": {
