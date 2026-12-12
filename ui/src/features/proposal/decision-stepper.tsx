@@ -221,7 +221,7 @@ export function DecisionStepper({
           label, inDraft: active.ambiguity?.draft_option === label,
         })) ?? []}
         progress={localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : undefined}
-        headerAction={reviewLater}
+        headerAction={standing?.kind === "changed_commitment" ? undefined : reviewLater}
         answer={active.answer} answerNotice={answerNotice} draft={draft} disabled={disabled}
         impactSummary={summary} onDraft={onDraft} onAnswer={(answer) => onAnswer(active, answer)}
         onSkip={onSkip} onBack={onBack}

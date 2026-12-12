@@ -320,7 +320,7 @@ export function ProposalView({
       questionIdentity={JSON.stringify([changeID, revision.request_revision, activeQuestionKey])}
       snapshot={snapshot} questions={editorQuestions} activeKey={activeQuestionKey} draft={activeDraft}
       disabled={disabled} previewOption={previewOption} onPreview={openPreview}
-      reviewLater={decisionKey === undefined ? reviewLater : undefined}
+      reviewLater={reviewLater}
       onDraft={(nextDraft) => {
         if (decisionKey === activeQuestionKey && editingAnswer === undefined && activeQuestion !== undefined) {
           onDraft(nextDraft, activeQuestion.text);
