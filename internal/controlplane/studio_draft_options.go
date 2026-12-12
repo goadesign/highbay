@@ -41,6 +41,14 @@ func (record storedChangeCard) studioAppliedAnswers(revision storedRevision) map
 				continue
 			}
 		}
+		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
+			choice := studioAppliedChoice{}
+			saved := findRecordedDecisionAnswer(revision.decisionAnswers, removal.DecisionKey)
+			if removal.Action == "keep" && saved != nil && saved.Status != decisionStatusSuperseded {
+				choice.commitment = removal.Previous.Commitment
+			}
+			choices[removal.DecisionKey] = choice
+		}
 		for answer := range answersForUpdate(update) {
 			choice := studioAppliedChoice{}
 			saved := findRecordedDecisionAnswer(revision.decisionAnswers, answer.DecisionKey)
@@ -59,12 +67,19 @@ func (record storedChangeCard) studioAppliedAnswers(revision storedRevision) map
 // studioSnapshotDecisions associates each option with the exact revision's
 // implemented choice without changing the stored evaluation.
 func studioSnapshotDecisions(
-	authored []*genhighbay.StudioDecision, applied map[string]studioAppliedChoice,
+	authored []*genhighbay.StudioDecision, assessment revisionDecisionAssessment,
 ) []*genhighbay.RevisionDecision {
 	decisions := make([]*genhighbay.RevisionDecision, 0, len(authored))
 	for _, decision := range authored {
-		choice, answered := applied[decision.Key]
-		current := draftOptionAtRevision(decision, choice, answered)
+		choice, answered := assessment.applied[decision.Key]
+		current := assessment.inDraft[decision.Key]
+		if current == nil {
+			current = draftOptionAtRevision(decision, choice, answered)
+		}
+		standing, assessed := assessment.standing[decision.Key]
+		if !assessed {
+			standing = genhighbay.NewDecisionStandingOpen(&genhighbay.OpenDecision{})
+		}
 		options := make([]*genhighbay.RevisionOption, 0, len(decision.Options))
 		for _, option := range decision.Options {
 			options = append(options, &genhighbay.RevisionOption{
@@ -85,6 +100,7 @@ func studioSnapshotDecisions(
 			ArchitectView:      decision.ArchitectView,
 			AddressesFindingID: decision.AddressesFindingID,
 			Options:            options,
+			Assessment:         &genhighbay.DecisionAssessment{Standing: standing},
 		})
 	}
 	return decisions
@@ -98,9 +114,7 @@ func draftOptionAtRevision(
 ) *genhighbay.StudioDecisionOption {
 	if answered {
 		if choice.commitment != "" {
-			if option := optionWithCommitment(decision, choice.commitment); option != nil {
-				return option
-			}
+			return optionWithCommitment(decision, choice.commitment)
 		}
 		return findDecisionOption(decision.Options, choice.label)
 	}

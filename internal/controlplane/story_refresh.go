@@ -654,22 +654,26 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 	folder = filepath.Join(folder, draftFolderName)
 	if op == nil {
 		return &genhighbay.StoryRefresh{
-			State:       storyRefreshStateNone,
-			DraftFolder: folder,
-			Stories:     []*genhighbay.StorySummary{},
-			Diagnostics: []*genhighbay.StudioDesignDiagnostic{},
-			Message:     "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
+			State:            storyRefreshStateNone,
+			DraftFolder:      folder,
+			Stories:          []*genhighbay.StorySummary{},
+			Diagnostics:      []*genhighbay.StudioDesignDiagnostic{},
+			Decisions:        []*genhighbay.DraftDecision{},
+			DecisionRemovals: []*genhighbay.DecisionRemoval{},
+			Message:          "No Story refresh has run for this workspace yet; call refresh_story to evaluate the draft design.",
 		}
 	}
 	id := op.id
 	digest := op.snapshotDigest
 	res := &genhighbay.StoryRefresh{
-		OpID:           &id,
-		DraftFolder:    folder,
-		State:          op.state,
-		SnapshotDigest: &digest,
-		Stories:        []*genhighbay.StorySummary{},
-		Diagnostics:    []*genhighbay.StudioDesignDiagnostic{},
+		OpID:             &id,
+		DraftFolder:      folder,
+		State:            op.state,
+		SnapshotDigest:   &digest,
+		Stories:          []*genhighbay.StorySummary{},
+		Diagnostics:      []*genhighbay.StudioDesignDiagnostic{},
+		Decisions:        []*genhighbay.DraftDecision{},
+		DecisionRemovals: []*genhighbay.DecisionRemoval{},
 	}
 	if op.evalOutcome != "" {
 		outcome := op.evalOutcome
@@ -715,9 +719,8 @@ func storyRefreshResultFromOp(op *storyRefreshOp, folder string) *genhighbay.Sto
 }
 
 // readStoryRefreshResult reads the chosen operation, or the current operation
-// when op is nil. The advice uses current answers on the exact saved revisions
-// the operation evaluated alongside the draft. Answering a Decision can change
-// the advice even if the draft files and Story evaluation stay the same.
+// when op is nil. The assessment compares the evaluated draft with the exact
+// saved revisions in the operation's draft history.
 func (c *ControlPlane) readStoryRefreshResult(
 	key storyRefreshKey, op *storyRefreshOp,
 ) (*genhighbay.StoryRefresh, error) {
@@ -727,78 +730,30 @@ func (c *ControlPlane) readStoryRefreshResult(
 	}
 	result := storyRefreshResultFromOp(op, key.workspaceDir)
 	var revisions []draftDesignRevision
-	var decisions []*genhighbay.StudioDecision
+	var evaluation *designeval.SystemEvaluation
 	if op != nil && op.state == storyRefreshStateSucceeded && op.systemEval != nil {
-		revisions, decisions = op.revisions, op.systemEval.Decisions
+		revisions, evaluation = op.revisions, op.systemEval
 	}
 	c.storyRefreshMu.Unlock()
-	if len(revisions) == 0 || len(decisions) == 0 {
+	if evaluation == nil {
 		return result, nil
 	}
 
 	c.mu.RLock()
 	defer c.mu.RUnlock()
-	var advice []string
-	for _, revision := range revisions {
-		if !revision.InDraft {
-			continue
-		}
-		record, found, err := c.cards.load(revision.Ref.ChangeID)
-		if err != nil {
-			return nil, err
-		}
-		if !found || record.owner != key.owner {
-			continue
-		}
-		base := record.latest()
-		if base.card.RequestRevision != revision.Ref.RequestRevision {
-			continue
-		}
-		for _, changed := range changedConfirmedCommitments(base, decisions) {
-			if !slices.Contains(advice, changed) {
-				advice = append(advice, changed)
-			}
-		}
+	basis, err := c.readDecisionBasis(key.owner, precedingChangeRevisions(revisions, ""), true)
+	if err != nil {
+		return nil, err
 	}
-	if len(advice) > 0 {
-		result.Message += "\n" + strings.Join(advice, "\n")
+	assessment := basis.assess("", evaluation, nil)
+	for _, decision := range evaluation.Decisions {
+		result.Decisions = append(result.Decisions, &genhighbay.DraftDecision{
+			Key:        decision.Key,
+			Assessment: &genhighbay.DecisionAssessment{Standing: assessment.standing[decision.Key]},
+		})
 	}
+	result.DecisionRemovals = nonNilSlice(assessment.removals)
 	return result, nil
-}
-
-// changedConfirmedCommitments compares the same option before and after a
-// draft edit. A relabeling keeps authorization if the exact words still exist.
-func changedConfirmedCommitments(base storedRevision, decisions []*genhighbay.StudioDecision) []string {
-	var advice []string
-	for _, answer := range base.decisionAnswers {
-		if answer.Status != decisionStatusConfirmed || answer.Commitment == nil {
-			continue
-		}
-		original := *answer.Commitment
-		draft := findDecision(decisions, answer.DecisionKey)
-		if draft == nil || optionWithCommitment(draft, original) != nil {
-			continue
-		}
-		before := findDecision(base.systemEval.Decisions, answer.DecisionKey)
-		if before == nil {
-			continue
-		}
-		previous := optionWithCommitment(before, original)
-		if previous == nil {
-			continue
-		}
-		proposed := findDecisionOption(draft.Options, previous.Label)
-		if proposed == nil || proposed.Draft || proposed.Commitment == nil {
-			continue
-		}
-		advice = append(advice, fmt.Sprintf(
-			"Decision %s's confirmed commitment changed from %q to %q. "+
-				"If the meaning is the same, restore %q so the person isn't asked again. "+
-				"If the meaning changed, keep %q and the person will be asked to confirm it.",
-			answer.DecisionKey, original, *proposed.Commitment, original, *proposed.Commitment,
-		))
-	}
-	return advice
 }
 
 // storyRefreshDiagnostic formats a caller-safe diagnostic from err with private

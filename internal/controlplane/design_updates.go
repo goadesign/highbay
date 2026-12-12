@@ -74,7 +74,7 @@ func (c *ControlPlane) SubmitDesignUpdate(
 func (c *ControlPlane) CancelDesignUpdate(
 	ctx context.Context, p *genhighbay.CancelDesignUpdatePayload,
 ) (*genhighbay.DesignUpdate, error) {
-	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, _ storedRevision) error {
+	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, _ storedChangeCard) error {
 		switch update.Item.Status.Kind() {
 		case genhighbay.DesignUpdateStateKindPending:
 			update.Item.Status = genhighbay.NewDesignUpdateStateCancelled(&genhighbay.DesignUpdateCancelled{})
@@ -97,12 +97,12 @@ func (c *ControlPlane) CancelDesignUpdate(
 func (c *ControlPlane) ResolveDesignUpdate(
 	ctx context.Context, p *genhighbay.ResolveDesignUpdatePayload,
 ) (*genhighbay.DesignUpdate, error) {
-	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, revision storedRevision) error {
+	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) error {
 		attention, ok := update.Item.Status.AsNeedsAttention()
 		if !ok || attention.Attention.Kind() != genhighbay.DesignUpdateObstacleKindConflict {
 			return genhighbay.MakeConflict(errors.New("this Design update has no overlapping edit to resolve"))
 		}
-		if update.ResolveAgainst != revision.card.RequestRevision {
+		if update.ResolveAgainst != record.latest().card.RequestRevision {
 			return genhighbay.MakeConflict(errors.New("the proposal changed since this conflict was prepared; reopen the Design update"))
 		}
 		switch p.Resolution {
@@ -232,7 +232,7 @@ func (c *ControlPlane) addDesignUpdate(
 
 // transitionDesignUpdate saves the owner's state transition on a named row.
 func (c *ControlPlane) transitionDesignUpdate(
-	ctx context.Context, changeID, updateID string, change func(*savedDesignUpdate, storedRevision) error,
+	ctx context.Context, changeID, updateID string, change func(*savedDesignUpdate, storedChangeCard) error,
 ) (*genhighbay.DesignUpdate, error) {
 	principal, ok := PrincipalFromContext(ctx)
 	if !ok {
@@ -249,7 +249,7 @@ func (c *ControlPlane) transitionDesignUpdate(
 		return nil, genhighbay.MakeNotFound(errors.New("the Design update does not exist on this change"))
 	}
 	wasApplying := update.Item.Status.Kind() == genhighbay.DesignUpdateStateKindApplying
-	if err := change(update, record.latest()); err != nil {
+	if err := change(update, record); err != nil {
 		return nil, err
 	}
 	if err := c.cards.save(record); err != nil {
@@ -386,11 +386,14 @@ func (c *ControlPlane) ChangeDesignAnswer(
 	if p.Answer == nil {
 		return nil, genhighbay.MakeUnprocessable(errors.New("decision answer entry is required"))
 	}
-	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, latest storedRevision) error {
+	return c.transitionDesignUpdate(ctx, p.ChangeID, p.UpdateID, func(update *savedDesignUpdate, record storedChangeCard) error {
+		latest := record.latest()
 		reply := update.Item.Reply
 		changingReply := reply != nil && reply.DecisionKey == p.Answer.DecisionKey
+		removal, isRemoval := update.Item.Input.AsResolveRemoval()
+		changingRemoval := isRemoval && removal.DecisionKey == p.Answer.DecisionKey
 		input, position := designAnswerPosition(update, p.Answer.DecisionKey)
-		if !changingReply && position < 0 {
+		if !changingRemoval && !changingReply && position < 0 {
 			return genhighbay.MakeNotFound(errors.New("that update does not hold this answer"))
 		}
 
@@ -410,20 +413,63 @@ func (c *ControlPlane) ChangeDesignAnswer(
 		if latest.card.RequestRevision != p.RequestRevision {
 			return genhighbay.MakeConflict(errors.New("the proposal changed; review the current design before changing an answer"))
 		}
-		answer, err := prepareDecisionSubmission(latest, p.Answer)
+		assessment, err := c.assessRevisionDecisions(record, latest)
 		if err != nil {
 			return err
 		}
-		if changingReply {
-			update.Item.Reply = answer.choice
+		answer, err := prepareDecisionSubmission(latest, assessment, p.Answer)
+		if err != nil {
+			return err
+		}
+		if nextRemoval, resolved := answer.edit.AsResolveRemoval(); resolved && changingRemoval {
+			update.Item.Input = genhighbay.NewDesignUpdateEditResolveRemoval(nextRemoval)
+			update.Item.Base = designRevisionBase(p.RequestRevision)
+		} else if nextChoice, answered := answer.edit.AsAnswer(); answered && !changingRemoval {
+			if changingReply {
+				update.Item.Reply = nextChoice.Choices[0]
+			} else {
+				input.Choices[position] = nextChoice.Choices[0]
+			}
 		} else {
-			input.Choices[position] = answer.choice
+			return genhighbay.MakeUnprocessable(errors.New("choose the response shown for this Decision"))
 		}
 		if status == genhighbay.DesignUpdateStateKindNeedsAttention {
 			update.Item.Status = genhighbay.NewDesignUpdateStatePending(&genhighbay.DesignUpdatePending{})
 		}
 		return nil
 	})
+}
+
+// acceptRemovalResponse saves a removal response in order, reusing the saved
+// update when the person repeats the same action on the revision they read.
+func (c *ControlPlane) acceptRemovalResponse(
+	ctx context.Context, record *storedChangeCard, revision string,
+	response *genhighbay.DesignUpdateEditBranchResolveRemoval,
+) (string, bool, error) {
+	for index := len(record.designUpdates) - 1; index >= 0; index-- {
+		update := &record.designUpdates[index]
+		prior, ok := update.Item.Input.AsResolveRemoval()
+		if !ok || prior.DecisionKey != response.DecisionKey {
+			continue
+		}
+		base, _ := update.Item.Base.From.AsRevision()
+		switch update.Item.Status.Kind() {
+		case genhighbay.DesignUpdateStateKindPending, genhighbay.DesignUpdateStateKindApplying,
+			genhighbay.DesignUpdateStateKindNeedsAttention:
+			if base.RequestRevision == revision && reflect.DeepEqual(prior, response) {
+				return update.Item.UpdateID, false, nil
+			}
+		}
+		break
+	}
+	update, added, err := c.addDesignUpdate(ctx, record, "answer-"+newOperationID(), genhighbay.DesignUpdate{
+		Source: "answer", Base: designRevisionBase(revision),
+		Input: genhighbay.NewDesignUpdateEditResolveRemoval(response),
+	})
+	if err != nil {
+		return "", false, err
+	}
+	return update.UpdateID, added, nil
 }
 
 // acceptDecisionUpdate returns the exact update that accepted a choice. New
@@ -620,6 +666,19 @@ func (c *ControlPlane) checkDesignUpdateResult(
 	if snapshot.systemEval == nil {
 		return nil, genhighbay.MakeUnprocessable(errors.New("the Design update needs a succeeded evaluation of its system design"))
 	}
+	if response, removal := applying.Item.Input.AsResolveRemoval(); removal {
+		decision := findDecision(snapshot.systemEval.Decisions, response.DecisionKey)
+		switch response.Action {
+		case "remove":
+			if decision != nil {
+				return nil, genhighbay.MakeUnprocessable(fmt.Errorf("remove decision %q before recording this update", response.DecisionKey))
+			}
+		case "keep":
+			if decision == nil || optionWithCommitment(decision, response.Previous.Commitment) == nil {
+				return nil, genhighbay.MakeUnprocessable(fmt.Errorf("restore the accepted commitment for decision %q before recording this update", response.DecisionKey))
+			}
+		}
+	}
 	if restore, ok := applying.Item.Input.AsRestore(); ok {
 		original, err := c.cards.readDesignCommit(ctx, record.designAtRevision(restore.TargetRevision))
 		if err != nil {
@@ -702,7 +761,17 @@ func validateSavedDesignUpdates(file cardFile) error {
 		if answer := update.Item.Reply; answer != nil && answer.SeenRevision == "" {
 			return errors.New("a saved reply does not name the revision the person read")
 		}
-
+		if removal, ok := update.Item.Input.AsResolveRemoval(); ok {
+			if update.Item.Base.From.Kind() != genhighbay.DesignTextSourceKindRevision || removal.DecisionKey == "" ||
+				removal.Action != "keep" && removal.Action != "remove" {
+				return errors.New("a saved removal response has an invalid revision or action")
+			}
+			previous := removal.Previous
+			if previous == nil || previous.Source == nil || previous.Source.ChangeID == "" ||
+				!cardFileDigestPattern.MatchString(previous.Source.RequestRevision) || previous.Commitment == "" {
+				return errors.New("a saved removal response does not name the earlier accepted commitment")
+			}
+		}
 	}
 	for copyID, copy := range file.EditableDocuments {
 		if !opIDPattern.MatchString(copyID) || !validDesignDocumentPath(copy.Path) ||

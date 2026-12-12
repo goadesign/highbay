@@ -1,9 +1,10 @@
 // The current design question and a separate preview of each option’s effects.
 import React, { useEffect, useMemo, useRef } from "react";
 import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
+import { decisionRemovalLabel } from "../../workspace-route";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
-  DecisionAnswerState, DecisionSubmission, ChangeCard,
+  DecisionAnswerState, DecisionAssessment, DecisionRemoval, DecisionSubmission, ChangeCard, RecordedCommitment,
   StudioFlow, StudioSnapshot, RevisionDecision, RevisionOption,
 } from "../../types";
 import {
@@ -18,7 +19,71 @@ export interface ProposalQuestionItem {
   readonly answer?: string;
   readonly answerStatus?: DecisionAnswerState["status"];
   readonly decision?: RevisionDecision;
+  readonly removal?: DecisionRemoval;
+  readonly earlier?: EarlierStanding;
   readonly ambiguity?: NonNullable<ChangeCard["ambiguities"]>[number];
+}
+
+// proposalDecisionQuestions joins saved answers and missing Decisions to the
+// evaluated questions without treating inherited choices as local answers.
+export function proposalDecisionQuestions(snapshot: StudioSnapshot): ProposalQuestionItem[] {
+  return [
+    ...snapshot.decisions.map((item) => {
+      const earlier = earlierStanding(item.assessment);
+      const answer = earlier === undefined
+        ? snapshot.decision_answers.find((entry) => entry.decision_key === item.key) : undefined;
+      return {
+        key: item.key, text: item.prompt, fromFlow: true, decision: item,
+        answer: answer?.answer, answerStatus: answer?.status, earlier,
+      };
+    }),
+    ...snapshot.decision_removals.map((removal) => ({
+      key: removal.decision_key, text: removal.prompt, fromFlow: true, removal,
+      earlier: earlierStanding(removal.assessment),
+    })),
+  ];
+}
+
+type EarlierStanding = Extract<DecisionAssessment["standing"], {
+  kind: "settled_in_predecessor" | "decide_in_predecessor";
+}>;
+
+function earlierStanding({ standing }: DecisionAssessment): EarlierStanding | undefined {
+  if (standing.kind === "settled_in_predecessor" || standing.kind === "decide_in_predecessor") return standing;
+  return undefined;
+}
+
+// EarlierDecision shows the recorded choice or opens the proposal that needs one.
+export function EarlierDecision({ decisionKey, standing, implemented, onNavigate }: {
+  decisionKey: string;
+  standing: EarlierStanding;
+  implemented?: RevisionOption;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  if (standing.kind === "settled_in_predecessor") return (
+    <p className="ui-question-current">
+      You chose <strong>{standing.option}</strong> in <RecordedChoiceLink choice={standing} onNavigate={onNavigate} />.
+      {implemented !== undefined && implemented.label !== standing.option
+        ? <> This draft keeps it as <strong>{implemented.label}</strong>.</> : null}
+    </p>
+  );
+  return (
+    <WorkspaceLink variant="accent" address={{
+      kind: "change", id: standing.source.change_id,
+      proposal: { revision: standing.source.request_revision, decision: decisionKey },
+    }} onNavigate={onNavigate}><span>Decide in {standing.summary}</span><Icon name="arrow" /></WorkspaceLink>
+  );
+}
+
+// RecordedChoiceLink opens the saved design that supplies the earlier answer.
+function RecordedChoiceLink({ choice, onNavigate }: {
+  choice: RecordedCommitment;
+  onNavigate: (address: WorkspaceAddress) => void;
+}) {
+  return <WorkspaceLink variant="accent" address={{
+    kind: "change", id: choice.source.change_id,
+    proposal: { revision: choice.source.request_revision, saved: true, design: { kind: "overview" } },
+  }} onNavigate={onNavigate}>“{choice.summary}”</WorkspaceLink>;
 }
 
 // confirmableDraftOption returns the finalized in-draft option matching a
@@ -55,14 +120,16 @@ interface DecisionStepperProps {
   onPreview: (option: RevisionOption, trigger: HTMLButtonElement) => void;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) => void;
+  onNavigate: (address: WorkspaceAddress) => void;
   onSkip?: () => void;
   onBack?: () => void;
+  onLeaveRemoval?: () => void;
 }
 
 // DecisionStepper sends one answer to the question the person is reading.
 export function DecisionStepper({
   snapshot, questions, questionIdentity, activeKey, draft, disabled, previewOption, onPreview, reviewLater,
-  onDraft, onAnswer, onSkip, onBack,
+  onDraft, onAnswer, onNavigate, onSkip, onBack, onLeaveRemoval,
 }: DecisionStepperProps) {
   const index = questions.findIndex((item) => item.key === activeKey);
   const active = questions[index];
@@ -76,13 +143,60 @@ export function DecisionStepper({
   }
 
   const decision = active.decision;
+  const standing = decision?.assessment.standing;
+  if (active.earlier !== undefined) {
+    const earlier = active.earlier;
+    const implemented = earlier.kind === "settled_in_predecessor"
+      ? decision?.options.find((option) => option.in_draft) : undefined;
+    return (
+      <section className="decision-stepper" aria-label="Design questions">
+        <div className="ui-question-card">
+          <h2 tabIndex={-1}>{active.text}</h2>
+          <EarlierDecision decisionKey={active.key} standing={earlier} implemented={implemented} onNavigate={onNavigate} />
+          {onBack === undefined ? null : <div className="ui-question-skip">
+            <Button variant="ghost" onClick={onBack}>Back to design</Button>
+          </div>}
+        </div>
+      </section>
+    );
+  }
+  if (active.removal !== undefined) {
+    const previous = active.removal.previous;
+    return (
+      <section className="decision-stepper" aria-label="Design questions" data-activity-question={questionIdentity}>
+        <div className="ui-question-card">
+          <h2 tabIndex={-1}>Keep your earlier choice?</h2>
+          <p>{active.text}</p>
+          <p className="ui-question-current">
+            This change no longer includes a choice you made in <RecordedChoiceLink choice={previous} onNavigate={onNavigate} />.
+          </p>
+          <p className="ui-question-current"><strong>{previous.option}</strong> · {previous.commitment}</p>
+          <div className="workspace-actions">
+            <Button variant="primary" disabled={disabled}
+              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "keep" } })}>{decisionRemovalLabel.keep}</Button>
+            <Button variant="secondary" disabled={disabled}
+              onClick={() => onAnswer(active, { type: "resolve_removal", value: { action: "remove" } })}>{decisionRemovalLabel.remove}</Button>
+          </div>
+          {onLeaveRemoval === undefined && reviewLater === undefined ? null : (
+            <div className="ui-question-skip">
+              {onLeaveRemoval === undefined ? reviewLater : <Button variant="ghost" onClick={onLeaveRemoval}>Not now</Button>}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  }
   const recommended = confirmableDraftOption(active);
-  const answerNotice = recommended !== undefined && active.answer !== undefined
+  const answerNotice = standing?.kind === "changed_commitment"
+    ? <>You chose <strong>{standing.option}</strong> in <RecordedChoiceLink choice={standing} onNavigate={onNavigate} />.
+      This proposal changes the promise <q>{standing.commitment}</q></>
+    : recommended !== undefined && active.answer !== undefined
     ? <>Your earlier choice (<strong>{active.answer}</strong>) is now modeled in this draft. Choose it to confirm, or choose a different option.</>
     : (active.answerStatus === "options_updated" || active.answerStatus === "superseded") && active.answer !== undefined
       ? <>Your earlier choice (<strong>{active.answer}</strong>) changed in this revision. Choose an option below to continue.</>
       : undefined;
   const flow = snapshot.flows.find((item) => item.key === decision?.flow_key);
+  const localQuestions = questions.filter((item) => item.earlier === undefined);
   const impact = decision !== undefined && previewOption !== undefined
     ? buildDecisionDiagramPreview(snapshot, decision, previewOption)
     : undefined;
@@ -106,8 +220,8 @@ export function DecisionStepper({
         })) ?? active.ambiguity?.options.map((label) => ({
           label, inDraft: active.ambiguity?.draft_option === label,
         })) ?? []}
-        progress={questions.length > 1 ? { position: index + 1, count: questions.length } : undefined}
-        headerAction={reviewLater}
+        progress={localQuestions.length > 1 ? { position: localQuestions.indexOf(active) + 1, count: localQuestions.length } : undefined}
+        headerAction={standing?.kind === "changed_commitment" ? undefined : reviewLater}
         answer={active.answer} answerNotice={answerNotice} draft={draft} disabled={disabled}
         impactSummary={summary} onDraft={onDraft} onAnswer={(answer) => onAnswer(active, answer)}
         onSkip={onSkip} onBack={onBack}

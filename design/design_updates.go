@@ -112,6 +112,15 @@ var designUpdateEdits = []struct {
 		})
 		Required("choices")
 	}},
+	{"resolve_removal", func() {
+		Description("The person's response to a proposal that drops an accepted Decision.")
+		Attribute("decision_key", String, "Decision the person wants to keep or remove.", func() { MinLength(1) })
+		Attribute("action", String, "Whether the person allows removal or wants the earlier commitment restored.", func() {
+			Enum("remove", "keep")
+		})
+		Attribute("previous", RecordedCommitment, "Exact earlier choice the person wants to remove or restore.")
+		Required("decision_key", "action", "previous")
+	}},
 	{"restore", func() {
 		Description("An earlier design the person wants to restore as a new proposal.")
 		Attribute("target_revision", String, "Revision with the design to restore.")

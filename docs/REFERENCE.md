@@ -1968,6 +1968,8 @@ Builders use it to see the same design.
 | `stale` | `true` when the draft's latest evaluation failed and the snapshot shows the last design that evaluated. A `compile_error` diagnostic then carries the failure. |
 | `diagnostics` | The evaluation's [diagnostics](#design-evaluation) (`code`, `file?`, `line?`, `flow_key?`, `target_key?`, `message`). |
 | `areas`, `flows`, `decisions` | The Story's Areas, causal flows, examples, and Decisions. Both trunk and branch steps include their declared `assumptions` in order. Each finalized Decision option can declare a `commitment` and separate structural `deltas`. |
+| `decisions[].assessment` | Whether a Decision is open, answered on this change, settled on an agreed predecessor, changed from the authorized commitment, or still needs an answer on an earlier change. A renamed option retains authorization when its exact commitment matches. |
+| `decision_removals` | The exact earlier choices left out of the draft that still need a response. |
 | `decision_answers` | The user's answers to Decisions on this revision (see [`answer_decisions`](#answer_decisions)). |
 | `skeptic_status`, `skeptic_findings` | The Skeptic's review of this revision; always `did_not_run` and empty for `repository_head`. |
 | `agreement` | Present only for a `proposal`: `state` (`ready`, `skeptic_running` or `blocked`) and the `blockers` of the [agreement gate](#agreement-gate), in the order `confirm_intent` checks them. |
@@ -2032,6 +2034,11 @@ together and notifying the Architect when work is needed.
 - `{"type":"custom_answer","value":"Only the requester can approve"}` saves the
   person's words for the Architect. The Architect can prepare a finalized
   option for the person to confirm.
+- `{"type":"resolve_removal","value":{"action":"remove"}}` accepts the removal
+  of an earlier choice shown in `decision_removals`. Use `"keep"` to ask the
+  Architect to restore the exact earlier commitment. Highbay puts either
+  response in the Design update queue and checks the resulting draft before
+  recording the update.
 
 The operation returns one receipt per submitted decision, in submission
 order. A `recorded` receipt contains the saved answer when the proposal already
@@ -2046,7 +2053,7 @@ new proposal changes the commitment, the person chooses again.
 | --- | --- |
 | `not_found` (`404`) | No card or evaluated Decision has the given identifiers. |
 | `forbidden` (`403`) | The card belongs to another owner. |
-| `conflict` (`409`) | `request_revision` no longer identifies the current design. |
+| `conflict` (`409`) | `request_revision` no longer identifies the current design, or the Decision still needs an answer in an earlier change. |
 | `unprocessable` (`422`) | A Decision key is repeated, the label selects no option, or a finalized option has no declared commitment. |
 
 #### `change_design_answer`
@@ -2213,6 +2220,10 @@ diagnostics reports `state: succeeded` with `eval_outcome:
 succeeded_with_diagnostics` and the structured `diagnostics` (described under
 [design evaluation](#design-evaluation)), so the Architect sees them before it
 proposes or revises the change; `diagnostics` is empty when there are none.
+A succeeded evaluation also reports each Decision's `assessment` and any
+`decision_removals` against the saved revisions in that draft. If the person
+answered on a proposal that still awaits Agreement, the refresh names that
+proposal and its saved revision.
 
 | Refusal | When |
 | --- | --- |

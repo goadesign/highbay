@@ -164,7 +164,9 @@ page.$$(".ui-question-card button").find((item) => item.textContent === "Skip fo
 await until(() => page.text(".ui-question-card h2") === "Who tells the customer?", "skipping did not open the next question");
 expect(page.text(".ui-question-card").includes("Question 2 of 2"), "the second question did not show its progress");
 expect(page.sent("POST", "/team/messages").length === 0, "skipping sent an answer");
-page.$$(".ui-question-card button").find((item) => item.textContent === "Skip for now").click();
+expect(!page.$$(".ui-question-card button").some((item) => item.textContent === "Skip for now"),
+  "the final question offered to skip to a question that does not exist");
+page.$$(".ui-question-card button").find((item) => item.textContent === "Back to design").click();
 await until(() => page.text(".ui-question-card h2") === "How are large refunds handled?",
   "returning to Overview did not reopen the skipped question");
 const field = await until(() => page.$(".ui-question-card textarea"), "the custom answer did not open");

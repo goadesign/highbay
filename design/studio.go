@@ -172,7 +172,62 @@ var RevisionDecision = Type("RevisionDecision", func() {
 	Description("Decision and choices shown for the selected design revision.")
 	studioDecisionFields()
 	Attribute("options", ArrayOf(RevisionOption), "Choices and their status in the displayed draft.")
-	Required("key", "flow_key", "prompt", "options")
+	Attribute("assessment", DecisionAssessment, "How the Decision stands on this revision.")
+	Required("key", "flow_key", "prompt", "options", "assessment")
+})
+
+// DecisionSource identifies the earlier change that owns a choice.
+var DecisionSource = Type("DecisionSource", func() {
+	Description("The saved design revision responsible for an earlier Decision.")
+	Attribute("source", ChangeRevision, "Saved change and revision that recorded the choice.")
+	Attribute("summary", String, "Name of the change where this Decision belongs.")
+	Required("source", "summary")
+})
+
+// RecordedCommitment names the exact earlier choice the person accepted.
+var RecordedCommitment = Type("RecordedCommitment", func() {
+	Description("A saved Decision choice, with the design revision that records its authorization.")
+	Extend(DecisionSource)
+	Attribute("option", String, "Label of the option the person chose.", func() { MinLength(1) })
+	Attribute("commitment", String, "Exact promise the person authorized.", func() { MinLength(1) })
+	Required("option", "commitment")
+})
+
+// OpenDecision is ready for an answer in this proposal.
+var OpenDecision = Type("OpenDecision", func() {
+	Description("The person can answer this Decision on this proposal.")
+})
+
+// RecordedDecision already has an answer on this change.
+var RecordedDecision = Type("RecordedDecision", func() {
+	Description("The person answered on this change. The saved answer states whether the Architect still owes work.")
+})
+
+// DecisionAssessment describes who needs to act on an evaluated Decision.
+var DecisionAssessment = Type("DecisionAssessment", func() {
+	Description("Whether this Decision has an answer here or inherits work or authorization from an earlier change.")
+	OneOf("standing", "How a Decision stands in this design.", func() {
+		TypeName("DecisionStanding")
+		Meta("oneof:json:flatten")
+		Meta("oneof:type:field", "kind")
+		Attribute("open", OpenDecision)
+		Attribute("recorded_here", RecordedDecision)
+		Attribute("recorded_in_proposal", RecordedCommitment, "An evaluated draft includes this exact choice recorded on an earlier proposal that still awaits Agreement.")
+		Attribute("settled_in_predecessor", RecordedCommitment, "An earlier agreed change authorized the exact commitment this draft offers.")
+		Attribute("changed_commitment", RecordedCommitment, "This draft removed the accepted commitment from the Decision's options. The person must choose again.")
+		Attribute("decide_in_predecessor", DecisionSource, "The person needs to settle the Decision in this earlier change.")
+	})
+	Required("standing")
+})
+
+// DecisionRemoval shows a choice whose Decision no longer appears in the draft.
+var DecisionRemoval = Type("DecisionRemoval", func() {
+	Description("A Decision is absent from the evaluated draft but still has an authorized commitment. The person can accept removal or ask the Architect to restore the choice.")
+	Attribute("decision_key", String, "Stable key of the missing Decision.", func() { MinLength(1) })
+	Attribute("prompt", String, "Question the person previously answered.")
+	Attribute("previous", RecordedCommitment, "Exact choice this draft would remove.")
+	Attribute("assessment", DecisionAssessment, "Whether the person needs to respond here or in an earlier change.")
+	Required("decision_key", "prompt", "previous", "assessment")
 })
 
 // studioDecisionFields share the evaluated question and its position across
@@ -573,6 +628,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("flows", ArrayOf(StudioFlow), "Declared causal Flows.")
 	Attribute("proposal_flow_keys", ArrayOf(String), "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.")
 	Attribute("decisions", ArrayOf(RevisionDecision), "All Decisions across Flows and which options this revision implements.")
+	Attribute("decision_removals", ArrayOf(DecisionRemoval), "Previously accepted choices whose removal still needs a response.")
 	Attribute("decision_answers", ArrayOf(DecisionAnswerState), "Revision-bound Decision answer records.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")
@@ -609,6 +665,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 		"flows",
 		"proposal_flow_keys",
 		"decisions",
+		"decision_removals",
 		"decision_answers",
 		"skeptic_status",
 		"skeptic_findings",
@@ -665,10 +722,17 @@ var SubmitDesignReviewResult = Type("SubmitDesignReviewResult", func() {
 var DecisionSubmission = Type("DecisionSubmission", func() {
 	Description("One Decision key paired with the person's selected option or custom answer.")
 	Attribute("decision_key", String, "Answered Decision key.", func() { MinLength(1) })
-	OneOf("answer", "Select an option by its label or give the Architect an answer in the person's own words.", func() {
+	OneOf("answer", "Select an option, answer in the person's own words, or respond to a proposed removal.", func() {
 		TypeName("DecisionChoice")
 		Attribute("selected_option", String, "Exact label of the option on this proposal.", func() { Pattern(nonBlank) })
 		Attribute("custom_answer", String, "The person's answer in their own words.", func() { Pattern(nonBlank) })
+		Attribute("resolve_removal", func() {
+			Description("The person's response to a proposed removal of their previously accepted choice.")
+			Attribute("action", String, "Remove the Decision, or ask the Architect to restore the accepted commitment.", func() {
+				Enum("remove", "keep")
+			})
+			Required("action")
+		})
 	})
 	Required("decision_key", "answer")
 })

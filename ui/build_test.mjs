@@ -17,6 +17,7 @@ import buildHeadingCases from "./testing/build_heading_cases.cjs";
 
 const dirname = path.dirname(fileURLToPath(import.meta.url));
 const openApiPath = path.resolve(dirname, "../gen/http/openapi3.json");
+const openDecisionAssessment = { standing: { kind: "open" } };
 const refusal = {
   name: "replay_conflict",
   message: "The submission key already saved different input.",
@@ -3651,9 +3652,10 @@ test("diagram legend, compact mode, terminal top bar, and clickable auto-advanci
     agreement: { state: "blocked", blockers: [{ kind: "decision", target_key: "q1", message: "Answer q1" }] },
     areas: [],
     decisions: [
-      { key: "q1", prompt: "First question?", architect_view: "Why 1", options: [{ label: "Yes", no_structural_change: true, in_draft: true }] },
-      { key: "q2", prompt: "Second question?", architect_view: "Why 2", options: [{ label: "No", no_structural_change: true, in_draft: true }] },
+      { key: "q1", prompt: "First question?", assessment: openDecisionAssessment, architect_view: "Why 1", options: [{ label: "Yes", no_structural_change: true, in_draft: true }] },
+      { key: "q2", prompt: "Second question?", assessment: openDecisionAssessment, architect_view: "Why 2", options: [{ label: "No", no_structural_change: true, in_draft: true }] },
     ],
+    decision_removals: [],
     decision_answers: [],
     changes: [],
     flows: [],
@@ -4773,6 +4775,7 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
 
   const decision = {
     key: "dec-queue",
+    assessment: openDecisionAssessment,
     flow_key: "flow-checkout",
     step_key: "step-charge",
     prompt: "How should failed payments retry?",
@@ -4850,11 +4853,13 @@ test("Wave 3B: option delta preview, cross-scope Find, inline batch DecisionStep
       decision,
       {
         key: "dec-window",
+        assessment: openDecisionAssessment,
         prompt: "How long should retries keep trying?",
         architect_view: "24 hours covers transient processor outages.",
         options: [{ label: "24 hours", no_structural_change: true, in_draft: true, deltas: [] }],
       },
     ],
+    decision_removals: [],
     decision_answers: [],
     changes: [],
     trace_ticks: [],
@@ -5338,6 +5343,7 @@ test("Walk Scope & doc, Proposal boundary, and SplitPane render resolved design 
     changes: [],
     diagnostics: [],
     decisions: [],
+    decision_removals: [],
     decision_answers: [],
     defects_to_recheck: [],
     skeptic_findings: [],
@@ -6996,6 +7002,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       service_contracts: [],
       flows: [branchFlow],
       decisions: [],
+      decision_removals: [],
       decision_answers: [],
       skeptic_findings: [],
       trace_ticks: [
@@ -7248,10 +7255,12 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
       decisions: [{
         key: "decline-price",
+        assessment: openDecisionAssessment,
         prompt: "What happens when a buyer declines a revised quote?",
         architect_view: "Cancel or hold the order.",
         options: [{ label: "Cancel order", summary: "Cancels immediately.", no_structural_change: false, in_draft: false }],
       }],
+      decision_removals: [],
       decision_answers: [],
       skeptic_findings: [{
         id: "f-decline",
@@ -7317,6 +7326,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     answerStatus: "options_updated",
     decision: {
       key: "decline-price",
+      assessment: { standing: { kind: "recorded_here" } },
       prompt: "What happens when a buyer declines a revised quote?",
       architect_view: "Choose how declined revisions conclude.",
       options: [
@@ -7364,6 +7374,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       defects_to_recheck: [],
       design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
       decisions: [reopenedItem.decision],
+      decision_removals: [],
       decision_answers: [{ decision_key: "decline-price", answer: "Cancel the order", status: "options_updated" }],
       skeptic_findings: [],
     },
@@ -7420,6 +7431,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       defects_to_recheck: [],
       design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
       decisions: [changedItem.decision],
+      decision_removals: [],
       decision_answers: [{ decision_key: "decline-price", answer: changedItem.answer, status: changedItem.answerStatus }],
       skeptic_findings: [],
     },
@@ -7733,6 +7745,7 @@ test("SplitPane resizes Contracts, Goa source, Design doc, and Overviews and doc
       refs: [],
     },
     decisions: [],
+    decision_removals: [],
     decision_answers: [],
     skeptic_findings: [],
     diagnostics: [],
@@ -9843,8 +9856,9 @@ test("Design reading scales diagrams into readable bounds, preserves zoom on res
     ],
     flows: flowsFixture,
     decisions: [
-      { key: "d1", flow_key: "f2", prompt: "Should holds expire after 3 days?", options: [], impact: [] },
+      { key: "d1", flow_key: "f2", prompt: "Should holds expire after 3 days?", assessment: openDecisionAssessment, options: [], impact: [] },
     ],
+    decision_removals: [],
     decision_answers: [],
     skeptic_findings: [],
     skeptic_status: "reviewed",
@@ -11155,9 +11169,10 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
     service_contracts: [],
     skeptic_findings: [],
     decisions: [
-      { key: "d_open", flow_key: "f_done", step_key: "s1", prompt: "Still open?" },
-      { key: "d_draft_ans", flow_key: "f_done", step_key: "s1", prompt: "Draft answer?" },
+      { key: "d_open", flow_key: "f_done", step_key: "s1", prompt: "Still open?", assessment: openDecisionAssessment },
+      { key: "d_draft_ans", flow_key: "f_done", step_key: "s1", prompt: "Draft answer?", assessment: { standing: { kind: "recorded_here" } } },
     ],
+    decision_removals: [],
     decision_answers: [
       { decision_key: "d_draft_ans", status: "draft" },
     ],
@@ -12158,6 +12173,7 @@ test("Slice 1A: Option 1 NeedsYouTray, 7 s ArrivalToast pause/tuck, silent Dismi
       stories: [],
       flows: [],
       decisions: [],
+      decision_removals: [],
       decision_answers: [],
       skeptic_findings: [],
       defects_to_recheck: [],
