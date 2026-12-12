@@ -82,6 +82,7 @@ func buildVerificationAttempt(
 		Number: number, RunID: run.Request.RunID, TargetID: genhighbay.BuildTargetID(run.Request.StoryContext.TargetID),
 		State: verificationRunOutcome(run.State), InputsCurrent: current, FailureReasons: reasons,
 		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
+		Progress:   verificationProgress(run.State),
 	}, nil
 }
 

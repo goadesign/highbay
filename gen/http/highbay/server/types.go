@@ -12275,6 +12275,26 @@ type LiveTargetEndedResponseBody struct {
 type VerificationRunningResponseBody struct {
 	// When the run was accepted.
 	StartedAt string `form:"started_at" json:"started_at" xml:"started_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it.
+	Progress VerificationProgressResponseBody `form:"progress" json:"progress" xml:"progress"`
+}
+
+// VerificationPreparationResponseBody is used to define fields on response
+// body types.
+type VerificationPreparationResponseBody struct {
+	// Current work before the scenario total is known.
+	Stage string `form:"stage" json:"stage" xml:"stage"`
+}
+
+// VerificationScenariosResponseBody is used to define fields on response body
+// types.
+type VerificationScenariosResponseBody struct {
+	// Current work after reading the scenario declaration.
+	Stage string `form:"stage" json:"stage" xml:"stage"`
+	// Number of declared scenarios, including hidden scenarios. This count does
+	// not identify any scenario.
+	ScenarioTotal int `form:"scenario_total" json:"scenario_total" xml:"scenario_total"`
 }
 
 // VerificationCompletedResponseBody is used to define fields on response body
@@ -13158,6 +13178,9 @@ type VerificationAttemptResponseBody struct {
 	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it.
+	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
 // VerificationFailureResponseBody is used to define fields on response body
@@ -13409,6 +13432,9 @@ type VerificationRunSummaryResponseBody struct {
 	InputsCurrent bool `form:"inputs_current" json:"inputs_current" xml:"inputs_current"`
 	// When the server accepted the verification run.
 	AcceptedAt string `form:"accepted_at" json:"accepted_at" xml:"accepted_at"`
+	// The recorded stage of a running verification. The scenario total becomes
+	// known after the suite declares it.
+	Progress *VerificationProgressResponseBody `form:"progress,omitempty" json:"progress,omitempty" xml:"progress,omitempty"`
 }
 
 // DesigningChangeResponseBody is used to define fields on response body types.
@@ -22582,6 +22608,164 @@ func (u *TerminalServerEventResponseBody) UnmarshalJSON(data []byte) error {
 			string(TerminalServerEventResponseBodyKindOutput),
 			string(TerminalServerEventResponseBodyKindResize),
 			string(TerminalServerEventResponseBodyKindClosed),
+		})
+	}
+	return nil
+}
+
+// VerificationProgressResponseBody holds exactly one of its branch values.
+type VerificationProgressResponseBody struct {
+	kind             VerificationProgressResponseBodyKind
+	preparing        *VerificationPreparationResponseBody
+	runningScenarios *VerificationScenariosResponseBody
+}
+
+// VerificationProgressResponseBodyKind records which VerificationProgressResponseBody branch is selected.
+type VerificationProgressResponseBodyKind string
+
+const (
+	// VerificationProgressResponseBodyKindPreparing identifies the preparing branch.
+	VerificationProgressResponseBodyKindPreparing VerificationProgressResponseBodyKind = "preparing"
+	// VerificationProgressResponseBodyKindRunningScenarios identifies the running_scenarios branch.
+	VerificationProgressResponseBodyKindRunningScenarios VerificationProgressResponseBodyKind = "running_scenarios"
+)
+
+// Kind returns the selected branch.
+func (u VerificationProgressResponseBody) Kind() VerificationProgressResponseBodyKind {
+	return u.kind
+}
+
+// NewVerificationProgressResponseBodyPreparing constructs VerificationProgressResponseBody with the preparing branch set.
+func NewVerificationProgressResponseBodyPreparing(v *VerificationPreparationResponseBody) VerificationProgressResponseBody {
+	return VerificationProgressResponseBody{
+		kind:      VerificationProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// AsPreparing returns the value when the preparing branch is selected.
+func (u VerificationProgressResponseBody) AsPreparing() (_ *VerificationPreparationResponseBody, ok bool) {
+	if u.kind != VerificationProgressResponseBodyKindPreparing {
+		return
+	}
+	return u.preparing, true
+}
+
+// SetPreparing selects the preparing branch and stores v.
+func (u *VerificationProgressResponseBody) SetPreparing(v *VerificationPreparationResponseBody) {
+	*u = VerificationProgressResponseBody{
+		kind:      VerificationProgressResponseBodyKindPreparing,
+		preparing: v,
+	}
+}
+
+// NewVerificationProgressResponseBodyRunningScenarios constructs VerificationProgressResponseBody with the running_scenarios branch set.
+func NewVerificationProgressResponseBodyRunningScenarios(v *VerificationScenariosResponseBody) VerificationProgressResponseBody {
+	return VerificationProgressResponseBody{
+		kind:             VerificationProgressResponseBodyKindRunningScenarios,
+		runningScenarios: v,
+	}
+}
+
+// AsRunningScenarios returns the value when the running_scenarios branch is selected.
+func (u VerificationProgressResponseBody) AsRunningScenarios() (_ *VerificationScenariosResponseBody, ok bool) {
+	if u.kind != VerificationProgressResponseBodyKindRunningScenarios {
+		return
+	}
+	return u.runningScenarios, true
+}
+
+// SetRunningScenarios selects the running_scenarios branch and stores v.
+func (u *VerificationProgressResponseBody) SetRunningScenarios(v *VerificationScenariosResponseBody) {
+	*u = VerificationProgressResponseBody{
+		kind:             VerificationProgressResponseBodyKindRunningScenarios,
+		runningScenarios: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u VerificationProgressResponseBody) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u VerificationProgressResponseBody) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("type", "", []any{
+			string(VerificationProgressResponseBodyKindPreparing),
+			string(VerificationProgressResponseBodyKindRunningScenarios),
+		})
+	case VerificationProgressResponseBodyKindPreparing:
+		if u.preparing == nil {
+			return nil, goa.MissingFieldError("value", "VerificationProgressResponseBody")
+		}
+		return u.preparing, nil
+	case VerificationProgressResponseBodyKindRunningScenarios:
+		if u.runningScenarios == nil {
+			return nil, goa.MissingFieldError("value", "VerificationProgressResponseBody")
+		}
+		return u.runningScenarios, nil
+	default:
+		return nil, goa.InvalidEnumValueError("type", u.kind, []any{
+			string(VerificationProgressResponseBodyKindPreparing),
+			string(VerificationProgressResponseBodyKindRunningScenarios),
+		})
+	}
+}
+
+// MarshalJSON marshals the union into the canonical {type,value} JSON shape.
+func (u VerificationProgressResponseBody) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(struct {
+		Type  string `json:"type"`
+		Value any    `json:"value"`
+	}{
+		Type:  string(u.kind),
+		Value: value,
+	})
+}
+
+// UnmarshalJSON unmarshals the union from the canonical {type,value} JSON shape.
+func (u *VerificationProgressResponseBody) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Type  string          `json:"type"`
+		Value json.RawMessage `json:"value"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	if len(raw.Value) == 0 {
+		return goa.MissingFieldError("value", "VerificationProgressResponseBody")
+	}
+	if bytes.Equal(bytes.TrimSpace(raw.Value), []byte("null")) {
+		return goa.InvalidFieldTypeError("value", nil, "non-null JSON value")
+	}
+	switch raw.Type {
+	case string(VerificationProgressResponseBodyKindPreparing):
+		var v *VerificationPreparationResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetPreparing(v)
+	case string(VerificationProgressResponseBodyKindRunningScenarios):
+		var v *VerificationScenariosResponseBody
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetRunningScenarios(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("type", "VerificationProgressResponseBody")
+		}
+		return goa.InvalidEnumValueError("type", raw.Type, []any{
+			string(VerificationProgressResponseBodyKindPreparing),
+			string(VerificationProgressResponseBodyKindRunningScenarios),
 		})
 	}
 	return nil

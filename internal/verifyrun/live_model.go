@@ -243,7 +243,7 @@ func liveSuiteSummary(plan verify.Plan) string {
 // writtenLivePreparationSummary uses the structured stage, never error prose,
 // to name a builder action without claiming which module failed to build.
 func writtenLivePreparationSummary(stage *verify.StageError) string {
-	if stage != nil && stage.Stage == verify.StageBuild {
+	if stage != nil && (stage.Stage == verify.StageBuild || stage.Stage == verify.StageCompile) {
 		return "The service or accepted test module did not build. Run check_project, fix the service at this commit and commit; if the accepted tests need repair, tell the user so the test writer can correct its acceptance package and report again."
 	}
 	return "The live target's service or accepted test module could not be prepared. Check the candidate commit with check_project; tell the user if the test writer must correct its acceptance package and report again."

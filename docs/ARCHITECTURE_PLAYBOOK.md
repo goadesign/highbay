@@ -830,7 +830,20 @@ operator-evaluator mapping remains explicitly unknown. The read and
 `recheckApproval`; the write holds the final lock through persistence. A readable
 run alone does not imply approval, and an observation grants no lease.
 
-`internal/verifyrun` runs each verification in its run directory, one folder per run under the state folder's runs folder that holds the run's request, lock, result and logs. A supervisor process, started for the run, holds the run's lock for its whole life, so a run outlives the server that accepted it and its state is read back from the lock and the result file alone. `internal/verify` builds the candidate (the Builder's commit under verification) and the test program, then runs the test program, which starts the candidate's programs; they all run as ordinary processes with the user's file and network access, in the run's one process group, which a process that starts its own session leaves.
+`internal/verifyrun` owns the run directory. When the server accepts a run,
+it saves the checkout stage in `progress.json` before making the request
+visible. The detached supervisor holds the run's lock while the executor
+builds the candidate (the Builder's commit under verification), compiles the
+tests, describes and runs the suite, and saves the report. The executor
+atomically replaces the progress record at each stage boundary. After reading
+the suite declaration, it also saves the total number of scenarios.
+
+A server read uses the supervisor's lock to identify the live run and reads
+its latest stage from disk, including after a server restart. When the
+supervisor releases the lock, readers use its saved outcome. The executor,
+test program, and candidate programs run as ordinary processes with the
+user's file and network access in the run's process group. A process that
+starts its own session leaves that group.
 
 The generated `eval/gen/topology/cluster_gen.go` starts each scenario's own
 copies of the system's service programs, its fakes of external systems and

@@ -111,7 +111,7 @@ func TestProcessDiagnosticsStayPrivate(t *testing.T) {
 	for _, tc := range processDiagnosticCases(t) {
 		t.Run(tc.Name, func(t *testing.T) {
 			plan := processDiagnosticPlan(t, tc.Name)
-			report, err := Run(t.Context(), plan, os.Environ(), t.TempDir())
+			report, err := Run(t.Context(), plan, os.Environ(), t.TempDir(), nil)
 			var stage *StageError
 			require.ErrorAs(t, err, &stage)
 			assert.Equal(t, Stage(tc.Stage), stage.Stage)
@@ -145,7 +145,7 @@ func TestProcessDiagnosticsPreserveReports(t *testing.T) {
 			t.Run(string(source)+"/"+mode, func(t *testing.T) {
 				plan := processDiagnosticPlan(t, mode)
 				plan.Tests = source
-				report, err := Run(t.Context(), plan, os.Environ(), t.TempDir())
+				report, err := Run(t.Context(), plan, os.Environ(), t.TempDir(), nil)
 				require.NoError(t, err)
 				assert.Equal(t, mode == "success", report.Passed)
 				assert.Len(t, report.Evidence.Scenarios, 1)

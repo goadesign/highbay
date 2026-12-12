@@ -667,11 +667,49 @@ var BuilderVerificationReport = Type("BuilderVerificationReport", func() {
 	Required("report_digest", "counts", "passed", "suite_failed", "scenarios")
 })
 
+// VerificationStage names the work a verification performs, or where it stops.
+var VerificationStage = Type("VerificationStage", String, func() {
+	Description("checkout checks the request and fetches the candidate commit. build prepares the Go toolchain and builds the candidate services. compile prepares and compiles the accepted tests. describe reads the suite's declarations. suite runs the declared scenarios against the candidate. report assembles and saves the result. supervise means the run's processes stopped before it finished.")
+	Enum("checkout", "build", "compile", "describe", "suite", "report", "supervise")
+})
+
+// VerificationPreparation is work before the suite has declared its scenarios.
+var VerificationPreparation = Type("VerificationPreparation", func() {
+	Description("The verifier is preparing the candidate or tests, or reading the scenario declaration.")
+	Attribute("stage", VerificationStage, "Current work before the scenario total is known.", func() {
+		Enum("checkout", "build", "compile", "describe")
+	})
+	Required("stage")
+})
+
+// VerificationScenarios is work once the suite has declared its scenarios.
+var VerificationScenarios = Type("VerificationScenarios", func() {
+	Description("The verifier is running the declared scenarios or saving their report.")
+	Attribute("stage", VerificationStage, "Current work after reading the scenario declaration.", func() {
+		Enum("suite", "report")
+	})
+	Attribute("scenario_total", Int, "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.", func() {
+		Minimum(0)
+	})
+	Required("stage", "scenario_total")
+})
+
+// verificationProgressFields declares the same progress in run details and summaries.
+var verificationProgressFields = Type("VerificationProgressFields", func() {
+	Description("Live verification progress shared by the run details and summaries.")
+	OneOf("progress", "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.", func() {
+		TypeName("VerificationProgress")
+		Attribute("preparing", VerificationPreparation)
+		Attribute("running_scenarios", VerificationScenarios)
+	})
+})
+
 // VerificationRunning is the state of a run still in progress.
 var VerificationRunning = Type("VerificationRunning", func() {
-	Description("The run is still building or evaluating the candidate.")
+	Description("The current work of an accepted verification run.")
 	Attribute("started_at", String, "When the run was accepted.", func() { Format(FormatDateTime) })
-	Required("started_at")
+	Extend(verificationProgressFields)
+	Required("started_at", "progress")
 })
 
 // VerificationCompleted is the state of a run that produced a report.
@@ -689,9 +727,7 @@ var VerificationNotCompleted = Type("VerificationNotCompleted", func() {
 	Attribute("kind", String, "execution_failed when a step failed; interrupted when the run's process ended before it finished.", func() {
 		Enum("execution_failed", "interrupted")
 	})
-	Attribute("stage", String, "Where the run stopped.", func() {
-		Enum("checkout", "build", "describe", "suite", "report", "supervise")
-	})
+	Attribute("stage", VerificationStage, "Where the run stopped.")
 	Attribute("summary", String, "Builder-safe description of what stopped the run; never command output.")
 	Required("kind", "stage", "summary")
 })

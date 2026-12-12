@@ -505,6 +505,27 @@ func (c *ControlPlane) readProjectChanges(
 		state.terminalRequests = workspaceTerminalRequests(state)
 		state.activity = selectWorkspaceActivity(state, owner, baselineChecking)
 	}
+	// Use the wire encoders so an absent progress union is omitted from
+	// settled runs and a new stage changes the version a browser waits on.
+	changeWire := make([]json.RawMessage, len(items))
+	for i, item := range items {
+		encoded, err := genhighbay.EncodeChangeSummary(item)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "encode change summary")
+			return nil, fmt.Errorf("encode change summary for version: %w", err)
+		}
+		changeWire[i] = encoded
+	}
+	var targetWire json.RawMessage
+	if target != nil {
+		targetWire, err = genhighbay.EncodeBuildTargetProgress(target)
+		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "encode build target progress")
+			return nil, fmt.Errorf("encode build target progress for version: %w", err)
+		}
+	}
 	raw, err := json.Marshal(struct {
 		Adoption                 string                                  `json:"adoption,omitempty"`
 		TestRepair               *genhighbay.TestRepair                  `json:"test_repair,omitempty"`
@@ -512,7 +533,7 @@ func (c *ControlPlane) readProjectChanges(
 		Designing                []*genhighbay.DesigningChange           `json:"designing"`
 		Deliveries               map[string]*briefDelivery               `json:"brief_deliveries,omitempty"`
 		BriefOutcomes            map[string]int64                        `json:"brief_outcomes,omitempty"`
-		Changes                  []*genhighbay.ChangeSummary             `json:"changes"`
+		Changes                  []json.RawMessage                       `json:"changes"`
 		Builds                   []string                                `json:"builds"`
 		Studio                   []string                                `json:"studio,omitempty"`
 		BaselineLayout           string                                  `json:"baseline_layout,omitempty"`
@@ -527,14 +548,14 @@ func (c *ControlPlane) readProjectChanges(
 		TargetBranch             *string                                 `json:"target_branch,omitempty"`
 		TargetBranchCommit       *string                                 `json:"target_branch_commit,omitempty"`
 		OpenBuild                *genhighbay.OpenBuildSummary            `json:"open_build,omitempty"`
-		BuildTarget              *genhighbay.BuildTargetProgress         `json:"build_target,omitempty"`
+		BuildTarget              json.RawMessage                         `json:"build_target,omitempty"`
 		Agreements               agreementPlacements                     `json:"agreements"`
 		CheckableMerges          []*genhighbay.BuildTarget               `json:"checkable_merges"`
 		UnreadableFiles          []string                                `json:"unreadable_files,omitempty"`
 		Unreadable               []*genhighbay.UnreadableWorkspaceChange `json:"unreadable,omitempty"`
 		Activity                 []*genhighbay.WorkspaceActivity         `json:"activity,omitempty"`
-	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, items, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, workspaceTeam.ChannelRequests, workspaceTeam.ChannelHistoryIncomplete, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
-		openBuild, target, agreements, checkable, unreadableNames, unknown, state.activity})
+	}{adoption, testRepair, migration, designing, deliveries, briefOutcomes, changeWire, buildVersions, studioVersions, baselineLayoutVer, approvalAvailable, team, workspaceTeam.ChannelRequests, workspaceTeam.ChannelHistoryIncomplete, story, c.liveTargetVersion(), initializing, draftState, targetBranch, targetBranchCommit,
+		openBuild, targetWire, agreements, checkable, unreadableNames, unknown, state.activity})
 	if err != nil {
 		err = fmt.Errorf("encode change list version: %w", err)
 		span.RecordError(err)
@@ -593,6 +614,7 @@ func latestVerification(run verifyrun.Run, inputsCurrent bool) *genhighbay.Verif
 	return &genhighbay.VerificationRunSummary{
 		RunID: run.Request.RunID, State: verificationRunOutcome(run.State), InputsCurrent: inputsCurrent,
 		AcceptedAt: run.Request.AcceptedAt.UTC().Format(time.RFC3339Nano),
+		Progress:   verificationProgress(run.State),
 	}
 }
 

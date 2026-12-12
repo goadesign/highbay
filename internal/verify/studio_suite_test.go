@@ -129,7 +129,7 @@ func TestStudioSuitePrepareIsolationAndMultiBinary(t *testing.T) {
 			WorkDir:         filepath.Join(work, "work"),
 			ReportDir:       filepath.Join(work, "reports"),
 			Tests:           TestsWritten,
-		}, os.Environ(), t.TempDir())
+		}, os.Environ(), t.TempDir(), nil)
 		require.NoError(t, err)
 		assert.True(t, report.Passed)
 		assert.Contains(t, report.Binding.Artifacts, "alpha")
@@ -159,7 +159,7 @@ func TestStudioSuitePrepareIsolationAndMultiBinary(t *testing.T) {
 		}, t.TempDir())
 		var stage *StageError
 		require.ErrorAs(t, err, &stage)
-		assert.Equal(t, StageBuild, stage.Stage)
+		assert.Equal(t, StageCompile, stage.Stage)
 	})
 
 	t.Run("candidate with go.work is refused", func(t *testing.T) {
@@ -209,7 +209,7 @@ func TestStudioSuitePrepareIsolationAndMultiBinary(t *testing.T) {
 		}, t.TempDir())
 		var stage *StageError
 		require.ErrorAs(t, err, &stage)
-		assert.Equal(t, StageBuild, stage.Stage)
+		assert.Equal(t, StageCompile, stage.Stage)
 		assert.ErrorContains(t, err, "only replace")
 	})
 

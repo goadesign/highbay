@@ -212,7 +212,7 @@ func TestStarterLiveTargetAppliesADraftToTheNextModelRequest(t *testing.T) {
 			plan.WorkDir, plan.CandidateCommit, plan.RequestRevision = t.TempDir(), c2, card.RequestRevision
 			verifyCtx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
 			defer cancel()
-			report, err := verify.Run(verifyCtx, plan, os.Environ(), buildCache)
+			report, err := verify.Run(verifyCtx, plan, os.Environ(), buildCache, nil)
 			require.NoError(t, err)
 			assert.True(t, report.Passed, "the committed text passes the pricing suite")
 			assert.Equal(t, c2, report.Binding.CandidateCommit)

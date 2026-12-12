@@ -7895,6 +7895,30 @@ func ValidateVerificationAttemptTransport(body *VerificationAttemptTransport) (e
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
 	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
+	}
 	return
 }
 
@@ -7981,8 +8005,21 @@ func ValidateVerificationNotCompletedTransport(body *VerificationNotCompletedTra
 		}
 	}
 	if body.Stage != nil {
-		if !(*body.Stage == "checkout" || *body.Stage == "build" || *body.Stage == "describe" || *body.Stage == "suite" || *body.Stage == "report" || *body.Stage == "supervise") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", *body.Stage, []any{"checkout", "build", "describe", "suite", "report", "supervise"}))
+		if !(string(*body.Stage) == "checkout" || string(*body.Stage) == "build" || string(*body.Stage) == "compile" || string(*body.Stage) == "describe" || string(*body.Stage) == "suite" || string(*body.Stage) == "report" || string(*body.Stage) == "supervise") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*body.Stage), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
+		}
+	}
+	return
+}
+
+// ValidateVerificationPreparationTransport runs the validations defined on VerificationPreparationTransport.
+func ValidateVerificationPreparationTransport(body *VerificationPreparationTransport) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if body.Stage != nil {
+		if !(string(*body.Stage) == "checkout" || string(*body.Stage) == "build" || string(*body.Stage) == "compile" || string(*body.Stage) == "describe") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*body.Stage), []any{"checkout", "build", "compile", "describe"}))
 		}
 	}
 	return
@@ -8071,6 +8108,30 @@ func ValidateVerificationRunSummaryTransport(body *VerificationRunSummaryTranspo
 	}
 	if body.AcceptedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.accepted_at", *body.AcceptedAt, goa.FormatDateTime))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -8187,8 +8248,35 @@ func ValidateVerificationRunningTransport(body *VerificationRunningTransport) (e
 	if body.StartedAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("started_at", "body"))
 	}
+	if body.Progress == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("progress", "body"))
+	}
 	if body.StartedAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.started_at", *body.StartedAt, goa.FormatDateTime))
+	}
+	if body.Progress != nil {
+
+		if err2 := body.Progress.Validate(); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		} else {
+			switch string(body.Progress.Kind()) {
+			case "preparing":
+				actual, _ := body.Progress.AsPreparing()
+				if actual != nil {
+					if err2 := ValidateVerificationPreparationTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			case "running_scenarios":
+				actual, _ := body.Progress.AsRunningScenarios()
+				if actual != nil {
+					if err2 := ValidateVerificationScenariosTransport(actual); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+
 	}
 	return
 }
@@ -8212,6 +8300,35 @@ func ValidateVerificationScenarioTransport(body *VerificationScenarioTransport) 
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return
+}
+
+// ValidateVerificationScenariosTransport runs the validations defined on VerificationScenariosTransport.
+func ValidateVerificationScenariosTransport(body *VerificationScenariosTransport) (err error) {
+	if body.Stage == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("stage", "body"))
+	}
+	if body.ScenarioTotal == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("scenario_total", "body"))
+	}
+	if body.Stage != nil {
+		if !(string(*body.Stage) == "suite" || string(*body.Stage) == "report") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.stage", string(*body.Stage), []any{"suite", "report"}))
+		}
+	}
+	if body.ScenarioTotal != nil {
+		if *body.ScenarioTotal < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.scenario_total", *body.ScenarioTotal, 0, true))
+		}
+	}
+	return
+}
+
+// ValidateVerificationStageTransport runs the validations defined on VerificationStageTransport.
+func ValidateVerificationStageTransport(body VerificationStageTransport) (err error) {
+	if !(string(body) == "checkout" || string(body) == "build" || string(body) == "compile" || string(body) == "describe" || string(body) == "suite" || string(body) == "report" || string(body) == "supervise") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body", string(body), []any{"checkout", "build", "compile", "describe", "suite", "report", "supervise"}))
 	}
 	return
 }

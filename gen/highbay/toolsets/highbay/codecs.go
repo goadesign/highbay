@@ -10531,6 +10531,106 @@ var getBuildResultFields = []tools.FieldMetadata{
 		},
 	},
 	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+		DiscriminatorValues: []string{
+			"preparing",
+			"running_scenarios",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is preparing the candidate or tests, or reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work before the scenario total is known.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is running the declared scenarios or saving their report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work after reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("latest_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt")},
 		JSONType:    "object",
 		Description: "The earlier failed attempt whose repair is being checked. Omitted when that attempt is still the newest or when the repaired inputs pass.",
@@ -10659,6 +10759,106 @@ var getBuildResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
 				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+		},
+		DiscriminatorValues: []string{
+			"preparing",
+			"running_scenarios",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is preparing the candidate or tests, or reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work before the scenario total is known.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is running the declared scenarios or saving their report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work after reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("state")},
+				Value:         "started",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("build"), tools.FixedField("target_progress"), tools.FixedField("verification"), tools.FixedField("repair_attempt"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
 			},
 		},
 	},
@@ -20702,7 +20902,7 @@ var getVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The run is still building or evaluating the candidate.",
+		Description: "The current work of an accepted verification run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -20718,6 +20918,106 @@ var getVerificationResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
 				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+		DiscriminatorValues: []string{
+			"preparing",
+			"running_scenarios",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is preparing the candidate or tests, or reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work before the scenario total is known.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is running the declared scenarios or saving their report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work after reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
 			},
 		},
 	},
@@ -21343,6 +21643,74 @@ var listChangesResultFields = []tools.FieldMetadata{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("accepted_at")},
 		JSONType:    "string",
 		Description: "When the server accepted the verification run.",
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		DiscriminatorValues: []string{
+			"preparing",
+			"running_scenarios",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is preparing the candidate or tests, or reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work before the scenario total is known.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is running the declared scenarios or saving their report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work after reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("latest_verification"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
 	},
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("changes"), tools.DynamicField{}, tools.FixedField("last_merge")},
@@ -21988,7 +22356,7 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The run is still building or evaluating the candidate.",
+		Description: "The current work of an accepted verification run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
@@ -22004,6 +22372,106 @@ var listVerificationsResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
 				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+		DiscriminatorValues: []string{
+			"preparing",
+			"running_scenarios",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is preparing the candidate or tests, or reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work before the scenario total is known.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is running the declared scenarios or saving their report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work after reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("runs"), tools.DynamicField{}, tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
 			},
 		},
 	},
@@ -27754,7 +28222,7 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The run is still building or evaluating the candidate.",
+		Description: "The current work of an accepted verification run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -27770,6 +28238,106 @@ var reviewVerificationResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
 				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+		DiscriminatorValues: []string{
+			"preparing",
+			"running_scenarios",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is preparing the candidate or tests, or reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work before the scenario total is known.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is running the declared scenarios or saving their report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work after reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
 			},
 		},
 	},
@@ -30995,7 +31563,7 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 	{
 		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value")},
 		JSONType:    "object",
-		Description: "The run is still building or evaluating the candidate.",
+		Description: "The current work of an accepted verification run.",
 		Branches: []tools.UnionBranch{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
@@ -31011,6 +31579,106 @@ var verifyChangeResultFields = []tools.FieldMetadata{
 			tools.TaggedUnionBranch{
 				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
 				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress")},
+		JSONType:    "object",
+		Description: "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+	},
+	{
+		Path:     []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+		JSONType: "string",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+		},
+		DiscriminatorValues: []string{
+			"preparing",
+			"running_scenarios",
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is preparing the candidate or tests, or reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work before the scenario total is known.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "preparing",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value")},
+		JSONType:    "object",
+		Description: "The verifier is running the declared scenarios or saving their report.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("stage")},
+		JSONType:    "string",
+		Description: "Current work after reading the scenario declaration.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
+			},
+		},
+	},
+	{
+		Path:        []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("value"), tools.FixedField("scenario_total")},
+		JSONType:    "integer",
+		Description: "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.",
+		Branches: []tools.UnionBranch{
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("type")},
+				Value:         "running",
+			},
+			tools.TaggedUnionBranch{
+				Discriminator: []tools.FieldPathSegment{tools.FixedField("state"), tools.FixedField("value"), tools.FixedField("progress"), tools.FixedField("type")},
+				Value:         "running_scenarios",
 			},
 		},
 	},
@@ -49654,6 +50322,13 @@ func validateVerifyChangeResultVerificationRunningTransportJSONValue(path string
 	sort.Strings(keys)
 	for _, key := range keys {
 		switch key {
+		case "progress":
+			if err := validateVerifyChangeResultVerificationRunningTransportProgressJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+			); err != nil {
+				return err
+			}
 		case "started_at":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -49663,7 +50338,125 @@ func validateVerifyChangeResultVerificationRunningTransportJSONValue(path string
 			}
 		default:
 			return unknownJSONFieldError(path, key, []string{
+				"progress",
 				"started_at",
+			})
+		}
+	}
+	return nil
+}
+
+// validateVerifyChangeResultVerificationRunningTransportProgressJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateVerifyChangeResultVerificationRunningTransportProgressJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	for key := range typed {
+		if key != "type" && key != "value" {
+			return unknownJSONFieldError(path, key, []string{"type", "value"})
+		}
+	}
+	rawDiscriminator, discriminatorPresent := typed["type"]
+	discriminator, ok := rawDiscriminator.(string)
+	if !ok {
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), rawDiscriminator, discriminatorPresent, []string{"preparing", "running_scenarios"})
+	}
+	branch, exists := typed["value"]
+	if !exists {
+		return missingJSONField(generatedJSONChildPath(path, "value", false))
+	}
+	switch discriminator {
+	case "preparing":
+		return validateVerifyChangeResultVerificationPreparationTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	case "running_scenarios":
+		return validateVerifyChangeResultVerificationScenariosTransportJSONValue(generatedJSONChildPath(path, "value", false), branch, "")
+	default:
+		return invalidJSONUnionDiscriminator(generatedJSONChildPath(path, "type", false), discriminator, true, []string{"preparing", "running_scenarios"})
+	}
+}
+
+// validateVerifyChangeResultVerificationPreparationTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateVerifyChangeResultVerificationPreparationTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "stage":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current work before the scenario total is known.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"stage",
+			})
+		}
+	}
+	return nil
+}
+
+// validateVerifyChangeResultVerificationScenariosTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateVerifyChangeResultVerificationScenariosTransportJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "scenario_total":
+			if err := validateIntJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Number of declared scenarios, including hidden scenarios. This count does not identify any scenario.",
+			); err != nil {
+				return err
+			}
+		case "stage":
+			if err := validateStringJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Current work after reading the scenario declaration.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"scenario_total",
+				"stage",
 			})
 		}
 	}
@@ -52145,6 +52938,13 @@ func validateListChangesResultVerificationRunSummaryTransportJSONValue(path stri
 			); err != nil {
 				return err
 			}
+		case "progress":
+			if err := validateVerifyChangeResultVerificationRunningTransportProgressJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+			); err != nil {
+				return err
+			}
 		case "run_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -52163,6 +52963,7 @@ func validateListChangesResultVerificationRunSummaryTransportJSONValue(path stri
 			return unknownJSONFieldError(path, key, []string{
 				"accepted_at",
 				"inputs_current",
+				"progress",
 				"run_id",
 				"state",
 			})
@@ -55276,6 +56077,13 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 			); err != nil {
 				return err
 			}
+		case "progress":
+			if err := validateVerifyChangeResultVerificationRunningTransportProgressJSONValue(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The recorded stage of a running verification. The scenario total becomes known after the suite declares it.",
+			); err != nil {
+				return err
+			}
 		case "run_id":
 			if err := validateStringJSONValue(
 				generatedJSONChildPath(path, key, false),
@@ -55303,6 +56111,7 @@ func validateGetBuildResultVerificationAttemptTransportJSONValue(path string, va
 				"failure_reasons",
 				"inputs_current",
 				"number",
+				"progress",
 				"run_id",
 				"state",
 				"target_id",
@@ -64184,6 +64993,28 @@ func decodeVerificationAttemptTransportToVerificationAttempt(v *toolhttp.Verific
 		}
 		res.FailureReasons[i] = decodeVerificationFailureTransportToVerificationFailure(val)
 	}
+	if v.Progress != nil {
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *VerificationPreparation
+			if actual != nil {
+				obj = decodeVerificationPreparationTransportToVerificationPreparation(actual)
+			}
+			u := res.Progress
+			u.SetPreparing((*VerificationPreparation)(obj))
+			res.Progress = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *VerificationScenarios
+			if actual != nil {
+				obj = decodeVerificationScenariosTransportToVerificationScenarios(actual)
+			}
+			u := res.Progress
+			u.SetRunningScenarios((*VerificationScenarios)(obj))
+			res.Progress = u
+		}
+	}
 
 	return res
 }
@@ -64192,6 +65023,21 @@ func decodeVerificationFailureTransportToVerificationFailure(v *toolhttp.Verific
 		Reason:     *v.Reason,
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+func decodeVerificationPreparationTransportToVerificationPreparation(v *toolhttp.VerificationPreparationTransport) *VerificationPreparation {
+	res := &VerificationPreparation{
+		Stage: VerificationStage(*v.Stage),
+	}
+
+	return res
+}
+func decodeVerificationScenariosTransportToVerificationScenarios(v *toolhttp.VerificationScenariosTransport) *VerificationScenarios {
+	res := &VerificationScenarios{
+		Stage:         VerificationStage(*v.Stage),
+		ScenarioTotal: *v.ScenarioTotal,
 	}
 
 	return res
@@ -64767,6 +65613,30 @@ func encodeVerificationAttemptToVerificationAttemptTransport(v *VerificationAtte
 		}
 		res.FailureReasons[i] = encodeVerificationFailureToVerificationFailureTransport(val)
 	}
+	if v.Progress.Kind() != "" {
+		var progressValue toolhttp.VerificationProgress
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *toolhttp.VerificationPreparationTransport
+			if actual != nil {
+				obj = encodeVerificationPreparationToVerificationPreparationTransport(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*toolhttp.VerificationPreparationTransport)(obj))
+			progressValue = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *toolhttp.VerificationScenariosTransport
+			if actual != nil {
+				obj = encodeVerificationScenariosToVerificationScenariosTransport(actual)
+			}
+			u := progressValue
+			u.SetRunningScenarios((*toolhttp.VerificationScenariosTransport)(obj))
+			progressValue = u
+		}
+		res.Progress = &progressValue
+	}
 
 	return res
 }
@@ -64776,6 +65646,22 @@ func encodeVerificationFailureToVerificationFailureTransport(v *VerificationFail
 		FlowKey:    v.FlowKey,
 		ServiceKey: v.ServiceKey,
 	}
+
+	return res
+}
+func encodeVerificationPreparationToVerificationPreparationTransport(v *VerificationPreparation) *toolhttp.VerificationPreparationTransport {
+	res := &toolhttp.VerificationPreparationTransport{}
+	stage := toolhttp.VerificationStageTransport(v.Stage)
+	res.Stage = &stage
+
+	return res
+}
+func encodeVerificationScenariosToVerificationScenariosTransport(v *VerificationScenarios) *toolhttp.VerificationScenariosTransport {
+	res := &toolhttp.VerificationScenariosTransport{
+		ScenarioTotal: &v.ScenarioTotal,
+	}
+	stage := toolhttp.VerificationStageTransport(v.Stage)
+	res.Stage = &stage
 
 	return res
 }
@@ -67138,6 +68024,26 @@ func decodeVerificationRunningTransportToVerificationRunning(v *toolhttp.Verific
 	res := &VerificationRunning{
 		StartedAt: *v.StartedAt,
 	}
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *VerificationPreparation
+		if actual != nil {
+			obj = decodeVerificationPreparationTransportToVerificationPreparation(actual)
+		}
+		u := res.Progress
+		u.SetPreparing((*VerificationPreparation)(obj))
+		res.Progress = u
+	case "running_scenarios":
+		actual, _ := v.Progress.AsRunningScenarios()
+		var obj *VerificationScenarios
+		if actual != nil {
+			obj = decodeVerificationScenariosTransportToVerificationScenarios(actual)
+		}
+		u := res.Progress
+		u.SetRunningScenarios((*VerificationScenarios)(obj))
+		res.Progress = u
+	}
 
 	return res
 }
@@ -67210,7 +68116,7 @@ func decodeVerificationCheckTransportToVerificationCheck(v *toolhttp.Verificatio
 func decodeVerificationNotCompletedTransportToVerificationNotCompleted(v *toolhttp.VerificationNotCompletedTransport) *VerificationNotCompleted {
 	res := &VerificationNotCompleted{
 		Kind:    *v.Kind,
-		Stage:   *v.Stage,
+		Stage:   VerificationStage(*v.Stage),
 		Summary: *v.Summary,
 	}
 
@@ -67220,6 +68126,28 @@ func encodeVerificationRunningToVerificationRunningTransport(v *VerificationRunn
 	res := &toolhttp.VerificationRunningTransport{
 		StartedAt: &v.StartedAt,
 	}
+	var progressValue toolhttp.VerificationProgress
+	switch string(v.Progress.Kind()) {
+	case "preparing":
+		actual, _ := v.Progress.AsPreparing()
+		var obj *toolhttp.VerificationPreparationTransport
+		if actual != nil {
+			obj = encodeVerificationPreparationToVerificationPreparationTransport(actual)
+		}
+		u := progressValue
+		u.SetPreparing((*toolhttp.VerificationPreparationTransport)(obj))
+		progressValue = u
+	case "running_scenarios":
+		actual, _ := v.Progress.AsRunningScenarios()
+		var obj *toolhttp.VerificationScenariosTransport
+		if actual != nil {
+			obj = encodeVerificationScenariosToVerificationScenariosTransport(actual)
+		}
+		u := progressValue
+		u.SetRunningScenarios((*toolhttp.VerificationScenariosTransport)(obj))
+		progressValue = u
+	}
+	res.Progress = &progressValue
 
 	return res
 }
@@ -67292,9 +68220,10 @@ func encodeVerificationCheckToVerificationCheckTransport(v *VerificationCheck) *
 func encodeVerificationNotCompletedToVerificationNotCompletedTransport(v *VerificationNotCompleted) *toolhttp.VerificationNotCompletedTransport {
 	res := &toolhttp.VerificationNotCompletedTransport{
 		Kind:    &v.Kind,
-		Stage:   &v.Stage,
 		Summary: &v.Summary,
 	}
+	stage := toolhttp.VerificationStageTransport(v.Stage)
+	res.Stage = &stage
 
 	return res
 }
@@ -67425,6 +68354,28 @@ func decodeVerificationRunSummaryTransportToVerificationRunSummary(v *toolhttp.V
 		InputsCurrent: *v.InputsCurrent,
 		AcceptedAt:    *v.AcceptedAt,
 	}
+	if v.Progress != nil {
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *VerificationPreparation
+			if actual != nil {
+				obj = decodeVerificationPreparationTransportToVerificationPreparation(actual)
+			}
+			u := res.Progress
+			u.SetPreparing((*VerificationPreparation)(obj))
+			res.Progress = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *VerificationScenarios
+			if actual != nil {
+				obj = decodeVerificationScenariosTransportToVerificationScenarios(actual)
+			}
+			u := res.Progress
+			u.SetRunningScenarios((*VerificationScenarios)(obj))
+			res.Progress = u
+		}
+	}
 
 	return res
 }
@@ -67508,6 +68459,30 @@ func encodeVerificationRunSummaryToVerificationRunSummaryTransport(v *Verificati
 		State:         &v.State,
 		InputsCurrent: &v.InputsCurrent,
 		AcceptedAt:    &v.AcceptedAt,
+	}
+	if v.Progress.Kind() != "" {
+		var progressValue toolhttp.VerificationProgress
+		switch string(v.Progress.Kind()) {
+		case "preparing":
+			actual, _ := v.Progress.AsPreparing()
+			var obj *toolhttp.VerificationPreparationTransport
+			if actual != nil {
+				obj = encodeVerificationPreparationToVerificationPreparationTransport(actual)
+			}
+			u := progressValue
+			u.SetPreparing((*toolhttp.VerificationPreparationTransport)(obj))
+			progressValue = u
+		case "running_scenarios":
+			actual, _ := v.Progress.AsRunningScenarios()
+			var obj *toolhttp.VerificationScenariosTransport
+			if actual != nil {
+				obj = encodeVerificationScenariosToVerificationScenariosTransport(actual)
+			}
+			u := progressValue
+			u.SetRunningScenarios((*toolhttp.VerificationScenariosTransport)(obj))
+			progressValue = u
+		}
+		res.Progress = &progressValue
 	}
 
 	return res

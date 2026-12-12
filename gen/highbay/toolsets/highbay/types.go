@@ -4020,6 +4020,9 @@ type (
 		InputsCurrent bool
 		// When the server accepted the verification run.
 		AcceptedAt string
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it.
+		Progress VerificationProgress
 	}
 	// VerificationCheck is a nested type used by the generated JSON contract.
 	VerificationCheck = struct {
@@ -4068,9 +4071,14 @@ type (
 		// ended before it finished.
 		Kind string
 		// Where the run stopped.
-		Stage string
+		Stage VerificationStage
 		// Builder-safe description of what stopped the run; never command output.
 		Summary string
+	}
+	// VerificationPreparation is a nested type used by the generated JSON contract.
+	VerificationPreparation = struct {
+		// Current work before the scenario total is known.
+		Stage VerificationStage
 	}
 	// VerificationReview is a nested type used by the generated JSON contract.
 	VerificationReview = struct {
@@ -4136,11 +4144,17 @@ type (
 		InputsCurrent bool
 		// When the server accepted the verification run.
 		AcceptedAt string
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it.
+		Progress VerificationProgress
 	}
 	// VerificationRunning is a nested type used by the generated JSON contract.
 	VerificationRunning = struct {
 		// When the run was accepted.
 		StartedAt string
+		// The recorded stage of a running verification. The scenario total becomes
+		// known after the suite declares it.
+		Progress VerificationProgress
 	}
 	// VerificationScenario is a nested type used by the generated JSON contract.
 	VerificationScenario = struct {
@@ -4153,6 +4167,16 @@ type (
 		// The repair scenario's environment error; empty for holdouts.
 		Error *string
 	}
+	// VerificationScenarios is a nested type used by the generated JSON contract.
+	VerificationScenarios = struct {
+		// Current work after reading the scenario declaration.
+		Stage VerificationStage
+		// Number of declared scenarios, including hidden scenarios. This count does
+		// not identify any scenario.
+		ScenarioTotal int
+	}
+	// VerificationStage is a nested type used by the generated JSON contract.
+	VerificationStage = string
 	// WorkspaceAdoption is a nested type used by the generated JSON contract.
 	WorkspaceAdoption = struct {
 		// Facts about the currently bound workspace.
