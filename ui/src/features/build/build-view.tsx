@@ -715,8 +715,16 @@ export function BuildView({
                 </>
               ) : <p>The Builder’s copy still needs your attention.</p>}
               <p>
-                {review.path_count > 0 && role?.has_terminal && workerActions !== undefined ? "If the files are yours, open the terminal and save them outside this copy. " : ""}
-                {review.path_count > 0 && role !== undefined && workerActions !== undefined ? "If they belong in the build, message the Builder to keep them. " : ""}
+                {review.path_count > 0 && role?.has_terminal && workerActions !== undefined
+                  ? review.path_count === 1
+                    ? "If the file is yours, open the terminal and save it outside this copy. "
+                    : "If the files are yours, open the terminal and save them outside this copy. "
+                  : ""}
+                {review.path_count > 0 && role !== undefined && workerActions !== undefined
+                  ? review.path_count === 1
+                    ? "If it belongs in the build, message the Builder to keep it. "
+                    : "If they belong in the build, message the Builder to keep them. "
+                  : ""}
                 Check the copy again after you review the changes.
               </p>
               <div className="workspace-actions">
