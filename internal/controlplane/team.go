@@ -147,18 +147,7 @@ type (
 		AssignedTarget genhighbay.BuildTargetID
 		LaunchTask     ArchitectTask
 		// LastReport is the saved report for a stopped role, when it has one.
-		LastReport *AcceptedRoleProgress
-		// ReportMatchesAssignment compares the report's exact worker assignment to
-		// the observed current assignment, including repair and test report cycles.
-		ReportMatchesAssignment bool
-	}
-	// AcceptedRoleProgress binds the last accepted report to its actual work.
-	// The project owner keeps the value immutable once it accepts the report.
-	AcceptedRoleProgress struct {
-		// Report is the headline, checklist and time accepted by Highbay.
-		Report *genhighbay.TeamRoleProgress `json:"report"`
-		// Work names the exact assignment for an assigned Builder or Tester.
-		Work *BuildWork `json:"work,omitempty"`
+		LastReport *genhighbay.AgentReport
 	}
 	// BuildFolders selects the roles a build adds to the project-owned team.
 	// Its cases carry only working folders and initial service-slice bindings:

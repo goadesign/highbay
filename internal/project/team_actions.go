@@ -197,14 +197,13 @@ func (s *Server) RecordRoleProgress(
 		return errors.New("the reporting agent's registration ended")
 	}
 	session := s.state.sessions[callerID]
-	accepted := cloneTeamRoleProgress(progress)
-	accepted.UpdatedAt = s.now().UTC().Format(time.RFC3339)
-	session.LastReport = &controlplane.AcceptedRoleProgress{Report: accepted, Work: work}
+	accepted := newRoleProgress(progress, work, s.now())
+	session.LastReport = accepted.report
 	if err := s.state.saveManagedSessionLocked(callerID, session); err != nil {
 		return err
 	}
-	progress.UpdatedAt = accepted.UpdatedAt
-	s.team.observed.recordRoleProgress(role, callerID, session.LastReport)
+	progress.UpdatedAt = accepted.report.ReportedAt.Format(time.RFC3339)
+	s.team.observed.recordRoleProgress(role, callerID, accepted)
 	return nil
 }
 

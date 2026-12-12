@@ -186,12 +186,17 @@ func selectAgentActivity(
 		if facts.LastReport == nil && attention == "" && !unopened && !worker && (role.Role != "guide" || len(updates) == 0) {
 			return nil, ""
 		}
-		stopped := &genhighbay.StoppedAgentActivity{Reason: "stopped", LastReport: lastAgentReport(facts)}
+		stopped := &genhighbay.StoppedAgentActivity{
+			Reason: "stopped", LastReport: genhighbay.NewLastAgentReportNone(&genhighbay.EmptyAgentReport{}),
+		}
 		if unopened {
 			stopped.Reason = "before_open"
 		}
-		if changeID == "" && facts.LastReport != nil {
-			changeID = derefString(facts.LastReport.Report.ChangeID)
+		if report := facts.LastReport; report != nil {
+			stopped.LastReport = genhighbay.NewLastAgentReportReported(report)
+			if request, ok := report.Subject.AsRequest(); ok && changeID == "" {
+				changeID = string(request)
+			}
 		}
 		result.State = genhighbay.NewAgentActivityStateStopped(stopped)
 		return result, changeID
@@ -230,33 +235,6 @@ func selectAgentActivity(
 	}
 	result.State = genhighbay.NewAgentActivityStateCurrent(current)
 	return result, changeID
-}
-
-// lastAgentReport labels the scope of an accepted report using its saved
-// assignment or request. Stopped roles never use it as current progress.
-func lastAgentReport(facts ObservedWorkspaceWork) genhighbay.LastAgentReport {
-	saved := facts.LastReport
-	if saved == nil {
-		return genhighbay.NewLastAgentReportNone(&genhighbay.EmptyAgentReport{})
-	}
-	report := &genhighbay.AgentReport{
-		Headline: saved.Report.Headline, ReportedAt: saved.Report.UpdatedAt, Steps: nonNilSlice(saved.Report.Steps),
-	}
-	switch {
-	case saved.Work != nil && saved.Work.TargetID != "":
-		build := &genhighbay.AgentBuildReportSubject{
-			TargetID: genhighbay.BuildTargetID(saved.Work.TargetID), CurrentAssignment: facts.ReportMatchesAssignment,
-		}
-		if saved.Work.ServiceKey != "" {
-			build.ServiceKey = &saved.Work.ServiceKey
-		}
-		report.Subject = genhighbay.NewAgentReportSubjectBuild(build)
-	case saved.Report.ChangeID != nil:
-		report.Subject = genhighbay.NewAgentReportSubjectRequest(genhighbay.AgentReportSubjectBranchRequest(*saved.Report.ChangeID))
-	default:
-		report.Subject = genhighbay.NewAgentReportSubjectProject(&genhighbay.ProjectActivitySubject{})
-	}
-	return genhighbay.NewLastAgentReportReported(report)
 }
 
 // workspaceAgentChange associates a role's progress or its checked launch
