@@ -5,9 +5,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	genhighbay "github.com/goadesign/highbay/gen/highbay"
 	"github.com/goadesign/highbay/internal/testwriter"
+	"github.com/goadesign/highbay/verify/candidate"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -16,7 +18,10 @@ import (
 // conflict survives re-reads and accepts an owner recheck without rewriting Git.
 func TestBuilderCopyReviewKeepsChangesAndRenewsNotice(t *testing.T) {
 	t.Parallel()
-	opts := Options{WorkspaceDir: t.TempDir(), CardsDir: t.TempDir()}
+	opts := Options{
+		WorkspaceDir: t.TempDir(), CardsDir: t.TempDir(),
+		Checker: candidate.NewContainerRunner(), CheckHelper: testCheckHelper(t), CheckTimeout: time.Minute,
+	}
 	cp := newBuildControlPlane(t, opts)
 	owner := "alice@example.com"
 	user := asCaller(owner, CallerUser)
