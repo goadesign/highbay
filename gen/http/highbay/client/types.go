@@ -3149,7 +3149,7 @@ type GetStudioSnapshotResponseBody struct {
 	// Flow order. All Flows on an initial proposal and empty for repository_head.
 	ProposalFlowKeys []string `form:"proposal_flow_keys,omitempty" json:"proposal_flow_keys,omitempty" xml:"proposal_flow_keys,omitempty"`
 	// All Decisions across Flows and which options this revision implements.
-	Decisions []*StudioSnapshotDecisionResponseBody `form:"decisions,omitempty" json:"decisions,omitempty" xml:"decisions,omitempty"`
+	Decisions []*RevisionDecisionResponseBody `form:"decisions,omitempty" json:"decisions,omitempty" xml:"decisions,omitempty"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers,omitempty" json:"decision_answers,omitempty" xml:"decision_answers,omitempty"`
 	// Skeptic review state for this revision.
@@ -14272,9 +14272,8 @@ type StudioProposedDeltaResponseBody struct {
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
-// StudioSnapshotDecisionResponseBody is used to define fields on response body
-// types.
-type StudioSnapshotDecisionResponseBody struct {
+// RevisionDecisionResponseBody is used to define fields on response body types.
+type RevisionDecisionResponseBody struct {
 	// Stable Decision key.
 	Key *string `form:"key,omitempty" json:"key,omitempty" xml:"key,omitempty"`
 	// Owning Flow key.
@@ -14288,12 +14287,11 @@ type StudioSnapshotDecisionResponseBody struct {
 	// Optional server-owned skeptic_findings[].id this Decision resolves.
 	AddressesFindingID *string `form:"addresses_finding_id,omitempty" json:"addresses_finding_id,omitempty" xml:"addresses_finding_id,omitempty"`
 	// Choices and their status in the displayed draft.
-	Options []*StudioSnapshotOptionResponseBody `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
+	Options []*RevisionOptionResponseBody `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
 }
 
-// StudioSnapshotOptionResponseBody is used to define fields on response body
-// types.
-type StudioSnapshotOptionResponseBody struct {
+// RevisionOptionResponseBody is used to define fields on response body types.
+type RevisionOptionResponseBody struct {
 	// True when this revision implements the choice. Highbay derives this from the
 	// applied answer, or a sole option with no structural change before there is
 	// an applied answer. The Architect does not set this field.
@@ -34982,13 +34980,13 @@ func NewGetStudioSnapshotStudioSnapshotOK(body *GetStudioSnapshotResponseBody) *
 	for i, val := range body.ProposalFlowKeys {
 		v.ProposalFlowKeys[i] = val
 	}
-	v.Decisions = make([]*highbay.StudioSnapshotDecision, len(body.Decisions))
+	v.Decisions = make([]*highbay.RevisionDecision, len(body.Decisions))
 	for i, val := range body.Decisions {
 		if val == nil {
 			v.Decisions[i] = nil
 			continue
 		}
-		v.Decisions[i] = unmarshalStudioSnapshotDecisionResponseBodyToHighbayStudioSnapshotDecision(val)
+		v.Decisions[i] = unmarshalRevisionDecisionResponseBodyToHighbayRevisionDecision(val)
 	}
 	v.DecisionAnswers = make([]*highbay.DecisionAnswerState, len(body.DecisionAnswers))
 	for i, val := range body.DecisionAnswers {
@@ -41675,7 +41673,7 @@ func ValidateGetStudioSnapshotResponseBody(body *GetStudioSnapshotResponseBody) 
 	}
 	for _, e := range body.Decisions {
 		if e != nil {
-			if err2 := validateStudioSnapshotDecisionResponseBody(e, "body.decisions[*]"); err2 != nil {
+			if err2 := validateRevisionDecisionResponseBody(e, "body.decisions[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -64664,9 +64662,9 @@ func validateStudioProposedDeltaResponseBody(body *StudioProposedDeltaResponseBo
 	return
 }
 
-// ValidateStudioSnapshotDecisionResponseBody runs the validations defined on
-// StudioSnapshotDecision
-func ValidateStudioSnapshotDecisionResponseBody(body *StudioSnapshotDecisionResponseBody) (err error) {
+// ValidateRevisionDecisionResponseBody runs the validations defined on
+// RevisionDecision
+func ValidateRevisionDecisionResponseBody(body *RevisionDecisionResponseBody) (err error) {
 	if body.Key == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
 	}
@@ -64691,7 +64689,7 @@ func ValidateStudioSnapshotDecisionResponseBody(body *StudioSnapshotDecisionResp
 	}
 	for _, e := range body.Options {
 		if e != nil {
-			if err2 := validateStudioSnapshotOptionResponseBody(e, "body.options[*]"); err2 != nil {
+			if err2 := validateRevisionOptionResponseBody(e, "body.options[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -64699,9 +64697,9 @@ func ValidateStudioSnapshotDecisionResponseBody(body *StudioSnapshotDecisionResp
 	return
 }
 
-// validateStudioSnapshotDecisionResponseBody checks StudioSnapshotDecision and
-// reports errors using the path supplied by its caller
-func validateStudioSnapshotDecisionResponseBody(body *StudioSnapshotDecisionResponseBody, path string) (err error) {
+// validateRevisionDecisionResponseBody checks RevisionDecision and reports
+// errors using the path supplied by its caller
+func validateRevisionDecisionResponseBody(body *RevisionDecisionResponseBody, path string) (err error) {
 	if body.Key == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("key", path))
 	}
@@ -64726,7 +64724,7 @@ func validateStudioSnapshotDecisionResponseBody(body *StudioSnapshotDecisionResp
 	}
 	for _, e := range body.Options {
 		if e != nil {
-			if err2 := validateStudioSnapshotOptionResponseBody(e, path+".options[*]"); err2 != nil {
+			if err2 := validateRevisionOptionResponseBody(e, path+".options[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -64734,9 +64732,9 @@ func validateStudioSnapshotDecisionResponseBody(body *StudioSnapshotDecisionResp
 	return
 }
 
-// ValidateStudioSnapshotOptionResponseBody runs the validations defined on
-// StudioSnapshotOption
-func ValidateStudioSnapshotOptionResponseBody(body *StudioSnapshotOptionResponseBody) (err error) {
+// ValidateRevisionOptionResponseBody runs the validations defined on
+// RevisionOption
+func ValidateRevisionOptionResponseBody(body *RevisionOptionResponseBody) (err error) {
 	if body.InDraft == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("in_draft", "body"))
 	}
@@ -64767,9 +64765,9 @@ func ValidateStudioSnapshotOptionResponseBody(body *StudioSnapshotOptionResponse
 	return
 }
 
-// validateStudioSnapshotOptionResponseBody checks StudioSnapshotOption and
-// reports errors using the path supplied by its caller
-func validateStudioSnapshotOptionResponseBody(body *StudioSnapshotOptionResponseBody, path string) (err error) {
+// validateRevisionOptionResponseBody checks RevisionOption and reports errors
+// using the path supplied by its caller
+func validateRevisionOptionResponseBody(body *RevisionOptionResponseBody, path string) (err error) {
 	if body.InDraft == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("in_draft", path))
 	}

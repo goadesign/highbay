@@ -159,19 +159,19 @@ var StudioDecision = Type("StudioDecision", func() {
 	Required("key", "flow_key", "prompt", "options")
 })
 
-// StudioSnapshotOption describes a choice for the revision the reader opened.
-var StudioSnapshotOption = Type("StudioSnapshotOption", func() {
+// RevisionOption describes a choice for the revision the reader opened.
+var RevisionOption = Type("RevisionOption", func() {
 	Description("A decision option and whether the displayed revision implements it.")
 	Extend(StudioDecisionOption)
 	Attribute("in_draft", Boolean, "True when this revision implements the choice. Highbay derives this from the applied answer, or a sole option with no structural change before there is an applied answer. The Architect does not set this field.")
 	Required("in_draft")
 })
 
-// StudioSnapshotDecision describes an evaluated question as seen on one revision.
-var StudioSnapshotDecision = Type("StudioSnapshotDecision", func() {
+// RevisionDecision describes an evaluated question as seen on one revision.
+var RevisionDecision = Type("RevisionDecision", func() {
 	Description("Decision and choices shown for the selected design revision.")
 	studioDecisionFields()
-	Attribute("options", ArrayOf(StudioSnapshotOption), "Choices and their status in the displayed draft.")
+	Attribute("options", ArrayOf(RevisionOption), "Choices and their status in the displayed draft.")
 	Required("key", "flow_key", "prompt", "options")
 })
 
@@ -572,7 +572,7 @@ var StudioSnapshot = Type("StudioSnapshot", func() {
 	Attribute("areas", ArrayOf(StudioArea), "Declared domain Areas.")
 	Attribute("flows", ArrayOf(StudioFlow), "Declared causal Flows.")
 	Attribute("proposal_flow_keys", ArrayOf(String), "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.")
-	Attribute("decisions", ArrayOf(StudioSnapshotDecision), "All Decisions across Flows and which options this revision implements.")
+	Attribute("decisions", ArrayOf(RevisionDecision), "All Decisions across Flows and which options this revision implements.")
 	Attribute("decision_answers", ArrayOf(DecisionAnswerState), "Revision-bound Decision answer records.")
 	Attribute("skeptic_status", String, "Skeptic review state for this revision.", func() {
 		Enum("pending", "running", "reviewed", "same_model_family", "waived_while_running", "did_not_run")

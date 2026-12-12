@@ -3149,7 +3149,7 @@ type GetStudioSnapshotResponseBody struct {
 	// Flow order. All Flows on an initial proposal and empty for repository_head.
 	ProposalFlowKeys []string `form:"proposal_flow_keys" json:"proposal_flow_keys" xml:"proposal_flow_keys"`
 	// All Decisions across Flows and which options this revision implements.
-	Decisions []*StudioSnapshotDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
+	Decisions []*RevisionDecisionResponseBody `form:"decisions" json:"decisions" xml:"decisions"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerStateResponseBody `form:"decision_answers" json:"decision_answers" xml:"decision_answers"`
 	// Skeptic review state for this revision.
@@ -14272,9 +14272,8 @@ type StudioProposedDeltaResponseBody struct {
 	Summary *string `form:"summary,omitempty" json:"summary,omitempty" xml:"summary,omitempty"`
 }
 
-// StudioSnapshotDecisionResponseBody is used to define fields on response body
-// types.
-type StudioSnapshotDecisionResponseBody struct {
+// RevisionDecisionResponseBody is used to define fields on response body types.
+type RevisionDecisionResponseBody struct {
 	// Stable Decision key.
 	Key string `form:"key" json:"key" xml:"key"`
 	// Owning Flow key.
@@ -14288,12 +14287,11 @@ type StudioSnapshotDecisionResponseBody struct {
 	// Optional server-owned skeptic_findings[].id this Decision resolves.
 	AddressesFindingID *string `form:"addresses_finding_id,omitempty" json:"addresses_finding_id,omitempty" xml:"addresses_finding_id,omitempty"`
 	// Choices and their status in the displayed draft.
-	Options []*StudioSnapshotOptionResponseBody `form:"options" json:"options" xml:"options"`
+	Options []*RevisionOptionResponseBody `form:"options" json:"options" xml:"options"`
 }
 
-// StudioSnapshotOptionResponseBody is used to define fields on response body
-// types.
-type StudioSnapshotOptionResponseBody struct {
+// RevisionOptionResponseBody is used to define fields on response body types.
+type RevisionOptionResponseBody struct {
 	// True when this revision implements the choice. Highbay derives this from the
 	// applied answer, or a sole option with no structural change before there is
 	// an applied answer. The Architect does not set this field.
@@ -28918,16 +28916,16 @@ func NewGetStudioSnapshotResponseBody(res *highbay.StudioSnapshot) *GetStudioSna
 		body.ProposalFlowKeys = []string{}
 	}
 	if res.Decisions != nil {
-		body.Decisions = make([]*StudioSnapshotDecisionResponseBody, len(res.Decisions))
+		body.Decisions = make([]*RevisionDecisionResponseBody, len(res.Decisions))
 		for i, val := range res.Decisions {
 			if val == nil {
 				body.Decisions[i] = nil
 				continue
 			}
-			body.Decisions[i] = marshalHighbayStudioSnapshotDecisionToStudioSnapshotDecisionResponseBody(val)
+			body.Decisions[i] = marshalHighbayRevisionDecisionToRevisionDecisionResponseBody(val)
 		}
 	} else {
-		body.Decisions = []*StudioSnapshotDecisionResponseBody{}
+		body.Decisions = []*RevisionDecisionResponseBody{}
 	}
 	if res.DecisionAnswers != nil {
 		body.DecisionAnswers = make([]*DecisionAnswerStateResponseBody, len(res.DecisionAnswers))

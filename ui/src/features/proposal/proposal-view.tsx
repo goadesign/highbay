@@ -10,7 +10,7 @@ import { designChangePosition, designPath, diagramChanges, formatChangedDocTitle
 import type { AnswerReceiptAddress, DesignPosition, WalkPosition, WorkspaceAddress } from "../../domain/journey";
 import { formatBranchLabel } from "../../domain/roles";
 import type {
-  ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, StudioSnapshotOption,
+  ChangeCard, DecisionSubmission, DesignUpdate, ProposedRevision, StudioFlow, StudioSnapshot, RevisionOption,
 } from "../../types";
 import type { Outcome } from "../../transport";
 import {
@@ -247,7 +247,7 @@ export function ProposalView({
       previewTriggerRef.current?.scrollIntoView({ block: "nearest" });
     });
   };
-  function openPreview(option: StudioSnapshotOption, trigger: HTMLButtonElement) {
+  function openPreview(option: RevisionOption, trigger: HTMLButtonElement) {
     if (activeQuestionKey === undefined) return;
     if (previewOption === option) closePreview();
     else {

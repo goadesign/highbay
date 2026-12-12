@@ -13,6 +13,60 @@ import (
 	genhighbayhttp "github.com/goadesign/highbay/gen/http/highbay/server"
 )
 
+// TestStudioDraftOptionUsesCurrentCommitment checks a renamed option and an
+// applied answer whose structural changes were later superseded.
+func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
+	t.Parallel()
+
+	const (
+		key        = "notify"
+		revisionID = "saved-revision"
+		oldLabel   = "Notify requester"
+		newLabel   = "Notify the person who requested it"
+		promise    = "Send confirmation to the requester."
+	)
+	answer := &genhighbay.DesignAnswer{DecisionKey: key, Selection: "selected_option", Answer: oldLabel}
+	card := &genhighbay.ChangeCard{RequestRevision: revisionID}
+	record := storedChangeCard{
+		card: card,
+		designUpdates: []savedDesignUpdate{{Item: genhighbay.DesignUpdate{
+			Input: genhighbay.NewDesignUpdateEditAnswer(&genhighbay.DesignUpdateEditBranchAnswer{
+				Choices: []*genhighbay.DesignAnswer{answer},
+			}),
+			Status: genhighbay.NewDesignUpdateStateApplied(&genhighbay.DesignUpdateStateBranchApplied{
+				RequestRevision: revisionID,
+			}),
+		}}},
+	}
+	authored := []*genhighbay.StudioDecision{{
+		Key: key,
+		Options: []*genhighbay.StudioDecisionOption{
+			{Label: oldLabel, Commitment: new("Show a confirmation in the activity log."), NoStructuralChange: true},
+			{Label: newLabel, Commitment: new(promise)},
+		},
+	}}
+	for _, test := range []struct {
+		name   string
+		status string
+		want   bool
+	}{
+		{name: "commitment identifies the renamed option", status: decisionStatusConfirmed, want: true},
+		{name: "superseded answer gives no draft option", status: decisionStatusSuperseded},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			revision := storedRevision{
+				card: card,
+				decisionAnswers: []*genhighbay.DecisionAnswerState{{
+					DecisionKey: key, Answer: oldLabel, Commitment: new(promise), Status: test.status,
+				}},
+			}
+			choices := studioSnapshotDecisions(authored, record.studioAppliedAnswers(revision))[0].Options
+			assert.False(t, choices[0].InDraft, "the old label identifies a different promise")
+			assert.Equal(t, test.want, choices[1].InDraft, choices[1].Label)
+		})
+	}
+}
+
 // TestStudioDraftOptionTracksAppliedAnswer reads the draft option from the
 // snapshot returned before, during, and after the Architect applies a choice.
 func TestStudioDraftOptionTracksAppliedAnswer(t *testing.T) {

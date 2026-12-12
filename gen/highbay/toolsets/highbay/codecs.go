@@ -39925,13 +39925,13 @@ func MarshalGetStudioSnapshotResult(v *GetStudioSnapshotResult) ([]byte, error) 
 	for i, val := range in.ProposalFlowKeys {
 		out.ProposalFlowKeys[i] = val
 	}
-	out.Decisions = make([]*toolhttp.StudioSnapshotDecisionTransport, len(in.Decisions))
+	out.Decisions = make([]*toolhttp.RevisionDecisionTransport, len(in.Decisions))
 	for i, val := range in.Decisions {
 		if val == nil {
 			out.Decisions[i] = nil
 			continue
 		}
-		out.Decisions[i] = encodeStudioSnapshotDecisionToStudioSnapshotDecisionTransport(val)
+		out.Decisions[i] = encodeRevisionDecisionToRevisionDecisionTransport(val)
 	}
 	out.DecisionAnswers = make([]*toolhttp.DecisionAnswerStateTransport, len(in.DecisionAnswers))
 	for i, val := range in.DecisionAnswers {
@@ -40096,13 +40096,13 @@ func UnmarshalGetStudioSnapshotResult(data []byte) (*GetStudioSnapshotResult, er
 	for i, val := range in.ProposalFlowKeys {
 		out.ProposalFlowKeys[i] = val
 	}
-	out.Decisions = make([]*StudioSnapshotDecision, len(in.Decisions))
+	out.Decisions = make([]*RevisionDecision, len(in.Decisions))
 	for i, val := range in.Decisions {
 		if val == nil {
 			out.Decisions[i] = nil
 			continue
 		}
-		out.Decisions[i] = decodeStudioSnapshotDecisionTransportToStudioSnapshotDecision(val)
+		out.Decisions[i] = decodeRevisionDecisionTransportToRevisionDecision(val)
 	}
 	out.DecisionAnswers = make([]*DecisionAnswerState, len(in.DecisionAnswers))
 	for i, val := range in.DecisionAnswers {
@@ -58550,7 +58550,7 @@ func validateGetStudioSnapshotResultRootDecisionsJSONValue(path string, value an
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioSnapshotDecisionTransportJSONValue(
+		if err := validateGetStudioSnapshotResultRevisionDecisionTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -58560,8 +58560,8 @@ func validateGetStudioSnapshotResultRootDecisionsJSONValue(path string, value an
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioSnapshotDecisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioSnapshotDecisionTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultRevisionDecisionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRevisionDecisionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58609,7 +58609,7 @@ func validateGetStudioSnapshotResultStudioSnapshotDecisionTransportJSONValue(pat
 				return err
 			}
 		case "options":
-			if err := validateGetStudioSnapshotResultStudioSnapshotDecisionTransportOptionsJSONValue(
+			if err := validateGetStudioSnapshotResultRevisionDecisionTransportOptionsJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Choices and their status in the displayed draft.",
 			); err != nil {
@@ -58644,8 +58644,8 @@ func validateGetStudioSnapshotResultStudioSnapshotDecisionTransportJSONValue(pat
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioSnapshotDecisionTransportOptionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioSnapshotDecisionTransportOptionsJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultRevisionDecisionTransportOptionsJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRevisionDecisionTransportOptionsJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58658,7 +58658,7 @@ func validateGetStudioSnapshotResultStudioSnapshotDecisionTransportOptionsJSONVa
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateGetStudioSnapshotResultStudioSnapshotOptionTransportJSONValue(
+		if err := validateGetStudioSnapshotResultRevisionOptionTransportJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -58668,8 +58668,8 @@ func validateGetStudioSnapshotResultStudioSnapshotDecisionTransportOptionsJSONVa
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioSnapshotOptionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioSnapshotOptionTransportJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultRevisionOptionTransportJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRevisionOptionTransportJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -58696,7 +58696,7 @@ func validateGetStudioSnapshotResultStudioSnapshotOptionTransportJSONValue(path 
 				return err
 			}
 		case "deltas":
-			if err := validateGetStudioSnapshotResultStudioSnapshotOptionTransportDeltasJSONValue(
+			if err := validateGetStudioSnapshotResultRevisionOptionTransportDeltasJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
 			); err != nil {
@@ -58752,8 +58752,8 @@ func validateGetStudioSnapshotResultStudioSnapshotOptionTransportJSONValue(path 
 	return nil
 }
 
-// validateGetStudioSnapshotResultStudioSnapshotOptionTransportDeltasJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
-func validateGetStudioSnapshotResultStudioSnapshotOptionTransportDeltasJSONValue(path string, value any, description string) error {
+// validateGetStudioSnapshotResultRevisionOptionTransportDeltasJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateGetStudioSnapshotResultRevisionOptionTransportDeltasJSONValue(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -59396,7 +59396,7 @@ func validateGetStudioSnapshotResultStudioDecisionOptionTransportJSONValue(path 
 				return err
 			}
 		case "deltas":
-			if err := validateGetStudioSnapshotResultStudioSnapshotOptionTransportDeltasJSONValue(
+			if err := validateGetStudioSnapshotResultRevisionOptionTransportDeltasJSONValue(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
 			); err != nil {
@@ -66696,8 +66696,8 @@ func decodeStudioProposedDeltaTransportToStudioProposedDelta(v *toolhttp.StudioP
 
 	return res
 }
-func decodeStudioSnapshotDecisionTransportToStudioSnapshotDecision(v *toolhttp.StudioSnapshotDecisionTransport) *StudioSnapshotDecision {
-	res := &StudioSnapshotDecision{
+func decodeRevisionDecisionTransportToRevisionDecision(v *toolhttp.RevisionDecisionTransport) *RevisionDecision {
+	res := &RevisionDecision{
 		Key:                *v.Key,
 		FlowKey:            *v.FlowKey,
 		StepKey:            v.StepKey,
@@ -66705,19 +66705,19 @@ func decodeStudioSnapshotDecisionTransportToStudioSnapshotDecision(v *toolhttp.S
 		ArchitectView:      v.ArchitectView,
 		AddressesFindingID: v.AddressesFindingID,
 	}
-	res.Options = make([]*StudioSnapshotOption, len(v.Options))
+	res.Options = make([]*RevisionOption, len(v.Options))
 	for i, val := range v.Options {
 		if val == nil {
 			res.Options[i] = nil
 			continue
 		}
-		res.Options[i] = decodeStudioSnapshotOptionTransportToStudioSnapshotOption(val)
+		res.Options[i] = decodeRevisionOptionTransportToRevisionOption(val)
 	}
 
 	return res
 }
-func decodeStudioSnapshotOptionTransportToStudioSnapshotOption(v *toolhttp.StudioSnapshotOptionTransport) *StudioSnapshotOption {
-	res := &StudioSnapshotOption{
+func decodeRevisionOptionTransportToRevisionOption(v *toolhttp.RevisionOptionTransport) *RevisionOption {
+	res := &RevisionOption{
 		InDraft:            *v.InDraft,
 		Label:              *v.Label,
 		Commitment:         v.Commitment,
@@ -67608,8 +67608,8 @@ func encodeStudioProposedDeltaToStudioProposedDeltaTransport(v *StudioProposedDe
 
 	return res
 }
-func encodeStudioSnapshotDecisionToStudioSnapshotDecisionTransport(v *StudioSnapshotDecision) *toolhttp.StudioSnapshotDecisionTransport {
-	res := &toolhttp.StudioSnapshotDecisionTransport{
+func encodeRevisionDecisionToRevisionDecisionTransport(v *RevisionDecision) *toolhttp.RevisionDecisionTransport {
+	res := &toolhttp.RevisionDecisionTransport{
 		Key:                &v.Key,
 		FlowKey:            &v.FlowKey,
 		StepKey:            v.StepKey,
@@ -67617,19 +67617,19 @@ func encodeStudioSnapshotDecisionToStudioSnapshotDecisionTransport(v *StudioSnap
 		ArchitectView:      v.ArchitectView,
 		AddressesFindingID: v.AddressesFindingID,
 	}
-	res.Options = make([]*toolhttp.StudioSnapshotOptionTransport, len(v.Options))
+	res.Options = make([]*toolhttp.RevisionOptionTransport, len(v.Options))
 	for i, val := range v.Options {
 		if val == nil {
 			res.Options[i] = nil
 			continue
 		}
-		res.Options[i] = encodeStudioSnapshotOptionToStudioSnapshotOptionTransport(val)
+		res.Options[i] = encodeRevisionOptionToRevisionOptionTransport(val)
 	}
 
 	return res
 }
-func encodeStudioSnapshotOptionToStudioSnapshotOptionTransport(v *StudioSnapshotOption) *toolhttp.StudioSnapshotOptionTransport {
-	res := &toolhttp.StudioSnapshotOptionTransport{
+func encodeRevisionOptionToRevisionOptionTransport(v *RevisionOption) *toolhttp.RevisionOptionTransport {
+	res := &toolhttp.RevisionOptionTransport{
 		InDraft:            &v.InDraft,
 		Label:              &v.Label,
 		Commitment:         v.Commitment,

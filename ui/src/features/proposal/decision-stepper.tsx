@@ -4,7 +4,7 @@ import { buildDecisionDiagramPreview } from "../../domain/decision-deltas";
 import type { DesignPosition, WorkspaceAddress } from "../../domain/journey";
 import type {
   DecisionAnswerState, DecisionSubmission, ChangeCard,
-  StudioFlow, StudioSnapshot, StudioSnapshotDecision, StudioSnapshotOption,
+  StudioFlow, StudioSnapshot, RevisionDecision, RevisionOption,
 } from "../../types";
 import {
   Badge, Button, DesignDiagram, FlowTimeline, Icon, ModalDialog, QuestionCard, WorkspaceLink,
@@ -17,7 +17,7 @@ export interface ProposalQuestionItem {
   readonly fromFlow: boolean;
   readonly answer?: string;
   readonly answerStatus?: DecisionAnswerState["status"];
-  readonly decision?: StudioSnapshotDecision;
+  readonly decision?: RevisionDecision;
   readonly ambiguity?: NonNullable<ChangeCard["ambiguities"]>[number];
 }
 
@@ -26,7 +26,7 @@ export interface ProposalQuestionItem {
 // its newly modeled commitment and confirm it in one click.
 function confirmableDraftOption(
   item: ProposalQuestionItem | undefined,
-): StudioSnapshotOption | undefined {
+): RevisionOption | undefined {
   if (item === undefined || item.decision === undefined || item.answer === undefined) return undefined;
   if (item.answerStatus !== "options_updated" && item.answerStatus !== "superseded") return undefined;
   return item.decision.options.find(
@@ -50,9 +50,9 @@ interface DecisionStepperProps {
   activeKey: string;
   draft: QuestionDraft;
   disabled: boolean;
-  previewOption: StudioSnapshotOption | undefined;
+  previewOption: RevisionOption | undefined;
   reviewLater?: React.ReactNode;
-  onPreview: (option: StudioSnapshotOption, trigger: HTMLButtonElement) => void;
+  onPreview: (option: RevisionOption, trigger: HTMLButtonElement) => void;
   onDraft: (draft: QuestionDraft) => void;
   onAnswer: (question: ProposalQuestionItem, answer: DecisionSubmission["answer"]) => void;
   onSkip?: () => void;
@@ -125,8 +125,8 @@ export function DecisionImpactRail({
   designAddress, onNavigate, fallback,
 }: {
   snapshot: StudioSnapshot;
-  decision: StudioSnapshotDecision | undefined;
-  option: StudioSnapshotOption | undefined;
+  decision: RevisionDecision | undefined;
+  option: RevisionOption | undefined;
   questionFlow: StudioFlow | undefined;
   previewOpen: boolean;
   onClosePreview: () => void;

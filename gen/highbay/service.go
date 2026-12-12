@@ -3938,6 +3938,46 @@ type ReviseChangePayload struct {
 	Analysis *CP1RevisionAnalysis
 }
 
+// Decision and choices shown for the selected design revision.
+type RevisionDecision struct {
+	// Stable Decision key.
+	Key string
+	// Owning Flow key.
+	FlowKey string
+	// Optional Step key when anchored directly to one step.
+	StepKey *string
+	// Ask what should happen in one plain question.
+	Prompt string
+	// The Architect's recommendation and tradeoff in one or two plain sentences.
+	ArchitectView *string
+	// Optional server-owned skeptic_findings[].id this Decision resolves.
+	AddressesFindingID *string
+	// Choices and their status in the displayed draft.
+	Options []*RevisionOption
+}
+
+// A decision option and whether the displayed revision implements it.
+type RevisionOption struct {
+	// True when this revision implements the choice. Highbay derives this from the
+	// applied answer, or a sole option with no structural change before there is
+	// an applied answer. The Architect does not set this field.
+	InDraft bool
+	// Short label that says what happens under this choice.
+	Label string
+	// Exact promise authorized by choosing this option. An option without a
+	// declared promise cannot record authorization.
+	Commitment *string
+	// Optional explanation of this choice's tradeoff in one or two plain sentences.
+	Summary *string
+	// True when DraftOption marked this choice in the Story DSL.
+	Draft bool
+	// Structural deltas previewed on Flows and C4 when focusing or hovering this
+	// option.
+	Deltas []*StudioProposedDelta
+	// True when this option keeps the current C4/Contract/Flow topology unchanged.
+	NoStructuralChange bool
+}
+
 // Selected coding-agent CLI executable, optional model/reasoning settings, and
 // unattended permission switch for one project role.
 type RoleAgentChoice struct {
@@ -5142,7 +5182,7 @@ type StudioSnapshot struct {
 	// Flow order. All Flows on an initial proposal and empty for repository_head.
 	ProposalFlowKeys []string
 	// All Decisions across Flows and which options this revision implements.
-	Decisions []*StudioSnapshotDecision
+	Decisions []*RevisionDecision
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*DecisionAnswerState
 	// Skeptic review state for this revision.
@@ -5176,46 +5216,6 @@ type StudioSnapshot struct {
 	// Added, changed, and removed items relative to compared_with (empty when
 	// compared_with is none or nothing changed).
 	Changes []*StudioChange
-}
-
-// Decision and choices shown for the selected design revision.
-type StudioSnapshotDecision struct {
-	// Stable Decision key.
-	Key string
-	// Owning Flow key.
-	FlowKey string
-	// Optional Step key when anchored directly to one step.
-	StepKey *string
-	// Ask what should happen in one plain question.
-	Prompt string
-	// The Architect's recommendation and tradeoff in one or two plain sentences.
-	ArchitectView *string
-	// Optional server-owned skeptic_findings[].id this Decision resolves.
-	AddressesFindingID *string
-	// Choices and their status in the displayed draft.
-	Options []*StudioSnapshotOption
-}
-
-// A decision option and whether the displayed revision implements it.
-type StudioSnapshotOption struct {
-	// True when this revision implements the choice. Highbay derives this from the
-	// applied answer, or a sole option with no structural change before there is
-	// an applied answer. The Architect does not set this field.
-	InDraft bool
-	// Short label that says what happens under this choice.
-	Label string
-	// Exact promise authorized by choosing this option. An option without a
-	// declared promise cannot record authorization.
-	Commitment *string
-	// Optional explanation of this choice's tradeoff in one or two plain sentences.
-	Summary *string
-	// True when DraftOption marked this choice in the Story DSL.
-	Draft bool
-	// Structural deltas previewed on Flows and C4 when focusing or hovering this
-	// option.
-	Deltas []*StudioProposedDelta
-	// True when this option keeps the current C4/Contract/Flow topology unchanged.
-	NoStructuralChange bool
 }
 
 // StudioSourceIndex is the result type of the highbay service
@@ -15025,6 +15025,118 @@ func validatejsonReviseChangePayloadTransport(value *jsonReviseChangePayloadTran
 	return err
 }
 
+// jsonRevisionDecisionTransport stores JSON fields until they have been validated.
+type jsonRevisionDecisionTransport struct {
+	// Stable Decision key.
+	Key *string `json:"key"`
+	// Owning Flow key.
+	FlowKey *string `json:"flow_key"`
+	// Optional Step key when anchored directly to one step.
+	StepKey *string `json:"step_key,omitempty"`
+	// Ask what should happen in one plain question.
+	Prompt *string `json:"prompt"`
+	// The Architect's recommendation and tradeoff in one or two plain sentences.
+	ArchitectView *string `json:"architect_view,omitempty"`
+	// Optional server-owned skeptic_findings[].id this Decision resolves.
+	AddressesFindingID *string `json:"addresses_finding_id,omitempty"`
+	// Choices and their status in the displayed draft.
+	Options []*jsonRevisionOptionTransport `json:"options"`
+}
+
+// validatejsonRevisionDecisionTransport checks decoded JSON before it becomes a service value.
+func validatejsonRevisionDecisionTransport(value *jsonRevisionDecisionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.Key == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
+	}
+	if value.FlowKey == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
+	}
+	if value.Prompt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
+	}
+	if value.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
+	}
+	if value.Key != nil {
+		if utf8.RuneCountInString(*value.Key) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
+		}
+	}
+	if value.FlowKey != nil {
+		if utf8.RuneCountInString(*value.FlowKey) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
+		}
+	}
+	for _, e := range value.Options {
+		if e != nil {
+			if err2 := validatejsonRevisionOptionTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// jsonRevisionOptionTransport stores JSON fields until they have been validated.
+type jsonRevisionOptionTransport struct {
+	// True when this revision implements the choice. Highbay derives this from the
+	// applied answer, or a sole option with no structural change before there is
+	// an applied answer. The Architect does not set this field.
+	InDraft *bool `json:"in_draft"`
+	// Short label that says what happens under this choice.
+	Label *string `json:"label"`
+	// Exact promise authorized by choosing this option. An option without a
+	// declared promise cannot record authorization.
+	Commitment *string `json:"commitment,omitempty"`
+	// Optional explanation of this choice's tradeoff in one or two plain sentences.
+	Summary *string `json:"summary,omitempty"`
+	// True when DraftOption marked this choice in the Story DSL.
+	Draft *bool `json:"draft"`
+	// Structural deltas previewed on Flows and C4 when focusing or hovering this
+	// option.
+	Deltas []*jsonStudioProposedDeltaTransport `json:"deltas"`
+	// True when this option keeps the current C4/Contract/Flow topology unchanged.
+	NoStructuralChange *bool `json:"no_structural_change"`
+}
+
+// validatejsonRevisionOptionTransport checks decoded JSON before it becomes a service value.
+func validatejsonRevisionOptionTransport(value *jsonRevisionOptionTransport) (err error) {
+	if value == nil {
+		return goa.MissingFieldError("body", "JSON value")
+	}
+	if value.InDraft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("in_draft", "body"))
+	}
+	if value.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if value.Draft == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("draft", "body"))
+	}
+	if value.Deltas == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deltas", "body"))
+	}
+	if value.NoStructuralChange == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("no_structural_change", "body"))
+	}
+	if value.Label != nil {
+		if utf8.RuneCountInString(*value.Label) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 1, true))
+		}
+	}
+	for _, e := range value.Deltas {
+		if e != nil {
+			if err2 := validatejsonStudioProposedDeltaTransport(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
 // jsonRoleAgentChoiceTransport stores JSON fields until they have been validated.
 type jsonRoleAgentChoiceTransport struct {
 	// Installed coding-agent client family.
@@ -18179,118 +18291,6 @@ func validatejsonStudioServiceContractTransport(value *jsonStudioServiceContract
 	return err
 }
 
-// jsonStudioSnapshotDecisionTransport stores JSON fields until they have been validated.
-type jsonStudioSnapshotDecisionTransport struct {
-	// Stable Decision key.
-	Key *string `json:"key"`
-	// Owning Flow key.
-	FlowKey *string `json:"flow_key"`
-	// Optional Step key when anchored directly to one step.
-	StepKey *string `json:"step_key,omitempty"`
-	// Ask what should happen in one plain question.
-	Prompt *string `json:"prompt"`
-	// The Architect's recommendation and tradeoff in one or two plain sentences.
-	ArchitectView *string `json:"architect_view,omitempty"`
-	// Optional server-owned skeptic_findings[].id this Decision resolves.
-	AddressesFindingID *string `json:"addresses_finding_id,omitempty"`
-	// Choices and their status in the displayed draft.
-	Options []*jsonStudioSnapshotOptionTransport `json:"options"`
-}
-
-// validatejsonStudioSnapshotDecisionTransport checks decoded JSON before it becomes a service value.
-func validatejsonStudioSnapshotDecisionTransport(value *jsonStudioSnapshotDecisionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.Key == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("key", "body"))
-	}
-	if value.FlowKey == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("flow_key", "body"))
-	}
-	if value.Prompt == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("prompt", "body"))
-	}
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "body"))
-	}
-	if value.Key != nil {
-		if utf8.RuneCountInString(*value.Key) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.key", *value.Key, utf8.RuneCountInString(*value.Key), 1, true))
-		}
-	}
-	if value.FlowKey != nil {
-		if utf8.RuneCountInString(*value.FlowKey) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.flow_key", *value.FlowKey, utf8.RuneCountInString(*value.FlowKey), 1, true))
-		}
-	}
-	for _, e := range value.Options {
-		if e != nil {
-			if err2 := validatejsonStudioSnapshotOptionTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// jsonStudioSnapshotOptionTransport stores JSON fields until they have been validated.
-type jsonStudioSnapshotOptionTransport struct {
-	// True when this revision implements the choice. Highbay derives this from the
-	// applied answer, or a sole option with no structural change before there is
-	// an applied answer. The Architect does not set this field.
-	InDraft *bool `json:"in_draft"`
-	// Short label that says what happens under this choice.
-	Label *string `json:"label"`
-	// Exact promise authorized by choosing this option. An option without a
-	// declared promise cannot record authorization.
-	Commitment *string `json:"commitment,omitempty"`
-	// Optional explanation of this choice's tradeoff in one or two plain sentences.
-	Summary *string `json:"summary,omitempty"`
-	// True when DraftOption marked this choice in the Story DSL.
-	Draft *bool `json:"draft"`
-	// Structural deltas previewed on Flows and C4 when focusing or hovering this
-	// option.
-	Deltas []*jsonStudioProposedDeltaTransport `json:"deltas"`
-	// True when this option keeps the current C4/Contract/Flow topology unchanged.
-	NoStructuralChange *bool `json:"no_structural_change"`
-}
-
-// validatejsonStudioSnapshotOptionTransport checks decoded JSON before it becomes a service value.
-func validatejsonStudioSnapshotOptionTransport(value *jsonStudioSnapshotOptionTransport) (err error) {
-	if value == nil {
-		return goa.MissingFieldError("body", "JSON value")
-	}
-	if value.InDraft == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("in_draft", "body"))
-	}
-	if value.Label == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
-	}
-	if value.Draft == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("draft", "body"))
-	}
-	if value.Deltas == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("deltas", "body"))
-	}
-	if value.NoStructuralChange == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("no_structural_change", "body"))
-	}
-	if value.Label != nil {
-		if utf8.RuneCountInString(*value.Label) < 1 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.label", *value.Label, utf8.RuneCountInString(*value.Label), 1, true))
-		}
-	}
-	for _, e := range value.Deltas {
-		if e != nil {
-			if err2 := validatejsonStudioProposedDeltaTransport(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
 // jsonStudioSnapshotTransport stores JSON fields until they have been validated.
 type jsonStudioSnapshotTransport struct {
 	// Which subject this snapshot describes.
@@ -18342,7 +18342,7 @@ type jsonStudioSnapshotTransport struct {
 	// Flow order. All Flows on an initial proposal and empty for repository_head.
 	ProposalFlowKeys []string `json:"proposal_flow_keys"`
 	// All Decisions across Flows and which options this revision implements.
-	Decisions []*jsonStudioSnapshotDecisionTransport `json:"decisions"`
+	Decisions []*jsonRevisionDecisionTransport `json:"decisions"`
 	// Revision-bound Decision answer records.
 	DecisionAnswers []*jsonDecisionAnswerStateTransport `json:"decision_answers"`
 	// Skeptic review state for this revision.
@@ -18530,7 +18530,7 @@ func validatejsonStudioSnapshotTransport(value *jsonStudioSnapshotTransport) (er
 	}
 	for _, e := range value.Decisions {
 		if e != nil {
-			if err2 := validatejsonStudioSnapshotDecisionTransport(e); err2 != nil {
+			if err2 := validatejsonRevisionDecisionTransport(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -27272,6 +27272,66 @@ func validateReviseChangePayloadOriginal(value *ReviseChangePayload) (err error)
 	return err
 }
 
+// validateRevisionDecisionOriginal checks the original typed value before JSON conversion.
+func validateRevisionDecisionOriginal(value *RevisionDecision) (err error) {
+	if value.Options == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("options", "value"))
+	}
+	if utf8.RuneCountInString(value.Key) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", value.Key, utf8.RuneCountInString(value.Key), 1, true))
+	}
+	if utf8.RuneCountInString(value.FlowKey) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", value.FlowKey, utf8.RuneCountInString(value.FlowKey), 1, true))
+	}
+	for _, e := range value.Options {
+		if e != nil {
+			if err2 := validateRevisionOptionOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateRevisionOptionOriginal checks the original typed value before JSON conversion.
+func validateRevisionOptionOriginal(value *RevisionOption) (err error) {
+	if value.Deltas == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deltas", "value"))
+	}
+	if utf8.RuneCountInString(value.Label) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.label", value.Label, utf8.RuneCountInString(value.Label), 1, true))
+	}
+	for _, e := range value.Deltas {
+		if e != nil {
+			if err2 := validateStudioProposedDeltaOriginal(e); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return err
+}
+
+// validateStudioProposedDeltaOriginal checks the original typed value before JSON conversion.
+func validateStudioProposedDeltaOriginal(value *StudioProposedDelta) (err error) {
+	if !(value.Op == "adds_container" || value.Op == "changes_container" || value.Op == "removes_container" || value.Op == "adds_call" || value.Op == "changes_call" || value.Op == "removes_call" || value.Op == "adds_stream" || value.Op == "adds_confirmation" || value.Op == "moves_area") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.op", value.Op, []any{"adds_container", "changes_container", "removes_container", "adds_call", "changes_call", "removes_call", "adds_stream", "adds_confirmation", "moves_area"}))
+	}
+	if utf8.RuneCountInString(value.Target) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("value.target", value.Target, utf8.RuneCountInString(value.Target), 1, true))
+	}
+	if value.Transport != nil {
+		if !(*value.Transport == "grpc" || *value.Transport == "http" || *value.Transport == "mcp") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.transport", *value.Transport, []any{"grpc", "http", "mcp"}))
+		}
+	}
+	if value.ContainerKind != nil {
+		if !(*value.ContainerKind == "service" || *value.ContainerKind == "agent" || *value.ContainerKind == "mcp" || *value.ContainerKind == "store" || *value.ContainerKind == "external") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.container_kind", *value.ContainerKind, []any{"service", "agent", "mcp", "store", "external"}))
+		}
+	}
+	return err
+}
+
 // validateRoleAgentChoiceOriginal checks the original typed value before JSON conversion.
 func validateRoleAgentChoiceOriginal(value *RoleAgentChoice) (err error) {
 	if !(value.Client == "claude" || value.Client == "codex" || value.Client == "antigravity" || value.Client == "cursor" || value.Client == "opencode") {
@@ -27745,27 +27805,6 @@ func validateStudioDecisionOptionOriginal(value *StudioDecisionOption) (err erro
 			if err2 := validateStudioProposedDeltaOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
-		}
-	}
-	return err
-}
-
-// validateStudioProposedDeltaOriginal checks the original typed value before JSON conversion.
-func validateStudioProposedDeltaOriginal(value *StudioProposedDelta) (err error) {
-	if !(value.Op == "adds_container" || value.Op == "changes_container" || value.Op == "removes_container" || value.Op == "adds_call" || value.Op == "changes_call" || value.Op == "removes_call" || value.Op == "adds_stream" || value.Op == "adds_confirmation" || value.Op == "moves_area") {
-		err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.op", value.Op, []any{"adds_container", "changes_container", "removes_container", "adds_call", "changes_call", "removes_call", "adds_stream", "adds_confirmation", "moves_area"}))
-	}
-	if utf8.RuneCountInString(value.Target) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.target", value.Target, utf8.RuneCountInString(value.Target), 1, true))
-	}
-	if value.Transport != nil {
-		if !(*value.Transport == "grpc" || *value.Transport == "http" || *value.Transport == "mcp") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.transport", *value.Transport, []any{"grpc", "http", "mcp"}))
-		}
-	}
-	if value.ContainerKind != nil {
-		if !(*value.ContainerKind == "service" || *value.ContainerKind == "agent" || *value.ContainerKind == "mcp" || *value.ContainerKind == "store" || *value.ContainerKind == "external") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("value.container_kind", *value.ContainerKind, []any{"service", "agent", "mcp", "store", "external"}))
 		}
 	}
 	return err
@@ -28489,7 +28528,7 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 	}
 	for _, e := range value.Decisions {
 		if e != nil {
-			if err2 := validateStudioSnapshotDecisionOriginal(e); err2 != nil {
+			if err2 := validateRevisionDecisionOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -28558,45 +28597,6 @@ func validateStudioSnapshotOriginal(value *StudioSnapshot) (err error) {
 	for _, e := range value.Changes {
 		if e != nil {
 			if err2 := validateStudioChangeOriginal(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// validateStudioSnapshotDecisionOriginal checks the original typed value before JSON conversion.
-func validateStudioSnapshotDecisionOriginal(value *StudioSnapshotDecision) (err error) {
-	if value.Options == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("options", "value"))
-	}
-	if utf8.RuneCountInString(value.Key) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.key", value.Key, utf8.RuneCountInString(value.Key), 1, true))
-	}
-	if utf8.RuneCountInString(value.FlowKey) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.flow_key", value.FlowKey, utf8.RuneCountInString(value.FlowKey), 1, true))
-	}
-	for _, e := range value.Options {
-		if e != nil {
-			if err2 := validateStudioSnapshotOptionOriginal(e); err2 != nil {
-				err = goa.MergeErrors(err, err2)
-			}
-		}
-	}
-	return err
-}
-
-// validateStudioSnapshotOptionOriginal checks the original typed value before JSON conversion.
-func validateStudioSnapshotOptionOriginal(value *StudioSnapshotOption) (err error) {
-	if value.Deltas == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("deltas", "value"))
-	}
-	if utf8.RuneCountInString(value.Label) < 1 {
-		err = goa.MergeErrors(err, goa.InvalidLengthError("value.label", value.Label, utf8.RuneCountInString(value.Label), 1, true))
-	}
-	for _, e := range value.Deltas {
-		if e != nil {
-			if err2 := validateStudioProposedDeltaOriginal(e); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -57266,6 +57266,250 @@ func DecodeReviseChangePayload(data []byte) (out *ReviseChangePayload, err error
 	return out, nil
 }
 
+// EncodeRevisionDecision turns a service value into JSON using the field names in the Goa design.
+func EncodeRevisionDecision(in *RevisionDecision) ([]byte, error) {
+	if err := checkRevisionDecisionValue(in); err != nil {
+		return nil, fmt.Errorf("encode RevisionDecision JSON: %w", err)
+	}
+	if err := validateRevisionDecisionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RevisionDecision value: %w", err)
+	}
+	var body *jsonRevisionDecisionTransport
+	{
+		body = &jsonRevisionDecisionTransport{
+			Key:                &in.Key,
+			FlowKey:            &in.FlowKey,
+			StepKey:            in.StepKey,
+			Prompt:             &in.Prompt,
+			ArchitectView:      in.ArchitectView,
+			AddressesFindingID: in.AddressesFindingID,
+		}
+		body.Options = make([]*jsonRevisionOptionTransport, len(in.Options))
+		for i, val := range in.Options {
+			if val == nil {
+				body.Options[i] = nil
+				continue
+			}
+			body.Options[i] = encodeRevisionOptionToRevisionOptionTransport(val)
+		}
+	}
+	if err := validatejsonRevisionDecisionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RevisionDecision JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RevisionDecision JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRevisionDecisionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRevisionDecisionValue(in *RevisionDecision) error {
+	if err := checkRevisionDecisionValue(in); err != nil {
+		return fmt.Errorf("validate RevisionDecision value: %w", err)
+	}
+	if err := validateRevisionDecisionOriginal(in); err != nil {
+		return fmt.Errorf("validate RevisionDecision value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RevisionDecision")
+	}
+
+	var body *jsonRevisionDecisionTransport
+	{
+		body = &jsonRevisionDecisionTransport{
+			Key:                &in.Key,
+			FlowKey:            &in.FlowKey,
+			StepKey:            in.StepKey,
+			Prompt:             &in.Prompt,
+			ArchitectView:      in.ArchitectView,
+			AddressesFindingID: in.AddressesFindingID,
+		}
+		body.Options = make([]*jsonRevisionOptionTransport, len(in.Options))
+		for i, val := range in.Options {
+			if val == nil {
+				body.Options[i] = nil
+				continue
+			}
+			body.Options[i] = encodeRevisionOptionToRevisionOptionTransport(val)
+		}
+	}
+	if err := validatejsonRevisionDecisionTransport(body); err != nil {
+		return fmt.Errorf("validate RevisionDecision value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRevisionDecision checks JSON field names from the Goa design and returns a service value.
+func DecodeRevisionDecision(data []byte) (out *RevisionDecision, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RevisionDecision JSON: %w", err)
+	}
+	if err := validateRevisionDecisionJSONValue("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RevisionDecision JSON: %w", err)
+	}
+	var body *jsonRevisionDecisionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RevisionDecision JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RevisionDecision JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RevisionDecision JSON after first value: %w", err)
+	}
+	if err := validatejsonRevisionDecisionTransport(body); err != nil {
+		return out, fmt.Errorf("validate RevisionDecision JSON: %w", err)
+	}
+	{
+		out = &RevisionDecision{
+			Key:                *body.Key,
+			FlowKey:            *body.FlowKey,
+			StepKey:            body.StepKey,
+			Prompt:             *body.Prompt,
+			ArchitectView:      body.ArchitectView,
+			AddressesFindingID: body.AddressesFindingID,
+		}
+		out.Options = make([]*RevisionOption, len(body.Options))
+		for i, val := range body.Options {
+			if val == nil {
+				out.Options[i] = nil
+				continue
+			}
+			out.Options[i] = decodeRevisionOptionTransportToRevisionOption(val)
+		}
+	}
+	return out, nil
+}
+
+// EncodeRevisionOption turns a service value into JSON using the field names in the Goa design.
+func EncodeRevisionOption(in *RevisionOption) ([]byte, error) {
+	if err := checkRevisionOptionValue(in); err != nil {
+		return nil, fmt.Errorf("encode RevisionOption JSON: %w", err)
+	}
+	if err := validateRevisionOptionOriginal(in); err != nil {
+		return nil, fmt.Errorf("validate RevisionOption value: %w", err)
+	}
+	var body *jsonRevisionOptionTransport
+	{
+		body = &jsonRevisionOptionTransport{
+			InDraft:            &in.InDraft,
+			Label:              &in.Label,
+			Commitment:         in.Commitment,
+			Summary:            in.Summary,
+			Draft:              &in.Draft,
+			NoStructuralChange: &in.NoStructuralChange,
+		}
+		body.Deltas = make([]*jsonStudioProposedDeltaTransport, len(in.Deltas))
+		for i, val := range in.Deltas {
+			if val == nil {
+				body.Deltas[i] = nil
+				continue
+			}
+			body.Deltas[i] = encodeStudioProposedDeltaToStudioProposedDeltaTransport(val)
+		}
+	}
+	if err := validatejsonRevisionOptionTransport(body); err != nil {
+		return nil, fmt.Errorf("validate RevisionOption JSON: %w", err)
+	}
+	data, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("encode RevisionOption JSON: %w", err)
+	}
+	return data, nil
+}
+
+// ValidateRevisionOptionValue checks the original Go fields against their declared constraints.
+// It returns validation errors without encoding the value as JSON.
+
+func ValidateRevisionOptionValue(in *RevisionOption) error {
+	if err := checkRevisionOptionValue(in); err != nil {
+		return fmt.Errorf("validate RevisionOption value: %w", err)
+	}
+	if err := validateRevisionOptionOriginal(in); err != nil {
+		return fmt.Errorf("validate RevisionOption value: %w", err)
+	}
+
+	if in == nil {
+		return goa.MissingFieldError("result", "RevisionOption")
+	}
+
+	var body *jsonRevisionOptionTransport
+	{
+		body = &jsonRevisionOptionTransport{
+			InDraft:            &in.InDraft,
+			Label:              &in.Label,
+			Commitment:         in.Commitment,
+			Summary:            in.Summary,
+			Draft:              &in.Draft,
+			NoStructuralChange: &in.NoStructuralChange,
+		}
+		body.Deltas = make([]*jsonStudioProposedDeltaTransport, len(in.Deltas))
+		for i, val := range in.Deltas {
+			if val == nil {
+				body.Deltas[i] = nil
+				continue
+			}
+			body.Deltas[i] = encodeStudioProposedDeltaToStudioProposedDeltaTransport(val)
+		}
+	}
+	if err := validatejsonRevisionOptionTransport(body); err != nil {
+		return fmt.Errorf("validate RevisionOption value: %w", err)
+	}
+	return nil
+}
+
+// DecodeRevisionOption checks JSON field names from the Goa design and returns a service value.
+func DecodeRevisionOption(data []byte) (out *RevisionOption, err error) {
+	root, err := readStrictJSON(data)
+	if err != nil {
+		return out, fmt.Errorf("decode RevisionOption JSON: %w", err)
+	}
+	if err := validateRevisionDecisionJSONValue3("", root, ""); err != nil {
+		return out, fmt.Errorf("decode RevisionOption JSON: %w", err)
+	}
+	var body *jsonRevisionOptionTransport
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&body); err != nil {
+		return out, fmt.Errorf("decode RevisionOption JSON: %w", err)
+	}
+	if err := decoder.Decode(&struct{}{}); err != io.EOF {
+		if err == nil {
+			return out, fmt.Errorf("decode RevisionOption JSON: multiple JSON values")
+		}
+		return out, fmt.Errorf("decode RevisionOption JSON after first value: %w", err)
+	}
+	if err := validatejsonRevisionOptionTransport(body); err != nil {
+		return out, fmt.Errorf("validate RevisionOption JSON: %w", err)
+	}
+	{
+		out = &RevisionOption{
+			InDraft:            *body.InDraft,
+			Label:              *body.Label,
+			Commitment:         body.Commitment,
+			Summary:            body.Summary,
+			Draft:              *body.Draft,
+			NoStructuralChange: *body.NoStructuralChange,
+		}
+		out.Deltas = make([]*StudioProposedDelta, len(body.Deltas))
+		for i, val := range body.Deltas {
+			if val == nil {
+				out.Deltas[i] = nil
+				continue
+			}
+			out.Deltas[i] = decodeStudioProposedDeltaTransportToStudioProposedDelta(val)
+		}
+	}
+	return out, nil
+}
+
 // EncodeRoleAgentChoice turns a service value into JSON using the field names in the Goa design.
 func EncodeRoleAgentChoice(in *RoleAgentChoice) ([]byte, error) {
 	if err := checkRoleAgentChoiceValue(in); err != nil {
@@ -64206,7 +64450,7 @@ func DecodeStudioProposedDelta(data []byte) (out *StudioProposedDelta, err error
 	if err != nil {
 		return out, fmt.Errorf("decode StudioProposedDelta JSON: %w", err)
 	}
-	if err := validateStudioDecisionJSONValue5("", root, ""); err != nil {
+	if err := validateRevisionDecisionJSONValue5("", root, ""); err != nil {
 		return out, fmt.Errorf("decode StudioProposedDelta JSON: %w", err)
 	}
 	var body *jsonStudioProposedDeltaTransport
@@ -65050,13 +65294,13 @@ func EncodeStudioSnapshot(in *StudioSnapshot) ([]byte, error) {
 		for i, val := range in.ProposalFlowKeys {
 			body.ProposalFlowKeys[i] = val
 		}
-		body.Decisions = make([]*jsonStudioSnapshotDecisionTransport, len(in.Decisions))
+		body.Decisions = make([]*jsonRevisionDecisionTransport, len(in.Decisions))
 		for i, val := range in.Decisions {
 			if val == nil {
 				body.Decisions[i] = nil
 				continue
 			}
-			body.Decisions[i] = encodeStudioSnapshotDecisionToStudioSnapshotDecisionTransport(val)
+			body.Decisions[i] = encodeRevisionDecisionToRevisionDecisionTransport(val)
 		}
 		body.DecisionAnswers = make([]*jsonDecisionAnswerStateTransport, len(in.DecisionAnswers))
 		for i, val := range in.DecisionAnswers {
@@ -65226,13 +65470,13 @@ func ValidateStudioSnapshotValue(in *StudioSnapshot) error {
 		for i, val := range in.ProposalFlowKeys {
 			body.ProposalFlowKeys[i] = val
 		}
-		body.Decisions = make([]*jsonStudioSnapshotDecisionTransport, len(in.Decisions))
+		body.Decisions = make([]*jsonRevisionDecisionTransport, len(in.Decisions))
 		for i, val := range in.Decisions {
 			if val == nil {
 				body.Decisions[i] = nil
 				continue
 			}
-			body.Decisions[i] = encodeStudioSnapshotDecisionToStudioSnapshotDecisionTransport(val)
+			body.Decisions[i] = encodeRevisionDecisionToRevisionDecisionTransport(val)
 		}
 		body.DecisionAnswers = make([]*jsonDecisionAnswerStateTransport, len(in.DecisionAnswers))
 		for i, val := range in.DecisionAnswers {
@@ -65406,13 +65650,13 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 		for i, val := range body.ProposalFlowKeys {
 			out.ProposalFlowKeys[i] = val
 		}
-		out.Decisions = make([]*StudioSnapshotDecision, len(body.Decisions))
+		out.Decisions = make([]*RevisionDecision, len(body.Decisions))
 		for i, val := range body.Decisions {
 			if val == nil {
 				out.Decisions[i] = nil
 				continue
 			}
-			out.Decisions[i] = decodeStudioSnapshotDecisionTransportToStudioSnapshotDecision(val)
+			out.Decisions[i] = decodeRevisionDecisionTransportToRevisionDecision(val)
 		}
 		out.DecisionAnswers = make([]*DecisionAnswerState, len(body.DecisionAnswers))
 		for i, val := range body.DecisionAnswers {
@@ -65477,250 +65721,6 @@ func DecodeStudioSnapshot(data []byte) (out *StudioSnapshot, err error) {
 				continue
 			}
 			out.Changes[i] = decodeStudioChangeTransportToStudioChange(val)
-		}
-	}
-	return out, nil
-}
-
-// EncodeStudioSnapshotDecision turns a service value into JSON using the field names in the Goa design.
-func EncodeStudioSnapshotDecision(in *StudioSnapshotDecision) ([]byte, error) {
-	if err := checkStudioSnapshotDecisionValue(in); err != nil {
-		return nil, fmt.Errorf("encode StudioSnapshotDecision JSON: %w", err)
-	}
-	if err := validateStudioSnapshotDecisionOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate StudioSnapshotDecision value: %w", err)
-	}
-	var body *jsonStudioSnapshotDecisionTransport
-	{
-		body = &jsonStudioSnapshotDecisionTransport{
-			Key:                &in.Key,
-			FlowKey:            &in.FlowKey,
-			StepKey:            in.StepKey,
-			Prompt:             &in.Prompt,
-			ArchitectView:      in.ArchitectView,
-			AddressesFindingID: in.AddressesFindingID,
-		}
-		body.Options = make([]*jsonStudioSnapshotOptionTransport, len(in.Options))
-		for i, val := range in.Options {
-			if val == nil {
-				body.Options[i] = nil
-				continue
-			}
-			body.Options[i] = encodeStudioSnapshotOptionToStudioSnapshotOptionTransport(val)
-		}
-	}
-	if err := validatejsonStudioSnapshotDecisionTransport(body); err != nil {
-		return nil, fmt.Errorf("validate StudioSnapshotDecision JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode StudioSnapshotDecision JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateStudioSnapshotDecisionValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateStudioSnapshotDecisionValue(in *StudioSnapshotDecision) error {
-	if err := checkStudioSnapshotDecisionValue(in); err != nil {
-		return fmt.Errorf("validate StudioSnapshotDecision value: %w", err)
-	}
-	if err := validateStudioSnapshotDecisionOriginal(in); err != nil {
-		return fmt.Errorf("validate StudioSnapshotDecision value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "StudioSnapshotDecision")
-	}
-
-	var body *jsonStudioSnapshotDecisionTransport
-	{
-		body = &jsonStudioSnapshotDecisionTransport{
-			Key:                &in.Key,
-			FlowKey:            &in.FlowKey,
-			StepKey:            in.StepKey,
-			Prompt:             &in.Prompt,
-			ArchitectView:      in.ArchitectView,
-			AddressesFindingID: in.AddressesFindingID,
-		}
-		body.Options = make([]*jsonStudioSnapshotOptionTransport, len(in.Options))
-		for i, val := range in.Options {
-			if val == nil {
-				body.Options[i] = nil
-				continue
-			}
-			body.Options[i] = encodeStudioSnapshotOptionToStudioSnapshotOptionTransport(val)
-		}
-	}
-	if err := validatejsonStudioSnapshotDecisionTransport(body); err != nil {
-		return fmt.Errorf("validate StudioSnapshotDecision value: %w", err)
-	}
-	return nil
-}
-
-// DecodeStudioSnapshotDecision checks JSON field names from the Goa design and returns a service value.
-func DecodeStudioSnapshotDecision(data []byte) (out *StudioSnapshotDecision, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode StudioSnapshotDecision JSON: %w", err)
-	}
-	if err := validateStudioSnapshotJSONValue23("", root, ""); err != nil {
-		return out, fmt.Errorf("decode StudioSnapshotDecision JSON: %w", err)
-	}
-	var body *jsonStudioSnapshotDecisionTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode StudioSnapshotDecision JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode StudioSnapshotDecision JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode StudioSnapshotDecision JSON after first value: %w", err)
-	}
-	if err := validatejsonStudioSnapshotDecisionTransport(body); err != nil {
-		return out, fmt.Errorf("validate StudioSnapshotDecision JSON: %w", err)
-	}
-	{
-		out = &StudioSnapshotDecision{
-			Key:                *body.Key,
-			FlowKey:            *body.FlowKey,
-			StepKey:            body.StepKey,
-			Prompt:             *body.Prompt,
-			ArchitectView:      body.ArchitectView,
-			AddressesFindingID: body.AddressesFindingID,
-		}
-		out.Options = make([]*StudioSnapshotOption, len(body.Options))
-		for i, val := range body.Options {
-			if val == nil {
-				out.Options[i] = nil
-				continue
-			}
-			out.Options[i] = decodeStudioSnapshotOptionTransportToStudioSnapshotOption(val)
-		}
-	}
-	return out, nil
-}
-
-// EncodeStudioSnapshotOption turns a service value into JSON using the field names in the Goa design.
-func EncodeStudioSnapshotOption(in *StudioSnapshotOption) ([]byte, error) {
-	if err := checkStudioSnapshotOptionValue(in); err != nil {
-		return nil, fmt.Errorf("encode StudioSnapshotOption JSON: %w", err)
-	}
-	if err := validateStudioSnapshotOptionOriginal(in); err != nil {
-		return nil, fmt.Errorf("validate StudioSnapshotOption value: %w", err)
-	}
-	var body *jsonStudioSnapshotOptionTransport
-	{
-		body = &jsonStudioSnapshotOptionTransport{
-			InDraft:            &in.InDraft,
-			Label:              &in.Label,
-			Commitment:         in.Commitment,
-			Summary:            in.Summary,
-			Draft:              &in.Draft,
-			NoStructuralChange: &in.NoStructuralChange,
-		}
-		body.Deltas = make([]*jsonStudioProposedDeltaTransport, len(in.Deltas))
-		for i, val := range in.Deltas {
-			if val == nil {
-				body.Deltas[i] = nil
-				continue
-			}
-			body.Deltas[i] = encodeStudioProposedDeltaToStudioProposedDeltaTransport(val)
-		}
-	}
-	if err := validatejsonStudioSnapshotOptionTransport(body); err != nil {
-		return nil, fmt.Errorf("validate StudioSnapshotOption JSON: %w", err)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encode StudioSnapshotOption JSON: %w", err)
-	}
-	return data, nil
-}
-
-// ValidateStudioSnapshotOptionValue checks the original Go fields against their declared constraints.
-// It returns validation errors without encoding the value as JSON.
-
-func ValidateStudioSnapshotOptionValue(in *StudioSnapshotOption) error {
-	if err := checkStudioSnapshotOptionValue(in); err != nil {
-		return fmt.Errorf("validate StudioSnapshotOption value: %w", err)
-	}
-	if err := validateStudioSnapshotOptionOriginal(in); err != nil {
-		return fmt.Errorf("validate StudioSnapshotOption value: %w", err)
-	}
-
-	if in == nil {
-		return goa.MissingFieldError("result", "StudioSnapshotOption")
-	}
-
-	var body *jsonStudioSnapshotOptionTransport
-	{
-		body = &jsonStudioSnapshotOptionTransport{
-			InDraft:            &in.InDraft,
-			Label:              &in.Label,
-			Commitment:         in.Commitment,
-			Summary:            in.Summary,
-			Draft:              &in.Draft,
-			NoStructuralChange: &in.NoStructuralChange,
-		}
-		body.Deltas = make([]*jsonStudioProposedDeltaTransport, len(in.Deltas))
-		for i, val := range in.Deltas {
-			if val == nil {
-				body.Deltas[i] = nil
-				continue
-			}
-			body.Deltas[i] = encodeStudioProposedDeltaToStudioProposedDeltaTransport(val)
-		}
-	}
-	if err := validatejsonStudioSnapshotOptionTransport(body); err != nil {
-		return fmt.Errorf("validate StudioSnapshotOption value: %w", err)
-	}
-	return nil
-}
-
-// DecodeStudioSnapshotOption checks JSON field names from the Goa design and returns a service value.
-func DecodeStudioSnapshotOption(data []byte) (out *StudioSnapshotOption, err error) {
-	root, err := readStrictJSON(data)
-	if err != nil {
-		return out, fmt.Errorf("decode StudioSnapshotOption JSON: %w", err)
-	}
-	if err := validateStudioSnapshotJSONValue25("", root, ""); err != nil {
-		return out, fmt.Errorf("decode StudioSnapshotOption JSON: %w", err)
-	}
-	var body *jsonStudioSnapshotOptionTransport
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(&body); err != nil {
-		return out, fmt.Errorf("decode StudioSnapshotOption JSON: %w", err)
-	}
-	if err := decoder.Decode(&struct{}{}); err != io.EOF {
-		if err == nil {
-			return out, fmt.Errorf("decode StudioSnapshotOption JSON: multiple JSON values")
-		}
-		return out, fmt.Errorf("decode StudioSnapshotOption JSON after first value: %w", err)
-	}
-	if err := validatejsonStudioSnapshotOptionTransport(body); err != nil {
-		return out, fmt.Errorf("validate StudioSnapshotOption JSON: %w", err)
-	}
-	{
-		out = &StudioSnapshotOption{
-			InDraft:            *body.InDraft,
-			Label:              *body.Label,
-			Commitment:         body.Commitment,
-			Summary:            body.Summary,
-			Draft:              *body.Draft,
-			NoStructuralChange: *body.NoStructuralChange,
-		}
-		out.Deltas = make([]*StudioProposedDelta, len(body.Deltas))
-		for i, val := range body.Deltas {
-			if val == nil {
-				out.Deltas[i] = nil
-				continue
-			}
-			out.Deltas[i] = decodeStudioProposedDeltaTransportToStudioProposedDelta(val)
 		}
 	}
 	return out, nil
@@ -71690,7 +71690,7 @@ func DecodeTraceStepCue(data []byte) (out *TraceStepCue, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceStepCue JSON: %w", err)
 	}
-	if err := validateStudioSnapshotJSONValue17("", root, ""); err != nil {
+	if err := validateStudioSnapshotJSONValue14("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceStepCue JSON: %w", err)
 	}
 	var body *jsonTraceStepCueTransport
@@ -71806,7 +71806,7 @@ func DecodeTraceTick(data []byte) (out *TraceTick, err error) {
 	if err != nil {
 		return out, fmt.Errorf("decode TraceTick JSON: %w", err)
 	}
-	if err := validateStudioSnapshotJSONValue15("", root, ""); err != nil {
+	if err := validateStudioSnapshotJSONValue11("", root, ""); err != nil {
 		return out, fmt.Errorf("decode TraceTick JSON: %w", err)
 	}
 	var body *jsonTraceTickTransport
@@ -79120,6 +79120,48 @@ func decodeRequiredTestTransportToRequiredTest(v *jsonRequiredTestTransport) *Re
 	return res
 }
 
+func decodeRevisionDecisionTransportToRevisionDecision(v *jsonRevisionDecisionTransport) *RevisionDecision {
+	res := &RevisionDecision{
+		Key:                *v.Key,
+		FlowKey:            *v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             *v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	res.Options = make([]*RevisionOption, len(v.Options))
+	for i, val := range v.Options {
+		if val == nil {
+			res.Options[i] = nil
+			continue
+		}
+		res.Options[i] = decodeRevisionOptionTransportToRevisionOption(val)
+	}
+
+	return res
+}
+
+func decodeRevisionOptionTransportToRevisionOption(v *jsonRevisionOptionTransport) *RevisionOption {
+	res := &RevisionOption{
+		InDraft:            *v.InDraft,
+		Label:              *v.Label,
+		Commitment:         v.Commitment,
+		Summary:            v.Summary,
+		Draft:              *v.Draft,
+		NoStructuralChange: *v.NoStructuralChange,
+	}
+	res.Deltas = make([]*StudioProposedDelta, len(v.Deltas))
+	for i, val := range v.Deltas {
+		if val == nil {
+			res.Deltas[i] = nil
+			continue
+		}
+		res.Deltas[i] = decodeStudioProposedDeltaTransportToStudioProposedDelta(val)
+	}
+
+	return res
+}
+
 func decodeRoleAgentChoiceTransportToRoleAgentChoice(v *jsonRoleAgentChoiceTransport) *RoleAgentChoice {
 	res := &RoleAgentChoice{
 		Client:   *v.Client,
@@ -80295,48 +80337,6 @@ func decodeStudioServiceContractTransportToStudioServiceContract(v *jsonStudioSe
 			continue
 		}
 		res.Clients[i] = decodeStudioClientPackageTransportToStudioClientPackage(val)
-	}
-
-	return res
-}
-
-func decodeStudioSnapshotDecisionTransportToStudioSnapshotDecision(v *jsonStudioSnapshotDecisionTransport) *StudioSnapshotDecision {
-	res := &StudioSnapshotDecision{
-		Key:                *v.Key,
-		FlowKey:            *v.FlowKey,
-		StepKey:            v.StepKey,
-		Prompt:             *v.Prompt,
-		ArchitectView:      v.ArchitectView,
-		AddressesFindingID: v.AddressesFindingID,
-	}
-	res.Options = make([]*StudioSnapshotOption, len(v.Options))
-	for i, val := range v.Options {
-		if val == nil {
-			res.Options[i] = nil
-			continue
-		}
-		res.Options[i] = decodeStudioSnapshotOptionTransportToStudioSnapshotOption(val)
-	}
-
-	return res
-}
-
-func decodeStudioSnapshotOptionTransportToStudioSnapshotOption(v *jsonStudioSnapshotOptionTransport) *StudioSnapshotOption {
-	res := &StudioSnapshotOption{
-		InDraft:            *v.InDraft,
-		Label:              *v.Label,
-		Commitment:         v.Commitment,
-		Summary:            v.Summary,
-		Draft:              *v.Draft,
-		NoStructuralChange: *v.NoStructuralChange,
-	}
-	res.Deltas = make([]*StudioProposedDelta, len(v.Deltas))
-	for i, val := range v.Deltas {
-		if val == nil {
-			res.Deltas[i] = nil
-			continue
-		}
-		res.Deltas[i] = decodeStudioProposedDeltaTransportToStudioProposedDelta(val)
 	}
 
 	return res
@@ -84417,6 +84417,48 @@ func encodeRequiredTestToRequiredTestTransport(v *RequiredTest) *jsonRequiredTes
 	return res
 }
 
+func encodeRevisionDecisionToRevisionDecisionTransport(v *RevisionDecision) *jsonRevisionDecisionTransport {
+	res := &jsonRevisionDecisionTransport{
+		Key:                &v.Key,
+		FlowKey:            &v.FlowKey,
+		StepKey:            v.StepKey,
+		Prompt:             &v.Prompt,
+		ArchitectView:      v.ArchitectView,
+		AddressesFindingID: v.AddressesFindingID,
+	}
+	res.Options = make([]*jsonRevisionOptionTransport, len(v.Options))
+	for i, val := range v.Options {
+		if val == nil {
+			res.Options[i] = nil
+			continue
+		}
+		res.Options[i] = encodeRevisionOptionToRevisionOptionTransport(val)
+	}
+
+	return res
+}
+
+func encodeRevisionOptionToRevisionOptionTransport(v *RevisionOption) *jsonRevisionOptionTransport {
+	res := &jsonRevisionOptionTransport{
+		InDraft:            &v.InDraft,
+		Label:              &v.Label,
+		Commitment:         v.Commitment,
+		Summary:            v.Summary,
+		Draft:              &v.Draft,
+		NoStructuralChange: &v.NoStructuralChange,
+	}
+	res.Deltas = make([]*jsonStudioProposedDeltaTransport, len(v.Deltas))
+	for i, val := range v.Deltas {
+		if val == nil {
+			res.Deltas[i] = nil
+			continue
+		}
+		res.Deltas[i] = encodeStudioProposedDeltaToStudioProposedDeltaTransport(val)
+	}
+
+	return res
+}
+
 func encodeRoleAgentChoiceToRoleAgentChoiceTransport(v *RoleAgentChoice) *jsonRoleAgentChoiceTransport {
 	res := &jsonRoleAgentChoiceTransport{
 		Client:   &v.Client,
@@ -86525,48 +86567,6 @@ func encodeStudioServiceContractToStudioServiceContractTransport(v *StudioServic
 			continue
 		}
 		res.Clients[i] = encodeStudioClientPackageToStudioClientPackageTransport(val)
-	}
-
-	return res
-}
-
-func encodeStudioSnapshotDecisionToStudioSnapshotDecisionTransport(v *StudioSnapshotDecision) *jsonStudioSnapshotDecisionTransport {
-	res := &jsonStudioSnapshotDecisionTransport{
-		Key:                &v.Key,
-		FlowKey:            &v.FlowKey,
-		StepKey:            v.StepKey,
-		Prompt:             &v.Prompt,
-		ArchitectView:      v.ArchitectView,
-		AddressesFindingID: v.AddressesFindingID,
-	}
-	res.Options = make([]*jsonStudioSnapshotOptionTransport, len(v.Options))
-	for i, val := range v.Options {
-		if val == nil {
-			res.Options[i] = nil
-			continue
-		}
-		res.Options[i] = encodeStudioSnapshotOptionToStudioSnapshotOptionTransport(val)
-	}
-
-	return res
-}
-
-func encodeStudioSnapshotOptionToStudioSnapshotOptionTransport(v *StudioSnapshotOption) *jsonStudioSnapshotOptionTransport {
-	res := &jsonStudioSnapshotOptionTransport{
-		InDraft:            &v.InDraft,
-		Label:              &v.Label,
-		Commitment:         v.Commitment,
-		Summary:            v.Summary,
-		Draft:              &v.Draft,
-		NoStructuralChange: &v.NoStructuralChange,
-	}
-	res.Deltas = make([]*jsonStudioProposedDeltaTransport, len(v.Deltas))
-	for i, val := range v.Deltas {
-		if val == nil {
-			res.Deltas[i] = nil
-			continue
-		}
-		res.Deltas[i] = encodeStudioProposedDeltaToStudioProposedDeltaTransport(val)
 	}
 
 	return res
@@ -105036,6 +105036,312 @@ func validateReviseChangePayloadJSONValue(path string, value any, description st
 	return nil
 }
 
+// validateRevisionDecisionJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRevisionDecisionJSONValue(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "addresses_finding_id":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional server-owned skeptic_findings[].id this Decision resolves.",
+			); err != nil {
+				return err
+			}
+		case "architect_view":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "The Architect's recommendation and tradeoff in one or two plain sentences.",
+			); err != nil {
+				return err
+			}
+		case "flow_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Owning Flow key.",
+			); err != nil {
+				return err
+			}
+		case "key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Stable Decision key.",
+			); err != nil {
+				return err
+			}
+		case "options":
+			if err := validateRevisionDecisionJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Choices and their status in the displayed draft.",
+			); err != nil {
+				return err
+			}
+		case "prompt":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Ask what should happen in one plain question.",
+			); err != nil {
+				return err
+			}
+		case "step_key":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional Step key when anchored directly to one step.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"addresses_finding_id",
+				"architect_view",
+				"flow_key",
+				"key",
+				"options",
+				"prompt",
+				"step_key",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRevisionDecisionJSONValue2 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRevisionDecisionJSONValue2(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateRevisionDecisionJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateRevisionDecisionJSONValue3 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRevisionDecisionJSONValue3(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "commitment":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.",
+			); err != nil {
+				return err
+			}
+		case "deltas":
+			if err := validateRevisionDecisionJSONValue4(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
+			); err != nil {
+				return err
+			}
+		case "draft":
+			if err := validateAgentBuildReportSubjectJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when DraftOption marked this choice in the Story DSL.",
+			); err != nil {
+				return err
+			}
+		case "in_draft":
+			if err := validateAgentBuildReportSubjectJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when this revision implements the choice. Highbay derives this from the applied answer, or a sole option with no structural change before there is an applied answer. The Architect does not set this field.",
+			); err != nil {
+				return err
+			}
+		case "label":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Short label that says what happens under this choice.",
+			); err != nil {
+				return err
+			}
+		case "no_structural_change":
+			if err := validateAgentBuildReportSubjectJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "True when this option keeps the current C4/Contract/Flow topology unchanged.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional explanation of this choice's tradeoff in one or two plain sentences.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"commitment",
+				"deltas",
+				"draft",
+				"in_draft",
+				"label",
+				"no_structural_change",
+				"summary",
+			})
+		}
+	}
+	return nil
+}
+
+// validateRevisionDecisionJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRevisionDecisionJSONValue4(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateRevisionDecisionJSONValue5(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateRevisionDecisionJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateRevisionDecisionJSONValue5(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "object", "null", description)
+	}
+	typed, ok := value.(map[string]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
+	}
+	keys := make([]string, 0, len(typed))
+	for key := range typed {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	for _, key := range keys {
+		switch key {
+		case "container_kind":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Container classification on adds_container or changes_container.",
+			); err != nil {
+				return err
+			}
+		case "detail":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Secondary target key (callee container key for calls, topic for streams, or destination container key for moves_area).",
+			); err != nil {
+				return err
+			}
+		case "op":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Structural operation kind.",
+			); err != nil {
+				return err
+			}
+		case "operation":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Method or MCP tool name on adds_call, changes_call, or removes_call.",
+			); err != nil {
+				return err
+			}
+		case "summary":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Optional human-facing label shown in the delta preview.",
+			); err != nil {
+				return err
+			}
+		case "target":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Primary target key (container key, caller container key, stream key, step key, or area key).",
+			); err != nil {
+				return err
+			}
+		case "transport":
+			if err := validateAcceptanceExampleJSONValue2(
+				generatedJSONChildPath(path, key, false),
+				typed[key], "Call transport when specified.",
+			); err != nil {
+				return err
+			}
+		default:
+			return unknownJSONFieldError(path, key, []string{
+				"container_kind",
+				"detail",
+				"op",
+				"operation",
+				"summary",
+				"target",
+				"transport",
+			})
+		}
+	}
+	return nil
+}
+
 // validateRoleAgentChoiceJSONValue checks one value whose JSON shape is fixed by the generated Goa type.
 func validateRoleAgentChoiceJSONValue(path string, value any, description string) error {
 	field := path
@@ -107212,7 +107518,7 @@ func validateStudioDecisionJSONValue3(path string, value any, description string
 				return err
 			}
 		case "deltas":
-			if err := validateStudioDecisionJSONValue4(
+			if err := validateRevisionDecisionJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
 			); err != nil {
@@ -107254,117 +107560,6 @@ func validateStudioDecisionJSONValue3(path string, value any, description string
 				"label",
 				"no_structural_change",
 				"summary",
-			})
-		}
-	}
-	return nil
-}
-
-// validateStudioDecisionJSONValue4 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioDecisionJSONValue4(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioDecisionJSONValue5(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStudioDecisionJSONValue5 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioDecisionJSONValue5(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "container_kind":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Container classification on adds_container or changes_container.",
-			); err != nil {
-				return err
-			}
-		case "detail":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Secondary target key (callee container key for calls, topic for streams, or destination container key for moves_area).",
-			); err != nil {
-				return err
-			}
-		case "op":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Structural operation kind.",
-			); err != nil {
-				return err
-			}
-		case "operation":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Method or MCP tool name on adds_call, changes_call, or removes_call.",
-			); err != nil {
-				return err
-			}
-		case "summary":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional human-facing label shown in the delta preview.",
-			); err != nil {
-				return err
-			}
-		case "target":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Primary target key (container key, caller container key, stream key, step key, or area key).",
-			); err != nil {
-				return err
-			}
-		case "transport":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Call transport when specified.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"container_kind",
-				"detail",
-				"op",
-				"operation",
-				"summary",
-				"target",
-				"transport",
 			})
 		}
 	}
@@ -110158,7 +110353,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "based_on":
-			if err := validateStudioSnapshotJSONValue19(
+			if err := validateStudioSnapshotJSONValue16(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Earlier design revisions Highbay recorded with this exact design, in design order. Empty for the project design and standalone changes.",
 			); err != nil {
@@ -110179,7 +110374,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "changes":
-			if err := validateStudioSnapshotJSONValue20(
+			if err := validateStudioSnapshotJSONValue17(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Added, changed, and removed items relative to compared_with (empty when compared_with is none or nothing changed).",
 			); err != nil {
@@ -110193,21 +110388,21 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "decision_answers":
-			if err := validateStudioSnapshotJSONValue21(
+			if err := validateStudioSnapshotJSONValue18(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Revision-bound Decision answer records.",
 			); err != nil {
 				return err
 			}
 		case "decisions":
-			if err := validateStudioSnapshotJSONValue22(
+			if err := validateStudioSnapshotJSONValue19(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All Decisions across Flows and which options this revision implements.",
 			); err != nil {
 				return err
 			}
 		case "defects_to_recheck":
-			if err := validateStudioSnapshotJSONValue3(
+			if err := validateStudioSnapshotJSONValue20(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Finding IDs the Skeptic must recheck on this proposal. Empty when no check is owed.",
 			); err != nil {
@@ -110221,14 +110416,14 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "diagnostics":
-			if err := validateStudioSnapshotJSONValue4(
+			if err := validateStudioSnapshotJSONValue21(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Structured system design evaluation diagnostics.",
 			); err != nil {
 				return err
 			}
 		case "flows":
-			if err := validateStudioSnapshotJSONValue5(
+			if err := validateStudioSnapshotJSONValue22(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared causal Flows.",
 			); err != nil {
@@ -110263,7 +110458,7 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "proposal_flow_keys":
-			if err := validateStudioSnapshotJSONValue6(
+			if err := validateStudioSnapshotJSONValue3(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Flows still present in the proposal that changed relative to its base, in Flow order. All Flows on an initial proposal and empty for repository_head.",
 			); err != nil {
@@ -110277,14 +110472,14 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "pulse_pools":
-			if err := validateStudioSnapshotJSONValue7(
+			if err := validateStudioSnapshotJSONValue4(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse worker pools.",
 			); err != nil {
 				return err
 			}
 		case "pulse_streams":
-			if err := validateStudioSnapshotJSONValue8(
+			if err := validateStudioSnapshotJSONValue5(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Declared Pulse event streams.",
 			); err != nil {
@@ -110305,21 +110500,21 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "service_contracts":
-			if err := validateStudioSnapshotJSONValue9(
+			if err := validateStudioSnapshotJSONValue6(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Per-service Contract Sheet summaries.",
 			); err != nil {
 				return err
 			}
 		case "services_views":
-			if err := validateStudioSnapshotJSONValue10(
+			if err := validateStudioSnapshotJSONValue7(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored Services views in model order. Empty when there is no Services view.",
 			); err != nil {
 				return err
 			}
 		case "skeptic_findings":
-			if err := validateStudioSnapshotJSONValue11(
+			if err := validateStudioSnapshotJSONValue8(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Server-owned Skeptic findings.",
 			); err != nil {
@@ -110347,14 +110542,14 @@ func validateStudioSnapshotJSONValue(path string, value any, description string)
 				return err
 			}
 		case "system_context_views":
-			if err := validateStudioSnapshotJSONValue12(
+			if err := validateStudioSnapshotJSONValue9(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Authored System context views in model order. Empty when there is no System context view.",
 			); err != nil {
 				return err
 			}
 		case "trace_ticks":
-			if err := validateStudioSnapshotJSONValue14(
+			if err := validateStudioSnapshotJSONValue10(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Compiled Step-through TraceTicks across Flows, Branches, and Examples.",
 			); err != nil {
@@ -110455,8 +110650,8 @@ func validateStudioSnapshotJSONValue13(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue19(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue16(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -110482,8 +110677,8 @@ func validateStudioSnapshotJSONValue19(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue20(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue17(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -110500,6 +110695,84 @@ func validateStudioSnapshotJSONValue20(path string, value any, description strin
 			continue
 		}
 		if err := validateChangeCardJSONValue27(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue18(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateDecisionAnswerReceiptJSONValue3(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue19 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue19(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if item == nil {
+			continue
+		}
+		if err := validateRevisionDecisionJSONValue(
+			generatedJSONChildPath(path, strconv.Itoa(index), true),
+			item, description,
+		); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// validateStudioSnapshotJSONValue20 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue20(path string, value any, description string) error {
+	field := path
+	if field == "" {
+		field = "$payload"
+	}
+	if value == nil {
+		return invalidGeneratedFieldTypeError(field, "array", "null", description)
+	}
+	typed, ok := value.([]any)
+	if !ok {
+		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
+	}
+	for index, item := range typed {
+		if err := validateAcceptanceExampleJSONValue2(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -110526,7 +110799,7 @@ func validateStudioSnapshotJSONValue21(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateDecisionAnswerReceiptJSONValue3(
+		if err := validateStoryRefreshJSONValue3(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -110553,206 +110826,11 @@ func validateStudioSnapshotJSONValue22(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotJSONValue23(
+		if err := validateStudioFlowJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
 			return err
-		}
-	}
-	return nil
-}
-
-// validateStudioSnapshotJSONValue23 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue23(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "addresses_finding_id":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional server-owned skeptic_findings[].id this Decision resolves.",
-			); err != nil {
-				return err
-			}
-		case "architect_view":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "The Architect's recommendation and tradeoff in one or two plain sentences.",
-			); err != nil {
-				return err
-			}
-		case "flow_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Owning Flow key.",
-			); err != nil {
-				return err
-			}
-		case "key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Stable Decision key.",
-			); err != nil {
-				return err
-			}
-		case "options":
-			if err := validateStudioSnapshotJSONValue24(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Choices and their status in the displayed draft.",
-			); err != nil {
-				return err
-			}
-		case "prompt":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Ask what should happen in one plain question.",
-			); err != nil {
-				return err
-			}
-		case "step_key":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional Step key when anchored directly to one step.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"addresses_finding_id",
-				"architect_view",
-				"flow_key",
-				"key",
-				"options",
-				"prompt",
-				"step_key",
-			})
-		}
-	}
-	return nil
-}
-
-// validateStudioSnapshotJSONValue24 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue24(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioSnapshotJSONValue25(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStudioSnapshotJSONValue25 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue25(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "object", "null", description)
-	}
-	typed, ok := value.(map[string]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "object", decodedJSONType(value), description)
-	}
-	keys := make([]string, 0, len(typed))
-	for key := range typed {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		switch key {
-		case "commitment":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Exact promise authorized by choosing this option. An option without a declared promise cannot record authorization.",
-			); err != nil {
-				return err
-			}
-		case "deltas":
-			if err := validateStudioDecisionJSONValue4(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Structural deltas previewed on Flows and C4 when focusing or hovering this option.",
-			); err != nil {
-				return err
-			}
-		case "draft":
-			if err := validateAgentBuildReportSubjectJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when DraftOption marked this choice in the Story DSL.",
-			); err != nil {
-				return err
-			}
-		case "in_draft":
-			if err := validateAgentBuildReportSubjectJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when this revision implements the choice. Highbay derives this from the applied answer, or a sole option with no structural change before there is an applied answer. The Architect does not set this field.",
-			); err != nil {
-				return err
-			}
-		case "label":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Short label that says what happens under this choice.",
-			); err != nil {
-				return err
-			}
-		case "no_structural_change":
-			if err := validateAgentBuildReportSubjectJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "True when this option keeps the current C4/Contract/Flow topology unchanged.",
-			); err != nil {
-				return err
-			}
-		case "summary":
-			if err := validateAcceptanceExampleJSONValue2(
-				generatedJSONChildPath(path, key, false),
-				typed[key], "Optional explanation of this choice's tradeoff in one or two plain sentences.",
-			); err != nil {
-				return err
-			}
-		default:
-			return unknownJSONFieldError(path, key, []string{
-				"commitment",
-				"deltas",
-				"draft",
-				"in_draft",
-				"label",
-				"no_structural_change",
-				"summary",
-			})
 		}
 	}
 	return nil
@@ -110799,7 +110877,7 @@ func validateStudioSnapshotJSONValue4(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStoryRefreshJSONValue3(
+		if err := validateStudioPulsePoolJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -110826,7 +110904,7 @@ func validateStudioSnapshotJSONValue5(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioFlowJSONValue(
+		if err := validateStudioPulseStreamJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -110850,7 +110928,10 @@ func validateStudioSnapshotJSONValue6(path string, value any, description string
 		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
 	}
 	for index, item := range typed {
-		if err := validateAcceptanceExampleJSONValue2(
+		if item == nil {
+			continue
+		}
+		if err := validateStudioServiceContractJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -110877,7 +110958,7 @@ func validateStudioSnapshotJSONValue7(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulsePoolJSONValue(
+		if err := validateStudioModelViewJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -110904,7 +110985,7 @@ func validateStudioSnapshotJSONValue8(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioPulseStreamJSONValue(
+		if err := validateChangeBuildJSONValue4(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -110931,7 +111012,7 @@ func validateStudioSnapshotJSONValue9(path string, value any, description string
 		if item == nil {
 			continue
 		}
-		if err := validateStudioServiceContractJSONValue(
+		if err := validateStudioModelViewJSONValue(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -110958,7 +111039,7 @@ func validateStudioSnapshotJSONValue10(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioModelViewJSONValue(
+		if err := validateStudioSnapshotJSONValue11(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -110970,87 +111051,6 @@ func validateStudioSnapshotJSONValue10(path string, value any, description strin
 
 // validateStudioSnapshotJSONValue11 checks one value whose JSON shape is fixed by the generated Goa type.
 func validateStudioSnapshotJSONValue11(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateChangeBuildJSONValue4(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStudioSnapshotJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue12(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioModelViewJSONValue(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStudioSnapshotJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue14(path string, value any, description string) error {
-	field := path
-	if field == "" {
-		field = "$payload"
-	}
-	if value == nil {
-		return invalidGeneratedFieldTypeError(field, "array", "null", description)
-	}
-	typed, ok := value.([]any)
-	if !ok {
-		return invalidGeneratedFieldTypeError(field, "array", decodedJSONType(value), description)
-	}
-	for index, item := range typed {
-		if item == nil {
-			continue
-		}
-		if err := validateStudioSnapshotJSONValue15(
-			generatedJSONChildPath(path, strconv.Itoa(index), true),
-			item, description,
-		); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-// validateStudioSnapshotJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue15(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -111091,7 +111091,7 @@ func validateStudioSnapshotJSONValue15(path string, value any, description strin
 				return err
 			}
 		case "steps":
-			if err := validateStudioSnapshotJSONValue16(
+			if err := validateStudioSnapshotJSONValue12(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "Steps firing concurrently at this rank.",
 			); err != nil {
@@ -111117,8 +111117,8 @@ func validateStudioSnapshotJSONValue15(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue16 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue16(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue12 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue12(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -111134,7 +111134,7 @@ func validateStudioSnapshotJSONValue16(path string, value any, description strin
 		if item == nil {
 			continue
 		}
-		if err := validateStudioSnapshotJSONValue17(
+		if err := validateStudioSnapshotJSONValue14(
 			generatedJSONChildPath(path, strconv.Itoa(index), true),
 			item, description,
 		); err != nil {
@@ -111144,8 +111144,8 @@ func validateStudioSnapshotJSONValue16(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue17 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue17(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue14 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue14(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -111172,7 +111172,7 @@ func validateStudioSnapshotJSONValue17(path string, value any, description strin
 				return err
 			}
 		case "c4_edge_keys":
-			if err := validateStudioSnapshotJSONValue18(
+			if err := validateStudioSnapshotJSONValue15(
 				generatedJSONChildPath(path, key, false),
 				typed[key], "All C4 relationship keys traversed by this step.",
 			); err != nil {
@@ -111228,8 +111228,8 @@ func validateStudioSnapshotJSONValue17(path string, value any, description strin
 	return nil
 }
 
-// validateStudioSnapshotJSONValue18 checks one value whose JSON shape is fixed by the generated Goa type.
-func validateStudioSnapshotJSONValue18(path string, value any, description string) error {
+// validateStudioSnapshotJSONValue15 checks one value whose JSON shape is fixed by the generated Goa type.
+func validateStudioSnapshotJSONValue15(path string, value any, description string) error {
 	field := path
 	if field == "" {
 		field = "$payload"
@@ -125527,6 +125527,157 @@ func checkReviseChangePayloadReviseChangePayloadValue(in *ReviseChangePayload, f
 	return nil
 }
 
+// checkRevisionDecisionValue checks text and cycles before conversion.
+func checkRevisionDecisionValue(in *RevisionDecision) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkRevisionDecisionRevisionDecisionValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
+// checkRevisionDecisionRevisionDecisionValue checks one generated value on the active path.
+func checkRevisionDecisionRevisionDecisionValue(in *RevisionDecision, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Key)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "key", false))
+		}
+		if !utf8.ValidString(string(in.FlowKey)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "flow_key", false))
+		}
+		if in.StepKey != nil {
+			if !utf8.ValidString(string(*in.StepKey)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "step_key", false))
+			}
+		}
+		if !utf8.ValidString(string(in.Prompt)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "prompt", false))
+		}
+		if in.ArchitectView != nil {
+			if !utf8.ValidString(string(*in.ArchitectView)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "architect_view", false))
+			}
+		}
+		if in.AddressesFindingID != nil {
+			if !utf8.ValidString(string(*in.AddressesFindingID)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "addresses_finding_id", false))
+			}
+		}
+		for index1, item1 := range in.Options {
+			_ = index1
+			_ = item1
+			if err := checkRevisionDecisionRevisionOptionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "options", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkRevisionDecisionRevisionOptionValue checks one generated value on the active path.
+func checkRevisionDecisionRevisionOptionValue(in *RevisionOption, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Label)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "label", false))
+		}
+		if in.Commitment != nil {
+			if !utf8.ValidString(string(*in.Commitment)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "commitment", false))
+			}
+		}
+		if in.Summary != nil {
+			if !utf8.ValidString(string(*in.Summary)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
+			}
+		}
+		for index1, item1 := range in.Deltas {
+			_ = index1
+			_ = item1
+			if err := checkRevisionDecisionStudioProposedDeltaValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "deltas", false), strconv.Itoa(index1), true), active); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+// checkRevisionDecisionStudioProposedDeltaValue checks one generated value on the active path.
+func checkRevisionDecisionStudioProposedDeltaValue(in *StudioProposedDelta, field string, active map[any]bool) error {
+	if in == nil {
+		return nil
+	}
+	if active[in] {
+		return fmt.Errorf("%s: cyclic Go value", field)
+	}
+	active[in] = true
+	defer delete(active, in)
+	if in != nil {
+		if !utf8.ValidString(string(in.Op)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "op", false))
+		}
+		if !utf8.ValidString(string(in.Target)) {
+			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target", false))
+		}
+		if in.Detail != nil {
+			if !utf8.ValidString(string(*in.Detail)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "detail", false))
+			}
+		}
+		if in.Operation != nil {
+			if !utf8.ValidString(string(*in.Operation)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "operation", false))
+			}
+		}
+		if in.Transport != nil {
+			if !utf8.ValidString(string(*in.Transport)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "transport", false))
+			}
+		}
+		if in.ContainerKind != nil {
+			if !utf8.ValidString(string(*in.ContainerKind)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "container_kind", false))
+			}
+		}
+		if in.Summary != nil {
+			if !utf8.ValidString(string(*in.Summary)) {
+				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
+			}
+		}
+	}
+	return nil
+}
+
+// checkRevisionOptionValue checks text and cycles before conversion.
+func checkRevisionOptionValue(in *RevisionOption) error {
+	if in == nil {
+		return fmt.Errorf("missing root value")
+	}
+	active := make(map[any]bool)
+	if err := checkRevisionDecisionRevisionOptionValue(in, "$", active); err != nil {
+		return err
+	}
+	return nil
+}
+
 // checkRoleAgentChoiceValue checks text and cycles before conversion.
 func checkRoleAgentChoiceValue(in *RoleAgentChoice) error {
 	if in == nil {
@@ -126925,54 +127076,8 @@ func checkStudioDecisionStudioDecisionOptionValue(in *StudioDecisionOption, fiel
 		for index1, item1 := range in.Deltas {
 			_ = index1
 			_ = item1
-			if err := checkStudioDecisionStudioProposedDeltaValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "deltas", false), strconv.Itoa(index1), true), active); err != nil {
+			if err := checkRevisionDecisionStudioProposedDeltaValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "deltas", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
-			}
-		}
-	}
-	return nil
-}
-
-// checkStudioDecisionStudioProposedDeltaValue checks one generated value on the active path.
-func checkStudioDecisionStudioProposedDeltaValue(in *StudioProposedDelta, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Op)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "op", false))
-		}
-		if !utf8.ValidString(string(in.Target)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "target", false))
-		}
-		if in.Detail != nil {
-			if !utf8.ValidString(string(*in.Detail)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "detail", false))
-			}
-		}
-		if in.Operation != nil {
-			if !utf8.ValidString(string(*in.Operation)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "operation", false))
-			}
-		}
-		if in.Transport != nil {
-			if !utf8.ValidString(string(*in.Transport)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "transport", false))
-			}
-		}
-		if in.ContainerKind != nil {
-			if !utf8.ValidString(string(*in.ContainerKind)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "container_kind", false))
-			}
-		}
-		if in.Summary != nil {
-			if !utf8.ValidString(string(*in.Summary)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
 			}
 		}
 	}
@@ -127868,7 +127973,7 @@ func checkStudioProposedDeltaValue(in *StudioProposedDelta) error {
 		return fmt.Errorf("missing root value")
 	}
 	active := make(map[any]bool)
-	if err := checkStudioDecisionStudioProposedDeltaValue(in, "$", active); err != nil {
+	if err := checkRevisionDecisionStudioProposedDeltaValue(in, "$", active); err != nil {
 		return err
 	}
 	return nil
@@ -128267,7 +128372,7 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, field string, ac
 		for index1, item1 := range in.Decisions {
 			_ = index1
 			_ = item1
-			if err := checkStudioSnapshotStudioSnapshotDecisionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "decisions", false), strconv.Itoa(index1), true), active); err != nil {
+			if err := checkRevisionDecisionRevisionDecisionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "decisions", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}
@@ -128341,87 +128446,6 @@ func checkStudioSnapshotStudioSnapshotValue(in *StudioSnapshot, field string, ac
 			_ = index1
 			_ = item1
 			if err := checkChangeCardStudioChangeValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "changes", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// checkStudioSnapshotStudioSnapshotDecisionValue checks one generated value on the active path.
-func checkStudioSnapshotStudioSnapshotDecisionValue(in *StudioSnapshotDecision, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Key)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "key", false))
-		}
-		if !utf8.ValidString(string(in.FlowKey)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "flow_key", false))
-		}
-		if in.StepKey != nil {
-			if !utf8.ValidString(string(*in.StepKey)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "step_key", false))
-			}
-		}
-		if !utf8.ValidString(string(in.Prompt)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "prompt", false))
-		}
-		if in.ArchitectView != nil {
-			if !utf8.ValidString(string(*in.ArchitectView)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "architect_view", false))
-			}
-		}
-		if in.AddressesFindingID != nil {
-			if !utf8.ValidString(string(*in.AddressesFindingID)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "addresses_finding_id", false))
-			}
-		}
-		for index1, item1 := range in.Options {
-			_ = index1
-			_ = item1
-			if err := checkStudioSnapshotStudioSnapshotOptionValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "options", false), strconv.Itoa(index1), true), active); err != nil {
-				return err
-			}
-		}
-	}
-	return nil
-}
-
-// checkStudioSnapshotStudioSnapshotOptionValue checks one generated value on the active path.
-func checkStudioSnapshotStudioSnapshotOptionValue(in *StudioSnapshotOption, field string, active map[any]bool) error {
-	if in == nil {
-		return nil
-	}
-	if active[in] {
-		return fmt.Errorf("%s: cyclic Go value", field)
-	}
-	active[in] = true
-	defer delete(active, in)
-	if in != nil {
-		if !utf8.ValidString(string(in.Label)) {
-			return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "label", false))
-		}
-		if in.Commitment != nil {
-			if !utf8.ValidString(string(*in.Commitment)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "commitment", false))
-			}
-		}
-		if in.Summary != nil {
-			if !utf8.ValidString(string(*in.Summary)) {
-				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "summary", false))
-			}
-		}
-		for index1, item1 := range in.Deltas {
-			_ = index1
-			_ = item1
-			if err := checkStudioDecisionStudioProposedDeltaValue(item1, generatedJSONChildPath(generatedJSONChildPath(field, "deltas", false), strconv.Itoa(index1), true), active); err != nil {
 				return err
 			}
 		}
@@ -128505,30 +128529,6 @@ func checkStudioSnapshotTraceStepCueValue(in *TraceStepCue, field string, active
 				return fmt.Errorf("%s: invalid UTF-8", generatedJSONChildPath(field, "value_summary", false))
 			}
 		}
-	}
-	return nil
-}
-
-// checkStudioSnapshotDecisionValue checks text and cycles before conversion.
-func checkStudioSnapshotDecisionValue(in *StudioSnapshotDecision) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkStudioSnapshotStudioSnapshotDecisionValue(in, "$", active); err != nil {
-		return err
-	}
-	return nil
-}
-
-// checkStudioSnapshotOptionValue checks text and cycles before conversion.
-func checkStudioSnapshotOptionValue(in *StudioSnapshotOption) error {
-	if in == nil {
-		return fmt.Errorf("missing root value")
-	}
-	active := make(map[any]bool)
-	if err := checkStudioSnapshotStudioSnapshotOptionValue(in, "$", active); err != nil {
-		return err
 	}
 	return nil
 }

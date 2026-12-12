@@ -21625,11 +21625,11 @@ func unmarshalStudioProposedDeltaResponseBodyToHighbayStudioProposedDelta(v *Stu
 	return res
 }
 
-// unmarshalStudioSnapshotDecisionResponseBodyToHighbayStudioSnapshotDecision
-// builds a value of type *highbay.StudioSnapshotDecision from a value of type
-// *StudioSnapshotDecisionResponseBody.
-func unmarshalStudioSnapshotDecisionResponseBodyToHighbayStudioSnapshotDecision(v *StudioSnapshotDecisionResponseBody) *highbay.StudioSnapshotDecision {
-	res := &highbay.StudioSnapshotDecision{
+// unmarshalRevisionDecisionResponseBodyToHighbayRevisionDecision builds a
+// value of type *highbay.RevisionDecision from a value of type
+// *RevisionDecisionResponseBody.
+func unmarshalRevisionDecisionResponseBodyToHighbayRevisionDecision(v *RevisionDecisionResponseBody) *highbay.RevisionDecision {
+	res := &highbay.RevisionDecision{
 		Key:                *v.Key,
 		FlowKey:            *v.FlowKey,
 		StepKey:            v.StepKey,
@@ -21637,23 +21637,23 @@ func unmarshalStudioSnapshotDecisionResponseBodyToHighbayStudioSnapshotDecision(
 		ArchitectView:      v.ArchitectView,
 		AddressesFindingID: v.AddressesFindingID,
 	}
-	res.Options = make([]*highbay.StudioSnapshotOption, len(v.Options))
+	res.Options = make([]*highbay.RevisionOption, len(v.Options))
 	for i, val := range v.Options {
 		if val == nil {
 			res.Options[i] = nil
 			continue
 		}
-		res.Options[i] = unmarshalStudioSnapshotOptionResponseBodyToHighbayStudioSnapshotOption(val)
+		res.Options[i] = unmarshalRevisionOptionResponseBodyToHighbayRevisionOption(val)
 	}
 
 	return res
 }
 
-// unmarshalStudioSnapshotOptionResponseBodyToHighbayStudioSnapshotOption
-// builds a value of type *highbay.StudioSnapshotOption from a value of type
-// *StudioSnapshotOptionResponseBody.
-func unmarshalStudioSnapshotOptionResponseBodyToHighbayStudioSnapshotOption(v *StudioSnapshotOptionResponseBody) *highbay.StudioSnapshotOption {
-	res := &highbay.StudioSnapshotOption{
+// unmarshalRevisionOptionResponseBodyToHighbayRevisionOption builds a value of
+// type *highbay.RevisionOption from a value of type
+// *RevisionOptionResponseBody.
+func unmarshalRevisionOptionResponseBodyToHighbayRevisionOption(v *RevisionOptionResponseBody) *highbay.RevisionOption {
+	res := &highbay.RevisionOption{
 		InDraft:            *v.InDraft,
 		Label:              *v.Label,
 		Commitment:         v.Commitment,

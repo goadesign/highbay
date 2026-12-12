@@ -949,7 +949,7 @@ type (
 		// Flow order. All Flows on an initial proposal and empty for repository_head.
 		ProposalFlowKeys []string `json:"proposal_flow_keys"`
 		// All Decisions across Flows and which options this revision implements.
-		Decisions []*StudioSnapshotDecisionTransport `json:"decisions"`
+		Decisions []*RevisionDecisionTransport `json:"decisions"`
 		// Revision-bound Decision answer records.
 		DecisionAnswers []*DecisionAnswerStateTransport `json:"decision_answers"`
 		// Skeptic review state for this revision.
@@ -3598,6 +3598,50 @@ type (
 		// Agreements that added or changed this flow, in build order.
 		TouchingAgreements []*BuildAgreementTransport `json:"touching_agreements"`
 	}
+	// RevisionDecisionTransport is the internal JSON transport type for RevisionDecisionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RevisionDecisionTransport struct {
+		// Stable Decision key.
+		Key *string `json:"key"`
+		// Owning Flow key.
+		FlowKey *string `json:"flow_key"`
+		// Optional Step key when anchored directly to one step.
+		StepKey *string `json:"step_key,omitempty"`
+		// Ask what should happen in one plain question.
+		Prompt *string `json:"prompt"`
+		// The Architect's recommendation and tradeoff in one or two plain sentences.
+		ArchitectView *string `json:"architect_view,omitempty"`
+		// Optional server-owned skeptic_findings[].id this Decision resolves.
+		AddressesFindingID *string `json:"addresses_finding_id,omitempty"`
+		// Choices and their status in the displayed draft.
+		Options []*RevisionOptionTransport `json:"options"`
+	}
+	// RevisionOptionTransport is the internal JSON transport type for RevisionOptionTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	RevisionOptionTransport struct {
+		// True when this revision implements the choice. Highbay derives this from the
+		// applied answer, or a sole option with no structural change before there is
+		// an applied answer. The Architect does not set this field.
+		InDraft *bool `json:"in_draft"`
+		// Short label that says what happens under this choice.
+		Label *string `json:"label"`
+		// Exact promise authorized by choosing this option. An option without a
+		// declared promise cannot record authorization.
+		Commitment *string `json:"commitment,omitempty"`
+		// Optional explanation of this choice's tradeoff in one or two plain sentences.
+		Summary *string `json:"summary,omitempty"`
+		// True when DraftOption marked this choice in the Story DSL.
+		Draft *bool `json:"draft"`
+		// Structural deltas previewed on Flows and C4 when focusing or hovering this
+		// option.
+		Deltas []*StudioProposedDeltaTransport `json:"deltas"`
+		// True when this option keeps the current C4/Contract/Flow topology unchanged.
+		NoStructuralChange *bool `json:"no_structural_change"`
+	}
 	// RunApprovalAvailableTransport is the internal JSON transport type for RunApprovalAvailableTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -4522,50 +4566,6 @@ type (
 		Clients []*StudioClientPackageTransport `json:"clients"`
 		// Path to docs/design/<service_key>.md when present.
 		DocFile *string `json:"doc_file,omitempty"`
-	}
-	// StudioSnapshotDecisionTransport is the internal JSON transport type for StudioSnapshotDecisionTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	StudioSnapshotDecisionTransport struct {
-		// Stable Decision key.
-		Key *string `json:"key"`
-		// Owning Flow key.
-		FlowKey *string `json:"flow_key"`
-		// Optional Step key when anchored directly to one step.
-		StepKey *string `json:"step_key,omitempty"`
-		// Ask what should happen in one plain question.
-		Prompt *string `json:"prompt"`
-		// The Architect's recommendation and tradeoff in one or two plain sentences.
-		ArchitectView *string `json:"architect_view,omitempty"`
-		// Optional server-owned skeptic_findings[].id this Decision resolves.
-		AddressesFindingID *string `json:"addresses_finding_id,omitempty"`
-		// Choices and their status in the displayed draft.
-		Options []*StudioSnapshotOptionTransport `json:"options"`
-	}
-	// StudioSnapshotOptionTransport is the internal JSON transport type for StudioSnapshotOptionTransport.
-	// It lives in the toolset-local http package and is used only for JSON
-	// decode + validation (missing-field detection) before transforming into
-	// the public tool type.
-	StudioSnapshotOptionTransport struct {
-		// True when this revision implements the choice. Highbay derives this from the
-		// applied answer, or a sole option with no structural change before there is
-		// an applied answer. The Architect does not set this field.
-		InDraft *bool `json:"in_draft"`
-		// Short label that says what happens under this choice.
-		Label *string `json:"label"`
-		// Exact promise authorized by choosing this option. An option without a
-		// declared promise cannot record authorization.
-		Commitment *string `json:"commitment,omitempty"`
-		// Optional explanation of this choice's tradeoff in one or two plain sentences.
-		Summary *string `json:"summary,omitempty"`
-		// True when DraftOption marked this choice in the Story DSL.
-		Draft *bool `json:"draft"`
-		// Structural deltas previewed on Flows and C4 when focusing or hovering this
-		// option.
-		Deltas []*StudioProposedDeltaTransport `json:"deltas"`
-		// True when this option keeps the current C4/Contract/Flow topology unchanged.
-		NoStructuralChange *bool `json:"no_structural_change"`
 	}
 	// StudioWireFieldTransport is the internal JSON transport type for StudioWireFieldTransport.
 	// It lives in the toolset-local http package and is used only for JSON

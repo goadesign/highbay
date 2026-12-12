@@ -7386,7 +7386,11 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
 
   const changedItem = {
     ...reopenedItem,
-    answer: "Removed choice",
+    answerStatus: "superseded",
+    decision: {
+      ...reopenedItem.decision,
+      options: reopenedItem.decision.options.map((option) => ({ ...option, in_draft: false })),
+    },
   };
   const changedHtml = renderToStaticMarkup(React.createElement(DecisionStepper, {
     changeID: "chg-orders",
@@ -7410,8 +7414,8 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
       agreed_predecessors: [],
       defects_to_recheck: [],
       design_docs: { files: [], has_modular_index: false, markdown_files: {}, decision_docs: {}, service_docs: {}, source_files: {}, refs: [] },
-      decisions: [reopenedItem.decision],
-      decision_answers: [{ decision_key: "decline-price", answer: "Removed choice", status: "options_updated" }],
+      decisions: [changedItem.decision],
+      decision_answers: [{ decision_key: "decline-price", answer: changedItem.answer, status: changedItem.answerStatus }],
       skeptic_findings: [],
     },
     questions: [changedItem],
@@ -7428,6 +7432,7 @@ test("Whole-surface polish deduplicates branch labels and Pulse calls, hides emp
     previewTriggerRef: { current: null },
   }));
   assert.ok(changedHtml.includes("changed in this revision"), "changed options prompt explains revision change");
+  assert.equal(changedHtml.includes("In this draft"), false, "superseded choices have no draft badge");
   assert.equal(changedHtml.includes("Confirm implementation"), false, "changed options do not offer Confirm implementation");
 
   // buildServices + buildStageWorkers + buildBarStatus:

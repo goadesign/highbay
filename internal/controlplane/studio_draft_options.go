@@ -60,14 +60,14 @@ func (record storedChangeCard) studioAppliedAnswers(revision storedRevision) map
 // implemented choice without changing the stored evaluation.
 func studioSnapshotDecisions(
 	authored []*genhighbay.StudioDecision, applied map[string]studioAppliedChoice,
-) []*genhighbay.StudioSnapshotDecision {
-	decisions := make([]*genhighbay.StudioSnapshotDecision, 0, len(authored))
+) []*genhighbay.RevisionDecision {
+	decisions := make([]*genhighbay.RevisionDecision, 0, len(authored))
 	for _, decision := range authored {
 		choice, answered := applied[decision.Key]
 		current := draftOptionAtRevision(decision, choice, answered)
-		options := make([]*genhighbay.StudioSnapshotOption, 0, len(decision.Options))
+		options := make([]*genhighbay.RevisionOption, 0, len(decision.Options))
 		for _, option := range decision.Options {
-			options = append(options, &genhighbay.StudioSnapshotOption{
+			options = append(options, &genhighbay.RevisionOption{
 				Label:              option.Label,
 				Commitment:         option.Commitment,
 				Summary:            option.Summary,
@@ -77,7 +77,7 @@ func studioSnapshotDecisions(
 				InDraft:            option == current,
 			})
 		}
-		decisions = append(decisions, &genhighbay.StudioSnapshotDecision{
+		decisions = append(decisions, &genhighbay.RevisionDecision{
 			Key:                decision.Key,
 			FlowKey:            decision.FlowKey,
 			StepKey:            decision.StepKey,

@@ -16924,11 +16924,11 @@ func marshalHighbayStudioProposedDeltaToStudioProposedDeltaResponseBody(v *highb
 	return res
 }
 
-// marshalHighbayStudioSnapshotDecisionToStudioSnapshotDecisionResponseBody
-// builds a value of type *StudioSnapshotDecisionResponseBody from a value of
-// type *highbay.StudioSnapshotDecision.
-func marshalHighbayStudioSnapshotDecisionToStudioSnapshotDecisionResponseBody(v *highbay.StudioSnapshotDecision) *StudioSnapshotDecisionResponseBody {
-	res := &StudioSnapshotDecisionResponseBody{
+// marshalHighbayRevisionDecisionToRevisionDecisionResponseBody builds a value
+// of type *RevisionDecisionResponseBody from a value of type
+// *highbay.RevisionDecision.
+func marshalHighbayRevisionDecisionToRevisionDecisionResponseBody(v *highbay.RevisionDecision) *RevisionDecisionResponseBody {
+	res := &RevisionDecisionResponseBody{
 		Key:                v.Key,
 		FlowKey:            v.FlowKey,
 		StepKey:            v.StepKey,
@@ -16937,26 +16937,26 @@ func marshalHighbayStudioSnapshotDecisionToStudioSnapshotDecisionResponseBody(v 
 		AddressesFindingID: v.AddressesFindingID,
 	}
 	if v.Options != nil {
-		res.Options = make([]*StudioSnapshotOptionResponseBody, len(v.Options))
+		res.Options = make([]*RevisionOptionResponseBody, len(v.Options))
 		for i, val := range v.Options {
 			if val == nil {
 				res.Options[i] = nil
 				continue
 			}
-			res.Options[i] = marshalHighbayStudioSnapshotOptionToStudioSnapshotOptionResponseBody(val)
+			res.Options[i] = marshalHighbayRevisionOptionToRevisionOptionResponseBody(val)
 		}
 	} else {
-		res.Options = []*StudioSnapshotOptionResponseBody{}
+		res.Options = []*RevisionOptionResponseBody{}
 	}
 
 	return res
 }
 
-// marshalHighbayStudioSnapshotOptionToStudioSnapshotOptionResponseBody builds
-// a value of type *StudioSnapshotOptionResponseBody from a value of type
-// *highbay.StudioSnapshotOption.
-func marshalHighbayStudioSnapshotOptionToStudioSnapshotOptionResponseBody(v *highbay.StudioSnapshotOption) *StudioSnapshotOptionResponseBody {
-	res := &StudioSnapshotOptionResponseBody{
+// marshalHighbayRevisionOptionToRevisionOptionResponseBody builds a value of
+// type *RevisionOptionResponseBody from a value of type
+// *highbay.RevisionOption.
+func marshalHighbayRevisionOptionToRevisionOptionResponseBody(v *highbay.RevisionOption) *RevisionOptionResponseBody {
+	res := &RevisionOptionResponseBody{
 		InDraft:            v.InDraft,
 		Label:              v.Label,
 		Commitment:         v.Commitment,

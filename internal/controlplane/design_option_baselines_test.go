@@ -155,7 +155,7 @@ func TestAppliedDecisionOptionMovesDraftBaseline(t *testing.T) {
 	snapshot = readDecisionSnapshot(t, cp, user, corrected.ChangeID, corrected.RequestRevision)
 	assert.Empty(t, snapshot.Diagnostics)
 	require.NotEmpty(t, snapshot.Decisions)
-	var applied, former *genhighbay.StudioSnapshotOption
+	var applied, former *genhighbay.RevisionOption
 	for _, decision := range snapshot.Decisions {
 		if decision.Key != key {
 			continue

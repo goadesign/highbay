@@ -727,6 +727,26 @@ export interface RestoreDesignRevisionRequestBody {
   target_revision: string;
 }
 
+export interface RevisionDecision {
+  addresses_finding_id?: string;
+  architect_view?: string;
+  flow_key: string;
+  key: string;
+  options: RevisionOption[];
+  prompt: string;
+  step_key?: string;
+}
+
+export interface RevisionOption {
+  commitment?: string;
+  deltas: StudioProposedDelta[];
+  draft: boolean;
+  in_draft: boolean;
+  label: string;
+  no_structural_change: boolean;
+  summary?: string;
+}
+
 export interface RoleAgentChoice {
   client: "claude" | "codex" | "antigravity" | "cursor" | "opencode";
   model?: string;
@@ -1216,7 +1236,7 @@ export interface StudioSnapshot {
   changes: StudioChange[];
   compared_with: "none" | "base_commit" | "confirmed_revision";
   decision_answers: DecisionAnswerState[];
-  decisions: StudioSnapshotDecision[];
+  decisions: RevisionDecision[];
   defects_to_recheck: string[];
   design_docs: StudioDesignDocs;
   diagnostics: StudioDesignDiagnostic[];
@@ -1239,26 +1259,6 @@ export interface StudioSnapshot {
   subject_kind: "repository_head" | "proposal" | "confirmed";
   system_context_views: StudioModelView[];
   trace_ticks: TraceTick[];
-}
-
-export interface StudioSnapshotDecision {
-  addresses_finding_id?: string;
-  architect_view?: string;
-  flow_key: string;
-  key: string;
-  options: StudioSnapshotOption[];
-  prompt: string;
-  step_key?: string;
-}
-
-export interface StudioSnapshotOption {
-  commitment?: string;
-  deltas: StudioProposedDelta[];
-  draft: boolean;
-  in_draft: boolean;
-  label: string;
-  no_structural_change: boolean;
-  summary?: string;
 }
 
 export interface StudioSourceIndex {
@@ -7086,6 +7086,79 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
     },
     "additionalProperties": false
   },
+  "RevisionDecision": {
+    "type": "object",
+    "required": [
+      "key",
+      "flow_key",
+      "prompt",
+      "options"
+    ],
+    "properties": {
+      "addresses_finding_id": {
+        "type": "string"
+      },
+      "architect_view": {
+        "type": "string"
+      },
+      "flow_key": {
+        "type": "string"
+      },
+      "key": {
+        "type": "string"
+      },
+      "options": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/RevisionOption"
+        }
+      },
+      "prompt": {
+        "type": "string"
+      },
+      "step_key": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
+  "RevisionOption": {
+    "type": "object",
+    "required": [
+      "in_draft",
+      "label",
+      "draft",
+      "deltas",
+      "no_structural_change"
+    ],
+    "properties": {
+      "commitment": {
+        "type": "string"
+      },
+      "deltas": {
+        "type": "array",
+        "items": {
+          "$ref": "#/$defs/StudioProposedDelta"
+        }
+      },
+      "draft": {
+        "type": "boolean"
+      },
+      "in_draft": {
+        "type": "boolean"
+      },
+      "label": {
+        "type": "string"
+      },
+      "no_structural_change": {
+        "type": "boolean"
+      },
+      "summary": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false
+  },
   "RoleAgentChoice": {
     "type": "object",
     "required": [
@@ -9321,7 +9394,7 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       "decisions": {
         "type": "array",
         "items": {
-          "$ref": "#/$defs/StudioSnapshotDecision"
+          "$ref": "#/$defs/RevisionDecision"
         }
       },
       "defects_to_recheck": {
@@ -9442,79 +9515,6 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
         "items": {
           "$ref": "#/$defs/TraceTick"
         }
-      }
-    },
-    "additionalProperties": false
-  },
-  "StudioSnapshotDecision": {
-    "type": "object",
-    "required": [
-      "key",
-      "flow_key",
-      "prompt",
-      "options"
-    ],
-    "properties": {
-      "addresses_finding_id": {
-        "type": "string"
-      },
-      "architect_view": {
-        "type": "string"
-      },
-      "flow_key": {
-        "type": "string"
-      },
-      "key": {
-        "type": "string"
-      },
-      "options": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/StudioSnapshotOption"
-        }
-      },
-      "prompt": {
-        "type": "string"
-      },
-      "step_key": {
-        "type": "string"
-      }
-    },
-    "additionalProperties": false
-  },
-  "StudioSnapshotOption": {
-    "type": "object",
-    "required": [
-      "in_draft",
-      "label",
-      "draft",
-      "deltas",
-      "no_structural_change"
-    ],
-    "properties": {
-      "commitment": {
-        "type": "string"
-      },
-      "deltas": {
-        "type": "array",
-        "items": {
-          "$ref": "#/$defs/StudioProposedDelta"
-        }
-      },
-      "draft": {
-        "type": "boolean"
-      },
-      "in_draft": {
-        "type": "boolean"
-      },
-      "label": {
-        "type": "string"
-      },
-      "no_structural_change": {
-        "type": "boolean"
-      },
-      "summary": {
-        "type": "string"
       }
     },
     "additionalProperties": false

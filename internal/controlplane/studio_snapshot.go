@@ -101,7 +101,7 @@ func buildStudioSnapshotFromEval(
 		BaselineLayoutDirty: baselineDirty,
 		Areas:               []*genhighbay.StudioArea{},
 		Flows:               []*genhighbay.StudioFlow{},
-		Decisions:           []*genhighbay.StudioSnapshotDecision{},
+		Decisions:           []*genhighbay.RevisionDecision{},
 		DecisionAnswers:     nonNilSlice(cloneDecisionAnswers(decisionAnswers)),
 		SkepticStatus:       cmp.Or(skepticStatus, skepticStatusDidNotRun),
 		SkepticFindings:     nonNilSlice(cloneSkepticFindings(skepticFindings)),
