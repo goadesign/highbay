@@ -80,9 +80,10 @@ happening, whether they need to do anything, and what they can do if they want t
    (`needs_you`, `waiting`, `ended`, `error`) clear active working motion
    immediately. Keep the last accepted checklist for the current assignment
    visible across momentary turn pauses until the assignment finishes or is
-   replaced, and keep each live status in one authoritative place inside a fixed
-   frame so live updates never jump layout anchors (`CLS = 0`) or silently erase
-   an active failure while recovery runs. When an existing card moves across a
+   replaced. Show each live status in one place. Keep the stage's reading
+   position steady (`CLS = 0`) and keep active failures visible during recovery.
+   Anchor Activity above the dock. Use its opening height as a scroll ceiling,
+   and release space when rows leave. When an existing card moves across a
    newly inserted card, reserve the new card's space and reveal it after the
    movement. For reduced motion or an explicit focus action, show the card
    immediately.
