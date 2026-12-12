@@ -92,9 +92,10 @@ func newRoleProgress(
 
 // reportAssignment copies the identity used to accept and compare reports
 // without binding a stored field name to the control plane's Go types.
+// Both sides use UTC so the comparison survives a JSON round trip.
 func reportAssignment(work controlplane.BuildWork) savedAgentAssignment {
 	return savedAgentAssignment{
-		ChangeID: work.ChangeID, StartedAt: work.StartedAt, TargetID: work.TargetID,
+		ChangeID: work.ChangeID, StartedAt: work.StartedAt.UTC(), TargetID: work.TargetID,
 		ServiceKey: work.ServiceKey, BaseGeneration: work.BaseGeneration,
 		RepairRunID: work.RepairRunID, ReportNumber: work.ReportNumber,
 	}
