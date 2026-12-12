@@ -3385,14 +3385,23 @@ async function elementAnchors(tab, selector, viewports, themes) {
             return [selector, bounds === undefined ? null : { top: bounds.top, height: bounds.height }];
           })
         );
-        return rect ? { left: rect.left, top: rect.top + document.scrollingElement.scrollTop,
-          overflow: document.documentElement.scrollWidth - window.innerWidth,
-          buildLayout } : null;
+        const root = document.documentElement;
+        return {
+          rect: rect?.toJSON() ?? null, clientWidth: root.clientWidth, scrollWidth: root.scrollWidth,
+          heading: document.querySelector("main h1")?.textContent ?? "",
+          scrollTop: document.scrollingElement.scrollTop,
+          buildLayout,
+        };
       })()`);
-      if (point === null || point.overflow !== 0) {
-        throw new Error(`Missing or overflowing ${selector} at ${viewport.name}/${theme}`);
+      if (point.rect === null) {
+        throw new Error(`${selector} is missing at ${viewport.name}/${theme}: ${JSON.stringify(point)}`);
       }
-      anchors.push({ viewport: viewport.name, theme, ...point });
+      const overflow = Math.max(0, point.scrollWidth - point.clientWidth);
+      if (overflow > 0) {
+        throw new Error(`The page overflows by ${overflow}px while measuring ${selector} at ${viewport.name}/${theme}: ${JSON.stringify(point)}`);
+      }
+      anchors.push({ viewport: viewport.name, theme, left: point.rect.left, top: point.rect.top + point.scrollTop,
+        overflow, buildLayout: point.buildLayout });
     }
   }
   return anchors;
