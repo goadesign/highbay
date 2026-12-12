@@ -4440,6 +4440,59 @@ async function checkBuildQuestionReentry(tab, changeID, viewports, themes, captu
   await setViewportAndTheme(tab, viewports[0], themes[0]);
 }
 
+// checkActivityShrinksOnDesign moves the Architect's checklist out of the open
+// Activity panel and checks the space released beside the stage.
+async function checkActivityShrinksOnDesign(tab, viewports, theme, captureDir) {
+  const geometry = `(() => {
+    const panel = document.querySelector(".workspace-activity-panel[data-expanded=true]");
+    const list = panel?.querySelector(".activity-panel-details");
+    const last = list?.lastElementChild;
+    const stage = document.querySelector("#highbay-workspace-view > main");
+    return {
+      height: panel?.offsetHeight,
+      margin: stage && parseFloat(getComputedStyle(stage).marginBlockEnd),
+      spare: list && last && list.clientHeight - last.offsetTop - last.offsetHeight -
+        parseFloat(getComputedStyle(list).paddingBlockEnd),
+    };
+  })()`;
+  const diagnostics = [];
+  for (const viewport of viewports.filter(({ width }) => width === 1280 || width === 1440)) {
+    await setViewportAndTheme(tab, viewport, theme);
+    await evaluate(tab, 'document.querySelector(".workspace-where > a").click()');
+    const work = await until(tab, 'document.querySelector("main[data-view=project]") !== null');
+    if (work.timed_out) throw new Error("Activity shrink: could not return to Work");
+    await setQuestionActivity(tab, false);
+    await setQuestionActivity(tab, true);
+    const opened = await until(tab, `document.querySelectorAll(".activity-panel-role").length === 2 &&
+      document.querySelector(".activity-panel-checklist") !== null`);
+    if (opened.timed_out) throw new Error("Activity shrink: Work must show both agents and the Architect's checklist");
+    const before = await evaluate(tab, geometry);
+    if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-work-${viewport.name}.png`));
+
+    const link = `Array.from(document.querySelectorAll(".project-band a")).find(link => link.textContent.includes("Question open"))`;
+    const design = await until(tab, `Boolean(${link})`);
+    if (design.timed_out) throw new Error("Activity shrink: the proposal link did not render");
+    await evaluate(tab, `${link}.click()`);
+    const inline = await until(tab, `(() => {
+      const roles = document.querySelectorAll(".activity-panel-details:not([hidden]) .activity-panel-role-title");
+      return roles.length === 1 && roles[0].textContent.includes("Skeptic") &&
+        roles[0].textContent.includes("Starting") &&
+        document.querySelector("main .architect-work")?.textContent.includes("Trace how reservations expire");
+    })()`);
+    if (inline.timed_out) throw new Error("Activity shrink: Design did not move the Architect into the stage beside the starting Skeptic");
+    await waitForPaint(tab);
+    const after = await evaluate(tab, geometry);
+    if (captureDir) await capturePNG(tab, path.join(captureDir, "answer-receipt", `activity-design-${viewport.name}.png`));
+    if (!(after.height < before.height) || Math.abs(after.spare) > 1 || after.margin !== after.height) {
+      diagnostics.push({ viewport: viewport.name, before, after });
+    }
+  }
+  if (diagnostics.length > 0) {
+    throw new Error(`Activity shrink: the panel must fit the lone Skeptic and release its stage clearance: ${JSON.stringify(diagnostics)}`);
+  }
+  await setViewportAndTheme(tab, viewports[0], theme);
+}
+
 // checkPhoneQuestionEntries publishes once to independent readers, then follows
 // the two visible links while each phone reader starts with Activity expanded.
 async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, themes, captureDir) {
@@ -4482,8 +4535,11 @@ async function checkPhoneQuestionEntries(tab, dt, origin, state, viewports, them
       await prepare(entry.reader, brief(url));
     }
     await prepare(tab, brief(origin + "/views"));
-    const proposal = await advanceStep(origin, "answer-receipt/proposal-with-choices");
+    await advanceStep(origin, "answer-receipt/skeptic-starting");
     await checkQuestionArrival(tab, "live publication on desktop", true);
+    await checkActivityShrinksOnDesign(tab, viewports, themes[0], captureDir);
+    const proposal = await advanceStep(origin, "answer-receipt/proposal-with-choices");
+    await waitForRenderedVersion(tab, origin, "the reviewed proposal");
     for (const { reader, viewport } of phones) {
       await activate(reader);
       await waitForRenderedVersion(reader, origin, "the live proposal on the open brief");
@@ -5190,8 +5246,10 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
     } else if (scenarioName === "build-turn-pause" && draftPreservation === null && state.step_name === "workers-resume") {
       await dt.send("Target.activateTarget", { targetId: reducedBuildReader.targetId });
       const reducedBefore = await evaluate(reducedBuildReader, testerActivityOffset);
-      const activityTop = 'document.querySelector(".workspace-activity-panel[data-expanded=true]")?.getBoundingClientRect().top';
-      const beforeTop = await evaluate(activityReader, activityTop);
+      const activityBounds = `document.querySelector(".workspace-activity-panel[data-expanded=true]")
+        ?.getBoundingClientRect().toJSON()`;
+      const activityBefore = await evaluate(activityReader, activityBounds);
+      if (captureDir) await capturePNG(activityReader, path.join(captureDir, scenarioName, "activity-before-builders-finish.png"));
       await dt.send("Target.activateTarget", { targetId: tab.targetId });
       const res = await probeDraftPreservation(tab, async () => {
         await advanceStep(origin, `${scenarioName}/workers-finish`);
@@ -5199,9 +5257,12 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
       });
       await dt.send("Target.activateTarget", { targetId: activityReader.targetId });
       await waitForRenderedVersion(activityReader, origin, "workers finished in the background");
-      const afterTop = await evaluate(activityReader, activityTop);
-      if (typeof beforeTop !== "number" || typeof afterTop !== "number" || Math.abs(beforeTop - afterTop) > 1) {
-        throw new Error(`build-turn-pause: the expanded Activity panel moved when workers finished: ${beforeTop} → ${afterTop}`);
+      const activityAfter = await evaluate(activityReader, activityBounds);
+      if (captureDir) await capturePNG(activityReader, path.join(captureDir, scenarioName, "activity-after-builders-finish.png"));
+      if (!activityBefore || !activityAfter || activityAfter.height >= activityBefore.height ||
+          Math.abs(activityAfter.bottom - activityBefore.bottom) > 1) {
+        throw new Error(`build-turn-pause: Activity must shrink from the top when Builders finish:
+          ${JSON.stringify({ before: activityBefore, after: activityAfter })}`);
       }
       await closeTab(activityReader);
       const finishShift = res.afterMetrics.cls_total - res.beforeMetrics.cls_total;

@@ -58,14 +58,14 @@ func saveAnswerBrief(ctx context.Context, ws *workspace) error {
 	})
 }
 
-// prepareAnswerFlow publishes and reviews a design with two open choices. The
-// Skeptic completes its turn before the next milestone follows the Architect.
+// prepareAnswerFlow publishes a design with two open choices and keeps the
+// Skeptic at startup while the reader moves its Architect checklist into Design.
 func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 	draft, err := ws.prepareReservationQuestions(ctx)
 	if err != nil {
 		return err
 	}
-	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(), &genhighbay.ProposeChangePayload{
+	_, err = invoke[genhighbay.ChangeCard](ctx, ws.guide.ProposeChange(), &genhighbay.ProposeChangePayload{
 		ChangeID: ws.run.changeID, StoryRefreshOpID: draft.OpID,
 		Analysis: &genhighbay.CP1Analysis{
 			Summary:            "Explain how reservation holds expire",
@@ -74,6 +74,22 @@ func prepareAnswerFlow(ctx context.Context, ws *workspace) error {
 			PreservedBehaviors: []string{"Members can still search the catalog."},
 		},
 	})
+	if err != nil {
+		return err
+	}
+	ws.run.summary = "Two open choices while the Skeptic starts."
+	return ws.awaitWorkspace(ctx, func(view *genhighbay.WorkspaceOverview) bool {
+		return slices.ContainsFunc(view.Team.Roles, func(role *genhighbay.TeamRoleState) bool {
+			return role.Role == "skeptic" && role.State == "starting"
+		})
+	})
+}
+
+// reviewAnswerFlow completes the Skeptic's turn before following the Architect
+// through evaluation and the application of answers.
+func reviewAnswerFlow(ctx context.Context, ws *workspace) error {
+	proposal, err := invoke[genhighbay.ChangeCard](ctx, ws.user.GetChange(),
+		&genhighbay.GetChangePayload{ChangeID: ws.run.changeID})
 	if err != nil {
 		return err
 	}

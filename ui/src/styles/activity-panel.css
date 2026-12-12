@@ -6,7 +6,8 @@
   inset-block-start: calc(100dvh - var(--workspace-dock-h) - var(--s6));
   translate: 0 -100%;
   inline-size: min(384px, calc(100vw - 2 * var(--s6)));
-  max-block-size: min(68dvh, 560px, max(48px, calc(100dvh - var(--workspace-dock-h) - var(--topbar-h) - 48px)));
+  max-block-size: min(var(--activity-opening-height), 68dvh, 560px,
+    max(48px, calc(100dvh - var(--workspace-dock-h) - var(--topbar-h) - 48px)));
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -289,7 +290,8 @@
     inset-inline: 0;
     inset-block-start: calc(100dvh - var(--workspace-dock-h));
     inline-size: auto;
-    max-block-size: min(72dvh, max(52px, calc(100dvh - var(--workspace-dock-h) - var(--topbar-h))));
+    max-block-size: min(var(--activity-opening-height), 72dvh,
+      max(52px, calc(100dvh - var(--workspace-dock-h) - var(--topbar-h))));
     border-inline: 0;
     border-block-end: 0;
     border-radius: var(--r-lg) var(--r-lg) 0 0;

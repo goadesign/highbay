@@ -149,12 +149,12 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
     const section = panel.current;
     const host = section?.parentElement;
     if (section === null || host === undefined || host === null) return;
-    // Keep the viewport that opened. Later rows scroll inside it, and the
-    // stylesheet still bounds the panel when the viewport or dock changes.
+    // Later rows scroll within the opening height. When rows leave, the panel
+    // shrinks to fit and the stage's end clearance follows its measured height.
     const measure = () => {
       const height = section.offsetHeight;
-      if (expanded && height > 0 && section.style.blockSize === "") {
-        section.style.blockSize = `${height}px`;
+      if (expanded && height > 0 && section.style.getPropertyValue("--activity-opening-height") === "") {
+        section.style.setProperty("--activity-opening-height", `${height}px`);
       }
       host.style.setProperty("--workspace-activity-h", `${height}px`);
     };
@@ -163,7 +163,7 @@ export function ActivityPanel({ row, groups, expanded: requestedExpanded, focusH
     measure();
     return () => {
       observer?.disconnect();
-      section.style.removeProperty("block-size");
+      section.style.removeProperty("--activity-opening-height");
       host.style.removeProperty("--workspace-activity-h");
     };
   }, [shown, expanded]);

@@ -103,7 +103,8 @@ var scenarios = map[string][]step{
 	},
 	"answer-receipt": {
 		{name: "brief-saved", run: saveAnswerBrief},
-		{name: "proposal-with-choices", run: prepareAnswerFlow},
+		{name: "skeptic-starting", run: prepareAnswerFlow},
+		{name: "proposal-with-choices", run: reviewAnswerFlow},
 		{name: "architect-evaluated-draft", run: evaluateDraftBeforeAnswers},
 		{name: "architect-revised-proposal", run: reviseProposalBeforeAnswers},
 		{name: "answers-taken", run: takeAnswerFlow},
