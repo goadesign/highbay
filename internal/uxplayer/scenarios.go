@@ -5,6 +5,7 @@ package uxplayer
 import (
 	"context"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -92,6 +93,12 @@ var scenarios = map[string][]step{
 		{name: "answers-taken", run: takeAnswerFlow},
 		{name: "answers-applied", run: publishAnswerFlow},
 	},
+}
+
+// ScenarioNames returns every scripted fixture so browser jobs can verify
+// that their selected groups cover the player.
+func ScenarioNames() []string {
+	return slices.Sorted(maps.Keys(scenarios))
 }
 
 // startArchitect starts the managed role through the real user endpoint.
