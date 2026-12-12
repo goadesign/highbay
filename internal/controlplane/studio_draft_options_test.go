@@ -67,9 +67,10 @@ func TestStudioDraftOptionUsesCurrentCommitment(t *testing.T) {
 	}
 }
 
-// TestStudioDraftOptionTracksAppliedAnswer reads the draft option from the
-// snapshot returned before, during, and after the Architect applies a choice.
-func TestStudioDraftOptionTracksAppliedAnswer(t *testing.T) {
+// TestViewsPageStudioDraftOptionTracksAppliedAnswer reads the draft option
+// before, during, and after the Architect applies a choice and reopens the
+// question through the browser.
+func TestViewsPageStudioDraftOptionTracksAppliedAnswer(t *testing.T) {
 	t.Parallel()
 
 	const (
