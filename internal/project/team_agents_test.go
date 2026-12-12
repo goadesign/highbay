@@ -66,7 +66,8 @@ func TestStartAgentsStartsMissingWorkers(t *testing.T) {
 			"chorus.project": record.Directory, "chorus.swarm": record.Team, "chorus.role": want.role, "chorus.handle": handle,
 			"chorus.assigned-identity": "true",
 		}, run.Labels)
-		assert.Equal(t, []string{want.program, "--", roleFirstMessage(teamRole{Role: want.role, Handle: handle, Folder: want.folder}, record.Team)}, run.Argv)
+		role := teamRole{Role: want.role, Handle: handle, Folder: want.folder}
+		assert.Equal(t, []string{want.program, "--", roleFirstMessage(role, record.Team, want.client)}, run.Argv)
 		assert.Equal(t, &hc.Size{Cols: 100, Rows: 32}, run.Size)
 		assert.Equal(t, map[string]string{"LOGIN": "yes"}, run.Env)
 		assert.True(t, run.NoParent && run.OutliveParent && run.NoNotify, "an agent's terminal has no parent and outlives the server")
@@ -837,7 +838,8 @@ func TestEnsureSkepticAndDistinctFamilySelection(t *testing.T) {
 		assert.Contains(t, posts[0].Text, "read the exact earlier revisions in based_on")
 		assert.Contains(t, posts[0].Text, "Check each issue listed in defects_to_recheck")
 		assert.Contains(t, posts[0].Text, "submit_design_review")
-		assert.Contains(t, posts[0].Text, "wait on `chorus watch` once no reviews remain")
+		assert.Contains(t, posts[0].Text, "When no reviews remain, wait for the next assignment in Project channel.")
+		assert.NotContains(t, posts[0].Text, "chorus watch")
 	})
 
 	t.Run("messaging @skeptic starts a missing skeptic and delivers the mention", func(t *testing.T) {

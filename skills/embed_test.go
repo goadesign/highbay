@@ -25,10 +25,9 @@ func TestSkillAsksSystemChoicesAsDecisions(t *testing.T) {
 	assert.NotContains(t, md, "only for exploratory ideas")
 	assert.NotContains(t, md, "satisfies the declared `Option` delta")
 	assert.NotContains(t, md, "4-layer")
-	assert.Contains(t, md, "Keep `chorus watch <handle> -wait 24h </dev/null` armed")
-	assert.Contains(t, md, "run_in_background: true")
-	assert.Contains(t, md, "write_stdin")
-	assert.NotContains(t, md, "Chorus wakes your terminal")
+	assert.Contains(t, md, "follow the installed Chorus skill for how it wakes")
+	assert.Contains(t, md, "follow the waiting instructions in its first message")
+	assert.NotContains(t, md, "chorus watch")
 }
 
 // TestSkillKeepsProductWritingPlain checks the guidance delivered in the

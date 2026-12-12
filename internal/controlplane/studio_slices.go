@@ -700,7 +700,7 @@ func (c *ControlPlane) builderCopyReadyForSlot(
 			))
 		}
 		return builderReadyCopy{}, genhighbay.MakeConflict(errors.New(
-			"All slices assigned to your Builder slot are already verified. Highbay runs verification automatically once all slices and tests are ready — wait on chorus watch for any repair assignment.",
+			"All slices assigned to your Builder slot are already verified. Highbay runs verification once all slices and tests are ready and will tell you in Project channel if it needs a repair.",
 		))
 	}
 	sl := saved.Slices[sliceIdx]

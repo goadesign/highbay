@@ -327,7 +327,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Open the original brief with get_brief and read relevant attachments",
 			"get_studio_snapshot",
 			"submit_design_review",
-			"wait on `chorus watch` once none remain",
+			"wait for another review in Project channel once none remain",
 			"Give each note a short title that names the consequence.",
 			"In skeptic_view, explain when the problem can happen and what it means for the user.",
 			"Never claim compiler verification.",
@@ -376,7 +376,7 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			assert.NotContains(t, message, "a file it lists was left by earlier work")
 			assert.NotContains(t, message, "say so and stop")
 			for _, text := range []string{
-				"An empty list means no build needs you right now: wait on `chorus watch` for Highbay's next assignment notice.",
+				"An empty list means no build needs you right now. Wait for Highbay's next assignment notice in Project channel.",
 				"When a Highbay call says a build was dropped or a new one started, stop",
 				"Never name, move or delete a highbay/ branch.",
 			} {
@@ -391,19 +391,36 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 // and how a managed terminal wakes, and for a worker that Highbay tells it about
 // an unread assignment.
 func TestFirstMessageNamesTheConversation(t *testing.T) {
+	const team = "refunds-0123456789ab"
 	for _, role := range []string{"guide", "skeptic", "builder", "test_writer"} {
-		t.Run(role, func(t *testing.T) {
-			handle := role + "-0123456789ab"
-			message := roleFirstMessage(teamRole{Role: role, Handle: handle}, "refunds-0123456789ab")
-			assert.True(t, strings.HasPrefix(message, "Use the installed chorus skill and Chorus tools. Join swarm 'refunds-0123456789ab', "+
-				"channel '#refunds-0123456789ab', using handle '"+handle+"' and role '"+roleTitle(role)+"'."))
-			assert.Contains(t, message, "Use the assigned handle every time you join.")
-			assert.Contains(t, message, "Never pick a suffix or call leave for that session.")
-			assert.Contains(t, message, "chorus watch "+handle+" -wait 24h -mentions=true </dev/null")
-			assert.Contains(t, message, "run_in_background: true")
-			assert.Contains(t, message, "write_stdin")
-			assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
-			assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have an unread assignment"))
-		})
+		for _, client := range []string{"codex", "claude", "antigravity", "cursor", "opencode"} {
+			t.Run(role+"/"+client, func(t *testing.T) {
+				handle := role + "-0123456789ab"
+				message := roleFirstMessage(teamRole{Role: role, Handle: handle}, team, client)
+				assert.True(t, strings.HasPrefix(message, "Use the Chorus tools. Join swarm '"+team+"', "+
+					"channel '#"+team+"', using handle '"+handle+"' and role '"+roleTitle(role)+"'."))
+				assert.Contains(t, message, "Use the assigned handle every time you join.")
+				assert.Contains(t, message, "Never pick a suffix or call leave for that session.")
+				assert.True(t, strings.HasSuffix(message, roleInstructions(role)))
+				assert.Equal(t, role != "guide", strings.Contains(message, "Highbay messages you there when you have an unread assignment"))
+
+				switch client {
+				case "codex", "claude":
+					assert.Contains(t, message, "Chorus wakes this terminal when a message is addressed to you.")
+					assert.Contains(t, message, "Finish your turn when waiting.")
+					assert.Contains(t, message, "Do not start a separate Chorus watcher.")
+					assert.NotContains(t, message, "chorus watch")
+				default:
+					assert.Equal(t, 1, strings.Count(message, "chorus watch"))
+					assert.Contains(t, message, "chorus watch "+handle+" -wait 24h -mentions=true </dev/null")
+					assert.NotContains(t, message, "Chorus wakes this terminal")
+					if client == "antigravity" {
+						assert.Contains(t, message, "WaitMsBeforeAsync")
+					} else {
+						assert.Contains(t, message, "Keep your turn open until the command returns.")
+					}
+				}
+			})
+		}
 	}
 }

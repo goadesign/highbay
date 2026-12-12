@@ -259,17 +259,20 @@ func TestRoleStateWhileWatching(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	for _, test := range []struct {
 		role        teamRole
+		client      string
 		unassigned  controlplane.TeamAssignments
 		assigned    controlplane.TeamAssignments
 		whileParked string
 	}{
 		{
 			role:        teamRole{Role: "skeptic", Handle: "skeptic-1"},
+			client:      "antigravity",
 			assigned:    controlplane.TeamAssignments{SkepticHasWork: true},
 			whileParked: "waiting",
 		},
 		{
-			role: teamRole{Role: "builder", Handle: "builder-2"},
+			role:   teamRole{Role: "builder", Handle: "builder-2"},
+			client: "cursor",
 			unassigned: controlplane.TeamAssignments{
 				BuilderHasWork: true,
 				WorkerHasWork:  map[string]bool{"builder-1": true, "builder-2": false},
@@ -282,6 +285,7 @@ func TestRoleStateWhileWatching(t *testing.T) {
 		},
 		{
 			role:        teamRole{Role: "test_writer", Handle: "tester-1"},
+			client:      "opencode",
 			assigned:    controlplane.TeamAssignments{TestWriterHasWork: true, ReportCheckInFlight: true},
 			whileParked: "waiting",
 		},
@@ -289,8 +293,20 @@ func TestRoleStateWhileWatching(t *testing.T) {
 			role:        teamRole{Role: "guide", Handle: "guide-1"},
 			whileParked: "working",
 		},
+		{
+			role:        teamRole{Role: "skeptic", Handle: "skeptic-1"},
+			client:      "claude",
+			assigned:    controlplane.TeamAssignments{SkepticHasWork: true},
+			whileParked: "working",
+		},
+		{
+			role:        teamRole{Role: "builder", Handle: "builder-1"},
+			client:      "codex",
+			assigned:    controlplane.TeamAssignments{BuilderHasWork: true},
+			whileParked: "working",
+		},
 	} {
-		t.Run(test.role.Role, func(t *testing.T) {
+		t.Run(test.role.Role+"/"+test.client, func(t *testing.T) {
 			var observed teamObservation
 			terminal := hc.Terminal{
 				Address: "t1", State: hc.StateLive,
@@ -298,6 +314,9 @@ func TestRoleStateWhileWatching(t *testing.T) {
 				Reported:   true,
 				Status:     &hc.Status{State: "working"},
 				Foreground: &hc.Foreground{Argv: []string{"/bin/codex"}},
+			}
+			if test.client != "" {
+				terminal.Labels[labelManaged], terminal.Labels[labelLaunchClient] = "true", test.client
 			}
 			observed.replaceTerminals([]hc.Terminal{terminal})
 			state := func() *genhighbay.TeamRoleState {
@@ -311,6 +330,13 @@ func TestRoleStateWhileWatching(t *testing.T) {
 				{Handle: test.role.Handle, WatchingOnThisServer: true},
 			}}
 			observed.chorusRead(watch, true)
+			if test.role.Role == "guide" {
+				terminal.Foreground = &hc.Foreground{Argv: []string{"/bin/chorus", "watch", test.role.Handle}}
+				observed.replaceTerminals([]hc.Terminal{terminal})
+				assert.Equal(t, "waiting", state().State, "an attached guide can wait in a foreground Chorus watch")
+				terminal.Foreground = &hc.Foreground{Argv: []string{"/bin/codex"}}
+				observed.replaceTerminals([]hc.Terminal{terminal})
+			}
 			assert.Equal(t, "working", state().State, "assignments have not been read")
 			observed.recordRoleActivity(time.Now, test.role.Role, test.role.Handle, "chg-a", "Last step", nil)(true, "", "")
 

@@ -682,12 +682,12 @@ func (c *ControlPlane) commitStudioCandidateAssembly(
 	if autoVerify {
 		c.scheduleAutoVerification()
 		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Verified slice %s at %s and assembled candidate commit %s on %s. Highbay will start verification now — wait on chorus watch for any repair assignment.",
+			" Verified slice %s at %s and assembled candidate commit %s on %s. Highbay will start verification now and will tell you in Project channel if it needs a repair.",
 			svc, checkedCommit[:12], assembled[:12], testwriter.BuilderRole.Branch(latest.Number),
 		)
 	} else {
 		check.Message = strings.TrimSpace(check.Message) + fmt.Sprintf(
-			" Verified slice %s at %s and assembled candidate commit %s on %s. Highbay will start verification automatically once the Tester's tests are accepted — wait on chorus watch for any repair assignment.",
+			" Verified slice %s at %s and assembled candidate commit %s on %s. Highbay will start verification once the Tester's tests are accepted and will tell you in Project channel if it needs a repair.",
 			svc, checkedCommit[:12], assembled[:12], testwriter.BuilderRole.Branch(latest.Number),
 		)
 	}

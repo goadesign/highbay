@@ -2501,7 +2501,7 @@ error means nothing was written; a warning means the mocks were written.
 | Refusal | When |
 | --- | --- |
 | `no_build` (`409`) | No build is open, the open build was dropped, or the Studio build changes only flows or examples and has no Builder slice (`This Studio build updates Flows or Examples only and has no Builder slice to check.`). |
-| `conflict` (`409`) | The open build is of an earlier revision (`in_force: false`); the user builds the agreed revision first. Also when every slice of the Builder's slot is already checked (`All slices assigned to your Builder slot are already verified. Highbay runs verification automatically once all slices and tests are ready — wait on chorus watch for any repair assignment.`), the Builder has no active slice (`generate_code requires an active service slice assignment. Call get_builder_assignment first.`), or the base commit has no import inventory or `go.mod` (`start the build again from the views page`). |
+| `conflict` (`409`) | The open build is of an earlier revision (`in_force: false`); the user builds the agreed revision first. Also when every slice of the Builder's slot is already checked (`All slices assigned to your Builder slot are already verified. Highbay runs verification once all slices and tests are ready and will tell you in Project channel if it needs a repair.`), the Builder has no active slice (`generate_code requires an active service slice assignment. Call get_builder_assignment first.`), or the base commit has no import inventory or `go.mod` (`start the build again from the views page`). |
 | `assignment_unread` (`409`) | The Builder has not read the open build's assignment, or its current slice; call `get_builder_assignment` first. Also after a failed verification reopened slices for repair. |
 | `copy_off_branch` (`409`) | The working copy is not on its slice's branch `highbay/build-<n>-<service_key>`, has a Git operation in progress, or, when the base commit moved, holds uncommitted files or could not be rebased onto the new base without conflict (the message then says to run `git rebase <base branch>`). The message names the branch and the files. |
 | `working_folder_missing` (`409`) | The Builder's working folder is missing or not a directory. |
@@ -3723,15 +3723,15 @@ When the Architect restarts in a Highbay terminal, its replacement joins
 Chorus under the same handle. The conversation keeps its history, and replies
 waiting for the Architect are available to the new session.
 
-Chorus-connected sessions keep `chorus watch <handle> -wait 24h -mentions=true </dev/null`
-armed across turns. Claude Code runs the watch in the background and can finish
-its turn. Codex can wait inside an open turn using `write_stdin`, so Herdr Core
-can still report `working` after the agent finishes its assignment.
+Highbay-started Codex and Claude Code agents finish their turn when waiting.
+Chorus wakes their terminal for an addressed message. Highbay-started
+Antigravity, Cursor, and OpenCode agents use one Chorus watch. An Architect
+you attach follows the installed Chorus skill for its wake instructions.
 
-Highbay shows the Skeptic, each Builder, and the Tester as **Idle** (`waiting`)
-even if their terminals report `working` when the latest assignment read
-succeeds and finds no work for that role and handle and the connected Chorus server
-shows the same handle holding a watch. A generic Architect error needs
+When a Skeptic, Builder, or Tester relies on a Chorus watch, Highbay shows
+**Idle** (`waiting`) if the role has no assignment and Chorus shows the same
+handle holding a watch. An attached Architect can show **Idle** when that
+terminal is running its watcher in the foreground. A generic Architect error needs
 attention when the Architect still owes design work. An explicit sign-in
 request, permission prompt, or question can need attention at any time.
 An agent can still show **Idle** after receiving an
