@@ -212,7 +212,7 @@ export function createBriefController(host: BriefControllerHost) {
     void host.refresh();
   }
 
-  function renderComposer(first: boolean, disabled: boolean): React.ReactElement {
+  function renderComposer(disabled: boolean): React.ReactElement {
     const team = host.getTeam();
     const guide = team?.roles.find((role) => role.role === "guide");
     const architect = guide?.availability === "connected" ? "Architect is in your attached session" : undefined;
@@ -241,7 +241,6 @@ export function createBriefController(host: BriefControllerHost) {
         : undefined;
     return (
       <BriefComposer
-        first={first}
         draft={state.draft}
         files={state.files}
         saving={state.saving}

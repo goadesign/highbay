@@ -1856,7 +1856,6 @@ test("migrate-first strategy picker, legacy cleanup review, Story verification r
   assert.ok(strategyHtml.includes("Migrate first"));
 
   const migrateComposerHtml = renderToStaticMarkup(React.createElement(BriefComposer, {
-    first: true,
     draft: { key: "k", words: "Add refund alerts", fileNames: [], attempted: false, skipPermissions: true, strategy: "migrate_first" },
     files: [],
     saving: false,
@@ -4315,7 +4314,6 @@ test("live report_progress cards, needs_you banner, 4-stage Chorus delivery trac
   const trialCommit = "a".repeat(40);
   const verdictEl = stageMod.WorkspaceStageBody({
     projectName: "Demo",
-    hasCurrentDesign: false,
     address: { kind: "verdict", id: "chg-1", runID: "run-1", tab: "try" },
     stage: "Validate",
     workspace: {
@@ -10310,7 +10308,7 @@ test("BuildView List-Detail supports sticky click selection, keyboard tablist na
   }
 });
 
-test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab Validate overview/try/evidence", async () => {
+test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab Validate overview/try/evidence", async (t) => {
   const uiRequire = createRequire(path.join(dirname, "package.json"));
   const React = uiRequire("react");
   const jsxRuntime = uiRequire("react/jsx-runtime");
@@ -10380,8 +10378,7 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     tabsOnHtml.includes("Current design") && tabsOnHtml.includes('aria-current="page"'),
     "ProjectTabsHeader renders Work and Current design tabs inside a fixed header band with active aria-current");
 
-  const homeHtml = renderToStaticMarkup(React.createElement(ProjectHome, {
-    hasCurrentDesign: true,
+  const projectHomeProps = {
     mergeNotice: {
       summary: "Add refund limit",
       branch: "main",
@@ -10410,11 +10407,74 @@ test("Wave 2 spatial continuity: ProjectTabsHeader, post-merge banner, and 3-tab
     mergeChecks: [],
     onNavigate: () => {},
     onRetry: () => {},
-  }));
+  };
+  const homeHtml = renderToStaticMarkup(React.createElement(ProjectHome, projectHomeProps));
   assert.ok(homeHtml.includes("Merged into main") && homeHtml.includes("Add refund limit") && homeHtml.includes("abcdef12"),
     "Project Home shows post-merge confirmation banner with branch, title, and short commit");
   assert.ok(homeHtml.includes("Read merged design doc") && homeHtml.includes("section=review-and-verification"),
     "Project Home merge banner links directly to the merged design doc verification section");
+
+  await t.test("Discover keeps the focused composer before live Designing rows", () => {
+    const { BriefComposer } = bundleModule("src/features/brief/brief-composer.tsx");
+    const { createRoot } = uiRequire("react-dom/client");
+    const { JSDOM } = uiRequire("jsdom");
+    const dom = new JSDOM("<!doctype html><div id='root'></div>", { url: "http://localhost/views" });
+    const host = dom.window.document.getElementById("root");
+    const previous = {
+      window: globalThis.window, document: globalThis.document,
+      IS_REACT_ACT_ENVIRONMENT: globalThis.IS_REACT_ACT_ENVIRONMENT,
+    };
+    Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
+    const root = createRoot(host);
+    try {
+      const words = "Remind readers before a reserved title is released.";
+      const renderHome = (designing) => React.act(() => root.render(React.createElement(ProjectHome, {
+        ...projectHomeProps,
+        mergeNotice: undefined,
+        workspace: { ...projectHomeProps.workspace, designing, merged: [] },
+        adoptionFirst: false,
+        adoptionPanel: React.createElement("section", { "aria-label": "Repository readiness" }, "Ready"),
+        composer: React.createElement(BriefComposer, {
+          draft: { words, attempted: false, fileNames: [] },
+          files: [], saving: false, disabled: false, message: null,
+          launchOptions: null, onWords: () => {}, onFiles: () => {}, onSubmit: () => {},
+        }),
+      })));
+      const first = { change_id: "returns", summary: "Make weekend book returns easier.", state: "brief_saved" };
+      const second = { change_id: "events", summary: "Reserve seats for library events", state: "proposal" };
+      renderHome([]);
+      const form = host.querySelector("form[data-brief-form]");
+      const field = form.querySelector("textarea");
+      const submit = form.querySelector('button[type="submit"]');
+      const readiness = host.querySelector('section[aria-label="Repository readiness"]');
+      // React loaded before JSDOM and uses its fallback input event setup.
+      field.attachEvent = () => {};
+      field.detachEvent = () => {};
+      field.focus();
+      field.setSelectionRange(12, 12);
+
+      for (const designing of [[first], [second, first]]) {
+        renderHome(designing);
+        const band = host.querySelector('section[aria-label="Designing"]');
+        assert.ok(host.querySelector("form[data-brief-form]") === form, "a new row must keep the same form");
+        assert.ok(dom.window.document.activeElement === field, "a new row must leave focus in the draft");
+        assert.equal(field.selectionStart, 12);
+        assert.equal(field.selectionEnd, 12);
+        assert.equal(field.value, words);
+        assert.ok(form.querySelector('button[type="submit"]') === submit, "a new row must keep the same submit control");
+        assert.equal(form.querySelector("label").textContent, "What do you want to build?");
+        assert.equal(band.querySelectorAll("li").length, designing.length);
+        assert.ok(form.compareDocumentPosition(band) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+          "Designing appears below the composer");
+        assert.ok(band.compareDocumentPosition(readiness) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING,
+          "The non-blocking repository card follows the work lists");
+      }
+    } finally {
+      React.act(() => root.unmount());
+      Object.assign(globalThis, previous);
+      dom.window.close();
+    }
+  });
 
   // 3. Validate 3-tab Overview shows every agreed flow truthfully, keeps Approve and merge in the
   //    right decision rail above the fold even with 15 flows, anchors header/tabs to verdict=,
@@ -11091,7 +11151,6 @@ test("Pre-v0.4.0 whole-surface hardening: open-question owner, Build/Validate tr
       agreement_summaries: [],
       team: { channel: "#team", roles: [], recent_messages: [] },
     },
-    hasCurrentDesign: false,
     composer: null,
     build: null,
     setAside: null,

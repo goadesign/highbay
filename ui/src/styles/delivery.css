@@ -1,22 +1,8 @@
 /* Request composer, Build notices/findings, and Agreed build rail. */
 
-/* Cold-start & Request Composer */
-.workspace-first {
-  padding-block-start: clamp(var(--s4), 4vh, var(--s7));
-  opacity: 1;
-  transition: opacity var(--dur-medium) var(--ease-standard);
-}
-
-@starting-style {
-  .workspace-first { opacity: 0; }
-}
-
-[data-brief-form] > :is(h1, h2) {
+/* Request Composer */
+[data-brief-form] > h1 {
   margin-block-end: var(--s4);
-}
-[data-brief-form] > h2 {
-  font: 650 clamp(20px, 2.4vw, 24px)/1.2 var(--font);
-  letter-spacing: -0.02em;
 }
 
 .brief-field {
