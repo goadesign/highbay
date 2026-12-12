@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"go.opentelemetry.io/otel/trace"
@@ -219,6 +220,21 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 		progress.Phase = "implementing"
 		progress.Setup.Progress = genhighbay.NewBuildSetupStateReady(&genhighbay.BuildSetupReady{})
 	}
+	if !build.Paused && build.TargetSetup.State == "ready" {
+		for _, saved := range build.CopyReviews {
+			review, current := build.copyReview(saved.Slot)
+			if !current || review.Resumed || review.Evidence.ID != saved.Evidence.ID {
+				continue
+			}
+			worker := &genhighbay.BuildWorker{Role: "builder", Handle: review.Handle}
+			if review.Service != "" {
+				worker.ServiceKey = &review.Service
+			}
+			progress.WorkerBlockers = append(progress.WorkerBlockers, &genhighbay.BuildWorkerBlocker{
+				Worker: worker, Blocker: genhighbay.NewBuildWorkerBlockWorkingCopyReview(&review.Evidence),
+			})
+		}
+	}
 	if team.Snapshot == nil {
 		return progress
 	}
@@ -236,6 +252,11 @@ func (build buildFile) targetProgress(team WorkspaceTeam) *genhighbay.BuildTarge
 			progress.RunningAttachedWorkers = append(progress.RunningAttachedWorkers, worker)
 		}
 		if build.TargetSetup.State != "ready" || (role.Assignment != "unread" && role.Assignment != "nothing_owed") {
+			continue
+		}
+		if slices.ContainsFunc(progress.WorkerBlockers, func(item *genhighbay.BuildWorkerBlocker) bool {
+			return item.Worker.Handle == role.Handle
+		}) {
 			continue
 		}
 		blocker, ok := buildWorkerBlocker(role, team, attentionCtx)

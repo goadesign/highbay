@@ -560,9 +560,15 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "s5", *assignS5.ServiceKey)
 
-	// Slot 2 has uncommitted dirty work in .highbay-build-2!
+	// Slot 2 owns a commit and more edits on its assigned slice branch.
+	commitSliceWork(t, assigns[2].WorkingFolder, "s2", "implementation")
+	s2Head := productionBuildGit(t, assigns[2].WorkingFolder, "rev-parse", "HEAD")
 	dirtyFile := filepath.Join(assigns[2].WorkingFolder, "services", "s2", "dirty.go")
 	require.NoError(t, os.WriteFile(dirtyFile, []byte("package s2\n// uncommitted work\n"), 0o600))
+	dirtyCheck, err := cp.CheckProject(bCtx(2))
+	require.NoError(t, err)
+	assert.True(t, requireCheckCompleted(t, dirtyCheck).Passed)
+	assert.Empty(t, mustOpenBuildFile(t, cp).CopyReviews, "an in-scope check must not ask the person to review the Builder's work")
 
 	// 1. Slot 3 attempts UpdateDependencies that alters DesignDeps (goa.design/model version) -> REFUSED & restored!
 	tidyMutate = func(srcDir string) {
@@ -606,7 +612,9 @@ func TestStudioBuildFiveServicesFourWorkersBaseGenAndRecovery(t *testing.T) {
 	_, err = cp.CheckProject(bCtx(2))
 	var offBranch *genhighbay.CopyOffBranch
 	require.ErrorAs(t, err, &offBranch)
-	assert.Contains(t, offBranch.Message, "Highbay left your working copy untouched")
+	assert.Contains(t, offBranch.Message, "Highbay kept the copy")
+	assert.Empty(t, mustOpenBuildFile(t, cp).CopyReviews, "a blocked rebase on the assigned branch needs no owner review")
+	assert.Equal(t, s2Head, productionBuildGit(t, assigns[2].WorkingFolder, "rev-parse", "HEAD"))
 	stillDirty, err := os.ReadFile(dirtyFile)
 	require.NoError(t, err)
 	assert.Equal(t, "package s2\n// uncommitted work\n", string(stillDirty))

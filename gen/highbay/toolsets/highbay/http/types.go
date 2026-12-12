@@ -3118,6 +3118,12 @@ type (
 		// Notification state when design was requested after a repository baseline.
 		Delivery *BriefDeliveryTransport `json:"delivery,omitempty"`
 	}
+	// DetachedWorkingCopyTransport is the internal JSON transport type for DetachedWorkingCopyTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	DetachedWorkingCopyTransport struct {
+	}
 	// DraftCorrectionTransport is the internal JSON transport type for DraftCorrectionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into
@@ -5214,6 +5220,43 @@ type (
 	// decode + validation (missing-field detection) before transforming into
 	// the public tool type.
 	VerificationStageTransport string
+	// WorkingCopyBranchTransport is the internal JSON transport type for WorkingCopyBranchTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WorkingCopyBranchTransport struct {
+		// Name of the branch checked out in the copy.
+		Name *string `json:"name"`
+	}
+	// WorkingCopyReviewIDTransport is the internal JSON transport type for WorkingCopyReviewIDTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WorkingCopyReviewIDTransport string
+	// WorkingCopyReviewTransport is the internal JSON transport type for WorkingCopyReviewTransport.
+	// It lives in the toolset-local http package and is used only for JSON
+	// decode + validation (missing-field detection) before transforming into
+	// the public tool type.
+	WorkingCopyReviewTransport struct {
+		// Identity of this request to review a working copy.
+		ID *WorkingCopyReviewIDTransport `json:"id"`
+		// Path of the Builder's working copy relative to the project.
+		Folder *string `json:"folder"`
+		// Whether the observed commit is checked out on a branch or directly.
+		Checkout *WorkingCopyCheckout `json:"checkout"`
+		// Commit checked out when Highbay observed the block.
+		Commit *RepositoryCommitTransport `json:"commit"`
+		// The branch the Builder is assigned to.
+		ExpectedBranch *string `json:"expected_branch"`
+		// The assigned branch's expected base commit.
+		ExpectedBase *RepositoryCommitTransport `json:"expected_base"`
+		// Up to five affected paths from the working copy check.
+		Paths []string `json:"paths"`
+		// Total affected paths in that check.
+		PathCount *int `json:"path_count"`
+		// Time the check captured this evidence.
+		ObservedAt *string `json:"observed_at"`
+	}
 	// WorkspaceAdoptionTransport is the internal JSON transport type for WorkspaceAdoptionTransport.
 	// It lives in the toolset-local http package and is used only for JSON
 	// decode + validation (missing-field detection) before transforming into

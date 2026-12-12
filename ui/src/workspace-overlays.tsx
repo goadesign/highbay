@@ -635,6 +635,7 @@ export function WorkspaceNeedsYouTray({
       open={agents.state.needsYouOpen}
       onOpenChange={agents.setNeedsYouOpen}
       waiting={waiting}
+      build={workspace.open_build}
       unreadable={unreadable}
       roles={team.roles}
       messages={agents.mergedMessages(team)}

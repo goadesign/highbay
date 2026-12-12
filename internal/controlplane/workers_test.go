@@ -255,8 +255,12 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	require.NotNil(t, builderLockRefusal.BuildBranch)
 	assert.Equal(t, "highbay/build-1-shop", *builderLockRefusal.BuildBranch)
 	assert.Equal(t, "none", builderLockRefusal.Operation)
-	assert.Contains(t, builderLockRefusal.Message, "Your working copy is on highbay/build-1-shop for change c1. Git's index lock (")
-	assert.Contains(t, builderLockRefusal.Message, "index.lock') exists in your working copy: wait for the running git command to finish, or remove ")
+	assert.Contains(t, builderLockRefusal.Message, "Git holds the index lock")
+	assert.Contains(t, builderLockRefusal.Message, "Wait for the Git command to finish")
+	assert.NotContains(t, builderLockRefusal.Message, "remove")
+	_, err = cp.GetBuilderAssignment(builder, &genhighbay.GetBuilderAssignmentPayload{ChangeID: "c1"})
+	require.ErrorAs(t, err, &builderLockRefusal)
+	assert.FileExists(t, builderLockFile)
 	require.NoError(t, os.Remove(builderLockFile))
 
 	// An index.lock while .highbay-tests is on its build branch with no operation
@@ -294,7 +298,10 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	assert.Equal(t, "none", offBranch.Operation)
 	assert.Equal(t, []string{"a.go", "b.go"}, offBranch.Uncommitted)
 	assert.Equal(t, 2, offBranch.UncommittedCount)
-	assert.Equal(t, "Your working copy is on branch 'experiment'; change c1 is built on highbay/build-1-shop. Uncommitted (2): a.go, b.go. Put your work on highbay/build-1-shop, commit it, and call verify_change again.", offBranch.Message)
+	assert.Contains(t, offBranch.Message, "on 'experiment'")
+	assert.Contains(t, offBranch.Message, "expects highbay/build-1-shop from")
+	assert.Contains(t, offBranch.Message, "Affected paths (2): 'a.go', 'b.go'")
+	assert.Contains(t, offBranch.Message, "Highbay kept the copy and asked the person")
 
 	// Switch tests copy to detached HEAD with 1 uncommitted file; ReportTestsFinished
 	// refuses with CopyOffBranch where Branch is nil and BuildBranch is "highbay/tests-1".
@@ -323,7 +330,10 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 	require.NotNil(t, offBranch.Branch)
 	assert.Equal(t, "experiment", *offBranch.Branch)
 	assert.Nil(t, offBranch.BuildBranch, "BuildBranch is absent before the copy joined the build")
-	assert.Equal(t, "Your working copy is on branch 'experiment'. Uncommitted (2): a.go, b.go. Highbay puts it on change c2's new branch highbay/build-2-shop only when nothing is uncommitted, or when it is on an earlier highbay/build branch, where Highbay commits what is left. Commit your work on a branch of your own, not one of the user's, then call get_builder_assignment again.", offBranch.Message)
+	assert.Contains(t, offBranch.Message, "on 'experiment'")
+	assert.Contains(t, offBranch.Message, "expects highbay/build-2-shop from")
+	assert.Contains(t, offBranch.Message, "Affected paths (2): 'a.go', 'b.go'")
+	assert.Contains(t, offBranch.Message, "Highbay kept the copy and asked the person")
 
 	_, err = cp.GetTestWriterAssignment(writer, &genhighbay.GetTestWriterAssignmentPayload{ChangeID: "c2"})
 	offBranch = nil
@@ -338,7 +348,10 @@ func TestWorkerRefusalsCoverUnreadMissingAndOffBranch(t *testing.T) {
 		Branch: "highbay/build-2-shop", Operation: "cherry_pick", IndexLock: ".highbay-build/.git/index.lock",
 		Uncommitted: []string{"a.go", "b.go"}, UncommittedCount: 5,
 	}, "verify_change")
-	assert.Equal(t, "Your working copy is on highbay/build-2-shop for change c2. A cherry-pick is in progress in your working copy: finish or abort it. Git's index lock ('.highbay-build/.git/index.lock') exists in your working copy: wait for the running git command to finish, or remove '.highbay-build/.git/index.lock' if no git process is running. Uncommitted (5, first 2): a.go, b.go. Put your work on highbay/build-2-shop, commit it, and call verify_change again.", builderCherryPick.Message)
+	assert.Contains(t, builderCherryPick.Message, "A cherry-pick is in progress")
+	assert.Contains(t, builderCherryPick.Message, "Uncommitted (5, first 2): a.go, b.go.")
+	assert.Contains(t, builderCherryPick.Message, "When Git releases it, call verify_change again.")
+	assert.NotContains(t, builderCherryPick.Message, "remove")
 	testsUnprintable := copyOffBranchRefusal(testwriter.TestsRole, "c2", "highbay/tests-2", false, testwriter.CopyFacts{
 		Branch: "a name that is not shown", Operation: "merge",
 	}, "get_test_writer_assignment")
@@ -526,7 +539,7 @@ func TestAssignmentReadEditedDuringJoinAndStoppedBeforeOrAfterSwitch(t *testing.
 	for _, tc := range []struct {
 		token, path, tool, branch, step string
 	}{
-		{token: "builder", path: "/assignments/builder/c3", tool: "get_builder_assignment", branch: "highbay/build-3-shop", step: "A merge is in progress in your working copy: finish or abort it."},
+		{token: "builder", path: "/assignments/builder/c3", tool: "get_builder_assignment", branch: "highbay/build-3-shop", step: "A merge is in progress in your working copy. Wait for it to finish or ask the person to review it."},
 		{token: "tests", path: "/assignments/test-writer/c3", tool: "get_test_writer_assignment", branch: "highbay/tests-3", step: "A merge is in progress in your working copy: abort it."},
 	} {
 		status, raw := httpCall(t, srv.URL, tc.token, http.MethodGet, tc.path, "")

@@ -10,6 +10,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
@@ -102,6 +103,8 @@ type (
 		DesignDeps map[string]string `json:"design_deps,omitempty"`
 		// WorkerSlots maps each registered Studio Builder worker slot (0 or 1..4) to its Chorus handle.
 		WorkerSlots []savedBuilderWorkerSlot `json:"worker_slots,omitempty"`
+		// CopyReviews holds owner requests, or resumed notices awaiting a Builder read.
+		CopyReviews []builderCopyReview `json:"copy_reviews,omitempty"`
 		// Slices holds the ordered service-slice queue and verification proofs for a Studio build.
 		Slices []sliceAssignment `json:"slices,omitempty"`
 		// AssembledCommit is the combined candidate commit on refs/heads/highbay/build-<n>
@@ -475,6 +478,9 @@ func validateProjectBuilds(state projectBuilds) error {
 	if err := validateStoredCoverage(*state.Current); err != nil {
 		return err
 	}
+	if err := state.Current.validateBuilderCopyReviews(); err != nil {
+		return err
+	}
 	return validateBuildTargets(*state.Current)
 }
 
@@ -540,6 +546,10 @@ func (s *cardStore) saveProjectBuilds(state projectBuilds) error {
 		saved.StartedAt = saved.StartedAt.UTC()
 		saved.TestWriter.CheckedAt = saved.TestWriter.CheckedAt.UTC()
 		saved.MadeFrom.Start = utcMadeFromStart(saved.MadeFrom.Start)
+		saved.CopyReviews = slices.DeleteFunc(slices.Clone(saved.CopyReviews), func(review builderCopyReview) bool {
+			_, current := saved.copyReviewByID(string(review.Evidence.ID))
+			return !current
+		})
 		state.Current = &saved
 	}
 	data, err := json.Marshal(state)

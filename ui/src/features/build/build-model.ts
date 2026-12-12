@@ -115,6 +115,7 @@ export function buildWorkerName(
 export function workerBlockerSummary(blocker: BuildWorkerBlocker["blocker"]): string {
   switch (blocker.kind) {
     case "needs_attention":
+    case "working_copy_review":
       return needsYouLabel;
     case "ended_managed":
       return "Stopped";
@@ -133,6 +134,8 @@ export function describeWorkerBlocker(item: BuildWorkerBlocker, serviceTitles?: 
       return `${name} is unavailable.`;
     case "needs_attention":
       return item.blocker.reason === "unknown" ? undefined : describeRoleAttention(item.blocker.reason) + ".";
+    case "working_copy_review":
+      return undefined;
   }
 }
 

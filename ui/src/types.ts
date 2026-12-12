@@ -215,7 +215,7 @@ export interface BuildWorker {
 }
 
 export interface BuildWorkerBlocker {
-  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" } | { "kind": "unavailable" });
+  blocker: ({ "kind": "ended_managed" } | { "kind": "needs_attention"; "reason": "auth" | "permission" | "question" | "silent" | "unknown" | "error" } | { "kind": "unavailable" } | { "checkout": ({ "kind": "on_branch"; "name": string } | { "kind": "detached" }); "commit": string; "expected_base": string; "expected_branch": string; "folder": string; "id": string; "kind": "working_copy_review"; "observed_at": string; "path_count": number; "paths": string[] });
   worker: BuildWorker;
 }
 
@@ -1712,7 +1712,7 @@ export interface WorkspaceAgentRequest {
 }
 
 export interface WorkspaceAttention {
-  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "verdict"; "value": WorkspaceVerdict });
+  request: ({ "type": "proposal"; "value": WorkspaceProposal } | { "type": "question"; "value": WorkspaceQuestion } | { "type": "design_update"; "value": WorkspaceDesignUpdate } | { "type": "agent"; "value": WorkspaceAgentRequest } | { "type": "working_copy_review"; "value": WorkspaceWorkingCopyReview } | { "type": "verdict"; "value": WorkspaceVerdict });
 }
 
 export interface WorkspaceChange {
@@ -1799,6 +1799,11 @@ export interface WorkspaceVerdict {
   summary: string;
   target_id: string;
   waiting_enhancement?: WorkspaceProposal;
+}
+
+export interface WorkspaceWorkingCopyReview {
+  review_id: string;
+  target_id: string;
 }
 
 export interface WriteBaselineLayoutResult {
@@ -1904,6 +1909,11 @@ export interface FinishBuildSetupRequest {
 
 export interface StartBuildWorkersRequest {
   "target_id": string;
+}
+
+export interface CheckBuildWorkingCopyRequest {
+  "target_id": string;
+  "review_id": string;
 }
 
 export type SetAsideChangeRequest = SetAsideChangeRequestBody;
@@ -2058,6 +2068,7 @@ export interface Operations {
   resume_build: { request: ResumeBuildRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   finish_build_setup: { request: FinishBuildSetupRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   start_build_workers: { request: StartBuildWorkersRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
+  check_build_working_copy: { request: CheckBuildWorkingCopyRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
   set_aside_change: { request: SetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError | BuildTargetChanged };
   restore_set_aside_change: { request: RestoreSetAsideChangeRequest; result: WorkspaceOverview; failure: ServerError };
   rebuild_from_scratch: { request: RebuildFromScratchRequest; result: BuildTargetProgress; failure: ServerError | BuildTargetChanged };
@@ -2289,6 +2300,10 @@ function encodeFinishBuildSetup(request: FinishBuildSetupRequest): EncodedReques
 
 function encodeStartBuildWorkers(request: StartBuildWorkersRequest): EncodedRequest {
   return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/start-workers", body: undefined };
+}
+
+function encodeCheckBuildWorkingCopy(request: CheckBuildWorkingCopyRequest): EncodedRequest {
+  return { path: "/build/target/" + encodeURIComponent(String(request.target_id)) + "/working-copy-reviews/" + encodeURIComponent(String(request.review_id)) + "/check", body: undefined };
 }
 
 function encodeSetAsideChange(request: SetAsideChangeRequest): EncodedRequest {
@@ -2655,6 +2670,11 @@ function decodeStartBuildWorkersFailure(status: number, value: unknown): value i
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
 }
 
+function decodeCheckBuildWorkingCopyFailure(status: number, value: unknown): value is Operations["check_build_working_copy"]["failure"] {
+  return isServerError(value) ||
+    (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
+}
+
 function decodeSetAsideChangeFailure(status: number, value: unknown): value is Operations["set_aside_change"]["failure"] {
   return isServerError(value) ||
     (status === 409 && matchesSchema(value, {"$ref":"#/$defs/BuildTargetChanged"}));
@@ -2856,6 +2876,7 @@ export const ROUTES: { [K in OperationName]: Route<K> } = {
   resume_build: { method: "POST", success: 200, encode: encodeResumeBuild, decode: isBuildTargetProgress, decodeFailure: decodeResumeBuildFailure },
   finish_build_setup: { method: "POST", success: 200, encode: encodeFinishBuildSetup, decode: isBuildTargetProgress, decodeFailure: decodeFinishBuildSetupFailure },
   start_build_workers: { method: "POST", success: 200, encode: encodeStartBuildWorkers, decode: isBuildTargetProgress, decodeFailure: decodeStartBuildWorkersFailure },
+  check_build_working_copy: { method: "POST", success: 200, encode: encodeCheckBuildWorkingCopy, decode: isBuildTargetProgress, decodeFailure: decodeCheckBuildWorkingCopyFailure },
   set_aside_change: { method: "POST", success: 200, encode: encodeSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeSetAsideChangeFailure },
   restore_set_aside_change: { method: "POST", success: 200, encode: encodeRestoreSetAsideChange, decode: isWorkspaceOverview, decodeFailure: decodeRestoreSetAsideChangeFailure },
   rebuild_from_scratch: { method: "POST", success: 200, encode: encodeRebuildFromScratch, decode: isBuildTargetProgress, decodeFailure: decodeRebuildFromScratchFailure },
@@ -3983,6 +4004,98 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
                 "enum": [
                   "unavailable"
                 ]
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "folder",
+              "checkout",
+              "commit",
+              "expected_branch",
+              "expected_base",
+              "paths",
+              "path_count",
+              "observed_at",
+              "kind"
+            ],
+            "properties": {
+              "checkout": {
+                "type": "object",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "on_branch"
+                        ]
+                      },
+                      "name": {
+                        "type": "string"
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "enum": [
+                          "detached"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "commit": {
+                "type": "string"
+              },
+              "expected_base": {
+                "type": "string"
+              },
+              "expected_branch": {
+                "type": "string"
+              },
+              "folder": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "working_copy_review"
+                ]
+              },
+              "observed_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "path_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
               }
             },
             "additionalProperties": false
@@ -12858,6 +12971,25 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
               "type": {
                 "type": "string",
                 "enum": [
+                  "working_copy_review"
+                ]
+              },
+              "value": {
+                "$ref": "#/$defs/WorkspaceWorkingCopyReview"
+              }
+            },
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "required": [
+              "type",
+              "value"
+            ],
+            "properties": {
+              "type": {
+                "type": "string",
+                "enum": [
                   "verdict"
                 ]
               },
@@ -13223,6 +13355,22 @@ const SCHEMA_DEFS: Record<string, JSONSchemaNode> = {
       },
       "waiting_enhancement": {
         "$ref": "#/$defs/WorkspaceProposal"
+      }
+    },
+    "additionalProperties": false
+  },
+  "WorkspaceWorkingCopyReview": {
+    "type": "object",
+    "required": [
+      "target_id",
+      "review_id"
+    ],
+    "properties": {
+      "review_id": {
+        "type": "string"
+      },
+      "target_id": {
+        "type": "string"
       }
     },
     "additionalProperties": false

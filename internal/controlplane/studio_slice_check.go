@@ -446,9 +446,10 @@ func (c *ControlPlane) recordStudioSliceCheck(
 	if len(allDisallowed) > 0 {
 		check.Passed = false
 		check.Message = fmt.Sprintf(
-			"Slice ownership check failed for service %q: Builder slice %s may modify only handwritten files under services/%s/ (excluding services/%s/design/, services/%s/cmd/%s/main.go, internal generated clients, and *_gen.go). Disallowed modified path(s): %s. Revert those paths to %s and run check_project again.",
-			svc, sliceBranch, svc, svc, svc, svc, strings.Join(allDisallowed, ", "),
+			"Slice ownership check failed for service %q. The checked work must contain only allowed changes under services/%s/. Preserve the existing work and submit an in-scope commit based on %s. Disallowed modified paths: %s.",
+			svc, svc,
 			testwriter.BaseBranch(ready.build.file.Number, baseGen),
+			strings.Join(allDisallowed, ", "),
 		)
 		return c.saveFailedSliceCheck(ready.build.file.AttemptID, ready.slot, svc, len(allDisallowed), clipText(strings.TrimSpace(check.Message), 512))
 	}

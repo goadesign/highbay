@@ -1583,7 +1583,10 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
   `verification_blocked`, `verification_failed`, `repairing`, or
   `review_ready`), `paused`, `running_attached_workers`, `worker_blockers`
   (`ended_managed`, `needs_attention` with `reason` in `auth`, `permission`,
-  `question`, `silent`, `unknown`, or `error`, or `unavailable`), optional
+  `question`, `silent`, `unknown`, or `error`, `unavailable`, or
+  `working_copy_review` with the observed commit, an `on_branch` or `detached`
+  checkout, expected branch
+  and base, relative copy folder, bounded path list and total), optional
   `assembled_commit`, optional `auto_verify_failure`, and optional
   `verification` (`latest_attempt` and optional `repair_attempt`, each carrying
   `number`, `target_id`, `run_id`, `state`, `inputs_current`, `accepted_at`,
@@ -1593,7 +1596,8 @@ Returns required `version`, `team`, `activity`, `designing`, `ready_proposals`,
 
 Each request in `waiting` identifies a saved proposal, an unanswered question
 in that proposal (including questions on unfinished flows), a Design update
-needing attention, an agent request (`WorkspaceAgentRequest`), or a passed
+needing attention, an agent request (`WorkspaceAgentRequest`), a working copy
+review on the open build, or a passed
 verification of the open build's agreed revision. Agent requests use `kind`
 values `auth`, `permission`, `question`
 (always surfaced unless suppressed, including for a finished worker asked to
@@ -2524,9 +2528,9 @@ error means nothing was written; a warning means the mocks were written.
 | `no_build` (`409`) | No build is open, the open build was dropped, or the Studio build changes only flows or examples and has no Builder slice (`This Studio build updates Flows or Examples only and has no Builder slice to check.`). |
 | `conflict` (`409`) | The open build is of an earlier revision (`in_force: false`); the user builds the agreed revision first. Also when every slice of the Builder's slot is already checked (`All slices assigned to your Builder slot are already verified. Highbay runs verification once all slices and tests are ready and will tell you in Project channel if it needs a repair.`), the Builder has no active slice (`generate_code requires an active service slice assignment. Call get_builder_assignment first.`), or the base commit has no import inventory or `go.mod` (`start the build again from the views page`). |
 | `assignment_unread` (`409`) | The Builder has not read the open build's assignment, or its current slice; call `get_builder_assignment` first. Also after a failed verification reopened slices for repair. |
-| `copy_off_branch` (`409`) | The working copy is not on its slice's branch `highbay/build-<n>-<service_key>`, has a Git operation in progress, or, when the base commit moved, holds uncommitted files or could not be rebased onto the new base without conflict (the message then says to run `git rebase <base branch>`). The message names the branch and the files. |
+| `copy_off_branch` (`409`) | Git state prevents using the working copy. The refusal names the observed condition and who acts. When changes need the owner's review, the copy stays in place and the owner sees the same evidence in Build. |
 | `working_folder_missing` (`409`) | The Builder's working folder is missing or not a directory. |
-| `working_copy_busy` (`409`) | Another operation is using the Builder's working copy; call again when it ends. |
+| `working_copy_busy` (`409`) | Another operation is using the copy or an owner review is pending. The refusal says when the Builder can retry. |
 | `unprocessable` (`422`) | The working copy's module cannot be opened or read, the base commit's inventory does not list the service, or a client interface cannot be used to generate its mock (for example, a mock path held by a hand-written file). |
 | A server fault (`500`) | Mock generation fails for another reason; the message states the failed phase and says to call `generate_code` again. |
 
@@ -3104,6 +3108,19 @@ including runs of earlier revisions, each as `get_verification` returns it.
 The Tester may list only the runs of a change it has an assignment for;
 any other change is refused as `forbidden` (`403`). `not_found` (`404`) means
 no card has this `change_id`.
+
+#### `check_build_working_copy`
+
+The project owner calls
+`POST /build/target/{target_id}/working-copy-reviews/{review_id}/check`
+from **Check the copy again** in Build. The identifiers name the target and
+review returned by the workspace. Highbay reads the same Git condition that
+blocked the Builder. It preserves the copy and returns current
+`BuildTargetProgress`. When the condition clears, the review leaves Build
+and Needs you and the Builder receives a new assignment notice. A replaced
+target returns `target_changed` (`409`). A busy copy or paused build returns
+`conflict` (`409`). A failed Git read or record write returns
+`unavailable` (`503`).
 
 #### `verify_build_target`
 

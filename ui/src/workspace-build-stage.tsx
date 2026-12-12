@@ -3,6 +3,7 @@
 // into the List-Detail BuildView.
 import React from "react";
 import { changeRevisionKey, type DesignPosition, type WorkspaceAddress } from "./domain/journey";
+import { copyReviewTitle } from "./domain/roles";
 import {
   activeAutoVerifyFailure, buildPreparationSteps,
   buildWorkerName, type buildStageWork,
@@ -86,7 +87,16 @@ export function WorkspaceBuildStage({
   }
 
   const { target: activeTarget, paused, phase, setup, worker_blockers, verification } = targetProgress;
-  const startableBlockers = worker_blockers.filter(({ blocker }) => blocker.kind !== "needs_attention");
+  const startableBlockers = worker_blockers.filter(({ blocker }) =>
+    blocker.kind === "ended_managed" || blocker.kind === "unavailable");
+  const copyReviews = worker_blockers.flatMap(({ blocker, worker }) =>
+    blocker.kind === "working_copy_review" ? [{
+      review: blocker,
+      title: copyReviewTitle(worker.service_key, serviceTitles, singleServiceKey),
+      handle: worker.handle,
+      serviceKey: worker.service_key,
+      role: team.roles.find(({ handle }) => handle === worker.handle),
+    }] : []);
   const unavailableNames = new Intl.ListFormat("en").format(
     startableBlockers.map(({ worker }) => buildWorkerName(worker, serviceTitles)),
   );
@@ -256,6 +266,13 @@ export function WorkspaceBuildStage({
       singleServiceKey={singleServiceKey}
       onFocusAgent={(role) => agents.focusAgentInChannel(role, undefined, team.recent_messages)}
       onVerifyNow={verifyNow}
+      copyReviews={{
+        requests: copyReviews,
+        recheck: (reviewID) => onUpdateBuild({
+          operation: "check_build_working_copy",
+          payload: { target_id: activeTarget.id, review_id: reviewID },
+        }),
+      }}
       busy={buildBusy}
       verdict={buildVerdict}
       notice={buildError ?? subjectError ?? undefined}

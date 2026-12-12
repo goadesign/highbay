@@ -2738,6 +2738,39 @@ func BuildStartBuildWorkersPayload(highbayStartBuildWorkersTargetID *string) (*h
 	return v, nil
 }
 
+// BuildCheckBuildWorkingCopyPayload builds the payload for the highbay
+// check_build_working_copy endpoint from CLI flags.
+func BuildCheckBuildWorkingCopyPayload(highbayCheckBuildWorkingCopyTargetID *string, highbayCheckBuildWorkingCopyReviewID *string) (*highbay.CheckBuildWorkingCopyPayload, error) {
+	var err error
+	var targetID string
+	{
+		if highbayCheckBuildWorkingCopyTargetID == nil {
+			return nil, fmt.Errorf("missing required flag --target-id")
+		}
+		targetID = *highbayCheckBuildWorkingCopyTargetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("target_id", targetID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var reviewID string
+	{
+		if highbayCheckBuildWorkingCopyReviewID == nil {
+			return nil, fmt.Errorf("missing required flag --review-id")
+		}
+		reviewID = *highbayCheckBuildWorkingCopyReviewID
+		err = goa.MergeErrors(err, goa.ValidatePattern("review_id", reviewID, "^[0-9a-f]{32}$"))
+		if err != nil {
+			return nil, err
+		}
+	}
+	v := &highbay.CheckBuildWorkingCopyPayload{}
+	v.TargetID = highbay.BuildTargetID(targetID)
+	v.ReviewID = highbay.WorkingCopyReviewID(reviewID)
+
+	return v, nil
+}
+
 // BuildSetAsideChangePayload builds the payload for the highbay
 // set_aside_change endpoint from CLI flags.
 func BuildSetAsideChangePayload(highbaySetAsideChangeBody *string) (*highbay.SetAsideChangePayload, error) {

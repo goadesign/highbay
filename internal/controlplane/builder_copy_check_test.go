@@ -167,8 +167,10 @@ func TestBuilderCopyCheckRefusesBeforeStarting(t *testing.T) {
 				_, generationErr := cp.GenerateCode(ctx, &genhighbay.GenerateCodePayload{})
 				refusals = append(refusals, generationErr)
 			}
-			for _, refusal := range refusals {
-				if want == "copy_off_branch" {
+			for i, refusal := range refusals {
+				if state == "off branch" && i == 1 {
+					assertRefusalSays(t, refusal, "working_copy_busy", "asked the person to review the changes")
+				} else if want == "copy_off_branch" {
 					var offBranch *genhighbay.CopyOffBranch
 					require.ErrorAs(t, refusal, &offBranch)
 					assert.Equal(t, want, offBranch.Name)

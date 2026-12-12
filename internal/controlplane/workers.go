@@ -86,6 +86,9 @@ func (c *ControlPlane) GetBuilderAssignment(
 	if err != nil {
 		return nil, recordBuildError(span, err, "load build")
 	}
+	if refusal := owned.file.builderCopyReviewRefusal(0); refusal != nil {
+		return nil, recordBuildError(span, refusal, "await working copy review")
+	}
 
 	work, cancel := context.WithTimeout(ctx, layoutReadTimeout)
 	defer cancel()
@@ -110,17 +113,16 @@ func (c *ControlPlane) GetBuilderAssignment(
 		if joinErr != nil {
 			return nil, recordBuildError(span, joinErr, "join builder copy")
 		}
-		switch outcome {
-		case testwriter.ChangedDuringJoin:
+		switch {
+		case outcome == testwriter.ChangedDuringJoin:
 			return nil, recordBuildError(span, genhighbay.MakeWorkingCopyBusy(fmt.Errorf(
 				"Files in your working folder changed while Highbay moved it to change %s; nothing was lost. Call get_builder_assignment again.",
 				owned.file.ChangeID,
 			)), "join builder copy")
-		case testwriter.Refused:
+		case outcome == testwriter.Refused || facts.IndexLock != "":
 			joined := copyBranchExists(work, repo, testwriter.BuilderRole.Branch(owned.file.Number))
-			return nil, recordBuildError(span, copyOffBranchRefusal(
-				testwriter.BuilderRole, owned.file.ChangeID, testwriter.BuilderRole.Branch(owned.file.Number), joined, facts, "get_builder_assignment",
-			), "join builder copy")
+			refusal := c.refuseBuilderCheckout(work, owned.file, 0, wc, joined, facts, "get_builder_assignment")
+			return nil, recordBuildError(span, refusal, "join builder copy")
 		}
 		if info, statErr := os.Stat(folder); errors.Is(statErr, fs.ErrNotExist) || (statErr == nil && !info.IsDir()) {
 			return nil, recordBuildError(span, genhighbay.MakeWorkingFolderMissing(fmt.Errorf(
@@ -145,7 +147,7 @@ func (c *ControlPlane) GetBuilderAssignment(
 			"Highbay is starting a build in your working folder; call get_builder_assignment again.",
 		)), "load build")
 	}
-	changed := !held.file.Builder.Read
+	changed := held.file.consumeBuilderCopyResume(owned.file, 0) || !held.file.Builder.Read
 	held.file.Builder.Read = true
 	if changed {
 		if err := c.cards.saveOpenBuild(held.file); err != nil {
@@ -632,6 +634,9 @@ func (c *ControlPlane) builderCopyReady(
 	held := heldBuild{file: saved, inForce: buildInForce(saved, record), storedEvaluator: c.storedEvaluator()}
 	c.mu.RUnlock()
 
+	if refusal := saved.builderCopyReviewRefusal(0); refusal != nil {
+		return builderReadyCopy{}, refusal
+	}
 	if !saved.Builder.Read {
 		return builderReadyCopy{}, genhighbay.MakeAssignmentUnread(fmt.Errorf(
 			"Change %s's build started after your last read: stop your current work, then call get_builder_assignment for %s.",
@@ -674,9 +679,7 @@ func (c *ControlPlane) builderCopyReady(
 			return builderReadyCopy{}, factsErr
 		}
 		if facts.Detached || facts.Branch != ownBranch || facts.Operation != "none" || facts.IndexLock != "" {
-			return builderReadyCopy{}, copyOffBranchRefusal(
-				testwriter.BuilderRole, saved.ChangeID, ownBranch, true, facts, operation,
-			)
+			return builderReadyCopy{}, c.refuseBuilderCheckout(work, saved, 0, wc, true, facts, operation)
 		}
 	}
 	if err := validateBuilderFolder(folder, copyRoot); err != nil {
@@ -746,17 +749,21 @@ func copyOffBranchRefusal(
 	if facts.Operation != "none" {
 		opLabel := strings.ReplaceAll(facts.Operation, "_", "-")
 		if !isTester {
-			parts = append(parts, fmt.Sprintf("A %s is in progress in your working copy: finish or abort it.", opLabel))
+			parts = append(parts, fmt.Sprintf("A %s is in progress in your working copy. Wait for it to finish or ask the person to review it.", opLabel))
 		} else {
 			parts = append(parts, fmt.Sprintf("A %s is in progress in your working copy: abort it.", opLabel))
 		}
 	}
 	if facts.IndexLock != "" {
 		lockPath := shquote.Quote(facts.IndexLock)
-		parts = append(parts, fmt.Sprintf(
-			"Git's index lock (%s) exists in your working copy: wait for the running git command to finish, or remove %s if no git process is running.",
-			lockPath, lockPath,
-		))
+		if isTester {
+			parts = append(parts, fmt.Sprintf(
+				"Git's index lock (%s) exists in your working copy: wait for the running git command to finish, or remove %s if no git process is running.",
+				lockPath, lockPath,
+			))
+		} else {
+			parts = append(parts, fmt.Sprintf("Git holds the index lock %s. Wait for the Git command to finish. If it remains locked, ask the person to review the copy.", lockPath))
+		}
 	}
 
 	switch {
@@ -769,9 +776,11 @@ func copyOffBranchRefusal(
 	}
 
 	switch {
+	case !isTester && (facts.Operation != "none" || facts.IndexLock != ""):
+		parts = append(parts, fmt.Sprintf("Highbay kept the copy. When Git releases it, call %s again.", operation))
 	case !joined && !isTester:
 		parts = append(parts, fmt.Sprintf(
-			"Highbay puts it on change %s's new branch %s only when nothing is uncommitted, or when it is on an earlier highbay/build branch, where Highbay commits what is left. Commit your work on a branch of your own, not one of the user's, then call %s again.",
+			"Highbay kept the copy. Change %s expects branch %s. After preserving any existing changes, call %s again.",
 			changeID, ownBranch, operation,
 		))
 	case !joined:
@@ -780,7 +789,7 @@ func copyOffBranchRefusal(
 			changeID, ownBranch, operation,
 		))
 	case !isTester:
-		parts = append(parts, fmt.Sprintf("Put your work on %s, commit it, and call %s again.", ownBranch, operation))
+		parts = append(parts, fmt.Sprintf("Highbay kept the copy. Review any changes whose owner is unclear with the person. When the copy can serve %s, call %s again.", ownBranch, operation))
 	default:
 		parts = append(parts, fmt.Sprintf("Put your test files on %s, uncommitted (Highbay commits what it accepts), and call %s again.", ownBranch, operation))
 	}

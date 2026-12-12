@@ -336,8 +336,6 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			"Read each new assignment with get_builder_assignment before any other work",
 			"For a project without a system design, read get_build for the answers and examples saved for that assignment.",
 			"Read preserved behaviors on get_change only when its agreed revision matches the assignment.",
-			"Then run git status: implementation files you authored or generated for this build are expected current work.",
-			"If you find unexpected files or work from an earlier build, stop and tell the user before carrying it forward.",
 			"call generate_code only when external client mocks",
 			"Run every Go command with GOWORK=off.",
 			"Never merge, cherry-pick or copy files from another highbay/ branch",
@@ -375,6 +373,10 @@ func TestFirstMessagesKeepTheRolesInTheirOwnedFolders(t *testing.T) {
 			}
 			assert.NotContains(t, message, "a file it lists was left by earlier work")
 			assert.NotContains(t, message, "say so and stop")
+			if tc.role == "builder" {
+				assert.NotContains(t, message, "Then run git status:")
+				assert.NotContains(t, message, "by any git you choose")
+			}
 			for _, text := range []string{
 				"An empty list means no build needs you right now. Wait for Highbay's next assignment notice in Project channel.",
 				"When a Highbay call says a build was dropped or a new one started, stop",

@@ -420,15 +420,15 @@ func candidateDesignRefusal(candidate string, files []string) error {
 	return genhighbay.MakeConflict(fmt.Errorf("candidate commit %s differs from this build's agreed design in %s. Restore the design the user agreed to, commit it, and call verify_change again. If that design is unavailable, ask the user to build a refreshed revision", candidate, strings.Join(names, ", ")))
 }
 
-// candidateBuildRefusal gives the builder the branch and working-copy repair
-// goal, including uncommitted file changes retained by a soft reset.
+// candidateBuildRefusal tells the Builder which history verification accepts
+// and leaves existing contributions available for review.
 func candidateBuildRefusal(candidate string, build buildFile, check testwriter.CommitCheck) error {
 	base, branch := build.Base, testwriter.BuilderRole.Branch(build.Number)
 	reasons := buildCommitReasons(candidate, build, branch, check)
 	if reasons == "" {
 		return nil
 	}
-	return genhighbay.MakeBuildBranchMismatch(fmt.Errorf("%s. Make %s and your working copy hold neither the other builds' commits nor their changes to the named files. Make your own work again as a new commit on %s from base %s, then call verify_change again; if you cannot, ask the user to build the change again and make your own work again from that build's base.", reasons, branch, branch, base))
+	return genhighbay.MakeBuildBranchMismatch(fmt.Errorf("%s. Highbay kept the existing work. Verification expects a commit on %s from base %s containing only this build's work. Review uncertain changes with the person before preparing another candidate.", reasons, branch, base))
 }
 
 // approvalBuildRefusal tells the user to have the builder repair and verify
@@ -439,7 +439,7 @@ func approvalBuildRefusal(candidate string, build buildFile, check testwriter.Co
 	if reasons == "" {
 		return nil
 	}
-	return genhighbay.MakeBuildBranchMismatch(fmt.Errorf("%s. Ask the builder to make %s and its working copy hold neither the other builds' commits nor their changes to the named files, make its own work again as a new commit on %s from base %s, and call verify_change again; then approve that run.", reasons, branch, branch, base))
+	return genhighbay.MakeBuildBranchMismatch(fmt.Errorf("%s. Highbay kept the existing work. Review the conflicting contributions with the Builder, then verify a candidate containing only this build's work on %s from base %s before approving.", reasons, branch, base))
 }
 
 // buildCommitReasons describes failed invariants without inventing file names

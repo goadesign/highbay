@@ -2109,10 +2109,11 @@ func (u *BuildSetupState) UnmarshalJSON(data []byte) error {
 
 // BuildWorkerBlock holds exactly one of its branch values.
 type BuildWorkerBlock struct {
-	kind           BuildWorkerBlockKind
-	endedManaged   *EndedManagedWorker
-	needsAttention *BuildWorkerBlockBranchNeedsAttention
-	unavailable    *UnavailableBuildWorker
+	kind              BuildWorkerBlockKind
+	endedManaged      *EndedManagedWorker
+	needsAttention    *BuildWorkerBlockBranchNeedsAttention
+	unavailable       *UnavailableBuildWorker
+	workingCopyReview *WorkingCopyReview
 }
 
 // BuildWorkerBlockKind records which BuildWorkerBlock branch is selected.
@@ -2125,6 +2126,8 @@ const (
 	BuildWorkerBlockKindNeedsAttention BuildWorkerBlockKind = "needs_attention"
 	// BuildWorkerBlockKindUnavailable identifies the unavailable branch.
 	BuildWorkerBlockKindUnavailable BuildWorkerBlockKind = "unavailable"
+	// BuildWorkerBlockKindWorkingCopyReview identifies the working_copy_review branch.
+	BuildWorkerBlockKindWorkingCopyReview BuildWorkerBlockKind = "working_copy_review"
 )
 
 // Kind returns the selected branch.
@@ -2204,6 +2207,30 @@ func (u *BuildWorkerBlock) SetUnavailable(v *UnavailableBuildWorker) {
 	}
 }
 
+// NewBuildWorkerBlockWorkingCopyReview constructs BuildWorkerBlock with the working_copy_review branch set.
+func NewBuildWorkerBlockWorkingCopyReview(v *WorkingCopyReview) BuildWorkerBlock {
+	return BuildWorkerBlock{
+		kind:              BuildWorkerBlockKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
+// AsWorkingCopyReview returns the value when the working_copy_review branch is selected.
+func (u BuildWorkerBlock) AsWorkingCopyReview() (_ *WorkingCopyReview, ok bool) {
+	if u.kind != BuildWorkerBlockKindWorkingCopyReview {
+		return
+	}
+	return u.workingCopyReview, true
+}
+
+// SetWorkingCopyReview selects the working_copy_review branch and stores v.
+func (u *BuildWorkerBlock) SetWorkingCopyReview(v *WorkingCopyReview) {
+	*u = BuildWorkerBlock{
+		kind:              BuildWorkerBlockKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
 // Validate ensures exactly one valid branch is selected.
 func (u BuildWorkerBlock) Validate() error {
 	_, err := u.Value()
@@ -2219,6 +2246,7 @@ func (u BuildWorkerBlock) Value() (any, error) {
 			string(BuildWorkerBlockKindEndedManaged),
 			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
+			string(BuildWorkerBlockKindWorkingCopyReview),
 		})
 	case BuildWorkerBlockKindEndedManaged:
 		if u.endedManaged == nil {
@@ -2235,11 +2263,17 @@ func (u BuildWorkerBlock) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
 		}
 		return u.unavailable, nil
+	case BuildWorkerBlockKindWorkingCopyReview:
+		if u.workingCopyReview == nil {
+			return nil, goa.MissingFieldError("value", "BuildWorkerBlock")
+		}
+		return u.workingCopyReview, nil
 	default:
 		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
 			string(BuildWorkerBlockKindEndedManaged),
 			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
+			string(BuildWorkerBlockKindWorkingCopyReview),
 		})
 	}
 }
@@ -2317,6 +2351,12 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetUnavailable(v)
+	case string(BuildWorkerBlockKindWorkingCopyReview):
+		var v *WorkingCopyReview
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkingCopyReview(v)
 	default:
 		if raw.Type == "" {
 			return goa.MissingFieldError("kind", "BuildWorkerBlock")
@@ -2325,6 +2365,7 @@ func (u *BuildWorkerBlock) UnmarshalJSON(data []byte) error {
 			string(BuildWorkerBlockKindEndedManaged),
 			string(BuildWorkerBlockKindNeedsAttention),
 			string(BuildWorkerBlockKindUnavailable),
+			string(BuildWorkerBlockKindWorkingCopyReview),
 		})
 	}
 	return nil
@@ -8373,6 +8414,188 @@ func (u *VerificationTestSource) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// WorkingCopyCheckout holds exactly one of its branch values.
+type WorkingCopyCheckout struct {
+	kind     WorkingCopyCheckoutKind
+	onBranch *WorkingCopyBranch
+	detached *DetachedWorkingCopy
+}
+
+// WorkingCopyCheckoutKind records which WorkingCopyCheckout branch is selected.
+type WorkingCopyCheckoutKind string
+
+const (
+	// WorkingCopyCheckoutKindOnBranch identifies the on_branch branch.
+	WorkingCopyCheckoutKindOnBranch WorkingCopyCheckoutKind = "on_branch"
+	// WorkingCopyCheckoutKindDetached identifies the detached branch.
+	WorkingCopyCheckoutKindDetached WorkingCopyCheckoutKind = "detached"
+)
+
+// Kind returns the selected branch.
+func (u WorkingCopyCheckout) Kind() WorkingCopyCheckoutKind {
+	return u.kind
+}
+
+// NewWorkingCopyCheckoutOnBranch constructs WorkingCopyCheckout with the on_branch branch set.
+func NewWorkingCopyCheckoutOnBranch(v *WorkingCopyBranch) WorkingCopyCheckout {
+	return WorkingCopyCheckout{
+		kind:     WorkingCopyCheckoutKindOnBranch,
+		onBranch: v,
+	}
+}
+
+// AsOnBranch returns the value when the on_branch branch is selected.
+func (u WorkingCopyCheckout) AsOnBranch() (_ *WorkingCopyBranch, ok bool) {
+	if u.kind != WorkingCopyCheckoutKindOnBranch {
+		return
+	}
+	return u.onBranch, true
+}
+
+// SetOnBranch selects the on_branch branch and stores v.
+func (u *WorkingCopyCheckout) SetOnBranch(v *WorkingCopyBranch) {
+	*u = WorkingCopyCheckout{
+		kind:     WorkingCopyCheckoutKindOnBranch,
+		onBranch: v,
+	}
+}
+
+// NewWorkingCopyCheckoutDetached constructs WorkingCopyCheckout with the detached branch set.
+func NewWorkingCopyCheckoutDetached(v *DetachedWorkingCopy) WorkingCopyCheckout {
+	return WorkingCopyCheckout{
+		kind:     WorkingCopyCheckoutKindDetached,
+		detached: v,
+	}
+}
+
+// AsDetached returns the value when the detached branch is selected.
+func (u WorkingCopyCheckout) AsDetached() (_ *DetachedWorkingCopy, ok bool) {
+	if u.kind != WorkingCopyCheckoutKindDetached {
+		return
+	}
+	return u.detached, true
+}
+
+// SetDetached selects the detached branch and stores v.
+func (u *WorkingCopyCheckout) SetDetached(v *DetachedWorkingCopy) {
+	*u = WorkingCopyCheckout{
+		kind:     WorkingCopyCheckoutKindDetached,
+		detached: v,
+	}
+}
+
+// Validate ensures exactly one valid branch is selected.
+func (u WorkingCopyCheckout) Validate() error {
+	_, err := u.Value()
+	return err
+}
+
+// Value returns the selected branch value, or the same selection error as Validate.
+// Go templates can read this method directly; an invalid selection stops execution.
+func (u WorkingCopyCheckout) Value() (any, error) {
+	switch u.kind {
+	case "":
+		return nil, goa.InvalidEnumValueError("kind", "", []any{
+			string(WorkingCopyCheckoutKindOnBranch),
+			string(WorkingCopyCheckoutKindDetached),
+		})
+	case WorkingCopyCheckoutKindOnBranch:
+		if u.onBranch == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyCheckout")
+		}
+		return u.onBranch, nil
+	case WorkingCopyCheckoutKindDetached:
+		if u.detached == nil {
+			return nil, goa.MissingFieldError("value", "WorkingCopyCheckout")
+		}
+		return u.detached, nil
+	default:
+		return nil, goa.InvalidEnumValueError("kind", u.kind, []any{
+			string(WorkingCopyCheckoutKindOnBranch),
+			string(WorkingCopyCheckoutKindDetached),
+		})
+	}
+}
+
+// MarshalJSON writes the selected object branch beside its discriminator.
+func (u WorkingCopyCheckout) MarshalJSON() ([]byte, error) {
+	value, err := u.Value()
+	if err != nil {
+		return nil, err
+	}
+	data, err := json.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return nil, err
+	}
+	if fields == nil {
+		return nil, goa.InvalidFieldTypeError("kind", nil, "non-null JSON object")
+	}
+	if _, exists := fields["kind"]; exists {
+		return nil, fmt.Errorf("WorkingCopyCheckout branch already contains discriminator %q", "kind")
+	}
+	tag, err := json.Marshal(string(u.kind))
+	if err != nil {
+		return nil, err
+	}
+	fields["kind"] = tag
+	return json.Marshal(fields)
+}
+
+// UnmarshalJSON reads the discriminator and decodes its declared object branch.
+func (u *WorkingCopyCheckout) UnmarshalJSON(data []byte) error {
+	var fields map[string]json.RawMessage
+	if err := json.Unmarshal(data, &fields); err != nil {
+		return err
+	}
+	tag, exists := fields["kind"]
+	if !exists {
+		return goa.MissingFieldError("kind", "WorkingCopyCheckout")
+	}
+	if bytes.Equal(bytes.TrimSpace(tag), []byte("null")) {
+		return goa.InvalidFieldTypeError("kind", nil, "JSON string")
+	}
+	var raw struct {
+		Type  string
+		Value json.RawMessage
+	}
+	if err := json.Unmarshal(tag, &raw.Type); err != nil {
+		return err
+	}
+	delete(fields, "kind")
+	value, err := json.Marshal(fields)
+	if err != nil {
+		return err
+	}
+	raw.Value = value
+	switch raw.Type {
+	case string(WorkingCopyCheckoutKindOnBranch):
+		var v *WorkingCopyBranch
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetOnBranch(v)
+	case string(WorkingCopyCheckoutKindDetached):
+		var v *DetachedWorkingCopy
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetDetached(v)
+	default:
+		if raw.Type == "" {
+			return goa.MissingFieldError("kind", "WorkingCopyCheckout")
+		}
+		return goa.InvalidEnumValueError("kind", raw.Type, []any{
+			string(WorkingCopyCheckoutKindOnBranch),
+			string(WorkingCopyCheckoutKindDetached),
+		})
+	}
+	return nil
+}
+
 // WorkspaceActivityActor holds exactly one of its branch values.
 type WorkspaceActivityActor struct {
 	kind         WorkspaceActivityActorKind
@@ -8805,12 +9028,13 @@ func (u *WorkspaceActivitySubject) UnmarshalJSON(data []byte) error {
 
 // WorkspaceRequest holds exactly one of its branch values.
 type WorkspaceRequest struct {
-	kind         WorkspaceRequestKind
-	proposal     *WorkspaceProposal
-	question     *WorkspaceQuestion
-	designUpdate *WorkspaceDesignUpdate
-	agent        *WorkspaceAgentRequest
-	verdict      *WorkspaceVerdict
+	kind              WorkspaceRequestKind
+	proposal          *WorkspaceProposal
+	question          *WorkspaceQuestion
+	designUpdate      *WorkspaceDesignUpdate
+	agent             *WorkspaceAgentRequest
+	workingCopyReview *WorkspaceWorkingCopyReview
+	verdict           *WorkspaceVerdict
 }
 
 // WorkspaceRequestKind records which WorkspaceRequest branch is selected.
@@ -8825,6 +9049,8 @@ const (
 	WorkspaceRequestKindDesignUpdate WorkspaceRequestKind = "design_update"
 	// WorkspaceRequestKindAgent identifies the agent branch.
 	WorkspaceRequestKindAgent WorkspaceRequestKind = "agent"
+	// WorkspaceRequestKindWorkingCopyReview identifies the working_copy_review branch.
+	WorkspaceRequestKindWorkingCopyReview WorkspaceRequestKind = "working_copy_review"
 	// WorkspaceRequestKindVerdict identifies the verdict branch.
 	WorkspaceRequestKindVerdict WorkspaceRequestKind = "verdict"
 )
@@ -8930,6 +9156,30 @@ func (u *WorkspaceRequest) SetAgent(v *WorkspaceAgentRequest) {
 	}
 }
 
+// NewWorkspaceRequestWorkingCopyReview constructs WorkspaceRequest with the working_copy_review branch set.
+func NewWorkspaceRequestWorkingCopyReview(v *WorkspaceWorkingCopyReview) WorkspaceRequest {
+	return WorkspaceRequest{
+		kind:              WorkspaceRequestKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
+// AsWorkingCopyReview returns the value when the working_copy_review branch is selected.
+func (u WorkspaceRequest) AsWorkingCopyReview() (_ *WorkspaceWorkingCopyReview, ok bool) {
+	if u.kind != WorkspaceRequestKindWorkingCopyReview {
+		return
+	}
+	return u.workingCopyReview, true
+}
+
+// SetWorkingCopyReview selects the working_copy_review branch and stores v.
+func (u *WorkspaceRequest) SetWorkingCopyReview(v *WorkspaceWorkingCopyReview) {
+	*u = WorkspaceRequest{
+		kind:              WorkspaceRequestKindWorkingCopyReview,
+		workingCopyReview: v,
+	}
+}
+
 // NewWorkspaceRequestVerdict constructs WorkspaceRequest with the verdict branch set.
 func NewWorkspaceRequestVerdict(v *WorkspaceVerdict) WorkspaceRequest {
 	return WorkspaceRequest{
@@ -8970,6 +9220,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindQuestion),
 			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
+			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindVerdict),
 		})
 	case WorkspaceRequestKindProposal:
@@ -8992,6 +9243,11 @@ func (u WorkspaceRequest) Value() (any, error) {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
 		}
 		return u.agent, nil
+	case WorkspaceRequestKindWorkingCopyReview:
+		if u.workingCopyReview == nil {
+			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
+		}
+		return u.workingCopyReview, nil
 	case WorkspaceRequestKindVerdict:
 		if u.verdict == nil {
 			return nil, goa.MissingFieldError("value", "WorkspaceRequest")
@@ -9003,6 +9259,7 @@ func (u WorkspaceRequest) Value() (any, error) {
 			string(WorkspaceRequestKindQuestion),
 			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
+			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindVerdict),
 		})
 	}
@@ -9063,6 +9320,12 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			return err
 		}
 		u.SetAgent(v)
+	case string(WorkspaceRequestKindWorkingCopyReview):
+		var v *WorkspaceWorkingCopyReview
+		if err := json.Unmarshal(raw.Value, &v); err != nil {
+			return err
+		}
+		u.SetWorkingCopyReview(v)
 	case string(WorkspaceRequestKindVerdict):
 		var v *WorkspaceVerdict
 		if err := json.Unmarshal(raw.Value, &v); err != nil {
@@ -9078,6 +9341,7 @@ func (u *WorkspaceRequest) UnmarshalJSON(data []byte) error {
 			string(WorkspaceRequestKindQuestion),
 			string(WorkspaceRequestKindDesignUpdate),
 			string(WorkspaceRequestKindAgent),
+			string(WorkspaceRequestKindWorkingCopyReview),
 			string(WorkspaceRequestKindVerdict),
 		})
 	}

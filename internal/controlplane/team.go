@@ -273,6 +273,8 @@ const (
 	// NoticeVerificationHoldout selects the fixed build-level wakeup sentence
 	// sent identically to every Studio Builder when only holdout checks failed.
 	NoticeVerificationHoldout = "verification_holdout"
+	// NoticeBuilderCopyReady wakes a Builder whose copy passed the owner's recheck.
+	NoticeBuilderCopyReady = "builder_copy_ready"
 )
 
 // HasWork reports whether the named team role ("skeptic", "builder", or
@@ -841,6 +843,12 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 					for _, ws := range saved.WorkerSlots {
 						activeIdx := activeSliceIndexForSlot(saved, ws.Slot)
 						if activeIdx >= 0 {
+							if review, held := saved.copyReview(ws.Slot); held {
+								if review.Resumed {
+									result.Unread = append(result.Unread, review.assignmentNotice(saved.ChangeID))
+								}
+								continue
+							}
 							sl := saved.Slices[activeIdx]
 							if !sl.Read || sl.PendingBaseGen != nil {
 								owed, gErr := studioSliceNotice(saved, sl, ws.Handle)
@@ -851,6 +859,10 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 							}
 						}
 					}
+				}
+			} else if review, held := saved.copyReview(0); held {
+				if review.Resumed {
+					result.Unread = append(result.Unread, review.assignmentNotice(saved.ChangeID))
 				}
 			} else if !saved.Builder.Read {
 				generation, err := assignmentGeneration(struct {

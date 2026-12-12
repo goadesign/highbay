@@ -6,6 +6,7 @@ package project
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,6 +94,8 @@ func assignmentNotice(owed controlplane.AssignmentGeneration) string {
 		return "Highbay: design review is waiting. For each change from list_changes, read get_change to find pending proposals and any early_agreement_review whose reported field is false. Read that review's proposal_revision with get_studio_snapshot and submit it with empty rechecks. For a current proposal, read the exact earlier revisions in based_on and check that the combined design fulfills their commitments together. Check each issue listed in defects_to_recheck. Use submit_design_review on the exact reviewed_revision. " + skepticReviewChannelUpdate + "When no reviews remain, wait for the next assignment in Project channel. Highbay does not read replies to this assignment notice."
 	case "builder":
 		switch owed.NoticeKind {
+		case controlplane.NoticeBuilderCopyReady:
+			return fmt.Sprintf("Highbay: your working copy passed the owner's recheck. Call get_builder_assignment for change %q to continue.", owed.ChangeID)
 		case controlplane.NoticeVerificationRepair:
 			return "Highbay: verification did not pass for the assembled candidate. Use list_builder_assignments, get_builder_assignment, list_verifications, and get_verification to reopen your service slice and inspect the public findings, repair the slice, run check_project, and call verify_change again. Highbay reads no replies."
 		case controlplane.NoticeVerificationHoldout:

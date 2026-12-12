@@ -459,6 +459,11 @@ func StartBuildWorkersHighbayPath(targetID string) string {
 	return fmt.Sprintf("/build/target/%v/start-workers", targetID)
 }
 
+// CheckBuildWorkingCopyHighbayPath returns the URL path to the highbay service check_build_working_copy HTTP endpoint.
+func CheckBuildWorkingCopyHighbayPath(targetID string, reviewID string) string {
+	return fmt.Sprintf("/build/target/%v/working-copy-reviews/%v/check", targetID, reviewID)
+}
+
 // SetAsideChangeHighbayPath returns the URL path to the highbay service set_aside_change HTTP endpoint.
 func SetAsideChangeHighbayPath() string {
 	return "/build/set-aside"

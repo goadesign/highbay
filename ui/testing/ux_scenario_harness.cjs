@@ -4182,6 +4182,90 @@ async function checkActivityRecovery(tab, origin, captureDir) {
   return state;
 }
 
+// openBuilderCopyReview follows the saved request from Needs you to Build
+// and captures the same evidence at the fixture's supported viewports.
+async function openBuilderCopyReview(tab, captureDir, scenario, viewports, themes) {
+  const trigger = await until(tab, 'document.querySelector("#highbay-needs-you-toggle") !== null');
+  if (trigger.timed_out) throw new Error("The Builder's copy review did not appear in Needs you");
+  await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+  const needsYou = await until(tab, `(() => {
+    const tray = document.querySelector("#highbay-needs-you-tray");
+    return [...(tray?.querySelectorAll("a") ?? [])].some(link =>
+      link.textContent.includes("Unexpected changes") && link.textContent.includes("1 unexpected file"));
+  })()`);
+  if (needsYou.timed_out) throw new Error("Needs you did not show the saved path count");
+  const trayView = await measureAndCaptureViewports(tab, captureDir, scenario, "copy-review-needs-you", viewports, themes);
+  await evaluate(tab, `[...document.querySelectorAll("#highbay-needs-you-tray a")]
+    .find(link => link.textContent.includes("Unexpected changes")).click()`);
+  const build = await until(tab, `(() => {
+    const review = document.querySelector("[data-copy-review]");
+    return review?.textContent.includes("1 unexpected file") && review.textContent.includes("library-notes.txt") &&
+      document.querySelector(".build-detail-head") && document.activeElement === review.querySelector("[data-copy-review-check]");
+  })()`);
+  if (build.timed_out) throw new Error("Build did not show the same working copy evidence");
+  await setQuestionActivity(tab, false, true);
+  const buildView = await measureAndCaptureViewports(tab, captureDir, scenario, "copy-review-build", viewports, themes);
+  for (const measured of [trayView, buildView]) {
+    if (Object.values(measured.viewportMetrics).some(view => view.overflow_px > 0)) {
+      throw new Error("The working copy review overflowed the viewport");
+    }
+  }
+}
+
+// recheckBuilderCopy drives the owner's check of real Git changes. When
+// capturing, it pauses HTTP delivery long enough to show the pending action.
+async function recheckBuilderCopy(tab, origin, remaining, checkingCapture) {
+  const reviewID = await evaluate(tab, 'document.querySelector("[data-copy-review]")?.dataset.copyReview');
+  const point = await evaluate(tab, `(() => {
+    const button = document.querySelector("[data-copy-review-check]");
+    if (button === null || button.disabled) return null;
+    const rect = button.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    return button.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+  })()`);
+  if (point === null) throw new Error("Build did not offer a visible recheck for the saved review");
+  if (checkingCapture !== undefined) {
+    await tab.dt.send("Fetch.enable", { patterns: [{
+      urlPattern: origin + "/build/target/*/working-copy-reviews/*/check", requestStage: "Request",
+    }] }, tab.sessionId);
+  }
+  try {
+    const requestPaused = checkingCapture === undefined ? null : tab.dt.waitForEvent(event =>
+      event.sessionId === tab.sessionId && event.method === "Fetch.requestPaused" &&
+      event.params.request.method === "POST", "the owner's working copy recheck");
+    const press = { ...point, button: "left", clickCount: 1 };
+    await tab.dt.send("Input.dispatchMouseEvent", { ...press, type: "mousePressed" }, tab.sessionId);
+    await tab.dt.send("Input.dispatchMouseEvent", { ...press, type: "mouseReleased" }, tab.sessionId);
+    if (requestPaused !== null) {
+      const { params } = await requestPaused;
+      const pending = await until(tab, `(() => {
+        const button = document.querySelector("[data-copy-review-check]");
+        return button?.disabled && button.getAttribute("aria-busy") === "true";
+      })()`);
+      if (pending.timed_out) throw new Error("The copy check did not show it was in progress");
+      await capturePNG(tab, checkingCapture);
+      await tab.dt.send("Fetch.continueRequest", { requestId: params.requestId }, tab.sessionId);
+    }
+    const expected = remaining === 0 ? 'document.querySelector("[data-copy-review]") === null' : `(() => {
+      const review = document.querySelector("[data-copy-review]");
+      const files = review?.querySelector('[aria-label="Unexpected files"]');
+      const action = review?.querySelector("[data-copy-review-check]");
+      return review !== null && review.dataset.copyReview === ${JSON.stringify(reviewID)} &&
+        review.textContent.includes("${remaining} unexpected files") &&
+        files?.querySelectorAll("li code").length === 5 &&
+        files.lastElementChild.textContent.trim() === "and ${remaining - 5} more" &&
+        !action.disabled && (files.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_PRECEDING) !== 0;
+    })()`;
+    const checked = await until(tab, expected);
+    if (checked.timed_out) throw new Error("The working copy recheck did not show the expected saved state");
+    await waitForRenderedVersion(tab, origin, "copy recheck settled");
+  } finally {
+    // Disabling interception before the continued request settles can cancel it.
+    if (checkingCapture !== undefined) await tab.dt.send("Fetch.disable", {}, tab.sessionId);
+  }
+}
+
 // checkHeldActivityRecovery pauses a real entrance while a later subject moves
 // down. The recovery link must interrupt the animation and focus the Builder.
 async function checkHeldActivityRecovery(tab, origin, captureDir) {
@@ -5310,6 +5394,54 @@ async function runScenario(dt, input, activeOrigin, scenarioName) {
           { cause: error });
       });
       state = await waitForRenderedVersion(tab, origin, `${scenarioName}/${stepped.step_name}`);
+    }
+
+    if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-review") {
+      await openBuilderCopyReview(tab, captureDir, scenarioName, viewports, themes);
+      const phone = viewports.find(viewport => viewport.name === "phone");
+      const phoneReader = await openTab(dt);
+      try {
+        await setViewportAndTheme(phoneReader, phone, primaryTheme);
+        await navigate(phoneReader, origin + "/views");
+        await waitForRenderedVersion(phoneReader, origin, "open the phone from the project home");
+        await openBuilderCopyReview(phoneReader, "", scenarioName, [phone], [primaryTheme]);
+        const visible = await until(phoneReader, `(() => {
+          const button = document.querySelector("[data-copy-review-check]");
+          if (button === null || document.activeElement !== button) return false;
+          const rect = button.getBoundingClientRect();
+          return button.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+        })()`);
+        if (visible.timed_out) throw new Error("The phone review opened with its check outside the viewport");
+        if (captureDir) {
+          await capturePNG(phoneReader, path.join(captureDir, scenarioName, "copy-review-phone-opened-from-needs-you-light.png"));
+        }
+      } finally {
+        await closeTab(phoneReader);
+        await dt.send("Target.activateTarget", { targetId: tab.targetId });
+      }
+    }
+    if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-more-work") {
+      const checking = captureDir ? path.join(captureDir, scenarioName, "copy-review-checking-desktop-light.png") : undefined;
+      await recheckBuilderCopy(tab, origin, 15, checking);
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-still-blocked-desktop-light.png"));
+      }
+      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+      const tray = await until(tab, 'document.querySelector("#highbay-needs-you-tray")?.textContent.includes("15 unexpected files")');
+      if (tray.timed_out) throw new Error("Needs you and Build disagreed on the number of unexpected files");
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-still-blocked-needs-you-desktop-light.png"));
+      }
+      await evaluate(tab, 'document.querySelector("#highbay-needs-you-toggle").click()');
+    }
+    if (scenarioName === "build-activity-recovery" && state.step_name === "builder-copy-preserved") {
+      await recheckBuilderCopy(tab, origin, 0);
+      // The explicit owner action cleared its own button. Keep measuring the
+      // remaining Build anchors and layout shift across that same transition.
+      if (beforeSnapshot.anchors.primary_action?.text === "Check the copy again") delete beforeSnapshot.anchors.primary_action;
+      if (captureDir) {
+        await capturePNG(tab, path.join(captureDir, scenarioName, "copy-review-cleared-desktop-light.png"));
+      }
     }
 
     if (scenarioName === "verify-repair-recovery" && state.step_name === "repair-assignment-read") {

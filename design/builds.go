@@ -239,9 +239,9 @@ var ChangeBuild = Type("ChangeBuild", func() {
 
 // CopyOffBranch states where a worker's working copy is when Highbay will not use or move it.
 var CopyOffBranch = Type("CopyOffBranch", func() {
-	Description("A worker's working copy is not on its build's own branch, holds uncommitted work Highbay does not move, or has a Git operation in progress. Highbay moves no copy here: the facts and the goal say where the work belongs, and the worker puts it there with git, then calls again.")
+	Description("Highbay cannot use the worker's copy because of its branch, uncommitted work, or an ongoing Git operation. The message gives the observed facts and says who can act. For a Builder's saved owner review, only the person can clear the request and make the assignment available again.")
 	Attribute("name", String, "Error name.", func() { Meta("struct:error:name") })
-	Attribute("message", String, "The facts and the goal in words, ending with the call to make again. A name the agent chose is shown shell-quoted when it is printable, and as \"a name that is not shown\" otherwise.")
+	Attribute("message", String, "The observed Git facts and the next action. A name the agent chose is shown shell-quoted when it is printable, and as \"a name that is not shown\" otherwise.")
 	Attribute("branch", String, "The branch checked out in the copy, as message shows it; absent when the copy is detached.")
 	Attribute("build_branch", String, "The worker's branch, highbay/build-<n>-<service_key> or highbay/tests-<n>. Absent until the copy joins the build.")
 	Attribute("operation", String, "The Git operation in progress in the copy, read from the folder the project's repository keeps for it. A bisect is none.", func() {
@@ -466,10 +466,10 @@ func buildMethods() {
 		Result(BuilderAssignment)
 		Error("not_found", ErrorResult, "You have no build assignment for this change_id: it is not the change of the project's open build.")
 		Error("no_build", ErrorResult, "The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.")
-		Error("copy_off_branch", CopyOffBranch, "Your working copy cannot join the build: it holds uncommitted work on a branch that is not an earlier build branch, or a Git operation is in progress. The message states the facts and the goal; put your work right with git, then read the assignment again.")
-		Error("working_copy_busy", ErrorResult, "Highbay is starting a build in your working folder, or files there changed while Highbay moved it (nothing was lost); call get_builder_assignment again.")
+		Error("copy_off_branch", CopyOffBranch, "Git state prevents using the Builder's copy. The message gives the condition and who can act.")
+		Error("working_copy_busy", ErrorResult, "The Builder's copy is in use, changed during the operation, or awaits review by the project owner.")
 		Error("working_folder_missing", ErrorResult, "Your working folder is missing; ask the user to build this change again on the views page.")
-		Tool("get_builder_assignment", "Read your build assignment for a change before any other work: change_id and request_revision to build, and working_folder, your own working copy of the project. The first read of a new build puts your copy on the build's own branch. Then run git status in working_folder: a file it lists was left by earlier work, so do not commit it and tell the user. Verification of that revision judges the work: pass both to verify_change.")
+		Tool("get_builder_assignment", "Read your build assignment, its change_id and request_revision, and the working_folder you may edit. Highbay joins the assigned branch when the copy can move safely. A blocked copy is preserved and the refusal reports the observed state and next action.")
 		HTTP(func() {
 			GET("/assignments/builder/{change_id}")
 			Response(StatusOK)

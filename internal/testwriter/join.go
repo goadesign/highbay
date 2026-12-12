@@ -174,6 +174,15 @@ func (w WorkingCopy) Facts(ctx context.Context) (CopyFacts, error) {
 	return facts, err
 }
 
+// Head returns the checked-out commit using the registered Git directory.
+// An unopened copy or a HEAD that does not resolve to a commit is an error.
+func (w WorkingCopy) Head(ctx context.Context) (string, error) {
+	if err := w.opened(); err != nil {
+		return "", err
+	}
+	return w.requireCommit(ctx, "HEAD")
+}
+
 // Join joins the working copy to role's branch for build n at base when the
 // worker first reads the build's assignment.
 //

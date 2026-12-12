@@ -167,9 +167,9 @@ paths:
                     description: |-
                         no_build: The user dropped this change's build: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
 
-                        copy_off_branch: Your working copy cannot join the build: it holds uncommitted work on a branch that is not an earlier build branch, or a Git operation is in progress. The message states the facts and the goal; put your work right with git, then read the assignment again.
+                        copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
-                        working_copy_busy: Highbay is starting a build in your working folder, or files there changed while Highbay moved it (nothing was lost); call get_builder_assignment again.
+                        working_copy_busy: The Builder's copy is in use, changed during the operation, or awaits review by the project owner.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
                     schema:
@@ -1190,6 +1190,74 @@ paths:
                     description: 'unavailable: Highbay could not read or accept verification for this target.'
                     schema:
                         $ref: '#/definitions/HighbayVerifyBuildTargetUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
+    /build/target/{target_id}/working-copy-reviews/{review_id}/check:
+        post:
+            tags:
+                - highbay
+            summary: check_build_working_copy highbay
+            description: Recheck the working copy the project owner reviewed without modifying its files, index or refs. If the obstruction cleared, retire the request and notify the assigned Builder. Otherwise return the current evidence on the same build.
+            operationId: highbay#check_build_working_copy
+            parameters:
+                - name: target_id
+                  in: path
+                  description: Identity Highbay assigns when it accepts a target. The identity stays fixed while work starts, carries forward, or finishes for that target.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+                - name: review_id
+                  in: path
+                  description: Identity of the same working copy review while Highbay rechecks it.
+                  required: true
+                  type: string
+                  pattern: ^[0-9a-f]{32}$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/BuildTargetProgress'
+                        required:
+                            - target
+                            - setup
+                            - phase
+                            - paused
+                            - running_attached_workers
+                            - worker_blockers
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayCheckBuildWorkingCopyForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "409":
+                    description: |-
+                        target_changed: The build changed before Highbay could finish the check.
+
+                        conflict: The copy is in use or the target cannot accept work.
+                    schema:
+                        $ref: '#/definitions/BuildTargetChanged'
+                        required:
+                            - name
+                            - message
+                "503":
+                    description: 'unavailable: Highbay could not read the working copy or record the check.'
+                    schema:
+                        $ref: '#/definitions/HighbayCheckBuildWorkingCopyUnavailableResponseBody'
                     examples:
                         application/vnd.goa.error:
                             fault: false
@@ -2927,7 +2995,7 @@ paths:
                     description: |-
                         assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
 
-                        copy_off_branch: Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and verify again.
+                        copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
@@ -7783,13 +7851,13 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        working_copy_busy: The builder's working copy is in use by another operation; call this tool again after that operation finishes. Nothing was changed.
+                        working_copy_busy: The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 
                         no_build: No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
 
                         assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
 
-                        copy_off_branch: Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
+                        copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
@@ -7932,13 +8000,13 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        working_copy_busy: The builder's working copy is in use by another operation; call this tool again after that operation finishes. Nothing was changed.
+                        working_copy_busy: The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 
                         no_build: No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
 
                         assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
 
-                        copy_off_branch: Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
+                        copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
@@ -8093,13 +8161,13 @@ paths:
                             timeout: false
                 "409":
                     description: |-
-                        working_copy_busy: The builder's working copy is in use by another operation; call this tool again after that operation finishes. Nothing was changed.
+                        working_copy_busy: The Builder's copy is in use or awaits review by the project owner. The message gives the next action.
 
                         no_build: No build is open, or the user dropped it: stop work on it and make no more edits or commits for it. The user starts builds on the views page.
 
                         assignment_unread: A build started after your last read of your assignment: stop your current work, then call get_builder_assignment for its change.
 
-                        copy_off_branch: Your working copy is not on the build's branch: the message states its branch, the build's branch and what is uncommitted, and the goal. Put your work there with git, commit it, and call again.
+                        copy_off_branch: Git state prevents using the Builder's copy. The message gives the condition and who can act.
 
                         working_folder_missing: Your working folder is missing; ask the user to build this change again on the views page.
 
@@ -9851,19 +9919,19 @@ definitions:
                 description: Assigned workers observed unable to continue after setup.
                 example:
                     - blocker:
-                        kind: unavailable
+                        kind: ended_managed
                       worker:
                         handle: z
                         role: test_writer
                         service_key: p
                     - blocker:
-                        kind: unavailable
+                        kind: ended_managed
                       worker:
                         handle: z
                         role: test_writer
                         service_key: p
                     - blocker:
-                        kind: unavailable
+                        kind: ended_managed
                       worker:
                         handle: z
                         role: test_writer
@@ -9960,19 +10028,19 @@ definitions:
                     target_id: 592dfbd056af2253afdd30b581624d0a
             worker_blockers:
                 - blocker:
-                    kind: unavailable
+                    kind: ended_managed
                   worker:
                     handle: z
                     role: test_writer
                     service_key: p
                 - blocker:
-                    kind: unavailable
+                    kind: ended_managed
                   worker:
                     handle: z
                     role: test_writer
                     service_key: p
                 - blocker:
-                    kind: unavailable
+                    kind: ended_managed
                   worker:
                     handle: z
                     role: test_writer
@@ -10366,7 +10434,7 @@ definitions:
                 type: object
                 description: The observed condition that prevents this worker from continuing.
                 example:
-                    kind: unavailable
+                    kind: ended_managed
                 anyOf:
                     - type: object
                       properties:
@@ -10404,12 +10472,104 @@ definitions:
                                 - unavailable
                       required:
                         - kind
+                    - type: object
+                      properties:
+                        checkout:
+                            type: object
+                            description: Whether the observed commit is checked out on a branch or directly.
+                            example:
+                                kind: detached
+                            anyOf:
+                                - type: object
+                                  properties:
+                                    kind:
+                                        type: string
+                                        enum:
+                                            - on_branch
+                                    name:
+                                        type: string
+                                        description: Name of the branch checked out in the copy.
+                                        example: by2
+                                        minLength: 1
+                                  required:
+                                    - name
+                                    - kind
+                                - type: object
+                                  properties:
+                                    kind:
+                                        type: string
+                                        enum:
+                                            - detached
+                                  required:
+                                    - kind
+                        commit:
+                            type: string
+                            description: Commit checked out when Highbay observed the block.
+                            example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                        expected_base:
+                            type: string
+                            description: The assigned branch's expected base commit.
+                            example: 5774a94cd50f91930cbc7e8babc05b24303346c9
+                            pattern: ^([0-9a-f]{40}|[0-9a-f]{64})$
+                        expected_branch:
+                            type: string
+                            description: The branch the Builder is assigned to.
+                            example: p
+                            minLength: 1
+                        folder:
+                            type: string
+                            description: Path of the Builder's working copy relative to the project.
+                            example: s
+                            minLength: 1
+                        id:
+                            type: string
+                            description: Identity of this request to review a working copy.
+                            example: 6fad45e3eaa8244c5dbc48e4091d2e07
+                            pattern: ^[0-9a-f]{32}$
+                        kind:
+                            type: string
+                            enum:
+                                - working_copy_review
+                        observed_at:
+                            type: string
+                            description: Time the check captured this evidence.
+                            example: "1985-09-17T21:04:03Z"
+                            format: date-time
+                        path_count:
+                            type: integer
+                            description: Total affected paths in that check.
+                            example: 3590156051495889261
+                            format: int64
+                            minimum: 0
+                        paths:
+                            type: array
+                            items:
+                                type: string
+                                example: Nostrum nesciunt.
+                            description: Up to five affected paths from the working copy check.
+                            example:
+                                - Nostrum nesciunt.
+                                - Et nihil asperiores.
+                                - Beatae sapiente qui temporibus.
+                            maxItems: 5
+                      required:
+                        - id
+                        - folder
+                        - checkout
+                        - commit
+                        - expected_branch
+                        - expected_base
+                        - paths
+                        - path_count
+                        - observed_at
+                        - kind
             worker:
                 $ref: '#/definitions/BuildWorker'
         description: An assigned worker that needs an owner action before its work can continue.
         example:
             blocker:
-                kind: unavailable
+                kind: ended_managed
             worker:
                 handle: z
                 role: test_writer
@@ -11843,19 +12003,19 @@ definitions:
                                 target_id: 592dfbd056af2253afdd30b581624d0a
                         worker_blockers:
                             - blocker:
-                                kind: unavailable
+                                kind: ended_managed
                               worker:
                                 handle: z
                                 role: test_writer
                                 service_key: p
                             - blocker:
-                                kind: unavailable
+                                kind: ended_managed
                               worker:
                                 handle: z
                                 role: test_writer
                                 service_key: p
                             - blocker:
-                                kind: unavailable
+                                kind: ended_managed
                               worker:
                                 handle: z
                                 role: test_writer
@@ -12586,19 +12746,19 @@ definitions:
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:
                         - blocker:
-                            kind: unavailable
+                            kind: ended_managed
                           worker:
                             handle: z
                             role: test_writer
                             service_key: p
                         - blocker:
-                            kind: unavailable
+                            kind: ended_managed
                           worker:
                             handle: z
                             role: test_writer
                             service_key: p
                         - blocker:
-                            kind: unavailable
+                            kind: ended_managed
                           worker:
                             handle: z
                             role: test_writer
@@ -18284,7 +18444,7 @@ definitions:
                 example: Sit quidem.
             message:
                 type: string
-                description: The facts and the goal in words, ending with the call to make again. A name the agent chose is shown shell-quoted when it is printable, and as "a name that is not shown" otherwise.
+                description: The observed Git facts and the next action. A name the agent chose is shown shell-quoted when it is printable, and as "a name that is not shown" otherwise.
                 example: Laudantium unde ipsum aut minima velit dignissimos.
             name:
                 type: string
@@ -18318,7 +18478,7 @@ definitions:
                 example: 1389402995271268975
                 format: int64
                 minimum: 0
-        description: 'A worker''s working copy is not on its build''s own branch, holds uncommitted work Highbay does not move, or has a Git operation in progress. Highbay moves no copy here: the facts and the goal say where the work belongs, and the worker puts it there with git, then calls again.'
+        description: Highbay cannot use the worker's copy because of its branch, uncommitted work, or an ongoing Git operation. The message gives the observed facts and says who can act. For a Builder's saved owner review, only the person can clear the request and make the assignment available again.
         example:
             branch: Repellat autem incidunt maxime et explicabo et.
             build_branch: Sit quidem.
@@ -23410,6 +23570,135 @@ definitions:
         description: Error response result type (default view)
         example:
             fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayCheckBuildWorkingCopyConflictResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: true
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayCheckBuildWorkingCopyForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayCheckBuildWorkingCopyUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
             id: 123abc
             message: parameter 'p' must be an integer
             name: bad_request
@@ -41541,19 +41830,19 @@ definitions:
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:
                         - blocker:
-                            kind: unavailable
+                            kind: ended_managed
                           worker:
                             handle: z
                             role: test_writer
                             service_key: p
                         - blocker:
-                            kind: unavailable
+                            kind: ended_managed
                           worker:
                             handle: z
                             role: test_writer
                             service_key: p
                         - blocker:
-                            kind: unavailable
+                            kind: ended_managed
                           worker:
                             handle: z
                             role: test_writer
@@ -49420,19 +49709,19 @@ definitions:
                         target_id: 592dfbd056af2253afdd30b581624d0a
                 worker_blockers:
                     - blocker:
-                        kind: unavailable
+                        kind: ended_managed
                       worker:
                         handle: z
                         role: test_writer
                         service_key: p
                     - blocker:
-                        kind: unavailable
+                        kind: ended_managed
                       worker:
                         handle: z
                         role: test_writer
                         service_key: p
                     - blocker:
-                        kind: unavailable
+                        kind: ended_managed
                       worker:
                         handle: z
                         role: test_writer
@@ -77933,82 +78222,12 @@ definitions:
         properties:
             request:
                 type: object
-                description: The proposal, design question, Design update, agent request, or passing verdict.
+                description: The proposal, design question, Design update, agent request, working copy review, or passing verdict.
                 example:
-                    type: verdict
+                    type: working_copy_review
                     value:
-                        blocking_defect_proposal:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
-                        change_id: Incidunt tempora.
-                        early_agreement_review:
-                            late_findings:
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                            proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                            reported: false
-                        request_revision: Aperiam quidem beatae odit saepe.
-                        run_id: Quas ipsum quaerat deserunt.
-                        started_at: "1991-05-01T18:56:35Z"
-                        summary: Est ducimus et quae.
+                        review_id: 6fad45e3eaa8244c5dbc48e4091d2e07
                         target_id: 592dfbd056af2253afdd30b581624d0a
-                        waiting_enhancement:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
                 anyOf:
                     - type: object
                       properties:
@@ -78059,6 +78278,17 @@ definitions:
                         type:
                             type: string
                             enum:
+                                - working_copy_review
+                        value:
+                            $ref: '#/definitions/WorkspaceWorkingCopyReview'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
                                 - verdict
                         value:
                             $ref: '#/definitions/WorkspaceVerdict'
@@ -78068,80 +78298,10 @@ definitions:
         description: One request for the project owner's attention.
         example:
             request:
-                type: verdict
+                type: working_copy_review
                 value:
-                    blocking_defect_proposal:
-                        change_id: Impedit iure ipsum non.
-                        request_revision: Aut iure adipisci.
-                        summary: Eos sunt autem ut optio molestiae.
-                    change_id: Incidunt tempora.
-                    early_agreement_review:
-                        late_findings:
-                            - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                              id: uiy
-                              kept_as_designed:
-                                reason: 8dh
-                                request_revision: t
-                              kind: defect
-                              rechecks:
-                                - observation: l
-                                  outcome: passed
-                                  reviewed_revision: nd9
-                                - observation: l
-                                  outcome: passed
-                                  reviewed_revision: nd9
-                              reviewed_revision: mi
-                              skeptic_view: pwf
-                              stale_target: true
-                              target_key: xq
-                              title: c
-                            - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                              id: uiy
-                              kept_as_designed:
-                                reason: 8dh
-                                request_revision: t
-                              kind: defect
-                              rechecks:
-                                - observation: l
-                                  outcome: passed
-                                  reviewed_revision: nd9
-                                - observation: l
-                                  outcome: passed
-                                  reviewed_revision: nd9
-                              reviewed_revision: mi
-                              skeptic_view: pwf
-                              stale_target: true
-                              target_key: xq
-                              title: c
-                            - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                              id: uiy
-                              kept_as_designed:
-                                reason: 8dh
-                                request_revision: t
-                              kind: defect
-                              rechecks:
-                                - observation: l
-                                  outcome: passed
-                                  reviewed_revision: nd9
-                                - observation: l
-                                  outcome: passed
-                                  reviewed_revision: nd9
-                              reviewed_revision: mi
-                              skeptic_view: pwf
-                              stale_target: true
-                              target_key: xq
-                              title: c
-                        proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                        reported: false
-                    request_revision: Aperiam quidem beatae odit saepe.
-                    run_id: Quas ipsum quaerat deserunt.
-                    started_at: "1991-05-01T18:56:35Z"
-                    summary: Est ducimus et quae.
+                    review_id: 6fad45e3eaa8244c5dbc48e4091d2e07
                     target_id: 592dfbd056af2253afdd30b581624d0a
-                    waiting_enhancement:
-                        change_id: Impedit iure ipsum non.
-                        request_revision: Aut iure adipisci.
-                        summary: Eos sunt autem ut optio molestiae.
         required:
             - request
     WorkspaceChange:
@@ -78412,19 +78572,19 @@ definitions:
                         target_id: 592dfbd056af2253afdd30b581624d0a
                 worker_blockers:
                     - blocker:
-                        kind: unavailable
+                        kind: ended_managed
                       worker:
                         handle: z
                         role: test_writer
                         service_key: p
                     - blocker:
-                        kind: unavailable
+                        kind: ended_managed
                       worker:
                         handle: z
                         role: test_writer
                         service_key: p
                     - blocker:
-                        kind: unavailable
+                        kind: ended_managed
                       worker:
                         handle: z
                         role: test_writer
@@ -78761,230 +78921,20 @@ definitions:
                 description: Actual requests requiring the project owner's attention, drawn from readable project state. Unanswered Project channel requests appear in channel sequence, oldest first.
                 example:
                     - request:
-                        type: verdict
+                        type: working_copy_review
                         value:
-                            blocking_defect_proposal:
-                                change_id: Impedit iure ipsum non.
-                                request_revision: Aut iure adipisci.
-                                summary: Eos sunt autem ut optio molestiae.
-                            change_id: Incidunt tempora.
-                            early_agreement_review:
-                                late_findings:
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                                reported: false
-                            request_revision: Aperiam quidem beatae odit saepe.
-                            run_id: Quas ipsum quaerat deserunt.
-                            started_at: "1991-05-01T18:56:35Z"
-                            summary: Est ducimus et quae.
+                            review_id: 6fad45e3eaa8244c5dbc48e4091d2e07
                             target_id: 592dfbd056af2253afdd30b581624d0a
-                            waiting_enhancement:
-                                change_id: Impedit iure ipsum non.
-                                request_revision: Aut iure adipisci.
-                                summary: Eos sunt autem ut optio molestiae.
                     - request:
-                        type: verdict
+                        type: working_copy_review
                         value:
-                            blocking_defect_proposal:
-                                change_id: Impedit iure ipsum non.
-                                request_revision: Aut iure adipisci.
-                                summary: Eos sunt autem ut optio molestiae.
-                            change_id: Incidunt tempora.
-                            early_agreement_review:
-                                late_findings:
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                                reported: false
-                            request_revision: Aperiam quidem beatae odit saepe.
-                            run_id: Quas ipsum quaerat deserunt.
-                            started_at: "1991-05-01T18:56:35Z"
-                            summary: Est ducimus et quae.
+                            review_id: 6fad45e3eaa8244c5dbc48e4091d2e07
                             target_id: 592dfbd056af2253afdd30b581624d0a
-                            waiting_enhancement:
-                                change_id: Impedit iure ipsum non.
-                                request_revision: Aut iure adipisci.
-                                summary: Eos sunt autem ut optio molestiae.
                     - request:
-                        type: verdict
+                        type: working_copy_review
                         value:
-                            blocking_defect_proposal:
-                                change_id: Impedit iure ipsum non.
-                                request_revision: Aut iure adipisci.
-                                summary: Eos sunt autem ut optio molestiae.
-                            change_id: Incidunt tempora.
-                            early_agreement_review:
-                                late_findings:
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                    - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                      id: uiy
-                                      kept_as_designed:
-                                        reason: 8dh
-                                        request_revision: t
-                                      kind: defect
-                                      rechecks:
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                        - observation: l
-                                          outcome: passed
-                                          reviewed_revision: nd9
-                                      reviewed_revision: mi
-                                      skeptic_view: pwf
-                                      stale_target: true
-                                      target_key: xq
-                                      title: c
-                                proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                                reported: false
-                            request_revision: Aperiam quidem beatae odit saepe.
-                            run_id: Quas ipsum quaerat deserunt.
-                            started_at: "1991-05-01T18:56:35Z"
-                            summary: Est ducimus et quae.
+                            review_id: 6fad45e3eaa8244c5dbc48e4091d2e07
                             target_id: 592dfbd056af2253afdd30b581624d0a
-                            waiting_enhancement:
-                                change_id: Impedit iure ipsum non.
-                                request_revision: Aut iure adipisci.
-                                summary: Eos sunt autem ut optio molestiae.
             waiting_agreements:
                 type: array
                 items:
@@ -79367,19 +79317,19 @@ definitions:
                             target_id: 592dfbd056af2253afdd30b581624d0a
                     worker_blockers:
                         - blocker:
-                            kind: unavailable
+                            kind: ended_managed
                           worker:
                             handle: z
                             role: test_writer
                             service_key: p
                         - blocker:
-                            kind: unavailable
+                            kind: ended_managed
                           worker:
                             handle: z
                             role: test_writer
                             service_key: p
                         - blocker:
-                            kind: unavailable
+                            kind: ended_managed
                           worker:
                             handle: z
                             role: test_writer
@@ -79672,230 +79622,20 @@ definitions:
             version: Deserunt dolorem mollitia eius quaerat minus cupiditate.
             waiting:
                 - request:
-                    type: verdict
+                    type: working_copy_review
                     value:
-                        blocking_defect_proposal:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
-                        change_id: Incidunt tempora.
-                        early_agreement_review:
-                            late_findings:
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                            proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                            reported: false
-                        request_revision: Aperiam quidem beatae odit saepe.
-                        run_id: Quas ipsum quaerat deserunt.
-                        started_at: "1991-05-01T18:56:35Z"
-                        summary: Est ducimus et quae.
+                        review_id: 6fad45e3eaa8244c5dbc48e4091d2e07
                         target_id: 592dfbd056af2253afdd30b581624d0a
-                        waiting_enhancement:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
                 - request:
-                    type: verdict
+                    type: working_copy_review
                     value:
-                        blocking_defect_proposal:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
-                        change_id: Incidunt tempora.
-                        early_agreement_review:
-                            late_findings:
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                            proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                            reported: false
-                        request_revision: Aperiam quidem beatae odit saepe.
-                        run_id: Quas ipsum quaerat deserunt.
-                        started_at: "1991-05-01T18:56:35Z"
-                        summary: Est ducimus et quae.
+                        review_id: 6fad45e3eaa8244c5dbc48e4091d2e07
                         target_id: 592dfbd056af2253afdd30b581624d0a
-                        waiting_enhancement:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
                 - request:
-                    type: verdict
+                    type: working_copy_review
                     value:
-                        blocking_defect_proposal:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
-                        change_id: Incidunt tempora.
-                        early_agreement_review:
-                            late_findings:
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                                - addressed_by_decision_key: Vitae expedita facilis voluptate odio.
-                                  id: uiy
-                                  kept_as_designed:
-                                    reason: 8dh
-                                    request_revision: t
-                                  kind: defect
-                                  rechecks:
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                    - observation: l
-                                      outcome: passed
-                                      reviewed_revision: nd9
-                                  reviewed_revision: mi
-                                  skeptic_view: pwf
-                                  stale_target: true
-                                  target_key: xq
-                                  title: c
-                            proposal_revision: fef1c9e36c313cae1561b24290a864d20d074c47a0d9f5380dc3900eb0f68f4a
-                            reported: false
-                        request_revision: Aperiam quidem beatae odit saepe.
-                        run_id: Quas ipsum quaerat deserunt.
-                        started_at: "1991-05-01T18:56:35Z"
-                        summary: Est ducimus et quae.
+                        review_id: 6fad45e3eaa8244c5dbc48e4091d2e07
                         target_id: 592dfbd056af2253afdd30b581624d0a
-                        waiting_enhancement:
-                            change_id: Impedit iure ipsum non.
-                            request_revision: Aut iure adipisci.
-                            summary: Eos sunt autem ut optio molestiae.
             waiting_agreements:
                 - change_id: "0"
                   request_revision: f20e52621bc2424f6b7f76ba7b5c7d6f0b460b479eae62b69a4a07e70b8a10ba
@@ -80100,6 +79840,27 @@ definitions:
             - change_id
             - summary
             - request_revision
+    WorkspaceWorkingCopyReview:
+        title: WorkspaceWorkingCopyReview
+        type: object
+        properties:
+            review_id:
+                type: string
+                description: Identity of that review within the displayed target.
+                example: 6fad45e3eaa8244c5dbc48e4091d2e07
+                pattern: ^[0-9a-f]{32}$
+            target_id:
+                type: string
+                description: The build target displaying the review.
+                example: 592dfbd056af2253afdd30b581624d0a
+                pattern: ^[0-9a-f]{32}$
+        description: A working copy review the owner can open on the current build.
+        example:
+            review_id: 6fad45e3eaa8244c5dbc48e4091d2e07
+            target_id: 592dfbd056af2253afdd30b581624d0a
+        required:
+            - target_id
+            - review_id
     WriteBaselineLayoutResult:
         title: WriteBaselineLayoutResult
         type: object

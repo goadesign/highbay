@@ -35,6 +35,10 @@ var scenarios = map[string][]step{
 		{name: "builder-recovery-needed", run: reportBuilderFailure},
 		{name: "tester-and-architect-working", run: reportTesterWithOtherActivity},
 		{name: "builder-recovery-during-slide", run: reportBuilderFailure},
+		{name: "builder-copy-review", run: blockBuilderWorkingCopy},
+		{name: "builder-copy-more-work", run: expandBuilderCopyReview},
+		{name: "builder-copy-preserved", run: preserveBuilderWorkingCopy},
+		{name: "builder-copy-resumed", run: readResumedBuilderCopy},
 	},
 	"build-turn-pause": {
 		{name: "agreement-ready", run: prepareBuild},
