@@ -420,12 +420,15 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 	management := startStdioProjectServer(t, state)
 	runtime := testProjectRuntime()
 	runtime.preflight = func(bool) error { return nil }
+	// Both editors are outside Herdr Core. Their ancestry contains no terminal
+	// process, even if the host uses a PID assigned by the Core fixture.
+	editorLineage := stdioLineageInspector{selfPID: func() int { return 0 }}
 
 	// The guide binds from its own folder, not the process's.
 	cwd, err := os.Getwd()
 	require.NoError(t, err)
 	require.NotEqual(t, workspace, cwd)
-	guide, err := newStdioSession(runtime, workspace, "", io.Discard)
+	guide, err := newStdioSessionWithLineage(runtime, workspace, "", io.Discard, editorLineage)
 	require.NoError(t, err)
 	reply := runStdioFrames(t, guide, stdioCall(1, "list_changes"))["1"]
 	require.Nil(t, reply.Error, string(reply.Result))
@@ -494,7 +497,7 @@ func TestStdioBindsToARealProjectServer(t *testing.T) {
 		"guide": {Client: "codex", Program: "/fixture/codex"},
 	})
 	require.NoError(t, err)
-	second, err := newStdioSession(runtime, workspace, "", io.Discard)
+	second, err := newStdioSessionWithLineage(runtime, workspace, "", io.Discard, editorLineage)
 	require.NoError(t, err)
 	reply = runStdioFrames(t, second, stdioCall(7, "list_changes"))["7"]
 	require.NotNil(t, reply.Error)
