@@ -50,6 +50,12 @@ type (
 		stream *fakeStream
 		// attaches records the attach requests.
 		attaches []hc.AttachRequest
+		// screenReads records which simulated terminals were read.
+		screenReads []string
+		// screens contains the screen text for the read under test.
+		screens map[string]string
+		// restartOnScreenRead replaces the process at this address as the read completes.
+		restartOnScreenRead string
 		// now stamps new terminals.
 		now func() time.Time
 	}
@@ -302,6 +308,20 @@ func (f *fakeCore) Get(_ context.Context, address string) (hc.Terminal, error) {
 		return hc.Terminal{}, &hc.KindError{Kind: "not_found", Message: "no terminal " + address}
 	}
 	return terminal, f.callErr
+}
+
+// ReadScreen records the requested terminal and supplies its fixture text.
+func (f *fakeCore) ReadScreen(_ context.Context, address string) (string, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.screenReads = append(f.screenReads, address)
+	if f.restartOnScreenRead == address {
+		terminal := f.terminals[address]
+		terminal.PID++
+		f.terminals[address] = terminal
+		f.restartOnScreenRead = ""
+	}
+	return f.screens[address], f.callErr
 }
 
 func (f *fakeCore) Label(_ context.Context, address string, labels map[string]string) (hc.Terminal, error) {

@@ -5496,6 +5496,72 @@ paths:
                             timeout: false
             schemes:
                 - http
+    /team/agents/{agent_handle}/terminal-output:
+        post:
+            tags:
+                - highbay
+            summary: get_agent_terminal_output highbay
+            description: Read one line from the selected agent's live screen for the project owner. The workspace calls it while the detail for that exact assignment is open. It sends no terminal input, observes no history, and returns a reason if there is no current line.
+            operationId: highbay#get_agent_terminal_output
+            parameters:
+                - name: agent_handle
+                  in: path
+                  description: Exact registered handle from the selected workspace activity.
+                  required: true
+                  type: string
+                  pattern: ^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$
+                - name: get_agent_terminal_output_request_body
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/HighbayGetAgentTerminalOutputRequestBody'
+                    required:
+                        - assignment
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/HighbayGetAgentTerminalOutputResponseBody'
+                        required:
+                            - reading
+                "403":
+                    description: 'forbidden: The authenticated caller may not perform this operation or does not own the resource.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetAgentTerminalOutputForbiddenResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: forbidden
+                            temporary: false
+                            timeout: false
+                "404":
+                    description: 'not_found: The project has no registered agent with that handle.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetAgentTerminalOutputNotFoundResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: not_found
+                            temporary: false
+                            timeout: false
+                "503":
+                    description: 'team_unavailable: Herdr could not complete the requested terminal read.'
+                    schema:
+                        $ref: '#/definitions/HighbayGetAgentTerminalOutputTeamUnavailableResponseBody'
+                    examples:
+                        application/vnd.goa.error:
+                            fault: false
+                            id: 123abc
+                            message: parameter 'p' must be an integer
+                            name: team_unavailable
+                            temporary: false
+                            timeout: false
+            schemes:
+                - http
     /team/conversation:
         get:
             tags:
@@ -8364,6 +8430,22 @@ definitions:
             - keep_recent_turns
             - cache_after_system
             - cache_after_tools
+    AgentTerminalLine:
+        title: AgentTerminalLine
+        type: object
+        properties:
+            line:
+                type: string
+                description: Last printable screen line after dropping terminal controls and spinner-only lines and replacing registered handles.
+                example: "8"
+                pattern: "[^\\t\\n\\v\\f\\r \N   - \L\P  　]"
+                minLength: 1
+                maxLength: 120
+        description: One plain-text line from the live terminal's current screen, for display in the selected agent's detail.
+        example:
+            line: "8"
+        required:
+            - line
     AgreedChangeSummary:
         title: AgreedChangeSummary
         type: object
@@ -10712,6 +10794,27 @@ definitions:
             - base_generation
             - finding_count
             - conflict_paths
+    BuilderTerminalAssignment:
+        title: BuilderTerminalAssignment
+        type: object
+        properties:
+            service_key:
+                type: string
+                description: The selected service slice in that target.
+                example: iis
+                minLength: 1
+            target_id:
+                type: string
+                description: The build target that owns the service assignment.
+                example: 592dfbd056af2253afdd30b581624d0a
+                pattern: ^[0-9a-f]{32}$
+        description: The exact build target and service whose Builder terminal the workspace owner selected.
+        example:
+            service_key: iis
+            target_id: 592dfbd056af2253afdd30b581624d0a
+        required:
+            - target_id
+            - service_key
     BuilderVerificationReport:
         title: BuilderVerificationReport
         type: object
@@ -25748,6 +25851,234 @@ definitions:
             name: bad_request
             temporary: true
             timeout: true
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetAgentTerminalOutputForbiddenResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: true
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: true
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetAgentTerminalOutputNotFoundResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: false
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: false
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
+        required:
+            - name
+            - id
+            - message
+            - temporary
+            - timeout
+            - fault
+    HighbayGetAgentTerminalOutputRequestBody:
+        title: HighbayGetAgentTerminalOutputRequestBody
+        type: object
+        properties:
+            assignment:
+                type: object
+                description: The exact assignment the selected detail represents.
+                example:
+                    type: architect
+                    value: r
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - architect
+                        value:
+                            type: string
+                            minLength: 1
+                            maxLength: 128
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - builder
+                        value:
+                            $ref: '#/definitions/BuilderTerminalAssignment'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - tester
+                        value:
+                            type: string
+                            pattern: ^[0-9a-f]{32}$
+                      required:
+                        - type
+                        - value
+        example:
+            assignment:
+                type: architect
+                value: r
+        required:
+            - assignment
+    HighbayGetAgentTerminalOutputResponseBody:
+        title: HighbayGetAgentTerminalOutputResponseBody
+        type: object
+        properties:
+            reading:
+                type: object
+                description: The screen line or the reason no line is available.
+                example:
+                    type: output
+                    value:
+                        line: "8"
+                anyOf:
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - output
+                        value:
+                            $ref: '#/definitions/AgentTerminalLine'
+                      required:
+                        - type
+                        - value
+                    - type: object
+                      properties:
+                        type:
+                            type: string
+                            enum:
+                                - no_output
+                        value:
+                            type: string
+                            enum:
+                                - stopped
+                                - no_terminal
+                                - assignment_changed
+                                - no_printable_output
+                      required:
+                        - type
+                        - value
+        example:
+            reading:
+                type: output
+                value:
+                    line: "8"
+        required:
+            - reading
+    HighbayGetAgentTerminalOutputTeamUnavailableResponseBody:
+        title: 'Mediatype identifier: application/vnd.goa.error; view=default'
+        type: object
+        properties:
+            fault:
+                type: boolean
+                description: Is the error a server-side fault?
+                example: true
+            id:
+                type: string
+                description: ID is a unique identifier for this particular occurrence of the problem.
+                example: 123abc
+            message:
+                type: string
+                description: Message is a human-readable explanation specific to this occurrence of the problem.
+                example: parameter 'p' must be an integer
+            name:
+                type: string
+                description: Name is the name of this class of errors.
+                example: bad_request
+            temporary:
+                type: boolean
+                description: Is the error temporary?
+                example: false
+            timeout:
+                type: boolean
+                description: Is the error a timeout?
+                example: false
+        description: Error response result type (default view)
+        example:
+            fault: true
+            id: 123abc
+            message: parameter 'p' must be an integer
+            name: bad_request
+            temporary: false
+            timeout: false
         required:
             - name
             - id

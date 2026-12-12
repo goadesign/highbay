@@ -103,6 +103,8 @@ type (
 		RestartBuilderSlice(ctx context.Context, serviceKey string, choice *genhighbay.RoleAgentChoice) error
 		// CreateTerminalTicket links one browser session to the selected agent's terminal.
 		CreateTerminalTicket(context.Context, *genhighbay.CreateTerminalTicketPayload) (*genhighbay.TerminalTicketResult, error)
+		// ReadAgentTerminalOutput reads a registered agent's screen without opening a viewer.
+		ReadAgentTerminalOutput(context.Context, string) (genhighbay.AgentTerminalOutput, error)
 		AttachTerminal(context.Context, *genhighbay.AttachRoleTerminalPayload, genhighbay.AttachRoleTerminalServerStream) error
 		ListAgentOptions(context.Context) (*genhighbay.ListTeamAgentOptionsResult, error)
 
@@ -807,12 +809,8 @@ func (c *ControlPlane) assignmentGenerations(ctx context.Context) (TeamAssignmen
 						result.WorkerTasks[ws.Handle] = *task
 					}
 				}
-				idx := activeSliceIndexForSlot(saved, ws.Slot)
-				if idx < 0 {
-					idx = lastCheckedSliceIndexForSlot(saved, ws.Slot)
-				}
-				if idx >= 0 {
-					result.WorkerSlices[ws.Handle] = saved.Slices[idx].ServiceKey
+				if slice := builderDisplaySlice(saved, ws.Slot); slice != nil {
+					result.WorkerSlices[ws.Handle] = slice.ServiceKey
 				}
 			}
 			for _, rw := range repairUnread {

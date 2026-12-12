@@ -314,6 +314,31 @@ var TerminalTicketResult = Type("TerminalTicketResult", func() {
 	Required("ticket", "expires_at")
 })
 
+// BuilderTerminalAssignment identifies the service and build target selected in Build.
+var BuilderTerminalAssignment = Type("BuilderTerminalAssignment", func() {
+	Description("The exact build target and service whose Builder terminal the workspace owner selected.")
+	Attribute("target_id", BuildTargetID, "The build target that owns the service assignment.")
+	Attribute("service_key", String, "The selected service slice in that target.", func() { MinLength(1) })
+	Required("target_id", "service_key")
+})
+
+// AgentTerminalLine presents one line observed in a coding agent's live terminal.
+var AgentTerminalLine = Type("AgentTerminalLine", func() {
+	Description("One plain-text line from the live terminal's current screen, for display in the selected agent's detail.")
+	Attribute("line", String, "Last printable screen line after dropping terminal controls and spinner-only lines and replacing registered handles.", func() {
+		MinLength(1)
+		MaxLength(120)
+		Pattern(nonBlank)
+	})
+	Required("line")
+})
+
+// AgentTerminalAbsence explains why an agent detail has no terminal output.
+var AgentTerminalAbsence = Type("AgentTerminalAbsence", String, func() {
+	Description("Reason the selected agent has no line to display. A stopped agent has ended. A connected agent may have no Herdr terminal. An assignment can change before a read. A live screen may contain no printable output.")
+	Enum("stopped", "no_terminal", "assignment_changed", "no_printable_output")
+})
+
 // TerminalResize carries terminal grid dimensions in columns and rows.
 var TerminalResize = Type("TerminalResize", func() {
 	Description("Terminal viewport dimensions in character cells.")
@@ -518,6 +543,41 @@ func teamMethods() {
 			Response(StatusNoContent)
 			Response("role_not_running", StatusConflict)
 			Response("unprocessable", StatusUnprocessableEntity)
+			Response("team_unavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("get_agent_terminal_output", func() {
+		Description("Read one line from the selected agent's live screen for the project owner. The workspace calls it while the detail for that exact assignment is open. It sends no terminal input, observes no history, and returns a reason if there is no current line.")
+		Payload(func() {
+			Attribute("agent_handle", String, "Exact registered handle from the selected workspace activity.", func() {
+				Pattern("^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
+			})
+			OneOf("assignment", "The exact assignment the selected detail represents.", func() {
+				TypeName("AgentTerminalAssignment")
+				Attribute("architect", String, "The change the Architect is working on.", func() {
+					MinLength(1)
+					MaxLength(128)
+				})
+				Attribute("builder", BuilderTerminalAssignment)
+				Attribute("tester", BuildTargetID, "The build target the Tester is working on.")
+			})
+			Required("agent_handle", "assignment")
+		})
+		Result(func() {
+			OneOf("reading", "The screen line or the reason no line is available.", func() {
+				TypeName("AgentTerminalOutput")
+				Attribute("output", AgentTerminalLine)
+				Attribute("no_output", AgentTerminalAbsence)
+			})
+			Required("reading")
+		})
+		Error("not_found", ErrorResult, "The project has no registered agent with that handle.")
+		Error("team_unavailable", ErrorResult, "Herdr could not complete the requested terminal read.")
+		HTTP(func() {
+			POST("/team/agents/{agent_handle}/terminal-output")
+			Param("agent_handle")
+			Response(StatusOK)
+			Response("not_found", StatusNotFound)
 			Response("team_unavailable", StatusServiceUnavailable)
 		})
 	})

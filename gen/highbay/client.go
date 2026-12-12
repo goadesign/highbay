@@ -53,6 +53,7 @@ type Client struct {
 	SetParallelBuilderLimitEndpoint     goa.Endpoint
 	SetTeamAgentChoiceEndpoint          goa.Endpoint
 	RestartTeamRoleEndpoint             goa.Endpoint
+	GetAgentTerminalOutputEndpoint      goa.Endpoint
 	CreateTerminalTicketEndpoint        goa.Endpoint
 	AttachRoleTerminalEndpoint          goa.Endpoint
 	ListTeamAgentOptionsEndpoint        goa.Endpoint
@@ -131,7 +132,7 @@ type Client struct {
 }
 
 // NewClient initializes a "highbay" service client given the endpoints.
-func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
+func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, confirmIntent, getChange, declineRevision, previewArchitecture, draftOverride, startLiveTarget, stopLiveTarget, getLiveTarget, verifyChange, getVerification, listVerifications, approveMerge, diff, configureModel, getModelConnection, handOverModelSettings, initProject, generateCode, checkProject, updateDependencies, readCheckOutput, listTraces, refreshStory, getStoryRefresh, updateDraft, getTeam, getTeamConversation, sendTeamMessage, dismissTeamMessage, startTeamAgents, startTeamRole, setParallelBuilderLimit, setTeamAgentChoice, restartTeamRole, getAgentTerminalOutput, createTerminalTicket, attachRoleTerminal, listTeamAgentOptions, dismissTeamNotice, reportProgress, openViews, mergeChange, approveAndMerge, runBaselineCheck, getWorkspace, listChanges, waitForChanges, submitBrief, startRepositoryBrief, startSavedRepositoryBrief, recoverBriefSubmission, readSubmittedBrief, sendBriefToArchitect, beginChange, getBrief, recordBriefOutcomes, beginMigrationChange, skipLegacyCleanup, startLegacyCleanup, approveLegacyCleanup, discardLegacyCleanup, getLegacyCleanupDiff, getLegacyCleanupAssignment, checkLegacyCleanup, startTestRepair, approveTestRepair, discardTestRepair, getTestRepairDiff, getTestRepairAssignment, checkTestRepair, dropBuild, getBuild, getTestFindings, listBuilderAssignments, waitForBuilderAssignment, getBuilderAssignment, listTestWriterAssignments, waitForTestWriterAssignment, getTestWriterAssignment, reportTestsFinished, deferProposal, addToBuild, pauseBuild, resumeBuild, finishBuildSetup, startBuildWorkers, setAsideChange, restoreSetAsideChange, rebuildFromScratch, verifyBuildTarget, listTargetVerifications, runChecksAgain, reviewVerification, getStudioSnapshot, getStudioSourceIndex, answerDecisions, changeDesignAnswer, exportAgreedDesignView, submitDesignReview, recordDissentResponse, saveDiagramLayout, writeBaselineLayout, submitDesignUpdate, openDesignDocument, cancelDesignUpdate, resolveDesignUpdate, undoDesignUpdate, restoreDesignRevision, takeDesignUpdate, reportDesignUpdateAttention goa.Endpoint) *Client {
 	return &Client{
 		GoldenPathEndpoint:                  goldenPath,
 		ModelDiagramWritingEndpoint:         modelDiagramWriting,
@@ -171,6 +172,7 @@ func NewClient(goldenPath, modelDiagramWriting, proposeChange, reviseChange, con
 		SetParallelBuilderLimitEndpoint:     setParallelBuilderLimit,
 		SetTeamAgentChoiceEndpoint:          setTeamAgentChoice,
 		RestartTeamRoleEndpoint:             restartTeamRole,
+		GetAgentTerminalOutputEndpoint:      getAgentTerminalOutput,
 		CreateTerminalTicketEndpoint:        createTerminalTicket,
 		AttachRoleTerminalEndpoint:          attachRoleTerminal,
 		ListTeamAgentOptionsEndpoint:        listTeamAgentOptions,
@@ -851,6 +853,22 @@ func (c *Client) SetTeamAgentChoice(ctx context.Context, p *SetTeamAgentChoicePa
 func (c *Client) RestartTeamRole(ctx context.Context, p *RestartTeamRolePayload) (err error) {
 	_, err = c.RestartTeamRoleEndpoint(ctx, p)
 	return
+}
+
+// GetAgentTerminalOutput calls the "get_agent_terminal_output" endpoint of the
+// "highbay" service.
+// GetAgentTerminalOutput may return the following errors:
+//   - "not_found" (type *goa.ServiceError): The project has no registered agent with that handle.
+//   - "team_unavailable" (type *goa.ServiceError): Herdr could not complete the requested terminal read.
+//   - "forbidden" (type *goa.ServiceError): The authenticated caller may not perform this operation or does not own the resource.
+//   - error: internal error
+func (c *Client) GetAgentTerminalOutput(ctx context.Context, p *GetAgentTerminalOutputPayload) (res *GetAgentTerminalOutputResult, err error) {
+	var ires any
+	ires, err = c.GetAgentTerminalOutputEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GetAgentTerminalOutputResult), nil
 }
 
 // CreateTerminalTicket calls the "create_terminal_ticket" endpoint of the

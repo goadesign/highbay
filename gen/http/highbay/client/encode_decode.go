@@ -5400,6 +5400,150 @@ func DecodeRestartTeamRoleResponse(decoder func(*http.Response) goahttp.Decoder,
 	}
 }
 
+// BuildGetAgentTerminalOutputRequest instantiates a HTTP request object with
+// method and path set to call the "highbay" service
+// "get_agent_terminal_output" endpoint
+func (c *Client) BuildGetAgentTerminalOutputRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		agentHandle string
+	)
+	{
+		p, ok := v.(*highbay.GetAgentTerminalOutputPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("highbay", "get_agent_terminal_output", "*highbay.GetAgentTerminalOutputPayload", v)
+		}
+		agentHandle = p.AgentHandle
+	}
+
+	rawPath := fmt.Sprintf("/team/agents/%v/terminal-output", url.PathEscape(fmt.Sprint(agentHandle)))
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetAgentTerminalOutputHighbayPath(agentHandle), RawPath: rawPath}
+	if prefix := path.Join("/", c.BasePath); prefix != "/" {
+		u.Path = prefix + u.Path
+		u.RawPath = (&url.URL{Path: prefix}).EscapedPath() + u.RawPath
+	}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("highbay", "get_agent_terminal_output", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetAgentTerminalOutputRequest returns an encoder for requests sent to
+// the highbay get_agent_terminal_output server.
+func EncodeGetAgentTerminalOutputRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*highbay.GetAgentTerminalOutputPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("highbay", "get_agent_terminal_output", "*highbay.GetAgentTerminalOutputPayload", v)
+		}
+		body := NewGetAgentTerminalOutputRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("highbay", "get_agent_terminal_output", err)
+		}
+		return nil
+	}
+}
+
+// DecodeGetAgentTerminalOutputResponse returns a decoder for responses
+// returned by the highbay get_agent_terminal_output endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetAgentTerminalOutputResponse may return the following errors:
+//   - "not_found" (type *goa.ServiceError): http.StatusNotFound
+//   - "team_unavailable" (type *goa.ServiceError): http.StatusServiceUnavailable
+//   - "forbidden" (type *goa.ServiceError): http.StatusForbidden
+//   - error: internal error
+func DecodeGetAgentTerminalOutputResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetAgentTerminalOutputResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			err = ValidateGetAgentTerminalOutputResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
+			}
+			res := NewGetAgentTerminalOutputResultOK(&body)
+			return res, nil
+		case http.StatusNotFound:
+			var (
+				body GetAgentTerminalOutputNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			err = ValidateGetAgentTerminalOutputNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
+			}
+			return nil, NewGetAgentTerminalOutputNotFound(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetAgentTerminalOutputTeamUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			err = ValidateGetAgentTerminalOutputTeamUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
+			}
+			return nil, NewGetAgentTerminalOutputTeamUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body GetAgentTerminalOutputForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			err = ValidateGetAgentTerminalOutputForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("highbay", "get_agent_terminal_output", err)
+			}
+			return nil, NewGetAgentTerminalOutputForbidden(&body)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("highbay", "get_agent_terminal_output", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("highbay", "get_agent_terminal_output", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildCreateTerminalTicketRequest instantiates a HTTP request object with
 // method and path set to call the "highbay" service "create_terminal_ticket"
 // endpoint
@@ -18431,6 +18575,41 @@ func unmarshalProjectTeamRoleResponseBodyToHighbayProjectTeamRole(v *ProjectTeam
 		Handle:      *v.Handle,
 		HasTerminal: *v.HasTerminal,
 		Running:     *v.Running,
+	}
+
+	return res
+}
+
+// marshalHighbayBuilderTerminalAssignmentToBuilderTerminalAssignmentRequestBody
+// builds a value of type *BuilderTerminalAssignmentRequestBody from a value of
+// type *highbay.BuilderTerminalAssignment.
+func marshalHighbayBuilderTerminalAssignmentToBuilderTerminalAssignmentRequestBody(v *highbay.BuilderTerminalAssignment) *BuilderTerminalAssignmentRequestBody {
+	res := &BuilderTerminalAssignmentRequestBody{
+		TargetID:   string(v.TargetID),
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+// marshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment
+// builds a value of type *highbay.BuilderTerminalAssignment from a value of
+// type *BuilderTerminalAssignmentRequestBody.
+func marshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment(v *BuilderTerminalAssignmentRequestBody) *highbay.BuilderTerminalAssignment {
+	res := &highbay.BuilderTerminalAssignment{
+		TargetID:   highbay.BuildTargetID(v.TargetID),
+		ServiceKey: v.ServiceKey,
+	}
+
+	return res
+}
+
+// unmarshalAgentTerminalLineResponseBodyToHighbayAgentTerminalLine builds a
+// value of type *highbay.AgentTerminalLine from a value of type
+// *AgentTerminalLineResponseBody.
+func unmarshalAgentTerminalLineResponseBodyToHighbayAgentTerminalLine(v *AgentTerminalLineResponseBody) *highbay.AgentTerminalLine {
+	res := &highbay.AgentTerminalLine{
+		Line: *v.Line,
 	}
 
 	return res

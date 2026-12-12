@@ -103,6 +103,7 @@ var operationRoles = map[string][]CallerKind{
 	"set_parallel_builder_limit": {CallerUser},
 	"set_team_agent_choice":      {CallerUser},
 	"restart_team_role":          {CallerUser},
+	"get_agent_terminal_output":  {CallerUser},
 	"create_terminal_ticket":     {CallerUser}, "attach_role_terminal": {CallerUser},
 	"get_build": {CallerUser, CallerGuide, CallerBuilder, CallerTestWriter}, "get_test_findings": {CallerUser},
 	"add_to_build": {CallerUser}, "pause_build": {CallerUser}, "resume_build": {CallerUser},
@@ -246,6 +247,12 @@ func applyOperationPolicy(e *genhighbay.Endpoints, recorder trace.Tracer, begin 
 	e.StartTeamRole = wrap("start_team_role", e.StartTeamRole)
 	e.SetParallelBuilderLimit = wrap("set_parallel_builder_limit", e.SetParallelBuilderLimit)
 	e.SetTeamAgentChoice = wrap("set_team_agent_choice", e.SetTeamAgentChoice)
+	getTerminalOutput := wrap("get_agent_terminal_output", e.GetAgentTerminalOutput)
+	e.GetAgentTerminalOutput = func(ctx context.Context, req any) (any, error) {
+		// The typed assignment is sent in a request body. This read follows
+		// the same local diagnostics policy as the workspace's other reads.
+		return getTerminalOutput(context.WithValue(ctx, operationReadKey{}, true), req)
+	}
 	e.CreateTerminalTicket = wrap("create_terminal_ticket", e.CreateTerminalTicket)
 	e.AttachRoleTerminal = wrap("attach_role_terminal", e.AttachRoleTerminal)
 	e.StartTeamAgents = wrap("start_team_agents", e.StartTeamAgents)

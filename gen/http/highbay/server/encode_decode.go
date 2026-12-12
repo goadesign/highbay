@@ -3857,6 +3857,114 @@ func EncodeRestartTeamRoleError(encoder func(context.Context, http.ResponseWrite
 	}
 }
 
+// EncodeGetAgentTerminalOutputResponse returns an encoder for responses
+// returned by the highbay get_agent_terminal_output endpoint.
+func EncodeGetAgentTerminalOutputResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*highbay.GetAgentTerminalOutputResult)
+		enc := encoder(ctx, w)
+		body := NewGetAgentTerminalOutputResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetAgentTerminalOutputRequest returns a decoder for requests sent to
+// the highbay get_agent_terminal_output endpoint.
+func DecodeGetAgentTerminalOutputRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*highbay.GetAgentTerminalOutputPayload, error) {
+	return func(r *http.Request) (*highbay.GetAgentTerminalOutputPayload, error) {
+		var payload *highbay.GetAgentTerminalOutputPayload
+		var (
+			body GetAgentTerminalOutputRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateGetAgentTerminalOutputRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			agentHandle string
+
+			params = mux.Vars(r)
+		)
+		agentHandle = params["agent_handle"]
+		err = goa.MergeErrors(err, goa.ValidatePattern("agent_handle", agentHandle, "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$"))
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetAgentTerminalOutputPayload(&body, agentHandle)
+
+		return payload, nil
+	}
+}
+
+// EncodeGetAgentTerminalOutputError returns an encoder for errors returned by
+// the get_agent_terminal_output highbay endpoint.
+func EncodeGetAgentTerminalOutputError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "not_found":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetAgentTerminalOutputNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "team_unavailable":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetAgentTerminalOutputTeamUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "forbidden":
+			var res *goa.ServiceError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetAgentTerminalOutputForbiddenResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusForbidden)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeCreateTerminalTicketResponse returns an encoder for responses returned
 // by the highbay create_terminal_ticket endpoint.
 func EncodeCreateTerminalTicketResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -13662,6 +13770,29 @@ func marshalHighbayProjectTeamRoleToProjectTeamRoleResponseBody(v *highbay.Proje
 		Handle:      v.Handle,
 		HasTerminal: v.HasTerminal,
 		Running:     v.Running,
+	}
+
+	return res
+}
+
+// unmarshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment
+// builds a value of type *highbay.BuilderTerminalAssignment from a value of
+// type *BuilderTerminalAssignmentRequestBody.
+func unmarshalBuilderTerminalAssignmentRequestBodyToHighbayBuilderTerminalAssignment(v *BuilderTerminalAssignmentRequestBody) *highbay.BuilderTerminalAssignment {
+	res := &highbay.BuilderTerminalAssignment{
+		TargetID:   highbay.BuildTargetID(*v.TargetID),
+		ServiceKey: *v.ServiceKey,
+	}
+
+	return res
+}
+
+// marshalHighbayAgentTerminalLineToAgentTerminalLineResponseBody builds a
+// value of type *AgentTerminalLineResponseBody from a value of type
+// *highbay.AgentTerminalLine.
+func marshalHighbayAgentTerminalLineToAgentTerminalLineResponseBody(v *highbay.AgentTerminalLine) *AgentTerminalLineResponseBody {
+	res := &AgentTerminalLineResponseBody{
+		Line: v.Line,
 	}
 
 	return res
